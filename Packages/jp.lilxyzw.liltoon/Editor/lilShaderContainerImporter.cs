@@ -18,7 +18,7 @@ namespace lilToon
 {
     #if LILTOON_DISABLE_ASSET_MODIFICATION == false
     #if UNITY_2019_4_OR_NEWER
-        [ScriptedImporter(0, "lilcontainer")]
+        [ScriptedImporter(1, "lilcontainer")]
         public class lilShaderContainerImporter : ScriptedImporter
         {
             public override void OnImportAsset(AssetImportContext ctx)
@@ -439,7 +439,32 @@ namespace lilToon
 
             AddHLSLDependency(assetFolderPath, ctx);
 
-            return sb.ToString();
+            #if UNITY_6000_3_OR_NEWER
+                return RemoveDuplicateSkipVariants(sb.ToString());
+            #else
+                return sb.ToString();
+            #endif
+        }
+
+        private static string RemoveDuplicateSkipVariants(string shader)
+        {
+            // Unity 6.3 rejects repeated skip keywords across the generated subshaders.
+            var skippedKeywords = new HashSet<string>(StringComparer.Ordinal);
+            return Regex.Replace(shader,
+                @"^(?<indent>[ \t]*)#pragma[ \t]+skip_variants(?:[ \t]+(?<keyword>\w+))+[ \t]*(?<comment>//[^\r\n]*)?(?<newline>\r?\n|\z)",
+                match =>
+                {
+                    var captures = match.Groups["keyword"].Captures;
+                    var keywords = captures.Cast<Capture>().Select(keyword => keyword.Value).Where(skippedKeywords.Add).ToArray();
+                    if(keywords.Length == captures.Count) return match.Value;
+
+                    string indent = match.Groups["indent"].Value;
+                    string comment = match.Groups["comment"].Value;
+                    string newline = match.Groups["newline"].Value;
+                    if(keywords.Length == 0) return comment.Length == 0 ? "" : indent + comment + newline;
+                    return indent + "#pragma skip_variants " + string.Join(" ", keywords) +
+                        (comment.Length == 0 ? "" : " " + comment) + newline;
+                }, RegexOptions.Multiline);
         }
 
         public static string UnpackContainer(string assetPath, AssetImportContext ctx = null)
