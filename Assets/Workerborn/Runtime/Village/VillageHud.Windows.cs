@@ -172,7 +172,8 @@ namespace Workerborn
                 view.gameObject.SetActive(false);
         }
 
-        public void ShowItemTooltip(string id, Vector2 screen, int quantity = 0, bool shopListing = false, EquipmentCondition condition = default)
+        public void ShowItemTooltip(string id, Vector2 screen, int quantity = 0, bool shopListing = false,
+            EquipmentCondition condition = default, bool personalListing = false)
         {
             if (IsHoldingItem || string.IsNullOrEmpty(id))
                 return;
@@ -181,7 +182,7 @@ namespace Workerborn
             string trade = null;
             if (shopListing)
                 trade = $"구매가  개당 {spec.Price:N0} Gold";
-            else if (IsShopOpen && quantity > 0)
+            else if ((IsShopOpen || personalListing) && quantity > 0)
                 trade = game.State.CanSell(id)
                     ? $"판매가  개당 {spec.Price:N0} Gold\n묶음 판매가  {(long)spec.Price * quantity:N0} Gold"
                     : "판매할 수 없는 물건";
@@ -289,8 +290,17 @@ namespace Workerborn
         public void EndItemDrag(Vector2 screen)
         {
             if (game.AwaitingWorldCommand || HasQuantityPrompt || !IsHoldingItem ||
-                !views.TryGetValue("inventory", out var window) || !(window is InventoryWindowView view)
-                || !TryInventoryCell(screen, view, out var cell))
+                !views.TryGetValue("inventory", out var window) || window is not InventoryWindowView view || !InventoryOpen)
+                return;
+            if (view.PersonalShop.TryCellAt(screen, out var listingCell) &&
+                game.Targeting?.UiAt(screen)?.GetComponentInParent<PersonalShopView>() == view.PersonalShop)
+            {
+                int sourceId = draggedEntry;
+                if (game.Perform(() => game.State.TryListPersonalShopItem(sourceId, listingCell.x, listingCell.y)))
+                    CancelItemDrag();
+                return;
+            }
+            if (!TryInventoryCell(screen, view, out var cell))
                 return;
             int next = 0;
             bool success = draggedEntry == 0 ? game.State.TryPlaceCursorItem(cell.x, cell.y) :
@@ -302,6 +312,16 @@ namespace Workerborn
             RefreshInventoryItems();
             MoveItemDrag(screen);
             game.SaveGame(false);
+        }
+
+        internal void ClickPersonalShopItem(int listingId, Vector2 screen)
+        {
+            if (game.AwaitingWorldCommand || HasQuantityPrompt)
+                return;
+            if (IsHoldingItem)
+                EndItemDrag(screen);
+            else
+                game.Perform(() => game.State.TryWithdrawPersonalShopItem(listingId));
         }
 
         private bool TryInventoryCell(Vector2 screen, InventoryWindowView view, out Vector2Int cell)

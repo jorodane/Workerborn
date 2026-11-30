@@ -13,7 +13,7 @@ namespace Workerborn
         private bool CanSocialize => npc != null && npc.CanInteract && IsAvailableResident && character.isActiveAndEnabled &&
             !character.IsEating && !character.IsStandingUp && character.CarriedLogs == 0 && character.CurrentMount == null &&
             (character.Action is WorkerAction.Idle or WorkerAction.Moving or WorkerAction.Sitting) &&
-            merchant == null && customer == null;
+            merchant == null && customer == null && personalListing == 0;
         private bool FreeToTalk => character.Action is WorkerAction.Idle or WorkerAction.Sitting;
         private bool ReadyToMeet => conversation == null && Time.time >= conversationCooldown && CanSocialize && !PlayerEngaged;
         private bool HoldingConversation => conversation is { Passing: false, Started: true };
@@ -25,6 +25,8 @@ namespace Workerborn
                     return meeting.Initiator == this ? meeting.Partner.character : meeting.Initiator.character;
                 if (customer != null)
                     return customer.character;
+                if (personalListing != 0)
+                    return game.Worker;
                 return AtCheckout ? merchant.Routine.character : null;
             }
         }

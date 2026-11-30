@@ -23,6 +23,9 @@ namespace Workerborn
         public RectTransform CanvasRect => (RectTransform)transform;
         [SerializeField] private RawImage selectionOutline;
         [SerializeField] private ItemShortcutBarView itemShortcuts;
+        [SerializeField] private RectTransform shortcutControls;
+        [SerializeField] private Button inventoryButton;
+        [SerializeField] private Button shiftButton;
         [SerializeField] private GroundTrackingGuide trackingGuide;
         [SerializeField] private RectTransform chatLayer;
         [SerializeField] private PlayerStatusView characterStatus;

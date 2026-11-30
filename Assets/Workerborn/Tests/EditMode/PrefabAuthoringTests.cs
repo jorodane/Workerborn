@@ -234,7 +234,9 @@ namespace Workerborn.Tests
 
             )
                 Assert.That(asset.FindAction(name, true).bindings.Count, Is.GreaterThan(0), name);
-            Assert.That(asset.FindAction("Gameplay/Sit", true).bindings.Any(binding => binding.path == "<Keyboard>/c"), Is.True);
+            Assert.That(asset.FindAction("Gameplay/Sit", true).bindings.Select(binding => binding.path),
+                Is.EqualTo(new[] { "<Keyboard>/space" }));
+            Assert.That(asset.FindAction("Gameplay/Jump", false), Is.Null);
         }
 
         [TestCase(0)]

@@ -136,7 +136,7 @@ namespace Workerborn
             var seat = worker.OccupiedSeat;
             Vector3 seatPoint = seat != null ? seat.Position : pose.position;
             return new SessionAvatar { x = pose.position.x, y = pose.position.y, z = pose.position.z,
-                yaw = pose.eulerAngles.y, motion = animation.CurrentAction, jumpOffset = worker.VisualJumpOffset,
+                yaw = pose.eulerAngles.y, motion = animation.CurrentAction,
                 mountId = worker.CurrentMount != null ? worker.CurrentMount.PersistentId : null, parkedMountId = ParkedMountId,
                 hasSeat = seat != null, seatX = seatPoint.x, seatY = seatPoint.y, seatZ = seatPoint.z, seatLift = worker.SeatLift,
                 gesture = (int)animation.Gesture, gestureProgress = animation.GestureProgress, foodItem = worker.EatingItemId,

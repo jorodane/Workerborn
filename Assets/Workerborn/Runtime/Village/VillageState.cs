@@ -155,6 +155,7 @@ namespace Workerborn
         public int inventoryColumns = VillageState.LegacyInventoryColumns;
         public int inventoryRows = VillageState.BaseInventoryRows;
         public InventoryEntrySave[] inventory = Array.Empty<InventoryEntrySave>();
+        public InventoryEntrySave[] personalShop = Array.Empty<InventoryEntrySave>();
         public string[] itemShortcuts = Array.Empty<string>();
         public int[] skillShortcuts = Array.Empty<int>();
         public CursorItemSave pendingPurchase; // Retains the original save field for items without a source cell.
@@ -674,7 +675,8 @@ namespace Workerborn
 
         private bool AlreadyOwnsUniquePurchase(string itemId) => itemId switch
         {
-            ItemIds.Hoe => OwnsEquippedItem(itemId, EquipmentSlot.MainHand) || Inventory.Count(ItemIds.Hoe) > 0 || CursorItem?.ItemId == itemId,
+            ItemIds.Hoe => OwnsEquippedItem(itemId, EquipmentSlot.MainHand) || Inventory.Count(ItemIds.Hoe) > 0 ||
+                PersonalShop.Count(itemId) > 0 || CursorItem?.ItemId == itemId,
             ItemIds.Bag => OwnsEquippedItem(itemId, EquipmentSlot.Bag) || Inventory.Count(ItemIds.Bag) > 0 || CursorItem?.ItemId == itemId,
             _ => false
         };
@@ -1054,6 +1056,7 @@ namespace Workerborn
                 inventoryColumns = Inventory.Columns,
                 inventoryRows = Inventory.Rows,
                 inventory = Inventory.Export(),
+                personalShop = PersonalShop.Export(),
                 itemShortcuts = (string[])itemShortcuts.Clone(),
                 skillShortcuts = (int[])skillShortcuts.Clone(),
                 pendingHarvests = pendingHarvests.ToArray(),
@@ -1247,6 +1250,7 @@ namespace Workerborn
                 state.cursorItemWasSplit = carried.splitFromInventory;
             }
 
+            state.RestorePersonalShop(save);
             if (state.AwaitingIncarnation && (state.HasVillageProgress || save.gold != 0 ||
                 save is VillageSave { drops: { Length: > 0 } } || !string.IsNullOrEmpty(save.interior.id)))
                 throw new ArgumentException("An incarnation waiting on the clouds cannot carry possessions or progress from the village.");

@@ -616,6 +616,15 @@ namespace Workerborn
             return true;
         }
 
+        internal bool SellPersonalShopItem(HarvestWorker buyer, int listingId)
+        {
+            if (IsWorldTransitioning || AwaitingWorldCommand || !State.TrySellPersonalShopItem(buyer.CharacterState, listingId))
+                return false;
+            effects?.PlayPurchaseTrail(worker.transform, buyer.transform);
+            SaveGame(false);
+            return true;
+        }
+
         private bool ApplyLocalAction(Func<bool> operation)
         {
             if (IsWorldTransitioning || AwaitingWorldCommand)

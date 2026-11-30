@@ -808,6 +808,54 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void PersonalShopSavesStockAndExchangesRealGoodsForTheBuyersGold()
+        {
+            var seller = new VillageState();
+            var buyer = new VillageState();
+            Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, 5), Is.True);
+            int entryId = seller.Inventory.Entries[0].Id;
+            Assert.That(seller.TryListPersonalShopItem(entryId, -1, 0), Is.False);
+            Assert.That(seller.Inventory.Count(ItemIds.Potato), Is.EqualTo(5));
+            Assert.That(seller.TryListPersonalShopItem(entryId, 2, 1), Is.True);
+            Assert.That(seller.Inventory.Count(ItemIds.Potato), Is.Zero);
+            seller = VillageState.Restore(seller.Export());
+            var listing = seller.PersonalShop.Entries[0];
+            Assert.That((listing.X, listing.Y, listing.Quantity), Is.EqualTo((2, 1, 5)));
+            Assert.That(seller.TrySellPersonalShopItem(buyer, listing.Id), Is.False);
+            Assert.That(listing.Quantity, Is.EqualTo(5));
+
+            int price = listing.Spec.Price;
+            Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, price * 2), Is.True);
+            Assert.That(seller.TrySellPersonalShopItem(buyer, listing.Id), Is.True);
+            Assert.That(seller.Gold, Is.EqualTo(price));
+            Assert.That(buyer.Gold, Is.EqualTo(price));
+            Assert.That(buyer.Inventory.Count(ItemIds.Potato), Is.EqualTo(1));
+            Assert.That(seller.TryWithdrawPersonalShopItem(listing.Id), Is.True);
+            Assert.That(seller.Inventory.Count(ItemIds.Potato), Is.EqualTo(4));
+            Assert.That(seller.PersonalShop.Entries, Is.Empty);
+            Assert.That(seller.TrySellPersonalShopItem(buyer, listing.Id), Is.False);
+        }
+
+        [Test]
+        public void PersonalShopSaleStaysListedWhenTheSellerCannotReceiveGold()
+        {
+            var seller = new VillageState();
+            var buyer = new VillageState();
+            Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, 1), Is.True);
+            Assert.That(seller.TryListPersonalShopItem(seller.Inventory.Entries[0].Id, 0, 0), Is.True);
+            var listing = seller.PersonalShop.Entries[0];
+            int price = listing.Spec.Price;
+            Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, price), Is.True);
+            int slots = seller.Inventory.Columns * seller.Inventory.Rows;
+            Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, slots * listing.Spec.MaxStack), Is.True);
+            Assert.That(seller.TrySellPersonalShopItem(buyer, listing.Id), Is.False);
+            Assert.That(buyer.Gold, Is.EqualTo(price));
+            Assert.That(buyer.Inventory.Count(ItemIds.Potato), Is.Zero);
+            Assert.That(seller.TryWithdrawPersonalShopItem(listing.Id), Is.False);
+            Assert.That(seller.PersonalShop.Count(ItemIds.Potato), Is.EqualTo(1));
+        }
+
+        [Test]
         public void FailedPurchaseDoesNotChargeGoldOrGrantTheItem()
         {
             var state = new VillageState();

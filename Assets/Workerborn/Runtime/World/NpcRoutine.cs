@@ -22,7 +22,7 @@ namespace Workerborn
 
         internal NpcActivity Activity => HoldingConversation ? NpcActivity.Talking : RoutineActivity;
         private NpcActivity RoutineActivity => character.IsEating ? NpcActivity.Eating :
-            merchant != null ? NpcActivity.Shopping : character.Action switch
+            merchant != null || personalListing != 0 ? NpcActivity.Shopping : character.Action switch
         {
             WorkerAction.Moving => NpcActivity.Walking,
             WorkerAction.Harvesting => NpcActivity.Harvesting,
@@ -65,13 +65,14 @@ namespace Workerborn
                 character.IsLocallyControlled || !character.EnsureNavigation())
             {
                 conversation?.End();
+                StopPersonalShopping();
                 return;
             }
             if (ContinueConversation())
                 return;
             if (character.IsEating)
                 return;
-            if (customer != null || ContinueShopping())
+            if (customer != null || ContinueShopping() || ContinuePersonalShopping())
                 return;
 
             var next = NpcScheduleEntry.Resolve(npc.Definition.DailySchedule, game.State, npc.Definition.Job);
@@ -88,6 +89,8 @@ namespace Workerborn
                 conversation?.End();
                 return;
             }
+            if (BrowsePersonalShop())
+                return;
             TryPassingGreeting();
             if (ReturnToActivity())
                 return;
@@ -152,7 +155,7 @@ namespace Workerborn
                 if (state.CanEatFood(entry, out _, avoidOvereating: true) && character.CommandEat(entry.Id))
                     return true;
             }
-            return !hasFood && PlanFoodShopping();
+            return !hasFood && (BrowsePersonalShop(foodOnly: true) || PlanFoodShopping());
         }
 
         private void StartTask(FacilityTarget target)
@@ -276,6 +279,7 @@ namespace Workerborn
         private void OnDisable()
         {
             conversation?.End();
+            StopPersonalShopping();
             if (character != null && !character.IsLocallyControlled)
             {
                 StopShopping();

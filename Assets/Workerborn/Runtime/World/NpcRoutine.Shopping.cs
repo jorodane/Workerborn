@@ -6,17 +6,72 @@ namespace Workerborn
     {
         private const float CheckoutDelay = .85f;
         private const float ConversationSeconds = 1.9f;
+        private const float PersonalShopReach = 3f;
+        private const float PersonalShopCooldown = 18f;
         private VillageInteractable merchant;
         private WorldInteractable shoppingStep;
         private NpcRoutine customer;
         private float shopRetryAt;
         private float checkoutAt, conversationEndsAt;
         private bool checkedOut;
+        private int personalListing;
+        private float nextPersonalShopCheck, personalShopCheckoutAt;
         internal Vector3? ReturnPoint { get; set; }
 
         private bool AtCheckout => merchant != null && merchant.Routine != null && merchant.Routine.customer == this;
-        private bool AvailableToTrade => IsAvailableResident && !character.IsEating && !character.IsStandingUp &&
-            (character.Action is WorkerAction.Idle or WorkerAction.Sitting) && !AtCheckout && !HoldingConversation;
+        private bool ReadyToTrade => IsAvailableResident && !character.IsEating && !character.IsStandingUp &&
+            FreeToTalk && !AtCheckout && !HoldingConversation;
+        private bool AvailableToTrade => ReadyToTrade && personalListing == 0;
+        private bool CanBrowsePersonalShop => ReadyToTrade && npc.CanInteract && !game.Hud.IsDialogueOpen &&
+            character.SharesMap(game.Worker.StandingPosition) && character.InReach(game.Worker.StandingPosition, PersonalShopReach);
+
+        private bool BrowsePersonalShop(bool foodOnly = false)
+        {
+            if (Time.time < nextPersonalShopCheck || !CanBrowsePersonalShop || game.State.PersonalShop.Entries.Count == 0)
+                return false;
+            nextPersonalShopCheck = Time.time + RetryDelay;
+            var listing = game.State.FindPersonalShopOffer(character.CharacterState, foodOnly);
+            if (listing == null)
+                return false;
+            personalListing = listing.Id;
+            personalShopCheckoutAt = Time.time + CheckoutDelay;
+            nextPersonalShopCheck = Time.time + PersonalShopCooldown;
+            character.FaceConversationPartner(game.Worker.StandingPosition);
+            game.Hud.ShowNpcConversationLine(npc, "진열품을 보는 중");
+            return true;
+        }
+
+        private bool ContinuePersonalShopping()
+        {
+            if (personalListing == 0)
+                return false;
+            if (!CanBrowsePersonalShop)
+            {
+                StopPersonalShopping();
+                return false;
+            }
+            if (Time.time < personalShopCheckoutAt)
+                return true;
+            var listing = game.State.PersonalShop.Find(personalListing);
+            if (listing != null && game.SellPersonalShopItem(character, personalListing))
+            {
+                game.Hud.ShowNpcConversationLine(npc, $"{listing.Spec.Name} 하나 살게요.");
+                personalListing = -1;
+                personalShopCheckoutAt = Time.time + ConversationSeconds - CheckoutDelay;
+                return true;
+            }
+            StopPersonalShopping();
+            return false;
+        }
+
+        private void StopPersonalShopping()
+        {
+            if (personalListing == 0)
+                return;
+            personalListing = 0;
+            if (game != null && game.Hud != null)
+                game.Hud.HideNpcConversationBubble(npc);
+        }
 
         private bool PlanFoodShopping()
         {

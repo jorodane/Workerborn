@@ -29,7 +29,6 @@ namespace Workerborn
 
             if (Action != WorkerAction.Sitting)
                 Cancel();
-            FinishVisualJump();
             mealEntryId = entryId;
             EatingItemId = entry.ItemId;
             mealStartedAt = Time.time;

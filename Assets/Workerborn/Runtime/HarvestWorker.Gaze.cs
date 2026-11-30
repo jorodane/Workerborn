@@ -19,7 +19,7 @@ namespace Workerborn
             if (animationDriver == null)
                 return;
             if (village == null || village.IsWorldTransitioning || CharacterState is not { Health: > 0 } || IsEating ||
-                restingVisual != null || jumpingVisual != null || IsStandingUp || CarriedLogs > 0)
+                restingVisual != null || IsStandingUp || CarriedLogs > 0)
             {
                 hoveredGaze = default;
                 animationDriver.SetGazeTarget(null);

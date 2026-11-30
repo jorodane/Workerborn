@@ -41,7 +41,7 @@ namespace Workerborn
     {
         private const int LoadoutSaveSchema = 17;
         private const int EquipmentSetsSaveSchema = 18;
-        public const int CurrentSaveSchema = NutritionSaveSchema;
+        public const int CurrentSaveSchema = PersonalShopSaveSchema;
         public const int LevelLimit = 200;
         private double lifeStartedAt;
         public bool AwaitingIncarnation { get; private set; }
@@ -125,6 +125,7 @@ namespace Workerborn
             Health = HealthLimit;
             RestoreStamina(StaminaLimit);
             Inventory = new GridInventory(InventoryColumns, BaseInventoryRows);
+            PersonalShop = new GridInventory(PersonalShopColumns, PersonalShopRows);
             CursorItem = null;
             cursorItemWasSplit = false;
             pendingHarvests.Clear();
@@ -180,7 +181,7 @@ namespace Workerborn
         private bool HasVillageProgress => Level != 1 || Experience != 0 || LifeDay != 1 || AttributePoints != 0 ||
             Strength != 0 || Dexterity != 0 || Knowledge != 0 || Grit != 0 || Digestion != 0 || Job != JobStatus.None ||
             Inventory.Entries.Count != 0 || ActiveEquipment.Items.Count != 0 || OtherEquipment.Items.Count != 0 ||
-            CursorItem != null || pendingHarvests.Count != 0;
+            CursorItem != null || pendingHarvests.Count != 0 || PersonalShop.Entries.Count != 0;
 
         public VillageWorldRecord ExportWorld() => new VillageWorldRecord
         {

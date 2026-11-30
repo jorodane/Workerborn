@@ -157,7 +157,6 @@ namespace Workerborn
                 return false;
 
             Cancel();
-            FinishVisualJump();
             ClearStandUp();
             StandUpFromBed();
             if (!agent.Warp(point.position))

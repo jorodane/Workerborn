@@ -168,15 +168,6 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Jump",
-                    "type": "Button",
-                    "id": "c83dd3ea-5077-4f14-920c-2178b852cad5",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
                     "name": "Shortcut1",
                     "type": "Button",
                     "id": "5a318d3a-8b6d-5ca0-a6e3-e78f39c6778e",
@@ -436,7 +427,7 @@
                 {
                     "name": "",
                     "id": "afde6955-9aec-5a40-a8a6-7efc08439846",
-                    "path": "<Keyboard>/c",
+                    "path": "<Keyboard>/space",
                     "interactions": "",
                     "processors": "",
                     "groups": "Keyboard&Mouse",
@@ -573,17 +564,6 @@
                     "processors": "",
                     "groups": "",
                     "action": "Chat",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "6ba4715f-3b54-499a-be52-181a34cfb6a0",
-                    "path": "<Keyboard>/space",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Jump",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

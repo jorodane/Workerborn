@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,7 +5,7 @@ namespace Workerborn
 {
     public sealed class InventoryWindowView : VillageWindowView
     {
-        private enum Tab { Equipment, Shop }
+        private enum Tab { Equipment, PersonalShop, Merchant }
 
         [SerializeField]
         private RectTransform scrollContent;
@@ -21,11 +20,12 @@ namespace Workerborn
         [SerializeField]
         private GridLayoutGroup gridLayout;
         [SerializeField] private RectTransform mainBubble;
-        [SerializeField] private WindowTransition[] tabPanels;
+        [SerializeField] private WindowTransition tabBubble;
+        [SerializeField] private RectTransform[] tabPanels;
         [SerializeField] private Button[] tabButtons;
         [SerializeField] private Color selectedTabColor = new Color(.84f, .88f, .95f);
         [SerializeField] private RectTransform shopSocket;
-        [SerializeField] private TMP_Text shopHint;
+        [SerializeField] private PersonalShopView personalShop;
         [SerializeField]
         private EquipmentSlotPointer[] equipment;
         [SerializeField]
@@ -35,20 +35,22 @@ namespace Workerborn
         private Color idleEquipmentSetColor;
         private Color idleTabColor;
         private UiItemView[] equippedItems;
-        private float[] tabHeights;
         private Tab? selectedTab;
         private Tab? tabBeforeTrade;
-        private WindowTransition visiblePanel;
-        private float mainHeight;
+        private Vector2 resizeFrom, resizeTo;
+        private float resizeStartedAt;
+        private float tabTop;
+        private bool resizing;
         private bool trading;
-        protected override float MinimizedHeight => 66f;
+        private const float TabResizeSeconds = .24f;
         public RectTransform ItemLayer => itemLayer;
         public RectTransform ItemViewport => itemViewport;
         public Vector2 CellSize => gridLayout.cellSize + gridLayout.spacing;
         internal RectTransform MainBubble => mainBubble;
-        internal RectTransform VisibleTab => visiblePanel != null && visiblePanel.isActiveAndEnabled
-            ? (RectTransform)visiblePanel.transform : null;
+        private RectTransform TabRect => (RectTransform)tabBubble.transform;
+        internal RectTransform VisibleTab => tabBubble.isActiveAndEnabled ? TabRect : null;
         internal RectTransform ShopSocket => shopSocket;
+        internal PersonalShopView PersonalShop => personalShop;
         internal float MaximumHeight { get; private set; }
 
         public void ShowPlacement(int x, int y, int width, int height)
@@ -66,18 +68,14 @@ namespace Workerborn
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
-            GetComponent<WindowTransition>().MotionChanged += hud.UpdateTopShortcutPosition;
-            mainHeight = mainBubble.rect.height;
-            MaximumHeight = mainHeight;
+            tabTop = -TabRect.anchoredPosition.y - ((RectTransform)TabRect.parent).anchoredPosition.y;
+            MaximumHeight = mainBubble.rect.height;
             idleTabColor = tabButtons[0].targetGraphic.color;
-            tabHeights = new float[tabPanels.Length];
+            personalShop.Bind(game, hud);
             for (int i = 0; i < tabButtons.Length; i++)
             {
                 var tab = (Tab)i;
-                var panel = tabPanels[i];
-                panel.MotionChanged += hud.UpdateTopShortcutPosition;
-                tabHeights[i] = PanelHeight(panel);
-                MaximumHeight = Mathf.Max(MaximumHeight, tabHeights[i]);
+                MaximumHeight = Mathf.Max(MaximumHeight, tabTop + tabPanels[i].rect.height);
                 tabButtons[i].onClick.AddListener(() =>
                 {
                     if (!Hud.HasQuantityPrompt)
@@ -96,12 +94,6 @@ namespace Workerborn
             itemLayer.GetComponent<InventoryGridPointer>().Hud = hud;
         }
 
-        private static float PanelHeight(WindowTransition transition)
-        {
-            var panel = (RectTransform)transition.transform;
-            return panel.rect.height - panel.anchoredPosition.y - ((RectTransform)panel.parent).anchoredPosition.y;
-        }
-
         private void SelectTab(Tab? tab)
         {
             if (selectedTab == tab)
@@ -112,35 +104,49 @@ namespace Workerborn
 
             if (tab == null)
             {
-                if (visiblePanel != null && !visiblePanel.PlayClosing())
-                    visiblePanel.gameObject.SetActive(false);
-                SetExpandedHeight(mainHeight);
+                if (!tabBubble.PlayClosing())
+                    tabBubble.gameObject.SetActive(false);
+                SetExpandedHeight(mainBubble.rect.height);
                 return;
             }
 
-            var panel = tabPanels[(int)tab.Value];
-            if (visiblePanel != null && visiblePanel != panel)
-                visiblePanel.gameObject.SetActive(false);
-            visiblePanel = panel;
-            SetExpandedHeight(tabHeights[(int)tab.Value]);
-            panel.gameObject.SetActive(true);
-            panel.PlayOpening();
+            int selected = (int)tab.Value;
+            for (int i = 0; i < tabPanels.Length; i++)
+                tabPanels[i].gameObject.SetActive(i == selected);
+            Vector2 size = tabPanels[selected].rect.size;
+            SetExpandedHeight(tabTop + size.y);
+            if (tabBubble.gameObject.activeSelf && !tabBubble.IsClosing)
+            {
+                resizeFrom = TabRect.sizeDelta;
+                resizeTo = size;
+                resizeStartedAt = Time.unscaledTime;
+                resizing = true;
+                return;
+            }
+
+            resizing = false;
+            TabRect.sizeDelta = size;
+            tabBubble.gameObject.SetActive(true);
+            tabBubble.PlayOpening();
         }
 
-        private void OnEnable() => HideClosedTab();
-
-        private void HideClosedTab()
+        private void LateUpdate()
         {
-            if (selectedTab == null && visiblePanel != null)
-                visiblePanel.gameObject.SetActive(false);
+            if (!resizing)
+                return;
+            float t = Mathf.Clamp01((Time.unscaledTime - resizeStartedAt) / TabResizeSeconds);
+            float remaining = 1f - t;
+            TabRect.sizeDelta = Vector2.Lerp(resizeFrom, resizeTo, 1f - remaining * remaining * remaining);
+            resizing = t < 1f;
         }
 
-        protected override void SetBodyExpanded(bool expanded)
+        private void OnEnable()
         {
-            if (!expanded)
-                HideClosedTab();
-            base.SetBodyExpanded(expanded);
-            mainBubble.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, expanded ? mainHeight : Rect.rect.height);
+            resizing = false;
+            if (selectedTab is Tab tab)
+                TabRect.sizeDelta = tabPanels[(int)tab].rect.size;
+            else
+                tabBubble.gameObject.SetActive(false);
         }
 
         internal void SetTrading(bool active)
@@ -148,19 +154,19 @@ namespace Workerborn
             if (trading == active)
                 return;
             trading = active;
-            shopHint.gameObject.SetActive(!active);
+            tabButtons[(int)Tab.Merchant].gameObject.SetActive(active);
             if (active)
             {
                 tabBeforeTrade = selectedTab;
-                SetBodyExpanded(true);
-                SelectTab(Tab.Shop);
+                SelectTab(Tab.Merchant);
             }
-            else if (selectedTab == Tab.Shop)
+            else if (selectedTab == Tab.Merchant)
                 SelectTab(tabBeforeTrade);
         }
 
         public override void Refresh()
         {
+            personalShop.Refresh();
             var inventory = Game.State.Inventory;
             int cells = inventory.Columns * inventory.Rows;
             while (cellLayer.childCount < cells)

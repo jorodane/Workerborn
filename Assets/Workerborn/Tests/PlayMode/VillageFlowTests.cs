@@ -552,28 +552,18 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator SpaceLiftsOnlyThePlayerVisual()
+        public IEnumerator SpaceSitsAndStandsWhenNoMountIsNearby()
         {
             var keyboard = InputSystem.AddDevice<Keyboard>();
             try
             {
-                Vector3 standing = game.Worker.transform.position;
-                var visual = game.PlayerActor.VisualRoot;
-                var animator = game.PlayerActor.Animator;
-                var leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
-                var rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
-                float FootHeight() => Mathf.Min(leftFoot.position.y, rightFoot.position.y);
-                float groundHeight = FootHeight();
-                Vector3 original = visual.localPosition;
+                Assert.That(game.FindNearbyMount(null), Is.Null);
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space));
-                yield return Until(() => FootHeight() > groundHeight + .1f, 1f);
-                var animation = game.Worker.GetComponent<WorkerAnimation>();
-                Assert.That(animation.Gesture, Is.EqualTo(WorkerGesture.Jump));
-                Assert.That(animation.GestureProgress, Is.GreaterThan(0f));
-                Assert.That(Vector3.Distance(game.Worker.transform.position, standing), Is.LessThan(.002f));
-                Assert.That(Vector3.Distance(game.Worker.GetComponent<NavMeshAgent>().nextPosition, standing), Is.LessThan(.002f));
-                Assert.That(visual.localPosition, Is.EqualTo(original));
-                yield return Until(() => animation.Gesture == WorkerGesture.None, 1f);
+                yield return Until(() => game.Worker.Action == WorkerAction.Sitting, 1f);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space));
+                yield return Until(() => game.Worker.Action == WorkerAction.Idle, 2f);
             }
             finally
             {
@@ -781,16 +771,18 @@ namespace Workerborn.Tests
             Assert.That(slots.Length, Is.EqualTo(10));
             var first = slots.Single(slot => slot.Index == 0);
             var last = slots.Single(slot => slot.Index == 9);
-            var inventory = game.Hud.OpenWindow("inventory") as InventoryWindowView;
-            inventory.Refresh();
+            var inventoryButton = GameObject.Find("Toggle inventory").GetComponent<Button>();
+            inventoryButton.onClick.Invoke();
+            var inventory = UnityEngine.Object.FindFirstObjectByType<InventoryWindowView>();
             yield return new WaitForSecondsRealtime(.35f);
             Canvas.ForceUpdateCanvases();
-            Assert.That(bar.Rect.position.y, Is.LessThan(inventory.MainBubble.TransformPoint(inventory.MainBubble.rect.min).y));
+            Assert.That(bar.Rect.position.y, Is.EqualTo(top).Within(.1f));
             Assert.That(inventory.VisibleTab, Is.Null);
+            Assert.That(inventory.GetComponentsInChildren<Button>(true).Any(button => button.name == "Minimize"), Is.False);
             Assert.That(inventory.GetComponentsInChildren<ItemShortcutSlotView>(true), Is.Empty);
             var speechBackdrop = game.Hud.Library.PlayerOverhead.transform.Find("Speech bubble").GetComponent<Image>();
             var backdrops = inventory.GetComponentsInChildren<Image>(true).Where(image => image.name == "Bubble background").ToArray();
-            Assert.That(backdrops, Has.Length.EqualTo(3));
+            Assert.That(backdrops, Has.Length.EqualTo(2));
             foreach (var backdrop in backdrops)
             {
                 Assert.That(backdrop.sprite, Is.SameAs(speechBackdrop.sprite));
@@ -799,6 +791,8 @@ namespace Workerborn.Tests
             }
             var shiftRow = GameObject.Find("Shift shortcuts");
             Assert.That(shiftRow, Is.Not.Null);
+            var shiftRect = (RectTransform)shiftRow.transform;
+            Assert.That(inventory.MainBubble.position.y, Is.LessThan(shiftRect.TransformPoint(shiftRect.rect.min).y));
             var shifted = shiftRow.GetComponentsInChildren<ItemShortcutSlotView>();
             Assert.That(shifted.Select(slot => slot.Binding), Is.EquivalentTo(Enumerable.Range(10, 10)));
             var shiftFirst = shifted.Single(slot => slot.Binding == VillageState.ItemShortcutCount);
@@ -833,16 +827,20 @@ namespace Workerborn.Tests
                 Assert.That(state.ItemShortcutAt(VillageState.ItemShortcutCount), Is.EqualTo(ItemIds.Bread));
                 Assert.That(state.ItemShortcutAt(0), Is.EqualTo(ItemIds.Axe));
                 Assert.That(shiftRow.activeInHierarchy, Is.True);
-                FindButton(inventory, "상점").onClick.Invoke();
-                Assert.That(inventory.GetComponentsInChildren<TMP_Text>().Single(text => text.name == "Shop hint").text,
-                    Does.Contain("상인과 거래"));
+                FindButton(inventory, "나의 상점").onClick.Invoke();
+                Assert.That(inventory.PersonalShop.gameObject.activeInHierarchy, Is.True);
+                var equipmentBubble = inventory.VisibleTab;
+                yield return Until(() => equipmentBubble.localScale == Vector3.one, 1f);
+                Vector2 shopSize = equipmentBubble.rect.size;
                 var equipmentTab = FindButton(inventory, "장비");
                 equipmentTab.onClick.Invoke();
                 Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Is.Not.Empty);
-                var equipmentBubble = inventory.VisibleTab;
-                yield return Until(() => equipmentBubble.localScale == Vector3.one, 1f);
-                Assert.That(bar.Rect.position.y, Is.LessThan(equipmentBubble.TransformPoint(equipmentBubble.rect.min).y));
-                game.Hud.CloseWindow("inventory");
+                Assert.That(inventory.VisibleTab, Is.SameAs(equipmentBubble));
+                Assert.That(equipmentBubble.localScale, Is.EqualTo(Vector3.one));
+                Assert.That(equipmentBubble.rect.size, Is.EqualTo(shopSize));
+                yield return Until(() => equipmentBubble.rect.width < shopSize.x - 20f, 1f);
+                Assert.That(bar.Rect.position.y, Is.EqualTo(top).Within(.1f));
+                inventoryButton.onClick.Invoke();
                 yield return Until(() => !inventory.gameObject.activeSelf, 1f);
                 yield return Until(() => Mathf.Abs(bar.Rect.position.y - top) < .1f, 1f);
                 Assert.That(shiftRow.activeInHierarchy, Is.False);
@@ -852,6 +850,11 @@ namespace Workerborn.Tests
                 yield return Until(() => inventory.VisibleTab == null, 1f);
                 game.Hud.CloseWindow("inventory");
                 yield return Until(() => !inventory.gameObject.activeSelf, 1f);
+                var shiftButton = GameObject.Find("Toggle Shift shortcuts").GetComponent<Button>();
+                shiftButton.onClick.Invoke();
+                yield return Until(() => shiftRow.activeInHierarchy, 1f);
+                shiftButton.onClick.Invoke();
+                yield return Until(() => !shiftRow.activeInHierarchy, 1f);
 
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Digit1));
                 yield return Until(() => state.Equipment.TryGetValue(EquipmentSlot.MainHand, out var id) && id == ItemIds.Axe, 1f);
@@ -2440,7 +2443,7 @@ namespace Workerborn.Tests
             Assert.That(shop.gameObject.activeInHierarchy, Is.False);
             Assert.That(game.Hud.IsShopOpen, Is.True);
             Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Is.Not.Empty);
-            FindButton(inventory, "상점").onClick.Invoke();
+            FindButton(inventory, "거래").onClick.Invoke();
             Assert.That(shop.gameObject.activeInHierarchy, Is.True);
             yield return Until(() => openingContent.localScale == Vector3.one, 1f);
 
@@ -2476,6 +2479,44 @@ namespace Workerborn.Tests
             yield return Until(() => !dialogue.isActiveAndEnabled, 1f);
             Assert.That(shop.gameObject.activeSelf, Is.False);
             Assert.That(inventory.gameObject.activeSelf, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator VillagerBrowsesAndBuysARealItemFromThePersonalShopAfterTheBagCloses()
+        {
+            var farmer = game.FindInteraction(VillageRole.Farmer);
+            foreach (var resident in game.Interactables)
+                if (resident.Routine != null)
+                    resident.Routine.enabled = false;
+            var buyer = farmer.GetComponent<HarvestWorker>();
+            Assert.That(game.Worker.WarpTo(buyer.StandingPosition), Is.True);
+            int sellerGold = game.State.Gold;
+            int buyerGold = buyer.CharacterState.Gold;
+            int buyerStock = buyer.CharacterState.Inventory.Count(ItemIds.Branch);
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Branch, 3), Is.True);
+            var entry = game.State.Inventory.Entries.Single(item => item.ItemId == ItemIds.Branch);
+            var inventory = (InventoryWindowView)game.Hud.OpenWindow("inventory");
+            inventory.Refresh();
+            FindButton(inventory, "나의 상점").onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.35f);
+            Canvas.ForceUpdateCanvases();
+
+            var grid = (RectTransform)inventory.PersonalShop.transform.Find("Personal shop grid");
+            var target = grid.TransformPoint(new Vector3(grid.rect.xMin + 26f, grid.rect.yMax - 26f));
+            Vector2 point = RectTransformUtility.WorldToScreenPoint(null, target);
+            game.Hud.BeginItemDrag(entry.Id, point);
+            game.Hud.EndItemDrag(point);
+            Assert.That(game.State.Inventory.Count(ItemIds.Branch), Is.Zero);
+            Assert.That(game.State.PersonalShop.Count(ItemIds.Branch), Is.EqualTo(3));
+            game.Hud.CloseWindow("inventory");
+
+            farmer.Routine.enabled = true;
+            yield return Until(() => farmer.Routine.Activity == NpcActivity.Shopping, 3f);
+            int price = ItemCatalog.Get(ItemIds.Branch).Price;
+            yield return Until(() => game.State.Gold == sellerGold + price, 3f);
+            Assert.That(buyer.CharacterState.Gold, Is.EqualTo(buyerGold - price));
+            Assert.That(buyer.CharacterState.Inventory.Count(ItemIds.Branch), Is.EqualTo(buyerStock + 1));
+            Assert.That(game.State.PersonalShop.Count(ItemIds.Branch), Is.EqualTo(2));
         }
 
         [UnityTest]
@@ -2707,6 +2748,7 @@ namespace Workerborn.Tests
                 Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Moving));
                 Assert.That(game.Hud.InventoryOpen, Is.True);
                 Assert.That(inventory.VisibleTab, Is.SameAs(equipment));
+                Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Is.Not.Empty);
                 Assert.That(game.Hud.IsDialogueOpen, Is.False);
                 Assert.That(quests.gameObject.activeSelf, Is.True);
             }
@@ -2788,7 +2830,7 @@ namespace Workerborn.Tests
                     position = startPointer
                 };
                 handle.OnBeginDrag(drag);
-                drag.position += new Vector2(-Screen.width * .06f, Screen.height * .08f);
+                drag.position += new Vector2(-Screen.width * .06f, -Screen.height * .08f);
                 handle.OnDrag(drag);
                 handle.OnEndDrag(drag);
                 var moved = inventory.Rect.anchoredPosition;
@@ -3334,7 +3376,7 @@ namespace Workerborn.Tests
             var keyboard = InputSystem.AddDevice<Keyboard>();
             try
             {
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.C));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space));
                 yield return Until(() => worker.CurrentMount == horse, 2f);
                 Assert.That(horse.Rider, Is.EqualTo(worker.CharacterId));
                 Assert.That(worker.Actor.VisualRoot.localPosition.y, Is.GreaterThan(standingHeight));
@@ -3354,7 +3396,7 @@ namespace Workerborn.Tests
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
                 yield return null;
                 Assert.That(agent.speed, Is.EqualTo(horse.Speed(walk: false)));
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.C));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Space));
                 yield return Until(() => worker.CurrentMount == null, 2f);
             }
             finally

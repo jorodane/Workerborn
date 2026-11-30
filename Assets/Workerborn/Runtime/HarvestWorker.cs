@@ -19,7 +19,6 @@ namespace Workerborn
     public sealed partial class HarvestWorker : MonoBehaviour
     {
         internal const float DefaultPickupDistance = GroundDropSave.PickupDistance;
-        private const float JumpHeight = .6f;
         [SerializeField, Min(.1f)] private float runSpeed = 3.7f;
         [SerializeField, Min(.1f)] private float walkSpeed = 1.65f;
         [Header("Nearby Pickup")]
@@ -74,10 +73,6 @@ namespace Workerborn
         private System.Action afterStanding;
         private float nextCollect;
         private int consecutiveCollections;
-        private Transform jumpingVisual;
-        private Vector3 jumpBase;
-        private float jumpStartedAt;
-        private bool jumpUsesClip;
         private Transform restingVisual;
         private Vector3 restBase;
         private Quaternion restRotation;
@@ -107,7 +102,6 @@ namespace Workerborn
         public bool HasPendingDrop => pendingDrop != null;
         internal bool IsApproachingInteraction => Action == WorkerAction.Moving &&
             (pendingDrop != null || pickupTarget.IsAssigned || interactionTarget != null);
-        internal float VisualJumpOffset { get; private set; }
         internal SkillId? DisplayedWorkSkill => ActiveCrop?.Definition.Skill ??
             (CurrentTimberSwing != TimberSwing.None ? SkillId.Woodcutting :
                 Time.unscaledTime < workFeedbackUntil ? completedWorkSkill : null);
@@ -223,7 +217,6 @@ namespace Workerborn
                 (occupiedSeat.AnimationRoot(occupiedSeatFacing) - occupiedSeatRoot).sqrMagnitude > .0004f ||
                 Quaternion.Angle(occupiedSeatFacing, transform.rotation) > .5f))
                 Cancel();
-            UpdateVisualJump();
             UpdateEating();
             bool working = Action is WorkerAction.Harvesting or WorkerAction.Attacking;
             bool carried = UpdateTimberCarry();
@@ -274,54 +267,10 @@ namespace Workerborn
             ReadInput();
             if (village != null && village.Hud.WorldActionsLocked && !followingDialogue && (Action != WorkerAction.Idle || IsEating))
                 Cancel();
-            if (WorkerbornInput.Pressed("Gameplay/Sit"))
+            if (WorkerbornInput.Pressed("Gameplay/Sit") && village?.Hud?.ConsumesSitInput != true)
                 ToggleSitOrRide();
-            if (WorkerbornInput.Pressed("Gameplay/Jump") && (village == null || !village.Hud.HandleDialoguePageInput()))
-                CommandJump();
             UpdateManualMovement();
             UpdateNearbyCollection();
-        }
-
-        private void UpdateVisualJump()
-        {
-            if (jumpingVisual != null)
-            {
-                float progress = (Time.time - jumpStartedAt) / WorkerAnimation.JumpSeconds;
-                if (progress >= 1f || !AcceptsInteractionCommands || Action == WorkerAction.Sitting)
-                    FinishVisualJump();
-                else
-                {
-                    // Peers without the jump clip can still show the visual hop.
-                    VisualJumpOffset = JumpHeight * 4f * progress * (1f - progress);
-                    if (!jumpUsesClip)
-                        jumpingVisual.localPosition = jumpBase + Vector3.up * VisualJumpOffset;
-                }
-            }
-        }
-
-        internal void CommandJump()
-        {
-            if (jumpingVisual != null || IsStandingUp || CarriedLogs > 0 || !AcceptsInteractionCommands ||
-                Action is not (WorkerAction.Idle or WorkerAction.Moving))
-                return;
-            StopEating();
-            jumpingVisual = actor?.VisualRoot;
-            if (jumpingVisual == null)
-                return;
-            jumpBase = jumpingVisual.localPosition;
-            jumpStartedAt = Time.time;
-            animationDriver?.SetGesture(WorkerGesture.Jump);
-            jumpUsesClip = animationDriver?.Gesture == WorkerGesture.Jump;
-        }
-
-        private void FinishVisualJump()
-        {
-            if (jumpingVisual != null && !jumpUsesClip)
-                jumpingVisual.localPosition = jumpBase;
-            jumpingVisual = null;
-            VisualJumpOffset = 0f;
-            if (animationDriver?.Gesture == WorkerGesture.Jump)
-                animationDriver.SetGesture(WorkerGesture.None);
         }
 
         internal bool ToggleSit(SeatSlot preferred = null)
@@ -337,7 +286,6 @@ namespace Workerborn
                 return false;
 
             Cancel();
-            FinishVisualJump();
             SeatSlot nearest = null;
             Vector3 foothold = default;
             Quaternion facing = default;
@@ -707,7 +655,6 @@ namespace Workerborn
                 return;
             }
             Cancel();
-            FinishVisualJump();
             Face(target.transform.position);
             strikeTarget = target;
             Action = WorkerAction.Attacking;
@@ -1029,7 +976,6 @@ namespace Workerborn
             WorkSequence++;
             workFeedbackUntil = 0f;
             savedHarvestProgress = 0f;
-            FinishVisualJump();
             harvestOrigin = HarvestPoint;
             Face(harvestOrigin);
             if (cropTarget is LoggingTree tree && village != null)
@@ -1215,7 +1161,6 @@ namespace Workerborn
             EndRiding(false, parkForTravel: true);
             FinishTimberTravel();
             Cancel();
-            FinishVisualJump();
             ClearStandUp();
             StandUpFromBed();
             ResetCollectHold();
@@ -1236,7 +1181,6 @@ namespace Workerborn
             EndRiding(false, parkForTravel: true);
             FinishTimberTravel();
             Cancel();
-            FinishVisualJump();
             ClearStandUp();
             StandUpFromBed();
             return agent.Warp(position);
@@ -1260,7 +1204,6 @@ namespace Workerborn
 
         internal void LieOnBed(Transform pose)
         {
-            FinishVisualJump();
             ClearStandUp();
             restingVisual = actor?.VisualRoot;
             if (restingVisual == null)
@@ -1281,7 +1224,6 @@ namespace Workerborn
         {
             ClearGazeFocus();
             Cancel();
-            FinishVisualJump();
             ClearStandUp();
             StandUpFromBed();
             ResetCollectHold();

@@ -16,12 +16,18 @@ namespace Workerborn
         private RectTransform skillShortcutGhost;
         private Vector2 shortcutHome;
         private float shortcutScale = 1f;
+        private bool shiftLatched;
+        private Color idleShortcutControlColor;
+        private static readonly Color ActiveShortcutControlColor = new Color(.43f, .73f, .91f);
         private const float DockMargin = 14f;
         private const float RowGap = 6f;
         private const float BottomMenuClearance = 32f;
 
-        private static int ShortcutOffset => WorkerbornInput.Held("Gameplay/ShortcutBank") ? VillageState.ItemShortcutCount : 0;
-        private bool ShowBothShortcutRows => InventoryOpen || IsHoldingItem || skillShortcutGhost != null;
+        private bool ShiftBankActive => shiftLatched || WorkerbornInput.Held("Gameplay/ShortcutBank");
+        private int ShortcutOffset => ShiftBankActive ? VillageState.ItemShortcutCount : 0;
+        private bool ShowBothShortcutRows => InventoryOpen || shiftLatched || IsHoldingItem || skillShortcutGhost != null;
+        private float ShortcutRowHeight => itemShortcuts.Rect.rect.height * shortcutScale;
+        private float InventoryDockTop => shortcutHome.y - 2f * (ShortcutRowHeight + RowGap);
         private static bool IsTextInputFocused => EventSystem.current?.currentSelectedGameObject != null &&
             EventSystem.current.currentSelectedGameObject.GetComponent<TMP_InputField>() is { isFocused: true };
 
@@ -33,6 +39,7 @@ namespace Workerborn
         {
             if (itemShortcuts != null)
                 itemShortcuts.gameObject.SetActive(!game.State.AwaitingIncarnation);
+            shortcutControls.gameObject.SetActive(!game.State.AwaitingIncarnation);
             RefreshItemShortcutBar();
         }
 
@@ -47,6 +54,13 @@ namespace Workerborn
             shiftShortcuts.Rect.anchoredPosition = primary.anchoredPosition - Vector2.up * (primary.rect.height + RowGap);
             shiftShortcuts.Bind(this);
             shiftShortcuts.gameObject.SetActive(false);
+            idleShortcutControlColor = shiftButton.targetGraphic.color;
+            inventoryButton.onClick.AddListener(() =>
+            {
+                if (!HasQuantityPrompt && !game.AwaitingWorldCommand)
+                    ToggleWindow("inventory");
+            });
+            shiftButton.onClick.AddListener(() => shiftLatched = !shiftLatched);
         }
 
         private Rect BoundsOnCanvas(RectTransform content)
@@ -64,7 +78,9 @@ namespace Workerborn
             Rect canvas = CanvasRect.rect;
             Rect status = BoundsOnCanvas(characterStatus.Rect);
             Rect time = BoundsOnCanvas((RectTransform)clock.transform);
-            float width = itemShortcuts.Rect.rect.width;
+            float controlsWidth = shortcutControls.rect.width + RowGap;
+            float barWidth = itemShortcuts.Rect.rect.width;
+            float width = barWidth + controlsWidth;
             float left = status.xMax + RowGap;
             float right = time.xMin - RowGap;
             float space = right - left;
@@ -78,9 +94,11 @@ namespace Workerborn
                 top = Mathf.Min(status.yMin, bottom) - canvas.yMax - RowGap;
             }
             shortcutScale = Mathf.Clamp(space / width, .1f, 1f);
-            float halfWidth = width * shortcutScale * .5f;
-            shortcutHome = new Vector2(Mathf.Clamp(canvas.center.x, left + halfWidth, right - halfWidth) - canvas.center.x, top);
+            float halfBarWidth = barWidth * shortcutScale * .5f;
+            float center = Mathf.Clamp(canvas.center.x, left + halfBarWidth + controlsWidth * shortcutScale, right - halfBarWidth);
+            shortcutHome = new Vector2(center - canvas.center.x, top);
             itemShortcuts.Rect.localScale = shiftShortcuts.Rect.localScale = Vector3.one * shortcutScale;
+            shortcutControls.localScale = Vector3.one * shortcutScale;
             if (views.TryGetValue("inventory", out var panel) && panel is InventoryWindowView inventory && inventory.IsOpen)
                 PlaceInventory(inventory);
             UpdateTopShortcutPosition();
@@ -89,48 +107,52 @@ namespace Workerborn
         private void PlaceInventory(InventoryWindowView inventory)
         {
             if (!inventory.HasSavedPosition)
-                inventory.Rect.anchoredPosition = shortcutHome;
-            float clearance = itemShortcuts == null ? 0f : 2f * itemShortcuts.Rect.rect.height * shortcutScale + 3f * RowGap;
-            float height = CanvasRect.rect.height + shortcutHome.y - clearance - BottomMenuClearance;
+                inventory.Rect.anchoredPosition = new Vector2(shortcutHome.x, InventoryDockTop);
+            KeepInventoryBelowShortcuts(inventory);
+            float height = CanvasRect.rect.height + InventoryDockTop - BottomMenuClearance;
             inventory.Rect.localScale = Vector3.one * Mathf.Clamp(height / inventory.MaximumHeight, .1f, shortcutScale);
         }
 
-        internal void UpdateTopShortcutPosition()
+        private void KeepInventoryBelowShortcuts(InventoryWindowView inventory)
+        {
+            var position = inventory.Rect.anchoredPosition;
+            if (position.y > InventoryDockTop)
+                inventory.Rect.anchoredPosition = new Vector2(position.x, InventoryDockTop);
+        }
+
+        private void UpdateTopShortcutPosition()
         {
             if (itemShortcuts == null || shiftShortcuts == null)
                 return;
 
             var bar = itemShortcuts.Rect;
-            Rect canvas = CanvasRect.rect;
-            float rowHeight = bar.rect.height * shortcutScale;
-            float visibleRows = shiftShortcuts.gameObject.activeSelf ? rowHeight * 2f + RowGap : rowHeight;
-            float center = canvas.center.x + shortcutHome.x;
-            float halfWidth = bar.rect.width * shortcutScale * .5f;
-            float y = shortcutHome.y;
-            if (views.TryGetValue("inventory", out var panel) && panel is InventoryWindowView inventory && inventory.gameObject.activeInHierarchy)
-            {
-                y = Below(inventory.MainBubble, y);
-                y = Below(inventory.VisibleTab, y);
-            }
-            bar.anchoredPosition = new Vector2(shortcutHome.x, y);
-            shiftShortcuts.Rect.anchoredPosition = bar.anchoredPosition - Vector2.up * (rowHeight + RowGap);
+            bar.anchoredPosition = shortcutHome;
+            shiftShortcuts.Rect.anchoredPosition = shortcutHome - Vector2.up * (ShortcutRowHeight + RowGap);
+            shortcutControls.anchoredPosition = shortcutHome - Vector2.right * ((bar.rect.width * .5f + RowGap) * shortcutScale);
+            inventoryButton.targetGraphic.color = InventoryOpen ? ActiveShortcutControlColor : idleShortcutControlColor;
+            shiftButton.targetGraphic.color = ShiftBankActive ? ActiveShortcutControlColor : idleShortcutControlColor;
+            var inventory = InventoryOpen ? (InventoryWindowView)views["inventory"] : null;
+            if (inventory != null)
+                KeepInventoryBelowShortcuts(inventory);
             if (areaAnnouncement != null)
             {
+                float visibleRows = shiftShortcuts.gameObject.activeSelf ? ShortcutRowHeight * 2f + RowGap : ShortcutRowHeight;
                 var announcement = (RectTransform)areaAnnouncement.transform;
+                Rect canvas = CanvasRect.rect;
+                float y = shortcutHome.y - visibleRows - DockMargin;
+                if (inventory != null)
+                {
+                    Rect bag = BoundsOnCanvas(inventory.MainBubble);
+                    float halfWidth = announcement.rect.width * .5f;
+                    if (bag.xMax > canvas.center.x - halfWidth && bag.xMin < canvas.center.x + halfWidth)
+                    {
+                        float bottom = inventory.VisibleTab is RectTransform tab
+                            ? Mathf.Min(bag.yMin, BoundsOnCanvas(tab).yMin) : bag.yMin;
+                        y = Mathf.Min(y, bottom - canvas.yMax - DockMargin);
+                    }
+                }
                 float minimum = -canvas.height + announcement.rect.height + BottomMenuClearance;
-                announcement.anchoredPosition = Vector2.up * Mathf.Max(minimum, y - visibleRows - DockMargin);
-            }
-
-            float Below(RectTransform bubble, float top)
-            {
-                if (bubble == null)
-                    return top;
-                Rect bounds = BoundsOnCanvas(bubble);
-                if (bounds.xMin >= center + halfWidth || bounds.xMax <= center - halfWidth ||
-                    bounds.yMax <= canvas.yMax + top - visibleRows)
-                    return top;
-                float below = bounds.yMin - canvas.yMax - RowGap;
-                return Mathf.Max(-canvas.height + visibleRows + BottomMenuClearance, Mathf.Min(top, below));
+                announcement.anchoredPosition = Vector2.up * Mathf.Max(minimum, y);
             }
         }
 

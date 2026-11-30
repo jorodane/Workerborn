@@ -74,6 +74,7 @@ def validate(path):
             value=mono.get(field)
             # All UI view object references must be authored; runtime only binds data/listeners.
             optional_chrome=(name=='WorldContextView' and field in {'closeButton','dragHandle','minimizeButton','windowBody'}
+                             or name=='InventoryWindowView' and field=='minimizeButton'
                              or name in {'ConversationWindowView','ShopWindowView'} and field in {'closeButton','dragHandle','minimizeButton'}
                              or name=='ItemTooltipView' and mono.get('windowId')=='tooltip' and field in {'closeButton','dragHandle','minimizeButton'}
                              or name=='PartTimeScheduleView' and mono.get('upcomingRows',0)>0 and field in {'dateLabel','previousDay','nextDay'})

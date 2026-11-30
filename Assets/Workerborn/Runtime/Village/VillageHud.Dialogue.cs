@@ -32,11 +32,13 @@ namespace Workerborn
                 OpenShop(target);
         }
 
-        internal bool HandleDialoguePageInput()
+        internal bool ConsumesSitInput => IsDialogueOpen || IsTextInputFocused;
+
+        private bool HandleDialoguePageInput()
         {
             if (!IsDialogueOpen || game.AwaitingWorldCommand || game.IsWorldTransitioning || IsChatTyping || HasQuantityPrompt)
                 return false;
-            bool space = WorkerbornInput.Pressed("Gameplay/Jump");
+            bool space = WorkerbornInput.Pressed("Gameplay/Sit");
             if (!space && !WorkerbornInput.Pressed("Gameplay/Chat"))
                 return false;
             var selected = EventSystem.current?.currentSelectedGameObject;

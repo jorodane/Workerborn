@@ -25,6 +25,7 @@ namespace Workerborn
         private int tooltipQuantity;
         private EquipmentCondition tooltipCondition;
         private QuantityAction? tradeTooltip;
+        private bool personalListing;
         public RectTransform Rect => (RectTransform)transform;
 
         public void Display(ItemDefinition definition, string itemId, int quantity, EquipmentCondition condition = default)
@@ -58,6 +59,7 @@ namespace Workerborn
         {
             tooltipHud = hud;
             tradeTooltip = QuantityAction.Sell;
+            personalListing = false;
             pointer.enabled = true;
             pointer.Hud = hud;
             pointer.EntryId = id;
@@ -65,10 +67,11 @@ namespace Workerborn
             background.raycastTarget = true;
         }
 
-        public void Shop(VillageHud hud, Action action)
+        public void Shop(VillageHud hud, Action action, bool personalListing = false)
         {
             tooltipHud = hud;
-            tradeTooltip = QuantityAction.Buy;
+            tradeTooltip = personalListing ? QuantityAction.Sell : QuantityAction.Buy;
+            this.personalListing = personalListing;
             pointer.enabled = false;
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() => action());
@@ -80,6 +83,7 @@ namespace Workerborn
         {
             tooltipHud = inspect;
             tradeTooltip = null;
+            personalListing = false;
             pointer.enabled = false;
             button.onClick.RemoveAllListeners();
             foreach (var graphic in GetComponentsInChildren<Graphic>(true))
@@ -99,7 +103,7 @@ namespace Workerborn
 
         public void OnPointerEnter(PointerEventData data) =>
             tooltipHud?.ShowItemTooltip(tooltipItem, data.position, tradeTooltip == QuantityAction.Sell ? tooltipQuantity : 0,
-                shopListing: tradeTooltip == QuantityAction.Buy, condition: tooltipCondition);
+                shopListing: tradeTooltip == QuantityAction.Buy, condition: tooltipCondition, personalListing: personalListing);
         public void OnPointerExit(PointerEventData data) => tooltipHud?.HideItemTooltip();
         private void OnDisable() => tooltipHud?.HideItemTooltip();
     }
