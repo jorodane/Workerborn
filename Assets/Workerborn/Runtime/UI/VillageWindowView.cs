@@ -20,6 +20,7 @@ namespace Workerborn
         private WindowTransition transition;
         protected VillagePrototype Game;
         protected VillageHud Hud;
+        protected virtual float MinimizedHeight => 30f;
         public string Id => windowId;
         public RectTransform Rect => (RectTransform)transform;
         internal bool HasSavedPosition => dragHandle != null && dragHandle.HasSavedPosition;
@@ -55,10 +56,10 @@ namespace Workerborn
             bodyInput.blocksRaycasts = enabled;
         }
 
-        protected void SetBodyExpanded(bool expanded)
+        protected virtual void SetBodyExpanded(bool expanded)
         {
             windowBody.SetActive(expanded);
-            Rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, expanded ? expandedHeight : 30f);
+            Rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, expanded ? expandedHeight : MinimizedHeight);
             WindowDragHandle.KeepOnScreen(Rect);
         }
 

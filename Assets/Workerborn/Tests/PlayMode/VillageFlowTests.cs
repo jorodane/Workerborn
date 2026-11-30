@@ -724,6 +724,39 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator PlayerStatusCentersProgressAndLayersExcessFullness()
+        {
+            var status = UnityEngine.Object.FindFirstObjectByType<PlayerStatusView>();
+            var labels = status.GetComponentsInChildren<TMP_Text>().ToDictionary(label => label.name);
+            var bars = status.GetComponentsInChildren<Image>().ToDictionary(image => image.name);
+            var state = game.State;
+            var save = state.Export();
+            save.level = 7;
+            save.totalLevel = Math.Max(save.totalLevel, 7);
+            save.experience = 21;
+            double threshold = state.FullnessLimit * state.Rules.Nutrition.overeatingThreshold;
+            save.fullness = threshold / 2d;
+            status.Refresh(game.LegendPlayerName, VillageState.Restore(save, state.Rules));
+
+            Assert.That(labels["Character name"].text, Is.EqualTo(game.LegendPlayerName));
+            Assert.That(labels["Level"].text, Is.EqualTo("Lv.7"));
+            Assert.That(labels["Experience value"].text, Is.EqualTo("23%"));
+            foreach (string label in new[] { "Experience value", "Health value", "Stamina value", "Fullness value" })
+                Assert.That(labels[label].alignment, Is.EqualTo(TextAlignmentOptions.Center));
+            Assert.That(bars["Experience bar"].fillAmount, Is.EqualTo(21f / 90f).Within(.001f));
+            Assert.That(bars["Fullness bar"].fillAmount, Is.EqualTo(.5f).Within(.001f));
+            Assert.That(bars["Fullness overflow bar"].fillAmount, Is.Zero);
+
+            save.fullness = (threshold + state.FullnessLimit) / 2d;
+            status.Refresh(game.LegendPlayerName, VillageState.Restore(save, state.Rules));
+            Assert.That(bars["Fullness bar"].fillAmount, Is.EqualTo(1f));
+            Assert.That(bars["Fullness overflow bar"].fillAmount, Is.EqualTo(.5f).Within(.001f));
+            Assert.That(bars["Fullness overflow bar"].transform.GetSiblingIndex(),
+                Is.GreaterThan(bars["Fullness bar"].transform.GetSiblingIndex()));
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator ItemShortcutsEquipToolsAndUsePotionsOutsideChat()
         {
             var state = game.State;
@@ -742,7 +775,15 @@ namespace Workerborn.Tests
             inventory.Refresh();
             yield return new WaitForSecondsRealtime(.35f);
             Canvas.ForceUpdateCanvases();
-            Assert.That(bar.Rect.position.y, Is.LessThan(inventory.Presentation.TransformPoint(inventory.Presentation.rect.min).y));
+            Assert.That(bar.Rect.position.y, Is.LessThan(inventory.MainBubble.TransformPoint(inventory.MainBubble.rect.min).y));
+            Assert.That(inventory.VisibleTab, Is.Null);
+            Assert.That(inventory.GetComponentsInChildren<ItemShortcutSlotView>(true), Is.Empty);
+            var shiftRow = GameObject.Find("Shift shortcuts");
+            Assert.That(shiftRow, Is.Not.Null);
+            var shifted = shiftRow.GetComponentsInChildren<ItemShortcutSlotView>();
+            Assert.That(shifted.Select(slot => slot.Binding), Is.EquivalentTo(Enumerable.Range(10, 10)));
+            var shiftFirst = shifted.Single(slot => slot.Binding == VillageState.ItemShortcutCount);
+            Assert.That(shiftFirst.transform.position.y, Is.LessThan(first.transform.position.y));
 
             var mouse = InputSystem.AddDevice<Mouse>();
             var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -766,30 +807,30 @@ namespace Workerborn.Tests
 
                 Assert.That(state.Inventory.TryAdd(ItemIds.Bread, 1), Is.True);
                 game.Hud.BeginItemDrag(state.Inventory.Entries.Single(item => item.ItemId == ItemIds.Bread).Id, Center(first.transform));
-                GameObject shiftRow = null;
-                yield return Until(() => (shiftRow = GameObject.Find("Shift shortcuts")) != null, 1f);
-                var shifted = shiftRow.GetComponentsInChildren<ItemShortcutSlotView>();
-                Assert.That(shifted.Length, Is.EqualTo(10));
                 Assert.That(first.Binding, Is.Zero);
-                var shiftFirst = shifted.Single(slot => slot.Binding == VillageState.ItemShortcutCount);
-                Assert.That(shiftFirst.transform.position.y, Is.LessThan(first.transform.position.y));
                 shiftFirst.OnPointerClick(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left });
                 Assert.That(state.ItemShortcutAt(VillageState.ItemShortcutCount), Is.EqualTo(ItemIds.Bread));
                 Assert.That(state.ItemShortcutAt(0), Is.EqualTo(ItemIds.Axe));
-                yield return Until(() => !shiftRow.activeInHierarchy, 1f);
-
-                FindButton(inventory, "단축키").onClick.Invoke();
-                var modeSlots = inventory.GetComponentsInChildren<ItemShortcutSlotView>();
-                Assert.That(modeSlots.Length, Is.EqualTo(2 * VillageState.ItemShortcutCount));
-                Assert.That(modeSlots.Select(slot => slot.Binding), Is.EquivalentTo(Enumerable.Range(0, 20)));
+                Assert.That(shiftRow.activeInHierarchy, Is.True);
                 FindButton(inventory, "상점").onClick.Invoke();
                 Assert.That(inventory.GetComponentsInChildren<TMP_Text>().Single(text => text.name == "Shop hint").text,
                     Does.Contain("상인과 거래"));
-                FindButton(inventory, "장비").onClick.Invoke();
+                var equipmentTab = FindButton(inventory, "장비");
+                equipmentTab.onClick.Invoke();
                 Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Is.Not.Empty);
+                var equipmentBubble = inventory.VisibleTab;
+                yield return Until(() => equipmentBubble.localScale == Vector3.one, 1f);
+                Assert.That(bar.Rect.position.y, Is.LessThan(equipmentBubble.TransformPoint(equipmentBubble.rect.min).y));
                 game.Hud.CloseWindow("inventory");
                 yield return Until(() => !inventory.gameObject.activeSelf, 1f);
                 yield return Until(() => Mathf.Abs(bar.Rect.position.y - top) < .1f, 1f);
+                Assert.That(shiftRow.activeInHierarchy, Is.False);
+                game.Hud.OpenWindow("inventory");
+                Assert.That(inventory.VisibleTab, Is.SameAs(equipmentBubble));
+                equipmentTab.onClick.Invoke();
+                yield return Until(() => inventory.VisibleTab == null, 1f);
+                game.Hud.CloseWindow("inventory");
+                yield return Until(() => !inventory.gameObject.activeSelf, 1f);
 
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Digit1));
                 yield return Until(() => state.Equipment.TryGetValue(EquipmentSlot.MainHand, out var id) && id == ItemIds.Axe, 1f);
@@ -2241,7 +2282,8 @@ namespace Workerborn.Tests
             var stack = game.State.Inventory.Entries.Single(item => item.ItemId == ItemIds.Potato);
             var inventory = (InventoryWindowView)game.Hud.OpenWindow("inventory");
             inventory.Refresh();
-            yield return new WaitForSecondsRealtime(.25f);
+            FindButton(inventory, "장비").onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.35f);
 
             var slots = inventory.GetComponentsInChildren<EquipmentSlotPointer>().ToDictionary(item => item.Slot);
             Vector2 Footprint(int columns, int rows) => new Vector2(columns * 34f - 2f, rows * 34f - 2f);
@@ -2636,10 +2678,14 @@ namespace Workerborn.Tests
 
                 game.Hud.OpenDialogue(merchant);
                 game.Hud.ToggleWindow("inventory");
+                var inventory = UnityEngine.Object.FindFirstObjectByType<InventoryWindowView>();
+                FindButton(inventory, "장비").onClick.Invoke();
+                var equipment = inventory.VisibleTab;
                 game.Hud.OpenShop(merchant);
                 game.Worker.CommandMove(NearbyDestination(direct: true));
                 Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Moving));
                 Assert.That(game.Hud.InventoryOpen, Is.True);
+                Assert.That(inventory.VisibleTab, Is.SameAs(equipment));
                 Assert.That(game.Hud.IsDialogueOpen, Is.False);
                 Assert.That(quests.gameObject.activeSelf, Is.True);
             }
@@ -3069,9 +3115,10 @@ namespace Workerborn.Tests
                 Canvas.ForceUpdateCanvases();
                 var menu = (RectTransform)game.Hud.transform.Find("Normal HUD/System bar");
                 float chatBottom = chatLayer.TransformPoint(chatLayer.rect.min).y;
-                float chatRight = chatLayer.TransformPoint(chatLayer.rect.max).x;
+                float chatLeft = chatLayer.TransformPoint(chatLayer.rect.min).x;
                 Assert.That(chatBottom, Is.GreaterThan(menu.TransformPoint(menu.rect.max).y));
-                Assert.That(chatRight, Is.LessThan(game.Hud.CanvasRect.TransformPoint(game.Hud.CanvasRect.rect.center).x));
+                Assert.That(chatLeft, Is.GreaterThan(game.Hud.CanvasRect.TransformPoint(game.Hud.CanvasRect.rect.center).x));
+                Assert.That(chatLayer.pivot, Is.EqualTo(Vector2.right));
                 var playerHealth = overhead.Nameplate.transform.Find("Health bar");
                 yield return MovePointer(overhead.Nameplate.Rect);
                 Assert.That(playerHealth.gameObject.activeSelf, Is.True);

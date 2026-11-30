@@ -21,7 +21,7 @@ namespace Workerborn
         private const float BottomMenuClearance = 32f;
 
         private static int ShortcutOffset => WorkerbornInput.Held("Gameplay/ShortcutBank") ? VillageState.ItemShortcutCount : 0;
-        private bool ShowBothShortcutRows => IsHoldingItem || skillShortcutGhost != null;
+        private bool ShowBothShortcutRows => InventoryOpen || IsHoldingItem || skillShortcutGhost != null;
         private static bool IsTextInputFocused => EventSystem.current?.currentSelectedGameObject != null &&
             EventSystem.current.currentSelectedGameObject.GetComponent<TMP_InputField>() is { isFocused: true };
 
@@ -105,15 +105,12 @@ namespace Workerborn
             float rowHeight = bar.rect.height * shortcutScale;
             float visibleRows = shiftShortcuts.gameObject.activeSelf ? rowHeight * 2f + RowGap : rowHeight;
             float center = canvas.center.x + shortcutHome.x;
+            float halfWidth = bar.rect.width * shortcutScale * .5f;
             float y = shortcutHome.y;
             if (views.TryGetValue("inventory", out var panel) && panel is InventoryWindowView inventory && inventory.gameObject.activeInHierarchy)
             {
-                Rect visiblePanel = BoundsOnCanvas(inventory.Presentation);
-                float halfWidth = bar.rect.width * shortcutScale * .5f;
-                float below = visiblePanel.yMin - canvas.yMax - RowGap;
-                if (visiblePanel.xMin < center + halfWidth && visiblePanel.xMax > center - halfWidth &&
-                    visiblePanel.yMax > canvas.yMax + y - visibleRows && below > -canvas.height + visibleRows + BottomMenuClearance)
-                    y = Mathf.Min(y, below);
+                y = Below(inventory.MainBubble, y);
+                y = Below(inventory.VisibleTab, y);
             }
             bar.anchoredPosition = new Vector2(shortcutHome.x, y);
             shiftShortcuts.Rect.anchoredPosition = bar.anchoredPosition - Vector2.up * (rowHeight + RowGap);
@@ -122,6 +119,18 @@ namespace Workerborn
                 var announcement = (RectTransform)areaAnnouncement.transform;
                 float minimum = -canvas.height + announcement.rect.height + BottomMenuClearance;
                 announcement.anchoredPosition = Vector2.up * Mathf.Max(minimum, y - visibleRows - DockMargin);
+            }
+
+            float Below(RectTransform bubble, float top)
+            {
+                if (bubble == null)
+                    return top;
+                Rect bounds = BoundsOnCanvas(bubble);
+                if (bounds.xMin >= center + halfWidth || bounds.xMax <= center - halfWidth ||
+                    bounds.yMax <= canvas.yMax + top - visibleRows)
+                    return top;
+                float below = bounds.yMin - canvas.yMax - RowGap;
+                return Mathf.Max(-canvas.height + visibleRows + BottomMenuClearance, Mathf.Min(top, below));
             }
         }
 
@@ -137,8 +146,6 @@ namespace Workerborn
                 if (shiftShortcuts.gameObject.activeSelf != both)
                     shiftShortcuts.gameObject.SetActive(both);
             }
-            if (views.TryGetValue("inventory", out var panel) && panel is InventoryWindowView inventory)
-                inventory.RefreshShortcuts();
         }
 
         private void UpdateShortcutRows()

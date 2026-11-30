@@ -1032,7 +1032,7 @@ namespace Workerborn.Tests
             character.AdvanceTime(3f * 60f / character.Rules.MinutesPerSecond);
             peer.AdvanceTime(3f * 60f / peer.Rules.MinutesPerSecond);
             Assert.That(character.StaminaLimit, Is.EqualTo(character.MinimumStaminaLimit));
-            Assert.That(character.FullnessFill, Is.LessThan(peer.FullnessFill));
+            Assert.That(character.NormalFullnessFill, Is.LessThan(peer.NormalFullnessFill));
 
             save.schema = 18;
             var migrated = VillageState.Restore(save);

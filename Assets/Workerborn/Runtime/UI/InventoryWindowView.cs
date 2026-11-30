@@ -4,10 +4,10 @@ using UnityEngine.UI;
 
 namespace Workerborn
 {
-    internal enum InventoryMode { Shortcuts, Equipment, Shop }
-
     public sealed class InventoryWindowView : VillageWindowView
     {
+        private enum Tab { Equipment, Shop }
+
         [SerializeField]
         private RectTransform scrollContent;
         [SerializeField]
@@ -20,12 +20,10 @@ namespace Workerborn
         private Image placementPreview;
         [SerializeField]
         private GridLayoutGroup gridLayout;
-        [SerializeField] private RectTransform presentation;
-        [SerializeField] private RectTransform[] modePanels;
-        [SerializeField] private Button[] modeButtons;
-        [SerializeField] private Color selectedModeColor = new Color(.23f, .41f, .53f);
-        [SerializeField] private ItemShortcutBarView primaryShortcuts;
-        [SerializeField] private ItemShortcutBarView shiftedShortcuts;
+        [SerializeField] private RectTransform mainBubble;
+        [SerializeField] private WindowTransition[] tabPanels;
+        [SerializeField] private Button[] tabButtons;
+        [SerializeField] private Color selectedTabColor = new Color(.84f, .88f, .95f);
         [SerializeField] private RectTransform shopSocket;
         [SerializeField] private TMP_Text shopHint;
         [SerializeField]
@@ -35,15 +33,21 @@ namespace Workerborn
         [SerializeField] private Button[] equipmentSetTabs;
         [SerializeField] private Color activeEquipmentSetColor = new Color(.34f, .59f, .73f);
         private Color idleEquipmentSetColor;
-        private Color idleModeColor;
+        private Color idleTabColor;
         private UiItemView[] equippedItems;
-        private InventoryMode mode = InventoryMode.Equipment;
-        private InventoryMode modeBeforeTrade;
+        private float[] tabHeights;
+        private Tab? selectedTab;
+        private Tab? tabBeforeTrade;
+        private WindowTransition visiblePanel;
+        private float mainHeight;
         private bool trading;
+        protected override float MinimizedHeight => 42f;
         public RectTransform ItemLayer => itemLayer;
         public RectTransform ItemViewport => itemViewport;
         public Vector2 CellSize => gridLayout.cellSize + gridLayout.spacing;
-        internal RectTransform Presentation => presentation;
+        internal RectTransform MainBubble => mainBubble;
+        internal RectTransform VisibleTab => visiblePanel != null && visiblePanel.isActiveAndEnabled
+            ? (RectTransform)visiblePanel.transform : null;
         internal RectTransform ShopSocket => shopSocket;
         internal float MaximumHeight { get; private set; }
 
@@ -63,20 +67,23 @@ namespace Workerborn
         {
             base.Bind(game, hud);
             GetComponent<WindowTransition>().MotionChanged += hud.UpdateTopShortcutPosition;
-            primaryShortcuts.Bind(hud);
-            shiftedShortcuts.Bind(hud);
-            idleModeColor = modeButtons[0].targetGraphic.color;
-            for (int i = 0; i < modeButtons.Length; i++)
+            mainHeight = mainBubble.rect.height;
+            MaximumHeight = mainHeight;
+            idleTabColor = tabButtons[0].targetGraphic.color;
+            tabHeights = new float[tabPanels.Length];
+            for (int i = 0; i < tabButtons.Length; i++)
             {
-                var tab = (InventoryMode)i;
-                modeButtons[i].onClick.AddListener(() =>
+                var tab = (Tab)i;
+                var panel = tabPanels[i];
+                panel.MotionChanged += hud.UpdateTopShortcutPosition;
+                tabHeights[i] = PanelHeight(panel);
+                MaximumHeight = Mathf.Max(MaximumHeight, tabHeights[i]);
+                tabButtons[i].onClick.AddListener(() =>
                 {
                     if (!Hud.HasQuantityPrompt)
-                        ShowMode(tab);
+                        SelectTab(selectedTab == tab ? null : tab);
                 });
-                MaximumHeight = Mathf.Max(MaximumHeight, PanelHeight(modePanels[i]));
             }
-            ShowMode(mode);
             equippedItems = new UiItemView[equipment.Length];
             foreach (var slot in equipment)
                 slot.Bind(hud);
@@ -89,20 +96,51 @@ namespace Workerborn
             itemLayer.GetComponent<InventoryGridPointer>().Hud = hud;
         }
 
-        private static float PanelHeight(RectTransform panel) =>
-            panel.rect.height - panel.anchoredPosition.y - ((RectTransform)panel.parent).anchoredPosition.y + 10f;
-
-        private void ShowMode(InventoryMode selected)
+        private static float PanelHeight(WindowTransition transition)
         {
-            mode = selected;
-            for (int i = 0; i < modePanels.Length; i++)
+            var panel = (RectTransform)transition.transform;
+            return panel.rect.height - panel.anchoredPosition.y - ((RectTransform)panel.parent).anchoredPosition.y;
+        }
+
+        private void SelectTab(Tab? tab)
+        {
+            if (selectedTab == tab)
+                return;
+            selectedTab = tab;
+            for (int i = 0; i < tabButtons.Length; i++)
+                tabButtons[i].targetGraphic.color = tab == (Tab)i ? selectedTabColor : idleTabColor;
+
+            if (tab == null)
             {
-                bool active = i == (int)selected;
-                modePanels[i].gameObject.SetActive(active);
-                modeButtons[i].targetGraphic.color = active ? selectedModeColor : idleModeColor;
+                if (visiblePanel != null && !visiblePanel.PlayClosing())
+                    visiblePanel.gameObject.SetActive(false);
+                SetExpandedHeight(mainHeight);
+                return;
             }
-            SetExpandedHeight(PanelHeight(modePanels[(int)selected]));
-            RefreshShortcuts();
+
+            var panel = tabPanels[(int)tab.Value];
+            if (visiblePanel != null && visiblePanel != panel)
+                visiblePanel.gameObject.SetActive(false);
+            visiblePanel = panel;
+            SetExpandedHeight(tabHeights[(int)tab.Value]);
+            panel.gameObject.SetActive(true);
+            panel.PlayOpening();
+        }
+
+        private void OnEnable() => HideClosedTab();
+
+        private void HideClosedTab()
+        {
+            if (selectedTab == null && visiblePanel != null)
+                visiblePanel.gameObject.SetActive(false);
+        }
+
+        protected override void SetBodyExpanded(bool expanded)
+        {
+            if (!expanded)
+                HideClosedTab();
+            base.SetBodyExpanded(expanded);
+            mainBubble.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, expanded ? mainHeight : Rect.rect.height);
         }
 
         internal void SetTrading(bool active)
@@ -113,20 +151,12 @@ namespace Workerborn
             shopHint.gameObject.SetActive(!active);
             if (active)
             {
-                modeBeforeTrade = mode;
-                ShowMode(InventoryMode.Shop);
+                tabBeforeTrade = selectedTab;
                 SetBodyExpanded(true);
+                SelectTab(Tab.Shop);
             }
-            else if (mode == InventoryMode.Shop)
-                ShowMode(modeBeforeTrade);
-        }
-
-        internal void RefreshShortcuts()
-        {
-            if (!IsOpen || mode != InventoryMode.Shortcuts)
-                return;
-            primaryShortcuts.Refresh(Game.State, Game.Settings, 0);
-            shiftedShortcuts.Refresh(Game.State, Game.Settings, VillageState.ItemShortcutCount);
+            else if (selectedTab == Tab.Shop)
+                SelectTab(tabBeforeTrade);
         }
 
         public override void Refresh()

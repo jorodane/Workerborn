@@ -8,11 +8,14 @@ namespace Workerborn
     {
         [SerializeField] private TMP_Text characterName;
         [SerializeField] private TMP_Text level;
+        [SerializeField] private Image experienceFill;
+        [SerializeField] private TMP_Text experience;
         [SerializeField] private HealthBarView healthBar;
         [SerializeField] private TMP_Text health;
         [SerializeField] private Image staminaFill;
         [SerializeField] private TMP_Text stamina;
         [SerializeField] private Image fullnessFill;
+        [SerializeField] private Image overeatingFill;
         [SerializeField] private TMP_Text fullness;
         [SerializeField] private TMP_Text gold;
         [SerializeField] private TMP_Text ap;
@@ -30,8 +33,8 @@ namespace Workerborn
             health.SetText("{0:0} / {1:0}", state.Health, state.HealthLimit);
             staminaFill.fillAmount = state.StaminaFill;
             stamina.SetText("{0:0} / {1:0}", state.Energy, state.StaminaLimit);
-            fullnessFill.fillAmount = state.FullnessFill;
-            fullnessFill.color = state.Overeating > 0f ? new Color(1f, .52f, .32f) : new Color(.87f, .70f, .37f);
+            fullnessFill.fillAmount = state.NormalFullnessFill;
+            overeatingFill.fillAmount = state.Overeating;
             fullness.SetText("{0:0} / {1:0}", state.Fullness, state.FullnessLimit);
 
             if (shownState == state && shownVersion == state.Version && shownInventoryVersion == state.Inventory.Version)
@@ -39,7 +42,11 @@ namespace Workerborn
             shownState = state;
             shownVersion = state.Version;
             shownInventoryVersion = state.Inventory.Version;
-            level.SetText("Lv. {0:0}", state.Level);
+            level.SetText("Lv.{0:0}", state.Level);
+            int goal = state.NextLevelExperience;
+            long progress = state.Level >= VillageState.LevelLimit ? goal : state.Experience;
+            experienceFill.fillAmount = (float)progress / goal;
+            experience.SetText("{0:0}%", progress * 100 / goal);
             gold.text = $"{state.Gold:N0} Gold";
             ap.text = $"AP {state.AP:N0}";
             attributes.text = $"힘 {state.Strength}   솜씨 {state.Dexterity}   지능 {state.Knowledge}\n" +

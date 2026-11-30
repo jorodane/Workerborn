@@ -23,10 +23,9 @@ namespace Workerborn
         {
             if (chatLayer == null)
                 return;
-            // Leave room above the persistent bottom menu.
-            chatLayer.anchoredPosition = new Vector2(8f, 32f);
+            chatLayer.anchoredPosition = new Vector2(-12f, BottomMenuClearance);
             chatLayer.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
-                Mathf.Clamp(CanvasRect.rect.width * .30f - 8f, 0f, 520f));
+                Mathf.Clamp(CanvasRect.rect.width * .30f - 12f, 0f, 520f));
         }
 
         internal PlayerOverheadView CreatePlayerOverhead(string playerName)

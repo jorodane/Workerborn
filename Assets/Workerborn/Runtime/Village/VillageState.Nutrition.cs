@@ -31,8 +31,8 @@ namespace Workerborn
 
         public int Fullness => (int)Math.Ceiling(fullness);
         public int FullnessLimit => Math.Max(1, Rules.Nutrition.fullnessCapacity);
-        internal float FullnessFill => (float)(fullness / FullnessLimit);
         private double OvereatingThreshold => FullnessLimit * Math.Clamp(Rules.Nutrition.overeatingThreshold, 0f, .99f);
+        internal float NormalFullnessFill => OvereatingThreshold > 0d ? (float)Math.Min(1d, fullness / OvereatingThreshold) : 0f;
         internal float Overeating => (float)Math.Clamp((fullness - OvereatingThreshold) / (FullnessLimit - OvereatingThreshold), 0d, 1d);
         internal bool NpcMealDue
         {
