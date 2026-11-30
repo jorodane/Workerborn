@@ -99,8 +99,23 @@ def validate(path):
         checked+=1
     return checked
 
+ui = CONTENT / 'Prefabs/UI'
+hud = ui / 'VillageHUD.prefab'
+hud_ids = check_nested_file_ids(hud)
+check_nested_file_ids(ui / 'InventoryWindow.prefab')
+
+hud_guid = next(guid for guid, path in GUIDS.items() if path == hud)
+scene = CONTENT / 'Scenes/VillagePrototype.unity'
+hud_instances = [row['PrefabInstance'] for row in documents(scene)
+                 if row.get('PrefabInstance', {}).get('m_SourcePrefab', {}).get('guid') == hud_guid]
+assert hud_instances, f'{scene.name}: missing VillageHUD prefab instance'
+for instance in hud_instances:
+    for modification in instance['m_Modification']['m_Modifications']:
+        target = modification['target']
+        if target.get('guid') == hud_guid:
+            assert target['fileID'] in hud_ids, f'{scene.name}: HUD override targets missing fileID {target["fileID"]}'
+
 count=0
-check_nested_file_ids(CONTENT / 'Prefabs/UI/VillageHUD.prefab')
 for path in [*(CONTENT/'Prefabs').rglob('*.prefab'),*(CONTENT/'Data').rglob('*.asset')]:count+=validate(path)
 for child in ['VillageInteractable','HarvestableCrop','GroundPickup','MonsterInteractable','AnimalNpc','LoggingTree','VillagePlotSign','TimberPiece']:assert subclass(child,'WorldInteractable')
 assert subclass('FishingWater','HarvestableCrop')

@@ -7230,7 +7230,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d71de3ff5799421c9d90300ecb99658e, type: 3}
   m_Name: ''
   m_EditorClassIdentifier: ''
---- !u!1001 &950000049
+--- !u!1001 &950104049
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -7286,12 +7286,12 @@ PrefabInstance:
 --- !u!224 &950000050 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 100002, guid: 01c62768e9e949a483e3d3e3300b6023, type: 3}
-  m_PrefabInstance: {fileID: 950000049}
+  m_PrefabInstance: {fileID: 950104049}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &950000051 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 100004, guid: 01c62768e9e949a483e3d3e3300b6023, type: 3}
-  m_PrefabInstance: {fileID: 950000049}
+  m_PrefabInstance: {fileID: 950104049}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1
