@@ -2,7 +2,7 @@
 
 직접 일하며 생활 스킬과 경력을 쌓고, 환생을 거쳐 발전한 마을로 돌아오는 Unity 프로토타입입니다.
 
-Unity **6000.3.5f2**, URP **17.3.0**, Input System **1.17.0**을 사용합니다. 빌드와 접속 흐름은 `Assets/Workerborn/Scenes/MainMenu.unity`에서 시작합니다. 마을을 바로 수정하고 시험하려면 `VillagePrototype.unity`를 열거나 **Workerborn → Village Prototype → Play Village**를 선택하세요.
+Unity **6000.3.9f1**, URP **17.3.0**, Input System **1.17.0**을 사용합니다. 빌드와 접속 흐름은 `Assets/Workerborn/Scenes/MainMenu.unity`에서 시작합니다. 마을을 바로 수정하고 시험하려면 `VillagePrototype.unity`를 열거나 **Workerborn → Village Prototype → Play Village**를 선택하세요.
 
 ## 싱글플레이와 멀티플레이
 

@@ -1,6 +1,6 @@
 WORKERBORN — 솔바람 마을
 
-Unity 6000.3.5f2 / URP 17.3 / Input System 1.17
+Unity 6000.3.9f1 / URP 17.3 / Input System 1.17
 Scenes/VillagePrototype.unity를 열어 Play합니다.
 
 Scene에는 완성된 프리팹 인스턴스를 배치합니다. Play 시 마을을 생성하지 않습니다.
