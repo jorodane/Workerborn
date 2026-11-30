@@ -689,6 +689,7 @@ namespace Workerborn.Tests
             var status = GameObject.Find("Character status").transform;
             Assert.That(((RectTransform)status).anchorMin, Is.EqualTo(Vector2.up));
             Assert.That(status.Find("Character name").GetComponent<TMP_Text>().text, Is.EqualTo(game.LegendPlayerName));
+            Assert.That(status.Find("Experience icon").GetComponent<Image>().sprite, Is.Not.Null);
             Assert.That(status.Find("Health icon").GetComponent<Image>().sprite, Is.Not.Null);
             Assert.That(status.Find("Stamina icon").GetComponent<Image>().sprite, Is.Not.Null);
             Assert.That(status.Find("Fullness icon").GetComponent<Image>().sprite, Is.Not.Null);
@@ -743,6 +744,15 @@ namespace Workerborn.Tests
             Assert.That(labels["Experience value"].text, Is.EqualTo("23%"));
             foreach (string label in new[] { "Experience value", "Health value", "Stamina value", "Fullness value" })
                 Assert.That(labels[label].alignment, Is.EqualTo(TextAlignmentOptions.Center));
+            foreach (var label in labels.Values)
+            {
+                Assert.That(label.fontSharedMaterial, Is.SameAs(labels["Gold"].fontSharedMaterial), label.name);
+                Assert.That(label.GetPreferredValues(label.text).y, Is.LessThanOrEqualTo(label.rectTransform.rect.height), label.name);
+                label.ForceMeshUpdate();
+                var characters = label.textInfo.characterInfo.Take(label.textInfo.characterCount);
+                Assert.That(characters.Count(character => character.isVisible),
+                    Is.EqualTo(label.text.Count(character => !char.IsWhiteSpace(character))), label.name);
+            }
             Assert.That(bars["Experience bar"].fillAmount, Is.EqualTo(21f / 90f).Within(.001f));
             Assert.That(bars["Fullness bar"].fillAmount, Is.EqualTo(.5f).Within(.001f));
             Assert.That(bars["Fullness overflow bar"].fillAmount, Is.Zero);
@@ -778,12 +788,23 @@ namespace Workerborn.Tests
             Assert.That(bar.Rect.position.y, Is.LessThan(inventory.MainBubble.TransformPoint(inventory.MainBubble.rect.min).y));
             Assert.That(inventory.VisibleTab, Is.Null);
             Assert.That(inventory.GetComponentsInChildren<ItemShortcutSlotView>(true), Is.Empty);
+            var speechBackdrop = game.Hud.Library.PlayerOverhead.transform.Find("Speech bubble").GetComponent<Image>();
+            var backdrops = inventory.GetComponentsInChildren<Image>(true).Where(image => image.name == "Bubble background").ToArray();
+            Assert.That(backdrops, Has.Length.EqualTo(3));
+            foreach (var backdrop in backdrops)
+            {
+                Assert.That(backdrop.sprite, Is.SameAs(speechBackdrop.sprite));
+                Assert.That(backdrop.type, Is.EqualTo(speechBackdrop.type));
+                Assert.That(backdrop.color, Is.EqualTo(speechBackdrop.color));
+            }
             var shiftRow = GameObject.Find("Shift shortcuts");
             Assert.That(shiftRow, Is.Not.Null);
             var shifted = shiftRow.GetComponentsInChildren<ItemShortcutSlotView>();
             Assert.That(shifted.Select(slot => slot.Binding), Is.EquivalentTo(Enumerable.Range(10, 10)));
             var shiftFirst = shifted.Single(slot => slot.Binding == VillageState.ItemShortcutCount);
             Assert.That(shiftFirst.transform.position.y, Is.LessThan(first.transform.position.y));
+            Assert.That(shiftFirst.transform.Find("Key").GetComponent<TMP_Text>().text, Is.EqualTo("1"));
+            Assert.That(shiftFirst.GetComponent<Image>().sprite, Is.Not.SameAs(first.GetComponent<Image>().sprite));
 
             var mouse = InputSystem.AddDevice<Mouse>();
             var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -2384,7 +2405,7 @@ namespace Workerborn.Tests
             Assert.That(speaker.anchorMin.y, Is.EqualTo(1f));
             Assert.That(speaker.pivot.y, Is.EqualTo(.5f));
             var line = dialogue.GetComponentsInChildren<TMP_Text>().Single(text => text.name == "Dialogue");
-            var chatLine = speech.transform.Find("Speech").GetComponent<TMP_Text>();
+            var chatLine = speech.GetComponentInChildren<TMP_Text>(true);
             var ambientLine = game.Hud.Library.NpcConversation.GetComponentInChildren<TMP_Text>(true);
             foreach (var spokenLine in new[] { line, ambientLine })
             {
@@ -3102,6 +3123,7 @@ namespace Workerborn.Tests
             var overhead = UnityEngine.Object.FindFirstObjectByType<PlayerOverheadView>(FindObjectsInactive.Include);
             var texts = overhead.GetComponentsInChildren<TMP_Text>(true);
             var bubble = texts.Single(text => text.name == "Speech");
+            var speechFrame = (RectTransform)overhead.transform.Find("Speech bubble");
             var label = texts.Single(text => text.text == game.LegendPlayerName);
             Assert.That(inputFrame.alpha, Is.Zero);
             Assert.That(historyFrame.enabled, Is.False);
@@ -3139,6 +3161,8 @@ namespace Workerborn.Tests
                 Assert.That(chatLayer.GetSiblingIndex(), Is.LessThan(dialogue.transform.GetSiblingIndex()));
                 Assert.That(game.TrySendChat("첫 번째"), Is.True);
                 AssertTextAtBottom(recent);
+                yield return new WaitForSecondsRealtime(.3f);
+                AssertSpeechAboveRim();
                 yield return TapEnter();
                 Assert.That(input.isFocused, Is.True);
                 Assert.That(chatLayer.GetSiblingIndex(), Is.GreaterThan(dialogue.transform.GetSiblingIndex()));
@@ -3162,9 +3186,9 @@ namespace Workerborn.Tests
                 Assert.That(history.text, Does.Contain(game.LegendPlayerName + " : 첫 번째"));
                 Assert.That(bubble.text, Is.EqualTo("두 번째\n세 번째\n네 번째"));
                 yield return new WaitForSecondsRealtime(.3f);
-                var speechFrame = (RectTransform)bubble.transform.parent;
                 float nameY = speechFrame.InverseTransformPoint(label.rectTransform.TransformPoint(label.rectTransform.rect.center)).y;
                 Assert.That(nameY, Is.InRange(speechFrame.rect.yMax - 4f, speechFrame.rect.yMax));
+                AssertSpeechAboveRim();
 
                 input.text = new string('W', 225) + "끝";
                 yield return TapEnter();
@@ -3202,6 +3226,17 @@ namespace Workerborn.Tests
                 float bottom = historyViewport.InverseTransformPoint(
                     text.rectTransform.TransformPoint(new Vector3(0f, text.textBounds.min.y))).y;
                 Assert.That(bottom, Is.InRange(historyViewport.rect.yMin, historyViewport.rect.yMin + 14f));
+            }
+
+            void AssertSpeechAboveRim()
+            {
+                bubble.ForceMeshUpdate();
+                var viewport = (RectTransform)bubble.GetComponentInParent<RectMask2D>().transform;
+                float maskBottom = speechFrame.InverseTransformPoint(viewport.TransformPoint(viewport.rect.min)).y;
+                float bottom = speechFrame.InverseTransformPoint(
+                    bubble.rectTransform.TransformPoint(new Vector3(0f, bubble.textBounds.min.y))).y;
+                Assert.That(maskBottom - speechFrame.rect.yMin, Is.GreaterThanOrEqualTo(27f));
+                Assert.That(bottom, Is.GreaterThanOrEqualTo(maskBottom - .1f));
             }
 
             IEnumerator MovePointer(RectTransform area)

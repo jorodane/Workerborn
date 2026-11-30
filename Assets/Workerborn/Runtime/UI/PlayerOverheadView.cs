@@ -9,6 +9,7 @@ namespace Workerborn
         [SerializeField] private WorldNameplateView playerName;
         [SerializeField] private TMP_Text speech;
         [SerializeField] private RectTransform bubble;
+        [SerializeField] private RectTransform speechViewport;
         [SerializeField, Min(80f)] private float bubbleWidth = 300f;
         [SerializeField, Min(1f)] private float secondsVisible = 7f;
         [SerializeField] private Vector2 bubblePadding = new Vector2(18f, 12f);
@@ -51,8 +52,9 @@ namespace Workerborn
             float width = Mathf.Clamp(speech.GetPreferredValues(text).x, 40f, Mathf.Max(40f, bubbleWidth - bubblePadding.x));
             float height = speech.GetPreferredValues(text, width, Mathf.Infinity).y;
             var speechRect = speech.rectTransform;
+            Vector2 viewportInset = speechViewport.offsetMin;
             layoutTopPadding = SpeechTopPadding;
-            speechRect.anchoredPosition = new Vector2(bubblePadding.x * .5f, -layoutTopPadding);
+            speechRect.anchoredPosition = new Vector2(bubblePadding.x * .5f - viewportInset.x, -layoutTopPadding);
             speechRect.sizeDelta = new Vector2(width, height);
             speech.text = text;
             speech.maxVisibleLines = int.MaxValue;
@@ -71,7 +73,7 @@ namespace Workerborn
 
             speech.maxVisibleLines = VisibleLines;
             speechRect.sizeDelta = new Vector2(width, height);
-            ResizeTo(new Vector2(width + bubblePadding.x, height + layoutTopPadding + bubblePadding.y * .5f), now);
+            ResizeTo(new Vector2(width + bubblePadding.x, height + layoutTopPadding + viewportInset.y), now);
         }
 
         private void ResizeTo(Vector2 size, float now)

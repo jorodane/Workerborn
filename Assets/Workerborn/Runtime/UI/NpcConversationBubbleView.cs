@@ -6,7 +6,6 @@ namespace Workerborn
     public sealed class NpcConversationBubbleView : MonoBehaviour
     {
         [SerializeField] private TMP_Text label;
-        private const float VerticalPadding = 24f;
         private RectTransform Rect => (RectTransform)transform;
         internal Vector2 NamePosition => Rect.localPosition + Vector3.up * (Rect.rect.yMax - WorldNameplateView.SpeechRimInset(Rect.rect.height));
 
@@ -21,8 +20,10 @@ namespace Workerborn
         {
             label.text = text;
             label.textWrappingMode = TextWrappingModes.Normal;
-            float width = Mathf.Clamp(label.GetPreferredValues(text).x + 26f, 104f, 274f);
-            float height = label.GetPreferredValues(text, width - 20f, Mathf.Infinity).y + VerticalPadding;
+            // The label stretches to the bubble edges minus its authored insets.
+            Vector2 padding = -label.rectTransform.sizeDelta;
+            float width = Mathf.Clamp(label.GetPreferredValues(text).x + padding.x, 104f, 274f);
+            float height = label.GetPreferredValues(text, width - padding.x, Mathf.Infinity).y + padding.y;
             Rect.sizeDelta = new Vector2(width, height);
         }
 

@@ -20,7 +20,6 @@ namespace Workerborn
         private Sprite defaultFrame;
         private bool hovered, equipped, occupied;
         private Vector2 hoverPosition;
-        private float keySize;
         internal int Index { get; private set; }
         internal int Binding { get; private set; } = -1;
 
@@ -30,7 +29,6 @@ namespace Workerborn
             Index = index;
             idleColor = frame.color;
             defaultFrame = frame.sprite;
-            keySize = keyLabel.fontSize;
             keyLabel.text = ((index + 1) % VillageState.ItemShortcutCount).ToString();
             item.ShowIconOnly(showQuantity: true);
         }
@@ -42,9 +40,6 @@ namespace Workerborn
             Binding = binding;
             bool shifted = binding >= VillageState.ItemShortcutCount;
             frame.sprite = shifted ? alternateFrame : defaultFrame;
-            keyLabel.fontSize = shifted ? keySize * .75f : keySize;
-            string key = ((Index + 1) % VillageState.ItemShortcutCount).ToString();
-            keyLabel.text = shifted ? $"Shift+{key}" : key;
             if (hovered && occupied)
                 hud.ShowShortcutTooltip(Binding, hoverPosition);
         }

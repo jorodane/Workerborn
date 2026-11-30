@@ -44,7 +44,7 @@ namespace Workerborn
         private const float ChoiceGap = 8f;
         private const float ChoiceOffset = 24f;
         private const float HorizontalPadding = 16f;
-        private const float VerticalPadding = 22f;
+        private const float VerticalPadding = 30f;
         private const float MaximumWidth = 504f;
         internal bool CanLeave => IsOpen && !waitingForWorldReply && (trading || page >= pageCount);
 

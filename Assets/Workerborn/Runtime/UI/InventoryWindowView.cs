@@ -41,7 +41,7 @@ namespace Workerborn
         private WindowTransition visiblePanel;
         private float mainHeight;
         private bool trading;
-        protected override float MinimizedHeight => 42f;
+        protected override float MinimizedHeight => 66f;
         public RectTransform ItemLayer => itemLayer;
         public RectTransform ItemViewport => itemViewport;
         public Vector2 CellSize => gridLayout.cellSize + gridLayout.spacing;

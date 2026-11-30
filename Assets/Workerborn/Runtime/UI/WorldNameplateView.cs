@@ -39,7 +39,7 @@ namespace Workerborn
         public RectTransform Rect => (RectTransform)transform;
         internal float VisibleHealthHeight => healthBar.gameObject.activeSelf ? ((RectTransform)healthBar.transform).rect.height + 2f : 0f;
 
-        // The ReplyBubble sprite's top stroke is inset by 3 pixels. Slicing scales the borders below their combined height.
+        // The speech sprite's white interior starts 3 pixels below the top. Slicing compresses the borders on small bubbles.
         internal static float SpeechRimInset(float bubbleHeight) => 3f * Mathf.Clamp01(bubbleHeight / 66f);
 
         public void Bind(WorldInteractable target, PointerTargeting controller, string text = null)
