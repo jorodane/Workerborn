@@ -9,17 +9,20 @@ namespace Workerborn
         internal const int PersonalShopRows = 4;
         internal GridInventory PersonalShop { get; private set; } = new GridInventory(PersonalShopColumns, PersonalShopRows);
 
-        private bool CanList(string itemId) => CanSell(itemId) && IsPurchasable(itemId) && ItemCatalog.Get(itemId).Price > 0;
+        internal bool CanListPersonalShopItem(string itemId) =>
+            CanSell(itemId) && IsPurchasable(itemId) && ItemCatalog.Get(itemId).Price > 0;
 
-        internal bool TryListPersonalShopItem(int entryId, int x, int y)
+        internal bool TryListPersonalShopItem(int entryId, int? x = null, int y = 0)
         {
             var entry = CarriedItem(entryId);
-            if (AwaitingIncarnation || entry == null || !CanList(entry.ItemId))
+            if (AwaitingIncarnation || entry == null || !CanListPersonalShopItem(entry.ItemId))
                 return Result(false, "나의 상점에 진열할 수 없는 물건입니다.");
 
             var stock = PersonalShop.Copy();
-            if (stock.PlaceCursorItem(entry, x, y) != entry.Quantity)
-                return Result(false, "묶음 전체를 놓을 빈자리를 골라 주세요.");
+            bool fits = x.HasValue ? stock.PlaceCursorItem(entry, x.Value, y) == entry.Quantity
+                : stock.TryAdd(entry.ItemId, entry.Quantity, entry.Condition);
+            if (!fits)
+                return Result(false, "묶음 전체를 진열할 자리가 부족해요.");
             int quantity = entry.Quantity;
             if (!TryRemoveCarriedItem(entryId, quantity))
                 return false;
@@ -44,7 +47,8 @@ namespace Workerborn
             if (AwaitingIncarnation || buyer == this || buyer.AwaitingIncarnation)
                 return null;
             foreach (var listing in PersonalShop.Entries)
-                if ((!foodOnly || listing.Spec.IsFood) && buyer.InventoryAfterListingPurchase(listing) != null)
+                if ((!foodOnly || listing.Spec.IsFood && buyer.CanFinishServing(listing.Spec)) &&
+                    buyer.InventoryAfterListingPurchase(listing) != null && Inventory.CanAdd(ItemIds.Gold, listing.Spec.Price))
                     return listing;
             return null;
         }
@@ -82,7 +86,7 @@ namespace Workerborn
                 return;
             PersonalShop = GridInventory.Restore(PersonalShopColumns, PersonalShopRows, save.personalShop);
             foreach (var listing in PersonalShop.Entries)
-                if (!CanList(listing.ItemId))
+                if (!CanListPersonalShopItem(listing.ItemId))
                     throw new ArgumentException("Invalid personal shop listing.");
         }
     }

@@ -121,98 +121,68 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void EquipmentSetsBorrowOnlyUnblockedEmptySlotsAndKeepItemsInTheirOwnSets()
+        public void LegacyEquipmentSetsKeepTheWornOutfitAndRecoverSpareGearInAFullInventory()
         {
-            var state = new VillageState();
-            var worn = new EquipmentCondition(5, 24);
-            Equip(ItemIds.Axe, worn);
-            Equip(ItemIds.Bag);
-            Assert.That(state.TrySelectEquipmentSet(1), Is.True);
-            Assert.That(state.HasTool(ItemIds.Axe), Is.True);
-            Assert.That(state.IsEquipmentFallback(EquipmentSlot.MainHand), Is.True);
-            Assert.That(state.BagExpanded, Is.True);
-            Assert.That(state.IsEquipmentFallback(EquipmentSlot.Bag), Is.True);
-            Assert.That(state.TryToggleEquipmentFallback(EquipmentSlot.MainHand), Is.True);
-            Assert.That(state.HasTool(ItemIds.Axe), Is.False);
-            Assert.That(state.IsEquipmentBlocked(EquipmentSlot.MainHand), Is.True);
-            Assert.That(state.Inventory.Entries, Is.Empty);
-            state = VillageState.Restore(state.Export());
-            Assert.That(state.IsEquipmentBlocked(EquipmentSlot.MainHand), Is.True);
-            Equip(ItemIds.FishingRod);
-            Assert.That(state.IsEquipmentBlocked(EquipmentSlot.MainHand), Is.False);
-            Assert.That(state.TryToggleEquipmentFallback(EquipmentSlot.Head), Is.True);
-            state = VillageState.Restore(state.Export());
-            Assert.That(state.EquipmentSet, Is.EqualTo(1));
-            Assert.That(state.HasTool(ItemIds.FishingRod), Is.True);
-            Assert.That(state.TrySelectEquipmentSet(0), Is.True);
-            Assert.That(state.HasTool(ItemIds.Axe), Is.True);
-            Assert.That(state.EquippedCondition(EquipmentSlot.MainHand), Is.EqualTo(worn));
-            Assert.That(state.Inventory.Entries, Is.Empty);
-            Assert.That(state.BagExpanded, Is.True);
-            Assert.That(state.IsEquipmentBlocked(EquipmentSlot.Head), Is.False);
-            state.RebirthPersonalLife();
-            Assert.That(state.Export().otherEquipment, Is.Empty);
-            Assert.That(state.Export().otherBlockedEquipment, Is.Zero);
-            Assert.That(VillageState.Restore(state.Export()).Equipment, Is.Empty);
-
-            void Equip(string item, EquipmentCondition condition = default)
+            var inventory = new GridInventory(VillageState.InventoryColumns, GridInventory.MaxRowsBeforeEquipmentMigration);
+            int potatoes = inventory.Columns * inventory.Rows * ItemCatalog.Get(ItemIds.Potato).MaxStack;
+            Assert.That(inventory.TryAdd(ItemIds.Potato, potatoes), Is.True);
+            var save = new VillageState().Export();
+            save.schema = 20;
+            save.inventoryRows = inventory.Rows;
+            save.inventory = inventory.Export();
+            save.equipmentSet = 1;
+            save.bagExpanded = true;
+            save.equipment = new[]
             {
-                Assert.That(state.Inventory.TryAdd(item, 1, condition), Is.True);
-                Assert.That(state.TryEquip(state.Inventory.Entries.Single().Id), Is.True);
-            }
+                new EquipmentEntrySave { slot = EquipmentSlot.MainHand, itemId = ItemIds.Axe }
+            };
+            var condition = new EquipmentCondition(5, 24);
+            save.otherEquipment = new[]
+            {
+                new EquipmentEntrySave { slot = EquipmentSlot.MainHand, itemId = ItemIds.FishingRod, condition = condition },
+                new EquipmentEntrySave { slot = EquipmentSlot.Bag, itemId = ItemIds.Bag }
+            };
+
+            var state = VillageState.Restore(save);
+            Assert.That(state.HasTool(ItemIds.Axe), Is.True);
+            Assert.That(state.BagExpanded, Is.True);
+            Assert.That(state.Inventory.Count(ItemIds.Potato), Is.EqualTo(potatoes));
+            Assert.That(state.Inventory.Rows, Is.GreaterThan(inventory.Rows));
+            Assert.That(state.Inventory.Entries.Single(item => item.ItemId == ItemIds.FishingRod).Condition, Is.EqualTo(condition));
+            Assert.That(state.TryUnequip(EquipmentSlot.Bag), Is.False);
+
+            state = VillageState.Restore(state.Export());
+            Assert.That(state.Inventory.Entries.Single(item => item.ItemId == ItemIds.FishingRod).Condition, Is.EqualTo(condition));
+            Assert.That(state.HasTool(ItemIds.Axe), Is.True);
+            Assert.That(state.TryUnequip(EquipmentSlot.MainHand), Is.True);
+            Assert.That(state.Equipment.ContainsKey(EquipmentSlot.MainHand), Is.False);
         }
 
         [Test]
-        public void OldHandSetsKeepTheirItemsAndTheSharedBagBecomesAFallback()
+        public void OldHandSetsRestoreAnUnusedToolToInventoryWithoutRemovingTheBag()
         {
-            const int bagRows = VillageState.BaseInventoryRows + 2;
             var save = new VillageState().Export();
             save.schema = 17;
             save.handSet = 1;
             save.bagExpanded = true;
-            save.inventoryRows = bagRows;
+            save.inventoryRows = VillageState.BaseInventoryRows + 2;
             save.equipment = new[]
             {
                 new EquipmentEntrySave { slot = EquipmentSlot.Bag, itemId = ItemIds.Bag },
                 new EquipmentEntrySave { slot = EquipmentSlot.MainHand, itemId = ItemIds.FishingRod }
             };
-            var worn = new EquipmentCondition(3, 9);
-            save.otherHandEquipment = new[] { new EquipmentEntrySave { slot = EquipmentSlot.MainHand, itemId = ItemIds.Axe, condition = worn } };
+            var condition = new EquipmentCondition(3, 9);
+            save.otherHandEquipment = new[]
+            {
+                new EquipmentEntrySave { slot = EquipmentSlot.MainHand, itemId = ItemIds.Axe, condition = condition }
+            };
             var state = VillageState.Restore(save);
-            Assert.That(state.EquipmentSet, Is.EqualTo(1));
             Assert.That(state.HasTool(ItemIds.FishingRod), Is.True);
-            Assert.That(state.TrySelectEquipmentSet(0), Is.True);
-            Assert.That(state.EquippedCondition(EquipmentSlot.MainHand), Is.EqualTo(worn));
-            Assert.That(state.IsEquipmentFallback(EquipmentSlot.Bag), Is.True);
-            Assert.That(state.TryToggleEquipmentFallback(EquipmentSlot.Bag), Is.True);
-            Assert.That(state.Inventory.Rows, Is.EqualTo(VillageState.BaseInventoryRows));
-            Assert.That(state.TryToggleEquipmentFallback(EquipmentSlot.Bag), Is.True);
-            Assert.That(state.Inventory.Rows, Is.EqualTo(bagRows));
-        }
-
-        [Test]
-        public void TakingOffAFallbackBagThroughEitherSetOrItsSlotKeepsAnOverfullInventoryIntact()
-        {
-            var state = new VillageState();
-            Assert.That(state.TrySelectEquipmentSet(1), Is.True);
-            Assert.That(state.TryToggleEquipmentFallback(EquipmentSlot.Bag), Is.True);
-            Assert.That(state.TrySelectEquipmentSet(0), Is.True);
-            Assert.That(state.Inventory.TryAdd(ItemIds.Bag, 1), Is.True);
-            Assert.That(state.TryEquip(state.Inventory.Entries.Single().Id), Is.True);
-            int potatoes = (state.Inventory.Columns * VillageState.BaseInventoryRows + 1) * ItemCatalog.Get(ItemIds.Potato).MaxStack;
-            Assert.That(state.Inventory.TryAdd(ItemIds.Potato, potatoes), Is.True);
-            Assert.That(state.TrySelectEquipmentSet(1), Is.False);
-            Assert.That(state.EquipmentSet, Is.Zero);
             Assert.That(state.BagExpanded, Is.True);
-            Assert.That(state.Inventory.Count(ItemIds.Potato), Is.EqualTo(potatoes));
-
-            var save = state.Export();
-            save.otherBlockedEquipment = 0;
-            state = VillageState.Restore(save);
-            Assert.That(state.TrySelectEquipmentSet(1), Is.True);
-            Assert.That(state.TryToggleEquipmentFallback(EquipmentSlot.Bag), Is.False);
-            Assert.That(state.IsEquipmentFallback(EquipmentSlot.Bag), Is.True);
-            Assert.That(state.Inventory.Count(ItemIds.Potato), Is.EqualTo(potatoes));
+            Assert.That(state.Inventory.Entries.Single(item => item.ItemId == ItemIds.Axe).Condition, Is.EqualTo(condition));
+            Assert.That(state.TryUnequip(EquipmentSlot.Bag), Is.True);
+            Assert.That(state.Inventory.Rows, Is.EqualTo(VillageState.BaseInventoryRows));
+            Assert.That(state.Inventory.Count(ItemIds.Bag), Is.EqualTo(1));
         }
 
         [Test]
@@ -856,6 +826,27 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void DirectListingFitsAnEntireHeldStackAndKeepsItOnTheCursorIfStockIsFull()
+        {
+            var seller = new VillageState();
+            var stock = seller.PersonalShop;
+            int capacity = stock.Columns * stock.Rows * ItemCatalog.Get(ItemIds.Potato).MaxStack;
+            Assert.That(stock.TryAdd(ItemIds.Potato, capacity - 1), Is.True);
+            Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, 4), Is.True);
+            var inBag = seller.Inventory.Entries.Single();
+            Assert.That(seller.TrySplitStack(inBag.Id, 2), Is.True);
+
+            Assert.That(seller.TryListPersonalShopItem(0), Is.False);
+            Assert.That(seller.CursorItem.Quantity, Is.EqualTo(2));
+            Assert.That(stock.Count(ItemIds.Potato), Is.EqualTo(capacity - 1));
+            Assert.That(stock.TryRemove(ItemIds.Potato, 1), Is.True);
+            Assert.That(seller.TryListPersonalShopItem(0), Is.True);
+            Assert.That(seller.CursorItem, Is.Null);
+            Assert.That(stock.Count(ItemIds.Potato), Is.EqualTo(capacity));
+            Assert.That(seller.Inventory.Count(ItemIds.Potato), Is.EqualTo(2));
+        }
+
+        [Test]
         public void FailedPurchaseDoesNotChargeGoldOrGrantTheItem()
         {
             var state = new VillageState();
@@ -1057,6 +1048,21 @@ namespace Workerborn.Tests
             Assert.That(state.NpcMealDue, Is.False);
 
             void AdvanceTo(int minute) => state.AdvanceTime((minute - state.Minute) / state.Rules.MinutesPerSecond);
+        }
+
+        [Test]
+        public void HungerPromptsAMealEvenAfterTheWindowHasClosed()
+        {
+            var save = new VillageState().Export();
+            save.minute = 11 * 60;
+            save.nutritionAt = save.minute;
+            save.nourishment = .60d;
+            var state = VillageState.Restore(save);
+            Assert.That(state.NpcMealDue, Is.False);
+            Assert.That(state.WantsMeal, Is.True);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Bread, 1), Is.True);
+            Assert.That(state.TryEatBread(), Is.True);
+            Assert.That(state.WantsMeal, Is.False);
         }
 
         [Test]

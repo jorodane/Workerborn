@@ -92,6 +92,8 @@ namespace Workerborn
         internal VillageState CharacterState => characterState;
         internal CharacterActor Actor => actor;
         internal ConversationInteraction Conversation { get; set; }
+        internal ConversationInteraction ShoppingConversation { get; set; }
+        internal ConversationInteraction ObservedConversation => ShoppingConversation ?? Conversation;
         internal string CharacterId { get; private set; }
         internal string PlayerId { get; private set; }
         internal bool HasPlayerOwner => !string.IsNullOrEmpty(PlayerId);
@@ -803,6 +805,25 @@ namespace Workerborn
 
         internal bool TryGetReachablePoint(Vector3 target, float offset, out Vector3 point) =>
             TryApproachPath(target, offset, out _, out point);
+
+        internal bool TryGetReachablePoint(Vector3 target, float offset, out Vector3 point, out float pathLength)
+        {
+            bool reachable = TryApproachPath(target, offset, out var path, out point);
+            pathLength = reachable ? PathLength(path) : float.PositiveInfinity;
+            return reachable;
+        }
+
+        private float PathLength(NavMeshPath path)
+        {
+            Vector3 previous = agent.nextPosition;
+            float distance = 0f;
+            foreach (var corner in path.corners)
+            {
+                distance += Vector3.Distance(previous, corner);
+                previous = corner;
+            }
+            return distance;
+        }
 
         private bool TryApproachPath(Vector3 target, float offset, out NavMeshPath path, out Vector3 point)
         {

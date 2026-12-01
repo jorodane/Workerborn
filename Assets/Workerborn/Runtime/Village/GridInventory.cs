@@ -31,7 +31,9 @@ namespace Workerborn
     public sealed class GridInventory
     {
         // Reflow can add up to two rows per row of a legacy 8×16 inventory.
-        internal const int MaxRows = 48;
+        internal const int MaxRowsBeforeEquipmentMigration = 48;
+        // Even a full legacy inventory can receive one eight-cell-high item from every spare equipment slot.
+        internal const int MaxRows = MaxRowsBeforeEquipmentMigration + 8 * (int)EquipmentSlot.Bag;
 
         private List<InventoryEntry> entries = new List<InventoryEntry>();
         private int nextId = 1;

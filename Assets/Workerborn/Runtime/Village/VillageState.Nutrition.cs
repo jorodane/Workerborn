@@ -23,6 +23,7 @@ namespace Workerborn
     {
         private const int NutritionSaveSchema = 19;
         internal const double FedNourishment = 1.10d;
+        private const double HungryNourishment = .65d;
         private double nourishment = FedNourishment;
         private double nutritionAt;
         private double lastMealAt = -1d;
@@ -34,6 +35,8 @@ namespace Workerborn
         private double OvereatingThreshold => FullnessLimit * Math.Clamp(Rules.Nutrition.overeatingThreshold, 0f, .99f);
         internal float NormalFullnessFill => OvereatingThreshold > 0d ? (float)Math.Min(1d, fullness / OvereatingThreshold) : 0f;
         internal float Overeating => (float)Math.Clamp((fullness - OvereatingThreshold) / (FullnessLimit - OvereatingThreshold), 0d, 1d);
+        internal bool WantsMeal => !AwaitingIncarnation && !NeedsRest &&
+            (NpcMealDue || nourishment < HungryNourishment && fullness < OvereatingThreshold);
         internal bool NpcMealDue
         {
             get
@@ -108,14 +111,13 @@ namespace Workerborn
                 message = "지금은 음식을 먹을 수 없어요.";
             else if (entry == null || !entry.Spec.IsFood)
                 message = "가방에 먹을 음식이 없어요.";
-            else
-            {
-                double limit = avoidOvereating ? OvereatingThreshold : FullnessLimit;
-                if (fullness + Serving(entry.Spec).Fullness > limit + .0001d)
-                    message = "배가 불러요. 조금 소화한 뒤에 먹을 수 있어요.";
-            }
+            else if (!CanFinishServing(entry.Spec, avoidOvereating))
+                message = "배가 불러요. 조금 소화한 뒤에 먹을 수 있어요.";
             return message == null;
         }
+
+        internal bool CanFinishServing(ItemSpec food, bool avoidOvereating = true) =>
+            fullness + Serving(food).Fullness <= (avoidOvereating ? OvereatingThreshold : FullnessLimit) + .0001d;
 
         internal bool TryEatFood(int entryId)
         {

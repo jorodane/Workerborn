@@ -9,7 +9,7 @@ namespace Workerborn
         public void OnPointerClick(PointerEventData data)
         {
             if (data.button == PointerEventData.InputButton.Left) Hud.EndItemDrag(data.position);
-            else if (data.button == PointerEventData.InputButton.Right) Hud.CancelItemDrag();
+            else if (data.button == PointerEventData.InputButton.Right) Hud.RightClickInventoryGrid(data.position);
         }
     }
 }

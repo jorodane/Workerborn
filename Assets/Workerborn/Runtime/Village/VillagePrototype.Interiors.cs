@@ -140,7 +140,9 @@ namespace Workerborn
             Transform arrival = room.Arrival;
             if (exiting)
                 arrival = destination != null ? destination.GuestRoomDoor?.Approach ?? destination.Arrival : room.Entrance.Approach;
-            return traveler.IsLocallyControlled ? TravelToInterior(arrival, destination) : ArriveAtInterior(traveler, arrival, destination);
+            return traveler.IsLocallyControlled
+                ? TravelToInterior(arrival, destination, traveler.DialogueToKeepAt(door))
+                : ArriveAtInterior(traveler, arrival, destination);
         }
 
         internal bool CanEnterGuestRoom(VillageInteractable keeper) => keeper != null &&
@@ -155,7 +157,7 @@ namespace Workerborn
             TravelToInterior(room.Arrival, room);
         }
 
-        private bool TravelToInterior(Transform arrival, VillageInteriorMap destination)
+        private bool TravelToInterior(Transform arrival, VillageInteriorMap destination, ConversationInteraction keepDialogue = null)
         {
             return TryWorldTransition(() =>
             {
@@ -164,7 +166,7 @@ namespace Workerborn
                     hud.ShowToast("반대편에 설 수 있는 곳이 없어요.");
                     return;
                 }
-                RefreshAfterTravel();
+                RefreshAfterTravel(keepDialogue);
                 SaveGame(false);
             });
         }

@@ -57,9 +57,10 @@ namespace Workerborn
             return true;
         }
 
-        private void RefreshAfterTravel()
+        private void RefreshAfterTravel(ConversationInteraction keepDialogue = null)
         {
-            hud.CloseDialogue();
+            if (!hud.IsCurrentDialogue(keepDialogue))
+                hud.CloseDialogue();
             hud.CloseWorldContext();
             hud.CancelItemDrag();
             hud.HideItemTooltip();

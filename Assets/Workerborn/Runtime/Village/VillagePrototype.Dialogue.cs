@@ -5,20 +5,30 @@ namespace Workerborn
     public sealed partial class VillagePrototype
     {
         internal ConversationInteraction StartConversation(HarvestWorker initiator, VillageInteractable target,
-            HarvestWorker partner = null, bool replace = false)
+            HarvestWorker partner = null, bool replace = false, bool shopping = false)
         {
             if (target != null && partner == null)
                 target.TryGetComponent(out partner);
             if (initiator == null || initiator == partner || target == null && partner == null ||
-                !replace && (initiator.Conversation != null || partner?.Conversation != null))
+                (shopping ? initiator.ShoppingConversation != null || partner?.ShoppingConversation != null :
+                    !replace && (initiator.ObservedConversation != null || partner?.ObservedConversation != null)))
                 return null;
 
-            initiator.Conversation?.End();
-            partner?.Conversation?.End();
             var conversation = new ConversationInteraction(this, initiator, partner, target);
-            initiator.Conversation = conversation;
-            if (partner != null)
-                partner.Conversation = conversation;
+            if (shopping)
+            {
+                initiator.ShoppingConversation = conversation;
+                if (partner != null)
+                    partner.ShoppingConversation = conversation;
+            }
+            else
+            {
+                initiator.Conversation?.End();
+                partner?.Conversation?.End();
+                initiator.Conversation = conversation;
+                if (partner != null)
+                    partner.Conversation = conversation;
+            }
             hud?.TrackConversation(conversation);
             return conversation;
         }

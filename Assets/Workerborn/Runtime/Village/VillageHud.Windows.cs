@@ -61,13 +61,23 @@ namespace Workerborn
                 EndItemDrag(screen);
                 return;
             }
+            selectedEntry = id;
+            if (WorkerbornInput.Held("Gameplay/Names"))
+            {
+                ListSelectedItemForSale();
+                return;
+            }
+            if (WorkerbornInput.Held("Gameplay/ShortcutBank"))
+            {
+                SplitSelectedInventoryItem();
+                return;
+            }
             if (IsShopOpen && control)
             {
                 OpenSaleQuantity(id, screen, quick: true);
                 return;
             }
 
-            selectedEntry = id;
             var item = game.State.Inventory.Find(id);
             if (item != null && game.State.TryGetDocumentPage(item.ItemId, out var page))
             {
@@ -124,9 +134,9 @@ namespace Workerborn
                 if (game.Perform(() => game.State.TryEquip(item.Id)))
                     CancelItemDrag();
             }
-            else if (game.State.AssignedEquipmentAt(slot) is string id)
+            else if (game.State.Equipment.TryGetValue(slot, out string id))
             {
-                if (!game.Perform(() => game.State.TryUnequip(slot)))
+                if (!UnequipItem(slot) || WorkerbornInput.Held("Gameplay/Target"))
                     return;
                 InventoryEntry newest = null;
                 foreach (var item in game.State.Inventory.Entries)
@@ -135,8 +145,21 @@ namespace Workerborn
                 if (newest != null)
                     BeginItemDrag(newest.Id, screen);
             }
-            else if (game.Perform(() => game.State.TryToggleEquipmentFallback(slot)))
+        }
+
+        private bool UnequipItem(EquipmentSlot slot)
+        {
+            if (HasQuantityPrompt || IsHoldingItem || game.Worker.CarriedLogs > 0)
+                return false;
+            bool changed = game.Perform(() => game.State.TryUnequip(slot));
+            if (changed)
+            {
                 HideItemTooltip();
+                var worker = game.Worker;
+                if (worker.Action is WorkerAction.Harvesting or WorkerAction.Attacking || worker.IsApproachingInteraction)
+                    worker.Cancel();
+            }
+            return changed;
         }
 
         public void OpenItemContext(int id, Vector2 screen)
@@ -149,21 +172,42 @@ namespace Workerborn
                 return;
             }
 
-            if (IsHoldingItem)
-            {
-                CancelItemDrag();
-                return;
-            }
-
-            selectedEntry = id;
+            bool holding = IsHoldingItem;
+            selectedEntry = holding ? draggedEntry : id;
             HideItemTooltip();
-            var item = game.State.Inventory.Find(id);
+            var item = game.State.CarriedItem(selectedEntry);
             if (item == null)
                 return;
             var view = OpenWindow("itemcontext") as ItemContextView;
-            view?.Show(item);
+            view?.Show(item, holding);
             if (view != null)
                 ShowAt(view, screen);
+        }
+
+        private bool CanShowHeldItemContext(Vector2 screen)
+        {
+            var item = game.State.CarriedItem(draggedEntry);
+            if (item == null || !game.State.CanListPersonalShopItem(item.ItemId) || inventoryGrid == null)
+                return false;
+            var hit = game.Targeting?.UiAt(screen);
+            return hit != null && hit.transform.IsChildOf(inventoryGrid);
+        }
+
+        internal void RightClickInventoryGrid(Vector2 screen)
+        {
+            if (IsHoldingItem && CanShowHeldItemContext(screen))
+                OpenItemContext(draggedEntry, screen);
+            else
+                CancelItemDrag();
+        }
+
+        internal void ListSelectedItemForSale()
+        {
+            if (HasQuantityPrompt || game.AwaitingWorldCommand || game.IsWorldTransitioning)
+                return;
+            CloseItemContext();
+            if (game.Perform(() => game.State.TryListPersonalShopItem(selectedEntry)) && IsHoldingItem)
+                CancelItemDrag();
         }
 
         private void CloseItemContext()

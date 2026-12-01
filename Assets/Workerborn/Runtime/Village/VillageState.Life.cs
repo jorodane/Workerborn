@@ -41,7 +41,8 @@ namespace Workerborn
     {
         private const int LoadoutSaveSchema = 17;
         private const int EquipmentSetsSaveSchema = 18;
-        public const int CurrentSaveSchema = PersonalShopSaveSchema;
+        private const int SingleEquipmentSaveSchema = 21;
+        public const int CurrentSaveSchema = SingleEquipmentSaveSchema;
         public const int LevelLimit = 200;
         private double lifeStartedAt;
         public bool AwaitingIncarnation { get; private set; }
@@ -130,13 +131,8 @@ namespace Workerborn
             cursorItemWasSplit = false;
             pendingHarvests.Clear();
             nextHarvestReadyAt = long.MaxValue;
-            foreach (var set in equipmentSets)
-            {
-                set.Items.Clear();
-                set.Blocked = 0;
-            }
-            EquipmentSet = 0;
-            RefreshEffectiveEquipment();
+            wornEquipment.Items.Clear();
+            equipment.Clear();
             Job = JobStatus.None;
             LastJobDay = -1;
             JobRequirement = JobReward = JobExperience = 0;
@@ -180,7 +176,7 @@ namespace Workerborn
 
         private bool HasVillageProgress => Level != 1 || Experience != 0 || LifeDay != 1 || AttributePoints != 0 ||
             Strength != 0 || Dexterity != 0 || Knowledge != 0 || Grit != 0 || Digestion != 0 || Job != JobStatus.None ||
-            Inventory.Entries.Count != 0 || ActiveEquipment.Items.Count != 0 || OtherEquipment.Items.Count != 0 ||
+            Inventory.Entries.Count != 0 || equipment.Count != 0 ||
             CursorItem != null || pendingHarvests.Count != 0 || PersonalShop.Entries.Count != 0;
 
         public VillageWorldRecord ExportWorld() => new VillageWorldRecord

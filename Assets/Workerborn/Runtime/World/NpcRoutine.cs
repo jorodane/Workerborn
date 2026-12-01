@@ -22,7 +22,7 @@ namespace Workerborn
 
         internal NpcActivity Activity => HoldingConversation ? NpcActivity.Talking : RoutineActivity;
         private NpcActivity RoutineActivity => character.IsEating ? NpcActivity.Eating :
-            merchant != null || personalListing != 0 ? NpcActivity.Shopping : character.Action switch
+            merchant != null || shoppingForFoodFromPlayer || personalListing != 0 ? NpcActivity.Shopping : character.Action switch
         {
             WorkerAction.Moving => NpcActivity.Walking,
             WorkerAction.Harvesting => NpcActivity.Harvesting,
@@ -61,18 +61,24 @@ namespace Workerborn
 
         private void Update()
         {
-            if (game == null || !game.CanRunNpcSchedules || game.IsWorldTransitioning ||
-                character.IsLocallyControlled || !character.EnsureNavigation())
+            if (game == null || !game.CanRunNpcSchedules || character.IsLocallyControlled)
             {
                 conversation?.End();
                 StopPersonalShopping();
+                StopPlayerFoodApproach();
                 return;
             }
-            if (ContinueConversation())
+            if (game.IsWorldTransitioning || ContinueConversation() || character.IsEating)
                 return;
-            if (character.IsEating)
+            bool canNavigate = character.EnsureNavigation();
+            if (canNavigate && (customer != null || ContinueShopping() || ContinuePersonalShopping() || ContinuePlayerFoodShopping()))
                 return;
-            if (customer != null || ContinueShopping() || ContinuePersonalShopping())
+            if (character.Action is WorkerAction.Idle or WorkerAction.Sitting && TryMeal(canNavigate))
+            {
+                conversation?.End();
+                return;
+            }
+            if (!canNavigate)
                 return;
 
             var next = NpcScheduleEntry.Resolve(npc.Definition.DailySchedule, game.State, npc.Definition.Job);
@@ -84,11 +90,6 @@ namespace Workerborn
             }
             if (planned && !GoalStillAvailable())
                 ClearGoal();
-            if (character.Action is WorkerAction.Idle or WorkerAction.Sitting && TryMeal())
-            {
-                conversation?.End();
-                return;
-            }
             if (BrowsePersonalShop())
                 return;
             TryPassingGreeting();
@@ -140,10 +141,10 @@ namespace Workerborn
                 TryNearbyConversation();
         }
 
-        private bool TryMeal()
+        private bool TryMeal(bool canShop)
         {
             var state = character.CharacterState;
-            if (Time.time < nextMealCheck || !state.NpcMealDue)
+            if (Time.time < nextMealCheck || !state.WantsMeal)
                 return false;
             nextMealCheck = Time.time + RetryDelay;
             bool hasFood = false;
@@ -155,7 +156,7 @@ namespace Workerborn
                 if (state.CanEatFood(entry, out _, avoidOvereating: true) && character.CommandEat(entry.Id))
                     return true;
             }
-            return !hasFood && (BrowsePersonalShop(foodOnly: true) || PlanFoodShopping());
+            return !hasFood && canShop && (BrowsePersonalShop(foodOnly: true) || PlanFoodShopping());
         }
 
         private void StartTask(FacilityTarget target)
@@ -280,6 +281,7 @@ namespace Workerborn
         {
             conversation?.End();
             StopPersonalShopping();
+            StopPlayerFoodApproach();
             if (character != null && !character.IsLocallyControlled)
             {
                 StopShopping();

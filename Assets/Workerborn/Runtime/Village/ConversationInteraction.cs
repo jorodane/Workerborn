@@ -77,10 +77,18 @@ namespace Workerborn
             if (!IsActive)
                 return;
             IsActive = false;
-            if (Initiator != null && Initiator.Conversation == this)
-                Initiator.Conversation = null;
-            if (Partner != null && Partner.Conversation == this)
-                Partner.Conversation = null;
+            Release(Initiator);
+            Release(Partner);
+        }
+
+        private void Release(HarvestWorker worker)
+        {
+            if (worker == null)
+                return;
+            if (worker.Conversation == this)
+                worker.Conversation = null;
+            if (worker.ShoppingConversation == this)
+                worker.ShoppingConversation = null;
         }
     }
 }

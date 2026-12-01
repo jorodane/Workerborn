@@ -30,19 +30,18 @@ namespace Workerborn
         private EquipmentSlotPointer[] equipment;
         [SerializeField]
         private RectTransform[] equipmentIcons;
-        [SerializeField] private Button[] equipmentSetTabs;
-        [SerializeField] private Color activeEquipmentSetColor = new Color(.34f, .59f, .73f);
-        private Color idleEquipmentSetColor;
         private Color idleTabColor;
         private UiItemView[] equippedItems;
         private Tab? selectedTab;
         private Tab? tabBeforeTrade;
-        private Vector2 resizeFrom, resizeTo;
+        private Vector2 resizeFrom, resizeTo, moveFrom;
+        private Vector2 tabBelow, equipmentTopLeft;
         private float resizeStartedAt;
         private float tabTop;
         private bool resizing;
         private bool trading;
         private const float TabResizeSeconds = .24f;
+        private const float EquipmentGap = 10f;
         public RectTransform ItemLayer => itemLayer;
         public RectTransform ItemViewport => itemViewport;
         public Vector2 CellSize => gridLayout.cellSize + gridLayout.spacing;
@@ -52,6 +51,8 @@ namespace Workerborn
         internal RectTransform ShopSocket => shopSocket;
         internal PersonalShopView PersonalShop => personalShop;
         internal float MaximumHeight { get; private set; }
+        private float EquipmentWidth => tabPanels[(int)Tab.Equipment].rect.width + EquipmentGap;
+        internal float MaximumWidth => mainBubble.rect.width + EquipmentWidth;
 
         public void ShowPlacement(int x, int y, int width, int height)
         {
@@ -68,14 +69,17 @@ namespace Workerborn
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
-            tabTop = -TabRect.anchoredPosition.y - ((RectTransform)TabRect.parent).anchoredPosition.y;
+            var body = (RectTransform)TabRect.parent;
+            tabBelow = TabRect.anchoredPosition;
+            tabTop = -tabBelow.y - body.anchoredPosition.y;
+            equipmentTopLeft = new Vector2(mainBubble.rect.width + EquipmentGap - body.anchoredPosition.x, -body.anchoredPosition.y);
             MaximumHeight = mainBubble.rect.height;
             idleTabColor = tabButtons[0].targetGraphic.color;
             personalShop.Bind(game, hud);
             for (int i = 0; i < tabButtons.Length; i++)
             {
                 var tab = (Tab)i;
-                MaximumHeight = Mathf.Max(MaximumHeight, tabTop + tabPanels[i].rect.height);
+                MaximumHeight = Mathf.Max(MaximumHeight, HeightForTab(tab));
                 tabButtons[i].onClick.AddListener(() =>
                 {
                     if (!Hud.HasQuantityPrompt)
@@ -85,13 +89,23 @@ namespace Workerborn
             equippedItems = new UiItemView[equipment.Length];
             foreach (var slot in equipment)
                 slot.Bind(hud);
-            idleEquipmentSetColor = equipmentSetTabs[0].targetGraphic.color;
-            for (int i = 0; i < equipmentSetTabs.Length; i++)
-            {
-                int set = i;
-                equipmentSetTabs[i].onClick.AddListener(() => hud.SelectEquipmentSet(set));
-            }
             itemLayer.GetComponent<InventoryGridPointer>().Hud = hud;
+        }
+
+        private float HeightForTab(Tab tab) =>
+            Mathf.Max(mainBubble.rect.height, (tab == Tab.Equipment ? 0f : tabTop) + tabPanels[(int)tab].rect.height);
+
+        private Vector2 TabPosition(Tab tab) =>
+            tab == Tab.Equipment ? equipmentTopLeft + Vector2.right * (TabRect.rect.width * .5f) : tabBelow;
+
+        internal void KeepEquipmentOnScreen()
+        {
+            if (selectedTab != Tab.Equipment || VisibleTab == null)
+                return;
+            Rect bag = WindowDragHandle.BoundsInParent(Rect);
+            float overflow = bag.xMax + EquipmentWidth * Rect.localScale.x - Hud.CanvasRect.rect.xMax;
+            if (overflow > 0f)
+                Rect.anchoredPosition -= Vector2.right * overflow;
         }
 
         private void SelectTab(Tab? tab)
@@ -114,11 +128,13 @@ namespace Workerborn
             for (int i = 0; i < tabPanels.Length; i++)
                 tabPanels[i].gameObject.SetActive(i == selected);
             Vector2 size = tabPanels[selected].rect.size;
-            SetExpandedHeight(tabTop + size.y);
+            SetExpandedHeight(HeightForTab(tab.Value));
+            KeepEquipmentOnScreen();
             if (tabBubble.gameObject.activeSelf && !tabBubble.IsClosing)
             {
                 resizeFrom = TabRect.sizeDelta;
                 resizeTo = size;
+                moveFrom = TabRect.anchoredPosition;
                 resizeStartedAt = Time.unscaledTime;
                 resizing = true;
                 return;
@@ -126,25 +142,36 @@ namespace Workerborn
 
             resizing = false;
             TabRect.sizeDelta = size;
+            TabRect.anchoredPosition = TabPosition(tab.Value);
             tabBubble.gameObject.SetActive(true);
             tabBubble.PlayOpening();
         }
 
         private void LateUpdate()
         {
-            if (!resizing)
+            if (selectedTab is not Tab tab || tabBubble.IsPlaying)
                 return;
-            float t = Mathf.Clamp01((Time.unscaledTime - resizeStartedAt) / TabResizeSeconds);
-            float remaining = 1f - t;
-            TabRect.sizeDelta = Vector2.Lerp(resizeFrom, resizeTo, 1f - remaining * remaining * remaining);
-            resizing = t < 1f;
+            if (resizing)
+            {
+                float t = Mathf.Clamp01((Time.unscaledTime - resizeStartedAt) / TabResizeSeconds);
+                float remaining = 1f - t;
+                float eased = 1f - remaining * remaining * remaining;
+                TabRect.sizeDelta = Vector2.Lerp(resizeFrom, resizeTo, eased);
+                TabRect.anchoredPosition = Vector2.Lerp(moveFrom, TabPosition(tab), eased);
+                resizing = t < 1f;
+            }
+            else
+                TabRect.anchoredPosition = TabPosition(tab);
         }
 
         private void OnEnable()
         {
             resizing = false;
             if (selectedTab is Tab tab)
+            {
                 TabRect.sizeDelta = tabPanels[(int)tab].rect.size;
+                TabRect.anchoredPosition = TabPosition(tab);
+            }
             else
                 tabBubble.gameObject.SetActive(false);
         }
@@ -182,16 +209,13 @@ namespace Workerborn
             scrollContent.sizeDelta = size;
             itemLayer.sizeDelta = size;
             cellLayer.sizeDelta = size;
-            for (int i = 0; i < equipmentSetTabs.Length; i++)
-                equipmentSetTabs[i].targetGraphic.color = i == Game.State.EquipmentSet ? activeEquipmentSetColor : idleEquipmentSetColor;
             for (int i = 0; i < equipment.Length; i++)
             {
                 var visual = equippedItems[i];
                 var slot = equipment[i].Slot;
                 bool occupied = Game.State.Equipment.TryGetValue(slot, out var id);
-                bool blocked = Game.State.IsEquipmentBlocked(slot);
                 equipment[i].ShowOccupied(occupied);
-                if (!occupied && !blocked)
+                if (!occupied)
                 {
                     if (visual != null)
                         visual.gameObject.SetActive(false);
@@ -208,11 +232,7 @@ namespace Workerborn
                     visual.Rect.offsetMax = Vector2.zero;
                     equippedItems[i] = visual;
                 }
-                if (blocked)
-                    visual.DisplayIcon(null, "<b><size=16>X</size></b>");
-                else
-                    visual.Display(Game.Settings.FindItem(id), id, 1);
-                visual.SetIconOpacity(Game.State.IsEquipmentFallback(slot) ? .55f : 1f);
+                visual.Display(Game.Settings.FindItem(id), id, 1);
                 visual.gameObject.SetActive(true);
             }
 

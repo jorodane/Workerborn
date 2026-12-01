@@ -11,6 +11,7 @@ namespace Workerborn
         private const float DialogueLookAheadSeconds = .7f;
         private const float DialoguePaceTolerance = .2f;
         private HarvestWorker dialoguePartner;
+        private VillageBuildingDoor dialogueDoor;
         private NavMeshPath leftDialoguePath, rightDialoguePath;
         private bool followingDialogue;
         private float nextDialoguePath, nextConversationApproachPath;
@@ -47,10 +48,10 @@ namespace Workerborn
 
             var hud = village.Hud;
             var target = hud.ConversationTarget;
-            if (target == null || !target.isActiveAndEnabled || !SharesMap(target.transform.position) ||
-                hud.DialogueStartedInReach && !InReach(target.transform.position, ConversationRange))
+            if (target == null || !target.isActiveAndEnabled)
             {
                 StopDialogueFollow();
+                StopFollowingDialogueDoor();
                 dialoguePartner = null;
                 if (!ReferenceEquals(target, null))
                     hud.CloseDialogue(animate: true);
@@ -60,37 +61,54 @@ namespace Workerborn
             if (!hud.DialogueStartedInReach || !target.TryGetComponent<HarvestWorker>(out var partner) || partner == this)
             {
                 StopDialogueFollow();
+                StopFollowingDialogueDoor();
                 dialoguePartner = null;
+                if (!SharesMap(target.transform.position))
+                    hud.CloseDialogue(animate: true);
                 return;
             }
             if (dialoguePartner != partner)
             {
                 StopDialogueFollow();
+                StopFollowingDialogueDoor();
                 dialoguePartner = partner;
                 nextDialoguePath = 0f;
             }
-            if (partner.Action != WorkerAction.Moving || partner.agent == null || !partner.agent.isOnNavMesh)
+            if (!SharesMap(partner.StandingPosition))
+            {
+                StopDialogueFollow();
+                if (!FollowDialogueThroughDoor())
+                    hud.CloseDialogue(animate: true);
+                return;
+            }
+            StopFollowingDialogueDoor();
+            bool moving = partner.Action == WorkerAction.Moving && partner.agent != null && partner.agent.isOnNavMesh;
+            if (!moving && InReach(partner.StandingPosition, target.InteractionDistance) && HasDirectPathTo(partner))
             {
                 StopDialogueFollow();
                 return;
             }
             if (followingDialogue)
-                walkPath = partner.IsWalking;
+                walkPath = !moving || partner.IsWalking;
             if (Time.time < nextDialoguePath || IsEating || IsStandingUp || CarriedLogs > 0 || restingVisual != null ||
                 Action != WorkerAction.Idle && Action != WorkerAction.Sitting && !followingDialogue)
                 return;
 
-            Vector3 heading = Vector3.ProjectOnPlane(partner.agent.velocity, Vector3.up);
-            if (heading.sqrMagnitude < .04f)
+            Vector3 heading = moving ? Vector3.ProjectOnPlane(partner.agent.velocity, Vector3.up) : Vector3.zero;
+            if (moving && heading.sqrMagnitude < .04f)
                 heading = Vector3.ProjectOnPlane(partner.agent.steeringTarget - partner.StandingPosition, Vector3.up);
             if (heading.sqrMagnitude < .04f)
-                return;
+                heading = Vector3.ProjectOnPlane(partner.transform.forward, Vector3.up);
             heading.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, heading);
 
             nextDialoguePath = Time.time + DialoguePathInterval;
-            float cornerAhead = Mathf.Max(0f, Vector3.Dot(partner.agent.steeringTarget - partner.StandingPosition, heading));
-            float leadDistance = Mathf.Min(cornerAhead + .15f, Mathf.Max(.9f, partner.agent.speed * DialogueLookAheadSeconds));
+            float leadDistance = 0f;
+            if (moving)
+            {
+                float cornerAhead = Mathf.Max(0f, Vector3.Dot(partner.agent.steeringTarget - partner.StandingPosition, heading));
+                leadDistance = Mathf.Min(cornerAhead + .15f, Mathf.Max(.9f, partner.agent.speed * DialogueLookAheadSeconds));
+            }
             Vector3 lead = partner.StandingPosition + heading * leadDistance;
             leftDialoguePath ??= new NavMeshPath();
             rightDialoguePath ??= new NavMeshPath();
@@ -103,30 +121,69 @@ namespace Workerborn
             else
             {
                 Vector3 behindLead = partner.StandingPosition + heading * (Mathf.Min(leadDistance, CompanionSpacing) - CompanionSpacing);
-                float behind = MeasureDialoguePath(behindLead, leftDialoguePath, out var point);
-                if (!float.IsPositiveInfinity(behind))
+                if (!float.IsPositiveInfinity(MeasureDialoguePath(behindLead, leftDialoguePath, out var point)))
                     SetDialoguePath(point, leftDialoguePath, heading, CompanionSpacing);
+                else if (!float.IsPositiveInfinity(MeasureDialoguePath(partner.StandingPosition, leftDialoguePath, out point)))
+                    SetDialoguePath(point, leftDialoguePath, heading);
                 else
+                {
                     StopDialogueFollow();
+                    if (!InReach(partner.StandingPosition, ConversationRange))
+                        hud.CloseDialogue(animate: true);
+                }
             }
+        }
+
+        private bool FollowDialogueThroughDoor()
+        {
+            var door = village.DoorToward(StandingPosition, dialoguePartner.StandingPosition);
+            if (door == null || !door.CanInteract || CharacterState.AwaitingIncarnation || CarriedLogs > 0)
+            {
+                StopFollowingDialogueDoor();
+                return false;
+            }
+            if (dialogueDoor == door && IsInteractingWith(door))
+                return true;
+            StopFollowingDialogueDoor();
+            if (IsEating || IsStandingUp || restingVisual != null)
+                return true;
+            Vector3 approach = door.Approach.position;
+            if (!AcceptsMovementCommands || !TryGetReachablePoint(village.SurfacePosition(approach.x, approach.z), 0f, out _))
+                return false;
+            if (Action == WorkerAction.Sitting)
+            {
+                Cancel();
+                return true;
+            }
+            if (Action != WorkerAction.Idle)
+                return true;
+            dialogueDoor = door;
+            door.RequestInteraction(this);
+            return village.IsWorldTransitioning || IsInteractingWith(door);
+        }
+
+        internal ConversationInteraction DialogueToKeepAt(VillageBuildingDoor door) =>
+            dialogueDoor == door && dialoguePartner != null && !SharesMap(dialoguePartner.StandingPosition) &&
+            Conversation is { IsActive: true } current && current.Other(this) == dialoguePartner ? current : null;
+
+        private void StopFollowingDialogueDoor()
+        {
+            if (dialogueDoor != null && IsInteractingWith(dialogueDoor))
+                Cancel();
+            dialogueDoor = null;
         }
 
         private float MeasureDialoguePath(Vector3 desired, NavMeshPath path, out Vector3 point)
         {
             point = default;
-            if (!NavMesh.SamplePosition(desired, out var hit, .55f, agent.areaMask) || !SharesMap(hit.position) ||
-                dialoguePartner.agent.Raycast(hit.position, out _) ||
+            desired = village.SurfacePosition(desired.x, desired.z);
+            if (!NavMesh.SamplePosition(desired, out var hit, .8f, agent.areaMask) || !SharesMap(hit.position) ||
+                dialoguePartner.agent != null && dialoguePartner.agent.isOnNavMesh && dialoguePartner.agent.Raycast(hit.position, out _) ||
                 !agent.CalculatePath(hit.position, path) || path.status != NavMeshPathStatus.PathComplete)
                 return float.PositiveInfinity;
 
             point = hit.position;
-            Vector3 previous = agent.nextPosition;
-            float distance = 0f;
-            foreach (var corner in path.corners)
-            {
-                distance += Vector3.Distance(previous, corner);
-                previous = corner;
-            }
+            float distance = PathLength(path);
             // Keep the current side when both routes are almost equally short.
             if (followingDialogue && agent.hasPath && (agent.destination - point).sqrMagnitude < 1f)
                 distance -= .3f;
@@ -148,7 +205,7 @@ namespace Workerborn
             followingDialogue = true;
             dialogueHeading = heading;
             dialogueFollowGap = followGap;
-            walkPath = dialoguePartner.IsWalking;
+            walkPath = dialoguePartner.Action != WorkerAction.Moving || dialoguePartner.IsWalking;
             agent.speed = DialogueTravelSpeed();
             agent.isStopped = false;
             Action = WorkerAction.Moving;
@@ -156,7 +213,7 @@ namespace Workerborn
 
         private float DialogueTravelSpeed()
         {
-            if (dialoguePartner == null || dialoguePartner.agent == null)
+            if (dialoguePartner == null || dialoguePartner.agent == null || dialoguePartner.Action != WorkerAction.Moving)
                 return TravelSpeed(IsWalking);
 
             float pace = dialoguePartner.agent.speed;

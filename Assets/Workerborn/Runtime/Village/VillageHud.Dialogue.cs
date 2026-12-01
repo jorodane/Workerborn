@@ -12,6 +12,8 @@ namespace Workerborn
         internal bool DialogueStartedInReach { get; private set; }
         internal VillageInteractable ConversationTarget => dialogueTarget;
         internal bool IsSpeakingWith(VillageInteractable target) => target != null && dialogueTarget == target;
+        internal bool IsCurrentDialogue(ConversationInteraction interaction) =>
+            interaction is { IsActive: true } && dialogueInteraction == interaction;
 
         public void OpenDialogue(VillageInteractable target, DialogueAction? topic = null) =>
             OpenDialogueTopic(target, topic.HasValue ? game.FindDialogueTopic(target, topic.Value) : null);
@@ -90,6 +92,8 @@ namespace Workerborn
             if (!trading || !views.TryGetValue("inventory", out var inventory) || !inventory.IsOpen)
                 return bounds;
             Rect bag = WindowDragHandle.BoundsInParent(inventory.Rect);
+            if (inventory is InventoryWindowView { VisibleTab: not null } dock)
+                bag.xMax = Mathf.Max(bag.xMax, BoundsOnCanvas(dock.VisibleTab).xMax);
             float leftRoom = bag.xMin - bounds.xMin;
             float rightRoom = bounds.xMax - bag.xMax;
             if (Mathf.Max(leftRoom, rightRoom) < 320f)

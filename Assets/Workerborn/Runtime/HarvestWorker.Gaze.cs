@@ -35,7 +35,7 @@ namespace Workerborn
             if (IsLocallyControlled && hud.ConversationTarget != null)
                 return GazePoint(hud.ConversationTarget);
 
-            var partner = Conversation?.Other(this);
+            var partner = ObservedConversation?.Other(this);
             if (partner != null && partner.isActiveAndEnabled && SharesMap(partner.StandingPosition))
                 return partner.EyePosition;
 

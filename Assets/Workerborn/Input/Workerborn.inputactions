@@ -15,15 +15,6 @@
                     "initialStateCheck": true
                 },
                 {
-                    "name": "SwitchEquipmentSet",
-                    "type": "Button",
-                    "id": "f5473d84-bd18-478a-945b-e42da6e51566",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
                     "name": "Point",
                     "type": "PassThrough",
                     "id": "79b473a9-2ca4-5ccb-8946-21bf171fd422",
@@ -288,7 +279,7 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "Keyboard&Mouse",
-                    "action": "SwitchEquipmentSet",
+                    "action": "Inventory",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

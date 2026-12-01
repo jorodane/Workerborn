@@ -268,17 +268,10 @@ namespace Workerborn
         private bool cursorItemWasSplit;
 
         private readonly Dictionary<EquipmentSlot, string> equipment = new Dictionary<EquipmentSlot, string>();
-        private readonly EquipmentLoadout[] equipmentSets = { new EquipmentLoadout(), new EquipmentLoadout() };
-        internal int EquipmentSet { get; private set; }
-        private EquipmentLoadout ActiveEquipment => equipmentSets[EquipmentSet];
-        private EquipmentLoadout OtherEquipment => equipmentSets[1 - EquipmentSet];
+        private readonly EquipmentLoadout wornEquipment = new EquipmentLoadout();
         public IReadOnlyDictionary<EquipmentSlot, string> Equipment => equipment;
-        public EquipmentCondition EquippedCondition(EquipmentSlot slot)
-        {
-            if (ActiveEquipment.Items.TryGetValue(slot, out var assigned))
-                return assigned.Condition;
-            return !ActiveEquipment.IsBlocked(slot) && OtherEquipment.Items.TryGetValue(slot, out var borrowed) ? borrowed.Condition : default;
-        }
+        public EquipmentCondition EquippedCondition(EquipmentSlot slot) =>
+            wornEquipment.Items.TryGetValue(slot, out var item) ? item.Condition : default;
         public VillageRules Rules { get; }
         public int Version { get; private set; }
         public int NoticeSerial { get; private set; }
@@ -330,7 +323,7 @@ namespace Workerborn
             if (entryId != 0 && !copy.TryRemoveAt(entryId, 1))
                 return false;
             var slot = item.Spec.EquipmentSlot;
-            if (ActiveEquipment.Items.TryGetValue(slot, out var previous) && !copy.TryAdd(previous.ItemId, 1, previous.Condition))
+            if (wornEquipment.Items.TryGetValue(slot, out var previous) && !copy.TryAdd(previous.ItemId, 1, previous.Condition))
                 return Result(false, "기존 장비를 넣을 공간이 없습니다.");
             if (slot == EquipmentSlot.Bag)
                 SetBagCapacity(copy, true);
@@ -343,62 +336,55 @@ namespace Workerborn
 
         public bool TryUnequip(EquipmentSlot slot)
         {
-            if (!ActiveEquipment.Items.TryGetValue(slot, out var item))
-                return IsEquipmentFallback(slot) && TryToggleEquipmentFallback(slot);
+            if (!wornEquipment.Items.TryGetValue(slot, out var item))
+                return false;
             var copy = Inventory.Copy();
-            if (slot == EquipmentSlot.Bag && !OtherEquipment.Items.ContainsKey(slot) && !SetBagCapacity(copy, false) ||
+            if (slot == EquipmentSlot.Bag && !SetBagCapacity(copy, false) ||
                 !copy.TryAdd(item.ItemId, 1, item.Condition))
                 return Result(false, "장비를 해제할 소지품 공간이 부족합니다.");
             Inventory.ReplaceWith(copy);
-            ActiveEquipment.Items.Remove(slot);
-            RefreshEffectiveEquipment();
+            wornEquipment.Items.Remove(slot);
+            equipment.Remove(slot);
             return Result(true, ItemCatalog.Get(item.ItemId).Name + " 해제");
         }
 
         private void SetEquippedItem(EquipmentSlot slot, ItemSpec item, EquipmentCondition condition = default)
         {
-            ActiveEquipment.Items[slot] = (item.Id, condition.ForItem(item));
-            ActiveEquipment.Blocked &= ~(1 << (int)slot);
-            RefreshEffectiveEquipment();
+            wornEquipment.Items[slot] = (item.Id, condition.ForItem(item));
+            equipment[slot] = item.Id;
         }
 
-        internal bool TrySelectEquipmentSet(int set)
+        private void RestoreEquipment(CharacterSave save)
         {
-            if (AwaitingIncarnation || CursorItem != null || (uint)set >= equipmentSets.Length || EquipmentSet == set)
-                return false;
-            bool willWearBag = OtherEquipment.Items.ContainsKey(EquipmentSlot.Bag) ||
-                !OtherEquipment.IsBlocked(EquipmentSlot.Bag) && ActiveEquipment.Items.ContainsKey(EquipmentSlot.Bag);
-            if (willWearBag != BagExpanded && !SetBagCapacity(Inventory, willWearBag))
-                return Result(false, "가방을 벗으려면 소지품 공간이 더 필요해요.");
-            EquipmentSet = set;
-            RefreshEffectiveEquipment();
-            return Result(true, $"장비 세트 {set + 1}번");
-        }
+            bool legacySets = save.schema >= EquipmentSetsSaveSchema && save.schema < SingleEquipmentSaveSchema;
+            if (save.schema >= 2)
+                wornEquipment.RestoreItems(save.equipment, legacySets ? save.blockedEquipment : 0);
+            if (legacySets || save.schema == LoadoutSaveSchema)
+            {
+                if ((uint)(legacySets ? save.equipmentSet : save.handSet) >= 2)
+                    throw new ArgumentException("Invalid equipment set.");
+                var alternate = new EquipmentLoadout();
+                if (legacySets)
+                    alternate.RestoreItems(save.otherEquipment, save.otherBlockedEquipment);
+                else
+                    alternate.RestoreItems(save.otherHandEquipment, 0, handsOnly: true);
 
-        internal string AssignedEquipmentAt(EquipmentSlot slot) => ActiveEquipment.Items.TryGetValue(slot, out var item) ? item.ItemId : null;
-        internal bool IsEquipmentFallback(EquipmentSlot slot) => equipment.ContainsKey(slot) && !ActiveEquipment.Items.ContainsKey(slot);
-        internal bool IsEquipmentBlocked(EquipmentSlot slot) => ActiveEquipment.IsBlocked(slot);
-
-        internal bool TryToggleEquipmentFallback(EquipmentSlot slot)
-        {
-            if (AwaitingIncarnation || CursorItem != null || !ValidEquipmentSlot(slot) || ActiveEquipment.Items.ContainsKey(slot))
-                return false;
-            bool willBorrow = ActiveEquipment.IsBlocked(slot);
-            if (slot == EquipmentSlot.Bag && OtherEquipment.Items.ContainsKey(slot) && !SetBagCapacity(Inventory, willBorrow))
-                return Result(false, "가방을 벗으려면 소지품 공간이 더 필요해요.");
-            ActiveEquipment.Blocked ^= 1 << (int)slot;
-            RefreshEffectiveEquipment();
-            return Result(true, null);
-        }
-
-        private void RefreshEffectiveEquipment()
-        {
-            equipment.Clear();
-            foreach (var item in ActiveEquipment.Items)
+                // Keep the old effective outfit and put all other equipment back into the inventory.
+                foreach (var (slot, item) in alternate.Items)
+                {
+                    if (!wornEquipment.IsBlocked(slot) && wornEquipment.Items.TryAdd(slot, item))
+                        continue;
+                    while (!Inventory.TryAdd(item.ItemId, 1, item.Condition))
+                    {
+                        if (Inventory.Rows == GridInventory.MaxRows)
+                            throw new ArgumentException("Legacy equipment exceeds inventory capacity.");
+                        Inventory.ExpandRows(Inventory.Rows + 1);
+                    }
+                }
+                wornEquipment.Blocked = 0;
+            }
+            foreach (var item in wornEquipment.Items)
                 equipment.Add(item.Key, item.Value.ItemId);
-            foreach (var item in OtherEquipment.Items)
-                if (!ActiveEquipment.IsBlocked(item.Key))
-                    equipment.TryAdd(item.Key, item.Value.ItemId);
         }
 
         private static bool SetBagCapacity(GridInventory inventory, bool wearingBag)
@@ -410,8 +396,8 @@ namespace Workerborn
             return true;
         }
 
-        private bool OwnsEquippedItem(string id, EquipmentSlot slot) => AssignedEquipmentAt(slot) == id ||
-            OtherEquipment.Items.TryGetValue(slot, out var other) && other.ItemId == id;
+        private bool OwnsEquippedItem(string id, EquipmentSlot slot) =>
+            equipment.TryGetValue(slot, out var equipped) && equipped == id;
 
         private const int EquipmentSlotMask = (1 << ((int)EquipmentSlot.Bag + 1)) - 2;
         private static bool ValidEquipmentSlot(EquipmentSlot slot) => slot is > EquipmentSlot.None and <= EquipmentSlot.Bag;
@@ -996,11 +982,7 @@ namespace Workerborn
                 awaitingIncarnation = AwaitingIncarnation,
                 hasLifeLook = LifeLook.HasValue,
                 lifeLook = LifeLook.GetValueOrDefault(),
-                equipment = ActiveEquipment.ExportItems(),
-                otherEquipment = OtherEquipment.ExportItems(),
-                equipmentSet = EquipmentSet,
-                blockedEquipment = ActiveEquipment.Blocked,
-                otherBlockedEquipment = OtherEquipment.Blocked,
+                equipment = wornEquipment.ExportItems(),
                 day = Day,
                 lifeDay = LifeDay,
                 life = Life,
@@ -1094,7 +1076,8 @@ namespace Workerborn
                 save.jobStatus < 0 || save.jobStatus > 3 || save.lastJobDay > save.day || save.lastJobDay < -1 ||
                 save.inventoryColumns != (save.schema < SixColumnInventorySchema ? LegacyInventoryColumns : InventoryColumns) ||
                 save.inventoryRows < BaseInventoryRows ||
-                save.inventoryRows > (save.schema < SixColumnInventorySchema ? LegacyMaxInventoryRows : GridInventory.MaxRows))
+                save.inventoryRows > (save.schema < SixColumnInventorySchema ? LegacyMaxInventoryRows :
+                    save.schema < SingleEquipmentSaveSchema ? GridInventory.MaxRowsBeforeEquipmentMigration : GridInventory.MaxRows))
                 throw new ArgumentException("Invalid village save.");
             if ((JobStatus)save.jobStatus == JobStatus.Active && (save.lastJobDay != save.day || save.jobRequirement < 1 || save.jobRequirement > 10000 || save.jobReward < 0 || save.jobReward > 10000 || save.jobExperience < 0 || save.jobExperience > 100000))
                 throw new ArgumentException("Invalid active job.");
@@ -1132,7 +1115,7 @@ namespace Workerborn
                 }
             }
 
-            if (inventory.Count(ItemIds.Hoe) > 1)
+            if (save.schema < SingleEquipmentSaveSchema && inventory.Count(ItemIds.Hoe) > 1)
                 throw new ArgumentException("Invalid equipment.");
             var state = new VillageState(rules)
             {
@@ -1211,18 +1194,7 @@ namespace Workerborn
             state.SyncNutrition();
             state.Health = save.schema >= 6 ? Math.Min(save.health, state.HealthLimit) : state.HealthLimit;
             state.Stamina = Math.Min(state.Stamina, state.StaminaLimit);
-            bool fullSets = save.schema >= EquipmentSetsSaveSchema;
-            int set = fullSets ? save.equipmentSet : save.schema >= LoadoutSaveSchema ? save.handSet : 0;
-            if ((uint)set >= state.equipmentSets.Length)
-                throw new ArgumentException("Invalid equipment set.");
-            state.EquipmentSet = set;
-            if (save.schema >= 2)
-                state.ActiveEquipment.RestoreItems(save.equipment, fullSets ? save.blockedEquipment : 0);
-            if (fullSets)
-                state.OtherEquipment.RestoreItems(save.otherEquipment, save.otherBlockedEquipment);
-            else if (save.schema >= LoadoutSaveSchema)
-                state.OtherEquipment.RestoreItems(save.otherHandEquipment, 0, handsOnly: true);
-            state.RefreshEffectiveEquipment();
+            state.RestoreEquipment(save);
 
             if (save.schema < 4 && save.bagExpanded)
             {

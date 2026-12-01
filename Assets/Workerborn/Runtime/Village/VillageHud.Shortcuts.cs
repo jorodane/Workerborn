@@ -23,9 +23,9 @@ namespace Workerborn
         private const float RowGap = 6f;
         private const float BottomMenuClearance = 32f;
 
-        private bool ShiftBankActive => shiftLatched || WorkerbornInput.Held("Gameplay/ShortcutBank");
+        private bool ShiftBankActive => shiftLatched ^ WorkerbornInput.Held("Gameplay/ShortcutBank");
         private int ShortcutOffset => ShiftBankActive ? VillageState.ItemShortcutCount : 0;
-        private bool ShowBothShortcutRows => InventoryOpen || shiftLatched || IsHoldingItem || skillShortcutGhost != null;
+        private bool ShowBothShortcutRows => InventoryOpen || IsHoldingItem || skillShortcutGhost != null;
         private float ShortcutRowHeight => itemShortcuts.Rect.rect.height * shortcutScale;
         private float InventoryDockTop => shortcutHome.y - 2f * (ShortcutRowHeight + RowGap);
         private static bool IsTextInputFocused => EventSystem.current?.currentSelectedGameObject != null &&
@@ -110,7 +110,9 @@ namespace Workerborn
                 inventory.Rect.anchoredPosition = new Vector2(shortcutHome.x, InventoryDockTop);
             KeepInventoryBelowShortcuts(inventory);
             float height = CanvasRect.rect.height + InventoryDockTop - BottomMenuClearance;
-            inventory.Rect.localScale = Vector3.one * Mathf.Clamp(height / inventory.MaximumHeight, .1f, shortcutScale);
+            float fit = Mathf.Min(height / inventory.MaximumHeight, (CanvasRect.rect.width - DockMargin * 2f) / inventory.MaximumWidth);
+            inventory.Rect.localScale = Vector3.one * Mathf.Clamp(fit, .1f, shortcutScale);
+            inventory.KeepEquipmentOnScreen();
         }
 
         private void KeepInventoryBelowShortcuts(InventoryWindowView inventory)
@@ -133,7 +135,10 @@ namespace Workerborn
             shiftButton.targetGraphic.color = ShiftBankActive ? ActiveShortcutControlColor : idleShortcutControlColor;
             var inventory = InventoryOpen ? (InventoryWindowView)views["inventory"] : null;
             if (inventory != null)
+            {
                 KeepInventoryBelowShortcuts(inventory);
+                inventory.KeepEquipmentOnScreen();
+            }
             if (areaAnnouncement != null)
             {
                 float visibleRows = shiftShortcuts.gameObject.activeSelf ? ShortcutRowHeight * 2f + RowGap : ShortcutRowHeight;
@@ -159,12 +164,12 @@ namespace Workerborn
         private void RefreshItemShortcutBar()
         {
             bool both = itemShortcuts != null && itemShortcuts.gameObject.activeSelf && ShowBothShortcutRows;
-            shownShortcutOffset = both ? 0 : ShortcutOffset;
+            shownShortcutOffset = ShortcutOffset;
             itemShortcuts?.Refresh(game.State, game.Settings, shownShortcutOffset);
             if (shiftShortcuts != null)
             {
                 if (both)
-                    shiftShortcuts.Refresh(game.State, game.Settings, VillageState.ItemShortcutCount);
+                    shiftShortcuts.Refresh(game.State, game.Settings, VillageState.ItemShortcutCount - shownShortcutOffset);
                 if (shiftShortcuts.gameObject.activeSelf != both)
                     shiftShortcuts.gameObject.SetActive(both);
             }
@@ -173,7 +178,7 @@ namespace Workerborn
         private void UpdateShortcutRows()
         {
             bool both = itemShortcuts != null && itemShortcuts.gameObject.activeSelf && ShowBothShortcutRows;
-            if (shownShortcutOffset != (both ? 0 : ShortcutOffset) || shiftShortcuts != null && shiftShortcuts.gameObject.activeSelf != both)
+            if (shownShortcutOffset != ShortcutOffset || shiftShortcuts != null && shiftShortcuts.gameObject.activeSelf != both)
                 RefreshItemShortcutBar();
         }
 
@@ -232,7 +237,10 @@ namespace Workerborn
                 return;
             var spec = ItemCatalog.Get(id);
             if (game.State.IsEquipped(spec))
+            {
+                UnequipItem(spec.EquipmentSlot);
                 return;
+            }
             var entry = game.State.FindShortcutEntry(index);
             if (entry != null)
                 UseInventoryItem(entry);
@@ -304,21 +312,5 @@ namespace Workerborn
             skillShortcutGhost = null;
         }
 
-        internal void SelectEquipmentSet(int set)
-        {
-            if (game.State.AwaitingIncarnation || game.IsWorldTransitioning || game.AwaitingWorldCommand ||
-                HasQuantityPrompt || WorldActionsLocked && !IsShopOpen || IsChatTyping || IsTextInputFocused ||
-                IsHoldingItem || skillShortcutGhost != null || game.Worker.CarriedLogs > 0 || game.State.EquipmentSet == set)
-                return;
-            game.Perform(() =>
-            {
-                if (!game.State.TrySelectEquipmentSet(set))
-                    return false;
-                var worker = game.Worker;
-                if (worker.Action is WorkerAction.Harvesting or WorkerAction.Attacking || worker.IsApproachingInteraction)
-                    worker.Cancel();
-                return true;
-            });
-        }
     }
 }

@@ -261,8 +261,6 @@ namespace Workerborn
                 ToggleWindow("character");
             if (WorkerbornInput.Pressed("Gameplay/Map"))
                 ToggleWindow("map");
-            if (WorkerbornInput.Pressed("Gameplay/SwitchEquipmentSet"))
-                SelectEquipmentSet(1 - game.State.EquipmentSet);
             ReadItemShortcuts();
             if (hasPointer)
             {
@@ -270,8 +268,8 @@ namespace Workerborn
                     MoveItemDrag(cursor);
                 if (WorkerbornInput.Pressed("Camera/OrbitRight"))
                 {
-                    suppressRightContext = IsHoldingItem;
-                    if (IsHoldingItem && !HasQuantityPrompt)
+                    suppressRightContext = IsHoldingItem && !CanShowHeldItemContext(cursor);
+                    if (suppressRightContext && !HasQuantityPrompt)
                         CancelItemDrag();
                 }
             }
