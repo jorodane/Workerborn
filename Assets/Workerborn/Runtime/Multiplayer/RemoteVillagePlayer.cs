@@ -109,6 +109,7 @@ namespace Workerborn
             if (teleport)
             {
                 animationDriver?.ClearGaze();
+                animationDriver?.StopEmote();
             }
             if (animationDriver?.IsStandingUp == true)
             {
@@ -138,6 +139,7 @@ namespace Workerborn
                 if (animationDriver.Gesture == WorkerGesture.Eat)
                     animationDriver.ShowMeal(settings.FindItem(avatar.foodItem), visual, settings.Player);
             }
+            animationDriver?.PresentEmote(avatar.emote, settings.ConversationClip((ConversationGesture)avatar.emote.gesture));
             jumpOffset = animationDriver?.Gesture != WorkerGesture.Jump && float.IsFinite(avatar.jumpOffset)
                 ? Mathf.Clamp(avatar.jumpOffset, 0f, .6f) : 0f;
         }

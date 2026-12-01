@@ -217,7 +217,7 @@ namespace Workerborn
                 hasSeat = seat != null, seatX = seatPoint.x, seatY = seatPoint.y, seatZ = seatPoint.z, seatLift = worker.SeatLift,
                 gesture = (int)animation.Gesture, gestureProgress = animation.GestureProgress, foodItem = worker.EatingItemId,
                 restPose = (int)animation.RestPose, restProgress = animation.RestProgress,
-                gaze = animation.Gaze,
+                gaze = animation.Gaze, emote = animation.CurrentEmote,
                 timberSwing = (int)worker.CurrentTimberSwing, timberProgress = worker.CurrentTimberProgress,
                 overeating = worker.CharacterState.Overeating };
         }

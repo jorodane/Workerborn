@@ -365,7 +365,7 @@ namespace Workerborn
                 SkipStandUp();
                 ClearGaze();
                 SetGesture(WorkerGesture.None);
-                StopConversationGesture();
+                StopEmote();
                 if (clip != null)
                     BindClip(RestInput, clip, sampled: true);
             }
@@ -381,10 +381,8 @@ namespace Workerborn
                 clips[RestInput].SetTime(Mathf.Min(RestProgress, .997f) * lengths[RestInput]);
         }
 
-        internal void PlayConversationGesture(AnimationClip clip, bool headOnly, float seconds)
+        private void StartConversationClip(AnimationClip clip, bool headOnly, float seconds, float elapsed)
         {
-            if (!graph.IsValid() || !humanoid || clip == null || carrying || riding || Gesture != WorkerGesture.None)
-                return;
             if (!conversationPose.IsValid() || conversationPose.GetAnimationClip() != clip)
             {
                 if (conversationPose.IsValid())
@@ -400,16 +398,10 @@ namespace Workerborn
                 ? listeningMask ??= UpperBodyMask(AvatarMaskBodyPart.Head, includeArms: false)
                 : conversationMask ??= UpperBodyMask(AvatarMaskBodyPart.Head);
             upperBodyLayers.SetLayerMaskFromAvatarMask(ConversationLayer, mask);
-            conversationPose.SetTime(0d);
-            conversationPose.SetSpeed(Mathf.Max(1f, clip.length / Mathf.Max(.1f, seconds)));
+            float speed = clip.length / seconds;
+            conversationPose.SetTime(elapsed * speed);
+            conversationPose.SetSpeed(speed);
             showingConversationGesture = true;
-        }
-
-        internal void StopConversationGesture()
-        {
-            showingConversationGesture = false;
-            if (conversationPose.IsValid())
-                conversationPose.SetSpeed(0d);
         }
 
         internal void SampleMeal(float phase)
@@ -672,13 +664,7 @@ namespace Workerborn
                 if (foodInHand != null)
                     foodInHand.SetActive(eating && GestureProgress < .76f);
             }
-            if (conversationPose.IsValid())
-            {
-                if (showingConversationGesture && (riding || carrying || target == Work || Gesture != WorkerGesture.None ||
-                    conversationPose.GetTime() >= conversationPose.GetAnimationClip().length))
-                    StopConversationGesture();
-                BlendUpperBody(ConversationLayer, showingConversationGesture);
-            }
+            UpdateEmote();
             UpdateGaze();
         }
 
@@ -702,6 +688,7 @@ namespace Workerborn
             upperBodyLayers = default;
             carrying = false;
             showingConversationGesture = false;
+            emote = default;
         }
 
         private void OnDestroy()

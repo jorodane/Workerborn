@@ -37,9 +37,9 @@ namespace Workerborn
             return true;
         }
 
-        internal bool PassQuestWalkCheckpoint(QuestWalkSave expected, int lineCount, bool partyArrived, bool requirementsMet)
+        internal bool PassQuestWalkCheckpoint(QuestWalkSave expected, int requiredLineCount, bool partyArrived, bool requirementsMet)
         {
-            if (expected.nextLine < lineCount || !partyArrived || !requirementsMet || !IsCurrentWalkProgress(expected))
+            if (expected.nextLine < requiredLineCount || !partyArrived || !requirementsMet || !IsCurrentWalkProgress(expected))
                 return false;
             expected.checkpoint++;
             expected.nextLine = 0;

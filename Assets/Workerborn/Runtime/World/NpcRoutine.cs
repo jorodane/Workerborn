@@ -84,7 +84,7 @@ namespace Workerborn
 
             if (game.ActiveWalkCheckpoint(character) is { } checkpoint)
             {
-                ChangeState(RoutineState.WalkAndTalk, NpcActivity.Event, checkpoint.Destination);
+                EnterWalkCheckpoint(checkpoint);
                 if (character.EnsureNavigation())
                     UpdateFacility();
                 return;
@@ -219,9 +219,9 @@ namespace Workerborn
             if (!planned || goal.Activity != scheduledActivity || !ExecuteTask(goal))
             {
                 ClearGoal();
-                var target = FindTarget(scheduledActivity);
+                var target = FindTarget(scheduledActivity, scheduledFacility);
                 if (target.Facility == null && scheduledActivity == NpcActivity.Harvesting)
-                    target = FindTarget(NpcActivity.Working);
+                    target = FindTarget(NpcActivity.Working, scheduledFacility);
                 if (target.Facility != null)
                     ExecuteTask(target);
             }
@@ -277,13 +277,13 @@ namespace Workerborn
             waitingActivity = target.Activity == NpcActivity.Harvesting ? NpcActivity.Working : NpcActivity.Idle;
         }
 
-        private FacilityTarget FindTarget(NpcActivity activity)
+        private FacilityTarget FindTarget(NpcActivity activity, VillageFacilityType facilityType)
         {
             FacilityTarget nearest = default;
             float bestDistance = float.PositiveInfinity;
             foreach (var facility in FindObjectsByType<VillageFacility>(FindObjectsSortMode.None))
             {
-                if (!MatchesFacility(facility))
+                if (!MatchesFacility(facility, facilityType))
                     continue;
                 if (activity == NpcActivity.Resting)
                 {
@@ -331,11 +331,11 @@ namespace Workerborn
             return state.Inventory.CanAdd(crop.ItemId, state.ScaledYield(crop.Skill, crop.ItemsPerHarvest));
         }
 
-        private bool GoalStillAvailable() => MatchesFacility(goal.Facility) && CanUse(goal) &&
+        private bool GoalStillAvailable() => MatchesFacility(goal.Facility, scheduledFacility) && CanUse(goal) &&
             (goal.Crop != null || (goal.Position - goalPosition).sqrMagnitude < .0004f);
 
-        private bool MatchesFacility(VillageFacility facility) => facility != null && facility.isActiveAndEnabled &&
-            facility.gameObject.scene == game.gameObject.scene && facility.FacilityType == scheduledFacility;
+        private bool MatchesFacility(VillageFacility facility, VillageFacilityType facilityType) => facility != null && facility.isActiveAndEnabled &&
+            facility.gameObject.scene == game.gameObject.scene && facility.FacilityType == facilityType;
 
         private bool CanUse(FacilityTarget target)
         {
@@ -362,7 +362,7 @@ namespace Workerborn
             savedCrop = null;
             var facility = crop.GetComponentInParent<VillageFacility>();
             var target = new FacilityTarget(facility, NpcActivity.Harvesting, crop: crop);
-            if (scheduledActivity != NpcActivity.Harvesting || !MatchesFacility(facility) ||
+            if (scheduledActivity != NpcActivity.Harvesting || !MatchesFacility(facility, scheduledFacility) ||
                 !CanUse(target) || !CanStartHarvest(crop, requireSameMap: true))
                 return false;
             TrackGoal(target);
@@ -377,6 +377,22 @@ namespace Workerborn
             follower.SharesMap(character.StandingPosition) &&
             follower.InReach(character.StandingPosition, npc.InteractionDistance + .25f) &&
             follower.HasDirectPathTo(character);
+
+        internal void EnterWalkCheckpoint(QuestWalkCheckpoint checkpoint)
+        {
+            if (IsAvailableResident && !character.IsResting)
+                ChangeState(RoutineState.WalkAndTalk, NpcActivity.Event, checkpoint.Destination);
+        }
+
+        internal Vector3? WalkDestination(VillageFacilityType facilityType)
+        {
+            if (facilityType == null)
+                return null;
+            if (state == RoutineState.WalkAndTalk && scheduledFacility == facilityType && planned && GoalStillAvailable())
+                return goal.Position;
+            var target = FindTarget(NpcActivity.Event, facilityType);
+            return target.Facility != null ? target.Position : (Vector3?)null;
+        }
 
         private void ChangeState(RoutineState next, NpcActivity activity = NpcActivity.Idle,
             VillageFacilityType facility = null, bool keepSeat = false, bool cancelAction = true)
@@ -413,7 +429,7 @@ namespace Workerborn
             {
                 var seat = character.OccupiedSeat;
                 var seatFacility = seat.GetComponentInParent<VillageFacility>();
-                if (MatchesFacility(seatFacility))
+                if (MatchesFacility(seatFacility, scheduledFacility))
                     TrackGoal(new FacilityTarget(seatFacility, NpcActivity.Resting, seat: seat));
             }
         }

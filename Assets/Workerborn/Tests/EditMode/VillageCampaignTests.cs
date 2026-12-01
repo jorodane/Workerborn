@@ -951,6 +951,31 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void AvatarEmotesCarryPointingTargetsWhileWalking()
+        {
+            var campaign = new VillageCampaign(Rules(), Sites, 10, 22);
+            Assert.That(campaign.Connect("a", "일꾼", out _), Is.True);
+            Incarnate(campaign, "a");
+            var pose = new SessionAvatar
+            {
+                x = 10, z = 22, motion = (int)WorkerMotion.Walk,
+                emote = new CharacterEmote { id = 3, gesture = (int)ConversationGesture.Point, seconds = 2f, elapsed = .5f, x = 14f, y = 1f, z = 28f }
+            };
+            campaign.Move("a", pose);
+            var avatar = campaign.Avatars()[0];
+            Assert.That(avatar.motion, Is.EqualTo((int)WorkerMotion.Walk));
+            Assert.That(avatar.emote, Is.EqualTo(pose.emote));
+
+            pose.motion = (int)WorkerMotion.Work;
+            campaign.Move("a", pose);
+            Assert.That(avatar.emote.id, Is.Zero);
+            pose.motion = (int)WorkerMotion.Walk;
+            pose.emote.x = float.NaN;
+            campaign.Move("a", pose);
+            Assert.That(avatar.emote.id, Is.Zero);
+        }
+
+        [Test]
         public void GazeTurnsTowardFocusAndFadesBeyondTheSideOfTheBody()
         {
             var front = CharacterGaze.Toward(1f, .5f, 1f);

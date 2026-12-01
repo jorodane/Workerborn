@@ -25,7 +25,7 @@ namespace Workerborn
                 return;
             }
             bool working = Action is WorkerAction.Harvesting or WorkerAction.Attacking;
-            Vector3? point = InteractionGazePoint() ?? PointerGazePoint();
+            Vector3? point = animationDriver.PointingTarget ?? InteractionGazePoint() ?? PointerGazePoint();
             animationDriver.SetGazeTarget(point, working ? .55f : 1f);
         }
 
@@ -82,6 +82,7 @@ namespace Workerborn
         {
             hoveredGaze = default;
             animationDriver?.ClearGaze();
+            animationDriver?.StopEmote();
         }
     }
 }

@@ -29,6 +29,7 @@ namespace Workerborn
         public string foodItem;
         public CharacterLook look;
         public CharacterGaze gaze;
+        public CharacterEmote emote;
         public float x, y, z, yaw, jumpOffset, gestureProgress;
         public float timberProgress;
         public float overeating;
@@ -414,6 +415,9 @@ namespace Workerborn
                 ? pose.restPose : 0;
             target.restProgress = float.IsFinite(pose.restProgress) ? Math.Clamp(pose.restProgress, 0f, 1f) : 0f;
             MoveMount(target.id, pose);
+            target.emote = pose.emote.id > 0 && character.health > 0 && target.motion != (int)WorkerMotion.Work &&
+                target.gesture == (int)WorkerGesture.None && target.restPose == (int)WorkerRestPose.None &&
+                RiddenMount(target.id) == null ? pose.emote.Validated() : default;
         }
 
         private static bool FiniteCoordinate(float value) => !float.IsNaN(value) && Math.Abs(value) <= 10000f;

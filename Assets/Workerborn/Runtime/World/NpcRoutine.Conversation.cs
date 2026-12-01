@@ -128,7 +128,6 @@ namespace Workerborn
             internal bool Started { get; private set; }
             private NpcConversation topic;
             private float lineEndsAt;
-            private NpcRoutine speaking;
             private ConversationInteraction interaction;
 
             internal ConversationEncounter(NpcRoutine initiator, NpcRoutine partner, NpcConversation topic, bool passing)
@@ -190,31 +189,19 @@ namespace Workerborn
 
             private void NextLine()
             {
-                ClearLine();
                 if (interaction.TryAdvanceLine(out var speaker, out var line))
                 {
-                    speaking = speaker == Partner.character ? Partner : Initiator;
                     float seconds = Passing ? Mathf.Clamp(.85f + line.Text.Length * .036f, 1.1f, 1.6f) :
-                        Mathf.Clamp(1.1f + line.Text.Length * .046f, 1.45f, 2.9f);
+                        ConversationInteraction.GestureSeconds(line);
                     lineEndsAt = Time.time + seconds;
-                    speaking.character.PlayConversationGesture(line.Gesture, seconds);
+                    interaction.PlayLineGesture(speaker, line, seconds);
                     return;
                 }
                 End();
             }
 
-            private void ClearLine()
-            {
-                if (speaking == null)
-                    return;
-                if (speaking.character != null)
-                    speaking.character.StopConversationGesture();
-                speaking = null;
-            }
-
             internal void End()
             {
-                ClearLine();
                 interaction?.End();
                 if (Initiator != null)
                     Release(Initiator);

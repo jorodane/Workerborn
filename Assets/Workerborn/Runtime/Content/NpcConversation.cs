@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace Workerborn
 {
-    internal enum ConversationGesture { None, Wave, Nod, Talk }
     internal enum SmallTalkTopic { None, Wellbeing, Rumors }
 
     [Serializable]
@@ -12,10 +11,13 @@ namespace Workerborn
         [SerializeField] private bool partnerSpeaks;
         [SerializeField, TextArea(1, 3)] private string text;
         [SerializeField] private ConversationGesture gesture;
+        [SerializeField, Tooltip("Optional world object Persistent Id for Point. A walk can use its checkpoint destination.")]
+        private string pointTargetId;
 
         internal bool PartnerSpeaks => partnerSpeaks;
         internal string Text => text;
         internal ConversationGesture Gesture => gesture;
+        internal string PointTargetId => pointTargetId;
     }
 
     [Serializable]

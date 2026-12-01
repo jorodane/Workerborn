@@ -96,6 +96,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "Emotes",
+                    "type": "Button",
+                    "id": "479ab06c-ddcd-488d-a460-aaed997eaac9",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "Sit",
                     "type": "Button",
                     "id": "060c5855-68f3-568c-a007-048aeb16cb49",
@@ -412,6 +421,17 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Character",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "9db923dc-245e-4c9d-bbd6-a9de33d60cae",
+                    "path": "<Keyboard>/g",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Emotes",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

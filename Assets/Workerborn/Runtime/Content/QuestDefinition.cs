@@ -116,10 +116,14 @@ namespace Workerborn
         private VillageFacilityType destination;
         [SerializeField, Tooltip("Conditions that must be met before continuing to the next checkpoint.")]
         private DialogueRequirement[] requirements;
+        [SerializeField, Tooltip("Also wait for the last line to be confirmed when this checkpoint has a destination or requirements.")]
+        private bool requireDialogueCompletion;
         [SerializeField] private NpcConversationLine[] lines;
 
         internal VillageFacilityType Destination => destination;
         internal NpcConversationLine[] Lines => lines ?? Array.Empty<NpcConversationLine>();
+        internal int RequiredLineCount => requireDialogueCompletion || destination == null && (requirements?.Length ?? 0) == 0
+            ? Lines.Length : 0;
         internal bool RequirementsMet(VillageState state, NpcActivity activity, DialogueQuestStage stage) =>
             DialogueRequirement.AllMet(requirements, state, activity, stage);
     }

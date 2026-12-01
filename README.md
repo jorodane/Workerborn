@@ -136,7 +136,9 @@ NPC와 플레이어의 기본 P09 외형과 Humanoid 모션은 `Data/Characters/
 
 작물과 Scene에 놓은 아이템은 고유 ID로 저장합니다. 복제하면 Editor에서 새 ID를 부여해 서로 다른 개체의 수확 상태가 공유되지 않게 합니다. 새 외형·NPC·아이템 등의 데이터는 **Create → Workerborn**에서 생성합니다. NPC 프리팹의 CharacterActor와 VillageInteractable에 같은 NPC 에셋을 연결하세요. 현재 농장 일자리는 한 종류와 그 경력을 공유합니다.
 
-퀘스트 에셋의 **NPC Routines → Walk And Talk**에는 안내할 NPC의 **Persistent Id**와 동행을 시작할 퀘스트 단계를 지정합니다. **Checkpoints**를 순서대로 추가해 각 구간의 **Destination**, **Lines**, **Requirements**를 설정합니다. 목적지는 해당 시설 타입의 `VillageFacility`에 지정된 서는 위치입니다. **Partner Speaks**를 켠 줄은 NPC가 말하고, 나머지 줄은 플레이어가 말합니다. 마지막 줄까지 **다음**을 누르고 두 캐릭터가 도착하면 조건을 확인해 다음 구간으로 넘어갑니다. 조건으로만 진행하는 구간은 **Destination**을 비워 두세요.
+퀘스트 에셋의 **NPC Routines → Walk And Talk**에는 안내할 NPC의 **Persistent Id**와 동행을 시작할 퀘스트 단계를 지정합니다. **Checkpoints**를 순서대로 추가해 각 구간의 **Destination**, **Lines**, **Requirements**를 설정합니다. 목적지는 해당 시설 타입의 `VillageFacility`에 지정된 서는 위치입니다. 설정된 도착 위치와 이벤트 조건을 충족하면 다음 대사로 넘어갑니다. 마지막 줄까지 확인해야 하는 구간에는 **Require Dialogue Completion**을 켜세요. 목적지와 이벤트 조건이 모두 비어 있는 구간은 대사를 끝까지 확인하면 넘어갑니다.
+
+**Partner Speaks**를 켠 줄은 NPC가 말하고, 나머지 줄은 플레이어가 말합니다. 각 줄의 **Gesture**에서 이모션을 지정합니다. **Point**에서 **Point Target Id**를 채우면 해당 ID의 사물을 가리킵니다. 동행 대사에서 이 칸을 비워 두면 현재 구간의 목적지를 가리킵니다.
 
 길찾기는 배치한 바닥 Collider와 `VillageNavigationBlocker` 상자로 계산합니다. 건물을 움직일 때 자식 장애물도 함께 움직입니다. `Village session/VillageNavigation` Inspector에서 경로를 베이크할 수 있으며, 비어 있으면 Play 시 경로 데이터만 계산합니다.
 
@@ -178,6 +180,7 @@ Ctrl을 누르면 화면에 보이는 NPC·몬스터 중 커서와 가장 가까
 | Space | 가까운 탑승물에 타거나 내리기. 평소에는 앉거나 일어서기. 대화 중에는 대사 진행 |
 | 단축키 왼쪽 가방 / ⇧ | 소지품 열기·닫기 / Shift 단축키 줄과 숫자 입력 전환 |
 | M | 지도 창 열기·닫기 |
+| G | 이모션 메뉴. 가리키기는 메뉴를 열 때 커서가 향한 대상이나 지점을 사용 |
 | 소지품 아이템 좌클릭 | 물건을 집거나 계약서를 펼칩니다. 집은 물건은 다시 클릭해 놓습니다. |
 | 소지품 아이템을 땅으로 드래그 | 놓을 위치의 수평 2m 안에서 내려놓기 |
 | 들고 있는 물건 우클릭 | 원래 보관 자리로 복귀 |

@@ -539,7 +539,7 @@ namespace Workerborn.Tests
             SetField(walk, "characterId", leader.CharacterId);
             var first = new QuestWalkCheckpoint();
             SetField(first, "destination", firstType);
-            SetField(first, "lines", new[] { Line(firstLine), Line(resumeLine) });
+            SetField(first, "lines", new[] { Line(firstLine, ConversationGesture.Point), Line(resumeLine) });
             var condition = new DialogueRequirement();
             SetField(condition, "kind", DialogueRequirementKind.ItemCount);
             SetField(condition, "item", game.Settings.FindItem(ItemIds.Branch));
@@ -548,6 +548,7 @@ namespace Workerborn.Tests
             var last = new QuestWalkCheckpoint();
             SetField(last, "destination", lastType);
             SetField(last, "lines", new[] { Line(finalLine) });
+            SetField(last, "requireDialogueCompletion", true);
             SetField(walk, "checkpoints", new[] { first, last });
             var walkField = typeof(QuestDefinition).GetField("walkAndTalk", BindingFlags.Instance | BindingFlags.NonPublic);
             var original = walkField.GetValue(quest);
@@ -561,6 +562,9 @@ namespace Workerborn.Tests
 
                 farmer.RequestInteraction(player);
                 yield return Until(() => game.Hud.CurrentDialogue?.Line == firstLine, 2f);
+                var gesture = leader.GetComponent<WorkerAnimation>().CurrentEmote;
+                Assert.That(gesture.gesture, Is.EqualTo((int)ConversationGesture.Point));
+                Assert.That((gesture.x, gesture.z), Is.EqualTo((midpoint.x, midpoint.z)));
                 var panel = UnityEngine.Object.FindFirstObjectByType<ConversationWindowView>();
                 yield return Until(() => leader.IsWalking && player.IsWalking, 3f);
                 var tracker = game.Hud.GetComponentInChildren<QuestProgressView>();
@@ -577,18 +581,18 @@ namespace Workerborn.Tests
                 Assert.That(player.WarpTo(leader.StandingPosition), Is.True);
                 farmer.RequestInteraction(player);
                 yield return Until(() => game.Hud.CurrentDialogue?.Line == resumeLine, 2f);
-                yield return Until(NextIsVisible, 3f);
-                FindButton(panel, "다음").onClick.Invoke();
                 yield return Until(() => leader.InReach(midpoint, .35f) && player.InReach(midpoint, 2f), 8f);
                 Assert.That(game.Hud.CurrentDialogue.WalkCheckpoint, Is.Zero);
+                Assert.That(game.State.TryGetQuestWalk(quest.Id, out var unread) && unread.nextLine == 1, Is.True);
                 Assert.That(game.State.Inventory.TryAdd(ItemIds.Branch, 1), Is.True);
                 yield return Until(() => game.Hud.CurrentDialogue?.Line == finalLine, 2f);
-                yield return Until(NextIsVisible, 3f);
-                FindButton(panel, "다음").onClick.Invoke();
+                yield return Until(() => leader.InReach(end, .35f) && player.InReach(end, 2f), 8f);
                 Assert.That(game.TryGetQuestWalkObjective(VillageQuestPage.FirstWork, out var pending, out var marker), Is.True);
                 Assert.That(pending.Text, Is.EqualTo("미라를 따라가며 대화하기"));
                 Assert.That(pending.Complete, Is.False);
                 Assert.That(marker, Is.SameAs(farmer));
+                yield return Until(NextIsVisible, 3f);
+                FindButton(panel, "다음").onClick.Invoke();
                 yield return Until(() => !game.Hud.IsDialogueOpen, 8f);
                 Assert.That(leader.InReach(end, .35f), Is.True);
                 Assert.That(player.InReach(end, 2.5f), Is.True);
@@ -610,12 +614,40 @@ namespace Workerborn.Tests
             static void SetField(object target, string field, object value) =>
                 target.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
 
-            static NpcConversationLine Line(string text)
+            static NpcConversationLine Line(string text, ConversationGesture gesture = ConversationGesture.None)
             {
                 object line = new NpcConversationLine();
                 SetField(line, "text", text);
                 SetField(line, "partnerSpeaks", true);
+                SetField(line, "gesture", gesture);
                 return (NpcConversationLine)line;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EmoteShortcutPointsWithoutReplacingThePlayersWalk()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                var worker = game.Worker;
+                var destination = NearbyDestination(7f, direct: true);
+                worker.CommandMove(destination, walk: true);
+                var agent = worker.GetComponent<NavMeshAgent>();
+                var original = agent.destination;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.G));
+                yield return Until(() => UnityEngine.Object.FindFirstObjectByType<WorldContextView>() is { IsEmoteMenu: true }, 1f);
+
+                var menu = UnityEngine.Object.FindFirstObjectByType<WorldContextView>();
+                FindButton(menu, "가리키기").onClick.Invoke();
+                Assert.That(menu.IsOpen, Is.False);
+                Assert.That(worker.IsWalking, Is.True);
+                Assert.That(agent.destination, Is.EqualTo(original));
+                Assert.That(game.CaptureAvatar().emote.gesture, Is.EqualTo((int)ConversationGesture.Point));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
             }
         }
 

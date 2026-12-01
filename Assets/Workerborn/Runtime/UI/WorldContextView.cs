@@ -16,12 +16,15 @@ namespace Workerborn
         private NpcActivity shownActivity;
         private int shownDay;
         private bool shownJobHours;
+        private bool emoteMenu;
         internal WorldInteractable Target => target.Target;
-        internal bool IsItemMenu => IsOpen && !target.IsAssigned;
+        internal bool IsItemMenu => IsOpen && !emoteMenu && !target.IsAssigned;
+        internal bool IsEmoteMenu => IsOpen && emoteMenu;
 
         internal bool Show(WorldInteractable subject, Ray pointerRay)
         {
             target = new WorldTargetReference(subject);
+            emoteMenu = false;
             this.pointerRay = pointerRay;
             if (subject is VillageInteractable npc)
             {
@@ -37,7 +40,15 @@ namespace Workerborn
         internal bool Show(string itemName, IReadOnlyList<WorldContextAction> itemActions)
         {
             target = default;
+            emoteMenu = false;
             return ShowChoices(itemName, itemActions);
+        }
+
+        internal void ShowEmotes(IReadOnlyList<WorldContextAction> options)
+        {
+            target = default;
+            emoteMenu = true;
+            ShowChoices("이모션", options);
         }
 
         private bool ShowChoices(string title, IReadOnlyList<WorldContextAction> options)
@@ -64,12 +75,12 @@ namespace Workerborn
 
         private void LateUpdate()
         {
-            if (Game.IsWorldTransitioning)
+            if (Game.IsWorldTransitioning || IsEmoteMenu && !Hud.CanUseEmoteMenu)
             {
                 Hud.CloseWorldContext();
                 return;
             }
-            if (IsItemMenu)
+            if (IsItemMenu || IsEmoteMenu)
                 return;
             var subject = target.Target;
             if (subject == null || Game.ControlsBlocked)

@@ -152,6 +152,12 @@ namespace Workerborn
                 return false;
             if (advancedFrame == Time.frameCount)
                 return true;
+            if (interaction.WalkQuest != null && seenSequenceLine != interaction.SequenceLineRevision)
+            {
+                Refresh();
+                advancedFrame = Time.frameCount;
+                return true;
+            }
             if (body.maxVisibleCharacters < pageEnd)
                 body.maxVisibleCharacters = pageEnd;
             else if (page < pageCount)
@@ -198,7 +204,13 @@ namespace Workerborn
                 presentedText = text;
                 body.text = text;
                 if (publish)
+                {
                     interaction.PresentLine(interaction.Partner, text);
+                    if (topic != null && !trading && followUp == null)
+                        interaction.PlayLineGesture(interaction.Partner, topic.Gesture, topic.PointTargetId, 1.8f);
+                    else
+                        interaction.StopLineGesture();
+                }
                 page = 1;
             }
             LayoutBubble();
@@ -535,7 +547,7 @@ namespace Workerborn
         {
             if (!interaction.TryAdvanceLine(out var actor, out var line))
                 return false;
-            actor?.PlayConversationGesture(line.Gesture, ConversationInteraction.GestureSeconds(line));
+            interaction.PlayLineGesture(actor, line, ConversationInteraction.GestureSeconds(line));
             return true;
         }
 

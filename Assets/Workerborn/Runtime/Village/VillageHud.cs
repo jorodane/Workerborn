@@ -263,6 +263,8 @@ namespace Workerborn
                 ToggleWindow("character");
             if (WorkerbornInput.Pressed("Gameplay/Map"))
                 ToggleWindow("map");
+            if (WorkerbornInput.Pressed("Gameplay/Emotes") && CanUseEmoteMenu)
+                ToggleEmoteMenu(hasPointer ? cursor : new Vector2(Screen.width, Screen.height) * .5f);
             ReadItemShortcuts();
             if (hasPointer)
             {
@@ -566,6 +568,35 @@ namespace Workerborn
         }
 
         public void OpenQuestDetail(bool expansion) => OpenQuestDetail(expansion ? VillageQuestPage.Expansion : VillageQuestPage.FirstWork);
+
+        internal bool CanUseEmoteMenu => !WorldActionsLocked && !IsHoldingItem && !IsChatTyping && !IsTextInputFocused &&
+            !game.AwaitingWorldCommand && game.Worker.CanEmote;
+
+        private void ToggleEmoteMenu(Vector2 screen)
+        {
+            if (views.TryGetValue("worldcontext", out var current) && current is WorldContextView { IsEmoteMenu: true })
+            {
+                CloseWorldContext();
+                return;
+            }
+
+            Vector3? point = game.Targeting?.CurrentTarget?.TargetCenter;
+            if (!point.HasValue && game.Targeting != null && game.Targeting.TryDropPoint(screen, out var ground))
+                point = ground + Vector3.up * .75f;
+
+            HideItemTooltip();
+            if (OpenWindow("worldcontext") is not WorldContextView view)
+                return;
+            var actor = game.Worker;
+            view.ShowEmotes(new[]
+            {
+                new WorldContextAction("손 흔들기", () => actor.CommandEmote(ConversationGesture.Wave)),
+                new WorldContextAction("끄덕이기", () => actor.CommandEmote(ConversationGesture.Nod)),
+                new WorldContextAction("손짓하기", () => actor.CommandEmote(ConversationGesture.Talk)),
+                new WorldContextAction("가리키기", () => actor.CommandEmote(ConversationGesture.Point, point: point))
+            });
+            PlaceContextMenu(view, screen);
+        }
 
         public void OpenWorldContext(WorldInteractable subject, Vector2 screen)
         {

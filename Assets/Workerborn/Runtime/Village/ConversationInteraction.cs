@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace Workerborn
 {
@@ -24,6 +25,8 @@ namespace Workerborn
         private NpcConversationLine[] sequence;
         private bool reverseSequence;
         private int nextLine;
+        private HarvestWorker gesturingActor;
+        private int lineEmoteId;
         internal bool HasSequence => sequence != null;
         internal bool HasNextLine => sequence != null && nextLine < sequence.Length;
         internal QuestDefinition WalkQuest { get; private set; }
@@ -101,13 +104,16 @@ namespace Workerborn
             WalkQuest = quest;
             WalkCheckpoint = progress.checkpoint;
             HasWalkLineToConfirm = false;
+            if (Target != null)
+                Target.Routine?.EnterWalkCheckpoint(checkpoint);
             SelectSequence(checkpoint.Lines, quest.WalkAndTalk.Locked, progress.nextLine);
             if (TryAdvanceLine(out var actor, out var line))
             {
-                actor?.PlayConversationGesture(line.Gesture, GestureSeconds(line));
+                PlayLineGesture(actor, line, GestureSeconds(line));
                 return;
             }
 
+            StopLineGesture();
             // If these lines have been read, keep the last one visible while the party is still on the way.
             if (progress.nextLine < nextLine)
                 game.State.ConfirmQuestWalkLine(progress, nextLine);
@@ -155,6 +161,39 @@ namespace Workerborn
 
         internal static float GestureSeconds(NpcConversationLine line) =>
             Math.Clamp(1.1f + line.Text.Length * .046f, 1.45f, 2.9f);
+
+        internal void PlayLineGesture(HarvestWorker speaker, NpcConversationLine line, float seconds) =>
+            PlayLineGesture(speaker, line.Gesture, line.PointTargetId, seconds);
+
+        internal void PlayLineGesture(HarvestWorker speaker, ConversationGesture gesture, string pointTargetId, float seconds)
+        {
+            StopLineGesture();
+            if (speaker == null || gesture == ConversationGesture.None)
+                return;
+            var point = gesture == ConversationGesture.Point ? FindPointingTarget(pointTargetId) : null;
+            lineEmoteId = speaker.CommandEmote(gesture, seconds, point);
+            if (lineEmoteId != 0)
+                gesturingActor = speaker;
+        }
+
+        private Vector3? FindPointingTarget(string id)
+        {
+            if (!string.IsNullOrWhiteSpace(id))
+                foreach (var subject in WorldInteractable.Active)
+                    if (subject != null && subject.gameObject.scene == game.gameObject.scene && subject.PersistentId == id)
+                        return subject.TargetCenter;
+
+            var destination = WalkQuest?.WalkAndTalk.CheckpointAt(WalkCheckpoint)?.Destination;
+            return Target != null ? Target.Routine?.WalkDestination(destination) + Vector3.up * .75f : null;
+        }
+
+        internal void StopLineGesture()
+        {
+            if (gesturingActor != null)
+                gesturingActor.StopEmote(lineEmoteId);
+            gesturingActor = null;
+            lineEmoteId = 0;
+        }
 
         internal void PresentLine(HarvestWorker speaker, string line)
         {
@@ -273,6 +312,7 @@ namespace Workerborn
             if (!IsActive)
                 return;
             IsActive = false;
+            StopLineGesture();
             Release(Initiator);
             Release(Partner);
         }

@@ -71,10 +71,15 @@ namespace Workerborn
         public string keyword;
         public DialogueAction action;
         [TextArea(3, 10)] public string text;
+        [SerializeField] private ConversationGesture gesture;
+        [SerializeField, Tooltip("Optional world object Persistent Id for Point.")]
+        private string pointTargetId;
         [SerializeField] private SmallTalkTopic smallTalk;
         [SerializeField, Tooltip("Hide this scene from observers and disallow sharing.")]
         private bool privateConversation;
         internal SmallTalkTopic SmallTalk => smallTalk;
+        internal ConversationGesture Gesture => gesture;
+        internal string PointTargetId => pointTargetId;
         internal bool Locked => privateConversation;
         [SerializeField, Tooltip("All requirements must be met before showing this topic.")]
         private DialogueRequirement[] requirements;

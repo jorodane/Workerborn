@@ -436,6 +436,19 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void QuestWalkCanAdvanceWithUnreadLinesWhenItsConditionsAreMet()
+        {
+            var state = new VillageState();
+            var start = state.BeginQuestWalk("timed_walk");
+            Assert.That(state.PassQuestWalkCheckpoint(start, 0, partyArrived: false, requirementsMet: true), Is.False);
+            Assert.That(state.PassQuestWalkCheckpoint(start, 0, partyArrived: true, requirementsMet: false), Is.False);
+            Assert.That(state.PassQuestWalkCheckpoint(start, 0, partyArrived: true, requirementsMet: true), Is.True);
+            Assert.That(state.TryGetQuestWalk(start.questId, out var next), Is.True);
+            Assert.That(next.checkpoint, Is.EqualTo(1));
+            Assert.That(next.nextLine, Is.Zero);
+        }
+
+        [Test]
         public void QuestProgressKeepsTheDeliveryCountAndCompletesAfterTheFinalAction()
         {
             var state = new VillageState();

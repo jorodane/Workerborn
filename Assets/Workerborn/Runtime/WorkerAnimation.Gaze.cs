@@ -26,6 +26,8 @@ namespace Workerborn
             gazePlayable = default;
             gazeHead = leftEye = rightEye = null;
             wantedGaze = shownGaze = default;
+            hasPointingArm = false;
+            pointWeight = 0f;
             if (!humanoid)
                 return;
             gazeHead = rig.GetBoneTransform(HumanBodyBones.Head);
@@ -38,7 +40,8 @@ namespace Workerborn
             {
                 Body = rig.BindSceneTransform(transform),
                 Head = rig.BindStreamTransform(gazeHead),
-                HeadBasis = worldToBody * gazeHead.rotation
+                HeadBasis = worldToBody * gazeHead.rotation,
+                PointArm = BindPointingArm()
             };
             if (leftEye != null)
             {
@@ -88,7 +91,11 @@ namespace Workerborn
 
         private void UpdateGaze()
         {
-            if (!gazePlayable.IsValid() || shownGaze.weight == 0f && wantedGaze.weight == 0f)
+            if (!gazePlayable.IsValid())
+                return;
+            float oldPointWeight = pointWeight;
+            pointWeight = Mathf.MoveTowards(pointWeight, PointingTarget.HasValue ? 1f : 0f, Time.deltaTime * 7f);
+            if (oldPointWeight == pointWeight && pointWeight == 0f && shownGaze.weight == 0f && wantedGaze.weight == 0f)
                 return;
             float blend = 1f - Mathf.Exp(-12f * Time.deltaTime);
             shownGaze.yaw = Mathf.Lerp(shownGaze.yaw, wantedGaze.yaw, blend);
@@ -103,6 +110,8 @@ namespace Workerborn
         {
             var job = gazePlayable.GetJobData<GazePose>();
             job.Look = shownGaze;
+            job.Point = pointTarget;
+            job.PointWeight = pointWeight;
             if (showingConversationGesture)
                 job.Look.weight *= .8f;
             gazePlayable.SetJobData(job);
@@ -115,14 +124,21 @@ namespace Workerborn
             public Quaternion HeadBasis, LeftEyeBasis, RightEyeBasis;
             public int HasLeftEye, HasRightEye;
             public CharacterGaze Look;
+            public PointingArm PointArm;
+            public Vector3 Point;
+            public float PointWeight;
 
             public void ProcessRootMotion(AnimationStream stream) { }
 
             public void ProcessAnimation(AnimationStream stream)
             {
-                if (Look.weight <= 0f || !Body.IsValid(stream) || !Head.IsValid(stream))
+                if (!Body.IsValid(stream))
                     return;
-                Quaternion aim = Body.GetRotation(stream) * Quaternion.Euler(Look.pitch, Look.yaw, 0f);
+                var bodyRotation = Body.GetRotation(stream);
+                PointArm.Aim(stream, bodyRotation, Point, PointWeight);
+                if (Look.weight <= 0f || !Head.IsValid(stream))
+                    return;
+                Quaternion aim = bodyRotation * Quaternion.Euler(Look.pitch, Look.yaw, 0f);
                 Quaternion head = Quaternion.Slerp(Head.GetRotation(stream), aim * HeadBasis, Look.weight * .84f);
                 Head.SetRotation(stream, head);
 

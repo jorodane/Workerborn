@@ -110,8 +110,8 @@ namespace Workerborn
                 return;
             var walk = quest.WalkAndTalk;
             var checkpoint = walk.CheckpointAt(progress.checkpoint);
-            if (checkpoint == null || progress.nextLine < checkpoint.Lines.Length ||
-                !State.PassQuestWalkCheckpoint(progress, checkpoint.Lines.Length,
+            if (checkpoint == null || progress.nextLine < checkpoint.RequiredLineCount ||
+                !State.PassQuestWalkCheckpoint(progress, checkpoint.RequiredLineCount,
                     target.Routine != null && target.Routine.WalkPartyArrived(checkpoint, worker),
                     checkpoint.RequirementsMet(State, target.CurrentActivity, quest.DialogueStage(State))))
                 return;

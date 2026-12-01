@@ -1214,11 +1214,28 @@ namespace Workerborn
                 Face(position);
         }
 
-        internal void PlayConversationGesture(ConversationGesture gesture, float seconds) =>
-            animationDriver?.PlayConversationGesture(village.Settings.ConversationClip(gesture),
-                headOnly: gesture == ConversationGesture.Nod, seconds);
+        internal bool CanEmote => village != null && !IsReplica && CharacterState is { Health: > 0 } &&
+            Action is (WorkerAction.Idle or WorkerAction.Moving or WorkerAction.Sitting) && animationDriver?.CanPlayEmote == true;
 
-        internal void StopConversationGesture() => animationDriver?.StopConversationGesture();
+        internal int CommandEmote(ConversationGesture gesture, float seconds = 1.8f, Vector3? point = null)
+        {
+            if (!CanEmote || gesture == ConversationGesture.None)
+                return 0;
+
+            Vector3 aim = default;
+            if (gesture == ConversationGesture.Point)
+            {
+                if (point is Vector3 destination && !SharesMap(destination))
+                    point = village.DoorToward(StandingPosition, destination)?.Approach.position + Vector3.up * .8f;
+                aim = point ?? (StandingPosition + transform.forward * 6f + Vector3.up);
+            }
+            int id = animationDriver.PlayEmote(gesture, village.Settings.ConversationClip(gesture), seconds, aim);
+            if (id != 0 && gesture == ConversationGesture.Point)
+                FaceConversationPartner(aim);
+            return id;
+        }
+
+        internal void StopEmote(int id) => animationDriver?.StopEmote(id);
 
         private void ClearInteractionTargets()
         {
