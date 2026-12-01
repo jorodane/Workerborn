@@ -75,7 +75,7 @@ namespace Workerborn
                 return false;
             }
             site.Pose.rider = profile.id;
-            message = "탑승했어요. C를 누르면 내려요.";
+            message = "탑승했어요. Space를 누르면 내려요.";
             return true;
         }
 

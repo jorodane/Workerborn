@@ -43,7 +43,7 @@ namespace Workerborn
         public override bool ShowNameByDefault => string.IsNullOrEmpty(Rider);
         public override Vector3 NamePosition => transform.TransformPoint(NameOffset);
         public override Vector3 TargetCenter => interactionVolume != null ? interactionVolume.bounds.center : base.TargetCenter;
-        public override string InteractionVerb => string.IsNullOrEmpty(Rider) ? "타기 (C)" : "탑승 중";
+        public override string InteractionVerb => string.IsNullOrEmpty(Rider) ? "타기 (Space)" : "탑승 중";
         internal override InteractionCursor CursorFor(HarvestWorker worker) => InteractionCursor.Enter;
         internal MountDefinition Definition => definition;
         internal string Rider { get; private set; }

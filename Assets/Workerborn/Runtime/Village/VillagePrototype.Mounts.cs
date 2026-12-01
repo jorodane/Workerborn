@@ -90,7 +90,7 @@ namespace Workerborn
             else if (worker.BeginRiding(mount))
             {
                 mount.Present(worker.CharacterId, worker.transform, default, 0f, true);
-                hud.ShowToast("탑승했어요. C를 누르면 내려요.");
+                hud.ShowToast("탑승했어요. Space를 누르면 내려요.");
             }
             else
             {
