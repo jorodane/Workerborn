@@ -992,6 +992,30 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void AStandingTurnSendsItsFootstepPhaseOnlyForAnIdleAvatar()
+        {
+            var campaign = new VillageCampaign(Rules(), Sites, 10, 22);
+            Assert.That(campaign.Connect("a", "일꾼", out _), Is.True);
+            Incarnate(campaign, "a");
+            var pose = new SessionAvatar { x = 10, z = 22, yaw = 41f, standingTurnAngle = -80f, standingTurnProgress = .45f };
+            campaign.Move("a", pose);
+            var avatar = campaign.Avatars()[0];
+            Assert.That(avatar.yaw, Is.EqualTo(41f));
+            Assert.That(avatar.standingTurnAngle, Is.EqualTo(-80f));
+            Assert.That(avatar.standingTurnProgress, Is.EqualTo(.45f));
+
+            pose.motion = (int)WorkerMotion.Walk;
+            campaign.Move("a", pose);
+            Assert.That(avatar.standingTurnAngle, Is.Zero);
+            Assert.That(avatar.standingTurnProgress, Is.Zero);
+
+            pose.motion = (int)WorkerMotion.Idle;
+            pose.standingTurnAngle = float.NaN;
+            campaign.Move("a", pose);
+            Assert.That(avatar.standingTurnAngle, Is.Zero);
+        }
+
+        [Test]
         public void AvatarGazeIsValidatedSeparatelyFromItsBodyTurn()
         {
             var campaign = new VillageCampaign(Rules(), Sites, 10, 22);

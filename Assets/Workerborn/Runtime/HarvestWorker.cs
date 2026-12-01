@@ -78,6 +78,8 @@ namespace Workerborn
         private System.Action afterStanding;
         private float nextCollect;
         private int consecutiveCollections;
+        private float turnStartYaw, turnTargetYaw, turnStepAngle, turnStepSeconds, turnSeconds;
+        private int turnSteps;
         internal bool IsReplica { get; private set; }
         internal Vector3 ConversationNamePosition => actor != null ? actor.NamePosition :
             TryGetComponent<VillageInteractable>(out var subject) ? subject.NamePosition : StandingPosition + Vector3.up * 1.8f;
@@ -271,6 +273,7 @@ namespace Workerborn
                 UpdateDialogueFollow();
             if (!working && !carried)
                 characterState?.RecoverStamina(Time.deltaTime, Action == WorkerAction.Sitting);
+            UpdateStandingTurn();
             var motion = Action switch
             {
                 WorkerAction.Moving => IsWalking ? WorkerMotion.Walk : WorkerMotion.Run,
@@ -1214,15 +1217,61 @@ namespace Workerborn
 
         internal void FaceConversationPartner(Vector3 position)
         {
-            if (Action == WorkerAction.Idle && !IsStandingUp)
-                Face(position);
+            TurnInPlace(position - transform.position);
+        }
+
+        private bool CanTurnInPlace => !IsReplica && Action == WorkerAction.Idle && !IsStandingUp && !IsEating &&
+            !IsResting && CurrentMount == null && CharacterState is not { Health: <= 0 };
+
+        internal void TurnInPlace(Vector3 direction)
+        {
+            direction.y = 0f;
+            if (!CanTurnInPlace || direction.sqrMagnitude < .001f)
+                return;
+            float targetYaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+            if (turnSteps > 0 && Mathf.Abs(Mathf.DeltaAngle(turnTargetYaw, targetYaw)) < 1f)
+                return;
+            turnStartYaw = transform.eulerAngles.y;
+            turnTargetYaw = targetYaw;
+            float angle = Mathf.DeltaAngle(turnStartYaw, targetYaw);
+            StopStandingTurn();
+            if (Mathf.Abs(angle) < 1f)
+                return;
+            turnSteps = Mathf.CeilToInt(Mathf.Abs(angle) / 90f);
+            turnStepAngle = angle / turnSteps;
+            turnStepSeconds = Mathf.Lerp(.24f, .58f, Mathf.Abs(turnStepAngle) / 90f);
+        }
+
+        private void UpdateStandingTurn()
+        {
+            if (turnSteps == 0)
+                return;
+            if (!CanTurnInPlace)
+            {
+                StopStandingTurn();
+                return;
+            }
+            turnSeconds += Time.deltaTime;
+            float steps = turnSeconds / turnStepSeconds;
+            int completed = Mathf.Min((int)steps, turnSteps - 1);
+            float phase = Mathf.Clamp01(steps - completed);
+            float yaw = turnStartYaw + turnStepAngle * (completed + Mathf.SmoothStep(0f, 1f, phase));
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            animationDriver?.SampleStandingTurn(turnStepAngle, phase);
+            if (phase >= 1f)
+                StopStandingTurn();
+        }
+
+        private void StopStandingTurn()
+        {
+            turnSteps = 0;
+            turnSeconds = 0f;
+            animationDriver?.StopStandingTurn();
         }
 
         internal void FaceNewConversation(Vector3 position)
         {
-            if (IncomingConversation?.IsActive == true || OutgoingConversation?.IsActive == true ||
-                ShoppingConversation?.IsActive == true || IsEating || IsResting || CurrentMount != null ||
-                CharacterState?.Health <= 0 || !SharesMap(position))
+            if (ObservedConversation?.IsActive == true || !SharesMap(position))
                 return;
             FaceConversationPartner(position);
         }
@@ -1258,6 +1307,7 @@ namespace Workerborn
 
         private void ClearInteractionTargets()
         {
+            StopStandingTurn();
             StopEating();
             followingDialogue = false;
             if (manualMoving && agent != null)

@@ -141,28 +141,12 @@ namespace Workerborn
                 HideWindow("quantity", animate);
                 HideWindow("shop", animate);
                 CancelItemDrag();
+                if (InventoryOpen && views["inventory"] is InventoryWindowView inventory)
+                    FitInventory(inventory);
             }
             HideWindow("conversation", animate);
             if (saveWalk)
                 game.SaveGame(false);
-        }
-
-        internal Rect TradeSpace(float minimumWidth)
-        {
-            Rect bounds = CanvasRect.rect;
-            if (!views.TryGetValue("inventory", out var inventory) || !inventory.IsOpen)
-                return bounds;
-            Rect bag = BoundsOnCanvas(inventory.Rect);
-            float leftRoom = bag.xMin - bounds.xMin;
-            float rightRoom = bounds.xMax - bag.xMax;
-            float below = bag.yMin - bounds.yMin;
-            if (Mathf.Max(leftRoom, rightRoom) < minimumWidth && below > 190f)
-                bounds.yMax = bag.yMin - 10f;
-            else if (leftRoom >= rightRoom && leftRoom >= minimumWidth)
-                bounds.xMax = bag.xMin - 10f;
-            else if (rightRoom >= minimumWidth)
-                bounds.xMin = bag.xMax + 10f;
-            return bounds;
         }
 
     }

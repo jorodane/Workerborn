@@ -19,6 +19,7 @@ namespace Workerborn
         [SerializeField]
         private GridLayoutGroup gridLayout;
         [SerializeField] private TMP_Text funds;
+        [SerializeField] private RectTransform bag;
         [SerializeField]
         private EquipmentSlotPointer[] equipment;
         [SerializeField]
@@ -27,6 +28,7 @@ namespace Workerborn
         public RectTransform ItemLayer => itemLayer;
         public RectTransform ItemViewport => itemViewport;
         public Vector2 CellSize => gridLayout.cellSize + gridLayout.spacing;
+        internal float BagWidth => bag.rect.width;
 
         public void ShowPlacement(int x, int y, int width, int height)
         {

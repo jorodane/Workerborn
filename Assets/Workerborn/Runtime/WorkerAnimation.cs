@@ -15,6 +15,7 @@ namespace Workerborn
         private const int GestureInput = 10;
         private const int RideInput = 11;
         private const int RestInput = 12;
+        private const int TurnInput = 13;
         private const int CarryLayer = 1;
         private const int MealLayer = 2;
         private const int ConversationLayer = 3;
@@ -28,6 +29,8 @@ namespace Workerborn
         [SerializeField] private AnimationClip jump;
         [SerializeField] private AnimationClip gatherSuccess;
         [SerializeField] private AnimationClip gatherFailure;
+        [SerializeField] private AnimationClip turnLeft;
+        [SerializeField] private AnimationClip turnRight;
         private Animator rig;
         private Transform waist, upperTorso;
         private Vector3 waistScale, torsoScale;
@@ -44,9 +47,11 @@ namespace Workerborn
         private GameObject foodInHand;
         private bool humanoid, carrying;
         private bool showingConversationGesture;
-        private readonly AnimationClipPlayable[] clips = new AnimationClipPlayable[RestInput + 1];
-        private readonly float[] lengths = new float[RestInput + 1];
-        private readonly float[] weights = new float[RestInput + 1];
+        private readonly AnimationClipPlayable[] clips = new AnimationClipPlayable[TurnInput + 1];
+        private readonly float[] lengths = new float[TurnInput + 1];
+        private readonly float[] weights = new float[TurnInput + 1];
+        internal float StandingTurnAngle { get; private set; }
+        internal float StandingTurnProgress { get; private set; }
         internal WorkerRestPose RestPose { get; private set; }
         private float restStartedAt, restDuration;
         internal float RestProgress => RestPose == WorkerRestPose.None ? 0f :
@@ -71,6 +76,10 @@ namespace Workerborn
                 gatherSuccess = source.gatherSuccess;
             if (gatherFailure == null)
                 gatherFailure = source.gatherFailure;
+            if (turnLeft == null)
+                turnLeft = source.turnLeft;
+            if (turnRight == null)
+                turnRight = source.turnRight;
         }
 
         public void Initialize(Animator animator, AnimationClip idle, AnimationClip move, AnimationClip work, AnimationClip walk = null)
@@ -88,6 +97,7 @@ namespace Workerborn
             workInput = Work;
             sitInput = -1;
             target = 0;
+            StopStandingTurn();
             Gesture = WorkerGesture.None;
             RestPose = WorkerRestPose.None;
             animator.runtimeAnimatorController = null;
@@ -122,6 +132,7 @@ namespace Workerborn
                 walk,
                 groundSit != null ? groundSit : idle,
                 seatSit != null ? seatSit : idle,
+                idle,
                 idle,
                 idle,
                 idle,
@@ -168,7 +179,29 @@ namespace Workerborn
             ? 0f : Mathf.Clamp01((float)GesturePose.GetTime() / GestureLength);
         private AnimationClipPlayable GesturePose => Gesture == WorkerGesture.Eat ? eatingPose : clips[GestureInput];
         private float GestureLength => Gesture == WorkerGesture.Eat ? EatingSeconds : lengths[GestureInput];
-        private int Input => sitInput >= 0 ? sitInput : target == Work ? workInput : target;
+        private int Input => sitInput >= 0 ? sitInput : target == Work ? workInput :
+            target == (int)WorkerMotion.Idle && StandingTurnAngle != 0f ? TurnInput : target;
+
+        internal void SampleStandingTurn(float angle, float progress)
+        {
+            var clip = angle < 0f ? turnLeft : turnRight;
+            if (angle == 0f || !humanoid || clip == null || !graph.IsValid())
+            {
+                StopStandingTurn();
+                return;
+            }
+            if (clips[TurnInput].GetAnimationClip() != clip)
+                BindClip(TurnInput, clip, sampled: true);
+            StandingTurnAngle = angle;
+            StandingTurnProgress = Mathf.Clamp01(progress);
+            clips[TurnInput].SetTime(Mathf.Min(StandingTurnProgress, .999f) * lengths[TurnInput]);
+        }
+
+        internal void StopStandingTurn()
+        {
+            StandingTurnAngle = 0f;
+            StandingTurnProgress = 0f;
+        }
 
         private void BindClip(int input, AnimationClip clip, bool sampled = false)
         {
@@ -640,11 +673,14 @@ namespace Workerborn
             float total = 0f;
             int activeInput = RestPose != WorkerRestPose.None ? RestInput :
                 riding ? RideInput : Gesture is WorkerGesture.None or WorkerGesture.Eat ? Input : GestureInput;
+            float turnWeight = activeInput == TurnInput ? Mathf.Clamp01(Mathf.Abs(StandingTurnAngle) / 65f) : 0f;
             for (int i = 0; i < clips.Length; i++)
             {
                 if ((i != Work || !timedWork) && i < WorkBegin && clips[i].GetTime() >= lengths[i])
                     clips[i].SetTime(clips[i].GetTime() % lengths[i]);
-                weights[i] = Mathf.MoveTowards(weights[i], i == activeInput ? 1f : 0f, Time.deltaTime * 8f);
+                float weight = activeInput == TurnInput ? (i == TurnInput ? turnWeight : i == 0 ? 1f - turnWeight : 0f)
+                    : i == activeInput ? 1f : 0f;
+                weights[i] = Mathf.MoveTowards(weights[i], weight, Time.deltaTime * 8f);
                 total += weights[i];
             }
 

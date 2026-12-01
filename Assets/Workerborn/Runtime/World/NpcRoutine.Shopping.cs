@@ -4,8 +4,8 @@ namespace Workerborn
 {
     internal sealed partial class NpcRoutine
     {
-        private const float CheckoutDelay = .85f;
-        private const float ConversationSeconds = 1.9f;
+        private const float SelectionSeconds = 3f;
+        private const float ReceiptSeconds = 2.5f;
         private const float PersonalShopReach = 3f;
         private const float PersonalShopCooldown = 18f;
         private VillageInteractable merchant;
@@ -40,12 +40,11 @@ namespace Workerborn
                 game.State.PersonalShopCatalog.Entries.Count == 0)
                 return false;
             nextPersonalShopCheck = Time.time + RetryDelay;
-            var listing = game.State.FindPersonalShopOffer(character.CharacterState);
+            var listing = game.State.FindPersonalShopOffer(character.CharacterState, wanted: StockNeeded);
             if (listing == null)
                 return false;
             ChangeState(RoutineState.Browsing, keepSeat: true);
-            StartPersonalShopping(listing.Id);
-            return true;
+            return StartPersonalShopping(listing.Id);
         }
 
         private bool StartPersonalShopping(int listingId)
@@ -57,7 +56,7 @@ namespace Workerborn
                 return false;
             }
             personalListing = listingId;
-            personalShopCheckoutAt = Time.time + CheckoutDelay;
+            personalShopCheckoutAt = Time.time + Mathf.Max(SelectionSeconds, ConversationInteraction.ReadingSeconds(shoppingInteraction.Line));
             nextPersonalShopCheck = Time.time + PersonalShopCooldown;
             return true;
         }
@@ -73,15 +72,38 @@ namespace Workerborn
             }
             if (Time.time < personalShopCheckoutAt)
                 return true;
-            var listing = game.State.FindPersonalShopListing(personalListing);
-            if (listing != null && shoppingInteraction.TryBuy(listing.ItemId, 1, listingId: personalListing))
+            if (personalListing > 0 && BuyPersonalStock())
             {
                 personalListing = -1;
-                personalShopCheckoutAt = Time.time + ConversationSeconds - CheckoutDelay;
+                personalShopCheckoutAt = Time.time + ReceiptSeconds;
                 return true;
             }
             StopPersonalShopping();
             return false;
+        }
+
+        private bool BuyPersonalStock()
+        {
+            bool eatingNow = state == RoutineState.Meal;
+            var listing = game.State.FindPersonalShopListing(personalListing);
+            if (listing == null && eatingNow)
+                listing = FindPlayerMealOffer();
+            bool bought = false;
+            while (listing != null)
+            {
+                var item = listing.Spec;
+                int amount = game.State.MaximumPersonalShopPurchase(character.CharacterState, listing, StockNeeded(item));
+                if (amount == 0 || !shoppingInteraction.TryBuy(listing.ItemId, amount, listingId: listing.Id))
+                    break;
+                bought = true;
+                if (item.IsFood)
+                    listing = FindPlayerMealOffer(eatingNow);
+                else if (npc.Definition.StockTargetFor(item.Id) != null && StockNeeded(item) > 0)
+                    listing = game.State.FindPersonalShopOffer(character.CharacterState, wanted: offer => offer.Id == item.Id ? StockNeeded(offer) : 0);
+                else
+                    break;
+            }
+            return bought;
         }
 
         private void StopPersonalShopping()
@@ -103,7 +125,7 @@ namespace Workerborn
             {
                 if (subject is not VillageInteractable seller || seller == npc || !seller.CanInteract ||
                     seller.gameObject.scene != npc.gameObject.scene || seller.Routine is not { CanServeMeals: true, customer: null } ||
-                    FindFoodOffer(seller) is not { } food || !game.TryMeasureRoute(character, seller.transform.position,
+                    FindFoodOffer(seller).Food is not { } food || !game.TryMeasureRoute(character, seller.transform.position,
                         seller.InteractionDistance * .7f, out _, out float distance))
                     continue;
                 float cost = distance + npc.Definition.MealCost(food);
@@ -115,7 +137,34 @@ namespace Workerborn
             return !float.IsPositiveInfinity(bestCost);
         }
 
-        private InventoryEntry FindPlayerMealOffer() => game.State.FindPersonalShopOffer(character.CharacterState, npc.Definition.MealCost);
+        private int MealStockNeeded()
+        {
+            int needed = npc.Definition.MealStockTarget;
+            foreach (var entry in character.CharacterState.Inventory.Entries)
+            {
+                if (entry.IsListed || !entry.Spec.IsFood)
+                    continue;
+                needed -= entry.Quantity;
+                if (needed <= 0)
+                    return 0;
+            }
+            return needed;
+        }
+
+        private int StockNeeded(ItemSpec item)
+        {
+            int remaining = item.IsFood ? MealStockNeeded() : 1;
+            if (npc.Definition.StockTargetFor(item.Id) is not int target)
+                return remaining;
+            int needed = Mathf.Max(0, target - character.CharacterState.Inventory.AvailableCount(item.Id));
+            return item.IsFood ? Mathf.Min(remaining, needed) : needed;
+        }
+
+        private InventoryEntry FindPlayerMealOffer(bool eatingNow = true)
+        {
+            return MealStockNeeded() > 0
+                ? game.State.FindPersonalShopOffer(character.CharacterState, npc.Definition.MealCost, StockNeeded, eatingNow) : null;
+        }
 
         private bool PrefersMeal(ItemSpec candidate, ItemSpec current)
         {
@@ -202,26 +251,47 @@ namespace Workerborn
                 character.Cancel();
         }
 
-        private ItemSpec FindFoodOffer(VillageInteractable seller)
+        private (ItemSpec Food, int Amount) FindFoodOffer(VillageInteractable seller)
         {
             var state = character.CharacterState;
-            string crop = state.Rules.JobItemId;
-            long budget = state.Gold;
-            if (state.CanSell(crop) && !ItemCatalog.Get(crop).IsFood)
-                budget += (long)state.Inventory.AvailableCount(crop) * ItemCatalog.Get(crop).Price;
+            int needed = MealStockNeeded();
+            if (needed == 0 || seller.Definition?.ShopItems == null)
+                return default;
+            var produce = state.CanSell(state.Rules.JobItemId) ? ItemCatalog.Get(state.Rules.JobItemId) : null;
+            int producePrice = produce is { IsFood: false } ? produce.Price : 0;
+            long proceeds = producePrice > 0 ? (long)state.Inventory.AvailableCount(produce.Id) * producePrice : 0;
+            long budget = System.Math.Min(int.MaxValue, state.Gold + proceeds);
             ItemSpec best = null;
-            if (seller.Definition?.ShopItems == null)
-                return null;
+            int amount = 0;
             foreach (var item in seller.Definition.ShopItems)
             {
                 if (item == null || !ItemCatalog.Contains(item.Id))
                     continue;
                 var spec = ItemCatalog.Get(item.Id);
-                if (spec.IsFood && state.CanFinishServing(spec) && spec.Price <= budget && PrefersMeal(spec, best) &&
-                    (spec.Price > state.Gold || state.Inventory.CanAdd(spec.Id, 1) || state.Gold == spec.Price && spec.Price > 0))
+                if (!spec.IsFood || !state.CanFinishServing(spec) || !PrefersMeal(spec, best))
+                    continue;
+                int limit = Mathf.Min(StockNeeded(spec), VillageState.PurchaseLimit(spec));
+                if (spec.Price > 0)
+                    limit = (int)System.Math.Min(limit, budget / spec.Price);
+                for (int count = limit; count > 0; count--)
+                {
+                    int cost = count * spec.Price;
+                    var inventory = state.Inventory.Copy();
+                    if (cost > state.Gold)
+                    {
+                        int cropCount = (int)(((long)cost - state.Gold + producePrice - 1) / producePrice);
+                        long payment = (long)cropCount * producePrice;
+                        if (payment > int.MaxValue || !inventory.TryExchange(produce.Id, cropCount, ItemIds.Gold, (int)payment))
+                            continue;
+                    }
+                    if (!inventory.TryExchange(ItemIds.Gold, cost, spec.Id, count))
+                        continue;
                     best = spec;
+                    amount = count;
+                    break;
+                }
             }
-            return best;
+            return (best, amount);
         }
 
         private bool ContinueShopping()
@@ -246,15 +316,16 @@ namespace Workerborn
                 {
                     checkedOut = true;
                     BuyMeal();
+                    conversationEndsAt = Time.time + ReceiptSeconds;
                 }
-                if (Time.time >= conversationEndsAt)
+                if (checkedOut && Time.time >= conversationEndsAt)
                     StopShopping();
                 return true;
             }
             Vector3 seller = merchant.transform.position;
             if (character.IsStandingUp || ContinueShopApproach(seller) || Time.time < shopRetryAt)
                 return true;
-            if (merchant.Routine is not { CanServeMeals: true, customer: null } || FindFoodOffer(merchant) == null || !game.TryMeasureRoute(character, seller,
+            if (merchant.Routine is not { CanServeMeals: true, customer: null } || FindFoodOffer(merchant).Amount == 0 || !game.TryMeasureRoute(character, seller,
                 merchant.InteractionDistance * .7f, out var door, out _))
             {
                 StopShopping();
@@ -281,37 +352,38 @@ namespace Workerborn
             shop.ChangeState(RoutineState.Serving, keepSeat: true);
             shop.customer = this;
             shoppingStep = null;
-            checkoutAt = Time.time + CheckoutDelay;
-            conversationEndsAt = Time.time + ConversationSeconds;
+            checkoutAt = Time.time + Mathf.Max(SelectionSeconds, ConversationInteraction.ReadingSeconds(shoppingInteraction.Line));
             checkedOut = false;
         }
 
         private void BuyMeal()
         {
-            var food = FindFoodOffer(merchant);
+            var (food, amount) = FindFoodOffer(merchant);
             if (food == null)
                 return;
             var state = character.CharacterState;
             string crop = state.Rules.JobItemId;
-            if (state.Gold < food.Price && state.CanSell(crop) && !ItemCatalog.Get(crop).IsFood)
+            int cost = food.Price * amount;
+            if (state.Gold < cost)
             {
                 int price = ItemCatalog.Get(crop).Price;
-                if (price > 0)
-                    while (state.Gold < food.Price)
+                while (state.Gold < cost)
+                {
+                    InventoryEntry bundle = null;
+                    for (int i = state.Inventory.Entries.Count - 1; i >= 0; i--)
                     {
-                        InventoryEntry bundle = null;
-                        foreach (var entry in state.Inventory.Entries)
-                            if (entry.ItemId == crop && !entry.IsListed)
-                            {
-                                bundle = entry;
-                                break;
-                            }
-                        long needed = ((long)food.Price - state.Gold + price - 1) / price;
-                        if (bundle == null || !shoppingInteraction.TrySell(bundle.Id, (int)System.Math.Min(bundle.Quantity, needed)))
-                            return;
+                        var entry = state.Inventory.Entries[i];
+                        if (entry.ItemId != crop || entry.IsListed)
+                            continue;
+                        bundle = entry;
+                        break;
                     }
+                    long needed = ((long)cost - state.Gold + price - 1) / price;
+                    if (bundle == null || !shoppingInteraction.TrySell(bundle.Id, (int)System.Math.Min(bundle.Quantity, needed)))
+                        return;
+                }
             }
-            shoppingInteraction.TryBuy(food.Id, 1);
+            shoppingInteraction.TryBuy(food.Id, amount);
         }
 
         private void StopShopping()

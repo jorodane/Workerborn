@@ -149,23 +149,8 @@ namespace Workerborn
 
         private void LayoutWindow()
         {
-            if (interaction?.Target == null)
-                return;
-            var target = interaction.Target;
-            var canvas = Hud.CanvasRect.rect;
-            var space = Hud.TradeSpace(Rect.rect.width * .66f + 24f);
-            bool tracked = PickupNames.TryProject(Game, Hud.CanvasRect, target.transform.position, target.NamePosition, out var point, out _);
-            if (!IsClosing)
-            {
-                float fit = Mathf.Min((space.width - 24f) / Rect.rect.width, (space.height - 30f) / Rect.rect.height);
-                Rect.localScale = Vector3.one * Mathf.Clamp(fit, .1f, 1f);
-                var half = Rect.rect.size * (Rect.localScale.x * .5f);
-                Vector2 center = tracked ? point + Vector2.up * (half.y + 16f) : space.center;
-                center.x = Mathf.Clamp(center.x, space.xMin + half.x + 10f, space.xMax - half.x - 10f);
-                center.y = Mathf.Clamp(center.y, space.yMin + half.y + 14f, space.yMax - half.y - 14f);
-                Rect.anchoredPosition = center - canvas.center;
-            }
-            SetOpeningOrigin(tracked ? (point - Rect.anchoredPosition - canvas.center) / Rect.localScale.x : (Vector2?)null);
+            if (interaction?.HasShop == true && !IsClosing)
+                Hud.PlaceShopUnderInventory(this);
         }
 
         private void LayoutStock()

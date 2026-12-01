@@ -218,6 +218,7 @@ namespace Workerborn
                 gesture = (int)animation.Gesture, gestureProgress = animation.GestureProgress, foodItem = worker.EatingItemId,
                 restPose = (int)animation.RestPose, restProgress = animation.RestProgress,
                 gaze = animation.Gaze, emote = animation.CurrentEmote,
+                standingTurnAngle = animation.StandingTurnAngle, standingTurnProgress = animation.StandingTurnProgress,
                 timberSwing = (int)worker.CurrentTimberSwing, timberProgress = worker.CurrentTimberProgress,
                 overeating = worker.CharacterState.Overeating };
         }

@@ -186,8 +186,8 @@ namespace Workerborn
             {
                 if (interaction.TryAdvanceLine(out var speaker, out var line))
                 {
-                    float seconds = Passing ? Mathf.Clamp(.85f + line.Text.Length * .036f, 1.1f, 1.6f) :
-                        ConversationInteraction.GestureSeconds(line);
+                    float reading = ConversationInteraction.ReadingSeconds(line.Text);
+                    float seconds = Passing ? Mathf.Min(reading, 3.2f) : reading + .5f;
                     lineEndsAt = Time.time + seconds;
                     interaction.PlayLineGesture(speaker, line, seconds);
                     return;

@@ -21,6 +21,7 @@ namespace Workerborn
         private static readonly Color ActiveShortcutControlColor = new Color(.43f, .73f, .91f);
         private const float DockMargin = 14f;
         private const float RowGap = 6f;
+        private const float TradeGap = 10f;
         private const float BottomMenuClearance = 32f;
 
         private bool ShiftBankActive => shiftLatched ^ WorkerbornInput.Held("Gameplay/ShortcutBank");
@@ -108,11 +109,34 @@ namespace Workerborn
         {
             if (!inventory.HasSavedPosition)
                 inventory.Rect.anchoredPosition = new Vector2(shortcutHome.x, InventoryDockTop);
-            KeepInventoryBelowShortcuts(inventory);
-            float height = CanvasRect.rect.height + InventoryDockTop - BottomMenuClearance;
-            float fit = Mathf.Min(height / inventory.Rect.rect.height, (CanvasRect.rect.width - DockMargin * 2f) / inventory.Rect.rect.width);
+            FitInventory(inventory);
+        }
+
+        private void FitInventory(InventoryWindowView inventory, float shopHeight = 0f)
+        {
+            var canvas = CanvasRect.rect;
+            float height = canvas.height + InventoryDockTop - BottomMenuClearance;
+            float stack = inventory.Rect.rect.height + shopHeight;
+            float fit = Mathf.Min(height / stack, (canvas.width - DockMargin * 2f) / inventory.Rect.rect.width);
             inventory.Rect.localScale = Vector3.one * Mathf.Clamp(fit, .1f, shortcutScale);
+            var position = inventory.Rect.anchoredPosition;
+            float lowest = shopHeight > 0f ? -canvas.height + BottomMenuClearance + stack * inventory.Rect.localScale.y : -canvas.height;
+            inventory.Rect.anchoredPosition = new Vector2(position.x,
+                Mathf.Clamp(position.y, Mathf.Min(lowest, InventoryDockTop), InventoryDockTop));
             WindowDragHandle.KeepOnScreen(inventory.Rect);
+        }
+
+        internal void PlaceShopUnderInventory(ShopWindowView shop)
+        {
+            if (!InventoryOpen || views["inventory"] is not InventoryWindowView inventory)
+                return;
+            FitInventory(inventory, shop.Rect.rect.height + TradeGap);
+            Rect bounds = BoundsOnCanvas(inventory.Rect);
+            float scale = inventory.Rect.localScale.x;
+            shop.Rect.localScale = Vector3.one * scale;
+            var center = new Vector2(bounds.xMin + inventory.BagWidth * scale * .5f,
+                bounds.yMin - (TradeGap + shop.Rect.rect.height * .5f) * scale);
+            shop.Rect.anchoredPosition = center - CanvasRect.rect.center;
         }
 
         private void KeepInventoryBelowShortcuts(InventoryWindowView inventory)

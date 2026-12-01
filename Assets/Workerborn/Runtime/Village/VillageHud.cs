@@ -524,6 +524,8 @@ namespace Workerborn
                 TryLeaveDialogue();
                 return;
             }
+            if (id == "inventory" && IsShopOpen)
+                CloseDialogue(animate: true);
             HideWindow(id);
         }
 

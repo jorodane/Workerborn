@@ -898,6 +898,35 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void BuyingAReserveStackPaysForEveryLoafAndCommitsOnlyIfBothInventoriesFit()
+        {
+            var seller = new VillageState();
+            var buyer = new VillageState();
+            const int quantity = 3;
+            Assert.That(seller.Inventory.TryAdd(ItemIds.Bread, quantity), Is.True);
+            int listingId = seller.Inventory.Entries.Single().Id;
+            Assert.That(seller.TryListPersonalShopItem(listingId), Is.True);
+            int cells = seller.Inventory.Columns * seller.Inventory.Rows;
+            Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, (cells - 1) * ItemCatalog.Get(ItemIds.Potato).MaxStack), Is.True);
+            int bill = quantity * ItemCatalog.Get(ItemIds.Bread).Price;
+            Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, bill), Is.True);
+
+            var listing = seller.FindPersonalShopListing(listingId);
+            Assert.That(seller.MaximumPersonalShopPurchase(buyer, listing, quantity - 1), Is.Zero);
+            Assert.That(seller.TrySellPersonalShopItem(buyer, listingId, quantity - 1), Is.False);
+            Assert.That(listing.Quantity, Is.EqualTo(quantity));
+            Assert.That(buyer.Gold, Is.EqualTo(bill));
+            Assert.That(buyer.Inventory.Count(ItemIds.Bread), Is.Zero);
+
+            Assert.That(seller.MaximumPersonalShopPurchase(buyer, listing, quantity), Is.EqualTo(quantity));
+            Assert.That(seller.TrySellPersonalShopItem(buyer, listingId, quantity), Is.True);
+            Assert.That(seller.FindPersonalShopListing(listingId), Is.Null);
+            Assert.That(buyer.Inventory.Count(ItemIds.Bread), Is.EqualTo(quantity));
+            Assert.That(buyer.Gold, Is.Zero);
+            Assert.That(seller.Gold, Is.EqualTo(bill));
+        }
+
+        [Test]
         public void FullInventorySaleCanUseTheLastItemsCellForPayment()
         {
             var seller = new VillageState();

@@ -20,6 +20,10 @@ namespace Workerborn
         [SerializeField] private NpcScheduleEntry[] dailySchedule;
         [SerializeField] private ItemDefinition startingFood;
         [SerializeField, Min(0)] private int startingFoodCount;
+        [SerializeField, Range(1, 20), Tooltip("Number of edible servings to keep when restocking, including the next meal.")]
+        private int mealStockTarget = 3;
+        [SerializeField, Tooltip("Optional stock targets for individual goods.")]
+        private StockTarget[] stockTargets;
         [SerializeField, Min(0)] private int shoppingGold;
         [SerializeField, Tooltip("Foods in preference order, from most to least preferred.")]
         private ItemDefinition[] preferredFoods;
@@ -38,7 +42,26 @@ namespace Workerborn
         internal NpcScheduleEntry[] DailySchedule => dailySchedule ?? System.Array.Empty<NpcScheduleEntry>();
         internal ItemDefinition StartingFood => startingFood;
         internal int StartingFoodCount => startingFoodCount;
+        internal int MealStockTarget => Mathf.Clamp(mealStockTarget, 1, 20);
         internal int ShoppingGold => shoppingGold;
+
+        [System.Serializable]
+        private sealed class StockTarget
+        {
+            [SerializeField] private ItemDefinition item;
+            [SerializeField, Range(1, 20)] private int count = 1;
+            internal string ItemId => item != null ? item.Id : null;
+            internal int Count => Mathf.Clamp(count, 1, 20);
+        }
+
+        internal int? StockTargetFor(string itemId)
+        {
+            if (stockTargets != null)
+                foreach (var target in stockTargets)
+                    if (target != null && target.ItemId == itemId)
+                        return target.Count;
+            return null;
+        }
 
         internal float MealCost(ItemSpec food)
         {

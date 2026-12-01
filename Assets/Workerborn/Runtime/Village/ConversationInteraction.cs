@@ -239,9 +239,9 @@ namespace Workerborn
                 return false;
             if (Window == ConversationWindow.MerchantShop)
                 return game.BuyFrom(Initiator, Target, itemId, quantity, placeOnCursor);
-            return Partner != null && quantity == 1 && !placeOnCursor &&
+            return Partner != null && !placeOnCursor &&
                 Partner.CharacterState.FindPersonalShopListing(listingId)?.ItemId == itemId &&
-                game.BuyPersonalShopItem(Initiator, Partner, listingId);
+                game.BuyPersonalShopItem(Initiator, Partner, listingId, quantity);
         }
 
         internal bool TrySell(int entryId, int quantity) => IsActive && !IsObserved && Window == ConversationWindow.MerchantShop &&

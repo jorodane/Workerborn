@@ -53,7 +53,8 @@ namespace Workerborn
             return Result(true, $"{listing.Spec.Name} {listing.Quantity:N0}개의 판매 등록을 취소했어요.");
         }
 
-        internal InventoryEntry FindPersonalShopOffer(VillageState buyer, Func<ItemSpec, float> mealCost = null)
+        internal InventoryEntry FindPersonalShopOffer(VillageState buyer, Func<ItemSpec, float> mealCost = null,
+            Func<ItemSpec, int> wanted = null, bool eatingNow = true)
         {
             if (AwaitingIncarnation || buyer == this || buyer.AwaitingIncarnation)
                 return null;
@@ -61,12 +62,12 @@ namespace Workerborn
             float bestCost = float.PositiveInfinity;
             foreach (var listing in Inventory.Entries)
             {
-                if (!listing.IsListed || mealCost != null && (!listing.Spec.IsFood || !buyer.CanFinishServing(listing.Spec)))
+                if (!listing.IsListed || mealCost != null && (!listing.Spec.IsFood || eatingNow && !buyer.CanFinishServing(listing.Spec)))
                     continue;
                 float cost = mealCost?.Invoke(listing.Spec) ?? listing.Spec.Price;
                 if (cost > bestCost || best != null && cost == bestCost &&
-                    string.CompareOrdinal(listing.ItemId, best.ItemId) >= 0 || buyer.InventoryAfterListingPurchase(listing) == null ||
-                    InventoryAfterListingSale(listing) == null)
+                    string.CompareOrdinal(listing.ItemId, best.ItemId) >= 0 ||
+                    MaximumPersonalShopPurchase(buyer, listing, wanted?.Invoke(listing.Spec) ?? 1) == 0)
                     continue;
                 best = listing;
                 bestCost = cost;
@@ -74,37 +75,49 @@ namespace Workerborn
             return best;
         }
 
-        internal bool TrySellPersonalShopItem(VillageState buyer, int listingId)
+        internal int MaximumPersonalShopPurchase(VillageState buyer, InventoryEntry listing, int wanted)
+        {
+            if (wanted <= 0 || listing == null || !listing.IsListed || AwaitingIncarnation || buyer == this || buyer.AwaitingIncarnation)
+                return 0;
+            int limit = Math.Min(wanted, Math.Min(listing.Quantity, buyer.MaximumBuyQuantity(listing.ItemId)));
+            // A full stack sale can free a cell for the payment even when a partial sale cannot.
+            for (int count = limit; count > 0; count--)
+                if (buyer.InventoryAfterListingPurchase(listing, count) != null && InventoryAfterListingSale(listing, count) != null)
+                    return count;
+            return 0;
+        }
+
+        internal bool TrySellPersonalShopItem(VillageState buyer, int listingId, int quantity = 1)
         {
             var listing = FindPersonalShopListing(listingId);
-            if (listing == null || AwaitingIncarnation || buyer == this || buyer.AwaitingIncarnation)
+            if (listing == null || quantity < 1 || quantity > listing.Quantity || AwaitingIncarnation || buyer == this || buyer.AwaitingIncarnation)
                 return false;
-            var purchase = buyer.InventoryAfterListingPurchase(listing);
+            var purchase = buyer.InventoryAfterListingPurchase(listing, quantity);
             if (purchase == null)
                 return false;
-            var payment = InventoryAfterListingSale(listing);
+            var payment = InventoryAfterListingSale(listing, quantity);
             if (payment == null)
                 return Result(false, "판매 대금을 받을 소지품 공간이 부족해요.");
 
             Inventory.ReplaceWith(payment);
             buyer.Inventory.ReplaceWith(purchase);
-            return Result(true, $"{listing.Spec.Name} 1개 판매 · {listing.Spec.Price:N0} Gold");
+            return Result(true, $"{listing.Spec.Name} {quantity:N0}개 판매 · {(long)listing.Spec.Price * quantity:N0} Gold");
         }
 
-        private GridInventory InventoryAfterListingSale(InventoryEntry listing)
+        private GridInventory InventoryAfterListingSale(InventoryEntry listing, int quantity)
         {
             var inventory = Inventory.Copy();
-            return inventory.TryRemoveAt(listing.Id, 1, listed: true) &&
-                inventory.TryAdd(ItemIds.Gold, listing.Spec.Price) ? inventory : null;
+            return inventory.TryRemoveAt(listing.Id, quantity, listed: true) &&
+                inventory.TryAdd(ItemIds.Gold, listing.Spec.Price * quantity) ? inventory : null;
         }
 
-        private GridInventory InventoryAfterListingPurchase(InventoryEntry listing)
+        private GridInventory InventoryAfterListingPurchase(InventoryEntry listing, int quantity)
         {
-            if (Gold < listing.Spec.Price || AlreadyOwnsUniquePurchase(listing.ItemId))
+            if (quantity > MaximumBuyQuantity(listing.ItemId))
                 return null;
             var inventory = Inventory.Copy();
-            return inventory.TryRemove(ItemIds.Gold, listing.Spec.Price) &&
-                inventory.TryAdd(listing.ItemId, 1, listing.Condition) ? inventory : null;
+            return inventory.TryRemove(ItemIds.Gold, listing.Spec.Price * quantity) &&
+                inventory.TryAdd(listing.ItemId, quantity, listing.Condition) ? inventory : null;
         }
 
         private void RestorePersonalShop(CharacterSave save)

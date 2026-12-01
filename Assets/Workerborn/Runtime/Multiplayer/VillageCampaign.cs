@@ -32,6 +32,7 @@ namespace Workerborn
         public CharacterEmote emote;
         public float x, y, z, yaw, jumpOffset, gestureProgress;
         public float timberProgress;
+        public float standingTurnAngle, standingTurnProgress;
         public float overeating;
         public bool hasSeat;
         public float seatX, seatY, seatZ, seatLift;
@@ -415,6 +416,11 @@ namespace Workerborn
                 ? pose.restPose : 0;
             target.restProgress = float.IsFinite(pose.restProgress) ? Math.Clamp(pose.restProgress, 0f, 1f) : 0f;
             MoveMount(target.id, pose);
+            bool turning = character.health > 0 && target.motion == (int)WorkerMotion.Idle && !target.hasSeat &&
+                target.gesture == (int)WorkerGesture.None && target.restPose == (int)WorkerRestPose.None && RiddenMount(target.id) == null &&
+                float.IsFinite(pose.standingTurnAngle) && float.IsFinite(pose.standingTurnProgress);
+            target.standingTurnAngle = turning ? Math.Clamp(pose.standingTurnAngle, -90f, 90f) : 0f;
+            target.standingTurnProgress = target.standingTurnAngle != 0f ? Math.Clamp(pose.standingTurnProgress, 0f, 1f) : 0f;
             target.emote = pose.emote.id > 0 && character.health > 0 && target.motion != (int)WorkerMotion.Work &&
                 target.gesture == (int)WorkerGesture.None && target.restPose == (int)WorkerRestPose.None &&
                 RiddenMount(target.id) == null ? pose.emote.Validated() : default;
@@ -579,6 +585,7 @@ namespace Workerborn
             avatar.foodItem = null;
             avatar.timberSwing = 0;
             avatar.timberProgress = 0f;
+            avatar.standingTurnAngle = avatar.standingTurnProgress = 0f;
             avatar.overeating = 0f;
             avatar.gaze = default;
             avatar.restPose = 0;

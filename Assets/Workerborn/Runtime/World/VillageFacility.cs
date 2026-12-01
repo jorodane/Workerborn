@@ -9,9 +9,15 @@ namespace Workerborn
         private VillageFacilityType facilityType;
         [SerializeField, Tooltip("Optional standing position within this facility. Seats and crops are found among its children.")]
         private Transform standingPoint;
+        [SerializeField, Tooltip("Use the standing point's forward direction while a worker waits here.")]
+        private bool faceStandingForward;
+        [SerializeField, Range(-180f, 180f), Tooltip("Adjust the facing direction without rotating the standing point or doorway.")]
+        private float standingYawOffset;
 
         internal VillageFacilityType FacilityType => facilityType;
         internal Transform StandingPoint => standingPoint != null ? standingPoint : transform;
+        internal Vector3? StandingDirection => faceStandingForward
+            ? Quaternion.AngleAxis(standingYawOffset, Vector3.up) * StandingPoint.forward : (Vector3?)null;
 
         internal void Bind(VillageFacilityType type) => facilityType = type;
 
@@ -19,6 +25,8 @@ namespace Workerborn
         {
             Gizmos.color = Color.cyan;
             Gizmos.DrawWireSphere(StandingPoint.position, .35f);
+            if (StandingDirection is Vector3 direction)
+                Gizmos.DrawRay(StandingPoint.position + Vector3.up * .3f, direction);
         }
     }
 }

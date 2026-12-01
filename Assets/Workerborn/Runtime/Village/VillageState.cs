@@ -667,7 +667,7 @@ namespace Workerborn
             _ => false
         };
 
-        private static int PurchaseLimit(ItemSpec spec) => spec.EquipmentSlot == EquipmentSlot.None && spec.MaxStack > 1 ? 999 : 1;
+        internal static int PurchaseLimit(ItemSpec spec) => spec.EquipmentSlot == EquipmentSlot.None && spec.MaxStack > 1 ? 999 : 1;
 
         public bool TryBuy(string itemId, int quantity) => TryBuy(itemId, quantity, placeOnCursor: false);
 

@@ -309,7 +309,11 @@ namespace Workerborn
                 return false;
             TrackGoal(target);
             if (character.InReach(standing, .25f))
+            {
                 waitingActivity = target.Activity;
+                if (character.ObservedConversation?.IsActive != true && target.Facility.StandingDirection is Vector3 direction)
+                    character.TurnInPlace(direction);
+            }
             else
                 character.CommandMove(standing, walk: true);
             return true;

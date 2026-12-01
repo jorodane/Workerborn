@@ -129,6 +129,7 @@ namespace Workerborn
             IsUsingMountAttack = avatar.motion == (int)WorkerMotion.Work;
             PresentTimberSwing(avatar);
             animationDriver?.SetAction(avatar.motion);
+            animationDriver?.SampleStandingTurn(avatar.standingTurnAngle, avatar.standingTurnProgress);
             animationDriver?.SetOvereating(avatar.overeating);
             animationDriver?.SetGazePose(avatar.gaze);
             var rest = (WorkerRestPose)avatar.restPose;

@@ -4011,6 +4011,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   facilityType: {fileID: 11400000, guid: 31b9af8e384b480c8b445e4c41776ae9, type: 2}
   standingPoint: {fileID: 910026102}
+  faceStandingForward: 1
 --- !u!1001 &910026263
 PrefabInstance:
   m_ObjectHideFlags: 0

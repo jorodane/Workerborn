@@ -630,10 +630,10 @@ namespace Workerborn
             return true;
         }
 
-        internal bool BuyPersonalShopItem(HarvestWorker buyer, HarvestWorker seller, int listingId)
+        internal bool BuyPersonalShopItem(HarvestWorker buyer, HarvestWorker seller, int listingId, int quantity)
         {
             if (IsWorldTransitioning || AwaitingWorldCommand ||
-                !seller.CharacterState.TrySellPersonalShopItem(buyer.CharacterState, listingId))
+                !seller.CharacterState.TrySellPersonalShopItem(buyer.CharacterState, listingId, quantity))
                 return false;
             if (SharesMap(seller.StandingPosition) && SharesMap(buyer.StandingPosition))
                 effects?.PlayPurchaseTrail(seller.transform, buyer.transform);
