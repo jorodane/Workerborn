@@ -1,12 +1,19 @@
 ﻿<Solution>
+  <Project Path="MagicaClothV2.csproj" />
   <Project Path="Workerborn.Runtime.csproj" />
+  <Project Path="MagicaClothV2.Editor.csproj" />
+  <Project Path="Assembly-CSharp.csproj" />
   <Project Path="Unity.RenderPipelines.Universal.Runtime.csproj" />
+  <Project Path="DistantLands.Cozy.Editor.csproj" />
+  <Project Path="DistantLands.Cozy.Runtime.csproj" />
   <Project Path="FlatKit.Utils.Editor.csproj" />
   <Project Path="CustomizationSample.csproj" />
-  <Project Path="ExternAttributes.Editor.csproj" />
-  <Project Path="Assembly-CSharp.csproj" />
-  <Project Path="Workerborn.Editor.csproj" />
   <Project Path="Workerborn.EditModeTests.csproj" />
+  <Project Path="ExternAttributes.Editor.csproj" />
+  <Project Path="lilToon.Editor.csproj" />
+  <Project Path="Workerborn.Editor.csproj" />
   <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="Workerborn.PlayModeTests.csproj" />
+  <Project Path="MagicaCloth2Example.csproj" />
+  <Project Path="lilToon.Editor.External.csproj" />
 </Solution>
