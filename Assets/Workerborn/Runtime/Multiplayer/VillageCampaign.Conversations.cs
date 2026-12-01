@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+
+namespace Workerborn
+{
+    internal enum ConversationWindow { Dialogue, MerchantShop, PersonalShop }
+    internal enum ConversationCommand { Start, Speak, Share, End }
+
+    [Serializable]
+    internal sealed class ConversationSnapshot
+    {
+        internal const string NpcPrefix = "npc/";
+        internal const int MaximumLineLength = 1500;
+        public string id, initiator, recipient, initiatorName, recipientName, speaker, line;
+        public bool peer, shared, storyLocked;
+        public ConversationWindow window;
+        public int version, gold;
+        public InventoryEntrySave[] stock;
+
+        internal bool Includes(string player) => initiator == player || recipient == player;
+
+        internal ConversationSnapshot WithoutContents() => new ConversationSnapshot
+        {
+            id = id, initiator = initiator, recipient = recipient,
+            initiatorName = initiatorName, recipientName = recipientName,
+            peer = peer, storyLocked = storyLocked, version = version
+        };
+    }
+
+    internal sealed partial class VillageCampaign
+    {
+        private const float StartConversationReach = 2.75f;
+        private readonly Dictionary<string, ConversationSnapshot> playerConversations = new Dictionary<string, ConversationSnapshot>();
+        private readonly Dictionary<string, ConversationSnapshot> npcConversations = new Dictionary<string, ConversationSnapshot>();
+
+        internal bool ChangeConversation(string identity, ConversationCommand action, string target, string text, bool share)
+        {
+            if (!IsConnected(identity))
+                return false;
+            var source = profiles[identity];
+            if (action == ConversationCommand.Start)
+                return StartPlayerConversation(source, target);
+            if (string.IsNullOrEmpty(target) || !playerConversations.TryGetValue(target, out var current) || !current.Includes(source.id))
+                return false;
+            switch (action)
+            {
+                case ConversationCommand.Speak:
+                    if (!VillageChatText.TryNormalize(text, out var line))
+                        return false;
+                    current.line = line;
+                    current.speaker = source.name;
+                    break;
+                case ConversationCommand.Share:
+                    current.shared = share;
+                    break;
+                case ConversationCommand.End:
+                    return playerConversations.Remove(target);
+                default:
+                    return false;
+            }
+            current.version++;
+            return true;
+        }
+
+        private bool StartPlayerConversation(CampaignProfile source, string target)
+        {
+            var recipient = FindCharacter(target);
+            if (recipient == null || recipient == source || !IsConnected(recipient.identity) ||
+                source.character.awaitingIncarnation != recipient.character.awaitingIncarnation ||
+                source.character.health <= 0 || recipient.character.health <= 0 ||
+                HasPlayerConversation(source.id) || HasPlayerConversation(recipient.id))
+                return false;
+            var first = avatars[source.identity];
+            var second = avatars[recipient.identity];
+            float dx = first.x - second.x, dz = first.z - second.z;
+            if (dx * dx + dz * dz > StartConversationReach * StartConversationReach)
+                return false;
+            string session = Guid.NewGuid().ToString("N");
+            playerConversations.Add(session, new ConversationSnapshot
+            {
+                id = session, initiator = source.id, initiatorName = source.name,
+                recipient = recipient.id, recipientName = recipient.name, peer = true
+            });
+            npcConversations.Remove(source.id);
+            npcConversations.Remove(recipient.id);
+            return true;
+        }
+
+        private bool HasPlayerConversation(string player)
+        {
+            foreach (var current in playerConversations.Values)
+                if (current.Includes(player))
+                    return true;
+            return false;
+        }
+
+        internal void PublishNpcConversation(string identity, ConversationSnapshot state)
+        {
+            var player = profiles[identity];
+            npcConversations.Remove(player.id);
+            if (state == null || !Guid.TryParseExact(state.id, "N", out _) || !state.Includes(player.id) ||
+                state.initiator == state.recipient || HasPlayerConversation(player.id))
+                return;
+            bool initiated = state.initiator == player.id;
+            string npc = initiated ? state.recipient : state.initiator;
+            if (npc == null || npc.Length <= ConversationSnapshot.NpcPrefix.Length || npc.Length > 120 ||
+                !npc.StartsWith(ConversationSnapshot.NpcPrefix, StringComparison.Ordinal))
+                return;
+
+            var published = state.WithoutContents();
+            published.id = player.id + ":" + state.id;
+            published.peer = false;
+            published.initiatorName = initiated ? player.name : VillageChatText.CleanName(state.initiatorName, "주민");
+            published.recipientName = initiated ? VillageChatText.CleanName(state.recipientName, "주민") : player.name;
+            published.shared = state.shared && !state.storyLocked;
+            if (published.shared)
+            {
+                published.speaker = VillageChatText.CleanName(state.speaker, published.recipientName);
+                published.line = state.line?.Length > ConversationSnapshot.MaximumLineLength
+                    ? state.line.Substring(0, ConversationSnapshot.MaximumLineLength) : state.line;
+                published.window = state.window is ConversationWindow.MerchantShop or ConversationWindow.PersonalShop
+                    ? state.window : ConversationWindow.Dialogue;
+                published.gold = Math.Max(0, state.gold);
+                if (published.window != ConversationWindow.Dialogue && state.stock is { Length: <= 64 })
+                {
+                    try
+                    {
+                        int columns = published.window == ConversationWindow.MerchantShop ? 8 : VillageState.PersonalShopColumns;
+                        int rows = published.window == ConversationWindow.MerchantShop ? 8 : VillageState.PersonalShopRows;
+                        published.stock = GridInventory.Restore(columns, rows, state.stock).Export();
+                    }
+                    catch (ArgumentException) { }
+                }
+            }
+            npcConversations.Add(player.id, published);
+        }
+
+        internal ConversationSnapshot[] ConversationsFor(string identity)
+        {
+            var player = profiles[identity];
+            var result = new List<ConversationSnapshot>(playerConversations.Count + npcConversations.Count);
+            foreach (var current in playerConversations.Values)
+                result.Add(current.Includes(player.id) || current.shared ? current : current.WithoutContents());
+            foreach (var current in npcConversations.Values)
+                result.Add(current);
+            return result.ToArray();
+        }
+
+        private void EndConversationsFor(string player)
+        {
+            npcConversations.Remove(player);
+            string session = null;
+            foreach (var current in playerConversations.Values)
+                if (current.Includes(player))
+                {
+                    session = current.id;
+                    break;
+                }
+            if (session != null)
+                playerConversations.Remove(session);
+        }
+    }
+}

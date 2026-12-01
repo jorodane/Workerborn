@@ -2,6 +2,7 @@ using UnityEngine;
 
 namespace Workerborn
 {
+    [RequireComponent(typeof(HarvestWorker), typeof(VillageInteractable))]
     public sealed class RemoteVillagePlayer : MonoBehaviour
     {
         [SerializeField] private Transform visual;
@@ -27,12 +28,21 @@ namespace Workerborn
         private float jumpOffset, shownJumpOffset;
         private TimberAssets timber;
         private TimberSwing timberSwing;
+        internal string PlayerId { get; private set; }
+        internal HarvestWorker Character { get; private set; }
+        internal Vector3 NamePosition => head != null ? head.position + Vector3.up * .32f
+            : (visual != null ? visual.position : transform.position) + Vector3.up * labelHeight;
 
-        internal void Bind(VillageSettings content, VillageHud display, string name, CharacterLook look)
+        internal void Bind(VillagePrototype game, string id, string name, CharacterLook look)
         {
-            settings = content;
+            settings = game.Settings;
             var appearance = settings.Player;
-            hud = display;
+            hud = game.Hud;
+            PlayerId = id;
+            Character = GetComponent<HarvestWorker>();
+            GetComponent<UnityEngine.AI.NavMeshAgent>().enabled = false;
+            Character.BindReplica(game, id, animationDriver);
+            GetComponent<VillageInteractable>().BindRemote(this, name);
             gameObject.name = name;
             visualBase = visual != null ? visual.localPosition : Vector3.zero;
             visualRotation = visual != null ? visual.localRotation : Quaternion.identity;
@@ -94,9 +104,10 @@ namespace Workerborn
             if (animationDriver != null && animationDriver.CurrentAction >= (int)WorkerMotion.GroundSit &&
                 avatar.motion < (int)WorkerMotion.GroundSit)
                 animationDriver.SetAction((int)WorkerMotion.Idle);
+            if (teleport || avatar.restPose != (int)WorkerRestPose.None)
+                animationDriver?.SkipStandUp();
             if (teleport)
             {
-                animationDriver?.SkipStandUp();
                 animationDriver?.ClearGaze();
             }
             if (animationDriver?.IsStandingUp == true)
@@ -110,6 +121,7 @@ namespace Workerborn
 
         private void PresentMotion(SessionAvatar avatar)
         {
+            Character.ApplyReplicaMotion((WorkerMotion)avatar.motion);
             hasSeatPose = avatar.motion == (int)WorkerMotion.SeatSit;
             seatLift = avatar.hasSeat ? avatar.seatLift : 0f;
             seatPosition = avatar.hasSeat ? new Vector3(avatar.seatX, avatar.seatY, avatar.seatZ) : destination;
@@ -118,6 +130,8 @@ namespace Workerborn
             animationDriver?.SetAction(avatar.motion);
             animationDriver?.SetOvereating(avatar.overeating);
             animationDriver?.SetGazePose(avatar.gaze);
+            var rest = (WorkerRestPose)avatar.restPose;
+            animationDriver?.SetRestPose(rest, settings.RestAnimation(rest), avatar.restProgress);
             if (animationDriver != null && float.IsFinite(avatar.gestureProgress))
             {
                 animationDriver.SetGesture((WorkerGesture)avatar.gesture, avatar.gestureProgress);
@@ -187,9 +201,7 @@ namespace Workerborn
             }
             if (label != null && hud != null)
             {
-                Vector3 namePosition = head != null ? head.position + Vector3.up * .32f
-                    : (visual != null ? visual.position : transform.position) + Vector3.up * labelHeight;
-                hud.PositionPlayerOverhead(label, transform.position, namePosition);
+                hud.PositionPlayerOverhead(label, transform.position, NamePosition);
             }
         }
 

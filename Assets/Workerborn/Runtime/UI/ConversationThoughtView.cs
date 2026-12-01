@@ -7,6 +7,7 @@ namespace Workerborn
     public sealed class ConversationThoughtView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         [SerializeField] private TMP_Text label;
+        [SerializeField] private GameObject lockIcon;
         private VillageHud hud;
         internal RectTransform Rect => (RectTransform)transform;
         internal HarvestWorker Owner { get; private set; }
@@ -17,12 +18,14 @@ namespace Workerborn
             this.hud = hud;
             Owner = owner;
             Interaction = interaction;
-            label.text = interaction.NameOf(interaction.Other(owner));
+            label.richText = false;
+            label.text = interaction.NameOf(interaction.Initiator);
         }
 
         internal void Place(Vector2 point)
         {
             Rect.localPosition = point;
+            lockIcon.SetActive(!Interaction.Shared);
             gameObject.SetActive(true);
         }
 

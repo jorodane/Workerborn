@@ -36,23 +36,22 @@ namespace Workerborn
         private Vector2 measuredTextSize;
         private float preferredTextWidth, textWidth, textHeight;
         private bool positioned;
-        private WindowTransition transition;
         private float lineStarted, choicesOpenedAt;
         private int page, pageCount, pageStart, pageEnd;
         private int advancedFrame = -1;
         private bool jobWasOpen;
+        private int seenConversationVersion;
         private const float ChoiceHeight = 36f;
         private const float ChoiceGap = 8f;
         private const float ChoiceOffset = 24f;
         private const float HorizontalPadding = 16f;
         private const float VerticalPadding = 30f;
         private const float MaximumWidth = 504f;
-        internal bool CanLeave => IsOpen && !waitingForWorldReply && (trading || page >= pageCount);
+        internal bool CanLeave => IsOpen && !waitingForWorldReply && (trading || page >= pageCount && interaction?.HasNextLine != true);
 
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
-            transition = GetComponent<WindowTransition>();
             leave.onClick.AddListener(() => hud.TryLeaveDialogue());
             leave.transform.SetAsFirstSibling();
             DisableButtonSelection(leave);
@@ -133,6 +132,8 @@ namespace Workerborn
                 page++;
                 MeasurePage(restart: true);
             }
+            else if (AdvanceSequence())
+                Refresh();
             else
                 return false;
             ShowPageChoices();
@@ -144,7 +145,7 @@ namespace Workerborn
         {
             if (npc == null || !IsOpen)
                 return;
-            if (jobWasOpen != Game.State.JobWindowOpen)
+            if (jobWasOpen != Game.State.JobWindowOpen || interaction.IsPeer && seenConversationVersion != interaction.Version)
                 Refresh();
             if (body.maxVisibleCharacters >= pageEnd)
                 return;
@@ -154,14 +155,15 @@ namespace Workerborn
                 ShowPageChoices();
         }
 
-        private void ShowLine(string text)
+        private void ShowLine(string text, bool publish = true)
         {
             bool newLine = presentedText != text;
             if (newLine)
             {
                 presentedText = text;
                 body.text = text;
-                interaction.PresentLine(interaction.Partner, text);
+                if (publish)
+                    interaction.PresentLine(interaction.Partner, text);
                 page = 1;
             }
             LayoutBubble();
@@ -213,7 +215,7 @@ namespace Workerborn
 
         private void SetMotionOrigin(bool tracked, Vector2 point)
         {
-            transition?.SetMotionOrigin(tracked ? point - (Rect.anchoredPosition + Hud.CanvasRect.rect.center) : (Vector2?)null);
+            SetOpeningOrigin(tracked ? point - (Rect.anchoredPosition + Hud.CanvasRect.rect.center) : (Vector2?)null);
         }
 
         private void LayoutBubble()
@@ -285,7 +287,7 @@ namespace Workerborn
 
         private void ShowPageChoices()
         {
-            bool more = page < pageCount;
+            bool more = page < pageCount || interaction?.HasNextLine == true;
             bool finishedTyping = body.maxVisibleCharacters >= pageEnd;
             visibleChoices.Clear();
             bool changed = PresentChoice(leave.transform, CanLeave);
@@ -349,9 +351,24 @@ namespace Workerborn
                 return;
             replyCount = 0;
             speaker.text = npc.DisplayName;
+            speaker.richText = false;
+            body.richText = !interaction.IsPeer;
             leaveLabel.text = trading ? "거래 종료" : "대화 끝내기";
             var state = Game.State;
             jobWasOpen = state.JobWindowOpen;
+            seenConversationVersion = interaction.Version;
+            if (interaction.IsPeer || interaction.HasSequence)
+            {
+                jobInfo.SetActive(false);
+                if (interaction.IsPeer)
+                    Reply("메시지 입력", Hud.OpenConversationInput);
+                AddSharingChoice();
+                if (!string.IsNullOrEmpty(interaction.SpeakerName))
+                    speaker.text = interaction.SpeakerName;
+                ShowLine(interaction.IsPeer && string.IsNullOrEmpty(interaction.Line)
+                    ? "메시지를 보내 대화를 시작하세요." : interaction.Line, publish: false);
+                return;
+            }
             if (atOpening && followUp == null)
             {
                 var fallback = npc.Role switch
@@ -363,6 +380,8 @@ namespace Workerborn
                 };
                 topic = Game.OpeningDialogueTopic(npc, fallback);
             }
+            interaction.SetStoryLock(topic?.Locked == true);
+            AddSharingChoice();
             string prose = topic?.text ?? string.Empty;
             var action = topic?.action ?? DialogueAction.Greeting;
             bool available = atOpening || Game.IsDialogueTopicAvailable(npc, topic);
@@ -416,6 +435,30 @@ namespace Workerborn
                     continue;
                 Reply(next.keyword, () => SelectTopic(next));
             }
+            foreach (var (sequence, reverse) in Game.ActorConversationTopics(interaction))
+                Reply(sequence.TopicName, () =>
+                {
+                    if (interaction.SelectTopic(sequence, reverse) && AdvanceSequence())
+                        Refresh();
+                });
+        }
+
+        private bool AdvanceSequence()
+        {
+            if (!interaction.TryAdvanceLine(out var actor, out var line))
+                return false;
+            actor?.PlayConversationGesture(line.Gesture, Mathf.Clamp(1.1f + line.Text.Length * .046f, 1.45f, 2.9f));
+            return true;
+        }
+
+        private void AddSharingChoice()
+        {
+            if (interaction.Partner != null && !interaction.StoryLocked)
+                Reply(interaction.Shared ? "대화 공유 끄기" : "대화 공유", () =>
+                {
+                    Hud.ToggleDialogueSharing();
+                    Refresh();
+                });
         }
 
         private string TopicResponse(DialogueAction action, VillageState s, string prose)

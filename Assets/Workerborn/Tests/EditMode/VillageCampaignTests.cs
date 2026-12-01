@@ -25,6 +25,70 @@ namespace Workerborn.Tests
         };
 
         [Test]
+        public void PlayerConversationsShareLinesOnlyWithParticipantsOrAfterAnExplicitShare()
+        {
+            var campaign = new VillageCampaign(Rules(), Sites, 0f, 0f);
+            Assert.That(campaign.Connect("a", "하나", out var speaker), Is.True);
+            Assert.That(campaign.Connect("b", "둘", out var listener), Is.True);
+            Assert.That(campaign.Connect("c", "셋", out _), Is.True);
+            campaign.Move("b", new SessionAvatar { x = 8f });
+            Assert.That(campaign.ChangeConversation("a", ConversationCommand.Start, listener.id, null, false), Is.False);
+            campaign.Move("b", new SessionAvatar { x = 1f });
+            Assert.That(campaign.ChangeConversation("a", ConversationCommand.Start, listener.id, null, false), Is.True);
+            var visible = campaign.ConversationsFor("c").Single();
+            Assert.That((visible.initiator, visible.recipient), Is.EqualTo((speaker.id, listener.id)));
+            Assert.That(visible.shared, Is.False);
+            string id = visible.id;
+
+            Assert.That(campaign.ChangeConversation("b", ConversationCommand.Speak, id, "둘만의 이야기", false), Is.True);
+            Assert.That(campaign.ConversationsFor("a").Single().line, Is.EqualTo("둘만의 이야기"));
+            Assert.That(campaign.ConversationsFor("a").Single().speaker, Is.EqualTo(listener.name));
+            Assert.That(campaign.ConversationsFor("c").Single().line, Is.Null);
+            Assert.That(campaign.ConversationsFor("c").Single().speaker, Is.Null);
+            Assert.That(campaign.ChangeConversation("c", ConversationCommand.Share, id, null, true), Is.False);
+            Assert.That(campaign.ChangeConversation("a", ConversationCommand.Share, id, null, true), Is.True);
+            Assert.That(campaign.ConversationsFor("c").Single().line, Is.EqualTo("둘만의 이야기"));
+            Assert.That(campaign.ChangeConversation("b", ConversationCommand.Share, id, null, false), Is.True);
+            Assert.That(campaign.ConversationsFor("c").Single().line, Is.Null);
+
+            campaign.Disconnect("b");
+            Assert.That(campaign.ConversationsFor("a"), Is.Empty);
+            Assert.That(campaign.ConversationsFor("c"), Is.Empty);
+        }
+
+        [Test]
+        public void PrivateNpcScenesPublishTheReceiverWithoutDialogueShopStockOrFunds()
+        {
+            var campaign = new VillageCampaign(Rules(), Sites, 0f, 0f);
+            Assert.That(campaign.Connect("a", "하나", out var player), Is.True);
+            Assert.That(campaign.Connect("b", "둘", out _), Is.True);
+            var stock = new GridInventory(8, 8);
+            Assert.That(stock.TryAdd(ItemIds.Bread, 1), Is.True);
+            var request = new ConversationSnapshot
+            {
+                id = Guid.NewGuid().ToString("N"), initiator = player.id, recipient = "npc/noah",
+                recipientName = "노아", storyLocked = true, shared = true, line = "숨겨진 내용",
+                window = ConversationWindow.MerchantShop, stock = stock.Export(), gold = 50
+            };
+            campaign.PublishNpcConversation("a", request);
+            var visible = campaign.ConversationsFor("b").Single();
+            Assert.That(visible.recipient, Is.EqualTo("npc/noah"));
+            Assert.That(visible.storyLocked, Is.True);
+            Assert.That(visible.shared, Is.False);
+            Assert.That(visible.line, Is.Null);
+            Assert.That(visible.stock, Is.Null);
+            Assert.That(visible.window, Is.EqualTo(ConversationWindow.Dialogue));
+            Assert.That(visible.gold, Is.Zero);
+
+            request.storyLocked = false;
+            campaign.PublishNpcConversation("a", request);
+            visible = campaign.ConversationsFor("b").Single();
+            Assert.That(visible.shared, Is.True);
+            Assert.That(visible.stock.Single().itemId, Is.EqualTo(ItemIds.Bread));
+            Assert.That(visible.window, Is.EqualTo(ConversationWindow.MerchantShop));
+        }
+
+        [Test]
         public void MountsCanOnlyHaveOneRiderAndSaveWhereTheyWereLeft()
         {
             const string horseId = "horse";

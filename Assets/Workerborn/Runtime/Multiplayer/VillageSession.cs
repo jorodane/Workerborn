@@ -15,7 +15,7 @@ namespace Workerborn
     internal enum SessionMessage
     {
         Hello = 1, Welcome, Checkpoint, Move, Command, World, Profile, Error, Leave, Chat, Ping, Pong,
-        RemoveClient, DiscoverWorld, Administration, GroundTransfer, GatheredDrops, GroundItems, TimberWork, TimberImpact, TimberLanding, Mount
+        RemoveClient, DiscoverWorld, Administration, GroundTransfer, GatheredDrops, GroundItems, TimberWork, TimberImpact, TimberLanding, Mount, Conversation
     }
 
     [Serializable]
@@ -40,6 +40,9 @@ namespace Workerborn
         public PortableCharacter appearance;
         public SessionAvatar avatar;
         public SessionAvatar[] avatars;
+        public ConversationSnapshot conversation;
+        public ConversationSnapshot[] conversations;
+        public ConversationCommand conversationCommand;
         public GroundDropSave groundDrop;
         public GroundDropSave[] groundDrops;
         public string[] removedGroundDrops;
@@ -56,7 +59,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 28;
+        public const int ProtocolVersion = 29;
         public const string MenuScene = "MainMenu";
         public const string VillageScene = "VillagePrototype";
         private const float ConnectionTimeout = 15f;
@@ -590,6 +593,60 @@ namespace Workerborn
             return true;
         }
 
+        internal bool SendConversation(ConversationCommand action, string target, string text = null, bool share = false)
+        {
+            if (!Online || village == null || leaveBy > 0f)
+                return false;
+            if (action == ConversationCommand.Start)
+                PublishLocalPresence();
+            var packet = new SessionPacket
+            {
+                type = SessionMessage.Conversation, conversationCommand = action,
+                argument = target, message = text, value = share ? 1 : 0
+            };
+            if (authority != null && localIdentity != null)
+                return ApplyConversationCommand(localIdentity, packet, null);
+            return host != null && Send(host, packet);
+        }
+
+        private bool ApplyConversationCommand(string identity, SessionPacket packet, Connection connection)
+        {
+            bool speaking = packet.conversationCommand == ConversationCommand.Speak;
+            float now = Time.unscaledTime;
+            if (speaking && now < (connection?.NextChat ?? nextLocalChat))
+                return false;
+            bool changed = authority.ChangeConversation(identity, packet.conversationCommand, packet.argument, packet.message, packet.value != 0);
+            if (!changed && packet.conversationCommand == ConversationCommand.Start)
+            {
+                const string unavailable = "지금은 이 캐릭터와 대화할 수 없어요.";
+                if (connection != null)
+                    Send(connection, new SessionPacket { type = SessionMessage.Conversation, message = unavailable });
+                else
+                    village?.Hud.ShowToast(unavailable);
+            }
+            if (speaking && changed)
+            {
+                if (connection != null)
+                    connection.NextChat = now + ChatInterval;
+                else
+                    nextLocalChat = now + ChatInterval;
+            }
+            return changed;
+        }
+
+        private void PublishLocalPresence()
+        {
+            var pose = village.CaptureAvatar();
+            var conversation = village.CaptureObservedConversation();
+            if (authority != null && localIdentity != null)
+            {
+                authority.Move(localIdentity, pose);
+                authority.PublishNpcConversation(localIdentity, conversation);
+            }
+            else if (host != null)
+                Send(host, new SessionPacket { type = SessionMessage.Move, avatar = pose, conversation = conversation });
+        }
+
         public bool Submit(CampaignAction action, string argument = null, int value = 1) => SubmitCommand(new SessionPacket
         {
             type = SessionMessage.Command, action = action, argument = argument, value = value
@@ -753,13 +810,7 @@ namespace Workerborn
                 return;
             nextNetwork = now + WorldInterval;
             if (village != null && Online)
-            {
-                var pose = village.CaptureAvatar();
-                if (authority != null && localIdentity != null)
-                    authority.Move(localIdentity, pose);
-                else if (host != null)
-                    Send(host, new SessionPacket { type = SessionMessage.Move, avatar = pose });
-            }
+                PublishLocalPresence();
             if (authority != null && Online)
                 PublishWorld();
         }
@@ -916,6 +967,10 @@ namespace Workerborn
                     break;
                 case SessionMessage.Move:
                     authority.Move(connection.Identity, packet.avatar);
+                    authority.PublishNpcConversation(connection.Identity, packet.conversation);
+                    break;
+                case SessionMessage.Conversation:
+                    ApplyConversationCommand(connection.Identity, packet, connection);
                     break;
                 case SessionMessage.Command:
                     CampaignCommand(connection.Identity, packet, connection);
@@ -1081,6 +1136,7 @@ namespace Workerborn
                 bool sent = Send(connection, new SessionPacket
                 {
                     type = SessionMessage.World, world = authority.World, avatars = avatars, pickupUtc = now,
+                    conversations = authority.ConversationsFor(connection.Identity),
                     woodland = receiveTimber ? woodland : null,
                     mounts = mounts,
                     status = authority.Status(connection.Identity, CanManageProfile(connection.Identity))
@@ -1092,7 +1148,7 @@ namespace Workerborn
             if (village != null && localIdentity != null)
             {
                 UpdateStatus(authority.Status(localIdentity, CanManageProfile(localIdentity)));
-                village.ApplySharedWorld(authority.World, avatars);
+                village.ApplySharedWorld(authority.World, avatars, authority.ConversationsFor(localIdentity));
                 village.PresentWoodland(woodland);
                 village.PresentMounts(mounts);
             }
@@ -1179,13 +1235,15 @@ namespace Workerborn
             else if (packet.type == SessionMessage.Chat && village != null && !string.IsNullOrEmpty(packet.player) &&
                 VillageChatText.TryNormalize(packet.message, out string text))
                 village.ReceiveChat(packet.player, PortableCharacter.CleanName(packet.name, "일꾼"), text);
+            else if (packet.type == SessionMessage.Conversation && !string.IsNullOrEmpty(packet.message))
+                village?.Hud.ShowToast(packet.message);
             else if (packet.type == SessionMessage.World)
             {
                 SynchronizePickupClock(packet.pickupUtc);
                 UpdateStatus(packet.status);
                 if (village != null)
                 {
-                    village.ApplySharedWorld(packet.world, packet.avatars);
+                    village.ApplySharedWorld(packet.world, packet.avatars, packet.conversations);
                     village.PresentWoodland(packet.woodland);
                     village.PresentMounts(packet.mounts);
                 }

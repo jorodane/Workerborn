@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -356,6 +357,12 @@ namespace Workerborn
             {
                 if (hud.IsSpeakingWith(target))
                     return;
+                if (target.IsRemotePlayer)
+                {
+                    hud.CloseDialogue();
+                    SendConversation(ConversationCommand.Start, target.RemotePlayerId);
+                    return;
+                }
                 PrepareConversation(speaker, target);
                 hud.OpenDialogue(target, null);
             }
@@ -365,7 +372,7 @@ namespace Workerborn
 
         private void PrepareConversation(HarvestWorker speaker, VillageInteractable target)
         {
-            if (target.Role == VillageRole.Farmer)
+            if (!target.IsRemotePlayer && target.Role == VillageRole.Farmer)
                 speaker.CharacterState.MeetFarmer();
         }
 
@@ -491,7 +498,11 @@ namespace Workerborn
             ShowCombatHit(target.Actor.VisualRoot, target.transform.position + Vector3.up * 1.1f);
             hud.ShowFloatingText(target.transform.position + Vector3.up * 1.8f, "-" + applied, new Color(1f, .52f, .42f));
             if (target.CharacterState.Health <= 0)
-                target.Cancel();
+            {
+                float delay = target.BeginCollapse();
+                if (!target.IsLocallyControlled)
+                    StartCoroutine(RecoverResident(target, delay));
+            }
         }
 
         public void ShowClick(Vector3 position) => effects?.PlayClick(SurfacePosition(position.x, position.z) + Vector3.up * .04f);
@@ -661,51 +672,83 @@ namespace Workerborn
             if (!sleeper.AcceptsInteractionCommands || state.AwaitingIncarnation || bed == null || !bed.CanInteract ||
                 !sleeper.SharesMap(bed.transform.position) || !sleeper.InReach(bed.Approach.position, .9f))
                 return;
-            if (!sleeper.IsLocallyControlled)
+            if (paidRoom && state.Gold < state.Rules.RoomPrice)
             {
-                state.TrySleep(paidRoom, sharedClock: true);
-                return;
-            }
-            if (paidRoom && State.Gold < State.Rules.RoomPrice)
-            {
-                State.TrySleep(paidRoom, IsOnline);
-                hud.ShowToast(State.LastMessage);
+                state.TrySleep(paidRoom, IsOnline || !sleeper.IsLocallyControlled);
+                if (sleeper.IsLocallyControlled)
+                    hud.ShowToast(state.LastMessage);
                 return;
             }
 
-            if (TryWorldTransition(() =>
+            sleeper.Cancel();
+            float delay = sleeper.BeginBedRest(bed, WorkerRestPose.LieDown);
+            if (!sleeper.IsLocallyControlled)
             {
-                bool rested = State.TrySleep(paidRoom, IsOnline);
+                StartCoroutine(SleepResident(sleeper, bed, paidRoom, delay));
+                return;
+            }
+            TryWorldTransition(() =>
+            {
+                bool rested = state.TrySleep(paidRoom, IsOnline);
                 if (rested)
                     BeginDay(resetResources: !IsOnline);
-                worker.StandUpFromBed();
-                hud.ShowToast(State.LastMessage);
+                else
+                    sleeper.BeginBedRest(bed, WorkerRestPose.Wake);
+                hud.ShowToast(state.LastMessage);
                 if (rested)
                     SaveGame(false);
-            }, coverDelay: .55f))
-                worker.LieOnBed(bed.Pose);
+            }, coverDelay: delay);
+        }
+
+        private IEnumerator SleepResident(HarvestWorker sleeper, VillageBed bed, bool paidRoom, float delay)
+        {
+            yield return new WaitForSecondsRealtime(delay);
+            if (sleeper != null && sleeper.isActiveAndEnabled && bed != null)
+            {
+                sleeper.CharacterState.TrySleep(paidRoom, sharedClock: true);
+                sleeper.BeginBedRest(bed, WorkerRestPose.Wake);
+            }
+        }
+
+        private IEnumerator RecoverResident(HarvestWorker sleeper, float delay)
+        {
+            yield return new WaitForSecondsRealtime(delay);
+            if (sleeper != null && sleeper.isActiveAndEnabled && sleeper.CharacterState.RecoverInSharedWorld())
+                WakeAtLodging(sleeper);
         }
 
         private void BeginDay(bool resetResources = true)
         {
-            var room = GuestRoomForRecovery();
-            var arrival = room != null ? room.Bed.Approach : restPoint;
-            bool arrived = TryWarpToMap(arrival.position, room);
-            if (!arrived && room != null)
-            {
-                arrival = restPoint;
-                arrived = TryWarpToMap(arrival.position);
-            }
-            if (!arrived)
-                worker.Cancel();
-            else
-            {
-                worker.transform.rotation = arrival.rotation;
-                RefreshAfterTravel();
-            }
+            WakeAtLodging(worker);
             if (resetResources)
                 ResetDailyResources();
             lighting?.SetDate(State.Day, State.Minute);
+        }
+
+        private void WakeAtLodging(HarvestWorker sleeper)
+        {
+            var room = GuestRoomForRecovery();
+            var arrival = room != null ? room.Bed.Approach : restPoint;
+            bool arrived = TryWarpCharacter(sleeper, arrival.position, room);
+            if (!arrived && room != null)
+            {
+                room = null;
+                arrival = restPoint;
+                arrived = TryWarpCharacter(sleeper, arrival.position);
+            }
+            if (!arrived)
+            {
+                sleeper.StandUpFromBed();
+                sleeper.Cancel();
+            }
+            else
+            {
+                sleeper.transform.rotation = arrival.rotation;
+                if (sleeper.IsLocallyControlled)
+                    RefreshAfterTravel();
+                if (room != null)
+                    sleeper.BeginBedRest(room.Bed, WorkerRestPose.Wake);
+            }
         }
 
         private void ResetDailyResources()
@@ -1135,7 +1178,8 @@ namespace Workerborn
             float elapsed = Time.deltaTime;
             if (IsOnline ? State.NeedsRest : State.WillAdvanceDay(elapsed, paused: false))
             {
-                TryWorldTransition(() => TickClock(elapsed));
+                float delay = State.AwaitingIncarnation ? 0f : worker.BeginCollapse();
+                TryWorldTransition(() => TickClock(elapsed), coverDelay: delay);
                 return;
             }
             TickClock(elapsed);

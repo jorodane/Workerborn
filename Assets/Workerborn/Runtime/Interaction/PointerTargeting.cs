@@ -357,7 +357,8 @@ namespace Workerborn
                     continue;
                 var target = hit.collider.GetComponentInParent<WorldInteractable>();
                 if (target == null || !target.CanInteract || target.gameObject.scene != game.gameObject.scene ||
-                    !game.SharesMap(target.transform.position) || fallbackOnly && target is not (VillageBuildingDoor or VillageBed or VillageMount))
+                    !game.SharesMap(target.transform.position) || fallbackOnly && target is not
+                        (VillageBuildingDoor or VillageBed or VillageMount or VillageInteractable { IsRemotePlayer: true }))
                     continue;
 
                 target.GetComponentsInChildren(false, actorGeometry);

@@ -82,7 +82,8 @@ namespace Workerborn
                 return;
             }
             StopFollowingDialogueDoor();
-            bool moving = partner.Action == WorkerAction.Moving && partner.agent != null && partner.agent.isOnNavMesh;
+            bool moving = partner.Action == WorkerAction.Moving;
+            bool hasLeaderPath = moving && partner.agent != null && partner.agent.isOnNavMesh;
             if (!moving && InReach(partner.StandingPosition, target.InteractionDistance) && HasDirectPathTo(partner))
             {
                 StopDialogueFollow();
@@ -94,8 +95,8 @@ namespace Workerborn
                 Action != WorkerAction.Idle && Action != WorkerAction.Sitting && !followingDialogue)
                 return;
 
-            Vector3 heading = moving ? Vector3.ProjectOnPlane(partner.agent.velocity, Vector3.up) : Vector3.zero;
-            if (moving && heading.sqrMagnitude < .04f)
+            Vector3 heading = hasLeaderPath ? Vector3.ProjectOnPlane(partner.agent.velocity, Vector3.up) : Vector3.zero;
+            if (hasLeaderPath && heading.sqrMagnitude < .04f)
                 heading = Vector3.ProjectOnPlane(partner.agent.steeringTarget - partner.StandingPosition, Vector3.up);
             if (heading.sqrMagnitude < .04f)
                 heading = Vector3.ProjectOnPlane(partner.transform.forward, Vector3.up);
@@ -106,8 +107,13 @@ namespace Workerborn
             float leadDistance = 0f;
             if (moving)
             {
-                float cornerAhead = Mathf.Max(0f, Vector3.Dot(partner.agent.steeringTarget - partner.StandingPosition, heading));
-                leadDistance = Mathf.Min(cornerAhead + .15f, Mathf.Max(.9f, partner.agent.speed * DialogueLookAheadSeconds));
+                float pace = hasLeaderPath ? partner.agent.speed : partner.TravelSpeed(partner.IsWalking);
+                leadDistance = Mathf.Max(.9f, pace * DialogueLookAheadSeconds);
+                if (hasLeaderPath)
+                {
+                    float cornerAhead = Mathf.Max(0f, Vector3.Dot(partner.agent.steeringTarget - partner.StandingPosition, heading));
+                    leadDistance = Mathf.Min(cornerAhead + .15f, leadDistance);
+                }
             }
             Vector3 lead = partner.StandingPosition + heading * leadDistance;
             leftDialoguePath ??= new NavMeshPath();
@@ -213,10 +219,10 @@ namespace Workerborn
 
         private float DialogueTravelSpeed()
         {
-            if (dialoguePartner == null || dialoguePartner.agent == null || dialoguePartner.Action != WorkerAction.Moving)
+            if (dialoguePartner == null || dialoguePartner.Action != WorkerAction.Moving)
                 return TravelSpeed(IsWalking);
 
-            float pace = dialoguePartner.agent.speed;
+            float pace = dialoguePartner.agent != null ? dialoguePartner.agent.speed : dialoguePartner.TravelSpeed(dialoguePartner.IsWalking);
             float lag = Vector3.Dot(dialoguePartner.StandingPosition - StandingPosition, dialogueHeading) - dialogueFollowGap;
             float correction = Mathf.Sign(lag) * Mathf.Max(0f, Mathf.Abs(lag) - DialoguePaceTolerance);
             return Mathf.Min(TravelSpeed(false), Mathf.Max(pace * .55f, pace + Mathf.Clamp(correction, -.55f, .75f)));

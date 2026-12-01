@@ -33,6 +33,31 @@ namespace Workerborn
             return conversation;
         }
 
+        internal IEnumerable<(NpcConversation Topic, bool Reverse)> ActorConversationTopics(ConversationInteraction conversation)
+        {
+            if (conversation.Initiator != worker || conversation.Partner == null ||
+                conversation.Target?.Definition == null || State.AwaitingIncarnation)
+                yield break;
+            var partner = conversation.Partner;
+            var target = conversation.Target;
+            var playerActivity = worker.Action switch
+            {
+                WorkerAction.Moving => NpcActivity.Walking,
+                WorkerAction.Sitting => NpcActivity.Resting,
+                WorkerAction.Harvesting => NpcActivity.Harvesting,
+                _ => NpcActivity.Idle
+            };
+            foreach (var topic in settings.NpcConversations)
+            {
+                if (topic == null)
+                    continue;
+                if (topic.Matches(null, null, State, playerActivity, target.Definition, partner.CharacterState, target.CurrentActivity))
+                    yield return (topic, false);
+                else if (topic.Matches(null, target.Definition, partner.CharacterState, target.CurrentActivity, null, State, playerActivity))
+                    yield return (topic, true);
+            }
+        }
+
         internal IEnumerable<(DialogueTopicDefinition Topic, bool OpenOnTalk)> DialogueTopicsFor(VillageInteractable npc,
             VillageState state = null)
         {

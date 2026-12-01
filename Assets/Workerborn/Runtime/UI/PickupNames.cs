@@ -107,6 +107,7 @@ namespace Workerborn
         }
 
         private static bool CanDisplay(WorldInteractable target) => target != null && target.isActiveAndEnabled &&
+            target is not VillageInteractable { IsRemotePlayer: true } &&
             (target.CanInteract || target is MonsterInteractable { WasRecentlyHit: true });
     }
 }

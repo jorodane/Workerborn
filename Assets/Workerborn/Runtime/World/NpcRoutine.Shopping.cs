@@ -51,7 +51,6 @@ namespace Workerborn
             personalShopCheckoutAt = Time.time + CheckoutDelay;
             nextPersonalShopCheck = Time.time + PersonalShopCooldown;
             character.FaceConversationPartner(game.Worker.StandingPosition);
-            shoppingInteraction.PresentLine(character, "안녕하세요. 물건 좀 봐도 될까요?");
             return true;
         }
 
@@ -69,7 +68,6 @@ namespace Workerborn
             var listing = game.State.PersonalShop.Find(personalListing);
             if (listing != null && shoppingInteraction.TryBuy(listing.ItemId, 1, listingId: personalListing))
             {
-                shoppingInteraction.PresentLine(character, $"{listing.Spec.Name} 하나 살게요.");
                 personalListing = -1;
                 personalShopCheckoutAt = Time.time + ConversationSeconds - CheckoutDelay;
                 return true;
@@ -288,8 +286,7 @@ namespace Workerborn
                             return;
                     }
             }
-            if (shoppingInteraction.TryBuy(food.Id, 1))
-                shoppingInteraction.PresentLine(character, $"{food.Name} 하나 살게요.");
+            shoppingInteraction.TryBuy(food.Id, 1);
         }
 
         private void StopShopping()

@@ -1,7 +1,7 @@
+using System;
+
 namespace Workerborn
 {
-    internal enum ConversationWindow { Dialogue, MerchantShop, PersonalShop }
-
     internal sealed class ConversationInteraction
     {
         private readonly VillagePrototype game;
@@ -11,23 +11,102 @@ namespace Workerborn
         internal ConversationWindow Window { get; private set; }
         internal bool IsActive { get; private set; } = true;
         internal bool HasShop => IsActive && Window != ConversationWindow.Dialogue;
+        internal string Id { get; }
+        internal bool IsObserved { get; }
+        internal bool IsPeer { get; }
+        internal bool Shared { get; private set; }
+        internal bool StoryLocked { get; private set; }
+        internal bool CanRead(HarvestWorker viewer) => Shared || viewer == Initiator || viewer == Partner;
+        internal GridInventory ObservedShopStock { get; private set; }
+        internal int BuyerGold => IsObserved ? observedGold : Initiator.CharacterState.Gold;
+        internal const int MerchantColumns = 8;
+        private const int MerchantRows = 8;
+        private int observedGold;
+        private int observedVersion = -1;
+        private NpcConversation sequence;
+        private bool reverseSequence;
+        private int nextLine;
+        internal bool HasSequence => sequence != null;
+        internal bool HasNextLine => sequence != null && nextLine < sequence.Lines.Length;
         internal string Line { get; private set; } = "";
         internal string SpeakerName { get; private set; }
         internal int Version { get; private set; }
 
-        internal ConversationInteraction(VillagePrototype game, HarvestWorker initiator, HarvestWorker partner, VillageInteractable target)
+        internal ConversationInteraction(VillagePrototype game, HarvestWorker initiator, HarvestWorker partner, VillageInteractable target,
+            ConversationSnapshot observed = null)
         {
             this.game = game;
             Initiator = initiator;
             Partner = partner;
             Target = target;
+            Id = observed?.id ?? Guid.NewGuid().ToString("N");
+            IsObserved = observed != null;
+            IsPeer = observed?.peer == true;
+            Shared = !initiator.HasPlayerOwner && (partner == null || !partner.HasPlayerOwner);
             SpeakerName = NameOf(partner);
+            if (observed != null)
+                ApplySnapshot(observed);
         }
 
         internal HarvestWorker Other(HarvestWorker person) => person == Initiator ? Partner : Initiator;
 
         internal string NameOf(HarvestWorker person) => person != null && person == game.Worker ? game.LegendPlayerName :
             person != null && person.TryGetComponent<VillageInteractable>(out var resident) ? resident.DisplayName : Target?.DisplayName;
+
+        internal bool SetSharing(bool shared)
+        {
+            if (!IsActive || IsObserved || StoryLocked)
+                return false;
+            if (Shared != shared)
+            {
+                Shared = shared;
+                Version++;
+            }
+            return true;
+        }
+
+        internal void SetStoryLock(bool locked)
+        {
+            if (StoryLocked == locked)
+                return;
+            StoryLocked = locked;
+            if (locked)
+                Shared = false;
+            else if (!Initiator.HasPlayerOwner && Partner?.HasPlayerOwner != true)
+                Shared = true;
+            Version++;
+        }
+
+        internal bool SelectTopic(NpcConversation topic, bool reverse = false)
+        {
+            if (!IsActive || IsObserved || HasShop || topic == null)
+                return false;
+            sequence = topic;
+            reverseSequence = reverse;
+            nextLine = 0;
+            SetStoryLock(topic.Locked);
+            SkipEmptyLines();
+            return HasNextLine;
+        }
+
+        internal bool TryAdvanceLine(out HarvestWorker speaker, out NpcConversationLine line)
+        {
+            speaker = null;
+            line = default;
+            if (!IsActive || !HasNextLine)
+                return false;
+            line = sequence.Lines[nextLine++];
+            speaker = line.PartnerSpeaks ^ reverseSequence ? Partner : Initiator;
+            PresentLine(speaker, line.Text);
+            SkipEmptyLines();
+            return true;
+        }
+
+        private void SkipEmptyLines()
+        {
+            while (HasNextLine && string.IsNullOrWhiteSpace(sequence.Lines[nextLine].Text))
+                nextLine++;
+        }
 
         internal void PresentLine(HarvestWorker speaker, string line)
         {
@@ -41,17 +120,22 @@ namespace Workerborn
 
         internal bool OpenShop()
         {
-            if (!IsActive)
+            if (!IsActive || IsObserved)
                 return false;
             if (HasShop)
                 return true;
             if (Target != null && Target.Definition?.ShopItems is { Length: > 0 })
             {
                 Window = ConversationWindow.MerchantShop;
-                PresentLine(Partner, game.FindDialogueTopic(Target, DialogueAction.Shop, Initiator.CharacterState)?.text);
+                var topic = game.FindDialogueTopic(Target, DialogueAction.Shop, Initiator.CharacterState);
+                SetStoryLock(topic?.Locked == true);
+                PresentLine(Partner, topic?.text);
             }
             else if (Target == null && Partner != null && Partner.CharacterState.PersonalShop.Entries.Count > 0)
+            {
                 Window = ConversationWindow.PersonalShop;
+                PresentLine(Partner, "진열된 상품을 골라 주세요.");
+            }
             else
                 return false;
             Version++;
@@ -60,7 +144,7 @@ namespace Workerborn
 
         internal bool TryBuy(string itemId, int quantity, bool placeOnCursor = false, int listingId = 0)
         {
-            if (!HasShop)
+            if (!HasShop || IsObserved)
                 return false;
             if (Window == ConversationWindow.MerchantShop)
                 return game.BuyFrom(Initiator, Target, itemId, quantity, placeOnCursor);
@@ -69,8 +153,72 @@ namespace Workerborn
                 game.BuyPersonalShopItem(Initiator, Partner, listingId);
         }
 
-        internal bool TrySell(int entryId, int quantity) => IsActive && Window == ConversationWindow.MerchantShop &&
+        internal bool TrySell(int entryId, int quantity) => IsActive && !IsObserved && Window == ConversationWindow.MerchantShop &&
             game.SellTo(Initiator, Target, entryId, quantity);
+
+        internal GridInventory MerchantStock()
+        {
+            var layout = new GridInventory(MerchantColumns, MerchantRows);
+            var items = Target?.Definition?.ShopItems;
+            if (items != null)
+                foreach (var definition in items)
+                    if (definition != null && layout.Count(definition.Id) == 0)
+                        layout.TryAdd(definition.Id, 1);
+            return layout;
+        }
+
+        internal ConversationSnapshot Snapshot()
+        {
+            if (!IsActive || IsObserved || Partner == null)
+                return null;
+            var state = new ConversationSnapshot
+            {
+                id = Id, initiator = NetworkActorId(Initiator), recipient = NetworkActorId(Partner),
+                initiatorName = NameOf(Initiator), recipientName = NameOf(Partner),
+                shared = Shared, storyLocked = StoryLocked, version = Version
+            };
+            if (!Shared)
+                return state;
+            state.speaker = SpeakerName;
+            state.line = Line;
+            state.window = Window;
+            if (HasShop)
+            {
+                var stock = Window == ConversationWindow.PersonalShop ? Partner.CharacterState.PersonalShop : MerchantStock();
+                state.stock = stock.Export();
+                state.gold = BuyerGold;
+                state.version = HashCode.Combine(Version, stock.Version, state.gold);
+            }
+            return state;
+        }
+
+        private static string NetworkActorId(HarvestWorker person) =>
+            person.HasPlayerOwner ? person.PlayerId : ConversationSnapshot.NpcPrefix + person.CharacterId;
+
+        internal void ApplySnapshot(ConversationSnapshot state)
+        {
+            if (observedVersion == state.version && Shared == state.shared && StoryLocked == state.storyLocked && Line == (state.line ?? ""))
+                return;
+            observedVersion = state.version;
+            Shared = state.shared;
+            StoryLocked = state.storyLocked;
+            Window = state.window;
+            Line = state.line ?? "";
+            SpeakerName = state.speaker;
+            observedGold = state.gold;
+            ObservedShopStock = null;
+            if (HasShop && state.stock != null)
+            {
+                bool merchant = Window == ConversationWindow.MerchantShop;
+                try
+                {
+                    ObservedShopStock = GridInventory.Restore(merchant ? MerchantColumns : VillageState.PersonalShopColumns,
+                        merchant ? MerchantRows : VillageState.PersonalShopRows, state.stock);
+                }
+                catch (ArgumentException) { }
+            }
+            Version++;
+        }
 
         internal void End()
         {

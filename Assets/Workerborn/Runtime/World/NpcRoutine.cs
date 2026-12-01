@@ -68,7 +68,7 @@ namespace Workerborn
                 StopPlayerFoodApproach();
                 return;
             }
-            if (game.IsWorldTransitioning || ContinueConversation() || character.IsEating)
+            if (game.IsWorldTransitioning || character.IsResting || ContinueConversation() || character.IsEating)
                 return;
             bool canNavigate = character.EnsureNavigation();
             if (canNavigate && (customer != null || ContinueShopping() || ContinuePersonalShopping() || ContinuePlayerFoodShopping()))

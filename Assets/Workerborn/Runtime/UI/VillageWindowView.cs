@@ -64,6 +64,8 @@ namespace Workerborn
 
         internal void PlayOpening() => transition?.PlayOpening();
 
+        protected void SetOpeningOrigin(Vector2? offset) => transition?.SetMotionOrigin(offset);
+
         internal void Hide(bool animate)
         {
             dragHandle?.FinishDrag();

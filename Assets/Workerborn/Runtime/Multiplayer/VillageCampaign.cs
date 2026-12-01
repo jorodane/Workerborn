@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 
 namespace Workerborn
 {
+    internal enum WorkerRestPose { None, Collapse, LieDown, Wake }
     public enum SessionKind { SteamFriends = 1, Dedicated = 2 }
     internal enum WorkerMotion { Idle, Run, Work, Walk, GroundSit, SeatSit }
     internal enum WorkerGesture { None, Jump, GatherSuccess, GatherFailure, TimberToss, Eat }
@@ -35,6 +36,8 @@ namespace Workerborn
         public float seatX, seatY, seatZ, seatLift;
         public int motion, gesture;
         public int timberSwing;
+        public int restPose;
+        public float restProgress;
     }
 
     [Serializable]
@@ -216,6 +219,8 @@ namespace Workerborn
 
         public void Disconnect(string identity)
         {
+            if (avatars.TryGetValue(identity, out var avatar))
+                EndConversationsFor(avatar.id);
             if (connected.Remove(identity) && profiles.TryGetValue(identity, out var profile))
             {
                 DropCarriedTimber(profile);
@@ -405,6 +410,9 @@ namespace Workerborn
             target.timberProgress = float.IsFinite(pose.timberProgress) ? Math.Clamp(pose.timberProgress, 0f, 1f) : 0f;
             target.overeating = !character.awaitingIncarnation && float.IsFinite(pose.overeating)
                 ? Math.Clamp(pose.overeating, 0f, 1f) : 0f;
+            target.restPose = !character.awaitingIncarnation && pose.restPose is >= 0 and <= (int)WorkerRestPose.Wake
+                ? pose.restPose : 0;
+            target.restProgress = float.IsFinite(pose.restProgress) ? Math.Clamp(pose.restProgress, 0f, 1f) : 0f;
             MoveMount(target.id, pose);
         }
 
@@ -569,12 +577,15 @@ namespace Workerborn
             avatar.timberProgress = 0f;
             avatar.overeating = 0f;
             avatar.gaze = default;
+            avatar.restPose = 0;
+            avatar.restProgress = 0f;
             if (character.hasLifeLook)
                 avatar.look = character.lifeLook.Validated();
         }
 
         private void SpawnAtStart(CampaignProfile profile)
         {
+            EndConversationsFor(profile.id);
             profile.enteredEra = World.era;
             profile.character.playerX = spawnX;
             profile.character.playerZ = spawnZ;

@@ -20,6 +20,9 @@ namespace Workerborn
         private VillageRole fallbackRole;
         private string fallbackName;
         private string fallbackSubtitle;
+        private RemoteVillagePlayer remote;
+        internal bool IsRemotePlayer => remote != null;
+        internal string RemotePlayerId => remote != null ? remote.PlayerId : null;
         public NpcDefinition Definition => definition;
         public VillageRole Role => definition != null ? definition.Role : fallbackRole;
         public override string DisplayName => definition != null ? definition.DisplayName : fallbackName;
@@ -29,8 +32,14 @@ namespace Workerborn
         public override bool ShowNameByDefault => true;
         internal NpcRoutine Routine { get; set; }
         internal NpcActivity CurrentActivity => Routine != null && Routine.isActiveAndEnabled ? Routine.Activity : NpcActivity.Idle;
-        public override Vector3 NamePosition => Routine?.IsSeated == true && TryGetComponent<CharacterActor>(out var actor)
-            ? actor.NamePosition : base.NamePosition;
+        public override Vector3 NamePosition => remote != null ? remote.NamePosition :
+            Routine?.IsSeated == true && TryGetComponent<CharacterActor>(out var actor) ? actor.NamePosition : base.NamePosition;
+
+        internal void BindRemote(RemoteVillagePlayer peer, string name)
+        {
+            remote = peer;
+            Initialize(VillageRole.Farmer, name, "");
+        }
         public override string InteractionVerb => Role == VillageRole.NoticeBoard ? "게시판 보기" : Role == VillageRole.Shrine ? "기도하기" : "대화하기";
         internal override InteractionCursor CursorFor(HarvestWorker worker) => Role switch
         {

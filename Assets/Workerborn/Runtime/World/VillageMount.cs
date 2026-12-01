@@ -133,8 +133,8 @@ namespace Workerborn
             if (driver == follow && driver != null)
                 return;
             driver = follow;
-            localDriver = driver != null ? driver.GetComponent<HarvestWorker>() : null;
-            remoteDriver = driver != null && localDriver == null ? driver.GetComponent<RemoteVillagePlayer>() : null;
+            remoteDriver = driver != null ? driver.GetComponent<RemoteVillagePlayer>() : null;
+            localDriver = driver != null && remoteDriver == null ? driver.GetComponent<HarvestWorker>() : null;
             attackRequested = false;
             attackEndsAt = 0f;
             if (driver != null)

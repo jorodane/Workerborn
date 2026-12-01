@@ -19,15 +19,7 @@ namespace Workerborn
             look = new CharacterLook().Validated()
         };
 
-        public static string CleanName(string name, string fallback)
-        {
-            if (string.IsNullOrWhiteSpace(name))
-                return fallback;
-            string text = new string(name.Where(c => !char.IsControl(c) && c != '<' && c != '>').Take(32).ToArray()).Trim();
-            if (text.Length > 0 && char.IsHighSurrogate(text[text.Length - 1]))
-                text = text.Substring(0, text.Length - 1);
-            return text.Length > 0 ? text : fallback;
-        }
+        public static string CleanName(string name, string fallback) => VillageChatText.CleanName(name, fallback);
 
         internal static bool ValidId(string value) => Guid.TryParseExact(value, "N", out _);
     }

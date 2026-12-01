@@ -120,11 +120,10 @@ namespace Workerborn.Tests
             Assert.That(merchant.GetComponent<HarvestWorker>().ShoppingConversation, Is.SameAs(interaction));
             var thoughts = game.Hud.GetComponentsInChildren<ConversationThoughtView>(true)
                 .Where(thought => thought.Interaction == interaction).ToArray();
-            Assert.That(thoughts, Has.Length.EqualTo(2));
-            Assert.That(thoughts.Single(thought => thought.Owner == visitor).GetComponentInChildren<TMP_Text>(true).text,
-                Is.EqualTo(merchant.DisplayName));
-            Assert.That(thoughts.Single(thought => thought.Owner != visitor).GetComponentInChildren<TMP_Text>(true).text,
-                Is.EqualTo(farmer.DisplayName));
+            Assert.That(thoughts, Has.Length.EqualTo(1));
+            Assert.That(thoughts[0].Owner, Is.SameAs(interaction.Partner));
+            Assert.That(thoughts[0].GetComponentInChildren<TMP_Text>(true).text, Is.EqualTo(farmer.DisplayName));
+            Assert.That(interaction.Line, Is.EqualTo(merchant.Definition.Dialogue.TextFor(DialogueAction.Shop)));
             Assert.That(game.Hud.IsDialogueOpen, Is.False);
             Assert.That(game.Hud.IsShopOpen, Is.False);
             Assert.That(state.Inventory.Count(ItemIds.Bread), Is.Zero);
@@ -212,6 +211,28 @@ namespace Workerborn.Tests
             yield return Until(() => NpcIsSaying("좋은 아침! 이따 봐요."), 2.7f);
             Assert.That(passer.IsWalking, Is.True);
             Assert.That(agent.destination, Is.EqualTo(originalDestination));
+        }
+
+        [UnityTest]
+        public IEnumerator ThePlayerCanChooseAnAuthoredGreetingAndAdvanceItsSameTwoLines()
+        {
+            var farmer = game.FindInteraction(VillageRole.Farmer);
+            game.Hud.OpenDialogue(farmer);
+            var interaction = game.Worker.Conversation;
+            Assert.That(interaction.Shared, Is.False);
+            var window = UnityEngine.Object.FindFirstObjectByType<ConversationWindowView>();
+            FindButton(window, "아침 인사").onClick.Invoke();
+            Assert.That(interaction.Line, Is.EqualTo("좋은 아침이에요!"));
+            Assert.That(window.CanLeave, Is.False);
+            var next = window.GetComponentsInChildren<Button>(true)
+                .Single(button => button.GetComponentInChildren<TMP_Text>(true)?.text == "다음");
+            yield return Until(() => next.gameObject.activeInHierarchy, 2f);
+            Assert.That(interaction.HasNextLine, Is.True);
+            next.onClick.Invoke();
+            Assert.That(interaction.Line, Is.EqualTo("좋은 아침! 이따 봐요."));
+            Assert.That(interaction.HasNextLine, Is.False);
+            FindButton(window, "대화 공유").onClick.Invoke();
+            Assert.That(interaction.Shared, Is.True);
         }
 
         [UnityTest]
@@ -602,18 +623,21 @@ namespace Workerborn.Tests
             Assert.That(game.Worker.WarpTo(bedside.position), Is.True);
 
             var fade = game.Hud.transform.Find("World transition").GetComponent<CanvasGroup>();
+            var animation = game.Worker.GetComponent<WorkerAnimation>();
             for (int day = game.State.Day + 1; day <= nextChange; day++)
             {
                 game.Sleep(false);
                 Assert.That(game.State.Day, Is.EqualTo(day - 1));
                 Assert.That(game.ControlsBlocked, Is.True);
-                Assert.That(Vector3.Dot(game.PlayerActor.VisualRoot.up, Vector3.up), Is.EqualTo(0f).Within(.01f));
-                yield return Until(() => game.State.Day == day, 3f);
+                Assert.That(animation.RestPose, Is.EqualTo(WorkerRestPose.LieDown));
+                yield return Until(() => game.State.Day == day, 6f);
                 Assert.That(fade.alpha, Is.EqualTo(1f));
+                Assert.That(animation.RestPose, Is.EqualTo(WorkerRestPose.Wake));
                 yield return Until(() => !game.IsWorldTransitioning, 3f);
                 Assert.That(fade.gameObject.activeSelf, Is.False);
                 Assert.That(game.CurrentInterior, Is.SameAs(room));
                 Assert.That(game.Worker.InReach(room.Bed.Approach.position, .9f), Is.True);
+                yield return Until(() => !game.Worker.IsResting, 5f);
             }
 
             var expected = forecast.ProfileForDay(nextChange);
@@ -627,6 +651,23 @@ namespace Workerborn.Tests
             sky = UnityEngine.Object.FindFirstObjectByType<CozyWeather>();
             Assert.That(game.State.Day, Is.EqualTo(nextChange));
             Assert.That(sky.weatherModule.ecosystem.currentWeather, Is.SameAs(expected));
+        }
+
+        [UnityTest]
+        public IEnumerator LosingConsciousnessPlaysTheFallAndWakesThePlayerAtTheInnBed()
+        {
+            var animation = game.Worker.GetComponent<WorkerAnimation>();
+            int day = game.State.Day;
+            game.ReceiveAnimalHit(game.Worker, game.State.Health);
+            Assert.That(animation.RestPose, Is.EqualTo(WorkerRestPose.Collapse));
+            Assert.That(game.State.Day, Is.EqualTo(day));
+            Assert.That(game.Worker.AcceptsMovementCommands, Is.False);
+            yield return Until(() => game.State.Day == day + 1 && animation.RestPose == WorkerRestPose.Wake, 6f);
+            Assert.That(game.CurrentInterior.Bed, Is.Not.Null);
+            Assert.That(game.Worker.InReach(game.CurrentInterior.Bed.Approach.position, .9f), Is.True);
+            yield return Until(() => !game.Worker.IsResting && !game.IsWorldTransitioning, 5f);
+            Assert.That(game.State.Health, Is.EqualTo(game.State.HealthLimit));
+            Assert.That(game.Worker.AcceptsMovementCommands, Is.True);
         }
 
         [UnityTest]

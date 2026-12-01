@@ -9,6 +9,9 @@ namespace Workerborn
         private readonly HashSet<string> currentPeers = new HashSet<string>();
         private readonly List<string> departedPeers = new List<string>();
         private readonly Dictionary<string, RemoteVillagePlayer> peers = new Dictionary<string, RemoteVillagePlayer>();
+        private readonly Dictionary<string, ConversationInteraction> observedConversations = new Dictionary<string, ConversationInteraction>();
+        private readonly HashSet<string> receivedConversations = new HashSet<string>();
+        private readonly List<string> endedConversations = new List<string>();
         private readonly Dictionary<string, (string Text, float Until)> pendingSpeech = new Dictionary<string, (string, float)>();
         private VillageSession Session => VillageSession.Instance;
         private bool wasOnline;
@@ -22,6 +25,66 @@ namespace Workerborn
         public CampaignStatus EraStatus => Session?.Status;
         public string LegendPlayerId => Session?.LocalPlayerId ?? "single-player";
         public string LegendPlayerName => Session?.LocalPlayerName ?? "일꾼";
+
+        internal ConversationSnapshot CaptureObservedConversation() => worker.ObservedConversation?.Snapshot();
+
+        internal bool SendConversation(ConversationCommand command, string target, string text = null, bool share = false) =>
+            IsOnline && Session?.SendConversation(command, target, text, share) == true;
+
+        private void ReceiveConversations(ConversationSnapshot[] snapshots)
+        {
+            if (snapshots == null)
+                return;
+            receivedConversations.Clear();
+            ConversationInteraction peerDialogue = null;
+            foreach (var snapshot in snapshots)
+            {
+                if (snapshot == null || string.IsNullOrEmpty(snapshot.id) || !snapshot.peer && snapshot.Includes(LegendPlayerId))
+                    continue;
+                var initiator = ResolveConversationActor(snapshot.initiator);
+                var recipient = ResolveConversationActor(snapshot.recipient);
+                if (initiator == null || recipient == null)
+                {
+                    if (snapshot.peer && snapshot.Includes(LegendPlayerId))
+                        SendConversation(ConversationCommand.End, snapshot.id);
+                    continue;
+                }
+                if (!receivedConversations.Add(snapshot.id))
+                    continue;
+                if (!observedConversations.TryGetValue(snapshot.id, out var current))
+                {
+                    var target = initiator == worker ? recipient : initiator;
+                    current = new ConversationInteraction(this, initiator, recipient, target.GetComponent<VillageInteractable>(), snapshot);
+                    observedConversations.Add(snapshot.id, current);
+                    hud.TrackConversation(current);
+                }
+                else
+                    current.ApplySnapshot(snapshot);
+                if (current.IsPeer && snapshot.Includes(LegendPlayerId))
+                    peerDialogue = current;
+            }
+            endedConversations.Clear();
+            foreach (var (id, current) in observedConversations)
+                if (!receivedConversations.Contains(id))
+                {
+                    current.End();
+                    endedConversations.Add(id);
+                }
+            foreach (string id in endedConversations)
+                observedConversations.Remove(id);
+            hud.ReceivePeerDialogue(peerDialogue);
+        }
+
+        private HarvestWorker ResolveConversationActor(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+                return null;
+            if (id == LegendPlayerId)
+                return worker;
+            if (id.StartsWith(ConversationSnapshot.NpcPrefix, StringComparison.Ordinal))
+                return villageCharacters.TryGetValue(id.Substring(ConversationSnapshot.NpcPrefix.Length), out var resident) ? resident : null;
+            return peers.TryGetValue(id, out var peer) ? peer.Character : null;
+        }
 
         internal bool SendAdministration(ServerAdminAction action, string target = null, int value = 0) =>
             Session?.SendAdministration(action, target, value) == true;
@@ -140,6 +203,7 @@ namespace Workerborn
                 mountId = worker.CurrentMount != null ? worker.CurrentMount.PersistentId : null, parkedMountId = ParkedMountId,
                 hasSeat = seat != null, seatX = seatPoint.x, seatY = seatPoint.y, seatZ = seatPoint.z, seatLift = worker.SeatLift,
                 gesture = (int)animation.Gesture, gestureProgress = animation.GestureProgress, foodItem = worker.EatingItemId,
+                restPose = (int)animation.RestPose, restProgress = animation.RestProgress,
                 gaze = animation.Gaze,
                 timberSwing = (int)worker.CurrentTimberSwing, timberProgress = worker.CurrentTimberProgress,
                 overeating = worker.CharacterState.Overeating };
@@ -166,20 +230,20 @@ namespace Workerborn
             return false;
         }
 
-        internal void ApplySharedWorld(VillageWorldRecord world, SessionAvatar[] avatars)
+        internal void ApplySharedWorld(VillageWorldRecord world, SessionAvatar[] avatars, ConversationSnapshot[] conversations = null)
         {
             if (!initialized || world?.legend == null || world.era < State.Era)
                 return;
             if (IsWorldTransitioning || ChangesDateOrEra(world))
-                PresentWorldUpdate(() => ChangesDateOrEra(world), () => ApplySharedWorldNow(world, avatars));
+                PresentWorldUpdate(() => ChangesDateOrEra(world), () => ApplySharedWorldNow(world, avatars, conversations));
             else
-                ApplySharedWorldNow(world, avatars);
+                ApplySharedWorldNow(world, avatars, conversations);
         }
 
         private bool ChangesDateOrEra(VillageWorldRecord world) =>
             world.era >= State.Era && (world.era != State.Era || world.day != State.Day);
 
-        private void ApplySharedWorldNow(VillageWorldRecord world, SessionAvatar[] avatars)
+        private void ApplySharedWorldNow(VillageWorldRecord world, SessionAvatar[] avatars, ConversationSnapshot[] conversations)
         {
             if (world.era < State.Era)
                 return;
@@ -196,6 +260,7 @@ namespace Workerborn
             }
             if (avatars != null)
                 SetPeers(avatars);
+            ReceiveConversations(conversations);
         }
 
         internal void ApplySessionProfile(VillageSave save, VillageWorldRecord world, string message, bool transition,
@@ -267,7 +332,7 @@ namespace Workerborn
                 if (!peers.TryGetValue(avatar.id, out var peer))
                 {
                     peer = Instantiate(prefab, SurfacePosition(avatar.x, avatar.z), Quaternion.identity);
-                    peer.Bind(settings, hud, avatar.name, avatar.look);
+                    peer.Bind(this, avatar.id, avatar.name, avatar.look);
                     peers.Add(avatar.id, peer);
                     if (pendingSpeech.Remove(avatar.id, out var speech) && Time.unscaledTime < speech.Until)
                         peer.Say(speech.Text);

@@ -14,6 +14,7 @@ namespace Workerborn
         private const int SitFinish = 9;
         private const int GestureInput = 10;
         private const int RideInput = 11;
+        private const int RestInput = 12;
         private const int CarryLayer = 1;
         private const int MealLayer = 2;
         private const int ConversationLayer = 3;
@@ -43,9 +44,14 @@ namespace Workerborn
         private GameObject foodInHand;
         private bool humanoid, carrying;
         private bool showingConversationGesture;
-        private readonly AnimationClipPlayable[] clips = new AnimationClipPlayable[RideInput + 1];
-        private readonly float[] lengths = new float[RideInput + 1];
-        private readonly float[] weights = new float[RideInput + 1];
+        private readonly AnimationClipPlayable[] clips = new AnimationClipPlayable[RestInput + 1];
+        private readonly float[] lengths = new float[RestInput + 1];
+        private readonly float[] weights = new float[RestInput + 1];
+        internal WorkerRestPose RestPose { get; private set; }
+        private float restStartedAt, restDuration;
+        internal float RestProgress => RestPose == WorkerRestPose.None ? 0f :
+            Mathf.Clamp01((Time.unscaledTime - restStartedAt) / restDuration);
+        internal float RestSecondsRemaining => restDuration * (1f - RestProgress);
         private bool riding;
         private AnimationClip fallbackWork;
         private int workInput = Work;
@@ -83,6 +89,7 @@ namespace Workerborn
             sitInput = -1;
             target = 0;
             Gesture = WorkerGesture.None;
+            RestPose = WorkerRestPose.None;
             animator.runtimeAnimatorController = null;
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
@@ -115,6 +122,7 @@ namespace Workerborn
                 walk,
                 groundSit != null ? groundSit : idle,
                 seatSit != null ? seatSit : idle,
+                idle,
                 idle,
                 idle,
                 idle,
@@ -343,6 +351,33 @@ namespace Workerborn
 
         internal void ConfigureTimberToss(AnimationClip clip) => timberToss = clip;
         internal void ConfigureEating(AnimationClip clip) => eatingClip = clip;
+
+        internal void SetRestPose(WorkerRestPose pose, AnimationClip clip, float progress = 0f)
+        {
+            if (pose == WorkerRestPose.None)
+            {
+                RestPose = pose;
+                return;
+            }
+            if (RestPose != pose && graph.IsValid())
+            {
+                SkipStandUp();
+                SetGesture(WorkerGesture.None);
+                StopConversationGesture();
+                if (clip != null)
+                    BindClip(RestInput, clip, sampled: true);
+            }
+            RestPose = pose;
+            restDuration = clip != null ? Mathf.Max(.1f, clip.length) : .6f;
+            restStartedAt = Time.unscaledTime - restDuration * Mathf.Clamp01(progress);
+            SampleRestPose();
+        }
+
+        private void SampleRestPose()
+        {
+            if (graph.IsValid() && RestPose != WorkerRestPose.None)
+                clips[RestInput].SetTime(Mathf.Min(RestProgress, .997f) * lengths[RestInput]);
+        }
 
         internal void PlayConversationGesture(AnimationClip clip, bool headOnly, float seconds)
         {
@@ -604,8 +639,12 @@ namespace Workerborn
                 GesturePose.SetTime(GestureLength * .999f);
                 SetGesture(WorkerGesture.None);
             }
+            SampleRestPose();
+            if (RestPose == WorkerRestPose.Wake && RestProgress >= 1f)
+                RestPose = WorkerRestPose.None;
             float total = 0f;
-            int activeInput = riding ? RideInput : Gesture is WorkerGesture.None or WorkerGesture.Eat ? Input : GestureInput;
+            int activeInput = RestPose != WorkerRestPose.None ? RestInput :
+                riding ? RideInput : Gesture is WorkerGesture.None or WorkerGesture.Eat ? Input : GestureInput;
             for (int i = 0; i < clips.Length; i++)
             {
                 if ((i != Work || !timedWork) && i < WorkBegin && clips[i].GetTime() >= lengths[i])

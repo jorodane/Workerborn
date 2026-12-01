@@ -74,13 +74,18 @@ namespace Workerborn
         private float nextCollect;
         private int consecutiveCollections;
         private Transform restingVisual;
+        private Transform bedPose;
         private Vector3 restBase;
         private Quaternion restRotation;
+        internal bool IsReplica { get; private set; }
+        internal Vector3 ConversationNamePosition => actor != null ? actor.NamePosition :
+            TryGetComponent<VillageInteractable>(out var subject) ? subject.NamePosition : StandingPosition + Vector3.up * 1.8f;
         internal bool IsLocallyControlled => worldCamera != null;
-        internal bool AcceptsMovementCommands => village == null || !IsLocallyControlled || !village.ControlsBlocked;
+        internal bool AcceptsMovementCommands => !IsReplica && !IsResting && characterState?.NeedsRest != true &&
+            (village == null || !IsLocallyControlled || !village.ControlsBlocked);
         public bool AcceptsInteractionCommands => CurrentMount == null && AcceptsMovementCommands;
-        public bool AcceptsGroundItemCommands => village == null || !CharacterState.AwaitingIncarnation &&
-            (!IsLocallyControlled || !village.AwaitingWorldCommand && village.Hud.AllowsGroundItems);
+        public bool AcceptsGroundItemCommands => !IsReplica && !IsResting && (village == null || !CharacterState.AwaitingIncarnation &&
+            (!IsLocallyControlled || !village.AwaitingWorldCommand && village.Hud.AllowsGroundItems));
         internal bool CanRequestInteraction(WorldInteractable target) =>
             target is GroundPickup ? AcceptsGroundItemCommands : AcceptsMovementCommands;
         internal bool CanInteractWith(WorldInteractable target) => CanRequestInteraction(target) &&
@@ -149,6 +154,25 @@ namespace Workerborn
             SetCharacterState(state);
         }
 
+        internal void BindReplica(VillagePrototype game, string playerId, WorkerAnimation presentation)
+        {
+            IsReplica = true;
+            animationDriver = presentation;
+            BindVillage(game, new VillageState(game.State.Rules), playerId, playerId);
+        }
+
+        internal void ApplyReplicaMotion(WorkerMotion motion)
+        {
+            Action = motion switch
+            {
+                WorkerMotion.Walk or WorkerMotion.Run => WorkerAction.Moving,
+                WorkerMotion.Work => WorkerAction.Harvesting,
+                WorkerMotion.GroundSit or WorkerMotion.SeatSit => WorkerAction.Sitting,
+                _ => WorkerAction.Idle
+            };
+            walkPath = motion == WorkerMotion.Walk;
+        }
+
         internal void SetCharacterState(VillageState state)
         {
             characterState = state;
@@ -194,6 +218,8 @@ namespace Workerborn
 
         private void Update()
         {
+            if (IsReplica || IsResting)
+                return;
             if (CurrentMount == null && !ReferenceEquals(CurrentMount, null))
                 EndRiding(false);
             if (agent == null || !agent.isOnNavMesh && (village == null || !EnsureNavigation()))
@@ -255,6 +281,8 @@ namespace Workerborn
         {
             if (seatVisual != null)
                 seatVisual.localPosition = seatVisualBase + Vector3.up * (SeatLift * (animationDriver?.SeatLiftWeight ?? 1f));
+            if (restingVisual != null)
+                PositionOnBed();
         }
 
         private void RefreshEquipment()
@@ -1233,15 +1261,53 @@ namespace Workerborn
             return agent.isOnNavMesh;
         }
 
-        internal void LieOnBed(Transform pose)
+        internal bool IsResting => animationDriver != null && animationDriver.RestPose != WorkerRestPose.None;
+
+        internal float BeginCollapse()
         {
+            if (animationDriver == null)
+                return .6f;
+            if (animationDriver.RestPose != WorkerRestPose.Collapse)
+            {
+                EndRiding(false, parkForTravel: true);
+                Cancel();
+                StandUpFromBed();
+                animationDriver.SetRestPose(WorkerRestPose.Collapse, village.Settings.RestAnimation(WorkerRestPose.Collapse));
+            }
+            return animationDriver.RestSecondsRemaining;
+        }
+
+        internal float BeginBedRest(VillageBed bed, WorkerRestPose pose)
+        {
+            StandUpFromBed();
             ClearStandUp();
             restingVisual = actor?.VisualRoot;
-            if (restingVisual == null)
+            bedPose = bed.Pose;
+            if (restingVisual != null)
+            {
+                restBase = restingVisual.localPosition;
+                restRotation = restingVisual.localRotation;
+            }
+            animationDriver?.SetRestPose(pose, village.Settings.RestAnimation(pose));
+            return animationDriver?.RestSecondsRemaining ?? .6f;
+        }
+
+        private void PositionOnBed()
+        {
+            if (!IsResting || bedPose == null)
+            {
+                StandUpFromBed();
                 return;
-            restBase = restingVisual.localPosition;
-            restRotation = restingVisual.localRotation;
-            restingVisual.SetPositionAndRotation(pose.position, pose.rotation);
+            }
+            float progress = animationDriver.RestProgress;
+            float onBed = animationDriver.RestPose == WorkerRestPose.Wake
+                ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.28f, .9f, progress))
+                : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.1f, .72f, progress));
+            var parent = restingVisual.parent;
+            Vector3 forward = Vector3.ProjectOnPlane(bedPose.up, Vector3.up);
+            Quaternion facing = forward.sqrMagnitude > .001f ? Quaternion.LookRotation(forward) : parent.rotation * restRotation;
+            restingVisual.SetPositionAndRotation(Vector3.Lerp(parent.TransformPoint(restBase), bedPose.position, onBed),
+                Quaternion.Slerp(parent.rotation * restRotation, facing, onBed));
         }
 
         internal void StandUpFromBed()
@@ -1249,6 +1315,8 @@ namespace Workerborn
             if (restingVisual != null)
                 restingVisual.SetLocalPositionAndRotation(restBase, restRotation);
             restingVisual = null;
+            bedPose = null;
+            animationDriver?.SetRestPose(WorkerRestPose.None, null);
         }
 
         private void OnDisable()

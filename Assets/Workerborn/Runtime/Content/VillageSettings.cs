@@ -30,6 +30,9 @@ namespace Workerborn
         [SerializeField] private VillageCursorSet cursors;
         [SerializeField] private TimberAssets timber;
         [SerializeField] private AnimationClip eatingAnimation;
+        [SerializeField] private AnimationClip knockdownAnimation;
+        [SerializeField] private AnimationClip lieDownAnimation;
+        [SerializeField] private AnimationClip wakeAnimation;
         [Header("NPC Conversations")]
         [SerializeField] private NpcConversation[] npcConversations;
         [SerializeField] private AnimationClip conversationWave;
@@ -71,6 +74,13 @@ namespace Workerborn
         internal VillageCursorSet Cursors => cursors;
         internal TimberAssets Timber => timber;
         internal AnimationClip EatingAnimation => eatingAnimation;
+        internal AnimationClip RestAnimation(WorkerRestPose pose) => pose switch
+        {
+            WorkerRestPose.Collapse => knockdownAnimation,
+            WorkerRestPose.LieDown => lieDownAnimation,
+            WorkerRestPose.Wake => wakeAnimation,
+            _ => null
+        };
         internal NpcConversation[] NpcConversations => npcConversations ?? System.Array.Empty<NpcConversation>();
         internal AnimationClip ConversationClip(ConversationGesture gesture) => gesture switch
         {

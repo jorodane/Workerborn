@@ -15,12 +15,52 @@ namespace Workerborn
         internal bool IsCurrentDialogue(ConversationInteraction interaction) =>
             interaction is { IsActive: true } && dialogueInteraction == interaction;
 
+        internal void ReceivePeerDialogue(ConversationInteraction interaction)
+        {
+            if (interaction?.IsActive != true)
+            {
+                if (dialogueInteraction?.IsPeer == true)
+                    CloseDialogue(animate: true);
+                return;
+            }
+            if (IsCurrentDialogue(interaction))
+                return;
+            CloseDialogue();
+            CloseWorldContext();
+            dialogueInteraction = interaction;
+            game.Worker.Conversation = interaction;
+            DialogueStartedInReach = true;
+            (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(interaction, null);
+            string partner = interaction.NameOf(interaction.Other(game.Worker));
+            chat?.SetConversationInput(partner, text => IsCurrentDialogue(interaction) &&
+                game.SendConversation(ConversationCommand.Speak, interaction.Id, text));
+        }
+
+        internal void OpenConversationInput() => chat?.OpenInput();
+
+        internal void ToggleDialogueSharing()
+        {
+            if (dialogueInteraction is not { IsActive: true, StoryLocked: false } current)
+                return;
+            if (current.IsPeer)
+                game.SendConversation(ConversationCommand.Share, current.Id, share: !current.Shared);
+            else
+                current.SetSharing(!current.Shared);
+        }
+
         public void OpenDialogue(VillageInteractable target, DialogueAction? topic = null) =>
             OpenDialogueTopic(target, topic.HasValue ? game.FindDialogueTopic(target, topic.Value) : null);
 
         internal void OpenDialogueTopic(VillageInteractable target, DialogueTopicDefinition topic)
         {
-            if (target == null || game.State.AwaitingIncarnation && target != game.RebirthArea?.Guide)
+            if (target == null)
+                return;
+            if (target.IsRemotePlayer)
+            {
+                game.BeginConversation(game.Worker, target);
+                return;
+            }
+            if (game.State.AwaitingIncarnation && target != game.RebirthArea?.Guide)
                 return;
             CloseDialogue();
             CloseWorldContext();
@@ -69,6 +109,12 @@ namespace Workerborn
             if (dialogueInteraction == null)
                 return;
             bool wasTrading = views.TryGetValue("shop", out var shop) && shop.IsOpen;
+            if (dialogueInteraction.IsPeer)
+            {
+                if (dialogueInteraction.IsActive)
+                    game.SendConversation(ConversationCommand.End, dialogueInteraction.Id);
+                chat?.SetConversationInput(null, null);
+            }
             dialogueInteraction.End();
             dialogueInteraction = null;
             DialogueStartedInReach = false;

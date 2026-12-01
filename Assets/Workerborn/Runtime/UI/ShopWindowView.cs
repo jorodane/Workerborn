@@ -28,9 +28,9 @@ namespace Workerborn
         private int rows;
         private readonly List<(UiItemView Item, InventoryEntry Placement)> tiles = new List<(UiItemView, InventoryEntry)>();
         private Vector2 laidOutSize;
-        private const int MerchantColumns = 8;
-        private GridInventory PersonalStock => interaction.Window == ConversationWindow.PersonalShop && interaction.Partner != null
-            ? interaction.Partner.CharacterState.PersonalShop : null;
+        private GridInventory LiveStock => interaction.IsObserved ? interaction.ObservedShopStock :
+            interaction.Window == ConversationWindow.PersonalShop && interaction.Partner != null
+                ? interaction.Partner.CharacterState.PersonalShop : null;
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
@@ -64,14 +64,14 @@ namespace Workerborn
         {
             if (interaction == null || interaction.Initiator == null)
                 return;
-            int gold = interaction.Initiator.CharacterState.Gold;
+            int gold = interaction.BuyerGold;
             if (shownGold != gold)
             {
                 shownGold = gold;
                 funds.text = $"소지금  {gold:N0} Gold";
             }
-            var personal = PersonalStock;
-            if (personal != null && (shownPersonalStock != personal || shownStockVersion != personal.Version))
+            var live = LiveStock;
+            if (shownPersonalStock != live || live != null && shownStockVersion != live.Version)
                 BuildStock();
         }
 
@@ -81,8 +81,8 @@ namespace Workerborn
             rows = 0;
             tiles.Clear();
             InventoryWindowView.Clear(stock);
-            shownPersonalStock = PersonalStock;
-            columns = shownPersonalStock?.Columns ?? MerchantColumns;
+            shownPersonalStock = LiveStock;
+            columns = shownPersonalStock?.Columns ?? ConversationInteraction.MerchantColumns;
             if (shownPersonalStock != null)
             {
                 shownStockVersion = shownPersonalStock.Version;
@@ -90,16 +90,10 @@ namespace Workerborn
                     AddTile(listing, Game.Settings.FindItem(listing.ItemId));
                 return;
             }
-            var items = interaction.Target?.Definition?.ShopItems;
-            if (items == null)
+            if (interaction.IsObserved)
                 return;
-            var layout = new GridInventory(columns, 8);
-            foreach (var definition in items)
-            {
-                if (definition == null || layout.Count(definition.Id) > 0 || !layout.TryAdd(definition.Id, 1))
-                    continue;
-                AddTile(layout.Entries[layout.Entries.Count - 1], definition);
-            }
+            foreach (var entry in interaction.MerchantStock().Entries)
+                AddTile(entry, Game.Settings.FindItem(entry.ItemId));
         }
 
         private void AddTile(InventoryEntry entry, ItemDefinition definition)

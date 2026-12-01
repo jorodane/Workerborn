@@ -30,6 +30,8 @@ namespace Workerborn
         private float nextExpiry = float.PositiveInfinity;
         private bool showingHistory;
         private Func<string, bool> submit;
+        private Func<string, bool> conversationSubmit;
+        private string chatPlaceholder;
         private int submittedFrame = -1;
         private int openedFrame = -1;
         private RectTransform layer;
@@ -43,12 +45,23 @@ namespace Workerborn
         internal void Bind(Func<string, bool> post, RectTransform chatLayer)
         {
             submit = post;
+            chatPlaceholder = (input.placeholder as TMP_Text)?.text;
             layer = chatLayer;
             restingOrder = layer.GetSiblingIndex();
             scrollHitArea = history.GetComponent<Graphic>();
             input.characterLimit = VillageChatText.MaximumLength;
             input.onSubmit.AddListener(message => Send(message, false));
             send.onClick.AddListener(() => Send(input.text, true));
+            SetPresentation(false);
+        }
+
+        internal void SetConversationInput(string partner, Func<string, bool> post)
+        {
+            LeaveInput();
+            input.SetTextWithoutNotify("");
+            conversationSubmit = post;
+            if (input.placeholder is TMP_Text hint)
+                hint.text = post == null ? chatPlaceholder : partner + "에게 메시지";
             SetPresentation(false);
         }
 
@@ -87,7 +100,7 @@ namespace Workerborn
                 LeaveInput();
                 return;
             }
-            if (submit(message))
+            if ((conversationSubmit ?? submit)(message))
                 input.SetTextWithoutNotify("");
             if (fromButton)
                 FocusInput();
@@ -134,23 +147,24 @@ namespace Workerborn
 
         private void SetPresentation(bool focused)
         {
-            history.content.gameObject.SetActive(focused);
-            recentMessages.gameObject.SetActive(!focused);
-            history.enabled = focused;
+            bool showHistory = focused && conversationSubmit == null;
+            history.content.gameObject.SetActive(showHistory);
+            recentMessages.gameObject.SetActive(!focused && conversationSubmit == null);
+            history.enabled = showHistory;
             if (scrollHitArea != null)
-                scrollHitArea.raycastTarget = focused;
-            if (focused && (!showingHistory || historySize != history.viewport.rect.size))
+                scrollHitArea.raycastTarget = showHistory;
+            if (showHistory && (!showingHistory || historySize != history.viewport.rect.size))
                 UpdateHistory(follow: !showingHistory || history.verticalNormalizedPosition <= .01f);
             if (!focused && (showingHistory || Time.unscaledTime >= nextExpiry))
                 UpdateRecentMessages();
-            showingHistory = focused;
+            showingHistory = showHistory;
 
             bool overInput = pointerOverChat && RectTransformUtility.RectangleContainsScreenPoint(
                 (RectTransform)inputChrome.transform, WorkerbornInput.Point);
             inputChrome.alpha = focused || overInput ? 1f : 0f;
-            historyFrame.enabled = focused;
+            historyFrame.enabled = showHistory;
             // The focused gradient already fills the input strip with its darkest color.
-            inputBackground.color = focused ? Color.clear : historyFrame.color;
+            inputBackground.color = showHistory ? Color.clear : historyFrame.color;
         }
 
         internal void Append(string speaker, string message)

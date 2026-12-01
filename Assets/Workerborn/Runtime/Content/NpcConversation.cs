@@ -22,6 +22,9 @@ namespace Workerborn
     {
         [SerializeField, Tooltip("Passing greetings leave both characters on their current routes.")]
         private bool passing;
+        [SerializeField] private string topicName;
+        [SerializeField, Tooltip("Hide this conversation from observers and disallow sharing.")]
+        private bool privateConversation;
         [SerializeField] private NpcDefinition speaker;
         [SerializeField] private NpcDefinition partner;
         [SerializeField] private DialogueRequirement[] speakerRequirements;
@@ -33,11 +36,13 @@ namespace Workerborn
         [SerializeField] private NpcConversationLine[] lines;
 
         internal int Priority => priority;
+        internal string TopicName => string.IsNullOrWhiteSpace(topicName) ? Lines[0].Text : topicName;
+        internal bool Locked => privateConversation;
         internal NpcConversationLine[] Lines => lines ?? Array.Empty<NpcConversationLine>();
 
-        internal bool Matches(bool onTheWay, NpcDefinition first, VillageState firstState, NpcActivity firstActivity,
+        internal bool Matches(bool? onTheWay, NpcDefinition first, VillageState firstState, NpcActivity firstActivity,
             NpcDefinition second, VillageState secondState, NpcActivity secondActivity) =>
-            passing == onTheWay && (speaker == null || speaker == first) && (partner == null || partner == second) &&
+            (!onTheWay.HasValue || passing == onTheWay.Value) && (speaker == null || speaker == first) && (partner == null || partner == second) &&
             Lines.Length >= 2 && VillageCalendar.TryGetScheduleDay(firstState.Day, firstState.Minute, startMinute, endMinute, out _) &&
             DialogueRequirement.AllMet(speakerRequirements, firstState, firstActivity) &&
             DialogueRequirement.AllMet(partnerRequirements, secondState, secondActivity);

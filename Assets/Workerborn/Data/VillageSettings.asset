@@ -77,8 +77,12 @@ MonoBehaviour:
   cursors: {fileID: 11400000, guid: 0899ed9264a75ab09c57cec515a85035, type: 2}
   timber: {fileID: 11400000, guid: 9d1b5d7c538c5e69b7eb0e8aa12fad54, type: 2}
   eatingAnimation: {fileID: -755408144417358176, guid: cd11ab127b9174241bea1048fd7d6d45, type: 3}
+  knockdownAnimation: {fileID: 3094330708855449807, guid: 0a25c0df162034c45bf7090377c75713, type: 3}
+  lieDownAnimation: {fileID: 8849246836564394483, guid: fb6146511b160964ab351f965d5d772c, type: 3}
+  wakeAnimation: {fileID: 75126652446866908, guid: 07761293be87b424eb86ac55e611173d, type: 3}
   npcConversations:
   - passing: 1
+    topicName: 아침 인사
     speaker: {fileID: 0}
     partner: {fileID: 0}
     speakerRequirements: []
@@ -94,6 +98,7 @@ MonoBehaviour:
       text: 좋은 아침! 이따 봐요.
       gesture: 2
   - passing: 1
+    topicName: 저녁 인사
     speaker: {fileID: 0}
     partner: {fileID: 0}
     speakerRequirements: []
@@ -109,6 +114,7 @@ MonoBehaviour:
       text: 편히 쉬어요!
       gesture: 2
   - passing: 1
+    topicName: 어디 가는 길인지 묻는다
     speaker: {fileID: 0}
     partner: {fileID: 0}
     speakerRequirements: []
@@ -124,6 +130,7 @@ MonoBehaviour:
       text: 잠깐 다녀올게요!
       gesture: 2
   - passing: 1
+    topicName: 가볍게 인사한다
     speaker: {fileID: 0}
     partner: {fileID: 0}
     speakerRequirements: []
@@ -139,6 +146,7 @@ MonoBehaviour:
       text: 이따 봐요!
       gesture: 1
   - passing: 0
+    topicName: 밭일을 묻는다
     speaker: {fileID: 0}
     partner: {fileID: 11400000, guid: 75726c5d35e65ed692974f034a75ba62, type: 2}
     speakerRequirements: []
@@ -160,6 +168,7 @@ MonoBehaviour:
       text: 잠깐 쉬었다 해요. 아직 해가 길잖아요.
       gesture: 2
   - passing: 0
+    topicName: 오늘 수확 이야기
     speaker: {fileID: 11400000, guid: 75726c5d35e65ed692974f034a75ba62, type: 2}
     partner: {fileID: 0}
     speakerRequirements:
@@ -178,6 +187,7 @@ MonoBehaviour:
       text: 수고했어요. 돌아가기 전에 숨 좀 돌려요.
       gesture: 2
   - passing: 0
+    topicName: 잠깐 이야기하자고 한다
     speaker: {fileID: 0}
     partner: {fileID: 0}
     speakerRequirements: []
@@ -198,6 +208,7 @@ MonoBehaviour:
       text: 바빴는데 이제 한숨 돌리려고요.
       gesture: 2
   - passing: 0
+    topicName: 쉴 자리에 대해 묻는다
     speaker: {fileID: 0}
     partner: {fileID: 0}
     speakerRequirements: []
@@ -215,6 +226,7 @@ MonoBehaviour:
       text: 네. 해 질 때쯤이면 더 시원해요.
       gesture: 2
   - passing: 0
+    topicName: 오늘 하루를 묻는다
     speaker: {fileID: 0}
     partner: {fileID: 0}
     speakerRequirements: []
@@ -230,6 +242,7 @@ MonoBehaviour:
       text: 이제 슬슬 정리하고 쉬어야죠. 내일 봐요.
       gesture: 2
   - passing: 0
+    topicName: 안부를 묻는다
     speaker: {fileID: 0}
     partner: {fileID: 0}
     speakerRequirements: []
@@ -245,6 +258,7 @@ MonoBehaviour:
       text: 네. 시간 나면 또 들러요.
       gesture: 2
   - passing: 0
+    topicName: 지나가며 인사한다
     speaker: {fileID: 0}
     partner: {fileID: 0}
     speakerRequirements: []

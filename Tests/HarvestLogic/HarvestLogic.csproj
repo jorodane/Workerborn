@@ -39,6 +39,7 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/TimberWork.cs" Link="TimberWork.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Legends.cs" Link="VillageState.Legends.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.cs" Link="VillageCampaign.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.Conversations.cs" Link="VillageCampaign.Conversations.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.GroundDrops.cs" Link="VillageCampaign.GroundDrops.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.Timber.cs" Link="VillageCampaign.Timber.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.Mounts.cs" Link="VillageCampaign.Mounts.cs" />

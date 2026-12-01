@@ -45,6 +45,8 @@ namespace Workerborn
 
         private void Render(ConversationInteraction interaction)
         {
+            heading.richText = false;
+            line.richText = !interaction.IsObserved;
             string window = interaction.Window switch
             {
                 ConversationWindow.MerchantShop => "거래",
