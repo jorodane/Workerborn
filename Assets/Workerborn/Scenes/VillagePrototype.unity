@@ -20137,22 +20137,6 @@ PrefabInstance:
       propertyPath: m_textAlignment
       value: 65535
       objectReference: {fileID: 0}
-    - target: {fileID: 100667, guid: 1038d0375e28591db693bda9d93dcbcf, type: 3}
-      propertyPath: m_textAlignment
-      value: 65535
-      objectReference: {fileID: 0}
-    - target: {fileID: 100676, guid: 1038d0375e28591db693bda9d93dcbcf, type: 3}
-      propertyPath: m_textAlignment
-      value: 65535
-      objectReference: {fileID: 0}
-    - target: {fileID: 100694, guid: 1038d0375e28591db693bda9d93dcbcf, type: 3}
-      propertyPath: m_textAlignment
-      value: 65535
-      objectReference: {fileID: 0}
-    - target: {fileID: 100703, guid: 1038d0375e28591db693bda9d93dcbcf, type: 3}
-      propertyPath: m_textAlignment
-      value: 65535
-      objectReference: {fileID: 0}
     - target: {fileID: 793000008, guid: 1038d0375e28591db693bda9d93dcbcf, type: 3}
       propertyPath: m_textAlignment
       value: 65535

@@ -41,7 +41,6 @@ namespace Workerborn
         private string laidOutText;
         private Vector2 measuredTextSize;
         private float preferredTextWidth, textWidth, textHeight;
-        private bool positioned;
         private float lineStarted, choicesOpenedAt;
         private int page, pageCount, pageStart, pageEnd;
         private int advancedFrame = -1;
@@ -101,7 +100,6 @@ namespace Workerborn
             presentedText = followUp = null;
             waitingForWorldReply = false;
             confirmingRebirth = confirmingEra = false;
-            positioned = false;
             advancedFrame = -1;
             seenSequenceLine = -1;
             topic = selected;
@@ -302,12 +300,9 @@ namespace Workerborn
             float bottom = space.yMin + height * .5f + below + 10f;
             float top = space.yMax - height * .5f - replyHeight - jobHeight - 18f;
             point.y += height * .5f + BubbleHeadGap;
-            if (positioned)
-                point = Vector2.Lerp(Rect.anchoredPosition + canvas.center, point, 1f - Mathf.Exp(-20f * Time.unscaledDeltaTime));
             Rect.anchoredPosition = new Vector2(Mathf.Clamp(point.x, Mathf.Min(left, right), right),
                 Mathf.Clamp(point.y, Mathf.Min(bottom, top), top)) - canvas.center;
             SetMotionOrigin(tracked, speakerPoint);
-            positioned = true;
         }
 
         private static int ChoiceColumns(float width) =>

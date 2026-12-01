@@ -514,6 +514,46 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator ConversationBubbleFollowsTheSpeakerInOneFrameAndClampsToTheScreen()
+        {
+            var merchant = game.FindInteraction(VillageRole.Merchant);
+            merchant.Routine.enabled = false;
+            Assert.That(merchant.GetComponent<HarvestWorker>().WarpTo(game.Worker.StandingPosition), Is.True);
+            var camera = game.WorldCamera;
+            var rig = game.CameraRig;
+            rig.enabled = false;
+            try
+            {
+                MoveSpeakerProjection(.5f);
+                game.Hud.OpenDialogue(merchant);
+                var panel = game.Hud.GetComponentInChildren<ConversationWindowView>();
+                yield return null;
+
+                MoveSpeakerProjection(.64f);
+                yield return null;
+                Assert.That(PickupNames.TryProject(game, game.Hud.CanvasRect, merchant.transform.position,
+                    merchant.NamePosition, out var speakerPoint, out _), Is.True);
+                Rect canvas = game.Hud.CanvasRect.rect;
+                Assert.That(panel.Rect.anchoredPosition.x, Is.EqualTo(speakerPoint.x - canvas.center.x).Within(.1f));
+
+                MoveSpeakerProjection(.99f);
+                yield return null;
+                float right = canvas.xMax - panel.Rect.rect.width * .5f - 10f;
+                Assert.That(panel.Rect.anchoredPosition.x, Is.EqualTo(right - canvas.center.x).Within(.1f));
+            }
+            finally
+            {
+                rig.enabled = true;
+            }
+
+            void MoveSpeakerProjection(float x)
+            {
+                float depth = camera.WorldToViewportPoint(merchant.NamePosition).z;
+                camera.transform.position += merchant.NamePosition - camera.ViewportToWorldPoint(new Vector3(x, .5f, depth));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator OwnDialogueThoughtIsHiddenAndAnotherConversationStillShowsItsRecipient()
         {
             var farmer = game.FindInteraction(VillageRole.Farmer);
@@ -3818,24 +3858,46 @@ namespace Workerborn.Tests
         {
             var normal = game.Hud.transform.Find("Normal HUD");
             var mini = normal.Find("Mini map");
-            var trackerHeader = mini.Find("Quest progress header");
+            var trackerHeader = (RectTransform)mini.Find("Quest progress header");
             var status = normal.Find("Character status");
             Assert.That(normal.Find("System bar"), Is.Null);
             var questTitle = trackerHeader.Find("Quest progress title").GetComponent<TMP_Text>();
-            var mapButton = FindButton(mini, "지도");
-            var questButton = FindButton(trackerHeader, "퀘스트");
+            var mapButton = mini.Find("Map button").GetComponent<Button>();
+            var questButton = trackerHeader.Find("Quest button").GetComponent<Button>();
+            Canvas.ForceUpdateCanvases();
             Assert.That(questTitle.text, Is.EqualTo("진행 중인 퀘스트"));
-            Assert.That(questButton.transform.position.x, Is.LessThan(questTitle.transform.position.x));
+            Assert.That(questTitle.horizontalAlignment, Is.EqualTo(HorizontalAlignmentOptions.Right));
+            var titleRect = questTitle.rectTransform;
+            var questRect = (RectTransform)questButton.transform;
+            float titleRight = trackerHeader.InverseTransformPoint(titleRect.TransformPoint(new Vector2(titleRect.rect.xMax, 0))).x;
+            float titleLeft = trackerHeader.InverseTransformPoint(titleRect.TransformPoint(new Vector2(titleRect.rect.xMin, 0))).x;
+            float buttonRight = trackerHeader.InverseTransformPoint(questRect.TransformPoint(new Vector2(questRect.rect.xMax, 0))).x;
+            Assert.That(titleRight, Is.EqualTo(trackerHeader.rect.xMax - 8f).Within(.01f));
+            Assert.That(titleLeft - buttonRight, Is.EqualTo(8f).Within(.01f));
             Assert.That(mapButton.transform.position.x, Is.GreaterThan(mini.Find("Village name").position.x));
             var controls = new (Button Button, string Window)[]
             {
                 (mapButton, "map"),
                 (questButton, "quests"),
-                (FindButton(status, "스킬"), "skills"),
-                (FindButton(status, "캐릭터"), "character")
+                (status.Find("Skills button").GetComponent<Button>(), "skills"),
+                (status.Find("Character button").GetComponent<Button>(), "character")
             };
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = Center(mapButton.transform) });
+                yield return Until(() => game.Hud.GetComponentInChildren<WorldTooltipView>()?.Label.text == "지도", 1f);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
             foreach (var (button, window) in controls)
             {
+                var icon = button.transform.Find("Icon").GetComponent<Image>();
+                Assert.That(icon.sprite, Is.Not.Null);
+                Assert.That(icon.rectTransform.anchoredPosition, Is.EqualTo(Vector2.zero));
+                Assert.That(button.GetComponentInChildren<TMP_Text>(), Is.Null);
                 button.onClick.Invoke();
                 var panel = game.Hud.GetComponentsInChildren<VillageWindowView>().Single(view => view.Id == window);
                 Assert.That(panel.IsOpen, Is.True);

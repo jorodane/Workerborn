@@ -26,6 +26,7 @@ namespace Workerborn
         [SerializeField] private RectTransform shortcutControls;
         [SerializeField] private Button inventoryButton;
         [SerializeField] private Button shiftButton;
+        [SerializeField] private NavigationButtonHint[] navigationButtonHints = Array.Empty<NavigationButtonHint>();
         [SerializeField] private GroundTrackingGuide trackingGuide;
         [SerializeField] private RectTransform chatLayer;
         [SerializeField] private PlayerStatusView characterStatus;
@@ -84,6 +85,13 @@ namespace Workerborn
             public TMP_Text Text;
             public Vector3 Position;
             public float Started;
+        }
+
+        [Serializable]
+        private struct NavigationButtonHint
+        {
+            public Button button;
+            public string label;
         }
 
         public void Initialize(VillagePrototype prototype, TMP_FontAsset interfaceFont)
@@ -383,9 +391,10 @@ namespace Workerborn
                 TimberThrowAim.NoGround => "바닥을 선택하세요",
                 _ => target != null && target.CanInteract && worker.CanRequestInteraction(target) ? target.InteractionVerbFor(worker) : null
             };
-            if (WorkerbornInput.TryGetPointerPosition(out var pointer) && ConversationSharingHint(pointer) is { } sharingHint)
+            if (WorkerbornInput.TryGetPointerPosition(out var pointer) &&
+                (NavigationHintAt(pointer) ?? ConversationSharingHint(pointer)) is { } hint)
             {
-                verb = sharingHint;
+                verb = hint;
                 if (hoverTip.GetSiblingIndex() != CanvasRect.childCount - 1)
                     hoverTip.SetAsLastSibling();
             }
@@ -418,6 +427,16 @@ namespace Workerborn
                 entry.Text.color = color;
                 PlaceWorld(entry.Text.rectTransform, entry.Position + Vector3.up * age * 0.6f);
             }
+        }
+
+        private string NavigationHintAt(Vector2 pointer)
+        {
+            foreach (var hint in navigationButtonHints)
+                if (hint.button != null && hint.button.isActiveAndEnabled &&
+                    RectTransformUtility.RectangleContainsScreenPoint((RectTransform)hint.button.transform, pointer) &&
+                    game.Targeting?.UiAt(pointer) == hint.button.gameObject)
+                    return hint.label;
+            return null;
         }
 
         private void PlaceWorld(RectTransform rect, Vector3 position)
