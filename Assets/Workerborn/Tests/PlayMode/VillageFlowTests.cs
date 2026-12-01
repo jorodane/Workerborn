@@ -204,6 +204,24 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator ClickMovementKeepsItsPaceUntilArrivalOnAStraightPath()
+        {
+            var player = game.Worker;
+            var agent = player.GetComponent<NavMeshAgent>();
+            Vector3 destination = NearbyDestination(4f, direct: true);
+
+            player.CommandMove(destination);
+            Assert.That(player.Action, Is.EqualTo(WorkerAction.Moving));
+            Assert.That(agent.autoBraking, Is.False);
+            float pace = agent.speed;
+            yield return Until(() => agent.hasPath && agent.remainingDistance is > .2f and < .7f, 3f);
+            Assert.That(agent.velocity.magnitude, Is.EqualTo(pace).Within(pace * .15f));
+            yield return Until(() => player.Action == WorkerAction.Idle, 2f);
+            Assert.That(player.InReach(destination, .22f), Is.True);
+            Assert.That(agent.hasPath, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator ClickingAWalkingVillagerFollowsUntilThePlayerChoosesAnotherDestination()
         {
             var target = game.FindInteraction(VillageRole.Farmer);
@@ -220,6 +238,7 @@ namespace Workerborn.Tests
 
             target.RequestInteraction(player);
             yield return Until(() => game.Hud.IsSpeakingWith(target), 3f);
+            Assert.That(player.InReach(villager.StandingPosition, target.InteractionDistance + .1f), Is.True);
             Assert.That(game.ControlsBlocked, Is.False);
             Assert.That(inventory.IsOpen, Is.True);
             float minute = game.State.Minute;
@@ -229,6 +248,14 @@ namespace Workerborn.Tests
             Assert.That(villager.IsWalking, Is.True);
             Assert.That(villagerAgent.destination, Is.EqualTo(originalDestination));
             Assert.That(game.State.Minute, Is.GreaterThan(minute));
+
+            float walkTogetherUntil = Time.time + .7f;
+            while (Time.time < walkTogetherUntil)
+            {
+                Assert.That(player.IsWalking, Is.True);
+                Assert.That(villager.IsWalking, Is.True);
+                yield return null;
+            }
 
             var dialogue = UnityEngine.Object.FindFirstObjectByType<ConversationWindowView>();
             Vector3 manualDestination = NearbyDestination(2.8f, direct: true);

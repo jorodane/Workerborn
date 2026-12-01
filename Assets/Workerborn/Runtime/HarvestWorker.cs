@@ -182,11 +182,11 @@ namespace Workerborn
             agent = GetComponent<NavMeshAgent>();
             agent.speed = runSpeed;
             agent.angularSpeed = 540f;
-            agent.acceleration = 20f;
+            agent.acceleration = 1000f;
             agent.radius = 0.32f;
             agent.height = 1.8f;
             agent.stoppingDistance = 0.08f;
-            agent.autoBraking = true;
+            agent.autoBraking = false;
             agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
         }
 
@@ -211,7 +211,6 @@ namespace Workerborn
             {
                 ReadLocalControls();
                 ResumeDismountedWork();
-                UpdateDialogueFollow();
             }
             if (Action == WorkerAction.Sitting && onSeat && (occupiedSeat == null || !occupiedSeat.isActiveAndEnabled ||
                 (occupiedSeat.AnimationRoot(occupiedSeatFacing) - occupiedSeatRoot).sqrMagnitude > .0004f ||
@@ -234,6 +233,8 @@ namespace Workerborn
                 UpdateHarvest();
             else if (Action == WorkerAction.Attacking && !awaitingAutomaticHarvest)
                 UpdateAttack();
+            if (IsLocallyControlled)
+                UpdateDialogueFollow();
             if (!working && !carried)
                 characterState?.RecoverStamina(Time.deltaTime, Action == WorkerAction.Sitting);
             var motion = Action switch
@@ -618,6 +619,8 @@ namespace Workerborn
                 SharesMap(target.transform.position) && InReach(target.transform.position, target.InteractionDistance) &&
                 target.TryGetComponent<HarvestWorker>(out var partner) && HasDirectPathTo(partner))
             {
+                if (IsLocallyControlled && Action == WorkerAction.Moving && !followingDialogue)
+                    Cancel();
                 target.Arrive(village, this);
                 return;
             }
@@ -869,16 +872,22 @@ namespace Workerborn
                 }
             }
 
-            if (agent.pathPending)
-                return;
-            if (agent.pathStatus != NavMeshPathStatus.PathComplete)
+            if (!ReachedConversationPartner())
             {
-                Cancel();
-                return;
-            }
+                if (agent.pathPending)
+                    return;
+                if (agent.pathStatus != NavMeshPathStatus.PathComplete)
+                {
+                    Cancel();
+                    return;
+                }
 
-            if (agent.remainingDistance > agent.stoppingDistance + 0.06f && !ReachedConversationPartner())
-                return;
+                if (agent.remainingDistance > agent.stoppingDistance + 0.06f)
+                {
+                    RefreshConversationApproach();
+                    return;
+                }
+            }
             if (FinishMountedApproach() || RetryMovingTargetApproach())
                 return;
             agent.isStopped = true;
@@ -921,9 +930,10 @@ namespace Workerborn
         }
 
         private bool ReachedConversationPartner() =>
-            interactionTarget is VillageInteractable speaker && speaker.TryGetComponent<HarvestWorker>(out var partner) &&
-            partner.Action == WorkerAction.Moving && InReach(partner.StandingPosition, InteractionReach(speaker)) &&
-            HasDirectPathTo(partner);
+            interactionTarget is VillageInteractable { CanInteract: true } speaker &&
+            InReach(speaker.transform.position, InteractionReach(speaker)) &&
+            speaker.TryGetComponent<HarvestWorker>(out var partner) &&
+            SharesMap(partner.StandingPosition) && HasDirectPathTo(partner);
 
         private bool RetryMovingTargetApproach()
         {
