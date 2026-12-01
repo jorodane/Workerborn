@@ -150,17 +150,25 @@ namespace Workerborn.Tests
             Assert.That(interaction.IsActive, Is.False);
         }
 
-        private static readonly bool[] LenaLunchVendors = { false, true };
+        public enum LunchScenario { Merchant, PlayerShop, PlayerShopAfterClosing }
+        private static readonly LunchScenario[] LenaLunchScenarios =
+            { LunchScenario.Merchant, LunchScenario.PlayerShop, LunchScenario.PlayerShopAfterClosing };
 
         [UnityTest]
-        public IEnumerator HungryLenaLeavesTheInnToBuyLunchAndReturns([ValueSource(nameof(LenaLunchVendors))] bool playerShop)
+        public IEnumerator HungryLenaResolvesHerCurrentDutyAfterBuyingAndEatingLunch(
+            [ValueSource(nameof(LenaLunchScenarios))] LunchScenario scenario)
         {
+            bool playerShop = scenario != LunchScenario.Merchant;
             var inn = WorldInteractable.Active.OfType<VillageBuildingDoor>().Single(door => door.BuildingId == "inn");
+            var reception = inn.Interior.GetComponentInChildren<VillageFacility>().StandingPoint.position;
             var keeper = game.FindInteraction(VillageRole.Innkeeper);
             var merchant = game.FindInteraction(VillageRole.Merchant);
             var lena = keeper.GetComponent<HarvestWorker>();
             keeper.Routine.enabled = false;
             Assert.That(inn.Interior.Contains(lena.StandingPosition.x, lena.StandingPosition.z), Is.True);
+            Assert.That(lena.TryGetReachablePoint(inn.Interior.Arrival.position, 0f, out var inside), Is.True);
+            Assert.That(lena.WarpTo(inside), Is.True);
+            Assert.That(lena.InReach(reception, 1f), Is.False);
             Assert.That(game.CurrentInterior, Is.Null);
             var state = lena.CharacterState;
             int bread = state.Inventory.Count(ItemIds.Bread);
@@ -193,11 +201,62 @@ namespace Workerborn.Tests
             var shopWindow = playerShop ? ConversationWindow.PersonalShop : ConversationWindow.MerchantShop;
             yield return Until(() => lena.ShoppingConversation?.Window == shopWindow, 25f);
             Assert.That(lena.ShoppingConversation.Partner, Is.SameAs(seller));
+            bool afterClosing = scenario == LunchScenario.PlayerShopAfterClosing;
+            if (afterClosing)
+                game.State.AdvanceTime((1201f - game.State.Minute) / game.State.Rules.MinutesPerSecond);
             yield return Until(() => state.Gold == gold - breadPrice && state.Fullness > 0 && !state.NpcMealDue, 6f);
             if (playerShop)
                 Assert.That(game.State.FindPersonalShopListing(listing), Is.Null);
-            yield return Until(() => keeper.Routine.ReturnPoint == null, 25f);
-            Assert.That(inn.Interior.Contains(lena.StandingPosition.x, lena.StandingPosition.z), Is.True);
+            if (afterClosing)
+            {
+                yield return Until(() => keeper.CurrentActivity == NpcActivity.Idle, 6f);
+                Assert.That(lena.SharesMap(inn.Approach.position), Is.True);
+                Assert.That(lena.GetComponent<NavMeshAgent>().hasPath, Is.False);
+            }
+            else
+            {
+                yield return Until(() => keeper.CurrentActivity == NpcActivity.Working && lena.InReach(reception, .5f), 30f);
+                Assert.That(inn.Interior.Contains(lena.StandingPosition.x, lena.StandingPosition.z), Is.True);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator QuestStageSwitchesAResidentToAnAuthoredFacilityAndReleasesThemBackToWork()
+        {
+            var farmer = game.FindInteraction(VillageRole.Farmer);
+            var resident = farmer.GetComponent<HarvestWorker>();
+            var quest = game.Settings.GetQuests(farmer.Definition).Introduction;
+            var inn = WorldInteractable.Active.OfType<VillageBuildingDoor>().Single(door => door.BuildingId == "inn");
+            var facility = inn.Interior.GetComponentInChildren<VillageFacility>();
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var assignment = new QuestNpcState();
+            typeof(QuestNpcState).GetField("characterId", fields).SetValue(assignment, resident.CharacterId);
+            typeof(QuestNpcState).GetField("stages", fields).SetValue(assignment, DialogueQuestStage.Available);
+            typeof(QuestNpcState).GetField("facility", fields).SetValue(assignment, facility.FacilityType);
+            var assignments = typeof(QuestDefinition).GetField("npcStates", fields);
+            var original = assignments.GetValue(quest);
+            Assert.That(quest.DialogueStage(game.State), Is.EqualTo(DialogueQuestStage.Available));
+
+            try
+            {
+                game.State.AdvanceTime((601f - game.State.Minute) / game.State.Rules.MinutesPerSecond);
+                farmer.Routine.enabled = true;
+                yield return Until(() => resident.ActiveCrop != null, 5f);
+
+                assignments.SetValue(quest, new[] { assignment });
+                yield return Until(() => farmer.CurrentActivity == NpcActivity.Event, 30f);
+                Assert.That(resident.ActiveCrop, Is.Null);
+                Assert.That(resident.InReach(facility.StandingPoint.position, .5f), Is.True);
+                Assert.That(game.CurrentInterior, Is.Null);
+
+                game.State.MeetFarmer();
+                yield return Until(() => resident.ActiveCrop != null, 30f);
+                Assert.That(resident.SharesMap(inn.Approach.position), Is.True);
+            }
+            finally
+            {
+                assignments.SetValue(quest, original);
+            }
         }
 
         [UnityTest]

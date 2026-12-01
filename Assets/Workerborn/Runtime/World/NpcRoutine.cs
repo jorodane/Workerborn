@@ -8,16 +8,26 @@ namespace Workerborn
         private const float RetryDelay = .8f;
         internal const float MinimumHarvestPause = 2.5f;
         private const float MaximumHarvestPause = 4.5f;
+        private enum RoutineState { Inactive, Scheduled, Meal, Browsing, Serving }
         private VillagePrototype game;
         private VillageInteractable npc;
         private HarvestWorker character;
-        private NpcScheduleEntry scheduled;
+        private RoutineState state;
+        private QuestNpcState questState;
+        private NpcScheduleEntry mealSchedule;
+        private bool finishedAssignedMeal;
+        private NpcActivity scheduledActivity;
+        private VillageFacilityType scheduledFacility;
         private FacilityTarget goal;
         private Vector3 goalPosition;
+        private VillageBuildingDoor facilityDoor;
         private float retryAt;
         private float nextMealCheck;
         private float harvestResumeAt;
+        private bool mealStarted;
         private bool planned;
+        private HarvestableCrop savedCrop;
+        private float savedProgress;
         private NpcActivity waitingActivity;
 
         internal NpcActivity Activity => HoldingConversation ? NpcActivity.Talking : RoutineActivity;
@@ -32,7 +42,8 @@ namespace Workerborn
         internal bool IsSeated => character.OccupiedSeat != null;
         internal bool StartingFoodIssued { get; private set; }
         internal bool ShoppingGoldIssued { get; private set; }
-        private bool IsAvailableResident => isActiveAndEnabled && !character.IsLocallyControlled && !character.CharacterState.NeedsRest;
+        private bool IsAvailableResident => isActiveAndEnabled && character != null && character.isActiveAndEnabled &&
+            !character.IsLocallyControlled && !character.CharacterState.NeedsRest;
 
         internal void Bind(VillagePrototype owner, VillageInteractable subject, HarvestWorker worker)
         {
@@ -61,135 +72,201 @@ namespace Workerborn
 
         private void Update()
         {
-            if (game == null || !game.CanRunNpcSchedules || character.IsLocallyControlled)
+            if (game == null || !game.CanRunNpcSchedules)
+                return;
+            if (!IsAvailableResident)
             {
-                conversation?.End();
-                StopPersonalShopping();
-                StopPlayerFoodApproach();
+                ChangeState(RoutineState.Inactive, cancelAction: character != null && !character.IsLocallyControlled && !character.IsResting);
                 return;
             }
-            if (game.IsWorldTransitioning || character.IsResting || ContinueConversation() || character.IsEating)
-                return;
-            bool canNavigate = character.EnsureNavigation();
-            if (canNavigate && (customer != null || ContinueShopping() || ContinuePersonalShopping() || ContinuePlayerFoodShopping()))
-                return;
-            if (character.Action is WorkerAction.Idle or WorkerAction.Sitting && TryMeal(canNavigate))
-            {
-                conversation?.End();
-                return;
-            }
-            if (!canNavigate)
+            if (game.IsWorldTransitioning || character.IsResting)
                 return;
 
-            var next = NpcScheduleEntry.Resolve(npc.Definition.DailySchedule, game.State, npc.Definition.Job);
-            if (scheduled != next)
+            var assignment = game.NpcQuestState(character.CharacterId);
+            var schedule = assignment == null
+                ? NpcScheduleEntry.Resolve(npc.Definition.DailySchedule, game.State, npc.Definition.Job) : null;
+            var scheduledMeal = schedule?.Activity == NpcActivity.Eating ? schedule : null;
+            if (questState != assignment || mealSchedule != scheduledMeal)
             {
-                if (scheduled != null || character.Action == WorkerAction.Sitting && next?.Activity != NpcActivity.Resting)
-                    ClearGoal();
-                scheduled = next;
+                questState = assignment;
+                mealSchedule = scheduledMeal;
+                finishedAssignedMeal = false;
+                ChangeState(RoutineState.Inactive);
+                conversation?.End();
             }
-            if (planned && !GoalStillAvailable())
+            bool canNavigate = character.EnsureNavigation();
+
+            if (questState?.Activity == NpcActivity.Eating || mealSchedule != null)
+            {
+                if (!finishedAssignedMeal)
+                    UpdateMeals(canNavigate, assigned: true);
+                return;
+            }
+            if (questState != null)
+            {
+                ChangeState(RoutineState.Scheduled, questState.Activity, questState.Facility);
+                if (canNavigate)
+                    UpdateFacility();
+                return;
+            }
+
+            if (state == RoutineState.Serving && customer != null)
+                return;
+            if (state == RoutineState.Browsing && ContinuePersonalShopping())
+                return;
+            if (ContinueConversation() || character.IsEating || savedCrop == null && UpdateMeals(canNavigate))
+                return;
+
+            ChangeState(RoutineState.Scheduled, schedule?.Activity ?? NpcActivity.Idle, schedule?.Facility,
+                keepSeat: schedule?.Activity == NpcActivity.Resting);
+            if (!canNavigate)
+                return;
+            if (savedCrop == null && TryStartBrowsing())
+                return;
+            UpdateFacility();
+        }
+
+        private bool UpdateMeals(bool canNavigate, bool assigned = false)
+        {
+            if (state == RoutineState.Meal)
+            {
+                if (TickMeal(canNavigate))
+                    return true;
+                if (assigned)
+                {
+                    finishedAssignedMeal = mealStarted;
+                    ChangeState(RoutineState.Inactive, keepSeat: true);
+                }
+                nextMealCheck = Time.time + RetryDelay;
+                return false;
+            }
+
+            if (Time.time < nextMealCheck || character.IsStandingUp || !FreeToTalk ||
+                !assigned && !character.CharacterState.WantsMeal)
+                return false;
+            nextMealCheck = Time.time + RetryDelay;
+            bool hasFood = FindMealFood() != null;
+            VillageInteractable seller = null;
+            if (!hasFood && (!canNavigate || !TryFindMealSeller(out seller)))
+                return false;
+
+            ChangeState(RoutineState.Meal, keepSeat: hasFood);
+            if (!hasFood)
+            {
+                merchant = seller;
+                shoppingForFoodFromPlayer = seller == null;
+            }
+            TickMeal(canNavigate);
+            return true;
+        }
+
+        private bool TickMeal(bool canNavigate)
+        {
+            if (character.IsEating || character.IsStandingUp)
+                return true;
+            if (mealStarted)
+                return false;
+            if (ContinuePersonalShopping() || canNavigate && (ContinueShopping() || ContinuePlayerFoodShopping()))
+                return true;
+            var food = FindMealFood();
+            mealStarted = food != null && character.CommandEat(food.Id);
+            return mealStarted;
+        }
+
+        private InventoryEntry FindMealFood()
+        {
+            var resident = character.CharacterState;
+            foreach (var entry in resident.Inventory.Entries)
+                if (!entry.IsListed && entry.Spec.IsFood && resident.CanEatFood(entry, out _, avoidOvereating: true))
+                    return entry;
+            return null;
+        }
+
+        private void UpdateFacility()
+        {
+            if (planned && (!GoalStillAvailable() || facilityDoor != null && !facilityDoor.IsOpen))
+            {
+                character.Cancel();
                 ClearGoal();
-            if (BrowsePersonalShop())
-                return;
-            TryPassingGreeting();
-            if (ReturnToActivity())
-                return;
-            if (character.Action == WorkerAction.Sitting)
+            }
+            if (questState == null)
+                TryPassingGreeting();
+            if (character.Action != WorkerAction.Idle || character.IsStandingUp)
             {
-                TryNearbyConversation();
+                if (character.Action == WorkerAction.Sitting && questState == null)
+                    TryNearbyConversation();
                 return;
             }
-            if (character.Action != WorkerAction.Idle)
+            if (ResumeSavedHarvest())
                 return;
-            if (scheduled?.Facility == null)
+            if (scheduledFacility == null || Time.time < harvestResumeAt)
             {
-                TryNearbyConversation();
+                if (questState == null)
+                    TryNearbyConversation();
                 return;
             }
             if (Time.time < retryAt)
                 return;
-            if (scheduled.Activity == NpcActivity.Harvesting && Time.time < harvestResumeAt)
-            {
-                TryNearbyConversation();
-                return;
-            }
-
             retryAt = Time.time + RetryDelay;
-            if (goal.Seat != null && TrySit())
-                return;
-            if (scheduled.Activity == NpcActivity.Resting || scheduled.Activity == NpcActivity.Harvesting)
+            if (!planned || goal.Activity != scheduledActivity || !ExecuteTask(goal))
             {
-                var target = FindTarget(scheduled.Activity);
+                ClearGoal();
+                var target = FindTarget(scheduledActivity);
+                if (target.Facility == null && scheduledActivity == NpcActivity.Harvesting)
+                    target = FindTarget(NpcActivity.Working);
                 if (target.Facility != null)
-                {
-                    StartTask(target);
-                    return;
-                }
-                if (scheduled.Activity == NpcActivity.Resting)
-                {
-                    TryNearbyConversation();
-                    return;
-                }
+                    ExecuteTask(target);
             }
-
-            var activity = scheduled.Activity == NpcActivity.Harvesting ? NpcActivity.Working : scheduled.Activity;
-            var standing = FindTarget(activity);
-            if (standing.Facility != null)
-                StartTask(standing);
-            if (character.Action == WorkerAction.Idle)
+            if (questState == null && character.Action == WorkerAction.Idle)
                 TryNearbyConversation();
         }
 
-        private bool TryMeal(bool canShop)
+        private bool ExecuteTask(FacilityTarget target)
         {
-            var state = character.CharacterState;
-            if (Time.time < nextMealCheck || !state.WantsMeal)
-                return false;
-            nextMealCheck = Time.time + RetryDelay;
-            bool hasFood = false;
-            foreach (var entry in state.Inventory.Entries)
+            Vector3 point = target.Position;
+            if (!character.SharesMap(point))
             {
-                if (!entry.Spec.IsFood || entry.IsListed)
-                    continue;
-                hasFood = true;
-                if (state.CanEatFood(entry, out _, avoidOvereating: true) && character.CommandEat(entry.Id))
-                    return true;
-            }
-            return !hasFood && canShop && (BrowsePersonalShop(foodOnly: true) || PlanFoodShopping());
-        }
-
-        private void StartTask(FacilityTarget target)
-        {
-            planned = true;
-            goal = target;
-            goalPosition = target.Position;
-            waitingActivity = target.Activity == NpcActivity.Harvesting ? NpcActivity.Working : NpcActivity.Idle;
-            if (target.Crop != null)
-            {
-                target.Crop.RequestInteraction(character);
-                return;
+                if (!TryMeasureTask(target, out var door, out _) || door == null)
+                    return false;
+                TrackGoal(target);
+                facilityDoor = door;
+                door.RequestInteraction(character);
+                return true;
             }
             if (target.Seat != null)
             {
-                if (!TrySit() && character.TrySeatFooting(target.Seat, target.Position, out var footing, out _))
+                if (!character.TrySeatFooting(target.Seat, point, out var footing, out _))
+                    return false;
+                TrackGoal(target);
+                if (!target.Seat.Covers(character.StandingPosition) || !character.ToggleSit(target.Seat))
                     character.CommandMove(footing, walk: true);
-                return;
+                return true;
             }
-            if (character.InReach(goalPosition, .25f))
+            if (target.Crop != null)
+            {
+                if (!CanStartHarvest(target.Crop, requireSameMap: true))
+                    return false;
+                TrackGoal(target);
+                target.Crop.RequestInteraction(character);
+                return true;
+            }
+            if (!character.TryGetReachablePoint(point, 0f, out var standing))
+                return false;
+            TrackGoal(target);
+            if (character.InReach(standing, .25f))
                 waitingActivity = target.Activity;
             else
-                character.CommandMove(goalPosition, walk: true);
+                character.CommandMove(standing, walk: true);
+            return true;
         }
 
-        private bool TrySit()
+        private void TrackGoal(FacilityTarget target)
         {
-            if (!goal.Seat.Covers(character.StandingPosition))
-                return false;
-            if (character.ToggleSit(goal.Seat))
-                return true;
-            ClearGoal();
-            return false;
+            goal = target;
+            planned = true;
+            goalPosition = target.Position;
+            facilityDoor = null;
+            waitingActivity = target.Activity == NpcActivity.Harvesting ? NpcActivity.Working : NpcActivity.Idle;
         }
 
         private FacilityTarget FindTarget(NpcActivity activity)
@@ -217,23 +294,28 @@ namespace Workerborn
 
             void Consider(FacilityTarget target)
             {
-                if (!CanUse(target) || target.Crop != null && (target.Crop.IsBeingHarvested ||
-                    !game.CanHarvest(character, target.Crop, showNotice: false) || !CanCarryHarvest(target.Crop.Definition)))
-                    return;
-                Vector3 point = target.Position;
-                float distance = (point - character.StandingPosition).sqrMagnitude;
-                float offset = target.Crop != null ? target.Crop.InteractionDistance * .85f : 0f;
-                if (distance >= bestDistance)
-                    return;
-                bool reachable = target.Seat != null
-                    ? character.TrySeatFooting(target.Seat, point, out _, out _)
-                    : character.TryGetReachablePoint(point, offset, out _);
-                if (!reachable)
+                if (!CanUse(target) || target.Crop != null && !CanStartHarvest(target.Crop, requireSameMap: false) ||
+                    !TryMeasureTask(target, out _, out float distance) || distance >= bestDistance)
                     return;
                 bestDistance = distance;
                 nearest = target;
             }
         }
+
+        private bool TryMeasureTask(FacilityTarget target, out VillageBuildingDoor door, out float distance)
+        {
+            Vector3 point = target.Position;
+            door = null;
+            distance = float.PositiveInfinity;
+            if (target.Seat != null && !character.TrySeatFooting(target.Seat, point, out point, out _, requirePath: false))
+                return false;
+            float offset = target.Crop != null ? target.Crop.InteractionDistance * .85f : 0f;
+            return game.TryMeasureRoute(character, point, offset, out door, out distance, requireSight: false);
+        }
+
+        private bool CanStartHarvest(HarvestableCrop crop, bool requireSameMap) => !crop.IsBeingHarvested &&
+            game.CanHarvest(character, crop, showNotice: false, requireSameMap: requireSameMap) &&
+            CanCarryHarvest(crop.Definition);
 
         private bool CanCarryHarvest(CropDefinition crop)
         {
@@ -242,10 +324,10 @@ namespace Workerborn
         }
 
         private bool GoalStillAvailable() => MatchesFacility(goal.Facility) && CanUse(goal) &&
-            (goal.Position - goalPosition).sqrMagnitude < .0004f;
+            (goal.Crop != null || (goal.Position - goalPosition).sqrMagnitude < .0004f);
 
         private bool MatchesFacility(VillageFacility facility) => facility != null && facility.isActiveAndEnabled &&
-            facility.gameObject.scene == game.gameObject.scene && facility.FacilityType == scheduled?.Facility;
+            facility.gameObject.scene == game.gameObject.scene && facility.FacilityType == scheduledFacility;
 
         private bool CanUse(FacilityTarget target)
         {
@@ -258,19 +340,79 @@ namespace Workerborn
             return target.Facility.StandingPoint.gameObject.activeInHierarchy;
         }
 
+        internal void RestoreHarvest(HarvestableCrop crop, float progress)
+        {
+            savedCrop = crop;
+            savedProgress = progress;
+        }
+
+        private bool ResumeSavedHarvest()
+        {
+            if (savedCrop == null)
+                return false;
+            var crop = savedCrop;
+            savedCrop = null;
+            var facility = crop.GetComponentInParent<VillageFacility>();
+            var target = new FacilityTarget(facility, NpcActivity.Harvesting, crop: crop);
+            if (scheduledActivity != NpcActivity.Harvesting || !MatchesFacility(facility) ||
+                !CanUse(target) || !CanStartHarvest(crop, requireSameMap: true))
+                return false;
+            TrackGoal(target);
+            character.RestoreHarvest(crop, savedProgress, null);
+            return true;
+        }
+
+        private void ChangeState(RoutineState next, NpcActivity activity = NpcActivity.Idle,
+            VillageFacilityType facility = null, bool keepSeat = false, bool cancelAction = true)
+        {
+            if (state == next && scheduledActivity == activity && scheduledFacility == facility)
+                return;
+
+            if (state == RoutineState.Meal)
+            {
+                StopShopping();
+                StopPlayerFoodApproach();
+                StopPersonalShopping();
+            }
+            else if (state == RoutineState.Browsing)
+                StopPersonalShopping();
+            else if (state == RoutineState.Serving)
+                customer?.StopShopping();
+
+            bool enteringFirstSchedule = state == RoutineState.Inactive && next == RoutineState.Scheduled && questState == null;
+            if (!enteringFirstSchedule)
+                conversation?.End();
+            if (cancelAction && !enteringFirstSchedule && (character.IsEating || character.IsStandingUp ||
+                character.Action != WorkerAction.Idle && !(keepSeat && character.Action == WorkerAction.Sitting)))
+                character.Cancel();
+
+            state = next;
+            scheduledActivity = activity;
+            scheduledFacility = facility;
+            mealStarted = false;
+            harvestResumeAt = 0f;
+            retryAt = 0f;
+            ClearGoal();
+            if (keepSeat && next == RoutineState.Scheduled && character.OccupiedSeat != null)
+            {
+                var seat = character.OccupiedSeat;
+                var seatFacility = seat.GetComponentInParent<VillageFacility>();
+                if (MatchesFacility(seatFacility))
+                    TrackGoal(new FacilityTarget(seatFacility, NpcActivity.Resting, seat: seat));
+            }
+        }
+
         private void ClearGoal()
         {
-            if (character.Action != WorkerAction.Idle || character.IsEating)
-                character.Cancel();
             planned = false;
-            retryAt = 0f;
             waitingActivity = NpcActivity.Idle;
+            facilityDoor = null;
             goal = default;
         }
 
         private void PauseAfterHarvest()
         {
-            if (!isActiveAndEnabled || character.IsLocallyControlled)
+            if (state != RoutineState.Scheduled || scheduledActivity != NpcActivity.Harvesting || !IsAvailableResident)
                 return;
             ClearGoal();
             waitingActivity = NpcActivity.Working;
@@ -280,14 +422,8 @@ namespace Workerborn
         private void OnDisable()
         {
             conversation?.End();
-            StopPersonalShopping();
-            StopPlayerFoodApproach();
-            if (character != null && !character.IsLocallyControlled)
-            {
-                StopShopping();
-                customer?.StopShopping();
-                ClearGoal();
-            }
+            if (character != null)
+                ChangeState(RoutineState.Inactive, cancelAction: !character.IsLocallyControlled && !character.IsResting);
         }
 
         private void OnDestroy()

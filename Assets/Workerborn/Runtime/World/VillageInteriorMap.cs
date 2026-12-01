@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Workerborn
 {
@@ -11,7 +12,7 @@ namespace Workerborn
         [SerializeField] private VillageBuildingDoor exit;
         [SerializeField] private VillageInteriorMap guestRoomPrefab;
         [SerializeField] private VillageBuildingDoor guestRoomDoor;
-        [SerializeField] private Transform keeperPoint;
+        [SerializeField, FormerlySerializedAs("keeperPoint")] private Transform residentSpawnPoint;
         [SerializeField] private VillageBed bed;
         [SerializeField] private string mapName;
         [SerializeField, TextArea(1, 3)] private string mapDescription = "마을과 이어진 실내 공간.";
@@ -22,7 +23,7 @@ namespace Workerborn
         internal VillageInteriorMap GuestRoom { get; set; }
         internal VillageInteriorMap GuestRoomPrefab => guestRoomPrefab;
         internal VillageBuildingDoor GuestRoomDoor => guestRoomDoor;
-        internal Transform KeeperPoint => keeperPoint;
+        internal Transform ResidentSpawnPoint => residentSpawnPoint != null ? residentSpawnPoint : arrival;
         internal VillageBed Bed => bed;
         internal string Id { get; private set; }
         internal string MapName => !string.IsNullOrWhiteSpace(mapName) ? mapName :

@@ -82,8 +82,7 @@ namespace Workerborn
                     if (topic != null && topic.IsAvailable(state, activity))
                         yield return (topic, false);
 
-            var (introduction, expansion, foundation) = settings.GetQuests(FindInteraction(VillageRole.Farmer)?.Definition);
-            foreach (var quest in new[] { introduction, expansion, foundation })
+            foreach (var quest in villageQuests)
                 if (quest != null)
                     foreach (var entry in AvailableOffers(quest.DialogueOffers, recipient, activity, quest.DialogueStage(state), state))
                         yield return entry;

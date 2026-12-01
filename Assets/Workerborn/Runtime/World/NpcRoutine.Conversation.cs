@@ -11,6 +11,7 @@ namespace Workerborn
 
         private bool PlayerEngaged => game.Hud.IsSpeakingWith(npc);
         private bool CanSocialize => npc != null && npc.CanInteract && IsAvailableResident && character.isActiveAndEnabled &&
+            questState == null && state is (RoutineState.Inactive or RoutineState.Scheduled) &&
             !character.IsEating && !character.IsStandingUp && character.CarriedLogs == 0 && character.CurrentMount == null &&
             (character.Action is WorkerAction.Idle or WorkerAction.Moving or WorkerAction.Sitting) &&
             merchant == null && customer == null && personalListing == 0 && !shoppingForFoodFromPlayer;
@@ -74,7 +75,7 @@ namespace Workerborn
             if (passing)
                 meeting.Start();
             else
-                partner.npc.RequestInteraction(character);
+                character.TryInteractInReach(partner.npc);
             if (!meeting.Started)
                 meeting.End();
             return meeting.Started;

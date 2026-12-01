@@ -9,7 +9,7 @@ namespace Workerborn
     public sealed class NpcScheduleEntry
     {
         [SerializeField] private NpcActivity activity;
-        [SerializeField, Tooltip("Facility type to find in the current village layout. Leave empty for idle time at the spawn point.")]
+        [SerializeField, Tooltip("Facility type to find in the current village layout. Leave empty to stay in place.")]
         private VillageFacilityType facility;
         [SerializeField] private VillageWeekdays weekdays = VillageWeekdays.All;
         [SerializeField, Range(0, 1439)] private int startMinute = 480;

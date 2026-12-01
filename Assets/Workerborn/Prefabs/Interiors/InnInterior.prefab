@@ -67,7 +67,7 @@ MonoBehaviour:
   mapDescription: 여행객이 머물 방을 안내받는 곳.
   arrival: {fileID: 100120}
   exit: {fileID: 100118}
-  keeperPoint: {fileID: 910026102}
+  residentSpawnPoint: {fileID: 910026102}
   guestRoomPrefab: {fileID: 100003, guid: ed667a338a445720a887747e27cbd1c8, type: 3}
   guestRoomDoor: {fileID: 910026212}
 --- !u!1 &100004
@@ -3177,7 +3177,7 @@ GameObject:
   m_Component:
   - component: {fileID: 910026102}
   m_Layer: 0
-  m_Name: Innkeeper position
+  m_Name: Reception standing point
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3972,6 +3972,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 910026262}
+  - component: {fileID: 910026270}
   m_Layer: 0
   m_Name: Reception desk
   m_TagString: Untagged
@@ -3996,6 +3997,20 @@ Transform:
   m_Father: {fileID: 100002}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   serializedVersion: 2
+--- !u!114 &910026270
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910026261}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0933f415e50951f39c623203b70a46e7, type: 3}
+  m_Name: ''
+  m_EditorClassIdentifier: ''
+  facilityType: {fileID: 11400000, guid: 31b9af8e384b480c8b445e4c41776ae9, type: 2}
+  standingPoint: {fileID: 910026102}
 --- !u!1001 &910026263
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -94,7 +94,7 @@ namespace Workerborn
 
             var inhabitants = contents.GetComponentsInChildren<CharacterActor>(true);
             for (int i = 0; i < inhabitants.Length; i++)
-                village.BindNpcCharacter(inhabitants[i], $"plot/{plotId}/{InstalledFacility.Id}/character/{i}");
+                village.BindNpcCharacter(inhabitants[i], $"plot/{plotId}/{InstalledFacility.Id}/character/{i}", plotInterior: interior);
         }
 
         private void PlantField(VillagePrototype village, PlotFacilityDefinition facility, string resourceId)

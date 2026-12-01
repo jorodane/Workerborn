@@ -379,10 +379,12 @@ namespace Workerborn
         public bool CanHarvest(HarvestableCrop target) => CanHarvest(worker, target);
         private bool CanHarvest(HarvestableCrop target, bool showNotice) => CanHarvest(worker, target, showNotice);
 
-        internal bool CanHarvest(HarvestWorker source, HarvestableCrop target, bool showNotice = true, bool requireStamina = true)
+        internal bool CanHarvest(HarvestWorker source, HarvestableCrop target, bool showNotice = true,
+            bool requireStamina = true, bool requireSameMap = true)
         {
             var state = source.CharacterState;
-            if (state.AwaitingIncarnation || state.Health <= 0 || target.Definition == null || !source.SharesMap(target.transform.position))
+            if (state.AwaitingIncarnation || state.Health <= 0 || target.Definition == null ||
+                requireSameMap && !source.SharesMap(target.transform.position))
                 return false;
             if (source.CarriedLogs > 0 || target is LoggingTree { Felled: true })
                 return false;

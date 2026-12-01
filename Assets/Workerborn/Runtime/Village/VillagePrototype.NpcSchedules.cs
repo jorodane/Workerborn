@@ -7,10 +7,24 @@ namespace Workerborn
     {
         private const string LocalCharacterId = "player";
         private readonly Dictionary<string, HarvestWorker> villageCharacters = new Dictionary<string, HarvestWorker>();
+        private QuestDefinition[] villageQuests = System.Array.Empty<QuestDefinition>();
         internal bool CanRunNpcSchedules => initialized;
 
         internal HarvestWorker FindCharacter(string id) => id == worker.CharacterId ? worker :
             villageCharacters.TryGetValue(id, out var character) ? character : null;
+
+        internal QuestNpcState NpcQuestState(string characterId)
+        {
+            QuestNpcState selected = null;
+            int priority = -1;
+            foreach (var quest in villageQuests)
+                if (quest != null && quest.Importance > priority && quest.NpcStateFor(characterId, State) is { } assignment)
+                {
+                    selected = assignment;
+                    priority = quest.Importance;
+                }
+            return selected;
+        }
 
         private void BindWorker(CharacterActor actor, HarvestWorker character, VillageState state, string id,
             Camera inputCamera = null, string playerId = null)
@@ -22,13 +36,26 @@ namespace Workerborn
             character.BindVillage(this, state, id, playerId);
         }
 
-        internal void BindNpcCharacter(CharacterActor actor, string instanceId = null, bool inClouds = false)
+        internal void BindNpcCharacter(CharacterActor actor, string instanceId = null, bool inClouds = false,
+            VillageInteriorMap plotInterior = null)
         {
             if (!actor.TryGetComponent<VillageInteractable>(out var npc) || npc.Definition == null)
                 return;
             string id = instanceId ?? (string.IsNullOrEmpty(npc.PersistentId) ? npc.Definition.Id : npc.PersistentId);
             if (string.IsNullOrWhiteSpace(id) || villageCharacters.TryGetValue(id, out var previous) && previous != null && previous.isActiveAndEnabled)
                 return;
+
+            string spawnBuilding = npc.Definition.SpawnInsideBuilding;
+            if (!inClouds && !string.IsNullOrEmpty(spawnBuilding))
+            {
+                var interior = plotInterior?.Entrance.BuildingId == spawnBuilding ? plotInterior :
+                    instanceId == null && interiors.TryGetValue(spawnBuilding, out var room) ? room : null;
+                if (interior != null)
+                {
+                    var spawn = interior.ResidentSpawnPoint;
+                    actor.transform.SetPositionAndRotation(spawn.position, spawn.rotation);
+                }
+            }
 
             var character = actor.GetComponent<HarvestWorker>();
             if (character == null)
@@ -87,12 +114,7 @@ namespace Workerborn
                     character.CharacterState.BeginInWorld(world);
                 character.CharacterState.ApplyWorld(world);
                 if (character.TryGetComponent<NpcRoutine>(out var routine))
-                {
                     routine.IssueProvisions(restored);
-                    if (restored is { npcReturningFromShop: true } && float.IsFinite(restored.npcShopOriginX) &&
-                        float.IsFinite(restored.npcShopOriginZ))
-                        routine.ReturnPoint = SurfacePosition(restored.npcShopOriginX, restored.npcShopOriginZ);
-                }
             }
         }
 
@@ -140,13 +162,6 @@ namespace Workerborn
             {
                 save.npcMealsIssued = routine.StartingFoodIssued;
                 save.npcShoppingGoldIssued = routine.ShoppingGoldIssued;
-                // Keep the existing save fields for a villager's return point.
-                if (routine.ReturnPoint is Vector3 origin)
-                {
-                    save.npcReturningFromShop = true;
-                    save.npcShopOriginX = origin.x;
-                    save.npcShopOriginZ = origin.z;
-                }
             }
             if (character.PlannedCrop != null)
             {
@@ -174,7 +189,7 @@ namespace Workerborn
                 return;
             if (!string.IsNullOrEmpty(save.characterId) && float.IsFinite(save.yaw))
                 character.transform.rotation = Quaternion.Euler(0f, save.yaw, 0f);
-            if (save.sitting)
+            if (save.sitting && !character.TryGetComponent<NpcRoutine>(out _))
                 character.ToggleSit();
         }
 
@@ -185,6 +200,11 @@ namespace Workerborn
             foreach (var crop in allCrops)
                 if (crop != null && crop.PersistentId == save.harvestTargetId && crop.CanInteract)
                 {
+                    if (character.TryGetComponent<NpcRoutine>(out var routine))
+                    {
+                        routine.RestoreHarvest(crop, Mathf.Clamp01(save.harvestProgress));
+                        return;
+                    }
                     Vector3? cast = save.casting && float.IsFinite(save.castX) && float.IsFinite(save.castY) && float.IsFinite(save.castZ)
                         ? new Vector3(save.castX, save.castY, save.castZ) : null;
                     character.RestoreHarvest(crop, Mathf.Clamp01(save.harvestProgress), cast);

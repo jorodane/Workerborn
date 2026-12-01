@@ -360,7 +360,8 @@ namespace Workerborn
             return true;
         }
 
-        internal bool TrySeatFooting(SeatSlot seat, Vector3 approach, out Vector3 point, out Quaternion facing)
+        internal bool TrySeatFooting(SeatSlot seat, Vector3 approach, out Vector3 point, out Quaternion facing,
+            bool requirePath = true)
         {
             point = default;
             facing = seat.FacingFor(approach, transform.rotation);
@@ -370,11 +371,14 @@ namespace Workerborn
             Vector3 root = seat.AnimationRoot(facing);
             var ground = village != null ? village.SurfacePosition(root.x, root.z) : new Vector3(root.x, transform.position.y, root.z);
             var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
-            if (!NavMesh.SamplePosition(ground, out var hit, .45f, filter) || !seat.Covers(hit.position) || !SharesMap(hit.position))
+            if (!NavMesh.SamplePosition(ground, out var hit, .45f, filter) || !seat.Covers(hit.position))
                 return false;
-            var path = new NavMeshPath();
-            if (!agent.CalculatePath(hit.position, path) || path.status != NavMeshPathStatus.PathComplete)
-                return false;
+            if (requirePath)
+            {
+                var path = new NavMeshPath();
+                if (!SharesMap(hit.position) || !agent.CalculatePath(hit.position, path) || path.status != NavMeshPathStatus.PathComplete)
+                    return false;
+            }
             point = hit.position;
             return true;
         }
@@ -647,6 +651,12 @@ namespace Workerborn
 
         public void CommandInteract(VillageInteractable target)
         {
+            if (!TryInteractInReach(target))
+                CommandApproach(target);
+        }
+
+        internal bool TryInteractInReach(VillageInteractable target)
+        {
             if (village != null && (IsLocallyControlled || !IsStandingUp && Action is (WorkerAction.Idle or WorkerAction.Sitting)) &&
                 target != null && target.CanInteract && CanInteractWith(target) &&
                 SharesMap(target.transform.position) && InReach(target.transform.position, target.InteractionDistance) &&
@@ -655,9 +665,9 @@ namespace Workerborn
                 if (IsLocallyControlled && Action == WorkerAction.Moving && !followingDialogue)
                     Cancel();
                 target.Arrive(village, this);
-                return;
+                return true;
             }
-            CommandApproach(target);
+            return false;
         }
 
         public void CommandAttack(WorldInteractable target)

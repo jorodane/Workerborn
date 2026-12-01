@@ -11,7 +11,10 @@ namespace Workerborn
 
         private VillageRules CreateVillageRules()
         {
-            var rules = settings.CreateRules(FindInteraction(VillageRole.Farmer)?.Definition);
+            var employer = FindInteraction(VillageRole.Farmer)?.Definition;
+            var (intro, expansion, foundation) = settings.GetQuests(employer);
+            villageQuests = new[] { intro, expansion, foundation };
+            var rules = settings.CreateRules(employer);
             foreach (var plot in mapRoot.GetComponentsInChildren<VillagePlot>(true))
             {
                 if (!plot.IsConfigured || !buildPlots.TryAdd(plot.Id, plot))

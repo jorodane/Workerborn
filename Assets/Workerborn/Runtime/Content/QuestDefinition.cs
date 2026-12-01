@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Workerborn
@@ -28,6 +29,8 @@ namespace Workerborn
         [SerializeField] private ItemDefinition contractItem;
         [Header("Dialogue")]
         [SerializeField] private DialogueOffer[] dialogueOffers;
+        [Header("NPC routines")]
+        [SerializeField] private QuestNpcState[] npcStates;
 
         public string Id => id;
         public string Title => title;
@@ -46,6 +49,17 @@ namespace Workerborn
         public int ResultingWorldStage => resultingWorldStage;
         public ItemDefinition ContractItem => contractItem;
         internal DialogueOffer[] DialogueOffers => dialogueOffers ?? System.Array.Empty<DialogueOffer>();
+
+        internal QuestNpcState NpcStateFor(string characterId, VillageState state)
+        {
+            if (npcStates == null || npcStates.Length == 0)
+                return null;
+            var stage = DialogueStage(state);
+            foreach (var assignment in npcStates)
+                if (assignment != null && assignment.Matches(characterId, stage))
+                    return assignment;
+            return null;
+        }
 
         internal DialogueQuestStage DialogueStage(VillageState state) => kind switch
         {
@@ -66,5 +80,21 @@ namespace Workerborn
             },
             _ => DialogueQuestStage.Unavailable
         };
+    }
+
+    [Serializable]
+    internal sealed class QuestNpcState
+    {
+        [SerializeField, Tooltip("Persistent character ID of the resident who receives this state.")]
+        private string characterId;
+        [SerializeField] private DialogueQuestStage stages = DialogueQuestStage.InProgress;
+        [SerializeField] private NpcActivity activity = NpcActivity.Event;
+        [SerializeField, Tooltip("Facility type to use while this quest state is active.")]
+        private VillageFacilityType facility;
+
+        internal NpcActivity Activity => activity;
+        internal VillageFacilityType Facility => facility;
+
+        internal bool Matches(string id, DialogueQuestStage stage) => characterId == id && (stages & stage) != 0;
     }
 }

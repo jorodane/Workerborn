@@ -18,14 +18,14 @@ namespace Workerborn
         private int personalListing;
         private float nextPersonalShopCheck, personalShopCheckoutAt;
         private bool shoppingForFoodFromPlayer;
-        internal Vector3? ReturnPoint { get; set; }
 
         private bool AtCheckout => merchant != null && merchant.Routine != null && merchant.Routine.customer == this;
         private bool ReadyToTrade => IsAvailableResident && !character.IsEating && !character.IsStandingUp &&
             FreeToTalk && !AtCheckout && !HoldingConversation;
-        private bool CanServeMeals => IsAvailableResident && !character.IsEating && !character.IsStandingUp &&
+        private bool OffersMeals => IsAvailableResident && questState == null && mealSchedule == null && !PlayerEngaged;
+        private bool CanServeMeals => OffersMeals && !character.IsEating && !character.IsStandingUp &&
             (FreeToTalk || character.Action == WorkerAction.Moving) && !AtCheckout && !HoldingConversation &&
-            personalListing == 0 && !PlayerEngaged;
+            state is (RoutineState.Inactive or RoutineState.Scheduled or RoutineState.Serving);
         private bool CanVisitPersonalShop => npc.CanInteract && !game.Hud.IsShopOpen &&
             game.Worker.isActiveAndEnabled &&
             (game.Worker.Conversation == null || game.Worker.Conversation.Other(game.Worker) == character) &&
@@ -34,22 +34,29 @@ namespace Workerborn
             character.SharesMap(game.Worker.StandingPosition) && character.InReach(game.Worker.StandingPosition, PersonalShopReach) &&
             character.HasDirectPathTo(game.Worker);
 
-        private bool BrowsePersonalShop(bool foodOnly = false)
+        private bool TryStartBrowsing()
         {
-            if ((!foodOnly && Time.time < nextPersonalShopCheck) || !CanBrowsePersonalShop ||
+            if (Time.time < nextPersonalShopCheck || !CanBrowsePersonalShop ||
                 game.State.PersonalShopCatalog.Entries.Count == 0)
                 return false;
             nextPersonalShopCheck = Time.time + RetryDelay;
-            var listing = game.State.FindPersonalShopOffer(character.CharacterState, foodOnly);
+            var listing = game.State.FindPersonalShopOffer(character.CharacterState);
             if (listing == null)
                 return false;
+            ChangeState(RoutineState.Browsing, keepSeat: true);
+            StartPersonalShopping(listing.Id);
+            return true;
+        }
+
+        private bool StartPersonalShopping(int listingId)
+        {
             shoppingInteraction = game.StartConversation(character, null, partner: game.Worker, shopping: true);
             if (shoppingInteraction?.OpenShop() != true)
             {
                 EndShoppingInteraction();
                 return false;
             }
-            personalListing = listing.Id;
+            personalListing = listingId;
             personalShopCheckoutAt = Time.time + CheckoutDelay;
             nextPersonalShopCheck = Time.time + PersonalShopCooldown;
             character.FaceConversationPartner(game.Worker.StandingPosition);
@@ -86,32 +93,24 @@ namespace Workerborn
             EndShoppingInteraction();
         }
 
-        private bool PlanFoodShopping()
+        private bool TryFindMealSeller(out VillageInteractable chosen)
         {
             var state = character.CharacterState;
             float nearest = CanVisitPersonalShop && game.State.FindPersonalShopOffer(state, foodOnly: true) != null &&
                 game.TryMeasureRoute(character, game.Worker.StandingPosition, PersonalShopReach * .6f, out _, out float playerDistance)
                 ? playerDistance : float.PositiveInfinity;
-            VillageInteractable chosen = null;
+            chosen = null;
             foreach (var subject in WorldInteractable.Active)
             {
                 if (subject is not VillageInteractable seller || seller == npc || !seller.CanInteract ||
-                    seller.gameObject.scene != npc.gameObject.scene || seller.Routine is not { IsAvailableResident: true, PlayerEngaged: false } ||
+                    seller.gameObject.scene != npc.gameObject.scene || seller.Routine is not { OffersMeals: true } ||
                     FindFoodOffer(seller) == null || !game.TryMeasureRoute(character, seller.transform.position,
                         seller.InteractionDistance * .7f, out _, out float distance) || distance >= nearest)
                     continue;
                 chosen = seller;
                 nearest = distance;
             }
-            if (float.IsPositiveInfinity(nearest))
-                return false;
-
-            ReturnPoint ??= character.StandingPosition;
-            planned = false;
-            goal = default;
-            merchant = chosen;
-            shoppingForFoodFromPlayer = chosen == null;
-            return shoppingForFoodFromPlayer ? ContinuePlayerFoodShopping() : ContinueShopping();
+            return !float.IsPositiveInfinity(nearest);
         }
 
         private bool ContinuePlayerFoodShopping()
@@ -120,7 +119,7 @@ namespace Workerborn
                 return false;
 
             var state = character.CharacterState;
-            if (!state.WantsMeal || !CanVisitPersonalShop)
+            if (!CanVisitPersonalShop)
             {
                 StopPlayerFoodApproach();
                 return false;
@@ -160,7 +159,8 @@ namespace Workerborn
             if (!shoppingForFoodFromPlayer)
                 return false;
             StopPlayerFoodApproach();
-            return BrowsePersonalShop(foodOnly: true);
+            var listing = CanBrowsePersonalShop ? game.State.FindPersonalShopOffer(character.CharacterState, foodOnly: true) : null;
+            return listing != null && StartPersonalShopping(listing.Id);
         }
 
         private bool ContinueShopApproach(Vector3 seller)
@@ -187,7 +187,7 @@ namespace Workerborn
             shoppingForFoodFromPlayer = false;
             shoppingStep = null;
             shopRetryAt = 0f;
-            if (character.Action == WorkerAction.Moving || character.IsStandingUp)
+            if (!character.IsLocallyControlled && (character.Action == WorkerAction.Moving || character.IsStandingUp))
                 character.Cancel();
         }
 
@@ -217,8 +217,7 @@ namespace Workerborn
         {
             if (ReferenceEquals(merchant, null))
                 return false;
-            if (merchant == null || !merchant.CanInteract || (!checkedOut && !character.CharacterState.WantsMeal) ||
-                merchant.Routine is not { IsAvailableResident: true, PlayerEngaged: false } || game.IsWorldTransitioning)
+            if (merchant == null || !merchant.CanInteract || merchant.Routine is not { OffersMeals: true } || game.IsWorldTransitioning)
             {
                 StopShopping();
                 return false;
@@ -258,20 +257,18 @@ namespace Workerborn
 
         private void ArrivedAtShop(VillageInteractable seller)
         {
-            if (seller != merchant || seller == null || !character.CharacterState.WantsMeal ||
+            if (state != RoutineState.Meal || seller != merchant || seller == null ||
                 seller.Routine is not { CanServeMeals: true, customer: null } shop || shop.character.ShoppingConversation != null)
                 return;
             conversation?.End();
-            seller.Routine.conversation?.End();
             shoppingInteraction = game.StartConversation(character, seller, shopping: true);
             if (shoppingInteraction?.OpenShop() != true)
             {
                 StopShopping();
                 return;
             }
+            shop.ChangeState(RoutineState.Serving, keepSeat: true);
             shop.customer = this;
-            if (shop.character.Action == WorkerAction.Moving)
-                shop.character.Cancel();
             shop.character.FaceConversationPartner(character.StandingPosition);
             shoppingStep = null;
             checkoutAt = Time.time + CheckoutDelay;
@@ -314,7 +311,7 @@ namespace Workerborn
             EndShoppingInteraction();
             merchant = null;
             checkedOut = false;
-            if (shoppingStep != null && character.IsInteractingWith(shoppingStep))
+            if (!character.IsLocallyControlled && shoppingStep != null && character.IsInteractingWith(shoppingStep))
                 character.Cancel();
             shoppingStep = null;
             shopRetryAt = 0f;
@@ -324,28 +321,6 @@ namespace Workerborn
         {
             shoppingInteraction?.End();
             shoppingInteraction = null;
-        }
-
-        private bool ReturnToActivity()
-        {
-            if (ReturnPoint is not Vector3 origin)
-                return false;
-            if (character.Action == WorkerAction.Moving || character.IsStandingUp || Time.time < shopRetryAt)
-                return true;
-            shopRetryAt = Time.time + RetryDelay;
-            if (!character.SharesMap(origin))
-            {
-                game.DoorToward(character.StandingPosition, origin)?.RequestInteraction(character);
-                return true;
-            }
-
-            if (character.InReach(origin, .8f) || !character.TryGetReachablePoint(origin, 0f, out var point))
-            {
-                ReturnPoint = null;
-                return false;
-            }
-            character.CommandMove(point, walk: true);
-            return true;
         }
     }
 }

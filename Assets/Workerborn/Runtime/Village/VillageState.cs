@@ -166,8 +166,6 @@ namespace Workerborn
         public bool sitting;
         public bool npcMealsIssued;
         public bool npcShoppingGoldIssued;
-        public bool npcReturningFromShop;
-        public float npcShopOriginX, npcShopOriginZ;
         public string harvestTargetId;
         public float harvestProgress;
         public bool casting;

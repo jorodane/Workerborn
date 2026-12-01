@@ -38,11 +38,7 @@ namespace Workerborn
             int slot = 0;
             foreach (var door in doors)
                 if (door.InteriorPrefab != null)
-                {
-                    var room = AddInterior(door, door.BuildingId, slot++);
-                    if (room?.KeeperPoint != null)
-                        PlaceInnkeeper(FindInteraction(VillageRole.Innkeeper), room);
-                }
+                    AddInterior(door, door.BuildingId, slot++);
             var plots = new List<VillagePlot>(buildPlots.Values);
             plots.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
             foreach (var plot in plots)
@@ -53,18 +49,7 @@ namespace Workerborn
         {
             if (door == null || !plotInteriorSlots.TryGetValue(plot, out int slot))
                 return null;
-            var lobby = AddInterior(door, $"plot/{plot.Id}/{door.BuildingId}", slot);
-            if (lobby?.KeeperPoint != null)
-                foreach (var npc in plot.GetComponentsInChildren<VillageInteractable>(true))
-                    if (npc.Role == VillageRole.Innkeeper)
-                        PlaceInnkeeper(npc, lobby);
-            return lobby;
-        }
-
-        private static void PlaceInnkeeper(VillageInteractable npc, VillageInteriorMap lobby)
-        {
-            if (npc != null)
-                npc.transform.SetPositionAndRotation(lobby.KeeperPoint.position, lobby.KeeperPoint.rotation);
+            return AddInterior(door, $"plot/{plot.Id}/{door.BuildingId}", slot);
         }
 
         private VillageInteriorMap AddInterior(VillageBuildingDoor door, string id, int slot)
@@ -216,7 +201,7 @@ namespace Workerborn
         }
 
         internal bool TryMeasureRoute(HarvestWorker traveler, Vector3 destination, float offset,
-            out VillageBuildingDoor firstDoor, out float distance)
+            out VillageBuildingDoor firstDoor, out float distance, bool requireSight = true)
         {
             firstDoor = null;
             distance = 0f;
@@ -237,7 +222,7 @@ namespace Workerborn
                 firstDoor ??= door;
                 distance += leg;
             }
-            if (!traveler.TryMeasurePathFrom(point, destination, offset, requireSight: true, out float lastLeg))
+            if (!traveler.TryMeasurePathFrom(point, destination, offset, requireSight, out float lastLeg))
                 return false;
             distance += lastLeg;
             return true;
