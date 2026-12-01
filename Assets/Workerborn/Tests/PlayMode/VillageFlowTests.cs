@@ -3577,6 +3577,76 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator EscapeClosesWindowsBeforeCancelingAVisibleSkillAndOtherwiseOpensTheMenu()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                var player = game.Worker;
+                var agent = player.GetComponent<NavMeshAgent>();
+                var map = game.Hud.OpenWindow("map");
+                player.CommandMove(NearbyDestination(8f, direct: true));
+                yield return Until(() => agent.hasPath, 1f);
+                Vector3 destination = agent.destination;
+
+                yield return TapEscape();
+                Assert.That(map.IsOpen, Is.False);
+                Assert.That(player.Action, Is.EqualTo(WorkerAction.Moving));
+                Assert.That(agent.destination, Is.EqualTo(destination));
+                Assert.That(game.Hud.GetComponentInChildren<SystemWindowView>(), Is.Null);
+
+                yield return TapEscape();
+                var menu = game.Hud.GetComponentInChildren<SystemWindowView>();
+                Assert.That(menu.IsOpen, Is.True);
+                Assert.That(player.Action, Is.EqualTo(WorkerAction.Moving));
+                Assert.That(agent.destination, Is.EqualTo(destination));
+                yield return TapEscape();
+                Assert.That(menu.IsOpen, Is.False);
+
+                game.Hud.OpenDialogue(game.FindInteraction(VillageRole.Farmer));
+                var dialogue = game.Hud.GetComponentInChildren<ConversationWindowView>();
+                FindButton(dialogue, "잡담 나누기").onClick.Invoke();
+                FindButton(dialogue, "안부 묻기").onClick.Invoke();
+                Assert.That(dialogue.CanLeave, Is.False);
+                yield return TapEscape();
+                Assert.That(game.Hud.IsDialogueOpen, Is.False);
+                Assert.That(menu.IsOpen, Is.False);
+
+                var crop = game.Crops[0];
+                Assert.That(NavMesh.SamplePosition(crop.transform.position + Vector3.right * .9f, out var stand, .5f, NavMesh.AllAreas), Is.True);
+                Assert.That(player.WarpTo(stand.position), Is.True);
+                player.CommandHarvest(crop);
+                yield return Until(() => player.ActiveCrop == crop && player.DisplayedWorkSkill.HasValue, 2f);
+                int remaining = crop.Remaining;
+                game.Hud.OpenWindow("map");
+                yield return TapEscape();
+                Assert.That(map.IsOpen, Is.False);
+                Assert.That(player.ActiveCrop, Is.SameAs(crop));
+
+                yield return TapEscape();
+                Assert.That(player.Action, Is.EqualTo(WorkerAction.Idle));
+                Assert.That(player.DisplayedWorkSkill, Is.Null);
+                Assert.That(crop.Remaining, Is.EqualTo(remaining));
+                Assert.That(menu.IsOpen, Is.False);
+
+                yield return TapEscape();
+                Assert.That(menu.IsOpen, Is.True);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+            }
+
+            IEnumerator TapEscape()
+            {
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+                yield return null;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AClosingWindowCanReopenAndRestoresItsInputAndAppearance()
         {
             var settings = game.Hud.OpenWindow("settings");
@@ -3994,6 +4064,7 @@ namespace Workerborn.Tests
             var farmer = game.FindInteraction(VillageRole.Farmer);
             var mini = game.Hud.GetComponentInChildren<VillageMapView>();
             var map = game.Hud.OpenWindow("map").GetComponentInChildren<VillageMapView>();
+            var guide = game.Hud.GetComponentInChildren<GroundTrackingGuide>();
             yield return null;
             yield return Until(() => game.Hud.QuestMapCues.ContainsKey(farmer), 1f);
             Assert.That(mini.GetComponentsInChildren<QuestMapMarkerView>(), Is.Not.Empty);
@@ -4007,8 +4078,23 @@ namespace Workerborn.Tests
             {
                 var tracker = game.Hud.GetComponentsInChildren<QuestProgressCellView>().Single(cell => cell.Page == VillageQuestPage.FarmJob);
                 yield return Hover(tracker.transform);
+                Assert.That(game.Hud.IsTrackingQuest(VillageQuestPage.FarmJob), Is.False);
+                Assert.That(game.Hud.TrackedTarget, Is.Null);
+                Assert.That(guide.Visible, Is.True);
+                Vector3 towardFarmer = Vector3.ProjectOnPlane(farmer.transform.position - game.Worker.StandingPosition, Vector3.up).normalized;
+                Assert.That(Vector3.Distance(guide.Direction, towardFarmer), Is.LessThan(.001f));
                 Assert.That(mini.GetComponentsInChildren<QuestMapMarkerView>().Any(marker => marker.Rect.localScale.x > 1.3f), Is.True);
                 Assert.That(map.GetComponentsInChildren<QuestMapMarkerView>().Any(marker => marker.Rect.localScale.x > 1.3f), Is.True);
+
+                var pin = mini.GetComponentsInChildren<QuestMapMarkerView>().Single(marker => marker.Target == farmer);
+                yield return Hover(pin.transform);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(-1f, -1f) });
+                yield return Until(() => !guide.Visible, 1f);
+
+                var trackerButton = tracker.GetComponentInChildren<QuestTrackingButton>();
+                trackerButton.GetComponent<Button>().onClick.Invoke();
+                Assert.That(trackerButton.Hint, Is.EqualTo("퀘스트 추적 해제"));
+                yield return Until(() => game.Hud.TrackedTarget == farmer && guide.Visible, 1f);
 
                 var quests = game.Hud.OpenWindow("quests");
                 quests.Refresh();
@@ -4016,6 +4102,12 @@ namespace Workerborn.Tests
                     .Single(cell => ((IQuestMapSource)cell).QuestPage == VillageQuestPage.FarmJob);
                 yield return new WaitForSecondsRealtime(.3f);
                 yield return Hover(row.transform);
+                var questButton = row.transform.parent.GetComponentInChildren<QuestTrackingButton>();
+                Assert.That(questButton.Hint, Is.EqualTo("퀘스트 추적 해제"));
+                questButton.GetComponent<Button>().onClick.Invoke();
+                Assert.That(trackerButton.Hint, Is.EqualTo("퀘스트 추적"));
+                Assert.That(game.Hud.IsTrackingQuest(VillageQuestPage.FarmJob), Is.False);
+                Assert.That(game.Hud.GetComponentInChildren<QuestDetailWindowView>(), Is.Null);
                 game.Hud.CloseWindow("quests");
 
                 var inventory = game.Hud.OpenWindow("inventory");

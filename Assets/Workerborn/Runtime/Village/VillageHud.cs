@@ -244,17 +244,8 @@ namespace Workerborn
                 return;
             if (WorkerbornInput.Pressed("Gameplay/Cancel"))
             {
-                if (skillShortcutGhost != null)
-                {
-                    CancelSkillShortcutDrag();
-                    return;
-                }
-                if (!IsHoldingItem && game.Worker.TryCancelTimberSkill())
-                    return;
-                if (IsShopOpen)
-                    TryLeaveDialogue();
-                else if (!CloseFocusedWindow() && IsHoldingItem)
-                    CancelItemDrag();
+                if (!CloseFocusedWindow() && !game.Worker.TryCancelActiveSkill())
+                    OpenWindow("system")?.Refresh();
                 return;
             }
 
@@ -394,8 +385,9 @@ namespace Workerborn
                 TimberThrowAim.NoGround => "바닥을 선택하세요",
                 _ => target != null && target.CanInteract && worker.CanRequestInteraction(target) ? target.InteractionVerbFor(worker) : null
             };
+            var questTrackingButton = game.Targeting?.HoveredUi?.GetComponentInParent<QuestTrackingButton>();
             if (WorkerbornInput.TryGetPointerPosition(out var pointer) &&
-                (NavigationHintAt(pointer) ?? ConversationSharingHint(pointer)) is { } hint)
+                (questTrackingButton?.Hint ?? NavigationHintAt(pointer) ?? ConversationSharingHint(pointer)) is { } hint)
             {
                 verb = hint;
                 if (hoverTip.GetSiblingIndex() != CanvasRect.childCount - 1)
@@ -527,7 +519,14 @@ namespace Workerborn
                     windowFocus.RemoveAt(index);
                     continue;
                 }
-                if (view is not ConversationWindowView dialogue || !dialogue.TryReturnFromSmallTalk())
+                if (view.Id is "conversation" or "shop")
+                {
+                    if (IsDialogueOpen)
+                        CloseDialogue(animate: true);
+                    else
+                        HideWindow(view.Id);
+                }
+                else
                     CloseWindow(view.Id);
                 return true;
             }

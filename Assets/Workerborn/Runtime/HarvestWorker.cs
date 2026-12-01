@@ -120,9 +120,10 @@ namespace Workerborn
         public bool HasPendingDrop => pendingDrop != null;
         internal bool IsApproachingInteraction => Action == WorkerAction.Moving &&
             (pendingDrop != null || pickupTarget.IsAssigned || interactionTarget != null);
-        internal SkillId? DisplayedWorkSkill => ActiveCrop?.Definition.Skill ??
-            (CurrentTimberSwing != TimberSwing.None ? SkillId.Woodcutting :
-                Time.unscaledTime < workFeedbackUntil ? completedWorkSkill : null);
+        private SkillId? ActiveWorkSkill => ActiveCrop?.Definition.Skill ??
+            (CurrentTimberSwing != TimberSwing.None ? SkillId.Woodcutting : (SkillId?)null);
+        internal SkillId? DisplayedWorkSkill => ActiveWorkSkill ??
+            (Time.unscaledTime < workFeedbackUntil ? completedWorkSkill : null);
         internal float DisplayedWorkProgress => ActiveCrop?.Progress ?? 1f;
         internal (float Confirmed, float Next)? DisplayedWorkSteps
         {
@@ -517,7 +518,7 @@ namespace Workerborn
 
         private void ReadInput()
         {
-            if (WorkerbornInput.Pressed("Gameplay/Cancel") || village == null && WorkerbornInput.Pressed("Camera/OrbitRight"))
+            if (village == null && (WorkerbornInput.Pressed("Gameplay/Cancel") || WorkerbornInput.Pressed("Camera/OrbitRight")))
                 Cancel();
             var target = village != null ? village.Targeting?.CurrentTarget : null;
             HoveredCrop = target as HarvestableCrop;
@@ -1411,6 +1412,17 @@ namespace Workerborn
                 ReleaseSeat();
             if (animationDriver?.Gesture is WorkerGesture.GatherSuccess or WorkerGesture.GatherFailure)
                 animationDriver.SetGesture(WorkerGesture.None);
+        }
+
+        internal bool TryCancelActiveSkill()
+        {
+            if (TryCancelTimberSkill(preserveUnrelatedActions: true))
+                return true;
+            if (ActiveWorkSkill == null)
+                return false;
+            workFeedbackUntil = 0f;
+            Cancel();
+            return true;
         }
 
         public void ResetWorker(Vector3 spawn)

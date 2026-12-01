@@ -190,12 +190,13 @@ namespace Workerborn
             if (log == null || log.Part != TimberPart.Log || !log.CanInteract || !CanRequestInteraction(log) ||
                 CharacterState.AwaitingIncarnation || CarriedLogs >= CharacterState.LiftCapacity)
                 return;
+            bool selectedWithSkill = choosingLog;
             if (CurrentMount != null)
             {
-                RideToWork(log, () => LiftLog(log));
+                RideToWork(log, ResumeLift);
                 return;
             }
-            if (DeferUntilStanding(() => LiftLog(log)))
+            if (DeferUntilStanding(ResumeLift))
                 return;
 
             choosingLog = true;
@@ -213,14 +214,22 @@ namespace Workerborn
                 Face(log.transform.position);
                 village.RequestTimberWork(this, new TimberOrder { action = TimberAction.Lift, target = log.TargetId, part = TimberPart.Log });
             }
+
+            void ResumeLift()
+            {
+                if (!selectedWithSkill || choosingLog)
+                    LiftLog(log);
+            }
         }
 
-        internal bool TryCancelTimberSkill()
+        internal bool TryCancelTimberSkill(bool preserveUnrelatedActions = false)
         {
             if (TimberSkill == null || !CanPerformWorldActions)
                 return false;
             choosingLog = aimingThrow = false;
-            Cancel();
+            if (!preserveUnrelatedActions || interactionTarget is TimberPiece { Part: TimberPart.Log } ||
+                MountedWorkTarget is TimberPiece { Part: TimberPart.Log })
+                Cancel();
             if (CarriedLogs > 0)
                 village.RequestTimberWork(this, new TimberOrder { action = TimberAction.Place });
             return true;

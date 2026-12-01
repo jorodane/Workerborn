@@ -9,6 +9,7 @@ namespace Workerborn
     {
         [SerializeField] private TMP_Text title;
         [SerializeField] private TMP_Text objectives;
+        [SerializeField] private QuestTrackingButton tracking;
         private readonly StringBuilder lines = new StringBuilder();
         private VillageHud hud;
         VillageQuestPage? IQuestMapSource.QuestPage => Page;
@@ -26,6 +27,10 @@ namespace Workerborn
         {
             Page = quest.Page;
             gameObject.SetActive(true);
+            bool active = quest.Status == QuestProgressStatus.Active;
+            tracking.gameObject.SetActive(active);
+            if (active)
+                tracking.Bind(hud, Page);
             title.text = quest.DisplayTitle;
             lines.Clear();
             if (quest.Finish != QuestFinish.Report)
@@ -37,14 +42,14 @@ namespace Workerborn
             objectives.text = lines.ToString();
             objectives.gameObject.SetActive(lines.Length > 0);
             var rect = (RectTransform)transform;
-            float inset = -title.rectTransform.sizeDelta.x;
-            float width = Mathf.Max(1f, rect.rect.width - inset);
-            float titleHeight = Mathf.Ceil(title.GetPreferredValues(title.text, width, Mathf.Infinity).y);
+            float titleWidth = Mathf.Max(1f, title.rectTransform.rect.width);
+            float titleHeight = Mathf.Ceil(title.GetPreferredValues(title.text, titleWidth, Mathf.Infinity).y);
             title.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, titleHeight);
             float bodyTop = 10f + titleHeight + 4f;
             objectives.rectTransform.anchoredPosition = Vector2.down * bodyTop;
+            float bodyWidth = Mathf.Max(1f, objectives.rectTransform.rect.width);
             float bodyHeight = lines.Length == 0 ? 0f :
-                Mathf.Ceil(objectives.GetPreferredValues(objectives.text, width, Mathf.Infinity).y);
+                Mathf.Ceil(objectives.GetPreferredValues(objectives.text, bodyWidth, Mathf.Infinity).y);
             objectives.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, bodyHeight);
             rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, bodyTop + bodyHeight + 8f);
         }

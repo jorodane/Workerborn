@@ -12,13 +12,15 @@ namespace Workerborn
         [SerializeField] private Sprite entranceIcon;
 
         internal RectTransform Rect => (RectTransform)transform;
+        internal WorldInteractable Target { get; private set; }
 
-        internal void SetAppearance(QuestMapCue cue)
+        internal void SetAppearance(WorldInteractable target, QuestMapCue cue)
         {
+            Target = target;
             float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 9f);
             float scale = cue.Emphasized ? 1.35f + .17f * pulse : cue.Tracked ? 1.16f : 1f;
             var gold = new Color(1f, .74f, .32f);
-            Color tint = cue.Emphasized ? Color.Lerp(gold, Color.white, pulse) : cue.Tracked ? gold : Color.white;
+            Color tint = cue.Emphasized ? Color.Lerp(gold, Color.white, pulse) : cue.Tracked ? gold : new Color(1f, .94f, .69f);
             Rect.localScale = Vector3.one * scale;
             pin.sprite = cue.ThroughDoor ? entranceIcon : questIcon;
             pin.color = tint;

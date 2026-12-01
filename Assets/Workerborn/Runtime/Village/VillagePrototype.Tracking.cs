@@ -93,11 +93,11 @@ namespace Workerborn
             }
         }
 
-        internal WorldInteractable QuestMapDestination(VillageQuestPage page)
+        internal WorldInteractable QuestMapDestination(VillageQuestPage page, out WorldInteractable trackingTarget)
         {
-            var destination = QuestTrackingTarget(page);
-            if (destination != null || TryGetQuestWalkObjective(page, out var walk, out _) && !walk.Complete)
-                return destination;
+            trackingTarget = QuestTrackingTarget(page);
+            if (trackingTarget != null || TryGetQuestWalkObjective(page, out var walk, out _) && !walk.Complete)
+                return trackingTarget;
 
             var farmer = FindInteraction(VillageRole.Farmer);
             return page switch

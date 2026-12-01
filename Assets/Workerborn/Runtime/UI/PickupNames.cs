@@ -25,7 +25,7 @@ namespace Workerborn
                 return;
             bool alt = WorkerbornInput.Held("Gameplay/Names");
             var canvas = (RectTransform)transform;
-            var tracked = game.Hud.TrackedTarget;
+            var tracked = game.Hud.DisplayedTrackingTarget;
 
             removed.Clear();
             foreach (var pair in names)

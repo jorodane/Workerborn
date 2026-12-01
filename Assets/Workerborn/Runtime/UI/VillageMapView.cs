@@ -215,7 +215,7 @@ namespace Workerborn
                     questMarkers.Add(Instantiate(game.Hud.Library.QuestMapMarker, transform));
                 var marker = questMarkers[index++];
                 marker.gameObject.SetActive(true);
-                marker.SetAppearance(entry.Value);
+                marker.SetAppearance(entry.Key, entry.Value);
                 bool outside = PlaceMapCue(marker.Rect, entry.Key.transform.position, out float angle);
                 marker.PointOutside(outside, angle);
                 if (entry.Value.Emphasized && marker.transform.GetSiblingIndex() != transform.childCount - 1)
