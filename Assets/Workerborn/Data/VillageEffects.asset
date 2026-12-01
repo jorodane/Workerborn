@@ -53,3 +53,7 @@ MonoBehaviour:
     prefab: {fileID: 100001, guid: 0d065b870c9543b0a276f692fbf57f39, type: 3}
     prewarm: 6
     lifetime: 1.2
+  - effect: 10
+    prefab: {fileID: 100001, guid: b84837bf98584bd89805097483ff78c9, type: 3}
+    prewarm: 6
+    lifetime: 2

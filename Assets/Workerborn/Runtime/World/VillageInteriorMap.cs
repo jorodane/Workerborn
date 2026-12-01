@@ -16,6 +16,8 @@ namespace Workerborn
         [SerializeField] private VillageBed bed;
         [SerializeField] private string mapName;
         [SerializeField, TextArea(1, 3)] private string mapDescription = "마을과 이어진 실내 공간.";
+        [SerializeField, Tooltip("Restrict access to NPCs explicitly permitted to use this interior.")]
+        private bool restrictNpcAccess;
         private Texture2D mapImage;
 
         internal VillageBuildingDoor Entrance { get; private set; }
@@ -35,6 +37,8 @@ namespace Workerborn
         internal Bounds Area { get; private set; }
         internal Rect MapBounds => new Rect(Area.min.x, Area.min.z, Area.size.x, Area.size.z);
         internal bool IsConfigured => Floor != null && arrival != null && exit != null && exit.Approach != null;
+
+        internal bool AllowsNpc(NpcDefinition npc) => npc != null ? npc.CanEnterInterior(Id, restrictNpcAccess) : !restrictNpcAccess;
 
         internal void Bind(VillagePrototype game, VillageBuildingDoor entrance, string id, VillageInteriorMap lobby = null)
         {

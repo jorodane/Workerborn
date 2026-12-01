@@ -8,6 +8,8 @@ namespace Workerborn
     {
         internal const float ReceiverHeight = .86f;
         private const float PurchaseSeconds = .60f;
+        private const float PaymentSeconds = .27f;
+        private static Gradient goldGradient;
         [SerializeField] private GameObject glow;
         [SerializeField, Min(.01f)] private float collectionSeconds = .26f;
         private TrailRenderer trail;
@@ -19,12 +21,22 @@ namespace Workerborn
         private float startDelay;
         private float fadeRemaining;
         private bool fading;
+        private float ordinaryWidth, ordinaryTrailTime, paymentScale;
+        private Gradient ordinaryGradient;
+        private Vector3 glowScale, paymentDestination;
+        private Transform payer;
         private PurchaseArc? purchaseArc;
+        internal bool IsGoldPayment { get; private set; }
 
         private void Awake()
         {
             trail = GetComponent<TrailRenderer>();
             trail.autodestruct = false;
+            ordinaryGradient = trail.colorGradient;
+            ordinaryWidth = trail.widthMultiplier;
+            ordinaryTrailTime = trail.time;
+            if (glow != null)
+                glowScale = glow.transform.localScale;
         }
 
         public void FollowDrop(GroundPickup item)
@@ -37,6 +49,11 @@ namespace Workerborn
         public void FlyTo(Transform target, Action<Vector3> arrived, float delay = 0f)
         {
             ResetTrail();
+            SetFlight(target, arrived, delay);
+        }
+
+        private void SetFlight(Transform target, Action<Vector3> arrived, float delay)
+        {
             start = transform.position;
             receiver = target;
             onArrival = arrived;
@@ -47,6 +64,14 @@ namespace Workerborn
 
         private void BeginFlight()
         {
+            if (IsGoldPayment)
+            {
+                if (payer != null)
+                    start = payer.position + Vector3.up * ReceiverHeight;
+                paymentDestination = receiver.position + Vector3.up * ReceiverHeight;
+                transform.position = start;
+                trail.Clear();
+            }
             if (glow != null)
                 glow.SetActive(true);
             trail.emitting = true;
@@ -57,6 +82,18 @@ namespace Workerborn
             FlyTo(target, arrived);
             purchaseArc = new PurchaseArc(start, target.position + Vector3.up * ReceiverHeight,
                 new Vector2(UnityEngine.Random.value, UnityEngine.Random.value));
+        }
+
+        internal void FlyPaymentTo(Transform source, Transform target, float size, float delay, Action<Vector3> arrived)
+        {
+            ResetTrail();
+            IsGoldPayment = true;
+            payer = source;
+            paymentScale = size;
+            trail.colorGradient = goldGradient ??= CreateGoldGradient();
+            trail.widthMultiplier = ordinaryWidth * size * .74f;
+            trail.time = .13f;
+            SetFlight(target, arrived, delay);
         }
 
         internal bool Advance(float deltaTime)
@@ -83,14 +120,24 @@ namespace Workerborn
                     BeginFlight();
                 }
                 age += deltaTime;
-                float t = Mathf.Clamp01(age / (purchaseArc.HasValue ? PurchaseSeconds : collectionSeconds));
-                Vector3 end = receiver.position + Vector3.up * ReceiverHeight;
-                transform.position = purchaseArc is PurchaseArc arc
-                    ? arc.PositionAt(t) + (end - arc.End) * t
-                    : Vector3.Lerp(start, end, t) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * .36f);
+                float duration = IsGoldPayment ? PaymentSeconds : purchaseArc.HasValue ? PurchaseSeconds : collectionSeconds;
+                float t = Mathf.Clamp01(age / duration);
+                if (IsGoldPayment)
+                {
+                    transform.position = Vector3.Lerp(start, paymentDestination, t);
+                    if (glow != null)
+                        glow.transform.localScale = glowScale * (paymentScale * (.8f + .3f * Mathf.Sin(t * 30f)));
+                }
+                else
+                {
+                    Vector3 end = receiver.position + Vector3.up * ReceiverHeight;
+                    transform.position = purchaseArc is PurchaseArc arc
+                        ? arc.PositionAt(t) + (end - arc.End) * t
+                        : Vector3.Lerp(start, end, t) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * .36f);
+                }
                 if (t < 1)
                     return false;
-                onArrival?.Invoke(receiver.position);
+                onArrival?.Invoke(IsGoldPayment ? paymentDestination : receiver.position);
             }
 
             trail.emitting = false;
@@ -107,6 +154,16 @@ namespace Workerborn
 
         internal void ResetTrail()
         {
+            if (IsGoldPayment)
+            {
+                trail.colorGradient = ordinaryGradient;
+                trail.widthMultiplier = ordinaryWidth;
+                trail.time = ordinaryTrailTime;
+                if (glow != null)
+                    glow.transform.localScale = glowScale;
+            }
+            IsGoldPayment = false;
+            payer = null;
             drop = default;
             receiver = null;
             onArrival = null;
@@ -119,6 +176,18 @@ namespace Workerborn
             trail.Clear();
             if (glow != null)
                 glow.SetActive(false);
+        }
+
+        private static Gradient CreateGoldGradient()
+        {
+            var gradient = new Gradient();
+            gradient.SetKeys(new[]
+            {
+                new GradientColorKey(new Color(1f, .94f, .55f), 0f),
+                new GradientColorKey(new Color(1f, .64f, .14f), .4f),
+                new GradientColorKey(new Color(1f, .46f, .05f), 1f)
+            }, new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(.8f, .4f), new GradientAlphaKey(0f, 1f) });
+            return gradient;
         }
 
         internal readonly struct PurchaseArc

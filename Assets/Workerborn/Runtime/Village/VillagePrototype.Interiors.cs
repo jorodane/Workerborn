@@ -113,7 +113,7 @@ namespace Workerborn
             }
             if (door == null || !door.CanInteract || !door.IsOpen || !traveler.AcceptsInteractionCommands || !traveler.CanRequestInteraction(door) ||
                 traveler.CharacterState.AwaitingIncarnation || !traveler.SharesMap(door.transform.position) ||
-                !traveler.InReach(door.Approach.position, 1f))
+                !traveler.InReach(door.Approach.position, 1f) || !CanUseDoorDestination(traveler, door))
                 return false;
 
             var room = door.Interior;
@@ -205,12 +205,14 @@ namespace Workerborn
         {
             firstDoor = null;
             distance = 0f;
+            if (!CanVisitArea(traveler, destination))
+                return false;
             Vector3 point = traveler.StandingPosition;
             // A guest room can reach another guest room through their two lobbies and the village.
             for (int crossings = 0; !SharesMap(point, destination); crossings++)
             {
                 var door = DoorToward(point, destination);
-                if (crossings == 4 || door == null || !door.CanInteract)
+                if (crossings == 4 || door == null || !door.CanInteract || !CanUseDoorDestination(traveler, door))
                     return false;
                 Vector3 approach = door.Approach.position;
                 if (!traveler.TryMeasurePathFrom(point, SurfacePosition(approach.x, approach.z), 0f,
@@ -227,6 +229,16 @@ namespace Workerborn
             distance += lastLeg;
             return true;
         }
+
+        internal bool CanVisitArea(HarvestWorker traveler, Vector3 position) =>
+            CanEnterInterior(traveler, InteriorAt(position.x, position.z));
+
+        internal bool CanUseDoorDestination(HarvestWorker traveler, VillageBuildingDoor door) =>
+            door != null && door.Interior is { } room && CanEnterInterior(traveler, door.IsExit ? room.Lobby : room);
+
+        private static bool CanEnterInterior(HarvestWorker traveler, VillageInteriorMap room) =>
+            room == null || traveler.IsLocallyControlled || traveler.HasPlayerOwner ||
+            room.AllowsNpc(traveler.GetComponent<VillageInteractable>()?.Definition);
 
         internal VillageBuildingDoor DoorToward(Vector3 origin, Vector3 destination)
         {
@@ -252,7 +264,7 @@ namespace Workerborn
 
         private bool TryWarpCharacter(HarvestWorker character, Vector3 destination, VillageInteriorMap room = null, bool toClouds = false)
         {
-            if (!TrySampleArrival(destination, room, toClouds, out var point) || !character.WarpTo(point))
+            if (!CanEnterInterior(character, room) || !TrySampleArrival(destination, room, toClouds, out var point) || !character.WarpTo(point))
                 return false;
             if (character == worker)
             {

@@ -25,8 +25,6 @@ namespace Workerborn
             }
             if (IsCurrentDialogue(interaction))
                 return;
-            if (interaction.Partner == game.Worker && interaction.Initiator != null)
-                game.Worker.FaceNewConversation(interaction.Initiator.StandingPosition);
             CloseDialogue();
             CloseWorldContext();
             dialogueInteraction = interaction;

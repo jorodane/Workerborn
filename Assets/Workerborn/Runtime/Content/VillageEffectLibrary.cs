@@ -15,7 +15,8 @@ namespace Workerborn
         [InspectorName("시체 소멸")] CorpseDespawn = 6,
         [InspectorName("전투 타격")] CombatHit = 7,
         [InspectorName("나무 착지")] TimberLanding = 8,
-        [InspectorName("도끼 타격")] TimberAxeImpact = 9
+        [InspectorName("도끼 타격")] TimberAxeImpact = 9,
+        [InspectorName("거래 골드 도착")] GoldPaymentArrival = 10
     }
 
     [Serializable]

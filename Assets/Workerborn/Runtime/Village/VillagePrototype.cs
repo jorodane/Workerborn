@@ -360,7 +360,6 @@ namespace Workerborn
                     return;
                 if (target.IsRemotePlayer)
                 {
-                    worker.FaceNewConversation(target.transform.position);
                     hud.CloseDialogue();
                     SendConversation(ConversationCommand.Start, target.RemotePlayerId);
                     return;
@@ -610,11 +609,12 @@ namespace Workerborn
             if (IsWorldTransitioning || buyer.CharacterState.AwaitingIncarnation || seller == null || !seller.Offers(id))
                 return false;
             var state = buyer.CharacterState;
+            int wallet = state.Gold;
             bool Buy() => placeOnCursor ? state.TryBuyForPlacement(id, quantity) : state.TryBuy(id, quantity);
             if (!(buyer.IsLocallyControlled ? Perform(Buy) : Buy()))
                 return false;
             if (SharesMap(buyer.transform.position) && SharesMap(seller.transform.position))
-                effects?.PlayPurchaseTrail(seller.transform, buyer.transform);
+                effects?.PlayTrade(seller.transform, buyer.transform, wallet - state.Gold);
             return true;
         }
 
@@ -622,21 +622,23 @@ namespace Workerborn
         {
             if (IsWorldTransitioning || seller.CharacterState.AwaitingIncarnation || buyer == null)
                 return false;
+            int wallet = seller.CharacterState.Gold;
             bool Sell() => seller.CharacterState.TrySellStack(entryId, quantity);
             if (!(seller.IsLocallyControlled ? Perform(Sell) : Sell()))
                 return false;
             if (SharesMap(seller.transform.position) && SharesMap(buyer.transform.position))
-                effects?.PlayPurchaseTrail(seller.transform, buyer.transform);
+                effects?.PlayTrade(seller.transform, buyer.transform, seller.CharacterState.Gold - wallet);
             return true;
         }
 
         internal bool BuyPersonalShopItem(HarvestWorker buyer, HarvestWorker seller, int listingId, int quantity)
         {
+            int wallet = buyer.CharacterState.Gold;
             if (IsWorldTransitioning || AwaitingWorldCommand ||
                 !seller.CharacterState.TrySellPersonalShopItem(buyer.CharacterState, listingId, quantity))
                 return false;
             if (SharesMap(seller.StandingPosition) && SharesMap(buyer.StandingPosition))
-                effects?.PlayPurchaseTrail(seller.transform, buyer.transform);
+                effects?.PlayTrade(seller.transform, buyer.transform, wallet - buyer.CharacterState.Gold);
             SaveGame(false);
             return true;
         }

@@ -198,6 +198,9 @@ namespace Workerborn
             lineEmoteId = 0;
         }
 
+        internal bool IsPointingForLine(HarvestWorker person) =>
+            lineEmoteId != 0 && gesturingActor == person && person.IsPointing(lineEmoteId);
+
         internal void PresentLine(HarvestWorker speaker, string line)
         {
             LineActor = speaker;

@@ -85,7 +85,7 @@ namespace Workerborn
 
         protected override void Interact(HarvestWorker worker)
         {
-            if (!worker.SharesMap(transform.position))
+            if (!worker.SharesMap(transform.position) || !village.CanUseDoorDestination(worker, this))
                 return;
             if (!IsOpen)
             {

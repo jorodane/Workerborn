@@ -80,6 +80,8 @@ namespace Workerborn
         private int consecutiveCollections;
         private float turnStartYaw, turnTargetYaw, turnStepAngle, turnStepSeconds, turnSeconds;
         private int turnSteps;
+        private ConversationInteraction facingConversation;
+        private Vector3? dutyDirection;
         internal bool IsReplica { get; private set; }
         internal Vector3 ConversationNamePosition => actor != null ? actor.NamePosition :
             TryGetComponent<VillageInteractable>(out var subject) ? subject.NamePosition : StandingPosition + Vector3.up * 1.8f;
@@ -273,6 +275,7 @@ namespace Workerborn
                 UpdateDialogueFollow();
             if (!working && !carried)
                 characterState?.RecoverStamina(Time.deltaTime, Action == WorkerAction.Sitting);
+            UpdateConversationFacing();
             UpdateStandingTurn();
             var motion = Action switch
             {
@@ -1232,11 +1235,15 @@ namespace Workerborn
             if (turnSteps > 0 && Mathf.Abs(Mathf.DeltaAngle(turnTargetYaw, targetYaw)) < 1f)
                 return;
             turnStartYaw = transform.eulerAngles.y;
-            turnTargetYaw = targetYaw;
             float angle = Mathf.DeltaAngle(turnStartYaw, targetYaw);
-            StopStandingTurn();
             if (Mathf.Abs(angle) < 1f)
+            {
+                if (turnSteps != 0)
+                    StopStandingTurn();
                 return;
+            }
+            StopStandingTurn();
+            turnTargetYaw = targetYaw;
             turnSteps = Mathf.CeilToInt(Mathf.Abs(angle) / 90f);
             turnStepAngle = angle / turnSteps;
             turnStepSeconds = Mathf.Lerp(.24f, .58f, Mathf.Abs(turnStepAngle) / 90f);
@@ -1269,11 +1276,38 @@ namespace Workerborn
             animationDriver?.StopStandingTurn();
         }
 
-        internal void FaceNewConversation(Vector3 position)
+        private ConversationInteraction ConversationToFace =>
+            IncomingConversation is { IsActive: true, Initiator: { HasPlayerOwner: true } } incoming ? incoming :
+            OutgoingConversation is { IsActive: true, Partner: { HasPlayerOwner: true } } outgoing ? outgoing : ObservedConversation;
+
+        internal void SetDutyDirection(Vector3? direction) => dutyDirection = direction;
+
+        internal bool IsPointing(int emoteId) => animationDriver?.CurrentEmote is { } emote &&
+            emote.id == emoteId && emote.gesture == (int)ConversationGesture.Point;
+
+        private void UpdateConversationFacing()
         {
-            if (ObservedConversation?.IsActive == true || !SharesMap(position))
+            var conversation = ConversationToFace;
+            if (conversation?.IsActive != true)
+                conversation = null;
+            bool changed = facingConversation != conversation;
+            facingConversation = conversation;
+            if (conversation?.IsPointingForLine(this) == true)
                 return;
-            FaceConversationPartner(position);
+            if (changed)
+                StopStandingTurn();
+            if (!CanTurnInPlace || turnSteps != 0)
+                return;
+
+            var partner = conversation?.Other(this);
+            if (partner != null && partner.isActiveAndEnabled && SharesMap(partner.StandingPosition) &&
+                InReach(partner.StandingPosition, ConversationRange))
+            {
+                FaceConversationPartner(partner.StandingPosition);
+                return;
+            }
+            if (dutyDirection is Vector3 direction)
+                TurnInPlace(direction);
         }
 
         internal void StopWorkForConversation()

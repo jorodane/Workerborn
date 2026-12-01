@@ -50,7 +50,7 @@ namespace Workerborn
             {
                 var interior = plotInterior?.Entrance.BuildingId == spawnBuilding ? plotInterior :
                     instanceId == null && interiors.TryGetValue(spawnBuilding, out var room) ? room : null;
-                if (interior != null)
+                if (interior != null && interior.AllowsNpc(npc.Definition))
                 {
                     var spawn = interior.ResidentSpawnPoint;
                     actor.transform.SetPositionAndRotation(spawn.position, spawn.rotation);

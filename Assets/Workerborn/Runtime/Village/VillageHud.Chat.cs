@@ -26,7 +26,7 @@ namespace Workerborn
         {
             if (chatLayer == null)
                 return;
-            chatLayer.anchoredPosition = new Vector2(-12f, BottomMenuClearance);
+            chatLayer.anchoredPosition = new Vector2(-12f, BottomMargin);
             chatLayer.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,
                 Mathf.Clamp(CanvasRect.rect.width * .30f - 12f, 0f, 520f));
         }

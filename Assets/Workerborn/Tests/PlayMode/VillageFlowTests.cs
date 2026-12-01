@@ -150,16 +150,16 @@ namespace Workerborn.Tests
             Assert.That(interaction.IsActive, Is.False);
         }
 
-        public enum LunchScenario { Merchant, PlayerShopInGuestRoom, PlayerShopAfterClosing }
+        public enum LunchScenario { Merchant, PrivateGuestRoomShop, PlayerShop, PlayerShopAfterClosing }
         private static readonly LunchScenario[] LenaLunchScenarios =
-            { LunchScenario.Merchant, LunchScenario.PlayerShopInGuestRoom, LunchScenario.PlayerShopAfterClosing };
+            { LunchScenario.Merchant, LunchScenario.PrivateGuestRoomShop, LunchScenario.PlayerShop, LunchScenario.PlayerShopAfterClosing };
 
         [UnityTest]
         public IEnumerator HungryLenaResolvesHerCurrentDutyAfterBuyingAndEatingLunch(
             [ValueSource(nameof(LenaLunchScenarios))] LunchScenario scenario)
         {
-            bool playerShop = scenario != LunchScenario.Merchant;
-            bool guestRoomShop = scenario == LunchScenario.PlayerShopInGuestRoom;
+            bool playerShop = scenario is LunchScenario.PlayerShop or LunchScenario.PlayerShopAfterClosing;
+            bool guestRoomShop = scenario == LunchScenario.PrivateGuestRoomShop;
             bool afterClosing = scenario == LunchScenario.PlayerShopAfterClosing;
             var inn = WorldInteractable.Active.OfType<VillageBuildingDoor>().Single(door => door.BuildingId == "inn");
             var reception = inn.Interior.GetComponentInChildren<VillageFacility>().StandingPoint.position;
@@ -183,20 +183,43 @@ namespace Workerborn.Tests
             var seller = merchant.GetComponent<HarvestWorker>();
             int listing = 0;
             int otherListing = 0;
-            if (playerShop)
+            if (playerShop || guestRoomShop)
             {
-                seller = game.Worker;
-                Assert.That(seller.TryGetReachablePoint(inn.Approach.position, 0f, out var outside), Is.True);
-                Assert.That(seller.WarpTo(outside), Is.True);
+                var player = game.Worker;
+                Assert.That(player.TryGetReachablePoint(inn.Approach.position, 0f, out var outside), Is.True);
+                Assert.That(player.WarpTo(outside), Is.True);
                 Assert.That(game.State.Inventory.TryAdd(ItemIds.Bread, 1), Is.True);
                 listing = game.State.Inventory.Entries.Single(entry => entry.ItemId == ItemIds.Bread).Id;
                 Assert.That(game.State.TryListPersonalShopItem(listing), Is.True);
                 if (guestRoomShop)
                 {
-                    inn.RequestInteraction(seller);
+                    inn.RequestInteraction(player);
                     yield return Until(() => game.CurrentInterior == inn.Interior && !game.IsWorldTransitioning, 4f);
-                    inn.Interior.GuestRoomDoor.RequestInteraction(seller);
+                    var guestDoor = inn.Interior.GuestRoomDoor;
+                    guestDoor.RequestInteraction(player);
                     yield return Until(() => game.CurrentInterior == inn.Interior.GuestRoom && !game.IsWorldTransitioning, 8f);
+                    Assert.That(game.CanVisitArea(player, player.StandingPosition), Is.True);
+                    Assert.That(game.TryMeasureRoute(lena, player.StandingPosition, 1f, out _, out _), Is.False);
+                    Assert.That(lena.WarpTo(guestDoor.Approach.position), Is.True);
+                    Assert.That(game.UseBuildingDoor(lena, guestDoor), Is.False);
+                    Assert.That(lena.SharesMap(inn.Interior.Arrival.position), Is.True);
+                    var allowed = typeof(NpcDefinition).GetField("allowedInteriorIds", BindingFlags.Instance | BindingFlags.NonPublic);
+                    var original = allowed.GetValue(keeper.Definition);
+                    try
+                    {
+                        allowed.SetValue(keeper.Definition, new[] { inn.Interior.GuestRoom.Id });
+                        Assert.That(game.TryMeasureRoute(lena, player.StandingPosition, 1f, out var allowedDoor, out _), Is.True);
+                        Assert.That(allowedDoor, Is.SameAs(guestDoor));
+                    }
+                    finally
+                    {
+                        allowed.SetValue(keeper.Definition, original);
+                    }
+                }
+                else
+                    seller = player;
+                if (scenario == LunchScenario.PlayerShop)
+                {
                     Assert.That(game.State.Inventory.TryAdd(ItemIds.Bread, servings + 1), Is.True);
                     otherListing = game.State.Inventory.Entries.Single(entry => entry.ItemId == ItemIds.Bread && !entry.IsListed).Id;
                     Assert.That(game.State.TryListPersonalShopItem(otherListing), Is.True);
@@ -208,10 +231,9 @@ namespace Workerborn.Tests
             Assert.That(state.NpcMealDue, Is.True);
             Assert.That(game.TryMeasureRoute(lena, seller.StandingPosition, merchant.InteractionDistance * .7f,
                 out var firstDoor, out _), Is.True);
-            Assert.That(firstDoor, Is.SameAs(guestRoomShop ? inn.Interior.GuestRoomDoor : inn.Interior.Exit));
+            Assert.That(firstDoor, Is.SameAs(inn.Interior.Exit));
             keeper.Routine.enabled = true;
-            Vector3 shoppingMap = guestRoomShop ? seller.StandingPosition : inn.Approach.position;
-            yield return Until(() => lena.SharesMap(shoppingMap), 10f);
+            yield return Until(() => lena.SharesMap(inn.Approach.position), 10f);
             Assert.That(game.CurrentInterior, Is.SameAs(guestRoomShop ? inn.Interior.GuestRoom : null));
             var shopWindow = playerShop ? ConversationWindow.PersonalShop : ConversationWindow.MerchantShop;
             yield return Until(() => lena.ShoppingConversation?.Window == shopWindow, 25f);
@@ -225,8 +247,10 @@ namespace Workerborn.Tests
             Assert.That(state.Inventory.Count(ItemIds.Bread), Is.EqualTo(servings - 1));
             if (playerShop)
                 Assert.That(game.State.FindPersonalShopListing(listing), Is.Null);
-            if (guestRoomShop)
+            if (otherListing != 0)
                 Assert.That(game.State.FindPersonalShopListing(otherListing).Quantity, Is.EqualTo(2));
+            if (guestRoomShop)
+                Assert.That(game.State.FindPersonalShopListing(listing).Quantity, Is.EqualTo(1));
             if (afterClosing)
             {
                 yield return Until(() => keeper.CurrentActivity == NpcActivity.Idle, 6f);
@@ -460,6 +484,8 @@ namespace Workerborn.Tests
             Vector3 direction = Vector3.ProjectOnPlane(near - player.StandingPosition, Vector3.up).normalized;
             player.transform.rotation = Quaternion.LookRotation(-direction);
             resident.transform.rotation = Quaternion.LookRotation(direction);
+            resident.SetDutyDirection(direction);
+            Assert.That(resident.CommandEmote(ConversationGesture.Wave), Is.Positive);
 
             farmer.RequestInteraction(player);
             Assert.That(game.Hud.IsDialogueOpen, Is.True);
@@ -483,7 +509,8 @@ namespace Workerborn.Tests
             player.CommandMove(NearbyDestination(2f, direct: true));
             Assert.That(game.Hud.IsDialogueOpen, Is.False);
             Assert.That(player.Action, Is.EqualTo(WorkerAction.Moving));
-            yield return null;
+            yield return Until(() => Vector3.Dot(resident.transform.forward, direction) > .999f, 2f);
+            Assert.That(Vector3.Distance(resident.StandingPosition, near), Is.LessThan(.02f));
         }
 
         [UnityTest]
@@ -3153,10 +3180,10 @@ namespace Workerborn.Tests
             var interaction = buyer.ShoppingConversation;
             Assert.That(game.Worker.ShoppingConversation, Is.SameAs(interaction));
             Assert.That(interaction.Window, Is.EqualTo(ConversationWindow.PersonalShop));
-            yield return null;
             var sellerThought = game.Hud.GetComponentsInChildren<ConversationThoughtView>(true)
                 .Single(thought => thought.Owner == game.Worker && thought.Interaction == interaction);
-            Assert.That(sellerThought.gameObject.activeInHierarchy, Is.False);
+            yield return Until(() => sellerThought.gameObject.activeInHierarchy, 2f);
+            Assert.That(sellerThought.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(farmer.DisplayName));
             Assert.That(game.Hud.IsDialogueOpen, Is.False);
             Assert.That(game.Hud.IsShopOpen, Is.False);
             int price = ItemCatalog.Get(ItemIds.Branch).Price;
@@ -3266,6 +3293,33 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator GoldPaymentUsesStraightTrailsSizedByDenominationAndBurstsAtTheSeller()
+        {
+            var effects = UnityEngine.Object.FindFirstObjectByType<VillageEffects>();
+            var buyer = game.Worker.transform;
+            var seller = game.FindInteraction(VillageRole.Merchant).transform;
+            Vector3 paymentStart = buyer.position + Vector3.up * LootFlightTrail.ReceiverHeight;
+            Vector3 paymentEnd = seller.position + Vector3.up * LootFlightTrail.ReceiverHeight;
+            effects.Clear();
+            effects.PlayTrade(seller, buyer, 65);
+
+            var flights = effects.GetComponentsInChildren<LootFlightTrail>();
+            var item = flights.Single(trail => !trail.IsGoldPayment);
+            var payment = flights.Where(trail => trail.IsGoldPayment).ToArray();
+            Assert.That(Vector3.Distance(item.transform.position, paymentEnd), Is.LessThan(.001f));
+            Assert.That(payment, Has.Length.EqualTo(11));
+            Assert.That(payment.All(trail => Vector3.Distance(trail.transform.position, paymentStart) < .001f), Is.True);
+            var denominations = payment.GroupBy(trail => trail.GetComponent<TrailRenderer>().widthMultiplier)
+                .OrderBy(group => group.Key).Select(group => group.Count());
+            Assert.That(denominations, Is.EqualTo(new[] { 5, 6 }));
+            var first = payment.Single(trail => trail.GetComponent<TrailRenderer>().emitting);
+            Assert.That(first.Advance(.135f), Is.False);
+            Assert.That(Vector3.Distance(first.transform.position, (paymentStart + paymentEnd) * .5f), Is.LessThan(.001f));
+            yield return Until(() => effects.transform.Cast<Transform>().Any(instance => instance.name == "GoldPaymentBurst(Clone)" &&
+                instance.gameObject.activeSelf && Vector3.Distance(instance.position, seller.position + Vector3.up * LootFlightTrail.ReceiverHeight) < .2f), 2f);
+        }
+
+        [UnityTest]
         public IEnumerator TradeQuantityOpensAtTheClickAndLocksBothItemGrids()
         {
             var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -3288,7 +3342,8 @@ namespace Workerborn.Tests
                 {
                     Vector3 origin = sender.position + Vector3.up * LootFlightTrail.ReceiverHeight;
                     return UnityEngine.Object.FindObjectsByType<LootFlightTrail>(FindObjectsSortMode.None)
-                        .Any(trail => (trail.transform.position - origin).sqrMagnitude < .0001f && trail.GetComponent<TrailRenderer>().emitting);
+                        .Any(trail => !trail.IsGoldPayment && (trail.transform.position - origin).sqrMagnitude < .0001f &&
+                            trail.GetComponent<TrailRenderer>().emitting);
                 }
                 var stock = shop.GetComponentInChildren<UiItemView>().GetComponent<Button>();
                 var potatoCell = inventory.ItemLayer.GetComponentsInChildren<InventoryItemDrag>().Single(cell => cell.EntryId == potato.Id);
@@ -3759,6 +3814,38 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheMapQuestsSkillsAndCharacterOpenFromTheirOwnHudPanels()
+        {
+            var normal = game.Hud.transform.Find("Normal HUD");
+            var mini = normal.Find("Mini map");
+            var trackerHeader = mini.Find("Quest progress header");
+            var status = normal.Find("Character status");
+            Assert.That(normal.Find("System bar"), Is.Null);
+            var questTitle = trackerHeader.Find("Quest progress title").GetComponent<TMP_Text>();
+            var mapButton = FindButton(mini, "지도");
+            var questButton = FindButton(trackerHeader, "퀘스트");
+            Assert.That(questTitle.text, Is.EqualTo("진행 중인 퀘스트"));
+            Assert.That(questButton.transform.position.x, Is.LessThan(questTitle.transform.position.x));
+            Assert.That(mapButton.transform.position.x, Is.GreaterThan(mini.Find("Village name").position.x));
+            var controls = new (Button Button, string Window)[]
+            {
+                (mapButton, "map"),
+                (questButton, "quests"),
+                (FindButton(status, "스킬"), "skills"),
+                (FindButton(status, "캐릭터"), "character")
+            };
+            foreach (var (button, window) in controls)
+            {
+                button.onClick.Invoke();
+                var panel = game.Hud.GetComponentsInChildren<VillageWindowView>().Single(view => view.Id == window);
+                Assert.That(panel.IsOpen, Is.True);
+                button.onClick.Invoke();
+                Assert.That(panel.IsOpen, Is.False);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator QuestProgressShowsThreeQuestsAndSeparatesReportingFromDelivery()
         {
             var state = game.State;
@@ -3900,10 +3987,8 @@ namespace Workerborn.Tests
             try
             {
                 Canvas.ForceUpdateCanvases();
-                var menu = (RectTransform)game.Hud.transform.Find("Normal HUD/System bar");
-                float chatBottom = chatLayer.TransformPoint(chatLayer.rect.min).y;
                 float chatLeft = chatLayer.TransformPoint(chatLayer.rect.min).x;
-                Assert.That(chatBottom, Is.GreaterThan(menu.TransformPoint(menu.rect.max).y));
+                Assert.That(chatLayer.anchoredPosition.y, Is.EqualTo(10f));
                 Assert.That(chatLeft, Is.GreaterThan(game.Hud.CanvasRect.TransformPoint(game.Hud.CanvasRect.rect.center).x));
                 Assert.That(chatLayer.pivot, Is.EqualTo(Vector2.right));
                 var playerHealth = overhead.Nameplate.transform.Find("Health bar");

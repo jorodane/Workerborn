@@ -311,8 +311,7 @@ namespace Workerborn
             if (character.InReach(standing, .25f))
             {
                 waitingActivity = target.Activity;
-                if (character.ObservedConversation?.IsActive != true && target.Facility.StandingDirection is Vector3 direction)
-                    character.TurnInPlace(direction);
+                character.SetDutyDirection(target.Facility.StandingDirection);
             }
             else
                 character.CommandMove(standing, walk: true);
@@ -496,6 +495,8 @@ namespace Workerborn
 
         private void ClearGoal()
         {
+            if (character != null)
+                character.SetDutyDirection(null);
             planned = false;
             waitingActivity = NpcActivity.Idle;
             facilityDoor = null;

@@ -17,6 +17,10 @@ namespace Workerborn
         [SerializeField, Min(0.5f)] private float interactionDistance = 1.8f;
         [SerializeField, Tooltip("Building ID to start inside when the resident has no saved position.")]
         private string spawnInsideBuilding;
+        [SerializeField, Tooltip("Only enter the interiors explicitly allowed below.")]
+        private bool limitInteriorAccess;
+        [SerializeField, Tooltip("Interior IDs this resident may enter. Use the building ID for a lobby and append /guest for its guest room.")]
+        private string[] allowedInteriorIds;
         [SerializeField] private NpcScheduleEntry[] dailySchedule;
         [SerializeField] private ItemDefinition startingFood;
         [SerializeField, Min(0)] private int startingFoodCount;
@@ -44,6 +48,10 @@ namespace Workerborn
         internal int StartingFoodCount => startingFoodCount;
         internal int MealStockTarget => Mathf.Clamp(mealStockTarget, 1, 20);
         internal int ShoppingGold => shoppingGold;
+
+        internal bool CanEnterInterior(string interiorId, bool restricted) =>
+            (!limitInteriorAccess && !restricted) || allowedInteriorIds != null &&
+            System.Array.IndexOf(allowedInteriorIds, interiorId) >= 0;
 
         [System.Serializable]
         private sealed class StockTarget

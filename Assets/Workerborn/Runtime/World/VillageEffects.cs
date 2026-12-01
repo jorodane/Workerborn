@@ -108,20 +108,56 @@ namespace Workerborn
             }
         }
 
-        internal void PlayPurchaseTrail(Transform seller, Transform buyer)
+        internal void PlayTrade(Transform seller, Transform buyer, int gold)
         {
             if (!isActiveAndEnabled || seller == null || buyer == null)
                 return;
             if (trails.TryGetValue(VillageEffectKind.PickupTrail, out var pool))
+            {
                 StartTrail(pool, seller.position + Vector3.up * LootFlightTrail.ReceiverHeight).FlyPurchaseTo(buyer, playPickup);
+                if (gold > 0)
+                    PlayGoldPayment(pool, buyer, seller, gold);
+            }
             else
+            {
                 PlayPickup(buyer.position);
+                if (gold > 0)
+                    Play(VillageEffectKind.GoldPaymentArrival, seller.position + Vector3.up * LootFlightTrail.ReceiverHeight, GoldBurstScale(gold));
+            }
         }
 
-        private void Play(VillageEffectKind effect, Vector3 position)
+        private void PlayGoldPayment(PrefabPool<LootFlightTrail> pool, Transform payer, Transform recipient, int amount)
+        {
+            int count = 0, divisor = 1, place = 0;
+            for (int left = amount; left > 0; left /= 10)
+            {
+                count += left % 10;
+                if (left >= 10)
+                {
+                    divisor *= 10;
+                    place++;
+                }
+            }
+            float step = Mathf.Min(.045f, .58f / Mathf.Max(1, count - 1));
+            int index = 0;
+            Vector3 start = payer.position + Vector3.up * LootFlightTrail.ReceiverHeight;
+            float burstScale = GoldBurstScale(amount);
+            Action<Vector3> burst = position => Play(VillageEffectKind.GoldPaymentArrival, position, burstScale);
+            for (; divisor > 0; divisor /= 10, place--)
+            {
+                int digits = amount / divisor % 10;
+                float size = .68f + place * .33f;
+                for (int i = 0; i < digits; i++, index++)
+                    StartTrail(pool, start).FlyPaymentTo(payer, recipient, size, index * step, index == count - 1 ? burst : null);
+            }
+        }
+
+        private static float GoldBurstScale(int amount) => .65f + Mathf.Log10(amount) * .26f;
+
+        private void Play(VillageEffectKind effect, Vector3 position, float scale = 1f)
         {
             if (isActiveAndEnabled && bursts.TryGetValue(effect, out var burst))
-                playing.Add((burst.Pool, burst.Pool.Play(position), Time.time + burst.Lifetime));
+                playing.Add((burst.Pool, burst.Pool.Play(position, scale), Time.time + burst.Lifetime));
         }
 
         private LootFlightTrail StartTrail(PrefabPool<LootFlightTrail> pool, Vector3 position)
@@ -178,10 +214,12 @@ namespace Workerborn
         private sealed class ParticlePool
         {
             private readonly PrefabPool<Transform> instances;
+            private readonly Vector3 prefabScale;
             private readonly Dictionary<Transform, ParticleSystem[]> systems = new Dictionary<Transform, ParticleSystem[]>();
 
             public ParticlePool(Transform prefab, Transform parent)
             {
+                prefabScale = prefab.localScale;
                 instances = new PrefabPool<Transform>(prefab, parent, Prepare);
             }
 
@@ -199,10 +237,11 @@ namespace Workerborn
                 systems.Add(instance, particles);
             }
 
-            public Transform Play(Vector3 position)
+            public Transform Play(Vector3 position, float scale)
             {
                 var instance = instances.Rent();
                 instance.SetPositionAndRotation(position, Quaternion.identity);
+                instance.localScale = prefabScale * scale;
                 instance.gameObject.SetActive(true);
                 foreach (var particle in systems[instance])
                     if (particle.gameObject.activeInHierarchy && particle.main.playOnAwake)

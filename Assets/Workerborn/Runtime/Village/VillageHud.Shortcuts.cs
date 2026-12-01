@@ -22,7 +22,7 @@ namespace Workerborn
         private const float DockMargin = 14f;
         private const float RowGap = 6f;
         private const float TradeGap = 10f;
-        private const float BottomMenuClearance = 32f;
+        private const float BottomMargin = 10f;
 
         private bool ShiftBankActive => shiftLatched ^ WorkerbornInput.Held("Gameplay/ShortcutBank");
         private int ShortcutOffset => ShiftBankActive ? VillageState.ItemShortcutCount : 0;
@@ -115,12 +115,12 @@ namespace Workerborn
         private void FitInventory(InventoryWindowView inventory, float shopHeight = 0f)
         {
             var canvas = CanvasRect.rect;
-            float height = canvas.height + InventoryDockTop - BottomMenuClearance;
+            float height = canvas.height + InventoryDockTop - BottomMargin;
             float stack = inventory.Rect.rect.height + shopHeight;
             float fit = Mathf.Min(height / stack, (canvas.width - DockMargin * 2f) / inventory.Rect.rect.width);
             inventory.Rect.localScale = Vector3.one * Mathf.Clamp(fit, .1f, shortcutScale);
             var position = inventory.Rect.anchoredPosition;
-            float lowest = shopHeight > 0f ? -canvas.height + BottomMenuClearance + stack * inventory.Rect.localScale.y : -canvas.height;
+            float lowest = shopHeight > 0f ? -canvas.height + BottomMargin + stack * inventory.Rect.localScale.y : -canvas.height;
             inventory.Rect.anchoredPosition = new Vector2(position.x,
                 Mathf.Clamp(position.y, Mathf.Min(lowest, InventoryDockTop), InventoryDockTop));
             WindowDragHandle.KeepOnScreen(inventory.Rect);
@@ -173,7 +173,7 @@ namespace Workerborn
                     if (bag.xMax > canvas.center.x - halfWidth && bag.xMin < canvas.center.x + halfWidth)
                         y = Mathf.Min(y, bag.yMin - canvas.yMax - DockMargin);
                 }
-                float minimum = -canvas.height + announcement.rect.height + BottomMenuClearance;
+                float minimum = -canvas.height + announcement.rect.height + BottomMargin;
                 announcement.anchoredPosition = Vector2.up * Mathf.Max(minimum, y);
             }
         }

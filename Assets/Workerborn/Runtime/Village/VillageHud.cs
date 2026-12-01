@@ -243,13 +243,8 @@ namespace Workerborn
                     return;
                 if (IsShopOpen)
                     TryLeaveDialogue();
-                else if (!CloseFocusedWindow())
-                {
-                    if (IsHoldingItem)
-                        CancelItemDrag();
-                    else
-                        OpenWindow("system")?.Refresh();
-                }
+                else if (!CloseFocusedWindow() && IsHoldingItem)
+                    CancelItemDrag();
                 return;
             }
 

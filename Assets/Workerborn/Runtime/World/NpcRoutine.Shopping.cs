@@ -27,7 +27,7 @@ namespace Workerborn
             (FreeToTalk || character.Action == WorkerAction.Moving) && !AtCheckout && !HoldingConversation &&
             state is (RoutineState.Inactive or RoutineState.Scheduled or RoutineState.Serving);
         private bool CanVisitPersonalShop => npc.CanInteract && !game.Hud.IsShopOpen &&
-            game.Worker.isActiveAndEnabled &&
+            game.Worker.isActiveAndEnabled && game.CanVisitArea(character, game.Worker.StandingPosition) &&
             (game.Worker.Conversation == null || game.Worker.Conversation.Other(game.Worker) == character) &&
             (game.Worker.ShoppingConversation == null || game.Worker.ShoppingConversation == shoppingInteraction);
         private bool CanBrowsePersonalShop => ReadyToTrade && CanVisitPersonalShop &&
