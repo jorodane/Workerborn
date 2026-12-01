@@ -136,10 +136,7 @@ namespace Workerborn
             Vector3 origin = traveler.StandingPosition;
             if (InteriorAt(origin.x, origin.z) != (exiting ? room : room.Lobby))
                 return false;
-            var destination = exiting ? room.Lobby : room;
-            Transform arrival = room.Arrival;
-            if (exiting)
-                arrival = destination != null ? destination.GuestRoomDoor?.Approach ?? destination.Arrival : room.Entrance.Approach;
+            var arrival = DoorArrival(door, out var destination);
             return traveler.IsLocallyControlled
                 ? TravelToInterior(arrival, destination, traveler.DialogueToKeepAt(door))
                 : ArriveAtInterior(traveler, arrival, destination);
@@ -218,10 +215,32 @@ namespace Workerborn
             return InteriorAt(first.x, first.z) == InteriorAt(second.x, second.z);
         }
 
-        internal WorldInteractable ShopApproach(HarvestWorker visitor, VillageInteractable merchant)
+        internal bool TryMeasureRoute(HarvestWorker traveler, Vector3 destination, float offset,
+            out VillageBuildingDoor firstDoor, out float distance)
         {
-            Vector3 seller = merchant.transform.position;
-            return visitor.SharesMap(seller) ? merchant : DoorToward(visitor.StandingPosition, seller);
+            firstDoor = null;
+            distance = 0f;
+            Vector3 point = traveler.StandingPosition;
+            // A guest room can reach another guest room through their two lobbies and the village.
+            for (int crossings = 0; !SharesMap(point, destination); crossings++)
+            {
+                var door = DoorToward(point, destination);
+                if (crossings == 4 || door == null || !door.CanInteract)
+                    return false;
+                Vector3 approach = door.Approach.position;
+                if (!traveler.TryMeasurePathFrom(point, SurfacePosition(approach.x, approach.z), 0f,
+                    requireSight: false, out float leg))
+                    return false;
+                var arrival = DoorArrival(door, out var room);
+                if (arrival == null || !TrySampleArrival(arrival.position, room, toClouds: false, out point))
+                    return false;
+                firstDoor ??= door;
+                distance += leg;
+            }
+            if (!traveler.TryMeasurePathFrom(point, destination, offset, requireSight: true, out float lastLeg))
+                return false;
+            distance += lastLeg;
+            return true;
         }
 
         internal VillageBuildingDoor DoorToward(Vector3 origin, Vector3 destination)
@@ -234,17 +253,21 @@ namespace Workerborn
             return door != null && door.IsOpen && door.Approach != null ? door : null;
         }
 
+        private static Transform DoorArrival(VillageBuildingDoor door, out VillageInteriorMap destination)
+        {
+            var room = door.Interior;
+            destination = door.IsExit ? room.Lobby : room;
+            if (!door.IsExit)
+                return room.Arrival;
+            return destination != null ? destination.GuestRoomDoor?.Approach ?? destination.Arrival : room.Entrance.Approach;
+        }
+
         private bool TryWarpToMap(Vector3 destination, VillageInteriorMap room = null, bool toClouds = false) =>
             TryWarpCharacter(worker, destination, room, toClouds);
 
         private bool TryWarpCharacter(HarvestWorker character, Vector3 destination, VillageInteriorMap room = null, bool toClouds = false)
         {
-            Vector3 surface = SurfacePosition(destination.x, destination.z);
-            if (!NavMesh.SamplePosition(surface, out var landing, 2f, NavMesh.AllAreas))
-                return false;
-            Vector3 point = landing.position;
-            bool cloudPosition = rebirthZone?.Contains(point.x, point.z) == true;
-            if (toClouds != cloudPosition || InteriorAt(point.x, point.z) != room || !character.WarpTo(point))
+            if (!TrySampleArrival(destination, room, toClouds, out var point) || !character.WarpTo(point))
                 return false;
             if (character == worker)
             {
@@ -255,6 +278,16 @@ namespace Workerborn
                 lighting?.SetInteriorBackground(room != null);
             }
             return true;
+        }
+
+        private bool TrySampleArrival(Vector3 destination, VillageInteriorMap room, bool toClouds, out Vector3 point)
+        {
+            point = default;
+            Vector3 surface = SurfacePosition(destination.x, destination.z);
+            if (!NavMesh.SamplePosition(surface, out var landing, 2f, NavMesh.AllAreas))
+                return false;
+            point = landing.position;
+            return toClouds == (rebirthZone?.Contains(point.x, point.z) == true) && InteriorAt(point.x, point.z) == room;
         }
 
         private bool TryRestoreInterior(InteriorPositionSave save, out VillageInteriorMap room, out Vector3 position)

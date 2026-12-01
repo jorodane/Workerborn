@@ -14,7 +14,7 @@ namespace Workerborn
         private VillageBuildingDoor dialogueDoor;
         private NavMeshPath leftDialoguePath, rightDialoguePath;
         private bool followingDialogue;
-        private float nextDialoguePath, nextConversationApproachPath;
+        private float nextDialoguePath;
         private Vector3 dialogueHeading;
         private float dialogueFollowGap;
 
@@ -26,16 +26,6 @@ namespace Workerborn
         {
             if (IsLocallyControlled && village?.Hud.IsDialogueOpen == true)
                 village.Hud.CloseDialogue(animate: true);
-        }
-
-        private void RefreshConversationApproach()
-        {
-            if (!IsLocallyControlled || Time.time < nextConversationApproachPath ||
-                interactionTarget is not VillageInteractable speaker ||
-                !speaker.TryGetComponent<HarvestWorker>(out var partner) || partner.Action != WorkerAction.Moving)
-                return;
-            nextConversationApproachPath = Time.time + DialoguePathInterval;
-            RetryMovingTargetApproach();
         }
 
         private void UpdateDialogueFollow()

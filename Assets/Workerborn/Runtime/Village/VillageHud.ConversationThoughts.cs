@@ -51,7 +51,8 @@ namespace Workerborn
                 }
                 i++;
                 var layer = (RectTransform)thought.transform.parent;
-                if (game.IsWorldTransitioning || !owner.isActiveAndEnabled || !other.isActiveAndEnabled ||
+                if (game.IsWorldTransitioning || interaction.Initiator == game.Worker || owner == game.Worker ||
+                    !owner.isActiveAndEnabled || !other.isActiveAndEnabled ||
                     !game.SharesMap(other.StandingPosition) ||
                     !PickupNames.TryProject(game, layer, owner.StandingPosition, owner.ConversationNamePosition, out var point, out float depth))
                 {

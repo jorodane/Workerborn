@@ -16,6 +16,9 @@ namespace Workerborn
         [SerializeField] private Button leave;
         [SerializeField] private TMP_Text leaveLabel;
         [SerializeField] private UiActionView dialogueChoice;
+        [SerializeField] private Button sharing;
+        [SerializeField] private Image sharingIcon;
+        [SerializeField] private Sprite unlockedIcon;
         [SerializeField] private GameObject jobInfo;
         [SerializeField] private TMP_Text jobTitle;
         [SerializeField] private TMP_Text jobDetails;
@@ -29,7 +32,8 @@ namespace Workerborn
         private bool atOpening, smallTalkOpen;
         private bool confirmingRebirth, confirmingEra, trading, waitingForWorldReply;
         private enum LookPart { Body, Hair, Face, Outfit }
-        private UiActionView nextPage, sharing;
+        private UiActionView nextPage;
+        private Sprite lockedIcon;
         private int replyCount;
         private string presentedText, followUp;
         private string laidOutText;
@@ -43,7 +47,9 @@ namespace Workerborn
         private int seenConversationVersion;
         private const float ChoiceHeight = 36f;
         private const float ChoiceGap = 8f;
-        private const float ChoiceOffset = 24f;
+        private const float ChoiceOffset = 14f;
+        private const float BubbleHeadGap = 16f;
+        private const float JobCardGap = 14f;
         private const float HorizontalPadding = 16f;
         private const float VerticalPadding = 30f;
         private const float MaximumWidth = 504f;
@@ -58,13 +64,23 @@ namespace Workerborn
             nextPage = Instantiate(dialogueChoice, choices.transform);
             nextPage.Bind("다음", () => TryAdvancePage());
             DisableButtonSelection(nextPage.GetComponent<Button>());
-            sharing = Instantiate(dialogueChoice, speaker.transform.parent);
-            var shareRect = (RectTransform)sharing.transform;
-            shareRect.anchorMin = shareRect.anchorMax = shareRect.pivot = Vector2.one;
-            shareRect.anchoredPosition = new Vector2(-12f, 7f);
-            shareRect.sizeDelta = new Vector2(110f, 26f);
-            DisableButtonSelection(sharing.GetComponent<Button>());
+            lockedIcon = sharingIcon.sprite;
+            sharing.onClick.AddListener(() =>
+            {
+                Hud.ToggleDialogueSharing();
+                RefreshSharing();
+            });
+            DisableButtonSelection(sharing);
             body.overflowMode = TextOverflowModes.Page;
+        }
+
+        internal string SharingHint(Vector2 pointer)
+        {
+            if (!IsOpen || !sharing.isActiveAndEnabled ||
+                !RectTransformUtility.RectangleContainsScreenPoint((RectTransform)sharing.transform, pointer) ||
+                Game.Targeting?.UiAt(pointer) != sharing.gameObject)
+                return null;
+            return interaction.Shared ? "대화 공유 끄기" : "대화 공유";
         }
 
         public void Open(VillageInteractable target, DialogueAction? requestedTopic = null) => Hud.OpenDialogue(target, requestedTopic);
@@ -236,9 +252,7 @@ namespace Workerborn
                 preferredTextWidth = body.GetPreferredValues(presentedText).x;
                 textWidth = 0f;
             }
-            float minimumWidth = sharing.gameObject.activeSelf
-                ? Mathf.Clamp(speaker.GetPreferredValues(speaker.text).x + 260f, 320f, MaximumWidth) : 320f;
-            float bubbleWidth = Mathf.Clamp(preferredTextWidth + HorizontalPadding * 2f, minimumWidth, MaximumWidth);
+            float bubbleWidth = Mathf.Clamp(preferredTextWidth + HorizontalPadding * 2f, 320f, MaximumWidth);
             float width = Mathf.Clamp(space.width - 24f, 1f, bubbleWidth);
             float availableTextWidth = Mathf.Max(1f, width - HorizontalPadding * 2f);
             if (textWidth != availableTextWidth)
@@ -247,8 +261,8 @@ namespace Workerborn
                 textHeight = Mathf.Clamp(body.GetPreferredValues(presentedText, textWidth, Mathf.Infinity).y, 24f, 112f);
             }
             int rows = trading ? 1 : Mathf.CeilToInt((replyCount + 1f) / ChoiceColumns(width));
-            float replyHeight = ChoiceOffset + rows * (ChoiceHeight + ChoiceGap);
-            float jobHeight = jobInfo.activeSelf ? ((RectTransform)jobInfo.transform).rect.height + 18f : 0f;
+            float replyHeight = ChoiceStackHeight(rows);
+            float jobHeight = jobInfo.activeSelf ? ((RectTransform)jobInfo.transform).rect.height + JobCardGap : 0f;
             float proseHeight = VerticalPadding * 2f + textHeight;
             float height = Mathf.Min(proseHeight, Mathf.Max(1f, space.height - replyHeight - jobHeight - 32f));
             Rect.sizeDelta = new Vector2(width, height);
@@ -262,9 +276,9 @@ namespace Workerborn
                 point = speakerPoint;
             float left = space.xMin + width * .5f + 10f;
             float right = space.xMax - width * .5f - 10f;
-            float bottom = space.yMin + height * .5f + replyHeight;
-            float top = space.yMax - height * .5f - jobHeight - 18f;
-            point.y += height * .5f + replyHeight;
+            float bottom = space.yMin + height * .5f + 10f;
+            float top = space.yMax - height * .5f - replyHeight - jobHeight - 18f;
+            point.y += height * .5f + BubbleHeadGap;
             if (positioned)
                 point = Vector2.Lerp(Rect.anchoredPosition + canvas.center, point, 1f - Mathf.Exp(-20f * Time.unscaledDeltaTime));
             Rect.anchoredPosition = new Vector2(Mathf.Clamp(point.x, Mathf.Min(left, right), right),
@@ -275,9 +289,12 @@ namespace Workerborn
 
         private static int ChoiceColumns(float width) => Mathf.Clamp(Mathf.FloorToInt((width + ChoiceGap) / 150f), 1, 5);
 
+        private static float ChoiceStackHeight(int rows) => rows > 0 ? ChoiceOffset + rows * (ChoiceHeight + ChoiceGap) - ChoiceGap : 0f;
+
         private void LayoutChoices()
         {
             int columns = ChoiceColumns(Rect.rect.width);
+            int rows = Mathf.CeilToInt(visibleChoices.Count / (float)columns);
             float width = Mathf.Min(164f, Mathf.Max(1f, (Rect.rect.width - ChoiceGap * (columns - 1)) / columns));
             for (int i = 0; i < visibleChoices.Count; i++)
             {
@@ -286,13 +303,15 @@ namespace Workerborn
                 var button = visibleChoices[i];
                 button.sizeDelta = new Vector2(width, ChoiceHeight);
                 Vector2 destination = new Vector2((i % columns - (countInRow - 1) * .5f) * (width + ChoiceGap),
-                    -ChoiceHeight * .5f - row * (ChoiceHeight + ChoiceGap));
+                    ChoiceOffset + ChoiceHeight * .5f + (rows - 1 - row) * (ChoiceHeight + ChoiceGap));
                 float t = Mathf.Clamp01((Time.unscaledTime - choicesOpenedAt - i * .035f) / .25f);
                 float remaining = t - 1f;
                 float pop = 1f + remaining * remaining * (2.45f * remaining + 1.45f);
                 button.localScale = Vector3.one * Mathf.LerpUnclamped(.18f, 1f, pop);
-                button.anchoredPosition = Vector2.LerpUnclamped(Vector2.up * ChoiceOffset, destination, pop);
+                button.anchoredPosition = Vector2.LerpUnclamped(Vector2.down * ChoiceOffset, destination, pop);
             }
+            if (jobInfo.activeSelf)
+                ((RectTransform)jobInfo.transform).anchoredPosition = Vector2.up * (ChoiceStackHeight(rows) + JobCardGap);
         }
 
         private void ShowPageChoices()
@@ -379,6 +398,12 @@ namespace Workerborn
                     ? "메시지를 보내 대화를 시작하세요." : interaction.Line, publish: false);
                 return;
             }
+            if (smallTalkOpen)
+            {
+                AddSmallTalkChoices();
+                ShowLine(presentedText, publish: false);
+                return;
+            }
             if (atOpening && followUp == null)
             {
                 var fallback = npc.Role switch
@@ -431,12 +456,7 @@ namespace Workerborn
 
             string response = TopicResponse(action, state, prose);
             if (atOpening)
-            {
-                if (smallTalkOpen)
-                    AddSmallTalkChoices();
-                else
-                    AddTopicChoices();
-            }
+                AddTopicChoices();
             ShowLine(response);
         }
 
@@ -462,6 +482,16 @@ namespace Workerborn
         {
             AddSmallTalkChoice("안부 묻기", SmallTalkTopic.Wellbeing);
             AddSmallTalkChoice("주변 소문", SmallTalkTopic.Rumors);
+            Reply("돌아가기", () => TryReturnFromSmallTalk());
+        }
+
+        internal bool TryReturnFromSmallTalk()
+        {
+            if (!IsOpen || !smallTalkOpen || interaction.HasSequence)
+                return false;
+            smallTalkOpen = false;
+            Refresh();
+            return true;
         }
 
         private bool HasSmallTalk(SmallTalkTopic kind) =>
@@ -497,13 +527,7 @@ namespace Workerborn
         {
             bool canShare = interaction.Partner != null && !interaction.StoryLocked;
             sharing.gameObject.SetActive(canShare);
-            if (!canShare)
-                return;
-            sharing.Bind(interaction.Shared ? "공유 끄기" : "대화 공유", () =>
-            {
-                Hud.ToggleDialogueSharing();
-                Refresh();
-            });
+            sharingIcon.sprite = interaction.Shared ? unlockedIcon : lockedIcon;
         }
 
         private string TopicResponse(DialogueAction action, VillageState s, string prose)

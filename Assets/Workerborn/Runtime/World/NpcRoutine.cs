@@ -150,7 +150,7 @@ namespace Workerborn
             bool hasFood = false;
             foreach (var entry in state.Inventory.Entries)
             {
-                if (!entry.Spec.IsFood)
+                if (!entry.Spec.IsFood || entry.IsListed)
                     continue;
                 hasFood = true;
                 if (state.CanEatFood(entry, out _, avoidOvereating: true) && character.CommandEat(entry.Id))

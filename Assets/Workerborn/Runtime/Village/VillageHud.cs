@@ -385,6 +385,13 @@ namespace Workerborn
                 TimberThrowAim.NoGround => "바닥을 선택하세요",
                 _ => target != null && target.CanInteract ? target.InteractionVerbFor(worker) : null
             };
+            if (views.TryGetValue("conversation", out var view) && view is ConversationWindowView dialogue &&
+                WorkerbornInput.TryGetPointerPosition(out var pointer) && dialogue.SharingHint(pointer) is { } sharingHint)
+            {
+                verb = sharingHint;
+                if (hoverTip.GetSiblingIndex() != CanvasRect.childCount - 1)
+                    hoverTip.SetAsLastSibling();
+            }
             bool show = !string.IsNullOrEmpty(verb) && !IsHoldingItem && skillShortcutGhost == null;
             hoverTip.gameObject.SetActive(show);
             if (show)
@@ -506,7 +513,8 @@ namespace Workerborn
                     windowFocus.RemoveAt(index);
                     continue;
                 }
-                CloseWindow(view.Id);
+                if (view is not ConversationWindowView dialogue || !dialogue.TryReturnFromSmallTalk())
+                    CloseWindow(view.Id);
                 return true;
             }
             return false;

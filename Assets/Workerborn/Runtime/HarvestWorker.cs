@@ -53,7 +53,12 @@ namespace Workerborn
         private System.Action onInteractionArrival;
         private InventoryEntry pendingDrop;
         private Vector3 dropPoint;
+        private const float ApproachUpdateInterval = .18f;
+        private const float ApproachMoveThreshold = .18f;
+        private WorldTargetReference approachTarget;
+        private HarvestWorker approachCharacter;
         private Vector3 approachTargetPosition;
+        private float approachOffset, approachCharacterReach, nextApproachUpdate;
         private Vector3 harvestOrigin;
         private float savedHarvestProgress;
         private SkillId? completedWorkSkill;
@@ -554,8 +559,10 @@ namespace Workerborn
             if (DeferUntilStanding(() => CommandHarvest(crop)))
                 return;
 
-            if (!NavigateNear(crop.transform.position, crop.InteractionDistance * 0.85f))
+            float offset = crop.InteractionDistance * .85f;
+            if (!NavigateNear(crop.transform.position, offset))
                 return;
+            TrackApproach(crop, offset);
             cropTarget = crop;
             LastCrop = crop;
             if (village == null)
@@ -665,7 +672,7 @@ namespace Workerborn
             }
             if (DeferUntilStanding(() => CommandAttack(target)))
                 return;
-            if (InReach(target.transform.position, InteractionReach(target)))
+            if (CanReachTarget(target))
                 StartAttack(target);
             else if (target != interactionTarget || Action != WorkerAction.Moving)
                 CommandApproach(target, () => StartAttack(target));
@@ -674,8 +681,7 @@ namespace Workerborn
         private void StartAttack(WorldInteractable target)
         {
             if (target == null || !target.CanReceiveStrike || CarriedLogs > 0 || CharacterState.Health <= 0 ||
-                !CanInteractWith(target) || !SharesMap(target.transform.position) ||
-                !InReach(target.transform.position, InteractionReach(target)))
+                !CanInteractWith(target) || !CanReachTarget(target))
                 return;
             var mount = CurrentMount;
             if (mount == null && CharacterState.Stamina <= 0d)
@@ -773,10 +779,39 @@ namespace Workerborn
             if (DeferUntilStanding(() => Approach(target, point, arrival)))
                 return;
             float offset = point.HasValue ? 0f : InteractionReach(target) * .7f;
-            if (!NavigateNear(point ?? target.transform.position, offset, walk: !IsLocallyControlled && target is VillageInteractable))
+            if (!NavigateNear(point ?? target.transform.position, offset,
+                walk: !IsLocallyControlled && target is VillageInteractable, requireSight: !point.HasValue && NeedsInteractionSight(target)))
                 return;
             interactionTarget = target;
             onInteractionArrival = arrival;
+            if (!point.HasValue)
+                TrackApproach(target, offset);
+        }
+
+        internal bool CommandApproachCharacter(HarvestWorker target, float reach, System.Action arrival)
+        {
+            if (!AcceptsMovementCommands || target == null || !target.isActiveAndEnabled || !SharesMap(target.StandingPosition))
+                return false;
+            if (DeferUntilStanding(() => CommandApproachCharacter(target, reach, arrival)))
+                return true;
+            float offset = reach * .6f;
+            if (!NavigateNear(target.StandingPosition, offset, walk: true, requireSight: true))
+                return false;
+            approachCharacter = target;
+            approachCharacterReach = reach;
+            approachOffset = offset;
+            nextApproachUpdate = Time.time + ApproachUpdateInterval;
+            onInteractionArrival = arrival;
+            return true;
+        }
+
+        internal bool IsApproachingCharacter(HarvestWorker target) => approachCharacter == target;
+
+        private void TrackApproach(WorldInteractable target, float offset)
+        {
+            approachTarget = new WorldTargetReference(target);
+            approachOffset = offset;
+            nextApproachUpdate = Time.time + ApproachUpdateInterval;
         }
 
         public bool CommandDrop(int entryId, Vector3 destination)
@@ -819,9 +854,9 @@ namespace Workerborn
             return true;
         }
 
-        private bool NavigateNear(Vector3 target, float offset, bool walk = false)
+        private bool NavigateNear(Vector3 target, float offset, bool walk = false, bool requireSight = false)
         {
-            if (!TryApproachPath(target, offset, out var path, out _) || !FollowPath(path, walk))
+            if (!TryApproachPath(target, offset, out var path, out _, requireSight: requireSight) || !FollowPath(path, walk))
                 return false;
             approachTargetPosition = target;
             return true;
@@ -830,16 +865,18 @@ namespace Workerborn
         internal bool TryGetReachablePoint(Vector3 target, float offset, out Vector3 point) =>
             TryApproachPath(target, offset, out _, out point);
 
-        internal bool TryGetReachablePoint(Vector3 target, float offset, out Vector3 point, out float pathLength)
+        internal bool TryMeasurePathFrom(Vector3 origin, Vector3 target, float offset, bool requireSight, out float distance)
         {
-            bool reachable = TryApproachPath(target, offset, out var path, out point);
-            pathLength = reachable ? PathLength(path) : float.PositiveInfinity;
+            bool reachable = TryApproachPath(target, offset, out var path, out _, origin, requireSight);
+            distance = reachable ? PathLength(path, origin) : float.PositiveInfinity;
             return reachable;
         }
 
-        private float PathLength(NavMeshPath path)
+        private float PathLength(NavMeshPath path) => PathLength(path, agent.nextPosition);
+
+        private static float PathLength(NavMeshPath path, Vector3 origin)
         {
-            Vector3 previous = agent.nextPosition;
+            Vector3 previous = origin;
             float distance = 0f;
             foreach (var corner in path.corners)
             {
@@ -849,25 +886,40 @@ namespace Workerborn
             return distance;
         }
 
-        private bool TryApproachPath(Vector3 target, float offset, out NavMeshPath path, out Vector3 point)
+        private bool TryApproachPath(Vector3 target, float offset, out NavMeshPath path, out Vector3 point,
+            Vector3? origin = null, bool requireSight = false)
         {
             path = null;
             point = default;
-            if (agent == null || !agent.isOnNavMesh || !SharesMap(target))
+            Vector3 start = origin ?? StandingPosition;
+            if (agent == null || !agent.isOnNavMesh || village?.SharesMap(start, target) == false)
                 return false;
-            Vector3 direction = StandingPosition - target;
+            Vector3 direction = start - target;
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.01f)
                 direction = Vector3.back;
             Vector3 approach = target + direction.normalized * Mathf.Min(offset, direction.magnitude);
             if (offset > 0 && village != null && village.GroundTerrain != null)
                 approach = village.SurfacePosition(approach.x, approach.z);
-            if (!NavMesh.SamplePosition(approach, out NavMeshHit hit, 0.8f, NavMesh.AllAreas))
+            var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+            NavMeshPath route = null;
+            Vector3 footing = default;
+            if (!TryFooting(approach, requireSight) && (!requireSight || offset <= 0f || !TryFooting(target, false)))
                 return false;
+            path = route;
+            point = footing;
+            return true;
 
-            point = hit.position;
-            path = new NavMeshPath();
-            return agent.CalculatePath(point, path) && path.status == NavMeshPathStatus.PathComplete;
+            bool TryFooting(Vector3 desired, bool checkSight)
+            {
+                if (!NavMesh.SamplePosition(desired, out var hit, .8f, filter) || village?.SharesMap(start, hit.position) == false ||
+                    checkSight && NavMesh.Raycast(hit.position, target, out _, filter))
+                    return false;
+                footing = hit.position;
+                route ??= new NavMeshPath();
+                bool found = origin.HasValue ? NavMesh.CalculatePath(start, footing, filter, route) : agent.CalculatePath(footing, route);
+                return found && route.status == NavMeshPathStatus.PathComplete;
+            }
         }
 
         internal bool SharesMap(Vector3 point) => village == null || village.SharesMap(StandingPosition, point);
@@ -917,8 +969,25 @@ namespace Workerborn
                 }
             }
 
-            if (!ReachedConversationPartner())
+            var tracked = approachTarget.Target;
+            bool trackingCharacter = !ReferenceEquals(approachCharacter, null);
+            Vector3? targetPosition = tracked != null ? tracked.transform.position :
+                approachCharacter != null && approachCharacter.isActiveAndEnabled ? approachCharacter.StandingPosition : null;
+            if ((approachTarget.IsAssigned || trackingCharacter) &&
+                (!targetPosition.HasValue || !SharesMap(targetPosition.Value)))
             {
+                Cancel();
+                return;
+            }
+            bool canArriveEarly = mountedApproach == null && (trackingCharacter || tracked?.CanTarget == true);
+            bool needsSight = canArriveEarly && (trackingCharacter || NeedsInteractionSight(tracked));
+            bool arrivedInReach = canArriveEarly && targetPosition is Vector3 position &&
+                InReach(position, trackingCharacter ? approachCharacterReach : InteractionReach(tracked)) &&
+                (!needsSight || !agent.Raycast(position, out _));
+            if (!arrivedInReach)
+            {
+                if (targetPosition is Vector3 current && UpdateApproachPath(current, needsSight))
+                    return;
                 if (agent.pathPending)
                     return;
                 if (agent.pathStatus != NavMeshPathStatus.PathComplete)
@@ -928,15 +997,23 @@ namespace Workerborn
                 }
 
                 if (agent.remainingDistance > agent.stoppingDistance + 0.06f)
+                    return;
+                if (canArriveEarly)
                 {
-                    RefreshConversationApproach();
+                    // If the target moved within the last sampling interval, use its current position at arrival.
+                    if (TryApproachPath(targetPosition.Value, 0f, out var finalPath, out var footing) &&
+                        !InReach(footing, agent.stoppingDistance + .06f) && agent.SetPath(finalPath))
+                        return;
+                    Cancel();
                     return;
                 }
             }
-            if (FinishMountedApproach() || RetryMovingTargetApproach())
+            if (FinishMountedApproach())
                 return;
             agent.isStopped = true;
             agent.ResetPath();
+            approachTarget = default;
+            approachCharacter = null;
             if (pendingDrop != null)
             {
                 Cancel();
@@ -951,6 +1028,13 @@ namespace Workerborn
                 Action = WorkerAction.Idle;
                 Message?.Invoke("아이템에 충분히 가까이 갈 수 없어요.");
             }
+            else if (trackingCharacter)
+            {
+                var arrival = onInteractionArrival;
+                onInteractionArrival = null;
+                Action = WorkerAction.Idle;
+                arrival?.Invoke();
+            }
             else if (interactionTarget != null)
             {
                 var target = interactionTarget;
@@ -958,7 +1042,7 @@ namespace Workerborn
                 interactionTarget = null;
                 onInteractionArrival = null;
                 Action = WorkerAction.Idle;
-                if (CanInteractWith(target) && InReach(target.transform.position, InteractionReach(target)))
+                if (CanInteractWith(target) && CanReachTarget(target))
                 {
                     if (target is not VillageInteractable || !target.TryGetComponent<HarvestWorker>(out _))
                         Face(target.transform.position);
@@ -974,30 +1058,24 @@ namespace Workerborn
             }
         }
 
-        private bool ReachedConversationPartner() =>
-            interactionTarget is VillageInteractable { CanInteract: true } speaker &&
-            InReach(speaker.transform.position, InteractionReach(speaker)) &&
-            speaker.TryGetComponent<HarvestWorker>(out var partner) &&
-            SharesMap(partner.StandingPosition) && HasDirectPathTo(partner);
-
-        private bool RetryMovingTargetApproach()
+        private bool CanReachTarget(WorldInteractable target)
         {
-            WorldInteractable target = cropTarget != null ? cropTarget : interactionTarget;
-            if (target == null || !target.CanInteract ||
-                !(target.TryGetComponent<AnimalWander>(out _) || target is VillageInteractable && target.TryGetComponent<HarvestWorker>(out _)) ||
-                InReach(target.transform.position, InteractionReach(target)) ||
-                (target.transform.position - approachTargetPosition).sqrMagnitude < .2f * .2f)
+            Vector3 point = target.transform.position;
+            return InReach(point, InteractionReach(target)) && SharesMap(point) &&
+                (!NeedsInteractionSight(target) || agent != null && agent.isOnNavMesh && !agent.Raycast(point, out _));
+        }
+
+        private static bool NeedsInteractionSight(WorldInteractable target) => target is VillageInteractable { CanTarget: true };
+
+        private bool UpdateApproachPath(Vector3 target, bool requireSight)
+        {
+            if (Time.time < nextApproachUpdate ||
+                (target - approachTargetPosition).sqrMagnitude < ApproachMoveThreshold * ApproachMoveThreshold)
                 return false;
-            var crop = cropTarget;
-            var arrival = onInteractionArrival;
-            if (!NavigateNear(target.transform.position, InteractionReach(target) * .7f, walk: IsWalking))
+            nextApproachUpdate = Time.time + ApproachUpdateInterval;
+            if (!TryApproachPath(target, approachOffset, out var path, out _, requireSight: requireSight) || !agent.SetPath(path))
                 return false;
-            cropTarget = crop;
-            if (crop == null)
-            {
-                interactionTarget = target;
-                onInteractionArrival = arrival;
-            }
+            approachTargetPosition = target;
             return true;
         }
 
@@ -1146,6 +1224,8 @@ namespace Workerborn
             savedHarvestProgress = 0f;
             ClearFishingCast();
             pickupTarget = default;
+            approachTarget = default;
+            approachCharacter = null;
             interactionTarget = null;
             strikeTarget = null;
             axeCut = null;

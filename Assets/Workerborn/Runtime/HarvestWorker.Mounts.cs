@@ -91,8 +91,12 @@ namespace Workerborn
                 Message?.Invoke("작업할 곳 가까이 갈 수 없어요.");
                 return false;
             }
+            if (!FollowMountedWork(work, path, approach))
+                return false;
             approachTargetPosition = destination;
-            return FollowMountedWork(work, path, approach);
+            if (mountedApproach.HasValue && target != null && work.FollowTarget)
+                TrackApproach(target, offset);
+            return true;
         }
 
         private bool FollowMountedWork(MountedWork work, NavMeshPath path, Vector3 approach)

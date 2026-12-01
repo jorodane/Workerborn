@@ -102,7 +102,7 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator VillagerSellsProduceAndBuysAnActualMealWithoutOpeningThePlayerShop()
+        public IEnumerator VillagerTracksTheMovingMerchantAndBuysAMealWithProduce()
         {
             var farmer = game.FindInteraction(VillageRole.Farmer);
             var merchant = game.FindInteraction(VillageRole.Merchant);
@@ -111,10 +111,22 @@ namespace Workerborn.Tests
             Assert.That(state.Inventory.TryRemove(ItemIds.Bread, state.Inventory.Count(ItemIds.Bread)), Is.True);
             Assert.That(state.Inventory.TryRemove(ItemIds.Gold, state.Gold), Is.True);
             Assert.That(state.Inventory.TryAdd(ItemIds.Potato, 4), Is.True);
-            Assert.That(visitor.TryGetReachablePoint(merchant.transform.position, merchant.InteractionDistance * .7f, out var nearby), Is.True);
-            Assert.That(visitor.WarpTo(nearby), Is.True);
+            var seller = merchant.GetComponent<HarvestWorker>();
+            Vector3 start = game.Worker.StandingPosition;
+            Vector3 end = NearbyDestination(9f, direct: true);
+            Vector3 direction = Vector3.ProjectOnPlane(end - start, Vector3.up).normalized;
+            Assert.That(NavMesh.SamplePosition(start + direction * 4.5f, out var merchantStart, .7f, NavMesh.AllAreas), Is.True);
+            Assert.That(visitor.WarpTo(start), Is.True);
+            Assert.That(seller.WarpTo(merchantStart.position), Is.True);
+            seller.CommandMove(end, walk: true);
             farmer.Routine.enabled = true;
 
+            var agent = visitor.GetComponent<NavMeshAgent>();
+            yield return Until(() => visitor.IsInteractingWith(merchant) && agent.hasPath, 2f);
+            Vector3 firstGoal = agent.destination;
+            yield return Until(() => Vector3.Distance(agent.destination, firstGoal) > .3f &&
+                !visitor.InReach(firstGoal, 1f), 2f);
+            seller.CommandMove(start, walk: true);
             yield return Until(() => visitor.ShoppingConversation is { Window: ConversationWindow.MerchantShop }, 10f);
             var interaction = visitor.ShoppingConversation;
             Assert.That(merchant.GetComponent<HarvestWorker>().ShoppingConversation, Is.SameAs(interaction));
@@ -136,6 +148,56 @@ namespace Workerborn.Tests
             Assert.That(state.Inventory.Count(ItemIds.Bread), Is.Zero);
             Assert.That(state.Fullness, Is.Positive);
             Assert.That(interaction.IsActive, Is.False);
+        }
+
+        private static readonly bool[] LenaLunchVendors = { false, true };
+
+        [UnityTest]
+        public IEnumerator HungryLenaLeavesTheInnToBuyLunchAndReturns([ValueSource(nameof(LenaLunchVendors))] bool playerShop)
+        {
+            var inn = WorldInteractable.Active.OfType<VillageBuildingDoor>().Single(door => door.BuildingId == "inn");
+            var keeper = game.FindInteraction(VillageRole.Innkeeper);
+            var merchant = game.FindInteraction(VillageRole.Merchant);
+            var lena = keeper.GetComponent<HarvestWorker>();
+            keeper.Routine.enabled = false;
+            Assert.That(inn.Interior.Contains(lena.StandingPosition.x, lena.StandingPosition.z), Is.True);
+            Assert.That(game.CurrentInterior, Is.Null);
+            var state = lena.CharacterState;
+            int bread = state.Inventory.Count(ItemIds.Bread);
+            if (bread > 0)
+                Assert.That(state.Inventory.TryRemove(ItemIds.Bread, bread), Is.True);
+            int gold = state.Gold;
+            int breadPrice = ItemCatalog.Get(ItemIds.Bread).Price;
+            Assert.That(gold, Is.GreaterThanOrEqualTo(breadPrice));
+            var seller = merchant.GetComponent<HarvestWorker>();
+            int listing = 0;
+            if (playerShop)
+            {
+                seller = game.Worker;
+                Assert.That(seller.TryGetReachablePoint(inn.Approach.position, 0f, out var outside), Is.True);
+                Assert.That(seller.WarpTo(outside), Is.True);
+                Assert.That(game.State.Inventory.TryAdd(ItemIds.Bread, 1), Is.True);
+                listing = game.State.Inventory.Entries.Single(entry => entry.ItemId == ItemIds.Bread).Id;
+                Assert.That(game.State.TryListPersonalShopItem(listing), Is.True);
+            }
+            game.State.AdvanceTime((721f - game.State.Minute) / game.State.Rules.MinutesPerSecond);
+            yield return null;
+
+            Assert.That(state.NpcMealDue, Is.True);
+            Assert.That(game.TryMeasureRoute(lena, seller.StandingPosition, merchant.InteractionDistance * .7f,
+                out var firstDoor, out _), Is.True);
+            Assert.That(firstDoor, Is.SameAs(inn.Interior.Exit));
+            keeper.Routine.enabled = true;
+            yield return Until(() => lena.SharesMap(inn.Approach.position), 8f);
+            Assert.That(game.CurrentInterior, Is.Null);
+            var shopWindow = playerShop ? ConversationWindow.PersonalShop : ConversationWindow.MerchantShop;
+            yield return Until(() => lena.ShoppingConversation?.Window == shopWindow, 25f);
+            Assert.That(lena.ShoppingConversation.Partner, Is.SameAs(seller));
+            yield return Until(() => state.Gold == gold - breadPrice && state.Fullness > 0 && !state.NpcMealDue, 6f);
+            if (playerShop)
+                Assert.That(game.State.FindPersonalShopListing(listing), Is.Null);
+            yield return Until(() => keeper.Routine.ReturnPoint == null, 25f);
+            Assert.That(inn.Interior.Contains(lena.StandingPosition.x, lena.StandingPosition.z), Is.True);
         }
 
         [UnityTest]
@@ -225,8 +287,18 @@ namespace Workerborn.Tests
             var mainChoices = window.transform.Find("Opening content/Dialogue choices");
             Assert.That(mainChoices.GetComponentsInChildren<Button>().Select(button => button.GetComponentInChildren<TMP_Text>().text),
                 Does.Not.Contain("아침 인사").And.Not.Contain("안부 묻기").And.Not.Contain("대화 공유"));
-            FindButton(window, "잡담 나누기").onClick.Invoke();
+            string opening = interaction.Line;
+            Button smallTalk = FindButton(window, "잡담 나누기");
+            yield return new WaitForSecondsRealtime(.45f);
+            Assert.That(((RectTransform)smallTalk.transform).anchoredPosition.y, Is.Positive);
+            Assert.That(((RectTransform)mainChoices).anchorMin.y, Is.EqualTo(1f));
+            smallTalk.onClick.Invoke();
             Assert.That(FindButton(window, "주변 소문"), Is.Not.Null);
+            Assert.That(interaction.Line, Is.EqualTo(opening));
+            FindButton(window, "돌아가기").onClick.Invoke();
+            Assert.That(FindButton(window, "아르바이트"), Is.Not.Null);
+            Assert.That(interaction.Line, Is.EqualTo(opening));
+            FindButton(window, "잡담 나누기").onClick.Invoke();
             FindButton(window, "안부 묻기").onClick.Invoke();
             Assert.That(interaction.Line, Is.EqualTo("좋은 아침이에요!"));
             Assert.That(window.CanLeave, Is.False);
@@ -237,12 +309,26 @@ namespace Workerborn.Tests
             next.onClick.Invoke();
             Assert.That(interaction.Line, Is.EqualTo("좋은 아침! 이따 봐요."));
             Assert.That(interaction.HasNextLine, Is.False);
-            FindButton(window, "대화 공유").onClick.Invoke();
-            Assert.That(interaction.Shared, Is.True);
+            var lockButton = window.transform.Find("Opening content/Conversation sharing").GetComponent<Button>();
+            var locked = lockButton.image.sprite;
+            Assert.That(lockButton.GetComponentInChildren<TMP_Text>(), Is.Null);
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = Center(lockButton.transform) });
+                yield return Until(() => game.Hud.GetComponentInChildren<WorldTooltipView>()?.Label.text == "대화 공유", 1f);
+                lockButton.onClick.Invoke();
+                Assert.That(interaction.Shared, Is.True);
+                Assert.That(lockButton.image.sprite, Is.Not.SameAs(locked));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
         }
 
         [UnityTest]
-        public IEnumerator IncomingThoughtStaysAtItsRecipientWhenTheyStartAnotherConversation()
+        public IEnumerator OwnDialogueThoughtIsHiddenAndAnotherConversationStillShowsItsRecipient()
         {
             var farmer = game.FindInteraction(VillageRole.Farmer);
             var merchant = game.FindInteraction(VillageRole.Merchant);
@@ -259,9 +345,8 @@ namespace Workerborn.Tests
             yield return null;
 
             var thoughts = game.Hud.GetComponentsInChildren<ConversationThoughtView>();
-            Assert.That(thoughts.Any(thought => thought.Owner == mira && thought.Interaction == incoming), Is.True);
+            Assert.That(thoughts.Any(thought => thought.Interaction == incoming), Is.False);
             Assert.That(thoughts.Any(thought => thought.Owner == noah && thought.Interaction == outgoing), Is.True);
-            Assert.That(thoughts.Any(thought => thought.Owner == player && thought.Interaction == incoming), Is.False);
             outgoing.End();
             Assert.That(incoming.IsActive, Is.True);
         }
@@ -863,6 +948,30 @@ namespace Workerborn.Tests
             yield return Until(() => game.State.Health < playerHealth, 8f);
             Assert.That(game.PlayerActor.VisualRoot.GetComponent<HitFlash>().isActiveAndEnabled, Is.True);
             yield return Until(() => !rabbit.GetComponent<HitFlash>().isActiveAndEnabled, 1f);
+        }
+
+        [UnityTest]
+        public IEnumerator AttackApproachUpdatesBeforeReachingTheRabbitsOldPosition()
+        {
+            var rabbit = UnityEngine.Object.FindObjectsByType<MonsterInteractable>(FindObjectsSortMode.None)
+                .Single(animal => animal.Combat != null);
+            var targetAgent = rabbit.GetComponent<NavMeshAgent>();
+            rabbit.GetComponent<AnimalWander>().SetSuspended(true);
+            Vector3 first = NearbyDestination(5f, direct: true);
+            Vector3 second = NearbyDestination(8f, direct: true);
+            Assert.That(targetAgent.Warp(first), Is.True);
+            var worker = game.Worker;
+            var agent = worker.GetComponent<NavMeshAgent>();
+            int health = rabbit.Health;
+            rabbit.RequestInteraction(worker);
+            Assert.That(worker.Action, Is.EqualTo(WorkerAction.Moving));
+            Vector3 previous = agent.destination;
+
+            Assert.That(targetAgent.Warp(second), Is.True);
+            yield return Until(() => Vector3.Distance(agent.destination, previous) > .8f &&
+                !worker.InReach(previous, 1f), .8f);
+            yield return Until(() => worker.Action == WorkerAction.Attacking, 5f);
+            yield return Until(() => rabbit.Health < health, 2f);
         }
 
         [UnityTest]
@@ -2724,17 +2833,9 @@ namespace Workerborn.Tests
             Assert.That(game.Worker.ShoppingConversation, Is.SameAs(interaction));
             Assert.That(interaction.Window, Is.EqualTo(ConversationWindow.PersonalShop));
             yield return null;
-            var sellerThought = game.Hud.GetComponentsInChildren<ConversationThoughtView>()
+            var sellerThought = game.Hud.GetComponentsInChildren<ConversationThoughtView>(true)
                 .Single(thought => thought.Owner == game.Worker && thought.Interaction == interaction);
-            Assert.That(sellerThought.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(farmer.DisplayName));
-            sellerThought.OnPointerEnter(new PointerEventData(EventSystem.current));
-            yield return null;
-            var preview = game.Hud.GetComponentInChildren<ConversationPreviewView>();
-            Assert.That(preview, Is.Not.Null);
-            Assert.That(preview.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
-            Assert.That(preview.GetComponentInChildren<ShopWindowView>(), Is.Not.Null);
-            Assert.That(preview.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Current line").text,
-                Is.EqualTo(interaction.Line));
+            Assert.That(sellerThought.gameObject.activeInHierarchy, Is.False);
             Assert.That(game.Hud.IsDialogueOpen, Is.False);
             Assert.That(game.Hud.IsShopOpen, Is.False);
             int price = ItemCatalog.Get(ItemIds.Branch).Price;
@@ -2742,12 +2843,6 @@ namespace Workerborn.Tests
             Assert.That(buyer.CharacterState.Gold, Is.EqualTo(buyerGold - price));
             Assert.That(buyer.CharacterState.Inventory.Count(ItemIds.Branch), Is.EqualTo(buyerStock + 1));
             Assert.That(game.State.FindPersonalShopListing(entry.Id).Quantity, Is.EqualTo(2));
-            yield return null;
-            var listedItem = preview.GetComponentsInChildren<UiItemView>().Single();
-            Assert.That(listedItem.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Count").text,
-                Is.EqualTo("2"));
-            sellerThought.OnPointerExit(new PointerEventData(EventSystem.current));
-            Assert.That(preview.gameObject.activeSelf, Is.False);
         }
 
         [UnityTest]
