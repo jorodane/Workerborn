@@ -72,6 +72,7 @@ namespace Workerborn
             }
         }
         internal InteractionCursor CursorKind { get; private set; }
+        internal GameObject HoveredUi { get; private set; }
         internal TimberThrowAim ThrowAim { get; private set; }
         internal Vector3 ThrowDestination { get; private set; }
 
@@ -198,6 +199,7 @@ namespace Workerborn
         {
             pointerOnWorld = IsHoveringPlayer = false;
             hoveredPlate = null;
+            HoveredUi = null;
             ThrowAim = TimberThrowAim.None;
             if (game == null)
                 return;
@@ -208,7 +210,7 @@ namespace Workerborn
                 return;
             }
 
-            var ui = UiAt(cursor);
+            var ui = HoveredUi = UiAt(cursor);
             var plate = ui != null ? ui.GetComponentInParent<WorldNameplateView>() : null;
             hoveredPlate = plate;
             bool overUi = ui != null && plate == null;

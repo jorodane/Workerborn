@@ -99,3 +99,4 @@ MonoBehaviour:
   conversationThought: {fileID: 100009, guid: a9fcf6aaa12d5b9eb464db94306e0a51, type: 3}
   conversationPreview: {fileID: 100016, guid: 699180265f755099be7866461f94584b, type: 3}
   chat: {fileID: 100042, guid: a4bb8cc84386579eb5f774ff910de67b, type: 3}
+  questMapMarker: {fileID: 100003, guid: 1292efe372f741e8b53d49e4305b3811, type: 3}

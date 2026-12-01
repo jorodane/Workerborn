@@ -240,14 +240,14 @@ namespace Workerborn
             room == null || traveler.IsLocallyControlled || traveler.HasPlayerOwner ||
             room.AllowsNpc(traveler.GetComponent<VillageInteractable>()?.Definition);
 
-        internal VillageBuildingDoor DoorToward(Vector3 origin, Vector3 destination)
+        internal VillageBuildingDoor DoorToward(Vector3 origin, Vector3 destination, bool requireOpen = true)
         {
             var from = InteriorAt(origin.x, origin.z);
             var to = InteriorAt(destination.x, destination.z);
             var door = from != null
                 ? to != null && to.Lobby == from ? to.Entrance : from.Exit
                 : to?.Lobby?.Entrance ?? to?.Entrance;
-            return door != null && door.IsOpen && door.Approach != null ? door : null;
+            return door != null && (!requireOpen || door.IsOpen) && door.Approach != null ? door : null;
         }
 
         private static Transform DoorArrival(VillageBuildingDoor door, out VillageInteriorMap destination)

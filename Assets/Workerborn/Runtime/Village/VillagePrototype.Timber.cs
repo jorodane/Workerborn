@@ -318,7 +318,7 @@ namespace Workerborn
         internal void PlayTimberAcquisitions(HarvestWorker source, IEnumerable<TimberYield> items)
         {
             foreach (var item in items)
-                PlayHarvestAcquisition(source, TimberYieldOrigin(item), item.itemId, item.quantity);
+                PlayHarvestAcquisition(source, TimberYieldOrigin(item), item.quantity);
         }
 
         private Vector3 TimberYieldOrigin(TimberYield item) => item.fromCrown

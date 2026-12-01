@@ -30,7 +30,7 @@ namespace Workerborn
                         hud.ShowToast("수확물을 넣을 소지품 공간이 부족해요.");
                     return false;
                 }
-                PlayHarvestAcquisition(owner, origin, itemId, amount);
+                PlayHarvestAcquisition(owner, origin, amount);
                 return true;
             }
             if (!owner.HasPlayerOwner || amount <= 0 || !pickupPool.CanSpawn(prefab))
@@ -134,18 +134,18 @@ namespace Workerborn
                 acquired[result.itemId] = (total.Position ?? position,
                     (int)Math.Min(int.MaxValue, (long)total.Quantity + result.quantity));
             }
-            foreach (var item in acquired)
-                PlayHarvestAcquisition(worker, item.Value.Position, item.Key, item.Value.Quantity);
+            foreach (var item in acquired.Values)
+                PlayHarvestAcquisition(worker, item.Position, item.Quantity);
         }
 
         private void ShowAcquiredHarvest(HarvestAcquisitionSave harvest)
         {
             Vector3? origin = harvest.hasSource && float.IsFinite(harvest.sourceX) && float.IsFinite(harvest.sourceY) &&
                 float.IsFinite(harvest.sourceZ) ? new Vector3(harvest.sourceX, harvest.sourceY, harvest.sourceZ) : null;
-            PlayHarvestAcquisition(worker, origin, harvest.itemId, harvest.quantity);
+            PlayHarvestAcquisition(worker, origin, harvest.quantity);
         }
 
-        private void PlayHarvestAcquisition(HarvestWorker collector, Vector3? origin, string itemId, int quantity)
+        private void PlayHarvestAcquisition(HarvestWorker collector, Vector3? origin, int quantity)
         {
             Vector3 position = collector.StandingPosition;
             if (!SharesMap(position))
@@ -153,8 +153,6 @@ namespace Workerborn
             Vector3 start = origin is Vector3 source && (source - position).sqrMagnitude <= 12f * 12f && collector.SharesMap(source)
                 ? source : position + collector.transform.forward * .85f + Vector3.up * .2f;
             effects?.PlayHarvestTrails(start, collector.transform, quantity);
-            if (collector.IsLocallyControlled)
-                hud.ShowFloatingText(position + Vector3.up * 1.5f, $"{ItemCatalog.Get(itemId).Name} +{quantity:N0}", Color.white);
         }
 
         private GroundDropSave CaptureGroundDrop(string itemId, int quantity, Vector3 origin, Vector3 landing,
@@ -274,11 +272,11 @@ namespace Workerborn
             TrackGroundPickup(item, drop, shared);
         }
 
-        internal void ApplySharedGroundPickup(string id, int quantity, GroundDropSave remainder)
+        internal void ApplySharedGroundPickup(string id, GroundDropSave remainder)
         {
             if (!dropViews.TryGetValue(id, out var item))
                 return;
-            PlayCollection(worker, item.VisualPosition + Vector3.up * .08f, item.ItemDisplayName, quantity);
+            effects?.PlayPickupTrail(item.VisualPosition + Vector3.up * .08f, worker.transform);
             if (remainder == null)
                 item.CompleteCollection();
             else

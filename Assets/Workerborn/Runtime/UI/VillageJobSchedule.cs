@@ -111,7 +111,7 @@ namespace Workerborn
                 game.Hud.ShowToast($"{string.Join(", ", opened)} 아르바이트가 시작됐어요.");
         }
 
-        private bool IsOpenNow(Entry job)
+        internal bool IsOpenNow(Entry job)
         {
             var state = game.State;
             return state.Minute >= job.Start && state.Minute < job.End &&

@@ -37,7 +37,7 @@ namespace Workerborn
             return page switch
             {
                 VillageQuestPage.FirstWork => s.FarmAvailable && s.IntroAccepted && !s.IntroClaimed,
-                VillageQuestPage.Expansion => s.ExpansionQuestActive,
+                VillageQuestPage.Expansion => s.ExpansionQuestActive || s.FarmUpgradePending,
                 VillageQuestPage.FarmFoundation => !s.FarmAvailable,
                 VillageQuestPage.TimberContract => s.TimberContractActive,
                 VillageQuestPage.FarmJob => s.FarmAvailable && s.Job == JobStatus.Active,
@@ -74,6 +74,8 @@ namespace Workerborn
                     return s.Job == JobStatus.Active ? FarmJobTrackingTarget(farmer) : s.LastJobDay != s.Day ? farmer : null;
                 case VillageQuestPage.FarmJob:
                     return s.JobWindowOpen ? FarmJobTrackingTarget(farmer) : null;
+                case VillageQuestPage.Expansion when s.FarmUpgradePending:
+                    return FindInteraction(VillageRole.Shrine);
                 case VillageQuestPage.Expansion:
                     int goldNeeded = Mathf.Min(s.Rules.DonationGoldStep, s.ExpansionGoldRequired - s.DonatedGold);
                     int itemsNeeded = Mathf.Min(s.Rules.DonationItemStep, s.ExpansionItemsRequired - s.DonatedPotatoes);
@@ -91,10 +93,32 @@ namespace Workerborn
             }
         }
 
-        private WorldInteractable FarmJobTrackingTarget(VillageInteractable farmer) =>
-            State.Inventory.Count(State.Rules.JobItemId) >= State.JobRequirement ? farmer : HarvestTrackingTarget(State.Rules.JobItemId);
+        internal WorldInteractable QuestMapDestination(VillageQuestPage page)
+        {
+            var destination = QuestTrackingTarget(page);
+            if (destination != null || TryGetQuestWalkObjective(page, out var walk, out _) && !walk.Complete)
+                return destination;
 
-        private WorldInteractable HarvestTrackingTarget(string item)
+            var farmer = FindInteraction(VillageRole.Farmer);
+            return page switch
+            {
+                VillageQuestPage.FirstWork when State.Job != JobStatus.Active => farmer,
+                VillageQuestPage.FirstWork or VillageQuestPage.FarmJob => FarmJobTrackingTarget(farmer, requireReady: false) ?? farmer,
+                VillageQuestPage.Expansion when State.DonatedPotatoes < State.ExpansionItemsRequired =>
+                    HarvestTrackingTarget(State.Rules.DonationItemId, requireReady: false) ?? farmer,
+                VillageQuestPage.Expansion => farmer,
+                VillageQuestPage.FarmFoundation when State.FoundationStage == FarmFoundationStage.ReadyToRebirth => FindInteraction(VillageRole.Shrine),
+                VillageQuestPage.FarmFoundation when State.FoundationStage == FarmFoundationStage.CollectingTimber =>
+                    HarvestTrackingTarget(State.Rules.Foundation.TimberItemId, requireReady: false) ?? farmer,
+                VillageQuestPage.LegendFounding or VillageQuestPage.LegendTrial => FindInteraction(VillageRole.Shrine),
+                _ => null
+            };
+        }
+
+        private WorldInteractable FarmJobTrackingTarget(VillageInteractable farmer, bool requireReady = true) =>
+            State.Inventory.Count(State.Rules.JobItemId) >= State.JobRequirement ? farmer : HarvestTrackingTarget(State.Rules.JobItemId, requireReady);
+
+        private WorldInteractable HarvestTrackingTarget(string item, bool requireReady = true)
         {
             WorldInteractable closest = null;
             float bestDistance = float.PositiveInfinity;
@@ -102,7 +126,7 @@ namespace Workerborn
             foreach (var crop in allCrops)
             {
                 if (crop == null || !crop.isActiveAndEnabled || !crop.CanInteract || crop.Definition == null ||
-                    crop.Definition.ItemId != item || !CanHarvest(crop, showNotice: false))
+                    crop.Definition.ItemId != item || requireReady && !CanHarvest(worker, crop, showNotice: false, requireSameMap: false))
                     continue;
                 PreferCloser(crop, origin, ref closest, ref bestDistance);
             }

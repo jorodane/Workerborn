@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 100004}
   - component: {fileID: 100005}
   - component: {fileID: 100018}
+  - component: {fileID: 100019}
   m_Layer: 5
   m_Name: Part-time schedule row
   m_TagString: Untagged
@@ -523,6 +524,7 @@ MonoBehaviour:
   m_Name: ''
   m_EditorClassIdentifier: ''
   background: {fileID: 100004}
+  opacity: {fileID: 100019}
   title: {fileID: 100009}
   time: {fileID: 100013}
   status: {fileID: 100017}
@@ -775,3 +777,15 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!225 &100019
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100001}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0

@@ -29,6 +29,7 @@ namespace Workerborn
         private QuantityAction? tradeTooltip;
         private bool personalListing;
         public RectTransform Rect => (RectTransform)transform;
+        internal string DisplayedItemId => tooltipItem;
 
         public void Display(ItemDefinition definition, string itemId, int quantity, EquipmentCondition condition = default)
         {
@@ -43,6 +44,7 @@ namespace Workerborn
 
         internal void DisplayIcon(Sprite sprite, string name)
         {
+            tooltipItem = null;
             icon.sprite = sprite;
             icon.enabled = sprite != null;
             fallback.text = icon.enabled ? "" : name;

@@ -1,17 +1,30 @@
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Workerborn
 {
-    public sealed class QuestProgressCellView : MonoBehaviour
+    public sealed class QuestProgressCellView : MonoBehaviour, IQuestMapSource, IPointerClickHandler
     {
         [SerializeField] private TMP_Text title;
         [SerializeField] private TMP_Text objectives;
         private readonly StringBuilder lines = new StringBuilder();
+        private VillageHud hud;
+        VillageQuestPage? IQuestMapSource.QuestPage => Page;
+        internal VillageQuestPage Page { get; private set; }
+
+        internal void Bind(VillageHud owner) => hud = owner;
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left)
+                hud?.OpenQuestDetail(Page);
+        }
 
         internal void Show(QuestProgress quest)
         {
+            Page = quest.Page;
             gameObject.SetActive(true);
             title.text = quest.DisplayTitle;
             lines.Clear();

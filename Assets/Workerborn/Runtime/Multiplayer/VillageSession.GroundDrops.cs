@@ -112,7 +112,7 @@ namespace Workerborn
                 receivedGroundDrops.Remove(id);
             else if (authority == null)
                 receivedGroundDrops[id] = packet.groundDrop;
-            village.ApplySharedGroundPickup(id, packet.collectedQuantity, packet.groundDrop);
+            village.ApplySharedGroundPickup(id, packet.groundDrop);
         }
 
         private void ApplyAutomaticHarvestLedger(HarvestPickupResult[] harvests)

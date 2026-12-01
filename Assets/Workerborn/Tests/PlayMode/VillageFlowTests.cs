@@ -3847,7 +3847,7 @@ namespace Workerborn.Tests
             state.AdvanceTime((state.Rules.JobEnd - state.Minute + 10) / state.Rules.MinutesPerSecond);
             yield return Until(() => !guide.Visible && !miniMarker.gameObject.activeSelf && !fullMarker.gameObject.activeSelf, 2f);
             Assert.That(game.Hud.Jobs.IsPinned(game.Hud.Jobs.Jobs.Single(job => job.Id == state.Rules.JobId)), Is.True);
-            Assert.That(miniRow.gameObject.activeInHierarchy, Is.False);
+            yield return Until(() => !miniRow.gameObject.activeInHierarchy, 1f);
             Assert.That(miniSchedule.transform.Find("Empty schedule").GetComponent<TMP_Text>().text, Is.EqualTo("오늘 일정 종료"));
             Assert.That(fullRow.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Job status").text,
                 Is.EqualTo("마감"));
@@ -3908,6 +3908,32 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator UpcomingJobCardsSlideOnlyAtTheStartAndEndOfTheShift()
+        {
+            var view = game.Hud.GetComponentInChildren<PartTimeScheduleView>();
+            var state = game.State;
+            Assert.That(state.TrySleep(false), Is.True);
+            yield return null;
+            var upcoming = view.GetComponentInChildren<PartTimeScheduleRowView>();
+            Assert.That(upcoming.GetComponent<CanvasGroup>().alpha, Is.LessThan(1f));
+            state.AdvanceTime(5f / state.Rules.MinutesPerSecond);
+            yield return null;
+            Assert.That(upcoming.Rect.anchoredPosition.y, Is.Zero);
+
+            Assert.That(state.TryWaitForWork(), Is.True);
+            yield return Until(() => view.GetComponentsInChildren<PartTimeScheduleRowView>().Any(row => row != upcoming), 1f);
+            var current = view.GetComponentsInChildren<PartTimeScheduleRowView>().Single(row => row != upcoming);
+            Assert.That(current.Rect.anchoredPosition.y, Is.LessThan(0f));
+            Assert.That(current.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+            yield return Until(() => !upcoming.gameObject.activeSelf && current.Rect.anchoredPosition.y == 0f, 1f);
+
+            state.AdvanceTime((state.Rules.JobEnd - state.Minute + 1f) / state.Rules.MinutesPerSecond);
+            yield return Until(() => current.Rect.anchoredPosition.y > 0f, 1f);
+            yield return Until(() => !current.gameObject.activeSelf, 1f);
+            Assert.That(view.transform.Find("Empty schedule").gameObject.activeInHierarchy, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator QuestProgressShowsThreeQuestsAndSeparatesReportingFromDelivery()
         {
             var state = game.State;
@@ -3917,6 +3943,13 @@ namespace Workerborn.Tests
             Assert.That(state.TryAcceptJob(), Is.True);
             yield return null;
             Assert.That(VisibleTitles(), Is.EqualTo(new[] { state.Rules.IntroTitle, state.Rules.ExpansionTitle, state.Rules.JobTitle }));
+
+            var introCard = tracker.GetComponentsInChildren<QuestProgressCellView>().Single(cell => cell.Page == VillageQuestPage.FirstWork);
+            introCard.OnPointerClick(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left });
+            var introDetail = game.Hud.GetComponentInChildren<QuestDetailWindowView>();
+            Assert.That(introDetail, Is.Not.Null);
+            Assert.That(introDetail.GetComponentsInChildren<TMP_Text>().Any(label => label.text.StartsWith(state.Rules.IntroTitle)), Is.True);
+            game.Hud.CloseWindow("questdetail");
 
             var quests = game.Hud.OpenWindow("quests");
             quests.Refresh();
@@ -3950,6 +3983,111 @@ namespace Workerborn.Tests
             TMP_Text Objectives(string title) => tracker.GetComponentsInChildren<QuestProgressCellView>()
                 .Single(cell => cell.transform.Find("Quest title").GetComponent<TMP_Text>().text == title)
                 .transform.Find("Objectives").GetComponent<TMP_Text>();
+        }
+
+        [UnityTest]
+        public IEnumerator JobQuestHoverHighlightsBothMapsAndRoutesThroughTheInnDoor()
+        {
+            var state = game.State;
+            Assert.That(state.TryAcceptJob(), Is.True);
+            Assert.That(state.Inventory.TryAdd(state.Rules.JobItemId, state.JobRequirement), Is.True);
+            var farmer = game.FindInteraction(VillageRole.Farmer);
+            var mini = game.Hud.GetComponentInChildren<VillageMapView>();
+            var map = game.Hud.OpenWindow("map").GetComponentInChildren<VillageMapView>();
+            yield return null;
+            yield return Until(() => game.Hud.QuestMapCues.ContainsKey(farmer), 1f);
+            Assert.That(mini.GetComponentsInChildren<QuestMapMarkerView>(), Is.Not.Empty);
+            Assert.That(map.GetComponentsInChildren<QuestMapMarkerView>(), Is.Not.Empty);
+
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var agent = farmer.GetComponent<NavMeshAgent>();
+            Vector3 farmPosition = farmer.transform.position;
+            bool wasEnabled = agent.enabled;
+            try
+            {
+                var tracker = game.Hud.GetComponentsInChildren<QuestProgressCellView>().Single(cell => cell.Page == VillageQuestPage.FarmJob);
+                yield return Hover(tracker.transform);
+                Assert.That(mini.GetComponentsInChildren<QuestMapMarkerView>().Any(marker => marker.Rect.localScale.x > 1.3f), Is.True);
+                Assert.That(map.GetComponentsInChildren<QuestMapMarkerView>().Any(marker => marker.Rect.localScale.x > 1.3f), Is.True);
+
+                var quests = game.Hud.OpenWindow("quests");
+                quests.Refresh();
+                var row = quests.GetComponentsInChildren<UiListRow>()
+                    .Single(cell => ((IQuestMapSource)cell).QuestPage == VillageQuestPage.FarmJob);
+                yield return new WaitForSecondsRealtime(.3f);
+                yield return Hover(row.transform);
+                game.Hud.CloseWindow("quests");
+
+                var inventory = game.Hud.OpenWindow("inventory");
+                inventory.Refresh();
+                var document = inventory.GetComponentsInChildren<UiItemView>()
+                    .Single(item => item.DisplayedItemId == state.Rules.JobDocumentItemId);
+                yield return new WaitForSecondsRealtime(.3f);
+                yield return Hover(document.transform);
+
+                agent.enabled = false;
+                farmer.transform.position += Vector3.right * 300f;
+                yield return Until(() => mini.GetComponentsInChildren<QuestMapMarkerView>().Any(marker =>
+                    marker.Rect.localScale.x > 1.3f && marker.transform.Find("Direction arrow").gameObject.activeSelf), 1f);
+                farmer.transform.position = farmPosition;
+            }
+            finally
+            {
+                farmer.transform.position = farmPosition;
+                agent.enabled = wasEnabled;
+                InputSystem.RemoveDevice(mouse);
+            }
+
+            game.Hud.CloseWindow("inventory");
+            var inn = WorldInteractable.Active.OfType<VillageBuildingDoor>().Single(door => door.BuildingId == "inn");
+            Assert.That(game.Worker.TryGetReachablePoint(inn.Approach.position, 0f, out var outside), Is.True);
+            Assert.That(game.Worker.WarpTo(outside), Is.True);
+            inn.RequestInteraction(game.Worker);
+            yield return Until(() => game.CurrentInterior == inn.Interior && !game.IsWorldTransitioning, 5f);
+            yield return Until(() => game.Hud.QuestMapCues.TryGetValue(inn.Interior.Exit, out var cue) && cue.ThroughDoor, 2f);
+
+            IEnumerator Hover(Transform control)
+            {
+                Canvas.ForceUpdateCanvases();
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = Center(control) });
+                yield return Until(() => game.Targeting.HoveredUi != null &&
+                    game.Targeting.HoveredUi.transform.IsChildOf(control) &&
+                    game.Hud.QuestMapCues.TryGetValue(farmer, out var cue) && cue.Emphasized, 2f);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ItemActivityMergesGainsAndShowsTheActualSaleWithoutADuplicateGoldCard()
+        {
+            var feed = game.Hud.GetComponentInChildren<ItemActivityFeedView>();
+            var state = game.State;
+            Assert.That(state.Inventory.TryAdd(ItemIds.Potato, 2), Is.True);
+            yield return Until(() => Cards().Length == 1, 1f);
+            var gain = Cards().Single();
+            Assert.That(Label(gain, "Item amount"), Is.EqualTo("+2"));
+            Assert.That(gain.transform.Find("Item icon").GetComponent<Image>().sprite, Is.Not.Null);
+
+            yield return new WaitForSecondsRealtime(2.6f);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Potato, 1), Is.True);
+            yield return Until(() => Label(gain, "Item amount") == "+3", 1f);
+            yield return new WaitForSecondsRealtime(1.8f);
+            Assert.That(Cards().Single(), Is.SameAs(gain));
+            var stack = state.Inventory.Entries.Single(entry => entry.ItemId == ItemIds.Potato);
+            Assert.That(state.TrySplitStack(stack.Id, 1), Is.True);
+            yield return null;
+            Assert.That(Label(gain, "Item amount"), Is.EqualTo("+3"));
+
+            Assert.That(state.TryRemoveCarriedItem(0, 1), Is.True);
+            yield return Until(() => Label(gain, "Item amount") == "+2", 1f);
+            Assert.That(state.TrySellStack(stack.Id, 2), Is.True);
+            yield return Until(() => !gain.gameObject.activeSelf, 1f);
+            var sale = Cards().Single();
+            Assert.That(Label(sale, "Item name"), Is.EqualTo(ItemCatalog.Get(ItemIds.Potato).Name));
+            Assert.That(Label(sale, "Item amount"), Is.EqualTo("×2"));
+            Assert.That(Label(sale, "Sale proceeds"), Is.EqualTo($"판매 · +{2 * ItemCatalog.Get(ItemIds.Potato).Price:N0} Gold"));
+
+            ItemActivityCardView[] Cards() => feed.GetComponentsInChildren<ItemActivityCardView>();
+            static string Label(ItemActivityCardView card, string name) => card.transform.Find(name).GetComponent<TMP_Text>().text;
         }
 
         [UnityTest]

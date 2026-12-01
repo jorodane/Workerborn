@@ -5,6 +5,7 @@ using UnityEngine.UI;
 
 namespace Workerborn
 {
+    [DefaultExecutionOrder(90)]
     public sealed class VillageMapView : MonoBehaviour
     {
         [SerializeField]
@@ -23,6 +24,7 @@ namespace Workerborn
         private VillagePrototype game;
         private readonly Dictionary<VillageInteractable, Marker> npcs = new Dictionary<VillageInteractable, Marker>();
         private readonly Dictionary<VillagePlot, Marker> plots = new Dictionary<VillagePlot, Marker>();
+        private readonly List<QuestMapMarkerView> questMarkers = new List<QuestMapMarkerView>();
         private Marker farm;
         private Marker interiorExit;
         private Vector2 imageSize, imagePadding;
@@ -166,6 +168,7 @@ namespace Workerborn
                     farm.Icon.gameObject.SetActive(false);
             }
             PlaceTrackingMarker();
+            PlaceQuestMarkers();
         }
 
         internal void ShowJobLocation(PartTimeScheduleRowView source, Transform location)
@@ -186,7 +189,7 @@ namespace Workerborn
 
         private void PlaceTrackingMarker()
         {
-            var tracked = game?.Hud.TrackedTarget;
+            var tracked = game?.Hud.TrackedJobTarget;
             Transform location = tracked != null ? tracked.transform : jobLocation;
             bool visible = location != null && game != null && !game.InRebirthZone &&
                 game.MapRegion != null && game.SharesMap(location.position);
@@ -194,17 +197,46 @@ namespace Workerborn
             if (!visible)
                 return;
 
-            Vector2 point = VillageMapRegion.WorldToMap(area, location.position);
-            Vector2 center = imageSize * .5f;
-            Vector2 offset = Vector2.Scale(point, imageSize) - center;
-            Vector2 edge = Vector2.Max(Vector2.one, center - jobMarker.sizeDelta * .5f - Vector2.one * 3f);
-            float distance = Mathf.Max(Mathf.Abs(offset.x) / edge.x, Mathf.Abs(offset.y) / edge.y);
-            bool outside = distance > 1f;
-            jobMarker.anchoredPosition = imagePadding + center + (outside ? offset / distance : offset);
+            bool outside = PlaceMapCue(jobMarker, location.position, out float angle);
             jobPin.SetActive(!outside);
             jobArrow.gameObject.SetActive(outside);
             if (outside)
-                jobArrow.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg - 90f);
+                jobArrow.localRotation = Quaternion.Euler(0f, 0f, angle);
+        }
+
+        private void PlaceQuestMarkers()
+        {
+            int index = 0;
+            foreach (var entry in game.Hud.QuestMapCues)
+            {
+                if (entry.Key == null)
+                    continue;
+                if (index == questMarkers.Count)
+                    questMarkers.Add(Instantiate(game.Hud.Library.QuestMapMarker, transform));
+                var marker = questMarkers[index++];
+                marker.gameObject.SetActive(true);
+                marker.SetAppearance(entry.Value);
+                bool outside = PlaceMapCue(marker.Rect, entry.Key.transform.position, out float angle);
+                marker.PointOutside(outside, angle);
+                if (entry.Value.Emphasized && marker.transform.GetSiblingIndex() != transform.childCount - 1)
+                    marker.transform.SetAsLastSibling();
+            }
+            for (; index < questMarkers.Count; index++)
+                questMarkers[index].gameObject.SetActive(false);
+        }
+
+        private bool PlaceMapCue(RectTransform marker, Vector3 position, out float angle)
+        {
+            Vector2 point = VillageMapRegion.WorldToMap(area, position);
+            Vector2 center = imageSize * .5f;
+            Vector2 offset = Vector2.Scale(point, imageSize) - center;
+            Vector2 halfMarker = marker.rect.size * (marker.localScale.x * .5f);
+            Vector2 edge = Vector2.Max(Vector2.one, center - halfMarker - Vector2.one * 3f);
+            float distance = Mathf.Max(Mathf.Abs(offset.x) / edge.x, Mathf.Abs(offset.y) / edge.y);
+            bool outside = distance > 1f;
+            marker.anchoredPosition = imagePadding + center + (outside ? offset / distance : offset);
+            angle = Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg - 90f;
+            return outside;
         }
 
         private void Place(RectTransform marker, Vector3 position)

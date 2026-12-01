@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace Workerborn
 {
-    public sealed class UiListRow : MonoBehaviour
+    public sealed class UiListRow : MonoBehaviour, IQuestMapSource
     {
         [SerializeField]
         private TMP_Text title;
@@ -18,6 +18,8 @@ namespace Workerborn
         [SerializeField]
         private Button select;
         private Color titleColor;
+        VillageQuestPage? IQuestMapSource.QuestPage => questPage;
+        private VillageQuestPage? questPage;
 
         internal SkillShortcutDrag AddSkillShortcut(VillageHud hud, SkillId skill)
         {
@@ -31,8 +33,9 @@ namespace Workerborn
         private void Awake() => titleColor = title.color;
         public void HighlightTitle(bool selected) => title.color = selected ? new Color(1f, .88f, .55f) : titleColor;
 
-        public void Bind(string name, string description, Sprite sprite, float ratio, Action click)
+        public void Bind(string name, string description, Sprite sprite, float ratio, Action click, VillageQuestPage? page = null)
         {
+            questPage = page;
             title.text = name;
             details.text = description;
             icon.sprite = sprite;

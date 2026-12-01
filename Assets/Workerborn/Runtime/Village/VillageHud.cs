@@ -30,6 +30,7 @@ namespace Workerborn
         [SerializeField] private GroundTrackingGuide trackingGuide;
         [SerializeField] private RectTransform chatLayer;
         [SerializeField] private PlayerStatusView characterStatus;
+        [SerializeField] private ItemActivityFeedView itemActivity;
         [SerializeField] private VillageClockView clock;
         [SerializeField] private VillageMapView minimap;
         [SerializeField] private QuestProgressView questProgress;
@@ -122,6 +123,7 @@ namespace Workerborn
             minimap?.Bind(game);
             questProgress?.Bind(game);
             mapSchedule?.Bind(game);
+            itemActivity?.Bind(game);
             BuildWorldFeedback();
             BindShortcuts();
             LayoutTopDock();
@@ -309,13 +311,14 @@ namespace Workerborn
             if (state.NoticeSerial != seenNotice)
             {
                 if (state.NoticeSerial > 0)
-                    ShowToast(state.LastMessage);
+                    ShowToast(state.LastNotice);
                 seenNotice = state.NoticeSerial;
             }
             Jobs.Update();
             UpdateTracking();
             UpdateToast();
             UpdateAreaAnnouncement();
+            itemActivity?.UpdateCards(state);
 
             UpdateShortcutRows();
             UpdateTopShortcutPosition();

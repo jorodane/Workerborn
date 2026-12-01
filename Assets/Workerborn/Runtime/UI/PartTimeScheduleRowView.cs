@@ -8,6 +8,7 @@ namespace Workerborn
     public sealed class PartTimeScheduleRowView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
     {
         [SerializeField] private Image background;
+        [SerializeField] private CanvasGroup opacity;
         [SerializeField] private TMP_Text title;
         [SerializeField] private TMP_Text time;
         [SerializeField] private TMP_Text status;
@@ -24,6 +25,8 @@ namespace Workerborn
         private VillageJobSchedule schedule;
         private VillageJobSchedule.Entry job;
         private bool isCurrent, pointerOver;
+        private float flowAlpha = 1f;
+        internal RectTransform Rect => (RectTransform)transform;
         private Transform Workplace => job?.Workplace != null ? job.Workplace.transform : null;
 
         internal void Bind(VillageMapView view, VillageJobSchedule jobs)
@@ -73,6 +76,15 @@ namespace Workerborn
         public void OnPointerExit(PointerEventData eventData) => ClearHover();
         private void OnDisable() => ClearHover();
 
+        internal void SetFlow(float alpha, bool departing)
+        {
+            flowAlpha = alpha;
+            opacity.blocksRaycasts = !departing;
+            if (departing)
+                ClearHover();
+            UpdateColor();
+        }
+
         private void ClearHover()
         {
             if (!pointerOver)
@@ -105,7 +117,10 @@ namespace Workerborn
             trackingIcon.color = schedule.IsPinned(job) ? new Color(1f, .77f, .38f) : new Color(.63f, .68f, .72f);
         }
 
-        private void UpdateColor() =>
+        private void UpdateColor()
+        {
             background.color = pointerOver || schedule?.IsPinned(job) == true ? hovered : isCurrent ? active : idle;
+            opacity.alpha = (isCurrent ? 1f : .57f) * flowAlpha;
+        }
     }
 }

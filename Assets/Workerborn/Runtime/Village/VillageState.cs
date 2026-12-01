@@ -276,7 +276,9 @@ namespace Workerborn
         public VillageRules Rules { get; }
         public int Version { get; private set; }
         public int NoticeSerial { get; private set; }
+        internal event Action<string, int, int> ItemSold;
         public string LastMessage { get; private set; } = "";
+        internal string LastNotice { get; private set; }
         public int NextLevelExperience => 20 + Level * 10;
         public bool HasHoe => equipment.TryGetValue(EquipmentSlot.MainHand, out string item) && item == ItemIds.Hoe;
         public int HarvestEnergyCost => WorkEnergyCost(ItemIds.Potato, Rules.HarvestEnergy);
@@ -437,10 +439,14 @@ namespace Workerborn
             }
         }
 
-        private bool Result(bool success, string message)
+        private bool Result(bool success, string message, bool announce = true)
         {
             LastMessage = message;
-            NoticeSerial++;
+            if (announce)
+            {
+                LastNotice = message;
+                NoticeSerial++;
+            }
             Version++;
             return success;
         }
@@ -697,7 +703,7 @@ namespace Workerborn
                     return Result(false, "골드가 부족해요.");
                 CursorItem = new InventoryEntry { ItemId = itemId, Quantity = quantity, Condition = default(EquipmentCondition).ForItem(spec) };
                 cursorItemWasSplit = false;
-                return Result(true, $"{spec.Name} {quantity}개 구입! {cost}G를 지불했어요.");
+                return Result(true, $"{spec.Name} {quantity}개 구입! {cost}G를 지불했어요.", announce: false);
             }
             if (itemId == ItemIds.Bag)
             {
@@ -705,11 +711,11 @@ namespace Workerborn
                     return Result(false, "골드가 부족해요.");
                 SetEquippedItem(EquipmentSlot.Bag, spec);
                 SetBagCapacity(Inventory, true);
-                return Result(true, $"{spec.Name} 구입 및 장착. {spec.Price}G를 지불했어요.");
+                return Result(true, $"{spec.Name} 구입 및 장착. {spec.Price}G를 지불했어요.", announce: false);
             }
             if (!Inventory.TryExchange(ItemIds.Gold, cost, itemId, quantity))
                 return Result(false, "골드나 소지품 공간이 부족합니다.");
-            return Result(true, $"{spec.Name} {quantity}개 구입! {cost}G를 지불했어요.");
+            return Result(true, $"{spec.Name} {quantity}개 구입! {cost}G를 지불했어요.", announce: false);
         }
 
         // A purchased or split stack on the cursor has no source cell and uses entry ID zero.
@@ -750,7 +756,7 @@ namespace Workerborn
             long total = (long)ItemCatalog.Get(itemId).Price * quantity;
             if (total > int.MaxValue || !Inventory.TryExchange(itemId, quantity, ItemIds.Gold, (int)total))
                 return Result(false, "판매 수량이나 소지품 공간이 부족합니다.");
-            return Result(true, $"{ItemCatalog.Get(itemId).Name} {quantity}개 판매 · {total} Gold");
+            return ConfirmItemSale(itemId, quantity, (int)total);
         }
 
         internal bool CanSell(string itemId) => ItemCatalog.Contains(itemId) && itemId != ItemIds.Gold &&
@@ -778,7 +784,14 @@ namespace Workerborn
                 return Result(false, "골드를 받을 소지품 공간이 부족합니다.");
             if (entryId == 0)
                 RemoveCursorQuantity(quantity);
-            return Result(true, $"{spec.Name} {quantity}개 판매 · {total:N0} Gold");
+            return ConfirmItemSale(spec.Id, quantity, total);
+        }
+
+        private bool ConfirmItemSale(string itemId, int quantity, int gold)
+        {
+            Result(true, $"{ItemCatalog.Get(itemId).Name} {quantity:N0}개 판매 · {gold:N0} Gold", announce: false);
+            ItemSold?.Invoke(itemId, quantity, gold);
+            return true;
         }
 
         internal int MaximumCursorSplitQuantity(int entryId) => !AwaitingIncarnation && CursorItem == null &&
@@ -869,7 +882,7 @@ namespace Workerborn
             int reward = amount >= 1 && amount <= 10000 ? amount * ItemCatalog.Get(ItemIds.Potato).Price : 0;
             if (reward <= 0 || !Inventory.TryExchange(ItemIds.Potato, amount, ItemIds.Gold, reward))
                 return Result(false, "물품이나 소지품 공간이 부족합니다.");
-            return Result(true, $"감자 {amount}개 판매 · {reward}G");
+            return ConfirmItemSale(ItemIds.Potato, amount, reward);
         }
 
         public bool TryDonateGold()

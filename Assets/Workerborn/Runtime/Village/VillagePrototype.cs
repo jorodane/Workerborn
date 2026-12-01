@@ -561,7 +561,6 @@ namespace Workerborn
                 return collector.HasPlayerOwner && Session?.SubmitGroundPickup(item.SharedDropId) == true;
 
             Vector3 itemPosition = item.VisualPosition + Vector3.up * .08f;
-            string displayName = item.ItemDisplayName;
             string persistentId = item.PersistentId;
             int quantity = item.Quantity;
             if (item.DropRecord?.combined == true)
@@ -571,7 +570,7 @@ namespace Workerborn
                 {
                     item.DropRecord.quantity -= quantity;
                     item.SetQuantity(item.DropRecord.quantity);
-                    PlayCollection(collector, itemPosition, displayName, quantity);
+                    effects?.PlayPickupTrail(itemPosition, collector.transform);
                     return true;
                 }
                 if (quantity > 0)
@@ -589,14 +588,8 @@ namespace Workerborn
                 RemovePickup(item);
             if (!string.IsNullOrEmpty(persistentId))
                 collectedPickups.Add(persistentId);
-            PlayCollection(collector, itemPosition, displayName, quantity);
-            return true;
-        }
-
-        private void PlayCollection(HarvestWorker collector, Vector3 itemPosition, string displayName, int quantity)
-        {
             effects?.PlayPickupTrail(itemPosition, collector.transform);
-            hud.ShowFloatingText(collector.transform.position + Vector3.up * 1.5f, displayName + " +" + quantity, Color.white);
+            return true;
         }
 
         public bool Perform(Func<bool> operation) => !State.AwaitingIncarnation && ApplyLocalAction(operation);
@@ -648,9 +641,11 @@ namespace Workerborn
             if (IsWorldTransitioning || AwaitingWorldCommand)
                 return false;
             int level = State.Level;
+            int notice = State.NoticeSerial;
             bool success = operation();
             ShowLevelUp(level);
-            hud.ShowToast(State.LastMessage);
+            if (State.NoticeSerial != notice)
+                hud.ShowToast(State.LastNotice);
             hud.RefreshWindows();
             if (success)
                 SaveGame(false);

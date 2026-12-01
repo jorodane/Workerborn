@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Workerborn
 {
-    public sealed class QuestDetailWindowView : VillageWindowView
+    public sealed class QuestDetailWindowView : VillageWindowView, IQuestMapSource
     {
         [SerializeField]
         private TMP_Text description;
@@ -14,6 +14,8 @@ namespace Workerborn
         [SerializeField] private UiActionView tracking;
         [SerializeField] private UiActionView progressDisplay;
         private VillageQuestPage page;
+        VillageQuestPage? IQuestMapSource.QuestPage => page;
+
         public void Select(VillageQuestPage selected)
         {
             page = selected;
@@ -105,7 +107,7 @@ namespace Workerborn
         {
             bool selected = Hud.IsTrackingQuest(page);
             tracking.Bind(selected ? "추적 해제" : "추적하기", () => Hud.ToggleQuestTracking(page),
-                selected || Game.CanTrackQuest(page));
+                selected || Game.CanTrackQuest(page), page);
         }
     }
 }

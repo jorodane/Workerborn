@@ -18,11 +18,31 @@ namespace Workerborn
         [SerializeField] private TMP_Text dateLabel;
         [SerializeField] private TMP_Text emptyLabel;
         private const int DaysAhead = 7;
+        private const float SlideSeconds = .18f;
+        private const float RowGap = 4f;
         private readonly List<PartTimeScheduleRowView> views = new List<PartTimeScheduleRowView>();
+        private readonly List<VillageJobSchedule.Entry> upcoming = new List<VillageJobSchedule.Entry>();
+        private List<SlidingRow> compact = new List<SlidingRow>();
+        private List<SlidingRow> nextCompact = new List<SlidingRow>();
+        private readonly List<SlidingRow> departing = new List<SlidingRow>();
+        private LayoutElement rowViewport;
+        private PrefabPool<PartTimeScheduleRowView> compactPool;
+        private float slideAt;
+        private bool sliding, hasShown;
         private VillagePrototype game;
         private VillageJobSchedule schedule;
         private int dayOffset;
         private (int Day, int Minute, bool Farm, JobStatus Job, int LastJobDay, int Offset, int Revision) shown;
+
+        private sealed class SlidingRow
+        {
+            internal VillageJobSchedule.Entry Job;
+            internal PartTimeScheduleRowView View;
+            internal float From, To;
+        }
+
+        private float RowHeight => rowPrefab.Rect.rect.height;
+        private float Stride => RowHeight + RowGap;
 
         internal void Bind(VillagePrototype owner)
         {
@@ -30,6 +50,11 @@ namespace Workerborn
                 return;
             game = owner;
             schedule = owner.Hud.Jobs;
+            if (upcomingRows > 0)
+            {
+                rowViewport = rows.GetComponent<LayoutElement>();
+                compactPool = new PrefabPool<PartTimeScheduleRowView>(rowPrefab, rows, row => row.Bind(map, schedule));
+            }
             if (previousDay != null)
                 previousDay.onClick.AddListener(() => TurnPage(-1));
             if (nextDay != null)
@@ -56,13 +81,23 @@ namespace Workerborn
         {
             if (game == null)
                 return;
+            if (sliding)
+                AnimateCompact();
             var state = game.State;
             var current = (state.Day, Mathf.FloorToInt(state.Minute), state.FarmAvailable, state.Job, state.LastJobDay, dayOffset, schedule.Revision);
-            if (shown == current)
+            if (hasShown && shown == current)
                 return;
+            int previousMinute = shown.Minute;
+            bool sameDay = hasShown && shown.Day == state.Day;
             shown = current;
+            hasShown = true;
 
-            int count = 0;
+            if (upcomingRows > 0)
+            {
+                RefreshCompact(sameDay, previousMinute);
+                return;
+            }
+
             bool today = dayOffset == 0;
             if (dateLabel != null)
                 dateLabel.text = VillageClockView.DateLabel(state.Day + dayOffset);
@@ -71,23 +106,129 @@ namespace Workerborn
             if (nextDay != null)
                 nextDay.interactable = dayOffset < DaysAhead;
 
+            for (int i = 0; i < schedule.Jobs.Count; i++)
+                ShowRow(i, schedule.Jobs[i], today);
+            ShowEmpty(schedule.Jobs.Count == 0);
+        }
+
+        private void RefreshCompact(bool sameDay, int previousMinute)
+        {
+            upcoming.Clear();
             foreach (var job in schedule.Jobs)
             {
-                if (upcomingRows > 0 && shown.Minute >= job.End)
+                if (shown.Minute >= job.End)
                     continue;
-                ShowRow(count++, job, today);
-                if (count == upcomingRows)
+                upcoming.Add(job);
+                if (upcoming.Count == upcomingRows)
                     break;
             }
-            for (int index = count; index < views.Count; index++)
-                views[index].gameObject.SetActive(false);
-            if (upcomingRows > 0)
-                rows.gameObject.SetActive(count > 0);
-            if (emptyLabel != null)
+            bool changed = upcoming.Count != compact.Count;
+            for (int i = 0; !changed && i < upcoming.Count; i++)
+                changed = upcoming[i] != compact[i].Job || sameDay && JustStarted(upcoming[i], previousMinute);
+            if (changed)
+                ReflowCompact(sameDay, previousMinute);
+            else if (!sliding)
+                FitCompact();
+            foreach (var card in compact)
+                ShowCard(card.View, card.Job, today: true);
+        }
+
+        private bool JustStarted(VillageJobSchedule.Entry job, int earlier) => earlier < job.Start && shown.Minute >= job.Start;
+
+        private void ReflowCompact(bool animate, int earlier)
+        {
+            ReleaseDeparting();
+            rows.gameObject.SetActive(true);
+            for (int i = 0; i < upcoming.Count; i++)
             {
-                emptyLabel.text = schedule.Jobs.Count == 0 ? "등록된 일정 없음" : "오늘 일정 종료";
-                emptyLabel.gameObject.SetActive(count == 0);
+                var job = upcoming[i];
+                int previous = animate && JustStarted(job, earlier) ? -1 : compact.FindIndex(card => card.Job == job);
+                float targetY = -i * Stride;
+                SlidingRow next;
+                if (previous >= 0)
+                {
+                    next = compact[previous];
+                    compact.RemoveAt(previous);
+                    next.From = next.View.Rect.anchoredPosition.y;
+                }
+                else
+                {
+                    var view = compactPool.Rent();
+                    var rect = view.Rect;
+                    rect.anchorMin = new Vector2(0f, 1f);
+                    rect.anchorMax = Vector2.one;
+                    rect.sizeDelta = new Vector2(0f, RowHeight);
+                    next = new SlidingRow { Job = job, View = view, From = targetY - Stride };
+                    view.SetFlow(1f, false);
+                    view.gameObject.SetActive(true);
+                }
+                next.To = targetY;
+                next.View.Rect.anchoredPosition = Vector2.up * (animate ? next.From : targetY);
+                nextCompact.Add(next);
             }
+            foreach (var card in compact)
+            {
+                card.From = card.View.Rect.anchoredPosition.y;
+                card.To = card.From + Stride;
+                card.View.SetFlow(1f, true);
+                departing.Add(card);
+            }
+            compact.Clear();
+            (compact, nextCompact) = (nextCompact, compact);
+            if (animate)
+            {
+                rowViewport.preferredHeight = Mathf.Max(rowViewport.preferredHeight, CompactHeight);
+                slideAt = Time.unscaledTime;
+                sliding = true;
+                ShowEmpty(false);
+            }
+            else
+            {
+                sliding = false;
+                ReleaseDeparting();
+                FitCompact();
+            }
+        }
+
+        private float CompactHeight => compact.Count == 0 ? 0f : compact.Count * Stride - RowGap;
+
+        private void AnimateCompact()
+        {
+            float progress = Mathf.Clamp01((Time.unscaledTime - slideAt) / SlideSeconds);
+            foreach (var card in compact)
+                card.View.Rect.anchoredPosition = Vector2.up * Mathf.Lerp(card.From, card.To, progress);
+            foreach (var card in departing)
+            {
+                card.View.Rect.anchoredPosition = Vector2.up * Mathf.Lerp(card.From, card.To, progress);
+                card.View.SetFlow(1f - progress, true);
+            }
+            if (progress < 1f)
+                return;
+            sliding = false;
+            ReleaseDeparting();
+            FitCompact();
+        }
+
+        private void ReleaseDeparting()
+        {
+            foreach (var card in departing)
+                compactPool.Return(card.View);
+            departing.Clear();
+        }
+
+        private void FitCompact()
+        {
+            rowViewport.preferredHeight = CompactHeight;
+            rows.gameObject.SetActive(compact.Count != 0);
+            ShowEmpty(compact.Count == 0);
+        }
+
+        private void ShowEmpty(bool empty)
+        {
+            if (emptyLabel == null)
+                return;
+            emptyLabel.text = schedule.Jobs.Count == 0 ? "등록된 일정 없음" : "오늘 일정 종료";
+            emptyLabel.gameObject.SetActive(empty);
         }
 
         private void ShowRow(int index, VillageJobSchedule.Entry job, bool today)
@@ -98,10 +239,13 @@ namespace Workerborn
                 row.Bind(map, schedule);
                 views.Add(row);
             }
+            ShowCard(views[index], job, today);
+        }
+
+        private void ShowCard(PartTimeScheduleRowView view, VillageJobSchedule.Entry job, bool today)
+        {
             string hours = $"{VillageClockView.TimeLabel(job.Start)}–{VillageClockView.TimeLabel(job.End)}";
-            bool current = today && shown.Minute >= job.Start && shown.Minute < job.End;
-            var view = views[index];
-            view.Show(job, hours, Status(job, today), current);
+            view.Show(job, hours, Status(job, today), today && schedule.IsOpenNow(job));
             view.gameObject.SetActive(true);
         }
 

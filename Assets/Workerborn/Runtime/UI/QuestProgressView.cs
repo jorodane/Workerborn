@@ -20,6 +20,8 @@ namespace Workerborn
             game = village;
             activeQuests.Clear();
             completedUntil.Clear();
+            foreach (var cell in cells)
+                cell.Bind(village.Hud);
             Refresh();
         }
 

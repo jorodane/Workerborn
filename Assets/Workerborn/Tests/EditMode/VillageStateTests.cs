@@ -810,6 +810,8 @@ namespace Workerborn.Tests
         public void SellingADraggedStackDebitsOnlyThatStack()
         {
             var state = new VillageState();
+            var sales = new List<(string Item, int Quantity, int Gold)>();
+            state.ItemSold += (item, quantity, gold) => sales.Add((item, quantity, gold));
             int capacity = ItemCatalog.Get(ItemIds.Potato).MaxStack;
             Assert.That(state.Inventory.TryAdd(ItemIds.Potato, capacity + 5), Is.True);
             int first = state.Inventory.Entries[0].Id;
@@ -817,10 +819,14 @@ namespace Workerborn.Tests
             Assert.That(state.MaximumSellQuantity(selected), Is.EqualTo(5));
             Assert.That(state.TrySellStack(selected, 6), Is.False);
             Assert.That(state.Inventory.Find(selected).Quantity, Is.EqualTo(5));
+            Assert.That(sales, Is.Empty);
+            int failureNotice = state.NoticeSerial;
             Assert.That(state.TrySellStack(selected, 3), Is.True);
             Assert.That(state.Inventory.Find(first).Quantity, Is.EqualTo(capacity));
             Assert.That(state.Inventory.Find(selected).Quantity, Is.EqualTo(2));
             Assert.That(state.Gold, Is.EqualTo(ItemCatalog.Get(ItemIds.Potato).Price * 3));
+            Assert.That(sales, Is.EqualTo(new[] { (ItemIds.Potato, 3, state.Gold) }));
+            Assert.That(state.NoticeSerial, Is.EqualTo(failureNotice));
         }
 
         [Test]
@@ -842,8 +848,11 @@ namespace Workerborn.Tests
             Assert.That(listing.Quantity, Is.EqualTo(5));
 
             int price = listing.Spec.Price;
+            var sales = new List<(string Item, int Quantity, int Gold)>();
+            seller.ItemSold += (item, quantity, gold) => sales.Add((item, quantity, gold));
             Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, price * 2), Is.True);
             Assert.That(seller.TrySellPersonalShopItem(buyer, listing.Id), Is.True);
+            Assert.That(sales, Is.EqualTo(new[] { (ItemIds.Potato, 1, price) }));
             Assert.That(seller.Gold, Is.EqualTo(price));
             Assert.That(buyer.Gold, Is.EqualTo(price));
             Assert.That(buyer.Inventory.Count(ItemIds.Potato), Is.EqualTo(1));

@@ -28,6 +28,7 @@ namespace Workerborn
         [SerializeField] private ConversationThoughtView conversationThought;
         [SerializeField] private ConversationPreviewView conversationPreview;
         [SerializeField] private VillageChatView chat;
+        [SerializeField] private QuestMapMarkerView questMapMarker;
         public SkillBalloonView SkillBalloon => skillBalloon;
         public WorldTooltipView WorldTooltip => worldTooltip;
         public WorldNameplateView Nameplate => nameplate;
@@ -40,6 +41,7 @@ namespace Workerborn
         internal ConversationThoughtView ConversationThought => conversationThought;
         internal ConversationPreviewView ConversationPreview => conversationPreview;
         public VillageChatView Chat => chat;
+        internal QuestMapMarkerView QuestMapMarker => questMapMarker;
 
         public VillageWindowView Find(string id)
         {

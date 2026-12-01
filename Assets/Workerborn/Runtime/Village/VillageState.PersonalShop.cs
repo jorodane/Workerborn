@@ -101,7 +101,7 @@ namespace Workerborn
 
             Inventory.ReplaceWith(payment);
             buyer.Inventory.ReplaceWith(purchase);
-            return Result(true, $"{listing.Spec.Name} {quantity:N0}개 판매 · {(long)listing.Spec.Price * quantity:N0} Gold");
+            return ConfirmItemSale(listing.ItemId, quantity, listing.Spec.Price * quantity);
         }
 
         private GridInventory InventoryAfterListingSale(InventoryEntry listing, int quantity)
