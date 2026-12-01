@@ -162,6 +162,7 @@ namespace Workerborn
             {
                 save.npcMealsIssued = routine.StartingFoodIssued;
                 save.npcShoppingGoldIssued = routine.ShoppingGoldIssued;
+                save.npcLastPaidDay = routine.LastPaidDay;
             }
             if (character.PlannedCrop != null)
             {

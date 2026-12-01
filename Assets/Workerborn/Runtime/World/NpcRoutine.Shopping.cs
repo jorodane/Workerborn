@@ -59,7 +59,6 @@ namespace Workerborn
             personalListing = listingId;
             personalShopCheckoutAt = Time.time + CheckoutDelay;
             nextPersonalShopCheck = Time.time + PersonalShopCooldown;
-            character.FaceConversationPartner(game.Worker.StandingPosition);
             return true;
         }
 
@@ -95,22 +94,35 @@ namespace Workerborn
 
         private bool TryFindMealSeller(out VillageInteractable chosen)
         {
-            var state = character.CharacterState;
-            float nearest = CanVisitPersonalShop && game.State.FindPersonalShopOffer(state, foodOnly: true) != null &&
+            var playerOffer = CanVisitPersonalShop ? FindPlayerMealOffer() : null;
+            float bestCost = playerOffer != null &&
                 game.TryMeasureRoute(character, game.Worker.StandingPosition, PersonalShopReach * .6f, out _, out float playerDistance)
-                ? playerDistance : float.PositiveInfinity;
+                ? playerDistance + npc.Definition.MealCost(playerOffer.Spec) : float.PositiveInfinity;
             chosen = null;
             foreach (var subject in WorldInteractable.Active)
             {
                 if (subject is not VillageInteractable seller || seller == npc || !seller.CanInteract ||
-                    seller.gameObject.scene != npc.gameObject.scene || seller.Routine is not { OffersMeals: true } ||
-                    FindFoodOffer(seller) == null || !game.TryMeasureRoute(character, seller.transform.position,
-                        seller.InteractionDistance * .7f, out _, out float distance) || distance >= nearest)
+                    seller.gameObject.scene != npc.gameObject.scene || seller.Routine is not { CanServeMeals: true, customer: null } ||
+                    FindFoodOffer(seller) is not { } food || !game.TryMeasureRoute(character, seller.transform.position,
+                        seller.InteractionDistance * .7f, out _, out float distance))
+                    continue;
+                float cost = distance + npc.Definition.MealCost(food);
+                if (cost >= bestCost)
                     continue;
                 chosen = seller;
-                nearest = distance;
+                bestCost = cost;
             }
-            return !float.IsPositiveInfinity(nearest);
+            return !float.IsPositiveInfinity(bestCost);
+        }
+
+        private InventoryEntry FindPlayerMealOffer() => game.State.FindPersonalShopOffer(character.CharacterState, npc.Definition.MealCost);
+
+        private bool PrefersMeal(ItemSpec candidate, ItemSpec current)
+        {
+            if (current == null)
+                return true;
+            int comparison = npc.Definition.MealCost(candidate).CompareTo(npc.Definition.MealCost(current));
+            return comparison < 0 || comparison == 0 && string.CompareOrdinal(candidate.Id, current.Id) < 0;
         }
 
         private bool ContinuePlayerFoodShopping()
@@ -118,7 +130,6 @@ namespace Workerborn
             if (!shoppingForFoodFromPlayer)
                 return false;
 
-            var state = character.CharacterState;
             if (!CanVisitPersonalShop)
             {
                 StopPlayerFoodApproach();
@@ -129,7 +140,7 @@ namespace Workerborn
             if (character.IsStandingUp || Time.time < shopRetryAt)
                 return true;
             shopRetryAt = Time.time + RetryDelay;
-            if (game.State.FindPersonalShopOffer(state, foodOnly: true) == null)
+            if (FindPlayerMealOffer() == null)
             {
                 StopPlayerFoodApproach();
                 return false;
@@ -159,7 +170,7 @@ namespace Workerborn
             if (!shoppingForFoodFromPlayer)
                 return false;
             StopPlayerFoodApproach();
-            var listing = CanBrowsePersonalShop ? game.State.FindPersonalShopOffer(character.CharacterState, foodOnly: true) : null;
+            var listing = CanBrowsePersonalShop ? FindPlayerMealOffer() : null;
             return listing != null && StartPersonalShopping(listing.Id);
         }
 
@@ -198,7 +209,7 @@ namespace Workerborn
             long budget = state.Gold;
             if (state.CanSell(crop) && !ItemCatalog.Get(crop).IsFood)
                 budget += (long)state.Inventory.AvailableCount(crop) * ItemCatalog.Get(crop).Price;
-            ItemSpec cheapest = null;
+            ItemSpec best = null;
             if (seller.Definition?.ShopItems == null)
                 return null;
             foreach (var item in seller.Definition.ShopItems)
@@ -206,11 +217,11 @@ namespace Workerborn
                 if (item == null || !ItemCatalog.Contains(item.Id))
                     continue;
                 var spec = ItemCatalog.Get(item.Id);
-                if (spec.IsFood && state.CanFinishServing(spec) && spec.Price <= budget && (cheapest == null || spec.Price < cheapest.Price) &&
+                if (spec.IsFood && state.CanFinishServing(spec) && spec.Price <= budget && PrefersMeal(spec, best) &&
                     (spec.Price > state.Gold || state.Inventory.CanAdd(spec.Id, 1) || state.Gold == spec.Price && spec.Price > 0))
-                    cheapest = spec;
+                    best = spec;
             }
-            return cheapest;
+            return best;
         }
 
         private bool ContinueShopping()
@@ -243,7 +254,7 @@ namespace Workerborn
             Vector3 seller = merchant.transform.position;
             if (character.IsStandingUp || ContinueShopApproach(seller) || Time.time < shopRetryAt)
                 return true;
-            if (FindFoodOffer(merchant) == null || !game.TryMeasureRoute(character, seller,
+            if (merchant.Routine is not { CanServeMeals: true, customer: null } || FindFoodOffer(merchant) == null || !game.TryMeasureRoute(character, seller,
                 merchant.InteractionDistance * .7f, out var door, out _))
             {
                 StopShopping();
@@ -269,7 +280,6 @@ namespace Workerborn
             }
             shop.ChangeState(RoutineState.Serving, keepSeat: true);
             shop.customer = this;
-            shop.character.FaceConversationPartner(character.StandingPosition);
             shoppingStep = null;
             checkoutAt = Time.time + CheckoutDelay;
             conversationEndsAt = Time.time + ConversationSeconds;

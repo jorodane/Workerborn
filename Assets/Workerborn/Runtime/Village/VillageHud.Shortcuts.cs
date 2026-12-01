@@ -110,9 +110,9 @@ namespace Workerborn
                 inventory.Rect.anchoredPosition = new Vector2(shortcutHome.x, InventoryDockTop);
             KeepInventoryBelowShortcuts(inventory);
             float height = CanvasRect.rect.height + InventoryDockTop - BottomMenuClearance;
-            float fit = Mathf.Min(height / inventory.MaximumHeight, (CanvasRect.rect.width - DockMargin * 2f) / inventory.MaximumWidth);
+            float fit = Mathf.Min(height / inventory.Rect.rect.height, (CanvasRect.rect.width - DockMargin * 2f) / inventory.Rect.rect.width);
             inventory.Rect.localScale = Vector3.one * Mathf.Clamp(fit, .1f, shortcutScale);
-            inventory.KeepEquipmentOnScreen();
+            WindowDragHandle.KeepOnScreen(inventory.Rect);
         }
 
         private void KeepInventoryBelowShortcuts(InventoryWindowView inventory)
@@ -135,10 +135,7 @@ namespace Workerborn
             shiftButton.targetGraphic.color = ShiftBankActive ? ActiveShortcutControlColor : idleShortcutControlColor;
             var inventory = InventoryOpen ? (InventoryWindowView)views["inventory"] : null;
             if (inventory != null)
-            {
                 KeepInventoryBelowShortcuts(inventory);
-                inventory.KeepEquipmentOnScreen();
-            }
             if (areaAnnouncement != null)
             {
                 float visibleRows = shiftShortcuts.gameObject.activeSelf ? ShortcutRowHeight * 2f + RowGap : ShortcutRowHeight;
@@ -147,14 +144,10 @@ namespace Workerborn
                 float y = shortcutHome.y - visibleRows - DockMargin;
                 if (inventory != null)
                 {
-                    Rect bag = BoundsOnCanvas(inventory.MainBubble);
+                    Rect bag = BoundsOnCanvas(inventory.Rect);
                     float halfWidth = announcement.rect.width * .5f;
                     if (bag.xMax > canvas.center.x - halfWidth && bag.xMin < canvas.center.x + halfWidth)
-                    {
-                        float bottom = inventory.VisibleTab is RectTransform tab
-                            ? Mathf.Min(bag.yMin, BoundsOnCanvas(tab).yMin) : bag.yMin;
-                        y = Mathf.Min(y, bottom - canvas.yMax - DockMargin);
-                    }
+                        y = Mathf.Min(y, bag.yMin - canvas.yMax - DockMargin);
                 }
                 float minimum = -canvas.height + announcement.rect.height + BottomMenuClearance;
                 announcement.anchoredPosition = Vector2.up * Mathf.Max(minimum, y);
@@ -227,6 +220,8 @@ namespace Workerborn
 
         private void UseShortcut(int index)
         {
+            if (!game.Worker.CanPerformWorldActions)
+                return;
             if (game.State.SkillShortcutAt(index) is SkillId skill)
             {
                 game.UseSkill(skill);

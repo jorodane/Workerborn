@@ -70,7 +70,7 @@ namespace Workerborn
         private int seenNotice = -1;
         private bool suppressRightContext;
         public bool IsDialogueOpen => dialogueTarget != null;
-        public bool IsShopOpen => IsDialogueOpen && views.TryGetValue("shop", out var shop) && shop.IsOpen;
+        public bool IsShopOpen => dialogueInteraction?.HasShop == true && views.TryGetValue("shop", out var shop) && shop.IsOpen;
         public bool WorldActionsLocked => IsShopOpen || HasQuantityPrompt;
         public bool AllowsGroundItems => game != null && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
         public bool HasQuantityPrompt => views.TryGetValue("quantity", out var quantity) && quantity.IsOpen;
@@ -300,6 +300,7 @@ namespace Workerborn
                         WindowDragHandle.KeepOnScreen(view.Rect);
             }
             UpdatePlayerOverhead();
+            UpdateWalkOverhead();
             UpdateConversationThoughts();
             characterStatus?.Refresh(game.LegendPlayerName, state);
             if (state.NoticeSerial != seenNotice)
@@ -385,10 +386,9 @@ namespace Workerborn
                 TimberThrowAim.Ready => "던지기",
                 TimberThrowAim.OutOfRange => "범위 초과",
                 TimberThrowAim.NoGround => "바닥을 선택하세요",
-                _ => target != null && target.CanInteract ? target.InteractionVerbFor(worker) : null
+                _ => target != null && target.CanInteract && worker.CanRequestInteraction(target) ? target.InteractionVerbFor(worker) : null
             };
-            if (views.TryGetValue("conversation", out var view) && view is ConversationWindowView dialogue &&
-                WorkerbornInput.TryGetPointerPosition(out var pointer) && dialogue.SharingHint(pointer) is { } sharingHint)
+            if (WorkerbornInput.TryGetPointerPosition(out var pointer) && ConversationSharingHint(pointer) is { } sharingHint)
             {
                 verb = sharingHint;
                 if (hoverTip.GetSiblingIndex() != CanvasRect.childCount - 1)
@@ -461,8 +461,6 @@ namespace Workerborn
             else
                 opening = !view.IsOpen;
 
-            if (id == "inventory")
-                tradeOpenedInventory = false;
             view.gameObject.SetActive(true);
             if (opening && view is InventoryWindowView inventory)
                 PlaceInventory(inventory);
@@ -495,10 +493,7 @@ namespace Workerborn
                 return;
             windowFocus.Remove(view);
             windowFocus.Add(view);
-            if (view.Id == "shop" && views.TryGetValue("inventory", out var inventory))
-                inventory.transform.SetAsLastSibling();
-            else
-                view.transform.SetAsLastSibling();
+            view.transform.SetAsLastSibling();
             if ((view.Id is "inventory" or "shop" or "conversation") && TradeQuantityOpen)
                 views["quantity"].transform.SetAsLastSibling();
             if (dragGhost != null)
@@ -524,8 +519,6 @@ namespace Workerborn
 
         public void CloseWindow(string id)
         {
-            if (id == "inventory" && IsShopOpen)
-                CloseDialogue(animate: true);
             if (id == "conversation" || (id == "shop" && IsDialogueOpen))
             {
                 TryLeaveDialogue();
@@ -600,7 +593,7 @@ namespace Workerborn
 
         public void OpenWorldContext(WorldInteractable subject, Vector2 screen)
         {
-            if (subject == null || !subject.CanInteract || WorldActionsLocked && !(subject is GroundPickup) || IsHoldingItem ||
+            if (subject == null || !subject.CanInteract || !game.Worker.CanRequestInteraction(subject) || IsHoldingItem ||
                 !WorkerbornInput.IsInView(game.WorldCamera, screen))
                 return;
             HideItemTooltip();
@@ -658,18 +651,11 @@ namespace Workerborn
                 return;
             CloseQuantity();
             CancelItemDrag();
-            bool hadInventory = InventoryOpen;
-            var inventory = (hadInventory ? views["inventory"] : OpenWindow("inventory")) as InventoryWindowView;
-            if (inventory == null || OpenWindow("shop") is not ShopWindowView shop)
+            if (!InventoryOpen)
+                OpenWindow("inventory")?.Refresh();
+            if (OpenWindow("shop") is not ShopWindowView shop)
                 return;
-            if (!hadInventory)
-            {
-                tradeOpenedInventory = true;
-                inventory.Refresh();
-            }
-            inventory.SetTrading(true);
-            shop.Embed(inventory.ShopSocket);
-            conversation.SetTrading();
+            HideWindow("conversation", animate: false);
             shop.Open(dialogueInteraction);
         }
 

@@ -47,6 +47,13 @@ namespace Workerborn
         {
         }
 
+        protected static void DisableButtonSelection(Button button)
+        {
+            var nav = button.navigation;
+            nav.mode = Navigation.Mode.None;
+            button.navigation = nav;
+        }
+
         internal void SetBodyInputEnabled(bool enabled)
         {
             if (bodyInput == null)

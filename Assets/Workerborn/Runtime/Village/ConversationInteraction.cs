@@ -34,6 +34,7 @@ namespace Workerborn
         internal bool HasWalkLineToConfirm { get; private set; }
         internal int SequenceLineRevision { get; private set; }
         internal string Line { get; private set; } = "";
+        internal HarvestWorker LineActor { get; private set; }
         internal string SpeakerName { get; private set; }
         internal int Version { get; private set; }
 
@@ -162,6 +163,8 @@ namespace Workerborn
         internal static float GestureSeconds(NpcConversationLine line) =>
             Math.Clamp(1.1f + line.Text.Length * .046f, 1.45f, 2.9f);
 
+        internal static float ReadingSeconds(string line) => Math.Clamp(1.5f + (line?.Length ?? 0) * .075f, 2.4f, 12f);
+
         internal void PlayLineGesture(HarvestWorker speaker, NpcConversationLine line, float seconds) =>
             PlayLineGesture(speaker, line.Gesture, line.PointTargetId, seconds);
 
@@ -197,6 +200,7 @@ namespace Workerborn
 
         internal void PresentLine(HarvestWorker speaker, string line)
         {
+            LineActor = speaker;
             string name = NameOf(speaker);
             if (SpeakerName == name && Line == line)
                 return;
@@ -313,6 +317,11 @@ namespace Workerborn
                 return;
             IsActive = false;
             StopLineGesture();
+            DetachParticipants();
+        }
+
+        internal void DetachParticipants()
+        {
             Release(Initiator);
             Release(Partner);
         }

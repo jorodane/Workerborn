@@ -11,7 +11,6 @@ namespace Workerborn
         [SerializeField] private RectTransform bubble;
         [SerializeField] private RectTransform speechViewport;
         [SerializeField, Min(80f)] private float bubbleWidth = 300f;
-        [SerializeField, Min(1f)] private float secondsVisible = 7f;
         [SerializeField] private Vector2 bubblePadding = new Vector2(18f, 12f);
         [SerializeField, Min(.01f)] private float resizeSeconds = .24f;
         [SerializeField, Range(0f, 2.5f)] private float resizeOvershoot = 1.35f;
@@ -38,8 +37,19 @@ namespace Workerborn
             if (spoken.Count == RecentMessages)
                 spoken.RemoveAt(0);
             spoken.Add(message);
-            shownUntil = Time.unscaledTime + secondsVisible;
+            shownUntil = Mathf.Max(shownUntil, Time.unscaledTime + ConversationInteraction.ReadingSeconds(message));
             speechChanged = true;
+        }
+
+        internal void SetScriptedSpeech(string message)
+        {
+            spoken.Clear();
+            if (!string.IsNullOrEmpty(message))
+                spoken.Add(message);
+            shownUntil = spoken.Count > 0 ? float.PositiveInfinity : 0f;
+            speechChanged = spoken.Count > 0;
+            if (!speechChanged)
+                ResizeTo(Vector2.zero, Time.unscaledTime);
         }
 
         private void LayoutSpeech(float now)
@@ -61,7 +71,8 @@ namespace Workerborn
             speech.ForceMeshUpdate();
 
             var layout = speech.textInfo;
-            if (layout.lineCount > VisibleLines)
+            bool isScripted = float.IsPositiveInfinity(shownUntil);
+            if (!isScripted && layout.lineCount > VisibleLines)
             {
                 int firstLine = layout.lineCount - VisibleLines;
                 int firstCharacter = layout.lineInfo[firstLine].firstCharacterIndex;
@@ -71,7 +82,7 @@ namespace Workerborn
                 height = speech.GetPreferredValues(speech.text, width, Mathf.Infinity).y;
             }
 
-            speech.maxVisibleLines = VisibleLines;
+            speech.maxVisibleLines = isScripted ? int.MaxValue : VisibleLines;
             speechRect.sizeDelta = new Vector2(width, height);
             ResizeTo(new Vector2(width + bubblePadding.x, height + layoutTopPadding + viewportInset.y), now);
         }

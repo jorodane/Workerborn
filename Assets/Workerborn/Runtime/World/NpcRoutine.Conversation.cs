@@ -160,11 +160,6 @@ namespace Workerborn
                 }
                 Started = true;
                 Initiator.lastConversation = Partner.lastConversation = topic;
-                if (!Passing)
-                {
-                    Initiator.character.FaceConversationPartner(Partner.character.StandingPosition);
-                    Partner.character.FaceConversationPartner(Initiator.character.StandingPosition);
-                }
                 NextLine();
             }
 

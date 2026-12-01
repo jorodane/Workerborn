@@ -167,6 +167,7 @@ namespace Workerborn
         public bool sitting;
         public bool npcMealsIssued;
         public bool npcShoppingGoldIssued;
+        public int npcLastPaidDay;
         public string harvestTargetId;
         public float harvestProgress;
         public bool casting;
@@ -223,7 +224,8 @@ namespace Workerborn
         private const int ShortcutCount = ItemShortcutCount * 2;
         private readonly string[] itemShortcuts = new string[ShortcutCount];
         private readonly int[] skillShortcuts = new int[ShortcutCount];
-        internal const int InventoryColumns = 6;
+        internal const int InventoryColumns = 10;
+        internal const int PreviousInventoryColumns = 6;
         internal const int LegacyInventoryColumns = 8;
         internal const int BaseInventoryRows = 4;
         private const int BagInventoryRows = 6;
@@ -1072,7 +1074,8 @@ namespace Workerborn
                 save.donatedPotatoes < 0 || save.donatedPotatoes > WorldCapacity.ScaleRequirement(Math.Max(RequiredDonationPotatoes, rules.DonationItems), highestScale) ||
                 save.farmLevel < 1 || save.farmLevel > Math.Max(2, rules.ExpandedStage) ||
                 save.jobStatus < 0 || save.jobStatus > 3 || save.lastJobDay > save.day || save.lastJobDay < -1 ||
-                save.inventoryColumns != (save.schema < SixColumnInventorySchema ? LegacyInventoryColumns : InventoryColumns) ||
+                save.inventoryColumns != (save.schema < SixColumnInventorySchema ? LegacyInventoryColumns :
+                    save.schema < TenColumnInventorySchema ? PreviousInventoryColumns : InventoryColumns) ||
                 save.inventoryRows < BaseInventoryRows ||
                 save.inventoryRows > (save.schema < SixColumnInventorySchema ? LegacyMaxInventoryRows :
                     save.schema < SingleEquipmentSaveSchema ? GridInventory.MaxRowsBeforeEquipmentMigration :

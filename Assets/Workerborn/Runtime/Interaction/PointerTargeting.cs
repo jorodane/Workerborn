@@ -213,7 +213,7 @@ namespace Workerborn
             hoveredPlate = plate;
             bool overUi = ui != null && plate == null;
             var worker = game.Worker;
-            bool aimingThrow = worker.AimingTimberThrow && !game.ControlsBlocked;
+            bool aimingThrow = worker.AimingTimberThrow && worker.CanPerformWorldActions && !game.ControlsBlocked;
             worldPointer = cursor;
             pointerOnWorld = !overUi && !aimingThrow && game.Hud.AllowsGroundItems && !game.Hud.IsHoldingItem;
             bool control = WorkerbornInput.Held("Gameplay/Target");
@@ -242,7 +242,7 @@ namespace Workerborn
                 target = null;
             ShowCursor(game.CameraRig.IsOrbiting ? InteractionCursor.Orbit :
                 ThrowAim != TimberThrowAim.None ? InteractionCursor.Throw :
-                target != null ? target.CursorFor(worker) : InteractionCursor.Default);
+                target != null && worker.CanRequestInteraction(target) ? target.CursorFor(worker) : InteractionCursor.Default);
             if (pointerOnWorld && target == null && playerCollider != null)
             {
                 Ray ray = game.WorldCamera.ScreenPointToRay(cursor);

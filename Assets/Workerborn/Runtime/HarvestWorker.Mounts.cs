@@ -54,6 +54,8 @@ namespace Workerborn
 
         private void ToggleSitOrRide()
         {
+            if (!CanPerformWorldActions)
+                return;
             if (CurrentMount != null)
             {
                 RequestDismount();

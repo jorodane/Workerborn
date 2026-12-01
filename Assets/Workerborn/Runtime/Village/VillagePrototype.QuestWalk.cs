@@ -1,9 +1,21 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace Workerborn
 {
     public sealed partial class VillagePrototype
     {
+        private const float WalkSpeechRange = 8f;
+        private ConversationInteraction activeQuestWalk;
+        private float walkSpeechSeconds;
+        private int walkSpeechRevision;
+
+        internal ConversationInteraction NearbyWalkSpeech => !hud.IsDialogueOpen && !IsWorldTransitioning &&
+            activeQuestWalk is { IsActive: true, HasWalkLineToConfirm: true, LineActor: { } actor, Partner: { } leader } &&
+            actor != null && actor.isActiveAndEnabled && leader != null && leader.isActiveAndEnabled &&
+            worker.SharesMap(leader.StandingPosition) && worker.InReach(leader.StandingPosition, WalkSpeechRange)
+            ? activeQuestWalk : null;
+
         internal QuestDefinition AvailableQuestWalk(VillageInteractable target)
         {
             if (target == null || target.Routine is not { isActiveAndEnabled: true } ||
@@ -35,7 +47,34 @@ namespace Workerborn
             if (quest == null)
                 return;
             var progress = State.BeginQuestWalk(quest.Id);
-            interaction.ShowWalkCheckpoint(quest, progress, quest.WalkAndTalk.CheckpointAt(progress.checkpoint));
+            var checkpoint = quest.WalkAndTalk.CheckpointAt(progress.checkpoint);
+            if (checkpoint == null)
+                return;
+            EndQuestWalk();
+            activeQuestWalk = interaction;
+            interaction.ShowWalkCheckpoint(quest, progress, checkpoint);
+            ResetWalkSpeech(interaction);
+        }
+
+        internal bool SuspendWalkDialogue(ConversationInteraction interaction)
+        {
+            if (activeQuestWalk != interaction || !interaction.IsActive)
+                return false;
+            interaction.DetachParticipants();
+            ResetWalkSpeech(interaction);
+            return true;
+        }
+
+        private void ResetWalkSpeech(ConversationInteraction interaction)
+        {
+            walkSpeechRevision = interaction.SequenceLineRevision;
+            walkSpeechSeconds = 0f;
+        }
+
+        private void EndQuestWalk()
+        {
+            activeQuestWalk?.End();
+            activeQuestWalk = null;
         }
 
         private bool TryGetWalkObjective(QuestDefinition quest, out QuestWalkSave progress)
@@ -95,7 +134,7 @@ namespace Workerborn
 
         internal QuestWalkCheckpoint ActiveWalkCheckpoint(HarvestWorker leader)
         {
-            if (hud.CurrentDialogue is not { IsActive: true, WalkQuest: { } quest } interaction ||
+            if (activeQuestWalk is not { IsActive: true, WalkQuest: { } quest } interaction ||
                 interaction.Partner != leader || !State.TryGetQuestWalk(quest.Id, out var progress) ||
                 progress.checkpoint != interaction.WalkCheckpoint)
                 return null;
@@ -104,27 +143,59 @@ namespace Workerborn
 
         private void UpdateQuestWalk()
         {
-            if (hud.CurrentDialogue is not { IsActive: true, WalkQuest: { } quest, Target: { } target } interaction ||
-                target == null || interaction.Partner == null ||
-                !State.TryGetQuestWalk(quest.Id, out var progress) || progress.checkpoint != interaction.WalkCheckpoint)
+            if (activeQuestWalk == null || IsWorldTransitioning)
                 return;
+            if (activeQuestWalk is not { IsActive: true, WalkQuest: { } quest, Target: { } target } interaction ||
+                target == null || interaction.Partner == null || State.AwaitingIncarnation ||
+                !State.TryGetQuestWalk(quest.Id, out var progress) || progress.checkpoint != interaction.WalkCheckpoint)
+            {
+                EndQuestWalk();
+                return;
+            }
             var walk = quest.WalkAndTalk;
             var checkpoint = walk.CheckpointAt(progress.checkpoint);
             if (checkpoint == null || progress.nextLine < checkpoint.RequiredLineCount ||
                 !State.PassQuestWalkCheckpoint(progress, checkpoint.RequiredLineCount,
                     target.Routine != null && target.Routine.WalkPartyArrived(checkpoint, worker),
                     checkpoint.RequirementsMet(State, target.CurrentActivity, quest.DialogueStage(State))))
+            {
+                if (NearbyWalkSpeech == interaction)
+                    AdvanceWalkSpeech(interaction);
                 return;
+            }
 
             int next = progress.checkpoint + 1;
             if (walk.CheckpointAt(next) is { } nextCheckpoint)
             {
                 State.TryGetQuestWalk(quest.Id, out var advanced);
                 interaction.ShowWalkCheckpoint(quest, advanced, nextCheckpoint);
+                ResetWalkSpeech(interaction);
                 SaveGame(false);
             }
             else
-                hud.CloseDialogue(animate: true);
+            {
+                bool closeWindow = hud.IsCurrentDialogue(interaction);
+                EndQuestWalk();
+                if (closeWindow)
+                    hud.CloseDialogue(animate: true);
+                else
+                    SaveGame(false);
+            }
+        }
+
+        private void AdvanceWalkSpeech(ConversationInteraction interaction)
+        {
+            if (walkSpeechRevision != interaction.SequenceLineRevision)
+                ResetWalkSpeech(interaction);
+            walkSpeechSeconds += Time.unscaledDeltaTime;
+            if (walkSpeechSeconds < ConversationInteraction.ReadingSeconds(interaction.Line) || !interaction.ConfirmWalkLine())
+                return;
+            if (interaction.TryAdvanceLine(out var actor, out var line))
+                interaction.PlayLineGesture(actor, line, ConversationInteraction.GestureSeconds(line));
+            else
+                interaction.StopLineGesture();
+            ResetWalkSpeech(interaction);
+            SaveGame(false);
         }
     }
 }

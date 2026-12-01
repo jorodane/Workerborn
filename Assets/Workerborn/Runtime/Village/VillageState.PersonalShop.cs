@@ -53,15 +53,25 @@ namespace Workerborn
             return Result(true, $"{listing.Spec.Name} {listing.Quantity:N0}개의 판매 등록을 취소했어요.");
         }
 
-        internal InventoryEntry FindPersonalShopOffer(VillageState buyer, bool foodOnly = false)
+        internal InventoryEntry FindPersonalShopOffer(VillageState buyer, Func<ItemSpec, float> mealCost = null)
         {
             if (AwaitingIncarnation || buyer == this || buyer.AwaitingIncarnation)
                 return null;
+            InventoryEntry best = null;
+            float bestCost = float.PositiveInfinity;
             foreach (var listing in Inventory.Entries)
-                if (listing.IsListed && (!foodOnly || listing.Spec.IsFood && buyer.CanFinishServing(listing.Spec)) &&
-                    buyer.InventoryAfterListingPurchase(listing) != null && InventoryAfterListingSale(listing) != null)
-                    return listing;
-            return null;
+            {
+                if (!listing.IsListed || mealCost != null && (!listing.Spec.IsFood || !buyer.CanFinishServing(listing.Spec)))
+                    continue;
+                float cost = mealCost?.Invoke(listing.Spec) ?? listing.Spec.Price;
+                if (cost > bestCost || best != null && cost == bestCost &&
+                    string.CompareOrdinal(listing.ItemId, best.ItemId) >= 0 || buyer.InventoryAfterListingPurchase(listing) == null ||
+                    InventoryAfterListingSale(listing) == null)
+                    continue;
+                best = listing;
+                bestCost = cost;
+            }
+            return best;
         }
 
         internal bool TrySellPersonalShopItem(VillageState buyer, int listingId)
@@ -106,7 +116,7 @@ namespace Workerborn
             if (save.schema < LegacyPersonalShopSaveSchema || save.schema >= InventoryListingSaveSchema ||
                 save.personalShop == null || save.personalShop.Length == 0)
                 return;
-            var legacy = GridInventory.Restore(InventoryColumns, LegacyPersonalShopRows, save.personalShop);
+            var legacy = GridInventory.Restore(PreviousInventoryColumns, LegacyPersonalShopRows, save.personalShop);
             foreach (var listing in legacy.Entries)
                 if (!CanListPersonalShopItem(listing.ItemId))
                     throw new ArgumentException("Invalid personal shop listing.");

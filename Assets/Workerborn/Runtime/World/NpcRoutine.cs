@@ -8,7 +8,9 @@ namespace Workerborn
         private const float RetryDelay = .8f;
         internal const float MinimumHarvestPause = 2.5f;
         private const float MaximumHarvestPause = 4.5f;
-        private enum RoutineState { Inactive, Scheduled, Meal, Browsing, Serving, WalkAndTalk }
+        private const float RecoverySeatRange = 8f;
+        private const float MinimumSeatedRest = 1f;
+        private enum RoutineState { Inactive, Scheduled, Meal, Browsing, Serving, WalkAndTalk, Recovering }
         private VillagePrototype game;
         private VillageInteractable npc;
         private HarvestWorker character;
@@ -28,6 +30,8 @@ namespace Workerborn
         private bool planned;
         private HarvestableCrop savedCrop;
         private float savedProgress;
+        private double resumeStamina;
+        private float seatedRecoveryReadyAt;
         private NpcActivity waitingActivity;
 
         internal NpcActivity Activity => HoldingConversation ? NpcActivity.Talking : RoutineActivity;
@@ -42,6 +46,7 @@ namespace Workerborn
         internal bool IsSeated => character.OccupiedSeat != null;
         internal bool StartingFoodIssued { get; private set; }
         internal bool ShoppingGoldIssued { get; private set; }
+        internal int LastPaidDay { get; private set; }
         private bool IsAvailableResident => isActiveAndEnabled && character != null && character.isActiveAndEnabled &&
             !character.IsLocallyControlled && !character.CharacterState.NeedsRest;
 
@@ -65,6 +70,7 @@ namespace Workerborn
             ShoppingGoldIssued |= saved?.npcShoppingGoldIssued == true;
             if (!ShoppingGoldIssued && npc.Definition.ShoppingGold > 0)
                 ShoppingGoldIssued = inventory.TryAdd(ItemIds.Gold, npc.Definition.ShoppingGold);
+            LastPaidDay = Mathf.Clamp(saved?.npcLastPaidDay ?? LastPaidDay, 0, game.State.Day);
         }
 
         internal bool ReservesSeat(Vector3 position) => goal.Seat != null &&
@@ -112,6 +118,8 @@ namespace Workerborn
             }
             if (questState != null)
             {
+                if (ContinueRecovery(questState.Activity, canNavigate))
+                    return;
                 ChangeState(RoutineState.Scheduled, questState.Activity, questState.Facility);
                 if (canNavigate)
                     UpdateFacility();
@@ -124,6 +132,8 @@ namespace Workerborn
                 return;
             if (ContinueConversation() || character.IsEating || savedCrop == null && UpdateMeals(canNavigate))
                 return;
+            if (ContinueRecovery(schedule?.Activity, canNavigate))
+                return;
 
             ChangeState(RoutineState.Scheduled, schedule?.Activity ?? NpcActivity.Idle, schedule?.Facility,
                 keepSeat: schedule?.Activity == NpcActivity.Resting);
@@ -132,6 +142,29 @@ namespace Workerborn
             if (savedCrop == null && TryStartBrowsing())
                 return;
             UpdateFacility();
+            if (state == RoutineState.Scheduled && schedule is { Activity: NpcActivity.Working, GoldPerWorkDay: > 0 } &&
+                waitingActivity == NpcActivity.Working && planned && GoalStillAvailable() && character.InReach(goalPosition, .5f) &&
+                LastPaidDay < game.State.Day && character.CharacterState.Inventory.TryAdd(ItemIds.Gold, schedule.GoldPerWorkDay))
+                LastPaidDay = game.State.Day;
+        }
+
+        private bool ContinueRecovery(NpcActivity? activity, bool canNavigate)
+        {
+            if (state != RoutineState.Recovering || activity != NpcActivity.Harvesting)
+                return false;
+            var resident = character.CharacterState;
+            if (character.Action == WorkerAction.Sitting)
+            {
+                if (seatedRecoveryReadyAt == 0f)
+                    seatedRecoveryReadyAt = Time.time + MinimumSeatedRest;
+                if (Time.time >= seatedRecoveryReadyAt && resident.Stamina + .000001d >= System.Math.Min(resumeStamina, resident.StaminaLimit))
+                    return false;
+            }
+            else
+                seatedRecoveryReadyAt = 0f;
+            if (canNavigate)
+                UpdateFacility();
+            return true;
         }
 
         private bool UpdateMeals(bool canNavigate, bool assigned = false)
@@ -184,10 +217,12 @@ namespace Workerborn
         private InventoryEntry FindMealFood()
         {
             var resident = character.CharacterState;
+            InventoryEntry best = null;
             foreach (var entry in resident.Inventory.Entries)
-                if (!entry.IsListed && entry.Spec.IsFood && resident.CanEatFood(entry, out _, avoidOvereating: true))
-                    return entry;
-            return null;
+                if (!entry.IsListed && entry.Spec.IsFood && resident.CanEatFood(entry, out _, avoidOvereating: true) &&
+                    PrefersMeal(entry.Spec, best?.Spec))
+                    best = entry;
+            return best;
         }
 
         private void UpdateFacility()
@@ -207,7 +242,7 @@ namespace Workerborn
             }
             if (ResumeSavedHarvest())
                 return;
-            if (scheduledFacility == null || Time.time < harvestResumeAt)
+            if ((scheduledFacility == null && state != RoutineState.Recovering) || Time.time < harvestResumeAt)
             {
                 if (questState == null)
                     TryNearbyConversation();
@@ -221,9 +256,21 @@ namespace Workerborn
                 ClearGoal();
                 var target = FindTarget(scheduledActivity, scheduledFacility);
                 if (target.Facility == null && scheduledActivity == NpcActivity.Harvesting)
+                {
+                    var job = FindTarget(NpcActivity.Harvesting, scheduledFacility, lookingForRecovery: true);
+                    if (job.Crop != null)
+                    {
+                        resumeStamina = job.Crop.StaminaCostFor(character.CharacterState) * 2d;
+                        ChangeState(RoutineState.Recovering, NpcActivity.Resting);
+                        UpdateFacility();
+                        return;
+                    }
                     target = FindTarget(NpcActivity.Working, scheduledFacility);
+                }
                 if (target.Facility != null)
                     ExecuteTask(target);
+                else if (state == RoutineState.Recovering)
+                    character.ToggleSit();
             }
             if (questState == null && character.Action == WorkerAction.Idle)
                 TryNearbyConversation();
@@ -277,7 +324,7 @@ namespace Workerborn
             waitingActivity = target.Activity == NpcActivity.Harvesting ? NpcActivity.Working : NpcActivity.Idle;
         }
 
-        private FacilityTarget FindTarget(NpcActivity activity, VillageFacilityType facilityType)
+        private FacilityTarget FindTarget(NpcActivity activity, VillageFacilityType facilityType, bool lookingForRecovery = false)
         {
             FacilityTarget nearest = default;
             float bestDistance = float.PositiveInfinity;
@@ -302,8 +349,9 @@ namespace Workerborn
 
             void Consider(FacilityTarget target)
             {
-                if (!CanUse(target) || target.Crop != null && !CanStartHarvest(target.Crop, requireSameMap: false) ||
-                    !TryMeasureTask(target, out _, out float distance) || distance >= bestDistance)
+                if (!CanUse(target) || target.Crop != null && !CanStartHarvest(target.Crop, requireSameMap: false, lookingForRecovery: lookingForRecovery) ||
+                    !TryMeasureTask(target, out _, out float distance) || distance >= bestDistance ||
+                    state == RoutineState.Recovering && distance > RecoverySeatRange)
                     return;
                 bestDistance = distance;
                 nearest = target;
@@ -321,9 +369,15 @@ namespace Workerborn
             return game.TryMeasureRoute(character, point, offset, out door, out distance, requireSight: false);
         }
 
-        private bool CanStartHarvest(HarvestableCrop crop, bool requireSameMap) => !crop.IsBeingHarvested &&
-            game.CanHarvest(character, crop, showNotice: false, requireSameMap: requireSameMap) &&
-            CanCarryHarvest(crop.Definition);
+        private bool CanStartHarvest(HarvestableCrop crop, bool requireSameMap, bool lookingForRecovery = false, float progress = 0f)
+        {
+            if (crop.IsBeingHarvested || !game.CanHarvest(character, crop, showNotice: false,
+                requireStamina: false, requireSameMap: requireSameMap) || !CanCarryHarvest(crop.Definition))
+                return false;
+            var resident = character.CharacterState;
+            double cost = crop.StaminaCostFor(resident) * (1d - Mathf.Clamp01(progress));
+            return lookingForRecovery ? cost > resident.Stamina && cost <= resident.StaminaLimit : cost <= resident.Stamina + .000001d;
+        }
 
         private bool CanCarryHarvest(CropDefinition crop)
         {
@@ -335,7 +389,8 @@ namespace Workerborn
             (goal.Crop != null || (goal.Position - goalPosition).sqrMagnitude < .0004f);
 
         private bool MatchesFacility(VillageFacility facility, VillageFacilityType facilityType) => facility != null && facility.isActiveAndEnabled &&
-            facility.gameObject.scene == game.gameObject.scene && facility.FacilityType == facilityType;
+            facility.gameObject.scene == game.gameObject.scene && (state == RoutineState.Recovering && facilityType == null
+                ? character.SharesMap(facility.StandingPoint.position) : facility.FacilityType == facilityType);
 
         private bool CanUse(FacilityTarget target)
         {
@@ -363,7 +418,7 @@ namespace Workerborn
             var facility = crop.GetComponentInParent<VillageFacility>();
             var target = new FacilityTarget(facility, NpcActivity.Harvesting, crop: crop);
             if (scheduledActivity != NpcActivity.Harvesting || !MatchesFacility(facility, scheduledFacility) ||
-                !CanUse(target) || !CanStartHarvest(crop, requireSameMap: true))
+                !CanUse(target) || !CanStartHarvest(crop, requireSameMap: true, progress: savedProgress))
                 return false;
             TrackGoal(target);
             character.RestoreHarvest(crop, savedProgress, null);
@@ -422,6 +477,7 @@ namespace Workerborn
             scheduledActivity = activity;
             scheduledFacility = facility;
             mealStarted = false;
+            seatedRecoveryReadyAt = 0f;
             harvestResumeAt = 0f;
             retryAt = 0f;
             ClearGoal();

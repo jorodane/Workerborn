@@ -61,16 +61,16 @@ namespace Workerborn
 
         public bool TryBegin(HarvestWorker worker) => TryBegin(worker, 0f);
 
+        internal int StaminaCostFor(VillageState state) => state.WorkEnergyCost(definition.Skill, definition.ItemId,
+            definition.StaminaCost > 0 ? definition.StaminaCost : state.Rules.HarvestEnergy);
+
         internal bool TryBegin(HarvestWorker worker, float progress)
         {
             if (!isActiveAndEnabled || worker == null || owner != null || cycle == null || !cycle.TryBegin(progress))
                 return false;
             owner = worker;
             if (worker.CharacterState is { } state)
-            {
-                int baseCost = definition.StaminaCost > 0 ? definition.StaminaCost : state.Rules.HarvestEnergy;
-                workStaminaCost = state.WorkEnergyCost(definition.Skill, definition.ItemId, baseCost);
-            }
+                workStaminaCost = StaminaCostFor(state);
             return true;
         }
 

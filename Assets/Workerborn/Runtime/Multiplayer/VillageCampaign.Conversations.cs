@@ -13,7 +13,7 @@ namespace Workerborn
         internal const int MaximumLineLength = 1500;
         internal const int MaximumNpcConversations = 3;
         internal const int MaximumStockEntries = 64;
-        internal const int MerchantColumns = 8;
+        internal const int MerchantColumns = VillageState.InventoryColumns;
         internal const int MerchantRows = 8;
         public string id, initiator, recipient, initiatorName, recipientName, speaker, line;
         public bool peer, shared, storyLocked;

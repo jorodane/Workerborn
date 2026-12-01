@@ -8,7 +8,6 @@ namespace Workerborn
     {
         private ConversationInteraction dialogueInteraction;
         private VillageInteractable dialogueTarget => dialogueInteraction?.Target;
-        private bool tradeOpenedInventory;
         internal bool DialogueStartedInReach { get; private set; }
         internal VillageInteractable ConversationTarget => dialogueTarget;
         internal ConversationInteraction CurrentDialogue => dialogueInteraction;
@@ -26,6 +25,8 @@ namespace Workerborn
             }
             if (IsCurrentDialogue(interaction))
                 return;
+            if (interaction.Partner == game.Worker && interaction.Initiator != null)
+                game.Worker.FaceNewConversation(interaction.Initiator.StandingPosition);
             CloseDialogue();
             CloseWorldContext();
             dialogueInteraction = interaction;
@@ -41,6 +42,14 @@ namespace Workerborn
         }
 
         internal void OpenConversationInput() => chat?.OpenInput();
+
+        private string ConversationSharingHint(Vector2 pointer)
+        {
+            if (IsShopOpen && views.TryGetValue("shop", out var shop) && shop is ShopWindowView trade)
+                return trade.SharingHint(pointer);
+            return views.TryGetValue("conversation", out var panel) && panel is ConversationWindowView dialogue
+                ? dialogue.SharingHint(pointer) : null;
+        }
 
         internal void ToggleDialogueSharing()
         {
@@ -66,6 +75,7 @@ namespace Workerborn
             }
             if (game.State.AwaitingIncarnation && target != game.RebirthArea?.Guide)
                 return;
+            game.Worker.StopWorkForConversation();
             CloseDialogue();
             CloseWorldContext();
             dialogueInteraction = game.StartConversation(game.Worker, target, replace: true);
@@ -98,7 +108,7 @@ namespace Workerborn
 
         internal void TryLeaveDialogue()
         {
-            if (views.TryGetValue("conversation", out var panel) && panel is ConversationWindowView { CanLeave: true })
+            if (IsShopOpen || views.TryGetValue("conversation", out var panel) && panel is ConversationWindowView { CanLeave: true })
                 CloseDialogue(animate: true);
         }
 
@@ -114,7 +124,7 @@ namespace Workerborn
         {
             if (dialogueInteraction == null)
                 return;
-            bool saveWalk = animate && dialogueInteraction.WalkQuest != null;
+            bool saveWalk = dialogueInteraction.WalkQuest != null;
             bool wasTrading = views.TryGetValue("shop", out var shop) && shop.IsOpen;
             if (dialogueInteraction.IsPeer)
             {
@@ -122,40 +132,35 @@ namespace Workerborn
                     game.SendConversation(ConversationCommand.End, dialogueInteraction.Id);
                 chat?.SetConversationInput(null, null);
             }
-            dialogueInteraction.End();
+            if (!game.SuspendWalkDialogue(dialogueInteraction))
+                dialogueInteraction.End();
             dialogueInteraction = null;
             DialogueStartedInReach = false;
             if (wasTrading)
             {
                 HideWindow("quantity", animate);
-                HideWindow("shop", animate: false);
+                HideWindow("shop", animate);
                 CancelItemDrag();
-                if (views.TryGetValue("inventory", out var panel) && panel is InventoryWindowView inventory)
-                    inventory.SetTrading(false);
             }
             HideWindow("conversation", animate);
-            if (tradeOpenedInventory)
-                HideWindow("inventory", animate);
-            tradeOpenedInventory = false;
             if (saveWalk)
                 game.SaveGame(false);
         }
 
-        internal Rect DialogueSpace(bool trading)
+        internal Rect TradeSpace(float minimumWidth)
         {
             Rect bounds = CanvasRect.rect;
-            if (!trading || !views.TryGetValue("inventory", out var inventory) || !inventory.IsOpen)
+            if (!views.TryGetValue("inventory", out var inventory) || !inventory.IsOpen)
                 return bounds;
-            Rect bag = WindowDragHandle.BoundsInParent(inventory.Rect);
-            if (inventory is InventoryWindowView { VisibleTab: not null } dock)
-                bag.xMax = Mathf.Max(bag.xMax, BoundsOnCanvas(dock.VisibleTab).xMax);
+            Rect bag = BoundsOnCanvas(inventory.Rect);
             float leftRoom = bag.xMin - bounds.xMin;
             float rightRoom = bounds.xMax - bag.xMax;
-            if (Mathf.Max(leftRoom, rightRoom) < 320f)
-                return bounds;
-            if (leftRoom >= rightRoom)
+            float below = bag.yMin - bounds.yMin;
+            if (Mathf.Max(leftRoom, rightRoom) < minimumWidth && below > 190f)
+                bounds.yMax = bag.yMin - 10f;
+            else if (leftRoom >= rightRoom && leftRoom >= minimumWidth)
                 bounds.xMax = bag.xMin - 10f;
-            else
+            else if (rightRoom >= minimumWidth)
                 bounds.xMin = bag.xMax + 10f;
             return bounds;
         }

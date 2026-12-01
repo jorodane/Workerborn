@@ -112,11 +112,11 @@ namespace Workerborn
                 OpenQuestDetail(page);
             else if ((!WorldActionsLocked || IsShopOpen) && item.Spec.EquipmentSlot != EquipmentSlot.None)
                 game.Perform(() => game.State.TryEquip(item.Id));
-            else if (!WorldActionsLocked && item.Spec.IsFood)
+            else if (!WorldActionsLocked && game.Worker.CanPerformWorldActions && item.Spec.IsFood)
                 game.Worker.CommandEat(item.Id);
-            else if (!WorldActionsLocked && item.Spec.HealthRestore > 0)
+            else if (!WorldActionsLocked && game.Worker.CanPerformWorldActions && item.Spec.HealthRestore > 0)
                 game.Perform(() => game.State.TryDrinkPotion(item.Id));
-            else if (!WorldActionsLocked && item.Spec.TaughtSkill.HasValue)
+            else if (!WorldActionsLocked && game.Worker.CanPerformWorldActions && item.Spec.TaughtSkill.HasValue)
                 game.Perform(() => game.State.TryReadSkillBook(item.Id));
             CloseItemContext();
         }
@@ -389,6 +389,7 @@ namespace Workerborn
         public void DropHeldOnGround(Vector2 screen)
         {
             if (HasQuantityPrompt || !IsHoldingItem || releaseHeldOnMouseUp || game.Targeting == null ||
+                (!game.Worker.CanPerformWorldActions && !IsShopOpen) ||
                 !WorkerbornInput.IsInView(game.WorldCamera, screen))
                 return;
             if (!game.Targeting.TryDropPoint(screen, out var ground))

@@ -111,7 +111,7 @@ namespace Workerborn
                 TimberNotice(traveler, "통나무를 내려놓은 뒤 건물에 들어갈 수 있어요.");
                 return false;
             }
-            if (door == null || !door.CanInteract || !door.IsOpen || !traveler.AcceptsInteractionCommands ||
+            if (door == null || !door.CanInteract || !door.IsOpen || !traveler.AcceptsInteractionCommands || !traveler.CanRequestInteraction(door) ||
                 traveler.CharacterState.AwaitingIncarnation || !traveler.SharesMap(door.transform.position) ||
                 !traveler.InReach(door.Approach.position, 1f))
                 return false;

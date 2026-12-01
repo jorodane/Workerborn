@@ -85,10 +85,13 @@ namespace Workerborn
         internal bool AcceptsMovementCommands => !IsReplica && !IsResting && characterState?.NeedsRest != true &&
             (village == null || !IsLocallyControlled || !village.ControlsBlocked);
         public bool AcceptsInteractionCommands => CurrentMount == null && AcceptsMovementCommands;
+        internal bool CanPerformWorldActions => !IsLocallyControlled || village?.Hud.IsDialogueOpen != true;
         public bool AcceptsGroundItemCommands => !IsReplica && !IsResting && (village == null || !CharacterState.AwaitingIncarnation &&
-            (!IsLocallyControlled || !village.AwaitingWorldCommand && village.Hud.AllowsGroundItems));
+            (!IsLocallyControlled || !village.AwaitingWorldCommand && village.Hud.AllowsGroundItems &&
+                (CanPerformWorldActions || village.Hud.IsShopOpen)));
         internal bool CanRequestInteraction(WorldInteractable target) =>
-            target is GroundPickup ? AcceptsGroundItemCommands : AcceptsMovementCommands;
+            target is GroundPickup ? AcceptsGroundItemCommands : AcceptsMovementCommands &&
+                (CanPerformWorldActions || target is VillageBuildingDoor door && door == dialogueDoor && dialoguePartner != null);
         internal bool CanInteractWith(WorldInteractable target) => CanRequestInteraction(target) &&
             (target is GroundPickup || CurrentMount == null ||
                 target is VillageInteractable { CanTarget: true } ||
@@ -297,7 +300,8 @@ namespace Workerborn
         private void ReadLocalControls()
         {
             ReadInput();
-            if (village != null && village.Hud.WorldActionsLocked && !followingDialogue && (Action != WorkerAction.Idle || IsEating))
+            if (village != null && village.Hud.WorldActionsLocked && !followingDialogue && dialogueDoor == null &&
+                (Action is not (WorkerAction.Idle or WorkerAction.Sitting) || IsEating))
                 Cancel();
             if (WorkerbornInput.Pressed("Gameplay/Sit") && village?.Hud?.ConsumesSitInput != true)
                 ToggleSitOrRide();
@@ -307,7 +311,7 @@ namespace Workerborn
 
         internal bool ToggleSit(SeatSlot preferred = null)
         {
-            if (CarriedLogs > 0 || IsStandingUp || !AcceptsInteractionCommands || agent == null || !agent.isOnNavMesh)
+            if (CarriedLogs > 0 || IsStandingUp || !CanPerformWorldActions || !AcceptsInteractionCommands || agent == null || !agent.isOnNavMesh)
                 return false;
             if (Action == WorkerAction.Sitting)
             {
@@ -543,7 +547,7 @@ namespace Workerborn
 
         public void CommandHarvest(HarvestableCrop crop)
         {
-            if (crop == null || crop is FishingWater || !crop.isActiveAndEnabled)
+            if (crop == null || crop is FishingWater || !crop.isActiveAndEnabled || !CanRequestInteraction(crop))
                 return;
             if (crop == cropTarget && (Action == WorkerAction.Moving || Action == WorkerAction.Harvesting))
                 return;
@@ -1212,6 +1216,21 @@ namespace Workerborn
         {
             if (Action == WorkerAction.Idle && !IsStandingUp)
                 Face(position);
+        }
+
+        internal void FaceNewConversation(Vector3 position)
+        {
+            if (IncomingConversation?.IsActive == true || OutgoingConversation?.IsActive == true ||
+                ShoppingConversation?.IsActive == true || IsEating || IsResting || CurrentMount != null ||
+                CharacterState?.Health <= 0 || !SharesMap(position))
+                return;
+            FaceConversationPartner(position);
+        }
+
+        internal void StopWorkForConversation()
+        {
+            if (Action is not (WorkerAction.Idle or WorkerAction.Sitting) || IsEating || IsStandingUp)
+                Cancel();
         }
 
         internal bool CanEmote => village != null && !IsReplica && CharacterState is { Health: > 0 } &&

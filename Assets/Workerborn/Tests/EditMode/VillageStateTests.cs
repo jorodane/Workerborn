@@ -99,6 +99,7 @@ namespace Workerborn.Tests
             Assert.That(state.TryAssignItemShortcut(1, axe), Is.True);
             var older = state.Export();
             older.schema = 16;
+            older.inventoryColumns = VillageState.PreviousInventoryColumns;
             older.itemShortcuts = older.itemShortcuts.Take(VillageState.ItemShortcutCount).ToArray();
             state = VillageState.Restore(older);
             Assert.That(state.ItemShortcutAt(1), Is.EqualTo(ItemIds.Axe));
@@ -123,11 +124,12 @@ namespace Workerborn.Tests
         [Test]
         public void LegacyEquipmentSetsKeepTheWornOutfitAndRecoverSpareGearInAFullInventory()
         {
-            var inventory = new GridInventory(VillageState.InventoryColumns, GridInventory.MaxRowsBeforeEquipmentMigration);
+            var inventory = new GridInventory(VillageState.PreviousInventoryColumns, GridInventory.MaxRowsBeforeEquipmentMigration);
             int potatoes = inventory.Columns * inventory.Rows * ItemCatalog.Get(ItemIds.Potato).MaxStack;
             Assert.That(inventory.TryAdd(ItemIds.Potato, potatoes), Is.True);
             var save = new VillageState().Export();
             save.schema = 20;
+            save.inventoryColumns = inventory.Columns;
             save.inventoryRows = inventory.Rows;
             save.inventory = inventory.Export();
             save.equipmentSet = 1;
@@ -163,6 +165,7 @@ namespace Workerborn.Tests
         {
             var save = new VillageState().Export();
             save.schema = 17;
+            save.inventoryColumns = VillageState.PreviousInventoryColumns;
             save.handSet = 1;
             save.bagExpanded = true;
             save.inventoryRows = VillageState.BaseInventoryRows + 2;
@@ -241,15 +244,16 @@ namespace Workerborn.Tests
             var state = Funded();
             Assert.That(state.TryBuy(ItemIds.Bag), Is.True);
             Assert.That(state.Inventory.Rows, Is.EqualTo(6));
-            Assert.That(state.Inventory.TryAdd(ItemIds.Potato, 640), Is.True);
+            int potatoes = state.Inventory.Columns * VillageState.BaseInventoryRows * ItemCatalog.Get(ItemIds.Potato).MaxStack;
+            Assert.That(state.Inventory.TryAdd(ItemIds.Potato, potatoes), Is.True);
 
             state = VillageState.Restore(state.Export());
             Assert.That(state.Equipment[EquipmentSlot.Bag], Is.EqualTo(ItemIds.Bag));
             Assert.That(state.TryUnequip(EquipmentSlot.Bag), Is.False);
-            Assert.That(state.Inventory.Count(ItemIds.Potato), Is.EqualTo(640));
+            Assert.That(state.Inventory.Count(ItemIds.Potato), Is.EqualTo(potatoes));
             Assert.That(state.Inventory.Rows, Is.EqualTo(6));
 
-            Assert.That(state.Inventory.TryRemove(ItemIds.Potato, 640), Is.True);
+            Assert.That(state.Inventory.TryRemove(ItemIds.Potato, potatoes), Is.True);
             Assert.That(state.TryUnequip(EquipmentSlot.Bag), Is.True);
             Assert.That(state.Inventory.Count(ItemIds.Bag), Is.EqualTo(1));
             Assert.That(state.Inventory.Rows, Is.EqualTo(4));
@@ -277,7 +281,7 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void FullEightColumnSaveKeepsEveryStackWhenReflowedToSixColumns()
+        public void FullEightColumnSaveKeepsEveryStackWhenExpandedToTenColumns()
         {
             var legacy = GridInventory.Restore(8, 16, new[]
             {
@@ -292,8 +296,8 @@ namespace Workerborn.Tests
             save.inventory = legacy.Export();
 
             var migrated = VillageState.Restore(save);
-            Assert.That(migrated.Inventory.Columns, Is.EqualTo(6));
-            Assert.That(migrated.Inventory.Rows, Is.GreaterThan(16));
+            Assert.That(migrated.Inventory.Columns, Is.EqualTo(10));
+            Assert.That(migrated.Inventory.Rows, Is.EqualTo(16));
             var roundTrip = VillageState.Restore(migrated.Export()).Inventory;
             Assert.That(roundTrip.Entries.Count, Is.EqualTo(legacy.Entries.Count));
             foreach (var before in legacy.Entries)
@@ -577,6 +581,7 @@ namespace Workerborn.Tests
             Assert.That(previous.Inventory.TryAdd(ItemIds.SoulGrowthBook, 1), Is.True);
             var save = previous.Export();
             save.schema = schema;
+            save.inventoryColumns = VillageState.PreviousInventoryColumns;
             save.level = 4;
             save.totalLevel = 4;
             save.experience = 12;
@@ -652,7 +657,7 @@ namespace Workerborn.Tests
         [Test]
         public void HarvestAcquisitionIsLearnedFromItsBookAndRaisesThePickupRateByGrade()
         {
-            var state = VillageState.Restore(new VillageSave { schema = 8, inventoryColumns = VillageState.InventoryColumns, ap = 10_000 });
+            var state = VillageState.Restore(new VillageSave { schema = 8, inventoryColumns = VillageState.PreviousInventoryColumns, ap = 10_000 });
             var skill = SkillId.HarvestAcquisition;
             Assert.That(state.IsSkillLearned(skill), Is.False);
             Assert.That(state.HarvestItemsPerSecond, Is.Zero);
@@ -682,14 +687,17 @@ namespace Workerborn.Tests
             var state = new VillageState();
             state.LearnSkill(SkillId.HarvestAcquisition);
             int goldStack = ItemCatalog.Get(ItemIds.Gold).MaxStack;
-            int gold = state.Inventory.Columns * state.Inventory.Rows * goldStack;
+            var legacyBag = new GridInventory(VillageState.PreviousInventoryColumns, state.Inventory.Rows);
             int potatoStack = ItemCatalog.Get(ItemIds.Potato).MaxStack;
-            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, gold), Is.True);
+            Assert.That(legacyBag.TryAdd(ItemIds.Gold, legacyBag.Columns * legacyBag.Rows * goldStack), Is.True);
             var save = state.Export();
             save.schema = 12;
+            save.inventoryColumns = legacyBag.Columns;
+            save.inventory = legacyBag.Export();
             save.pendingHarvests = new[] { new HarvestAcquisitionSave { itemId = ItemIds.Potato, quantity = potatoStack, readyAtUtc = now + 3_000 } };
 
             state = VillageState.Restore(save);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, (state.Inventory.Columns - legacyBag.Columns) * legacyBag.Rows * goldStack), Is.True);
             state.CollectReadyHarvests(now + 3_000);
             Assert.That(state.Inventory.Count(ItemIds.Potato), Is.Zero);
             Assert.That(state.Export().pendingHarvests.Length, Is.EqualTo(1));
@@ -847,6 +855,49 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void WideningAListedInventoryKeepsTheEntryIdsCellsAndEquipmentCondition()
+        {
+            var condition = new EquipmentCondition(5, 12);
+            var save = new VillageState().Export();
+            save.schema = 22;
+            save.inventoryColumns = VillageState.PreviousInventoryColumns;
+            save.inventory = new[]
+            {
+                new InventoryEntrySave { id = 14, itemId = ItemIds.Axe, quantity = 1, x = 5, y = 2, condition = condition },
+                new InventoryEntrySave { id = 19, itemId = ItemIds.Branch, quantity = 6, x = 4, y = 3, listed = true }
+            };
+
+            var migrated = VillageState.Restore(save);
+            Assert.That(migrated.Inventory.Columns, Is.EqualTo(10));
+            var axe = migrated.Inventory.Find(14);
+            Assert.That((axe.X, axe.Y, axe.Condition), Is.EqualTo((5, 2, condition)));
+            var listing = VillageState.Restore(migrated.Export()).FindPersonalShopListing(19);
+            Assert.That((listing.X, listing.Y, listing.Quantity), Is.EqualTo((4, 3, 6)));
+        }
+
+        [Test]
+        public void MealShoppingUsesPreferencesAmongAffordableListings()
+        {
+            ItemCatalog.Configure(new[] { new ItemSpec(ItemIds.Egg, "달걀", "", 1, 1, 20, 4, foodFullness: 10) });
+            try
+            {
+                var seller = new VillageState();
+                var buyer = new VillageState();
+                Assert.That(seller.Inventory.TryAdd(ItemIds.Egg, 1, default, listed: true), Is.True);
+                Assert.That(seller.Inventory.TryAdd(ItemIds.Bread, 1, default, listed: true), Is.True);
+                float Preference(ItemSpec food) => food.Id == ItemIds.Bread ? 0f : 1f;
+                Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 4), Is.True);
+                Assert.That(seller.FindPersonalShopOffer(buyer, Preference)?.ItemId, Is.EqualTo(ItemIds.Egg));
+                Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 6), Is.True);
+                Assert.That(seller.FindPersonalShopOffer(buyer, Preference)?.ItemId, Is.EqualTo(ItemIds.Bread));
+            }
+            finally
+            {
+                ItemCatalog.ResetDefaults();
+            }
+        }
+
+        [Test]
         public void FullInventorySaleCanUseTheLastItemsCellForPayment()
         {
             var seller = new VillageState();
@@ -897,13 +948,15 @@ namespace Workerborn.Tests
         [Test]
         public void LegacyShopStockJoinsAFullInventoryWithoutDiscardingAnything()
         {
-            var seller = new VillageState();
-            int capacity = seller.Inventory.Columns * seller.Inventory.Rows * ItemCatalog.Get(ItemIds.Potato).MaxStack;
-            Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, capacity), Is.True);
-            var legacyStock = new GridInventory(VillageState.InventoryColumns, VillageState.LegacyPersonalShopRows);
+            var legacyBag = new GridInventory(VillageState.PreviousInventoryColumns, 4);
+            int capacity = legacyBag.Columns * legacyBag.Rows * ItemCatalog.Get(ItemIds.Potato).MaxStack;
+            Assert.That(legacyBag.TryAdd(ItemIds.Potato, capacity), Is.True);
+            var legacyStock = new GridInventory(VillageState.PreviousInventoryColumns, VillageState.LegacyPersonalShopRows);
             Assert.That(legacyStock.TryAdd(ItemIds.Branch, 3), Is.True);
-            var save = seller.Export();
+            var save = new VillageState().Export();
             save.schema = 21;
+            save.inventoryColumns = legacyBag.Columns;
+            save.inventory = legacyBag.Export();
             save.personalShop = legacyStock.Export();
 
             var restored = VillageState.Restore(save);
@@ -911,7 +964,7 @@ namespace Workerborn.Tests
             Assert.That(listing.IsListed, Is.True);
             Assert.That(listing.Quantity, Is.EqualTo(3));
             Assert.That(restored.Inventory.Count(ItemIds.Potato), Is.EqualTo(capacity));
-            Assert.That(restored.Inventory.Rows, Is.GreaterThan(seller.Inventory.Rows));
+            Assert.That(restored.Inventory.Rows, Is.GreaterThan(legacyBag.Rows));
             Assert.That(VillageState.Restore(restored.Export()).Inventory.Count(ItemIds.Branch), Is.EqualTo(3));
         }
 
@@ -979,6 +1032,7 @@ namespace Workerborn.Tests
             Assert.That(axe.Condition, Is.EqualTo(new EquipmentCondition(axe.Spec.MaxDurability)));
 
             save.schema = 10;
+            save.inventoryColumns = VillageState.PreviousInventoryColumns;
             save.equipment.Single().condition = default;
             save.inventory.Single().condition = default;
             state = VillageState.Restore(save);
@@ -1158,6 +1212,7 @@ namespace Workerborn.Tests
             Assert.That(character.NormalFullnessFill, Is.LessThan(peer.NormalFullnessFill));
 
             save.schema = 18;
+            save.inventoryColumns = VillageState.PreviousInventoryColumns;
             var migrated = VillageState.Restore(save);
             Assert.That(migrated.Fullness, Is.Zero);
             Assert.That(migrated.StaminaLimit, Is.EqualTo(migrated.WellFedStaminaLimit));

@@ -142,7 +142,7 @@ namespace Workerborn
         internal void PrepareTimberSkill(SkillId skill)
         {
             if (!SkillProgression.IsTimberActive(skill) || !CharacterState.IsSkillLearned(skill) ||
-                !AcceptsMovementCommands || CharacterState.AwaitingIncarnation || CharacterState.Health <= 0)
+                !CanPerformWorldActions || !AcceptsMovementCommands || CharacterState.AwaitingIncarnation || CharacterState.Health <= 0)
                 return;
             if (skill == SkillId.Throwing)
             {
@@ -172,7 +172,7 @@ namespace Workerborn
 
         internal bool HandleTimberClick(WorldInteractable target)
         {
-            if (!AcceptsMovementCommands)
+            if (!CanPerformWorldActions || !AcceptsMovementCommands)
                 return false;
             if (CanSelectLog && target is TimberPiece { Part: TimberPart.Log } log)
             {
@@ -187,7 +187,7 @@ namespace Workerborn
 
         internal void LiftLog(TimberPiece log)
         {
-            if (log == null || log.Part != TimberPart.Log || !log.CanInteract || !AcceptsMovementCommands ||
+            if (log == null || log.Part != TimberPart.Log || !log.CanInteract || !CanRequestInteraction(log) ||
                 CharacterState.AwaitingIncarnation || CarriedLogs >= CharacterState.LiftCapacity)
                 return;
             if (CurrentMount != null)
@@ -217,7 +217,7 @@ namespace Workerborn
 
         internal bool TryCancelTimberSkill()
         {
-            if (TimberSkill == null)
+            if (TimberSkill == null || !CanPerformWorldActions)
                 return false;
             choosingLog = aimingThrow = false;
             Cancel();
@@ -228,7 +228,7 @@ namespace Workerborn
 
         internal void ThrowLogs(TimberThrowAim aim, Vector3 destination)
         {
-            if (!AimingTimberThrow || !AcceptsInteractionCommands)
+            if (!AimingTimberThrow || !CanPerformWorldActions || !AcceptsInteractionCommands)
                 return;
             if (aim != TimberThrowAim.Ready)
             {

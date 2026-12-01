@@ -13,6 +13,7 @@ namespace Workerborn
         [SerializeField] private TMP_Text body;
         [SerializeField] private RectTransform textArea;
         [SerializeField] private RectTransform choices;
+        [SerializeField] private RectTransform navigation;
         [SerializeField] private Button leave;
         [SerializeField] private TMP_Text leaveLabel;
         [SerializeField] private UiActionView dialogueChoice;
@@ -26,13 +27,14 @@ namespace Workerborn
 
         private readonly List<UiActionView> replies = new List<UiActionView>();
         private readonly List<RectTransform> visibleChoices = new List<RectTransform>();
+        private readonly List<RectTransform> visibleNavigation = new List<RectTransform>();
         private VillageInteractable npc;
         private ConversationInteraction interaction;
         private DialogueTopicDefinition topic;
         private bool atOpening, smallTalkOpen;
-        private bool confirmingRebirth, confirmingEra, trading, waitingForWorldReply;
+        private bool confirmingRebirth, confirmingEra, waitingForWorldReply;
         private enum LookPart { Body, Hair, Face, Outfit }
-        private UiActionView nextPage;
+        private UiActionView nextPage, goBack;
         private Sprite lockedIcon;
         private int replyCount;
         private string presentedText, followUp;
@@ -48,13 +50,15 @@ namespace Workerborn
         private int seenSequenceLine;
         private const float ChoiceHeight = 36f;
         private const float ChoiceGap = 8f;
+        private const float MinimumChoiceWidth = 116f;
+        private const int MaximumChoiceColumns = 4;
         private const float ChoiceOffset = 14f;
         private const float BubbleHeadGap = 16f;
         private const float JobCardGap = 14f;
         private const float HorizontalPadding = 16f;
         private const float VerticalPadding = 30f;
         private const float MaximumWidth = 504f;
-        internal bool CanLeave => IsOpen && !waitingForWorldReply && (trading || interaction?.WalkQuest != null ||
+        internal bool CanLeave => IsOpen && !waitingForWorldReply && (interaction?.WalkQuest != null ||
             page >= pageCount && interaction?.HasNextLine != true);
 
         public override void Bind(VillagePrototype game, VillageHud hud)
@@ -63,9 +67,12 @@ namespace Workerborn
             leave.onClick.AddListener(() => hud.TryLeaveDialogue());
             leave.transform.SetAsFirstSibling();
             DisableButtonSelection(leave);
-            nextPage = Instantiate(dialogueChoice, choices.transform);
+            nextPage = Instantiate(dialogueChoice, navigation);
             nextPage.Bind("다음", () => TryAdvancePage());
             DisableButtonSelection(nextPage.GetComponent<Button>());
+            goBack = Instantiate(dialogueChoice, navigation);
+            goBack.Bind("돌아가기", () => TryReturnFromSmallTalk());
+            DisableButtonSelection(goBack.GetComponent<Button>());
             lockedIcon = sharingIcon.sprite;
             sharing.onClick.AddListener(() =>
             {
@@ -92,7 +99,7 @@ namespace Workerborn
             interaction = current;
             npc = current.Target;
             presentedText = followUp = null;
-            trading = waitingForWorldReply = false;
+            waitingForWorldReply = false;
             confirmingRebirth = confirmingEra = false;
             positioned = false;
             advancedFrame = -1;
@@ -101,8 +108,10 @@ namespace Workerborn
             smallTalkOpen = false;
             atOpening = selected == null || selected.action == DialogueAction.Greeting;
             visibleChoices.Clear();
+            visibleNavigation.Clear();
             leave.gameObject.SetActive(false);
             nextPage.gameObject.SetActive(false);
+            goBack.gameObject.SetActive(false);
             foreach (var reply in replies)
                 reply.gameObject.SetActive(false);
             Refresh();
@@ -125,18 +134,6 @@ namespace Workerborn
             }
             presentedText = followUp = null;
             confirmingRebirth = confirmingEra = false;
-            Refresh();
-        }
-
-        internal void SetTrading()
-        {
-            if (trading)
-                return;
-            trading = true;
-            atOpening = false;
-            if (topic?.action != DialogueAction.Shop)
-                topic = Game.FindDialogueTopic(npc, DialogueAction.Shop);
-            presentedText = followUp = null;
             Refresh();
         }
 
@@ -206,7 +203,7 @@ namespace Workerborn
                 if (publish)
                 {
                     interaction.PresentLine(interaction.Partner, text);
-                    if (topic != null && !trading && followUp == null)
+                    if (topic != null && followUp == null)
                         interaction.PlayLineGesture(interaction.Partner, topic.Gesture, topic.PointTargetId, 1.8f);
                     else
                         interaction.StopLineGesture();
@@ -268,14 +265,16 @@ namespace Workerborn
         private void LayoutBubble()
         {
             Rect canvas = Hud.CanvasRect.rect;
-            Rect space = Hud.DialogueSpace(trading);
+            Rect space = canvas;
             if (laidOutText != presentedText)
             {
                 laidOutText = presentedText;
                 preferredTextWidth = body.GetPreferredValues(presentedText).x;
                 textWidth = 0f;
             }
-            float bubbleWidth = Mathf.Clamp(preferredTextWidth + HorizontalPadding * 2f, 320f, MaximumWidth);
+            int desiredColumns = Mathf.Min(replyCount, MaximumChoiceColumns);
+            float choiceWidth = desiredColumns * (MinimumChoiceWidth + ChoiceGap) - ChoiceGap;
+            float bubbleWidth = Mathf.Clamp(Mathf.Max(preferredTextWidth + HorizontalPadding * 2f, choiceWidth), 320f, MaximumWidth);
             float width = Mathf.Clamp(space.width - 24f, 1f, bubbleWidth);
             float availableTextWidth = Mathf.Max(1f, width - HorizontalPadding * 2f);
             if (textWidth != availableTextWidth)
@@ -283,11 +282,12 @@ namespace Workerborn
                 textWidth = availableTextWidth;
                 textHeight = Mathf.Clamp(body.GetPreferredValues(presentedText, textWidth, Mathf.Infinity).y, 24f, 112f);
             }
-            int rows = trading ? 1 : Mathf.CeilToInt((replyCount + 1f) / ChoiceColumns(width));
+            int rows = Mathf.CeilToInt(visibleChoices.Count / (float)ChoiceColumns(width));
             float replyHeight = ChoiceStackHeight(rows);
             float jobHeight = jobInfo.activeSelf ? ((RectTransform)jobInfo.transform).rect.height + JobCardGap : 0f;
+            float below = visibleNavigation.Count > 0 ? ChoiceHeight * .5f : 0f;
             float proseHeight = VerticalPadding * 2f + textHeight;
-            float height = Mathf.Min(proseHeight, Mathf.Max(1f, space.height - replyHeight - jobHeight - 32f));
+            float height = Mathf.Min(proseHeight, Mathf.Max(1f, space.height - replyHeight - jobHeight - below - 32f));
             Rect.sizeDelta = new Vector2(width, height);
             speaker.rectTransform.anchoredPosition = Vector2.down * WorldNameplateView.SpeechRimInset(height);
             textArea.offsetMin = new Vector2(HorizontalPadding, VerticalPadding);
@@ -299,7 +299,7 @@ namespace Workerborn
                 point = speakerPoint;
             float left = space.xMin + width * .5f + 10f;
             float right = space.xMax - width * .5f - 10f;
-            float bottom = space.yMin + height * .5f + 10f;
+            float bottom = space.yMin + height * .5f + below + 10f;
             float top = space.yMax - height * .5f - replyHeight - jobHeight - 18f;
             point.y += height * .5f + BubbleHeadGap;
             if (positioned)
@@ -310,7 +310,8 @@ namespace Workerborn
             positioned = true;
         }
 
-        private static int ChoiceColumns(float width) => Mathf.Clamp(Mathf.FloorToInt((width + ChoiceGap) / 150f), 1, 5);
+        private static int ChoiceColumns(float width) =>
+            Mathf.Clamp(Mathf.FloorToInt((width + ChoiceGap) / (MinimumChoiceWidth + ChoiceGap)), 1, MaximumChoiceColumns);
 
         private static float ChoiceStackHeight(int rows) => rows > 0 ? ChoiceOffset + rows * (ChoiceHeight + ChoiceGap) - ChoiceGap : 0f;
 
@@ -324,17 +325,27 @@ namespace Workerborn
                 int row = i / columns;
                 int countInRow = Mathf.Min(columns, visibleChoices.Count - columns * row);
                 var button = visibleChoices[i];
-                button.sizeDelta = new Vector2(width, ChoiceHeight);
                 Vector2 destination = new Vector2((i % columns - (countInRow - 1) * .5f) * (width + ChoiceGap),
-                    ChoiceOffset + ChoiceHeight * .5f + (rows - 1 - row) * (ChoiceHeight + ChoiceGap));
-                float t = Mathf.Clamp01((Time.unscaledTime - choicesOpenedAt - i * .035f) / .25f);
-                float remaining = t - 1f;
-                float pop = 1f + remaining * remaining * (2.45f * remaining + 1.45f);
-                button.localScale = Vector3.one * Mathf.LerpUnclamped(.18f, 1f, pop);
-                button.anchoredPosition = Vector2.LerpUnclamped(Vector2.down * ChoiceOffset, destination, pop);
+                    ChoiceOffset + ChoiceHeight * .5f + row * (ChoiceHeight + ChoiceGap));
+                AnimateChoice(button, i, width, Vector2.down * ChoiceOffset, destination);
             }
+            float navWidth = Mathf.Min(164f, Mathf.Max(1f,
+                (Rect.rect.width - ChoiceGap * (visibleNavigation.Count - 1)) / Mathf.Max(1, visibleNavigation.Count)));
+            for (int i = 0; i < visibleNavigation.Count; i++)
+                AnimateChoice(visibleNavigation[i], i, navWidth, Vector2.up * ChoiceOffset,
+                    Vector2.right * ((i - (visibleNavigation.Count - 1) * .5f) * (navWidth + ChoiceGap)));
             if (jobInfo.activeSelf)
                 ((RectTransform)jobInfo.transform).anchoredPosition = Vector2.up * (ChoiceStackHeight(rows) + JobCardGap);
+        }
+
+        private void AnimateChoice(RectTransform button, int index, float width, Vector2 start, Vector2 destination)
+        {
+            button.sizeDelta = new Vector2(width, ChoiceHeight);
+            float t = Mathf.Clamp01((Time.unscaledTime - choicesOpenedAt - index * .035f) / .25f);
+            float remaining = t - 1f;
+            float pop = 1f + remaining * remaining * (2.45f * remaining + 1.45f);
+            button.localScale = Vector3.one * Mathf.LerpUnclamped(.18f, 1f, pop);
+            button.anchoredPosition = Vector2.LerpUnclamped(start, destination, pop);
         }
 
         private void ShowPageChoices()
@@ -342,22 +353,24 @@ namespace Workerborn
             bool more = page < pageCount || interaction?.HasNextLine == true || interaction?.HasWalkLineToConfirm == true;
             bool finishedTyping = body.maxVisibleCharacters >= pageEnd;
             visibleChoices.Clear();
-            bool changed = PresentChoice(leave.transform, CanLeave);
-            changed |= PresentChoice(nextPage.transform, more && finishedTyping);
+            visibleNavigation.Clear();
+            bool changed = PresentChoice(leave.transform, CanLeave, visibleNavigation);
+            changed |= PresentChoice(goBack.transform, smallTalkOpen && interaction?.HasSequence != true, visibleNavigation);
+            changed |= PresentChoice(nextPage.transform, more && finishedTyping, visibleNavigation);
             for (int i = 0; i < replies.Count; i++)
-                changed |= PresentChoice(replies[i].transform, !more && i < replyCount);
+                changed |= PresentChoice(replies[i].transform, !more && i < replyCount, visibleChoices);
             if (changed)
                 choicesOpenedAt = Time.unscaledTime;
             LayoutChoices();
         }
 
-        private bool PresentChoice(Transform choice, bool visible)
+        private static bool PresentChoice(Transform choice, bool visible, List<RectTransform> visibleButtons)
         {
             bool changed = choice.gameObject.activeSelf != visible;
             if (changed)
                 choice.gameObject.SetActive(visible);
             if (visible)
-                visibleChoices.Add((RectTransform)choice);
+                visibleButtons.Add((RectTransform)choice);
             return changed;
         }
 
@@ -371,13 +384,6 @@ namespace Workerborn
                 replies.Add(view);
             }
             replies[replyCount++].Bind(text, callback, enabled);
-        }
-
-        private static void DisableButtonSelection(Button button)
-        {
-            var navigation = button.navigation;
-            navigation.mode = Navigation.Mode.None;
-            button.navigation = navigation;
         }
 
         private void LookOption(string label, LookPart part)
@@ -405,7 +411,7 @@ namespace Workerborn
             speaker.text = npc.DisplayName;
             speaker.richText = false;
             body.richText = !interaction.IsPeer;
-            leaveLabel.text = trading ? "거래 종료" : "대화 끝내기";
+            leaveLabel.text = "대화 끝내기";
             var state = Game.State;
             jobWasOpen = state.JobWindowOpen;
             seenConversationVersion = interaction.Version;
@@ -448,13 +454,7 @@ namespace Workerborn
             string prose = topic?.text ?? string.Empty;
             var action = topic?.action ?? DialogueAction.Greeting;
             bool available = atOpening || Game.IsDialogueTopicAvailable(npc, topic);
-            jobInfo.SetActive(!trading && followUp == null && available && action == DialogueAction.Job && state.FarmAvailable);
-
-            if (trading)
-            {
-                ShowLine(prose);
-                return;
-            }
+            jobInfo.SetActive(followUp == null && available && action == DialogueAction.Job && state.FarmAvailable);
 
             if (followUp != null)
             {
@@ -510,7 +510,6 @@ namespace Workerborn
         {
             AddSmallTalkChoice("안부 묻기", SmallTalkTopic.Wellbeing);
             AddSmallTalkChoice("주변 소문", SmallTalkTopic.Rumors);
-            Reply("돌아가기", () => TryReturnFromSmallTalk());
         }
 
         internal bool TryReturnFromSmallTalk()

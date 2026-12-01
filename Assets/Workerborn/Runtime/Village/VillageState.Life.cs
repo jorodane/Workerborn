@@ -42,7 +42,8 @@ namespace Workerborn
         private const int LoadoutSaveSchema = 17;
         private const int EquipmentSetsSaveSchema = 18;
         private const int SingleEquipmentSaveSchema = 21;
-        public const int CurrentSaveSchema = InventoryListingSaveSchema;
+        private const int TenColumnInventorySchema = 23;
+        public const int CurrentSaveSchema = TenColumnInventorySchema;
         public const int LevelLimit = 200;
         private double lifeStartedAt;
         public bool AwaitingIncarnation { get; private set; }

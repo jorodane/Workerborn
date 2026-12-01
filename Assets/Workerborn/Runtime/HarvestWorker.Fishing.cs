@@ -10,7 +10,7 @@ namespace Workerborn
 
         internal void CommandFish(FishingWater water, Vector3 point, float progress = 0f)
         {
-            if (village == null || water == null || !water.CanInteract || !AcceptsMovementCommands || agent == null || !agent.isOnNavMesh)
+            if (village == null || water == null || !water.CanInteract || !CanRequestInteraction(water) || agent == null || !agent.isOnNavMesh)
                 return;
             if (cropTarget == water && FishingPoint is Vector3 pending && (pending - point).sqrMagnitude < .01f)
                 return;

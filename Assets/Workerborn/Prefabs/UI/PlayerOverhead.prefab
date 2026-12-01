@@ -266,7 +266,6 @@ MonoBehaviour:
   speech: {fileID: 100014}
   bubble: {fileID: 100008}
   bubbleWidth: 300
-  secondsVisible: 7
   bubblePadding: {x: 18, y: 12}
   resizeSeconds: 0.24
   resizeOvershoot: 1.35

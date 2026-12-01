@@ -14,6 +14,11 @@ namespace Workerborn
                     !replace && (initiator.OutgoingConversation != null || partner?.IncomingConversation != null)))
                 return null;
 
+            if (partner != null)
+            {
+                initiator.FaceNewConversation(partner.StandingPosition);
+                partner.FaceNewConversation(initiator.StandingPosition);
+            }
             var conversation = new ConversationInteraction(this, initiator, partner, target);
             if (shopping)
             {

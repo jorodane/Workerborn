@@ -360,6 +360,7 @@ namespace Workerborn
                     return;
                 if (target.IsRemotePlayer)
                 {
+                    worker.FaceNewConversation(target.transform.position);
                     hud.CloseDialogue();
                     SendConversation(ConversationCommand.Start, target.RemotePlayerId);
                     return;
@@ -797,6 +798,7 @@ namespace Workerborn
 
         private void FinishTransition(bool reborn, bool eraChanged)
         {
+            EndQuestWalk();
             hud.CancelItemDrag();
             worker.Cancel();
             effects?.Clear();

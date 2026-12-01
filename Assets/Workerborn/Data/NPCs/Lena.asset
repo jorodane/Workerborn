@@ -24,6 +24,8 @@ MonoBehaviour:
   startingFood: {fileID: 11400000, guid: 7b471b1e3b6d5bdd8451d9df97649c0a, type: 2}
   startingFoodCount: 1
   shoppingGold: 50
+  preferredFoods:
+  - {fileID: 11400000, guid: 7b471b1e3b6d5bdd8451d9df97649c0a, type: 2}
   interactionDistance: 1.8
   spawnInsideBuilding: inn
   dailySchedule:
@@ -35,3 +37,4 @@ MonoBehaviour:
     calendarEvent: {fileID: 0}
     useJobHours: 0
     leadMinutes: 45
+    goldPerWorkDay: 30

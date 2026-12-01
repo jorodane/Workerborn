@@ -20,9 +20,12 @@ namespace Workerborn
         private bool useJobHours;
         [SerializeField, Min(0), Tooltip("How many in-game minutes before the job opens the NPC heads to work.")]
         private int leadMinutes = 45;
+        [SerializeField, Min(0), Tooltip("Gold earned once per day when the NPC starts working at this facility.")]
+        private int goldPerWorkDay;
 
         internal NpcActivity Activity => activity;
         internal VillageFacilityType Facility => facility;
+        internal int GoldPerWorkDay => goldPerWorkDay;
 
         internal static NpcScheduleEntry Resolve(NpcScheduleEntry[] entries, VillageState state, PartTimeJobDefinition job)
         {

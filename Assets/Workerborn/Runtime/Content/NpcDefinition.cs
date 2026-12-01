@@ -21,6 +21,8 @@ namespace Workerborn
         [SerializeField] private ItemDefinition startingFood;
         [SerializeField, Min(0)] private int startingFoodCount;
         [SerializeField, Min(0)] private int shoppingGold;
+        [SerializeField, Tooltip("Foods in preference order, from most to least preferred.")]
+        private ItemDefinition[] preferredFoods;
 
         public string Id => id;
         public string DisplayName => displayName;
@@ -37,5 +39,15 @@ namespace Workerborn
         internal ItemDefinition StartingFood => startingFood;
         internal int StartingFoodCount => startingFoodCount;
         internal int ShoppingGold => shoppingGold;
+
+        internal float MealCost(ItemSpec food)
+        {
+            float cost = food.Price * .2f;
+            if (preferredFoods != null)
+                for (int i = 0; i < preferredFoods.Length; i++)
+                    if (preferredFoods[i] != null && preferredFoods[i].Id == food.Id)
+                        return cost - 4f - (preferredFoods.Length - i - 1) * 1.5f;
+            return cost;
+        }
     }
 }

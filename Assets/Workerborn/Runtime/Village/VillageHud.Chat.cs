@@ -8,6 +8,9 @@ namespace Workerborn
     {
         private VillageChatView chat;
         private PlayerOverheadView localOverhead;
+        private PlayerOverheadView walkOverhead;
+        private ConversationInteraction walkSpeech;
+        private int walkSpeechRevision;
         private float playerHealthVisibleUntil;
         internal bool IsChatTyping => chat != null && chat.IsTyping;
 
@@ -58,6 +61,35 @@ namespace Workerborn
                 targeting != null && (targeting.IsHoveringPlayer || targeting.IsOverNameplate(localOverhead.Nameplate)));
             localOverhead.Nameplate.SetHealth(show, state.Health, state.HealthLimit);
             PositionPlayerOverhead(localOverhead, game.PlayerActor.transform.position, game.PlayerActor.NamePosition);
+        }
+
+        private void UpdateWalkOverhead()
+        {
+            var speech = game.NearbyWalkSpeech;
+            if (speech == null)
+            {
+                if (walkOverhead != null && walkSpeech != null)
+                {
+                    walkOverhead.SetScriptedSpeech(null);
+                    walkOverhead.Position(default, false);
+                }
+                walkSpeech = null;
+                return;
+            }
+
+            if (walkOverhead == null)
+            {
+                walkOverhead = CreatePlayerOverhead(string.Empty);
+                walkOverhead.Nameplate.gameObject.SetActive(false);
+            }
+            if (walkSpeech != speech || walkSpeechRevision != speech.SequenceLineRevision)
+            {
+                walkSpeech = speech;
+                walkSpeechRevision = speech.SequenceLineRevision;
+                walkOverhead.SetScriptedSpeech(speech.Line);
+            }
+            var actor = speech.LineActor;
+            PositionPlayerOverhead(walkOverhead, actor.StandingPosition, actor.ConversationNamePosition + Vector3.up * .25f);
         }
 
         internal void ShowChat(string speaker, string message, bool local)

@@ -303,6 +303,41 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator AnInnkeeperWithAnEmptyPurseEarnsLunchMoneyFromTheReceptionShift()
+        {
+            var keeper = game.FindInteraction(VillageRole.Innkeeper);
+            var resident = keeper.GetComponent<HarvestWorker>();
+            var inn = WorldInteractable.Active.OfType<VillageBuildingDoor>().Single(door => door.BuildingId == "inn");
+            keeper.Routine.enabled = false;
+            game.State.AdvanceTime((660f - game.State.Minute) / game.State.Rules.MinutesPerSecond);
+            yield return null;
+            var state = resident.CharacterState;
+            int bread = state.Inventory.Count(ItemIds.Bread);
+            if (bread > 0)
+                Assert.That(state.Inventory.TryRemove(ItemIds.Bread, bread), Is.True);
+            if (state.Gold > 0)
+                Assert.That(state.Inventory.TryRemove(ItemIds.Gold, state.Gold), Is.True);
+            keeper.Routine.IssueProvisions(new CharacterSave { npcMealsIssued = true, npcShoppingGoldIssued = true, npcLastPaidDay = game.State.Day - 1 });
+            var reception = inn.Interior.GetComponentInChildren<VillageFacility>().StandingPoint.position;
+            Assert.That(resident.TryGetReachablePoint(reception, 0f, out var point), Is.True);
+            Assert.That(resident.WarpTo(point), Is.True);
+            keeper.Routine.enabled = true;
+
+            int wage = keeper.Definition.DailySchedule.Single(entry => entry.Activity == NpcActivity.Working).GoldPerWorkDay;
+            yield return Until(() => state.Gold == wage && keeper.CurrentActivity == NpcActivity.Working, 3f);
+            Assert.That(wage, Is.GreaterThanOrEqualTo(ItemCatalog.Get(ItemIds.Bread).Price));
+            Assert.That(keeper.Routine.LastPaidDay, Is.EqualTo(game.State.Day));
+            Assert.That(game.Worker.TryGetReachablePoint(inn.Approach.position, 0f, out var outside), Is.True);
+            Assert.That(game.Worker.WarpTo(outside), Is.True);
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Bread, 1), Is.True);
+            Assert.That(game.State.TryListPersonalShopItem(game.State.Inventory.Entries.Single(entry => entry.ItemId == ItemIds.Bread).Id), Is.True);
+            game.State.AdvanceTime((721f - game.State.Minute) / game.State.Rules.MinutesPerSecond);
+            yield return Until(() => state.Fullness > 0 && !state.NpcMealDue, 25f);
+            yield return Until(() => keeper.CurrentActivity == NpcActivity.Working && resident.InReach(reception, .5f), 25f);
+            Assert.That(state.Gold, Is.EqualTo(wage - ItemCatalog.Get(ItemIds.Bread).Price));
+        }
+
+        [UnityTest]
         public IEnumerator VillagersExchangeMorningGreetingsWithoutLosingTheirWalkingRoute()
         {
             game.State.AdvanceTime((620f - game.State.Minute) / game.State.Rules.MinutesPerSecond);
@@ -384,6 +419,36 @@ namespace Workerborn.Tests
             {
                 InputSystem.RemoveDevice(mouse);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator StartingADialogueTurnsIdleParticipantsAndBlocksIndependentWorldActions()
+        {
+            var player = game.Worker;
+            var farmer = game.FindInteraction(VillageRole.Farmer);
+            var resident = farmer.GetComponent<HarvestWorker>();
+            var near = NearbyDestination(1f, direct: true);
+            Assert.That(resident.WarpTo(near), Is.True);
+            Vector3 direction = Vector3.ProjectOnPlane(near - player.StandingPosition, Vector3.up).normalized;
+            player.transform.rotation = Quaternion.LookRotation(-direction);
+            resident.transform.rotation = Quaternion.LookRotation(direction);
+
+            farmer.RequestInteraction(player);
+            Assert.That(game.Hud.IsDialogueOpen, Is.True);
+            Assert.That(Vector3.Dot(player.transform.forward, direction), Is.GreaterThan(.99f));
+            Assert.That(Vector3.Dot(resident.transform.forward, -direction), Is.GreaterThan(.99f));
+            var crop = game.Crops.First();
+            player.CommandHarvest(crop);
+            var door = WorldInteractable.Active.OfType<VillageBuildingDoor>().Single(entry => entry.BuildingId == "inn");
+            door.RequestInteraction(player);
+            Assert.That(player.Action, Is.EqualTo(WorkerAction.Idle));
+            Assert.That(player.PlannedCrop, Is.Null);
+            Assert.That(player.IsInteractingWith(door), Is.False);
+
+            player.CommandMove(NearbyDestination(2f, direct: true));
+            Assert.That(game.Hud.IsDialogueOpen, Is.False);
+            Assert.That(player.Action, Is.EqualTo(WorkerAction.Moving));
+            yield return null;
         }
 
         [UnityTest]
@@ -591,9 +656,17 @@ namespace Workerborn.Tests
                 Assert.That(pending.Text, Is.EqualTo("미라를 따라가며 대화하기"));
                 Assert.That(pending.Complete, Is.False);
                 Assert.That(marker, Is.SameAs(farmer));
-                yield return Until(NextIsVisible, 3f);
-                FindButton(panel, "다음").onClick.Invoke();
-                yield return Until(() => !game.Hud.IsDialogueOpen, 8f);
+                FindButton(panel, "대화 끝내기").onClick.Invoke();
+                Assert.That(game.Hud.IsDialogueOpen, Is.False);
+                Assert.That(game.NearbyWalkSpeech?.Line, Is.EqualTo(finalLine));
+                Assert.That(player.WarpTo(start), Is.True);
+                yield return new WaitForSecondsRealtime(ConversationInteraction.ReadingSeconds(finalLine) + .2f);
+                Assert.That(game.NearbyWalkSpeech, Is.Null);
+                Assert.That(game.TryGetQuestWalkObjective(VillageQuestPage.FirstWork, out var outOfRange, out _) && !outOfRange.Complete, Is.True);
+                Assert.That(player.WarpTo(leader.StandingPosition), Is.True);
+                yield return Until(() => game.TryGetQuestWalkObjective(VillageQuestPage.FirstWork, out var objective, out _) &&
+                    objective.Complete, 8f);
+                Assert.That(game.Hud.IsDialogueOpen, Is.False);
                 Assert.That(leader.InReach(end, .35f), Is.True);
                 Assert.That(player.InReach(end, 2.5f), Is.True);
                 Assert.That(game.TryGetQuestWalkObjective(VillageQuestPage.FirstWork, out var complete, out _), Is.True);
@@ -1282,7 +1355,7 @@ namespace Workerborn.Tests
             yield return new WaitForSecondsRealtime(.35f);
             Canvas.ForceUpdateCanvases();
             Assert.That(bar.Rect.position.y, Is.EqualTo(top).Within(.1f));
-            Assert.That(inventory.VisibleTab, Is.Null);
+            Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(9));
             Assert.That(inventory.GetComponentsInChildren<Button>(true).Any(button => button.name == "Minimize"), Is.False);
             Assert.That(inventory.GetComponentsInChildren<ItemShortcutSlotView>(true), Is.Empty);
             var speechBackdrop = game.Hud.Library.PlayerOverhead.transform.Find("Speech bubble").GetComponent<Image>();
@@ -1297,7 +1370,7 @@ namespace Workerborn.Tests
             var shiftRow = GameObject.Find("Shift shortcuts");
             Assert.That(shiftRow, Is.Not.Null);
             var shiftRect = (RectTransform)shiftRow.transform;
-            Assert.That(inventory.MainBubble.position.y, Is.LessThan(shiftRect.TransformPoint(shiftRect.rect.min).y));
+            Assert.That(inventory.Rect.position.y, Is.LessThan(shiftRect.TransformPoint(shiftRect.rect.min).y));
             var shifted = shiftRow.GetComponentsInChildren<ItemShortcutSlotView>();
             Assert.That(shifted.Select(slot => slot.Binding), Is.EquivalentTo(Enumerable.Range(10, 10)));
             var shiftFirst = shifted.Single(slot => slot.Binding == VillageState.ItemShortcutCount);
@@ -1332,23 +1405,18 @@ namespace Workerborn.Tests
                 Assert.That(state.ItemShortcutAt(VillageState.ItemShortcutCount), Is.EqualTo(ItemIds.Bread));
                 Assert.That(state.ItemShortcutAt(0), Is.EqualTo(ItemIds.Axe));
                 Assert.That(shiftRow.activeInHierarchy, Is.True);
-                Assert.That(inventory.VisibleTab, Is.Null);
-                var equipmentTab = FindButton(inventory, "장비");
-                equipmentTab.onClick.Invoke();
-                var equipmentBubble = inventory.VisibleTab;
-                yield return Until(() => equipmentBubble.localScale == Vector3.one, 1f);
-                Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Is.Not.Empty);
-                yield return Until(() => equipmentBubble.TransformPoint(equipmentBubble.rect.min).x >
-                    inventory.MainBubble.TransformPoint(inventory.MainBubble.rect.max).x, 1f);
+                Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(9));
+                var equipmentBubble = (RectTransform)inventory.transform.Find("Dock content/Body/Equipment bubble");
+                var bagBubble = (RectTransform)inventory.transform.Find("Dock content/Inventory bubble");
+                Assert.That(equipmentBubble.TransformPoint(equipmentBubble.rect.min).x,
+                    Is.GreaterThan(bagBubble.TransformPoint(bagBubble.rect.max).x));
                 Assert.That(bar.Rect.position.y, Is.EqualTo(top).Within(.1f));
                 inventoryButton.onClick.Invoke();
                 yield return Until(() => !inventory.gameObject.activeSelf, 1f);
                 yield return Until(() => Mathf.Abs(bar.Rect.position.y - top) < .1f, 1f);
                 Assert.That(shiftRow.activeInHierarchy, Is.False);
                 game.Hud.OpenWindow("inventory");
-                Assert.That(inventory.VisibleTab, Is.SameAs(equipmentBubble));
-                equipmentTab.onClick.Invoke();
-                yield return Until(() => inventory.VisibleTab == null, 1f);
+                Assert.That(equipmentBubble.gameObject.activeInHierarchy, Is.True);
                 game.Hud.CloseWindow("inventory");
                 yield return Until(() => !inventory.gameObject.activeSelf, 1f);
                 var shiftButton = GameObject.Find("Toggle Shift shortcuts").GetComponent<Button>();
@@ -1371,7 +1439,6 @@ namespace Workerborn.Tests
 
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Tab));
                 yield return Until(() => game.Hud.InventoryOpen, 1f);
-                equipmentTab.onClick.Invoke();
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftCtrl));
                 yield return null;
                 game.Hud.ClickEquipment(EquipmentSlot.MainHand, Vector2.zero);
@@ -1918,6 +1985,25 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator AResidentSitsToRecoverBeforeStartingAnUnaffordableHarvest()
+        {
+            game.State.AdvanceTime((610f - game.State.Minute) / game.State.Rules.MinutesPerSecond);
+            yield return null;
+            var farmer = game.FindInteraction(VillageRole.Farmer);
+            var resident = farmer.GetComponent<HarvestWorker>();
+            var state = resident.CharacterState;
+            int before = game.RemainingHarvests;
+            Assert.That(state.SpendWorkStamina(state.Stamina - .5d), Is.True);
+            farmer.Routine.enabled = true;
+
+            yield return Until(() => resident.Action == WorkerAction.Sitting, 12f);
+            Assert.That(game.RemainingHarvests, Is.EqualTo(before));
+            Assert.That(resident.ActiveCrop, Is.Null);
+            yield return Until(() => resident.ActiveCrop != null, 18f);
+            Assert.That(state.Stamina, Is.GreaterThanOrEqualTo(resident.ActiveCrop.StaminaCostFor(state) - .01d));
+        }
+
+        [UnityTest]
         public IEnumerator RestingNpcWaitsForVacantSeatsAndFollowsAvailableFacilities()
         {
             game.State.AdvanceTime((601f - game.State.Minute) / game.State.Rules.MinutesPerSecond);
@@ -2082,7 +2168,7 @@ namespace Workerborn.Tests
                 Assert.That(view, Is.Not.Null, id);
                 view.Refresh();
                 yield return null;
-                Assert.That(view.transform.Find("Body"), Is.Not.Null, id);
+                Assert.That(view.transform.Find(id == "inventory" ? "Dock content/Body" : "Body"), Is.Not.Null, id);
                 game.Hud.ToggleWindow(id);
             }
 
@@ -2820,13 +2906,12 @@ namespace Workerborn.Tests
             var stack = game.State.Inventory.Entries.Single(item => item.ItemId == ItemIds.Potato);
             var inventory = (InventoryWindowView)game.Hud.OpenWindow("inventory");
             inventory.Refresh();
-            FindButton(inventory, "장비").onClick.Invoke();
             yield return new WaitForSecondsRealtime(.35f);
 
             var slots = inventory.GetComponentsInChildren<EquipmentSlotPointer>().ToDictionary(item => item.Slot);
             Vector2 Footprint(int columns, int rows) => new Vector2(columns * 34f - 2f, rows * 34f - 2f);
-            Assert.That(game.State.Inventory.Columns, Is.EqualTo(6));
-            Assert.That(inventory.ItemViewport.rect.width, Is.EqualTo(6f * inventory.CellSize.x));
+            Assert.That(game.State.Inventory.Columns, Is.EqualTo(10));
+            Assert.That(inventory.ItemViewport.rect.width, Is.EqualTo(10f * inventory.CellSize.x));
             void VerifySlot(EquipmentSlot equipmentSlot, int columns, int rows) =>
                 Assert.That(((RectTransform)slots[equipmentSlot].transform).rect.size, Is.EqualTo(Footprint(columns, rows)));
             VerifySlot(EquipmentSlot.MainHand, 2, 3);
@@ -2941,27 +3026,30 @@ namespace Workerborn.Tests
             Assert.That(line.maxVisibleCharacters, Is.EqualTo(revealed));
             FindButton(dialogue, "거래하기").onClick.Invoke();
             Assert.That(game.Worker.Conversation.Window, Is.EqualTo(ConversationWindow.MerchantShop));
-            Assert.That(dialogue.GetComponentsInChildren<Button>().Select(button => button.GetComponentInChildren<TMP_Text>().text),
-                Is.EqualTo(new[] { "거래 종료" }));
             Assert.That(game.Hud.IsDialogueOpen, Is.True);
-            Assert.That(dialogue.isActiveAndEnabled, Is.True);
+            Assert.That(dialogue.isActiveAndEnabled, Is.False);
             Assert.That(game.ControlsBlocked, Is.True);
             Assert.That(inventory.Rect.anchoredPosition, Is.EqualTo(place));
             Assert.That(inventory.Rect.rect.width, Is.EqualTo(size.x));
             Assert.That(inventory.Rect.localScale, Is.EqualTo(scale));
+
             var shop = UnityEngine.Object.FindFirstObjectByType<ShopWindowView>();
-            Assert.That(shop.transform.IsChildOf(inventory.ShopSocket), Is.True);
-            Assert.That(shop.GetComponentInChildren<ShopSellTarget>().name, Is.EqualTo("Stock viewport"));
-            yield return Until(() => shop.Rect.rect.height >= 205f, 1f);
-            Assert.That(shop.Rect.position.y, Is.LessThan(inventory.ItemViewport.position.y));
-            Assert.That(prose.offsetMin.y, Is.EqualTo(-prose.offsetMax.y).Within(.01f));
-            FindButton(inventory, "장비").onClick.Invoke();
-            Assert.That(shop.gameObject.activeInHierarchy, Is.False);
-            Assert.That(game.Hud.IsShopOpen, Is.True);
-            Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Is.Not.Empty);
-            FindButton(inventory, "거래").onClick.Invoke();
-            Assert.That(shop.gameObject.activeInHierarchy, Is.True);
-            yield return Until(() => openingContent.localScale == Vector3.one, 1f);
+            Assert.That(shop.transform.parent, Is.EqualTo(inventory.transform.parent));
+            var viewport = shop.GetComponentInChildren<ShopSellTarget>();
+            Assert.That(viewport.name, Is.EqualTo("Stock viewport"));
+            Assert.That(viewport.GetComponent<Image>().color.a, Is.Zero);
+            var cells = viewport.GetComponentsInChildren<Image>().Where(image => image.name == "InventoryCell(Clone)").ToArray();
+            Assert.That(cells.Length, Is.GreaterThanOrEqualTo(40));
+            Assert.That(cells.Count(cell => cell.rectTransform.anchoredPosition.y == 0f), Is.EqualTo(10));
+            var sellerLine = shop.GetComponentsInChildren<TMP_Text>().Single(text => text.name == "Merchant dialogue");
+            Assert.That(sellerLine.text, Is.EqualTo(game.Worker.Conversation.Line));
+            Assert.That(sellerLine.font, Is.SameAs(chatLine.font));
+            Assert.That(shop.GetComponentsInChildren<TMP_Text>().Any(text => text.text.StartsWith("소지금")), Is.False);
+            Assert.That(inventory.GetComponentsInChildren<TMP_Text>().Any(text => text.text.StartsWith("소지금")), Is.True);
+            Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(9));
+            Assert.That(inventory.GetComponentsInChildren<Button>().Any(button =>
+                button.GetComponentInChildren<TMP_Text>()?.text is "장비" or "거래"), Is.False);
+            yield return Until(() => ((RectTransform)shop.transform.Find("Body")).localScale == Vector3.one, 1f);
 
             Assert.That(game.State.Inventory.TryAdd(ItemIds.Potato, 9), Is.True);
             var entry = game.State.Inventory.Entries.Single(item => item.ItemId == ItemIds.Potato);
@@ -2984,16 +3072,13 @@ namespace Workerborn.Tests
             Assert.That(game.State.CursorItem.Quantity, Is.EqualTo(2));
             Assert.That(game.Hud.IsHoldingItem, Is.True);
             Assert.That(game.Hud.HasQuantityPrompt, Is.False);
-            FindButton(dialogue, "거래 종료").onClick.Invoke();
+            FindButton(shop, "거래 종료").onClick.Invoke();
             Assert.That(game.Hud.IsShopOpen, Is.False);
             Assert.That(game.State.Inventory.Count(ItemIds.Potato), Is.EqualTo(9));
             Assert.That(game.Hud.IsDialogueOpen, Is.False);
-            Assert.That(dialogue.isActiveAndEnabled, Is.True);
             Assert.That(normalHud.activeSelf, Is.True);
-            Assert.That(dialogue.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
-            Assert.That(shop.gameObject.activeInHierarchy, Is.False);
-            yield return Until(() => !dialogue.isActiveAndEnabled, 1f);
-            Assert.That(shop.gameObject.activeSelf, Is.False);
+            Assert.That(shop.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
+            yield return Until(() => !shop.gameObject.activeSelf, 1f);
             Assert.That(inventory.gameObject.activeSelf, Is.True);
         }
 
@@ -3074,7 +3159,7 @@ namespace Workerborn.Tests
                 Assert.That(state.PersonalShopCatalog.Count(ItemIds.Branch), Is.EqualTo(5));
                 Assert.That(state.FindPersonalShopListing(bundle).Quantity, Is.EqualTo(3));
                 Assert.That(inventory.GetComponentsInChildren<TMP_Text>().Count(text => text.text == "판매 중"), Is.EqualTo(2));
-                Assert.That(inventory.VisibleTab, Is.Null);
+                Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(9));
                 Assert.That(game.Hud.HasQuantityPrompt, Is.False);
                 game.Hud.OpenItemContext(bundle, Vector2.zero);
                 FindButton(context, "판매 등록 취소").onClick.Invoke();
@@ -3176,7 +3261,7 @@ namespace Workerborn.Tests
                 var prompt = UnityEngine.Object.FindFirstObjectByType<QuantityWindowView>();
                 Assert.That(prompt, Is.Not.Null);
                 Assert.That(stock.IsInteractable(), Is.False);
-                var inventoryInput = inventory.transform.Find("Body").GetComponent<CanvasGroup>();
+                var inventoryInput = inventory.transform.Find("Dock content/Body").GetComponent<CanvasGroup>();
                 Assert.That(inventoryInput.blocksRaycasts, Is.False);
                 Assert.That(shop.transform.Find("Body").GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
                 VerifyPopupPosition(prompt.Rect, saleClick);
@@ -3320,7 +3405,7 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator LeavingTradeClosesOnlyAnInventoryOpenedByTrading()
+        public IEnumerator TradeAndInventoryCloseIndependently()
         {
             var keyboard = InputSystem.AddDevice<Keyboard>();
             try
@@ -3338,20 +3423,15 @@ namespace Workerborn.Tests
                 yield return null;
                 Assert.That(game.Hud.IsDialogueOpen, Is.False);
                 Assert.That(game.Hud.IsShopOpen, Is.False);
-                Assert.That(game.Hud.InventoryOpen, Is.False);
+                Assert.That(game.Hud.InventoryOpen, Is.True);
                 Assert.That(quests.gameObject.activeSelf, Is.True);
 
-                game.Hud.OpenDialogue(merchant);
-                game.Hud.ToggleWindow("inventory");
-                var inventory = UnityEngine.Object.FindFirstObjectByType<InventoryWindowView>();
-                FindButton(inventory, "장비").onClick.Invoke();
-                var equipment = inventory.VisibleTab;
-                game.Hud.OpenShop(merchant);
+                game.Hud.OpenDialogue(merchant, DialogueAction.Shop);
+                game.Hud.CloseWindow("inventory");
+                Assert.That(game.Hud.InventoryOpen, Is.False);
+                Assert.That(game.Hud.IsShopOpen, Is.True);
                 game.Worker.CommandMove(NearbyDestination(direct: true));
                 Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Moving));
-                Assert.That(game.Hud.InventoryOpen, Is.True);
-                Assert.That(inventory.VisibleTab, Is.SameAs(equipment));
-                Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Is.Not.Empty);
                 Assert.That(game.Hud.IsDialogueOpen, Is.False);
                 Assert.That(quests.gameObject.activeSelf, Is.True);
             }
