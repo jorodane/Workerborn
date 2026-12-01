@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -7,11 +6,10 @@ namespace Workerborn
 {
     public sealed partial class VillageHud
     {
-        private VillageInteractable dialogueTarget;
+        private ConversationInteraction dialogueInteraction;
+        private VillageInteractable dialogueTarget => dialogueInteraction?.Target;
         private bool tradeOpenedInventory;
         internal bool DialogueStartedInReach { get; private set; }
-        private readonly Dictionary<VillageInteractable, NpcConversationBubbleView> npcConversationBubbles =
-            new Dictionary<VillageInteractable, NpcConversationBubbleView>();
         internal VillageInteractable ConversationTarget => dialogueTarget;
         internal bool IsSpeakingWith(VillageInteractable target) => target != null && dialogueTarget == target;
 
@@ -24,10 +22,12 @@ namespace Workerborn
                 return;
             CloseDialogue();
             CloseWorldContext();
-            dialogueTarget = target;
+            dialogueInteraction = game.StartConversation(game.Worker, target, replace: true);
+            if (dialogueInteraction == null)
+                return;
             DialogueStartedInReach = game.Worker.InReach(target.transform.position, target.InteractionDistance + .25f);
             var selected = game.IsDialogueTopicAvailable(target, topic) ? topic : null;
-            (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(target, selected);
+            (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(dialogueInteraction, selected);
             if (selected?.action == DialogueAction.Shop)
                 OpenShop(target);
         }
@@ -64,10 +64,11 @@ namespace Workerborn
 
         internal void CloseDialogue(bool animate)
         {
-            if (ReferenceEquals(dialogueTarget, null))
+            if (dialogueInteraction == null)
                 return;
             bool wasTrading = views.TryGetValue("shop", out var shop) && shop.IsOpen;
-            dialogueTarget = null;
+            dialogueInteraction.End();
+            dialogueInteraction = null;
             DialogueStartedInReach = false;
             if (wasTrading)
             {
@@ -100,48 +101,5 @@ namespace Workerborn
             return bounds;
         }
 
-        internal void ShowNpcShopConversation(VillageInteractable merchant, VillageInteractable customer) =>
-            NpcBubble(merchant).SetPartner(customer.DisplayName);
-
-        internal void ShowNpcConversationLine(VillageInteractable speaker, string line) => NpcBubble(speaker).SetLine(line);
-
-        internal Vector2 NpcSpeechNamePosition(VillageInteractable speaker, Vector2 position) =>
-            npcConversationBubbles.TryGetValue(speaker, out var bubble) && bubble.isActiveAndEnabled ? bubble.NamePosition : position;
-
-        private NpcConversationBubbleView NpcBubble(VillageInteractable speaker)
-        {
-            if (!npcConversationBubbles.TryGetValue(speaker, out var bubble))
-            {
-                var layer = pickupNames != null ? pickupNames.transform : transform;
-                bubble = Instantiate(library.NpcConversation, layer);
-                npcConversationBubbles.Add(speaker, bubble);
-            }
-            return bubble;
-        }
-
-        internal void HideNpcConversationBubble(VillageInteractable speaker)
-        {
-            if (npcConversationBubbles.Remove(speaker, out var bubble))
-            {
-                bubble.gameObject.SetActive(false);
-                Destroy(bubble.gameObject);
-            }
-        }
-
-        private void UpdateNpcConversationBubbles()
-        {
-            foreach (var (speaker, bubble) in npcConversationBubbles)
-            {
-                var layer = (RectTransform)bubble.transform.parent;
-                if (speaker != null && speaker.isActiveAndEnabled && !IsSpeakingWith(speaker) &&
-                    PickupNames.TryProject(game, layer, speaker.transform.position, speaker.NamePosition, out var point, out float depth))
-                {
-                    bubble.Place(point);
-                    pickupNames?.IncludeDepth(bubble.transform, depth + .001f);
-                }
-                else
-                    bubble.gameObject.SetActive(false);
-            }
-        }
     }
 }

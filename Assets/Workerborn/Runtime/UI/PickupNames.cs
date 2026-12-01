@@ -69,8 +69,6 @@ namespace Workerborn
                 }
                 view.SetTracked(target == tracked);
                 view.SetBox(alt);
-                if (target is VillageInteractable speaker)
-                    point = game.Hud.NpcSpeechNamePosition(speaker, point);
                 view.PlaceAt(point);
                 IncludeDepth(view.transform, depth);
             }

@@ -99,9 +99,13 @@
     "path": "Assets/Workerborn/Prefabs/UI/DialogueChoice.prefab",
     "component": 100011
   },
-  "NpcConversationBubble": {
-    "path": "Assets/Workerborn/Prefabs/UI/NpcConversationBubble.prefab",
+  "ConversationThought": {
+    "path": "Assets/Workerborn/Prefabs/UI/ConversationThought.prefab",
     "component": 100009
+  },
+  "ConversationPreview": {
+    "path": "Assets/Workerborn/Prefabs/UI/ConversationPreview.prefab",
+    "component": 100016
   },
   "PlayerOverhead": {
     "path": "Assets/Workerborn/Prefabs/UI/PlayerOverhead.prefab",

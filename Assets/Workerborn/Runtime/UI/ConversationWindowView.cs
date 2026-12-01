@@ -24,6 +24,7 @@ namespace Workerborn
         private readonly List<UiActionView> replies = new List<UiActionView>();
         private readonly List<RectTransform> visibleChoices = new List<RectTransform>();
         private VillageInteractable npc;
+        private ConversationInteraction interaction;
         private DialogueTopicDefinition topic;
         private bool atOpening;
         private bool confirmingRebirth, confirmingEra, trading, waitingForWorldReply;
@@ -61,12 +62,12 @@ namespace Workerborn
             body.overflowMode = TextOverflowModes.Page;
         }
 
-        public void Open(VillageInteractable target, DialogueAction? requestedTopic = null) =>
-            OpenTopic(target, requestedTopic.HasValue ? Game.FindDialogueTopic(target, requestedTopic.Value) : null);
+        public void Open(VillageInteractable target, DialogueAction? requestedTopic = null) => Hud.OpenDialogue(target, requestedTopic);
 
-        internal void OpenTopic(VillageInteractable target, DialogueTopicDefinition selected)
+        internal void OpenTopic(ConversationInteraction current, DialogueTopicDefinition selected)
         {
-            npc = target;
+            interaction = current;
+            npc = current.Target;
             presentedText = followUp = null;
             trading = waitingForWorldReply = false;
             confirmingRebirth = confirmingEra = false;
@@ -160,6 +161,7 @@ namespace Workerborn
             {
                 presentedText = text;
                 body.text = text;
+                interaction.PresentLine(interaction.Partner, text);
                 page = 1;
             }
             LayoutBubble();

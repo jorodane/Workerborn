@@ -25,7 +25,8 @@ namespace Workerborn
         [SerializeField]
         private TMP_Text floatingText;
         [SerializeField] private PlayerOverheadView playerOverhead;
-        [SerializeField] private NpcConversationBubbleView npcConversation;
+        [SerializeField] private ConversationThoughtView conversationThought;
+        [SerializeField] private ConversationPreviewView conversationPreview;
         [SerializeField] private VillageChatView chat;
         public SkillBalloonView SkillBalloon => skillBalloon;
         public WorldTooltipView WorldTooltip => worldTooltip;
@@ -36,7 +37,8 @@ namespace Workerborn
         public UiActionView ActionButton => actionButton;
         public UiListRow ListRow => listRow;
         public PlayerOverheadView PlayerOverhead => playerOverhead;
-        internal NpcConversationBubbleView NpcConversation => npcConversation;
+        internal ConversationThoughtView ConversationThought => conversationThought;
+        internal ConversationPreviewView ConversationPreview => conversationPreview;
         public VillageChatView Chat => chat;
 
         public VillageWindowView Find(string id)

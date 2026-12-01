@@ -14,6 +14,7 @@ namespace Workerborn
         private float shopRetryAt;
         private float checkoutAt, conversationEndsAt;
         private bool checkedOut;
+        private ConversationInteraction shoppingInteraction;
         private int personalListing;
         private float nextPersonalShopCheck, personalShopCheckoutAt;
         internal Vector3? ReturnPoint { get; set; }
@@ -21,23 +22,30 @@ namespace Workerborn
         private bool AtCheckout => merchant != null && merchant.Routine != null && merchant.Routine.customer == this;
         private bool ReadyToTrade => IsAvailableResident && !character.IsEating && !character.IsStandingUp &&
             FreeToTalk && !AtCheckout && !HoldingConversation;
-        private bool AvailableToTrade => ReadyToTrade && personalListing == 0;
+        private bool AvailableToTrade => ReadyToTrade && personalListing == 0 && !PlayerEngaged;
         private bool CanBrowsePersonalShop => ReadyToTrade && npc.CanInteract && !game.Hud.IsDialogueOpen &&
             character.SharesMap(game.Worker.StandingPosition) && character.InReach(game.Worker.StandingPosition, PersonalShopReach);
 
         private bool BrowsePersonalShop(bool foodOnly = false)
         {
-            if (Time.time < nextPersonalShopCheck || !CanBrowsePersonalShop || game.State.PersonalShop.Entries.Count == 0)
+            if (Time.time < nextPersonalShopCheck || !CanBrowsePersonalShop || character.Conversation != null ||
+                game.Worker.Conversation != null || game.State.PersonalShop.Entries.Count == 0)
                 return false;
             nextPersonalShopCheck = Time.time + RetryDelay;
             var listing = game.State.FindPersonalShopOffer(character.CharacterState, foodOnly);
             if (listing == null)
                 return false;
+            shoppingInteraction = game.StartConversation(character, null, partner: game.Worker);
+            if (shoppingInteraction?.OpenShop() != true)
+            {
+                EndShoppingInteraction();
+                return false;
+            }
             personalListing = listing.Id;
             personalShopCheckoutAt = Time.time + CheckoutDelay;
             nextPersonalShopCheck = Time.time + PersonalShopCooldown;
             character.FaceConversationPartner(game.Worker.StandingPosition);
-            game.Hud.ShowNpcConversationLine(npc, "진열품을 보는 중");
+            shoppingInteraction.PresentLine(character, "안녕하세요. 물건 좀 봐도 될까요?");
             return true;
         }
 
@@ -45,7 +53,7 @@ namespace Workerborn
         {
             if (personalListing == 0)
                 return false;
-            if (!CanBrowsePersonalShop)
+            if (shoppingInteraction?.IsActive != true || !CanBrowsePersonalShop)
             {
                 StopPersonalShopping();
                 return false;
@@ -53,9 +61,9 @@ namespace Workerborn
             if (Time.time < personalShopCheckoutAt)
                 return true;
             var listing = game.State.PersonalShop.Find(personalListing);
-            if (listing != null && game.SellPersonalShopItem(character, personalListing))
+            if (listing != null && shoppingInteraction.TryBuy(listing.ItemId, 1, listingId: personalListing))
             {
-                game.Hud.ShowNpcConversationLine(npc, $"{listing.Spec.Name} 하나 살게요.");
+                shoppingInteraction.PresentLine(character, $"{listing.Spec.Name} 하나 살게요.");
                 personalListing = -1;
                 personalShopCheckoutAt = Time.time + ConversationSeconds - CheckoutDelay;
                 return true;
@@ -69,8 +77,7 @@ namespace Workerborn
             if (personalListing == 0)
                 return;
             personalListing = 0;
-            if (game != null && game.Hud != null)
-                game.Hud.HideNpcConversationBubble(npc);
+            EndShoppingInteraction();
         }
 
         private bool PlanFoodShopping()
@@ -145,7 +152,7 @@ namespace Workerborn
 
             if (AtCheckout)
             {
-                if (!merchant.Routine.AvailableToTrade || !character.SharesMap(merchant.transform.position) ||
+                if (shoppingInteraction?.IsActive != true || !merchant.Routine.AvailableToTrade || !character.SharesMap(merchant.transform.position) ||
                     !character.InReach(merchant.transform.position, merchant.InteractionDistance))
                 {
                     StopShopping();
@@ -180,15 +187,20 @@ namespace Workerborn
             if (seller != merchant || seller == null || !character.CharacterState.NpcMealDue ||
                 seller.Routine == null || !seller.Routine.AvailableToTrade || seller.Routine.customer != null)
                 return;
-            seller.Routine.customer = this;
             conversation?.End();
             seller.Routine.conversation?.End();
+            shoppingInteraction = game.StartConversation(character, seller);
+            if (shoppingInteraction?.OpenShop() != true)
+            {
+                StopShopping();
+                return;
+            }
+            seller.Routine.customer = this;
             seller.Routine.character.FaceConversationPartner(character.StandingPosition);
             shoppingStep = null;
             checkoutAt = Time.time + CheckoutDelay;
             conversationEndsAt = Time.time + ConversationSeconds;
             checkedOut = false;
-            game.Hud.ShowNpcShopConversation(seller, npc);
         }
 
         private void BuyMeal()
@@ -212,25 +224,30 @@ namespace Workerborn
                                 break;
                             }
                         long needed = ((long)food.Price - state.Gold + price - 1) / price;
-                        if (bundle == null || !game.SellTo(character, merchant, bundle.Id, (int)System.Math.Min(bundle.Quantity, needed)))
+                        if (bundle == null || !shoppingInteraction.TrySell(bundle.Id, (int)System.Math.Min(bundle.Quantity, needed)))
                             return;
                     }
             }
-            game.BuyFrom(character, merchant, food.Id, 1);
+            if (shoppingInteraction.TryBuy(food.Id, 1))
+                shoppingInteraction.PresentLine(character, $"{food.Name} 하나 살게요.");
         }
 
         private void StopShopping()
         {
             if (AtCheckout)
-            {
                 merchant.Routine.customer = null;
-                game.Hud.HideNpcConversationBubble(merchant);
-            }
+            EndShoppingInteraction();
             merchant = null;
             if (shoppingStep != null && character.IsInteractingWith(shoppingStep))
                 character.Cancel();
             shoppingStep = null;
             shopRetryAt = 0f;
+        }
+
+        private void EndShoppingInteraction()
+        {
+            shoppingInteraction?.End();
+            shoppingInteraction = null;
         }
 
         private bool ReturnToActivity()

@@ -115,9 +115,16 @@ namespace Workerborn.Tests
             Assert.That(visitor.WarpTo(nearby), Is.True);
             farmer.Routine.enabled = true;
 
-            yield return Until(() => game.Hud.GetComponentsInChildren<NpcConversationBubbleView>(true).Any(), 10f);
-            var bubble = game.Hud.GetComponentsInChildren<NpcConversationBubbleView>(true).Single();
-            Assert.That(bubble.GetComponentInChildren<TMP_Text>(true).text, Is.EqualTo("미라와 대화 중"));
+            yield return Until(() => visitor.Conversation is { Window: ConversationWindow.MerchantShop }, 10f);
+            var interaction = visitor.Conversation;
+            Assert.That(merchant.GetComponent<HarvestWorker>().Conversation, Is.SameAs(interaction));
+            var thoughts = game.Hud.GetComponentsInChildren<ConversationThoughtView>(true)
+                .Where(thought => thought.Interaction == interaction).ToArray();
+            Assert.That(thoughts, Has.Length.EqualTo(2));
+            Assert.That(thoughts.Single(thought => thought.Owner == visitor).GetComponentInChildren<TMP_Text>(true).text,
+                Is.EqualTo(merchant.DisplayName));
+            Assert.That(thoughts.Single(thought => thought.Owner != visitor).GetComponentInChildren<TMP_Text>(true).text,
+                Is.EqualTo(farmer.DisplayName));
             Assert.That(game.Hud.IsDialogueOpen, Is.False);
             Assert.That(game.Hud.IsShopOpen, Is.False);
             Assert.That(state.Inventory.Count(ItemIds.Bread), Is.Zero);
@@ -129,7 +136,7 @@ namespace Workerborn.Tests
             yield return Until(() => !state.NpcMealDue, 3f);
             Assert.That(state.Inventory.Count(ItemIds.Bread), Is.Zero);
             Assert.That(state.Fullness, Is.Positive);
-            Assert.That(game.Hud.GetComponentsInChildren<NpcConversationBubbleView>(true), Is.Empty);
+            Assert.That(interaction.IsActive, Is.False);
         }
 
         [UnityTest]
@@ -195,12 +202,13 @@ namespace Workerborn.Tests
             Assert.That(seated.StandingPosition, Is.EqualTo(seat));
             Assert.That(farmer.CurrentActivity, Is.EqualTo(NpcActivity.Talking));
 
+            var previous = seated.Conversation;
             game.Hud.OpenDialogue(farmer);
-            yield return Until(() => !game.Hud.GetComponentsInChildren<NpcConversationBubbleView>()
-                .Any(bubble => bubble.GetComponentInChildren<TMP_Text>().text == "그럼요. 오늘은 어떻게 보냈어요?"), 1f);
+            Assert.That(previous.IsActive, Is.False);
+            yield return null;
             Assert.That(game.Hud.IsSpeakingWith(farmer), Is.True);
             Assert.That(seated.Action, Is.EqualTo(WorkerAction.Sitting));
-            Assert.That(farmer.CurrentActivity, Is.EqualTo(NpcActivity.Talking));
+            Assert.That(seated.Conversation, Is.SameAs(game.Worker.Conversation));
         }
 
         [UnityTest]
@@ -2436,7 +2444,8 @@ namespace Workerborn.Tests
             Assert.That(speaker.pivot.y, Is.EqualTo(.5f));
             var line = dialogue.GetComponentsInChildren<TMP_Text>().Single(text => text.name == "Dialogue");
             var chatLine = speech.GetComponentInChildren<TMP_Text>(true);
-            var ambientLine = game.Hud.Library.NpcConversation.GetComponentInChildren<TMP_Text>(true);
+            var ambientLine = game.Hud.Library.ConversationPreview.GetComponentsInChildren<TMP_Text>(true)
+                .Single(text => text.name == "Current line");
             foreach (var spokenLine in new[] { line, ambientLine })
             {
                 Assert.That(spokenLine.font, Is.SameAs(chatLine.font));
@@ -2452,6 +2461,7 @@ namespace Workerborn.Tests
             dialogue.Refresh();
             Assert.That(line.maxVisibleCharacters, Is.EqualTo(revealed));
             FindButton(dialogue, "거래하기").onClick.Invoke();
+            Assert.That(game.Worker.Conversation.Window, Is.EqualTo(ConversationWindow.MerchantShop));
             Assert.That(dialogue.GetComponentsInChildren<Button>().Select(button => button.GetComponentInChildren<TMP_Text>().text),
                 Is.EqualTo(new[] { "거래 종료" }));
             Assert.That(game.Hud.IsDialogueOpen, Is.True);
@@ -2539,11 +2549,34 @@ namespace Workerborn.Tests
 
             farmer.Routine.enabled = true;
             yield return Until(() => farmer.Routine.Activity == NpcActivity.Shopping, 3f);
+            var interaction = buyer.Conversation;
+            Assert.That(game.Worker.Conversation, Is.SameAs(interaction));
+            Assert.That(interaction.Window, Is.EqualTo(ConversationWindow.PersonalShop));
+            yield return null;
+            var sellerThought = game.Hud.GetComponentsInChildren<ConversationThoughtView>()
+                .Single(thought => thought.Owner == game.Worker && thought.Interaction == interaction);
+            Assert.That(sellerThought.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(farmer.DisplayName));
+            sellerThought.OnPointerEnter(new PointerEventData(EventSystem.current));
+            yield return null;
+            var preview = game.Hud.GetComponentInChildren<ConversationPreviewView>();
+            Assert.That(preview, Is.Not.Null);
+            Assert.That(preview.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
+            Assert.That(preview.GetComponentInChildren<ShopWindowView>(), Is.Not.Null);
+            Assert.That(preview.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Current line").text,
+                Is.EqualTo(interaction.Line));
+            Assert.That(game.Hud.IsDialogueOpen, Is.False);
+            Assert.That(game.Hud.IsShopOpen, Is.False);
             int price = ItemCatalog.Get(ItemIds.Branch).Price;
             yield return Until(() => game.State.Gold == sellerGold + price, 3f);
             Assert.That(buyer.CharacterState.Gold, Is.EqualTo(buyerGold - price));
             Assert.That(buyer.CharacterState.Inventory.Count(ItemIds.Branch), Is.EqualTo(buyerStock + 1));
             Assert.That(game.State.PersonalShop.Count(ItemIds.Branch), Is.EqualTo(2));
+            yield return null;
+            var listedItem = preview.GetComponentsInChildren<UiItemView>().Single();
+            Assert.That(listedItem.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Count").text,
+                Is.EqualTo("2"));
+            sellerThought.OnPointerExit(new PointerEventData(EventSystem.current));
+            Assert.That(preview.gameObject.activeSelf, Is.False);
         }
 
         [UnityTest]
@@ -3883,8 +3916,8 @@ namespace Workerborn.Tests
         private static WorldNameplateView FindPickupName(GroundPickup item) =>
             UnityEngine.Object.FindObjectsByType<WorldNameplateView>(FindObjectsSortMode.None).SingleOrDefault(view => view.Target == item);
 
-        private bool NpcIsSaying(string line) => game.Hud.GetComponentsInChildren<NpcConversationBubbleView>(true)
-            .Any(bubble => bubble.GetComponentInChildren<TMP_Text>(true).text == line);
+        private bool NpcIsSaying(string line) => game.Hud.GetComponentsInChildren<ConversationThoughtView>(true)
+            .Any(thought => thought.Interaction.IsActive && thought.Interaction.Line == line);
 
         private Vector3 NearbyDestination(float distance = 3.5f, bool direct = false)
         {

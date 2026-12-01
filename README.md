@@ -72,6 +72,7 @@ Windows에서 명령줄로 실행할 때는 `Build/WorkerbornServer-Windows/Work
 | 퀘스트 스크롤·툴팁·아이템 메뉴 | `Prefabs/UI/QuestScrollWindow.prefab`, `ItemTooltip.prefab`, `ItemContext.prefab` |
 | 시계·미니맵·아르바이트 시간표·월드 이름 레이어 | `Prefabs/UI/VillageHUD.prefab`, `MapWindow.prefab`, `PartTimeScheduleRow.prefab` |
 | 대화 프레임·선택지·채팅창·머리 위 말풍선 | `Prefabs/UI/ConversationWindow.prefab`, `DialogueChoice.prefab`, `VillageChat.prefab`, `PlayerOverhead.prefab` |
+| 대화 상대 생각 풍선과 호버 미리보기 | `Prefabs/UI/ConversationThought.prefab`, `ConversationPreview.prefab` |
 | 시스템 메뉴·환경설정 | `Prefabs/UI/SystemWindow.prefab`, `SettingsWindow.prefab` |
 | 아이템 칸·아이콘·목록 행·버튼·이름 박스·대상 연결선 | `Prefabs/UI/InventoryCell.prefab`, `ItemTile.prefab`, `ListRow.prefab`, `ActionButton.prefab`, `PickupName.prefab`, `TargetLink.prefab` |
 | 창과 위젯 프리팹 연결 목록 | `Data/VillageUI.asset` |

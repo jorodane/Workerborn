@@ -616,11 +616,13 @@ namespace Workerborn
             return true;
         }
 
-        internal bool SellPersonalShopItem(HarvestWorker buyer, int listingId)
+        internal bool BuyPersonalShopItem(HarvestWorker buyer, HarvestWorker seller, int listingId)
         {
-            if (IsWorldTransitioning || AwaitingWorldCommand || !State.TrySellPersonalShopItem(buyer.CharacterState, listingId))
+            if (IsWorldTransitioning || AwaitingWorldCommand ||
+                !seller.CharacterState.TrySellPersonalShopItem(buyer.CharacterState, listingId))
                 return false;
-            effects?.PlayPurchaseTrail(worker.transform, buyer.transform);
+            if (SharesMap(seller.StandingPosition) && SharesMap(buyer.StandingPosition))
+                effects?.PlayPurchaseTrail(seller.transform, buyer.transform);
             SaveGame(false);
             return true;
         }

@@ -6,7 +6,6 @@ namespace Workerborn
     {
         private const float HoverGazeDistance = 12f;
         private const float HoverGazeDelay = .12f;
-        private VillageInteractable gazeOwner;
         private WorldTargetReference hoveredGaze;
         private float gazeReadyAt;
 
@@ -36,7 +35,7 @@ namespace Workerborn
             if (IsLocallyControlled && hud.ConversationTarget != null)
                 return GazePoint(hud.ConversationTarget);
 
-            var partner = hud.IsSpeakingWith(gazeOwner) ? village.Worker : gazeOwner?.Routine?.ConversationGazePartner;
+            var partner = Conversation?.Other(this);
             if (partner != null && partner.isActiveAndEnabled && SharesMap(partner.StandingPosition))
                 return partner.EyePosition;
 

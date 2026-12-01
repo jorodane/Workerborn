@@ -91,6 +91,7 @@ namespace Workerborn
         internal VillagePrototype Village => village;
         internal VillageState CharacterState => characterState;
         internal CharacterActor Actor => actor;
+        internal ConversationInteraction Conversation { get; set; }
         internal string CharacterId { get; private set; }
         internal string PlayerId { get; private set; }
         internal bool HasPlayerOwner => !string.IsNullOrEmpty(PlayerId);
@@ -178,7 +179,6 @@ namespace Workerborn
             SetInputCamera(camera);
             animationDriver = animations;
             actor = GetComponent<CharacterActor>();
-            gazeOwner = GetComponent<VillageInteractable>();
             agent = GetComponent<NavMeshAgent>();
             agent.speed = runSpeed;
             agent.angularSpeed = 540f;

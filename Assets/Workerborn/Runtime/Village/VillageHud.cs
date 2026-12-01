@@ -298,7 +298,7 @@ namespace Workerborn
                         WindowDragHandle.KeepOnScreen(view.Rect);
             }
             UpdatePlayerOverhead();
-            UpdateNpcConversationBubbles();
+            UpdateConversationThoughts();
             characterStatus?.Refresh(game.LegendPlayerName, state);
             if (state.NoticeSerial != seenNotice)
             {
@@ -608,7 +608,8 @@ namespace Workerborn
                 return;
             if (dialogueTarget != npc)
                 OpenDialogue(npc);
-            if (!views.TryGetValue("conversation", out var dialogue) || dialogue is not ConversationWindowView conversation || !conversation.IsOpen)
+            if (!views.TryGetValue("conversation", out var dialogue) || dialogue is not ConversationWindowView conversation ||
+                !conversation.IsOpen || dialogueInteraction?.OpenShop() != true)
                 return;
             CloseQuantity();
             CancelItemDrag();
@@ -624,7 +625,7 @@ namespace Workerborn
             inventory.SetTrading(true);
             shop.Embed(inventory.ShopSocket);
             conversation.SetTrading();
-            shop.Open(npc);
+            shop.Open(dialogueInteraction);
         }
 
         internal void ClickShopItem(string id, Vector2 screen)
@@ -639,14 +640,11 @@ namespace Workerborn
                 OpenQuantity(id, QuantityAction.Buy, screen: screen);
         }
 
-        private VillageInteractable ShopMerchant => IsDialogueOpen && views.TryGetValue("shop", out var view) &&
-            view is ShopWindowView { IsOpen: true } shop ? shop.Merchant : null;
-
         internal bool TryBuyShopItem(string id, int quantity, bool placeOnCursor) =>
-            game.BuyFrom(game.Worker, ShopMerchant, id, quantity, placeOnCursor);
+            IsShopOpen && dialogueInteraction.TryBuy(id, quantity, placeOnCursor);
 
         internal bool TrySellShopItem(int entryId, int quantity) =>
-            game.SellTo(game.Worker, ShopMerchant, entryId, quantity);
+            IsShopOpen && dialogueInteraction.TrySell(entryId, quantity);
 
         private void OpenQuantity(string id, QuantityAction action, int stackId = 0, Vector2? screen = null,
             bool confirmQuickSale = false)

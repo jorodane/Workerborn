@@ -17,19 +17,6 @@ namespace Workerborn
         private bool FreeToTalk => character.Action is WorkerAction.Idle or WorkerAction.Sitting;
         private bool ReadyToMeet => conversation == null && Time.time >= conversationCooldown && CanSocialize && !PlayerEngaged;
         private bool HoldingConversation => conversation is { Passing: false, Started: true };
-        internal HarvestWorker ConversationGazePartner
-        {
-            get
-            {
-                if (conversation is { Started: true } meeting)
-                    return meeting.Initiator == this ? meeting.Partner.character : meeting.Initiator.character;
-                if (customer != null)
-                    return customer.character;
-                if (personalListing != 0)
-                    return game.Worker;
-                return AtCheckout ? merchant.Routine.character : null;
-            }
-        }
 
         private void SetFirstConversationChecks()
         {
@@ -140,6 +127,7 @@ namespace Workerborn
             private float lineEndsAt;
             private int lineIndex;
             private NpcRoutine speaking;
+            private ConversationInteraction interaction;
 
             internal ConversationEncounter(NpcRoutine initiator, NpcRoutine partner, NpcConversation topic, bool passing)
             {
@@ -163,7 +151,8 @@ namespace Workerborn
                 }
                 if (!Initiator.MatchesConversation(topic, Partner, Passing))
                     topic = Initiator.SelectConversation(Partner, Passing);
-                if (topic == null)
+                interaction = topic != null ? Initiator.game.StartConversation(Initiator.character, Partner.npc) : null;
+                if (interaction == null)
                 {
                     End();
                     return;
@@ -180,7 +169,7 @@ namespace Workerborn
 
             internal void Update()
             {
-                if (!CanContinue)
+                if (interaction?.IsActive != true || !CanContinue)
                 {
                     End();
                     return;
@@ -210,7 +199,7 @@ namespace Workerborn
                     float seconds = Passing ? Mathf.Clamp(.85f + line.Text.Length * .036f, 1.1f, 1.6f) :
                         Mathf.Clamp(1.1f + line.Text.Length * .046f, 1.45f, 2.9f);
                     lineEndsAt = Time.time + seconds;
-                    speaking.game.Hud.ShowNpcConversationLine(speaking.npc, line.Text);
+                    interaction.PresentLine(speaking.character, line.Text);
                     speaking.character.PlayConversationGesture(line.Gesture, seconds);
                     return;
                 }
@@ -221,8 +210,6 @@ namespace Workerborn
             {
                 if (speaking == null)
                     return;
-                if (speaking.game != null && speaking.game.Hud != null)
-                    speaking.game.Hud.HideNpcConversationBubble(speaking.npc);
                 if (speaking.character != null)
                     speaking.character.StopConversationGesture();
                 speaking = null;
@@ -231,6 +218,7 @@ namespace Workerborn
             internal void End()
             {
                 ClearLine();
+                interaction?.End();
                 if (Initiator != null)
                     Release(Initiator);
                 if (Partner != null)

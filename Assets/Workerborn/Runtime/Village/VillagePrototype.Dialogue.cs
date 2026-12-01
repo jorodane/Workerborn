@@ -4,8 +4,29 @@ namespace Workerborn
 {
     public sealed partial class VillagePrototype
     {
-        internal IEnumerable<(DialogueTopicDefinition Topic, bool OpenOnTalk)> DialogueTopicsFor(VillageInteractable npc)
+        internal ConversationInteraction StartConversation(HarvestWorker initiator, VillageInteractable target,
+            HarvestWorker partner = null, bool replace = false)
         {
+            if (target != null && partner == null)
+                target.TryGetComponent(out partner);
+            if (initiator == null || initiator == partner || target == null && partner == null ||
+                !replace && (initiator.Conversation != null || partner?.Conversation != null))
+                return null;
+
+            initiator.Conversation?.End();
+            partner?.Conversation?.End();
+            var conversation = new ConversationInteraction(this, initiator, partner, target);
+            initiator.Conversation = conversation;
+            if (partner != null)
+                partner.Conversation = conversation;
+            hud?.TrackConversation(conversation);
+            return conversation;
+        }
+
+        internal IEnumerable<(DialogueTopicDefinition Topic, bool OpenOnTalk)> DialogueTopicsFor(VillageInteractable npc,
+            VillageState state = null)
+        {
+            state ??= State;
             var recipient = npc != null ? npc.Definition : null;
             if (recipient == null)
                 yield break;
@@ -13,30 +34,30 @@ namespace Workerborn
 
             if (recipient.Dialogue != null)
                 foreach (var topic in recipient.Dialogue.Topics)
-                    if (topic != null && topic.IsAvailable(State, activity))
+                    if (topic != null && topic.IsAvailable(state, activity))
                         yield return (topic, false);
 
             var (introduction, expansion, foundation) = settings.GetQuests(FindInteraction(VillageRole.Farmer)?.Definition);
             foreach (var quest in new[] { introduction, expansion, foundation })
                 if (quest != null)
-                    foreach (var entry in AvailableOffers(quest.DialogueOffers, recipient, activity, quest.DialogueStage(State)))
+                    foreach (var entry in AvailableOffers(quest.DialogueOffers, recipient, activity, quest.DialogueStage(state), state))
                         yield return entry;
 
-            foreach (var entry in AvailableOffers(settings.DialogueOffers, recipient, activity, DialogueQuestStage.None))
+            foreach (var entry in AvailableOffers(settings.DialogueOffers, recipient, activity, DialogueQuestStage.None, state))
                 yield return entry;
         }
 
         private IEnumerable<(DialogueTopicDefinition Topic, bool OpenOnTalk)> AvailableOffers(
-            DialogueOffer[] offers, NpcDefinition recipient, NpcActivity activity, DialogueQuestStage stage)
+            DialogueOffer[] offers, NpcDefinition recipient, NpcActivity activity, DialogueQuestStage stage, VillageState state)
         {
             foreach (var offer in offers)
-                if (offer != null && offer.Recipient == recipient && offer.Topic != null && offer.Topic.IsAvailable(State, activity, stage))
+                if (offer != null && offer.Recipient == recipient && offer.Topic != null && offer.Topic.IsAvailable(state, activity, stage))
                     yield return (offer.Topic, offer.OpenOnTalk);
         }
 
-        internal DialogueTopicDefinition FindDialogueTopic(VillageInteractable npc, DialogueAction action)
+        internal DialogueTopicDefinition FindDialogueTopic(VillageInteractable npc, DialogueAction action, VillageState state = null)
         {
-            foreach (var entry in DialogueTopicsFor(npc))
+            foreach (var entry in DialogueTopicsFor(npc, state))
                 if (entry.Topic.action == action)
                     return entry.Topic;
             return null;
