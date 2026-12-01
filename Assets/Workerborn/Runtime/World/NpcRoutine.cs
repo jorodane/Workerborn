@@ -8,7 +8,7 @@ namespace Workerborn
         private const float RetryDelay = .8f;
         internal const float MinimumHarvestPause = 2.5f;
         private const float MaximumHarvestPause = 4.5f;
-        private enum RoutineState { Inactive, Scheduled, Meal, Browsing, Serving }
+        private enum RoutineState { Inactive, Scheduled, Meal, Browsing, Serving, WalkAndTalk }
         private VillagePrototype game;
         private VillageInteractable npc;
         private HarvestWorker character;
@@ -81,6 +81,14 @@ namespace Workerborn
             }
             if (game.IsWorldTransitioning || character.IsResting)
                 return;
+
+            if (game.ActiveWalkCheckpoint(character) is { } checkpoint)
+            {
+                ChangeState(RoutineState.WalkAndTalk, NpcActivity.Event, checkpoint.Destination);
+                if (character.EnsureNavigation())
+                    UpdateFacility();
+                return;
+            }
 
             var assignment = game.NpcQuestState(character.CharacterId);
             var schedule = assignment == null
@@ -348,7 +356,7 @@ namespace Workerborn
 
         private bool ResumeSavedHarvest()
         {
-            if (savedCrop == null)
+            if (savedCrop == null || state == RoutineState.WalkAndTalk)
                 return false;
             var crop = savedCrop;
             savedCrop = null;
@@ -361,6 +369,14 @@ namespace Workerborn
             character.RestoreHarvest(crop, savedProgress, null);
             return true;
         }
+
+        internal bool WalkPartyArrived(QuestWalkCheckpoint checkpoint, HarvestWorker follower) =>
+            state == RoutineState.WalkAndTalk && IsAvailableResident && !character.IsResting && scheduledFacility == checkpoint.Destination &&
+            (scheduledFacility == null || planned && waitingActivity == NpcActivity.Event && GoalStillAvailable() &&
+                character.InReach(goalPosition, 1f)) &&
+            follower.SharesMap(character.StandingPosition) &&
+            follower.InReach(character.StandingPosition, npc.InteractionDistance + .25f) &&
+            follower.HasDirectPathTo(character);
 
         private void ChangeState(RoutineState next, NpcActivity activity = NpcActivity.Idle,
             VillageFacilityType facility = null, bool keepSeat = false, bool cancelAction = true)

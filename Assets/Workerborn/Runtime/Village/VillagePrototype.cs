@@ -341,8 +341,9 @@ namespace Workerborn
 
         public void OpenConversation(VillageInteractable target, DialogueAction? topic = null)
         {
+            var walk = topic == null ? AvailableQuestWalk(target) : null;
             PrepareConversation(worker, target);
-            hud.OpenDialogue(target, topic);
+            hud.OpenDialogueTopic(target, topic.HasValue ? FindDialogueTopic(target, topic.Value) : null, walk);
         }
 
         internal void OpenConversationTopic(VillageInteractable target, DialogueTopicDefinition topic)
@@ -363,8 +364,7 @@ namespace Workerborn
                     SendConversation(ConversationCommand.Start, target.RemotePlayerId);
                     return;
                 }
-                PrepareConversation(speaker, target);
-                hud.OpenDialogue(target, null);
+                OpenConversation(target);
             }
             else if (speaker.TryGetComponent<NpcRoutine>(out var visitor))
                 visitor.ArrivedAtConversation(target);
@@ -1186,6 +1186,7 @@ namespace Workerborn
             }
             TickClock(elapsed);
             UpdateVillageCharacters(now);
+            UpdateQuestWalk();
 
             if (Time.unscaledTime >= nextSave && (IsOnline || usesSelectedWorld || loadSavedGame && !IsAppearanceTrial))
                 SaveGame(false);

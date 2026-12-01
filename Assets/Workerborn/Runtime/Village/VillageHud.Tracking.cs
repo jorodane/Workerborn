@@ -8,10 +8,10 @@ namespace Workerborn
         internal void BindQuestProgressToggle(UiActionView button, VillageQuestPage page)
         {
             bool visible = game.State.ShowsQuestProgress(page);
-            bool active = QuestProgress.StatusFor(game.State, page, game.LegendPlayerId) == QuestProgressStatus.Active;
+            bool active = game.QuestStatus(page) == QuestProgressStatus.Active;
             button.Bind(visible ? "진행 숨기기" : "진행 표시", () =>
             {
-                if (QuestProgress.StatusFor(game.State, page, game.LegendPlayerId) != QuestProgressStatus.Active)
+                if (game.QuestStatus(page) != QuestProgressStatus.Active)
                     return;
                 game.State.SetQuestProgressVisible(page, !game.State.ShowsQuestProgress(page));
                 game.SaveGame(false);
@@ -55,7 +55,8 @@ namespace Workerborn
                 WorldInteractable target = trackedQuest.HasValue ? game.QuestTrackingTarget(trackedQuest.Value) : Jobs.PinnedProvider;
                 if (target != null && target.isActiveAndEnabled && target.CanInteract &&
                     WorkerbornInput.IsFinite(target.transform.position))
-                    TrackedTarget = game.SharesMap(target.transform.position) ? target : game.CurrentInterior?.Exit;
+                    TrackedTarget = game.SharesMap(target.transform.position) ? target :
+                        game.DoorToward(game.Worker.StandingPosition, target.transform.position);
             }
             bool aiming = game.Worker.AimingTimberThrow && !game.ControlsBlocked && skillShortcutGhost == null &&
                 game.Targeting != null && game.IsTimberGround(TimberLocation.Planar(game.Worker.StandingPosition));

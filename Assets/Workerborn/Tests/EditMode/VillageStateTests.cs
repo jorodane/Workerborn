@@ -411,6 +411,31 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void QuestWalkCheckpointsRequireConfirmedDialogueArrivalAndConditions()
+        {
+            var state = new VillageState();
+            const string questId = "village_walk";
+            var start = state.BeginQuestWalk(questId);
+            Assert.That(state.PassQuestWalkCheckpoint(start, 2, partyArrived: true, requirementsMet: true), Is.False);
+            Assert.That(state.ConfirmQuestWalkLine(start, 1), Is.True);
+            Assert.That(state.ConfirmQuestWalkLine(start, 1), Is.False);
+
+            var restored = VillageState.Restore(state.Export());
+            Assert.That(restored.TryGetQuestWalk(questId, out var resumed), Is.True);
+            Assert.That(resumed.checkpoint, Is.Zero);
+            Assert.That(resumed.nextLine, Is.EqualTo(1));
+            Assert.That(restored.ConfirmQuestWalkLine(resumed, 2), Is.True);
+            Assert.That(restored.TryGetQuestWalk(questId, out var read), Is.True);
+            Assert.That(restored.PassQuestWalkCheckpoint(read, 2, partyArrived: false, requirementsMet: true), Is.False);
+            Assert.That(restored.PassQuestWalkCheckpoint(read, 2, partyArrived: true, requirementsMet: false), Is.False);
+            Assert.That(restored.PassQuestWalkCheckpoint(read, 2, partyArrived: true, requirementsMet: true), Is.True);
+            Assert.That(restored.PassQuestWalkCheckpoint(read, 2, partyArrived: true, requirementsMet: true), Is.False);
+            var next = restored.BeginQuestWalk(questId);
+            Assert.That(next.checkpoint, Is.EqualTo(1));
+            Assert.That(next.nextLine, Is.Zero);
+        }
+
+        [Test]
         public void QuestProgressKeepsTheDeliveryCountAndCompletesAfterTheFinalAction()
         {
             var state = new VillageState();

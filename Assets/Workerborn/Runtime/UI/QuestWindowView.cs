@@ -68,7 +68,7 @@ namespace Workerborn
         }
 
         private bool IsActive(VillageQuestPage page) =>
-            QuestProgress.StatusFor(Game.State, page, Game.LegendPlayerId) == QuestProgressStatus.Active;
+            Game.QuestStatus(page) == QuestProgressStatus.Active;
 
         private static bool ShowRow(UiListRow row, bool visible)
         {
@@ -78,6 +78,8 @@ namespace Workerborn
 
         private void BindRow(UiListRow row, UiActionView display, VillageQuestPage page, string title, string details, Sprite icon, float progress)
         {
+            if (Game.TryGetQuestWalkObjective(page, out var walk, out _) && !walk.Complete)
+                details = walk.Text;
             row.Bind(title, details, icon, progress, () => Hud.OpenQuestDetail(page));
             Hud.BindQuestProgressToggle(display, page);
         }

@@ -45,6 +45,7 @@ namespace Workerborn
         private int advancedFrame = -1;
         private bool jobWasOpen;
         private int seenConversationVersion;
+        private int seenSequenceLine;
         private const float ChoiceHeight = 36f;
         private const float ChoiceGap = 8f;
         private const float ChoiceOffset = 14f;
@@ -53,7 +54,8 @@ namespace Workerborn
         private const float HorizontalPadding = 16f;
         private const float VerticalPadding = 30f;
         private const float MaximumWidth = 504f;
-        internal bool CanLeave => IsOpen && !waitingForWorldReply && (trading || page >= pageCount && interaction?.HasNextLine != true);
+        internal bool CanLeave => IsOpen && !waitingForWorldReply && (trading || interaction?.WalkQuest != null ||
+            page >= pageCount && interaction?.HasNextLine != true);
 
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
@@ -94,6 +96,7 @@ namespace Workerborn
             confirmingRebirth = confirmingEra = false;
             positioned = false;
             advancedFrame = -1;
+            seenSequenceLine = -1;
             topic = selected;
             smallTalkOpen = false;
             atOpening = selected == null || selected.action == DialogueAction.Greeting;
@@ -156,6 +159,13 @@ namespace Workerborn
                 page++;
                 MeasurePage(restart: true);
             }
+            else if (interaction.HasWalkLineToConfirm)
+            {
+                if (!interaction.ConfirmWalkLine())
+                    return false;
+                AdvanceSequence();
+                Refresh();
+            }
             else if (AdvanceSequence())
                 Refresh();
             else
@@ -169,7 +179,8 @@ namespace Workerborn
         {
             if (npc == null || !IsOpen)
                 return;
-            if (jobWasOpen != Game.State.JobWindowOpen || interaction.IsPeer && seenConversationVersion != interaction.Version)
+            if (jobWasOpen != Game.State.JobWindowOpen ||
+                (interaction.IsPeer || interaction.WalkQuest != null) && seenConversationVersion != interaction.Version)
                 Refresh();
             if (body.maxVisibleCharacters >= pageEnd)
                 return;
@@ -316,7 +327,7 @@ namespace Workerborn
 
         private void ShowPageChoices()
         {
-            bool more = page < pageCount || interaction?.HasNextLine == true;
+            bool more = page < pageCount || interaction?.HasNextLine == true || interaction?.HasWalkLineToConfirm == true;
             bool finishedTyping = body.maxVisibleCharacters >= pageEnd;
             visibleChoices.Clear();
             bool changed = PresentChoice(leave.transform, CanLeave);
@@ -394,6 +405,11 @@ namespace Workerborn
                 RefreshSharing();
                 if (!string.IsNullOrEmpty(interaction.SpeakerName))
                     speaker.text = interaction.SpeakerName;
+                if (seenSequenceLine != interaction.SequenceLineRevision)
+                {
+                    seenSequenceLine = interaction.SequenceLineRevision;
+                    presentedText = null;
+                }
                 ShowLine(interaction.IsPeer && string.IsNullOrEmpty(interaction.Line)
                     ? "메시지를 보내 대화를 시작하세요." : interaction.Line, publish: false);
                 return;
@@ -519,7 +535,7 @@ namespace Workerborn
         {
             if (!interaction.TryAdvanceLine(out var actor, out var line))
                 return false;
-            actor?.PlayConversationGesture(line.Gesture, Mathf.Clamp(1.1f + line.Text.Length * .046f, 1.45f, 2.9f));
+            actor?.PlayConversationGesture(line.Gesture, ConversationInteraction.GestureSeconds(line));
             return true;
         }
 

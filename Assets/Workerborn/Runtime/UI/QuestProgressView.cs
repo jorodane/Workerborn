@@ -38,6 +38,7 @@ namespace Workerborn
             string farmer = game.FindInteraction(VillageRole.Farmer)?.DisplayName ?? "미라";
             string well = game.FindInteraction(VillageRole.Shrine)?.DisplayName ?? "기억의 우물";
             QuestProgress.Read(state, game.LegendPlayerId, farmer, well, progress);
+            game.AppendQuestWalkObjectives(progress);
 
             visible.Clear();
             float now = Time.unscaledTime;
@@ -64,7 +65,7 @@ namespace Workerborn
             }
 
             // Failed or otherwise withdrawn quests must not be treated as completed later.
-            activeQuests.RemoveWhere(page => QuestProgress.StatusFor(state, page, game.LegendPlayerId) != QuestProgressStatus.Active);
+            activeQuests.RemoveWhere(page => game.QuestStatus(page) != QuestProgressStatus.Active);
             visible.Sort(CompareImportance);
             for (int i = 0; i < cells.Length; i++)
             {

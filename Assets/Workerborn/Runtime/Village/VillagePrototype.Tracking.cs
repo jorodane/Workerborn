@@ -32,6 +32,8 @@ namespace Workerborn
             var s = State;
             if (s.AwaitingIncarnation)
                 return false;
+            if (TryGetQuestWalkObjective(page, out var walk, out var leader) && !walk.Complete)
+                return leader != null && leader.CanInteract;
             return page switch
             {
                 VillageQuestPage.FirstWork => s.FarmAvailable && s.IntroAccepted && !s.IntroClaimed,
@@ -49,6 +51,8 @@ namespace Workerborn
         {
             if (!CanTrackQuest(page))
                 return null;
+            if (TryGetQuestWalkObjective(page, out var walk, out var leader) && !walk.Complete)
+                return leader;
             var s = State;
             var farmer = FindInteraction(VillageRole.Farmer);
             switch (page)

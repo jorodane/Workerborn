@@ -31,6 +31,7 @@ namespace Workerborn
         [SerializeField] private DialogueOffer[] dialogueOffers;
         [Header("NPC routines")]
         [SerializeField] private QuestNpcState[] npcStates;
+        [SerializeField] private QuestWalkDefinition walkAndTalk;
 
         public string Id => id;
         public string Title => title;
@@ -49,6 +50,13 @@ namespace Workerborn
         public int ResultingWorldStage => resultingWorldStage;
         public ItemDefinition ContractItem => contractItem;
         internal DialogueOffer[] DialogueOffers => dialogueOffers ?? System.Array.Empty<DialogueOffer>();
+        internal QuestWalkDefinition WalkAndTalk => walkAndTalk;
+        internal VillageQuestPage Page => kind switch
+        {
+            QuestKind.WorldContribution => VillageQuestPage.Expansion,
+            QuestKind.FarmFoundation => VillageQuestPage.FarmFoundation,
+            _ => VillageQuestPage.FirstWork
+        };
 
         internal QuestNpcState NpcStateFor(string characterId, VillageState state)
         {
@@ -80,6 +88,40 @@ namespace Workerborn
             },
             _ => DialogueQuestStage.Unavailable
         };
+    }
+
+    [Serializable]
+    internal sealed class QuestWalkDefinition
+    {
+        [SerializeField, Tooltip("Persistent character ID of the resident leading the conversation.")]
+        private string characterId;
+        [SerializeField, Tooltip("Quest stages in which talking to this resident starts the walk.")]
+        private DialogueQuestStage stages = DialogueQuestStage.InProgress;
+        [SerializeField] private bool privateConversation;
+        [SerializeField] private QuestWalkCheckpoint[] checkpoints;
+
+        internal string CharacterId => characterId;
+        internal bool Locked => privateConversation;
+        internal int Count => checkpoints?.Length ?? 0;
+        internal bool IsConfigured => !string.IsNullOrWhiteSpace(characterId) && Count > 0 &&
+            Array.TrueForAll(checkpoints, checkpoint => checkpoint != null);
+        internal QuestWalkCheckpoint CheckpointAt(int index) => index >= 0 && index < Count ? checkpoints[index] : null;
+        internal bool CanStartAt(DialogueQuestStage stage) => (stages & stage) != 0;
+    }
+
+    [Serializable]
+    internal sealed class QuestWalkCheckpoint
+    {
+        [SerializeField, Tooltip("Both characters must reach this facility. Leave empty for a checkpoint based on dialogue or conditions.")]
+        private VillageFacilityType destination;
+        [SerializeField, Tooltip("Conditions that must be met before continuing to the next checkpoint.")]
+        private DialogueRequirement[] requirements;
+        [SerializeField] private NpcConversationLine[] lines;
+
+        internal VillageFacilityType Destination => destination;
+        internal NpcConversationLine[] Lines => lines ?? Array.Empty<NpcConversationLine>();
+        internal bool RequirementsMet(VillageState state, NpcActivity activity, DialogueQuestStage stage) =>
+            DialogueRequirement.AllMet(requirements, state, activity, stage);
     }
 
     [Serializable]

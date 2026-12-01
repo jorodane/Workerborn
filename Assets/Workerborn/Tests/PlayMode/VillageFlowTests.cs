@@ -514,6 +514,112 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator QuestWalkResumesTheUnreadLineAndWaitsForBothCharactersAtItsCheckpoints()
+        {
+            var farmer = game.FindInteraction(VillageRole.Farmer);
+            var leader = farmer.GetComponent<HarvestWorker>();
+            var player = game.Worker;
+            var quest = game.Settings.GetQuests(farmer.Definition).Introduction;
+            var start = player.StandingPosition;
+            var end = NearbyDestination(9f, direct: true);
+            Assert.That(player.TryGetReachablePoint(Vector3.Lerp(start, end, .5f), 0f, out var midpoint), Is.True);
+            var firstType = ScriptableObject.CreateInstance<VillageFacilityType>();
+            var lastType = ScriptableObject.CreateInstance<VillageFacilityType>();
+            var firstPoint = new GameObject("Quest walk checkpoint");
+            var lastPoint = new GameObject("Quest walk destination");
+            firstPoint.transform.position = midpoint;
+            lastPoint.transform.position = end;
+            firstPoint.AddComponent<VillageFacility>().Bind(firstType);
+            lastPoint.AddComponent<VillageFacility>().Bind(lastType);
+
+            const string firstLine = "마을 길을 같이 걸어 보자.";
+            const string resumeLine = "여기는 밭에서 돌아오는 길이야.";
+            const string finalLine = "여기까지가 오늘 걸을 길이야.";
+            var walk = new QuestWalkDefinition();
+            SetField(walk, "characterId", leader.CharacterId);
+            var first = new QuestWalkCheckpoint();
+            SetField(first, "destination", firstType);
+            SetField(first, "lines", new[] { Line(firstLine), Line(resumeLine) });
+            var condition = new DialogueRequirement();
+            SetField(condition, "kind", DialogueRequirementKind.ItemCount);
+            SetField(condition, "item", game.Settings.FindItem(ItemIds.Branch));
+            SetField(condition, "minimum", game.State.Inventory.Count(ItemIds.Branch) + 1);
+            SetField(first, "requirements", new[] { condition });
+            var last = new QuestWalkCheckpoint();
+            SetField(last, "destination", lastType);
+            SetField(last, "lines", new[] { Line(finalLine) });
+            SetField(walk, "checkpoints", new[] { first, last });
+            var walkField = typeof(QuestDefinition).GetField("walkAndTalk", BindingFlags.Instance | BindingFlags.NonPublic);
+            var original = walkField.GetValue(quest);
+
+            try
+            {
+                walkField.SetValue(quest, walk);
+                game.State.MeetFarmer();
+                Assert.That(leader.WarpTo(start), Is.True);
+                farmer.Routine.enabled = true;
+
+                farmer.RequestInteraction(player);
+                yield return Until(() => game.Hud.CurrentDialogue?.Line == firstLine, 2f);
+                var panel = UnityEngine.Object.FindFirstObjectByType<ConversationWindowView>();
+                yield return Until(() => leader.IsWalking && player.IsWalking, 3f);
+                var tracker = game.Hud.GetComponentInChildren<QuestProgressView>();
+                Assert.That(tracker.GetComponentsInChildren<TMP_Text>().Any(text => text.text.Contains("미라를 따라가며 대화하기")), Is.True);
+                yield return Until(NextIsVisible, 3f);
+                FindButton(panel, "다음").onClick.Invoke();
+                Assert.That(game.Hud.CurrentDialogue.Line, Is.EqualTo(resumeLine));
+                FindButton(panel, "대화 끝내기").onClick.Invoke();
+                Assert.That(game.Hud.IsDialogueOpen, Is.False);
+                Assert.That(VillageSaveStore.TryLoad(out var restored, out _, out _, game.State.Rules), Is.True);
+                Assert.That(restored.TryGetQuestWalk(quest.Id, out var saved), Is.True);
+                Assert.That(saved.nextLine, Is.EqualTo(1));
+
+                Assert.That(player.WarpTo(leader.StandingPosition), Is.True);
+                farmer.RequestInteraction(player);
+                yield return Until(() => game.Hud.CurrentDialogue?.Line == resumeLine, 2f);
+                yield return Until(NextIsVisible, 3f);
+                FindButton(panel, "다음").onClick.Invoke();
+                yield return Until(() => leader.InReach(midpoint, .35f) && player.InReach(midpoint, 2f), 8f);
+                Assert.That(game.Hud.CurrentDialogue.WalkCheckpoint, Is.Zero);
+                Assert.That(game.State.Inventory.TryAdd(ItemIds.Branch, 1), Is.True);
+                yield return Until(() => game.Hud.CurrentDialogue?.Line == finalLine, 2f);
+                yield return Until(NextIsVisible, 3f);
+                FindButton(panel, "다음").onClick.Invoke();
+                Assert.That(game.TryGetQuestWalkObjective(VillageQuestPage.FirstWork, out var pending, out var marker), Is.True);
+                Assert.That(pending.Text, Is.EqualTo("미라를 따라가며 대화하기"));
+                Assert.That(pending.Complete, Is.False);
+                Assert.That(marker, Is.SameAs(farmer));
+                yield return Until(() => !game.Hud.IsDialogueOpen, 8f);
+                Assert.That(leader.InReach(end, .35f), Is.True);
+                Assert.That(player.InReach(end, 2.5f), Is.True);
+                Assert.That(game.TryGetQuestWalkObjective(VillageQuestPage.FirstWork, out var complete, out _), Is.True);
+                Assert.That(complete.Complete, Is.True);
+
+                bool NextIsVisible() => panel.GetComponentsInChildren<Button>().Any(button =>
+                    button.GetComponentInChildren<TMP_Text>()?.text == "다음");
+            }
+            finally
+            {
+                walkField.SetValue(quest, original);
+                UnityEngine.Object.Destroy(firstPoint);
+                UnityEngine.Object.Destroy(lastPoint);
+                UnityEngine.Object.Destroy(firstType);
+                UnityEngine.Object.Destroy(lastType);
+            }
+
+            static void SetField(object target, string field, object value) =>
+                target.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
+
+            static NpcConversationLine Line(string text)
+            {
+                object line = new NpcConversationLine();
+                SetField(line, "text", text);
+                SetField(line, "partnerSpeaks", true);
+                return (NpcConversationLine)line;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DialogueCompanionCatchesUpAfterTheVillagerStops()
         {
             var farmer = game.FindInteraction(VillageRole.Farmer);

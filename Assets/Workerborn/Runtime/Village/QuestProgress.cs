@@ -50,7 +50,7 @@ namespace Workerborn
         internal string DisplayTitle => Status == QuestProgressStatus.Completed || ObjectivesComplete
             ? $"{Title} (완료)" : Title;
 
-        private QuestProgress(VillageQuestPage page, string title, int importance, QuestProgressStatus status,
+        internal QuestProgress(VillageQuestPage page, string title, int importance, QuestProgressStatus status,
             QuestObjective[] objectives, QuestFinish finish = QuestFinish.None, string finishText = null)
         {
             Page = page;
@@ -60,6 +60,18 @@ namespace Workerborn
             Objectives = objectives;
             Finish = finish;
             FinishText = finishText;
+        }
+
+        internal QuestProgress WithWalkObjective(QuestObjective walk)
+        {
+            if (Status == QuestProgressStatus.Completed && walk.Complete)
+                return this;
+            var objectives = new QuestObjective[Objectives.Length + 1];
+            objectives[0] = walk;
+            Array.Copy(Objectives, 0, objectives, 1, Objectives.Length);
+            var finish = !walk.Complete && Finish == QuestFinish.Report ? QuestFinish.None : Finish;
+            return new QuestProgress(Page, Title, Importance, walk.Complete ? Status : QuestProgressStatus.Active,
+                objectives, finish, finish == QuestFinish.None ? null : FinishText);
         }
 
         internal static VillageQuestPage DisplayPage(VillageQuestPage page) => page switch

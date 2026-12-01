@@ -11,6 +11,7 @@ namespace Workerborn
         private bool tradeOpenedInventory;
         internal bool DialogueStartedInReach { get; private set; }
         internal VillageInteractable ConversationTarget => dialogueTarget;
+        internal ConversationInteraction CurrentDialogue => dialogueInteraction;
         internal bool IsSpeakingWith(VillageInteractable target) => target != null && dialogueTarget == target;
         internal bool IsCurrentDialogue(ConversationInteraction interaction) =>
             interaction is { IsActive: true } && dialogueInteraction == interaction;
@@ -54,7 +55,7 @@ namespace Workerborn
         public void OpenDialogue(VillageInteractable target, DialogueAction? topic = null) =>
             OpenDialogueTopic(target, topic.HasValue ? game.FindDialogueTopic(target, topic.Value) : null);
 
-        internal void OpenDialogueTopic(VillageInteractable target, DialogueTopicDefinition topic)
+        internal void OpenDialogueTopic(VillageInteractable target, DialogueTopicDefinition topic, QuestDefinition offeredWalk = null)
         {
             if (target == null)
                 return;
@@ -72,6 +73,8 @@ namespace Workerborn
                 return;
             DialogueStartedInReach = game.Worker.InReach(target.transform.position, target.InteractionDistance + .25f);
             var selected = game.IsDialogueTopicAvailable(target, topic) ? topic : null;
+            if (topic == null && DialogueStartedInReach)
+                game.TryOpenQuestWalk(dialogueInteraction, offeredWalk);
             (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(dialogueInteraction, selected);
             if (selected?.action == DialogueAction.Shop)
                 OpenShop(target);
@@ -111,6 +114,7 @@ namespace Workerborn
         {
             if (dialogueInteraction == null)
                 return;
+            bool saveWalk = animate && dialogueInteraction.WalkQuest != null;
             bool wasTrading = views.TryGetValue("shop", out var shop) && shop.IsOpen;
             if (dialogueInteraction.IsPeer)
             {
@@ -133,6 +137,8 @@ namespace Workerborn
             if (tradeOpenedInventory)
                 HideWindow("inventory", animate);
             tradeOpenedInventory = false;
+            if (saveWalk)
+                game.SaveGame(false);
         }
 
         internal Rect DialogueSpace(bool trading)

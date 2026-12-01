@@ -21,11 +21,15 @@ namespace Workerborn
         internal int BuyerGold => IsObserved ? observedGold : Initiator.CharacterState.Gold;
         private int observedGold;
         private int observedVersion = -1;
-        private NpcConversation sequence;
+        private NpcConversationLine[] sequence;
         private bool reverseSequence;
         private int nextLine;
         internal bool HasSequence => sequence != null;
-        internal bool HasNextLine => sequence != null && nextLine < sequence.Lines.Length;
+        internal bool HasNextLine => sequence != null && nextLine < sequence.Length;
+        internal QuestDefinition WalkQuest { get; private set; }
+        internal int WalkCheckpoint { get; private set; }
+        internal bool HasWalkLineToConfirm { get; private set; }
+        internal int SequenceLineRevision { get; private set; }
         internal string Line { get; private set; } = "";
         internal string SpeakerName { get; private set; }
         internal int Version { get; private set; }
@@ -79,12 +83,52 @@ namespace Workerborn
         {
             if (!IsActive || IsObserved || HasShop || topic == null)
                 return false;
-            sequence = topic;
-            reverseSequence = reverse;
-            nextLine = 0;
-            SetStoryLock(topic.Locked);
-            SkipEmptyLines();
+            SelectSequence(topic.Lines, topic.Locked, 0, reverse);
             return HasNextLine;
+        }
+
+        private void SelectSequence(NpcConversationLine[] lines, bool locked, int startingLine, bool reverse = false)
+        {
+            sequence = lines;
+            reverseSequence = reverse;
+            nextLine = Math.Clamp(startingLine, 0, lines.Length);
+            SetStoryLock(locked);
+            SkipEmptyLines();
+        }
+
+        internal void ShowWalkCheckpoint(QuestDefinition quest, QuestWalkSave progress, QuestWalkCheckpoint checkpoint)
+        {
+            WalkQuest = quest;
+            WalkCheckpoint = progress.checkpoint;
+            HasWalkLineToConfirm = false;
+            SelectSequence(checkpoint.Lines, quest.WalkAndTalk.Locked, progress.nextLine);
+            if (TryAdvanceLine(out var actor, out var line))
+            {
+                actor?.PlayConversationGesture(line.Gesture, GestureSeconds(line));
+                return;
+            }
+
+            // If these lines have been read, keep the last one visible while the party is still on the way.
+            if (progress.nextLine < nextLine)
+                game.State.ConfirmQuestWalkLine(progress, nextLine);
+            SequenceLineRevision++;
+            Version++;
+            for (int i = sequence.Length - 1; i >= 0; i--)
+                if (!string.IsNullOrWhiteSpace(sequence[i].Text))
+                {
+                    PresentLine(sequence[i].PartnerSpeaks ? Partner : Initiator, sequence[i].Text);
+                    return;
+                }
+            PresentLine(Partner, "다음 대화를 기다리는 중");
+        }
+
+        internal bool ConfirmWalkLine()
+        {
+            if (!IsActive || !HasWalkLineToConfirm || !game.State.TryGetQuestWalk(WalkQuest.Id, out var progress) ||
+                progress.checkpoint != WalkCheckpoint || !game.State.ConfirmQuestWalkLine(progress, nextLine))
+                return false;
+            HasWalkLineToConfirm = false;
+            return true;
         }
 
         internal bool TryAdvanceLine(out HarvestWorker speaker, out NpcConversationLine line)
@@ -93,8 +137,11 @@ namespace Workerborn
             line = default;
             if (!IsActive || !HasNextLine)
                 return false;
-            line = sequence.Lines[nextLine++];
+            line = sequence[nextLine++];
             speaker = line.PartnerSpeaks ^ reverseSequence ? Partner : Initiator;
+            SequenceLineRevision++;
+            Version++;
+            HasWalkLineToConfirm = WalkQuest != null;
             PresentLine(speaker, line.Text);
             SkipEmptyLines();
             return true;
@@ -102,9 +149,12 @@ namespace Workerborn
 
         private void SkipEmptyLines()
         {
-            while (HasNextLine && string.IsNullOrWhiteSpace(sequence.Lines[nextLine].Text))
+            while (HasNextLine && string.IsNullOrWhiteSpace(sequence[nextLine].Text))
                 nextLine++;
         }
+
+        internal static float GestureSeconds(NpcConversationLine line) =>
+            Math.Clamp(1.1f + line.Text.Length * .046f, 1.45f, 2.9f);
 
         internal void PresentLine(HarvestWorker speaker, string line)
         {

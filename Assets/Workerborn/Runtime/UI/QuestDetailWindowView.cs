@@ -24,6 +24,14 @@ namespace Workerborn
         {
             RefreshTracking();
             Hud.BindQuestProgressToggle(progressDisplay, page);
+            RefreshQuestDetails();
+            if (Game.TryGetQuestWalkObjective(page, out var walk, out _))
+                objectives.text = walk.Complete ? $"{objectives.text}\n\n<color=#8ACBFF><s>{walk.Text}</s></color>" :
+                    $"{walk.Text}\n\n{objectives.text}";
+        }
+
+        private void RefreshQuestDetails()
+        {
             var s = Game.State;
             var r = s.Rules;
             if (page == VillageQuestPage.LegendFounding)

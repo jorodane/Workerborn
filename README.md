@@ -136,6 +136,8 @@ NPC와 플레이어의 기본 P09 외형과 Humanoid 모션은 `Data/Characters/
 
 작물과 Scene에 놓은 아이템은 고유 ID로 저장합니다. 복제하면 Editor에서 새 ID를 부여해 서로 다른 개체의 수확 상태가 공유되지 않게 합니다. 새 외형·NPC·아이템 등의 데이터는 **Create → Workerborn**에서 생성합니다. NPC 프리팹의 CharacterActor와 VillageInteractable에 같은 NPC 에셋을 연결하세요. 현재 농장 일자리는 한 종류와 그 경력을 공유합니다.
 
+퀘스트 에셋의 **NPC Routines → Walk And Talk**에는 안내할 NPC의 **Persistent Id**와 동행을 시작할 퀘스트 단계를 지정합니다. **Checkpoints**를 순서대로 추가해 각 구간의 **Destination**, **Lines**, **Requirements**를 설정합니다. 목적지는 해당 시설 타입의 `VillageFacility`에 지정된 서는 위치입니다. **Partner Speaks**를 켠 줄은 NPC가 말하고, 나머지 줄은 플레이어가 말합니다. 마지막 줄까지 **다음**을 누르고 두 캐릭터가 도착하면 조건을 확인해 다음 구간으로 넘어갑니다. 조건으로만 진행하는 구간은 **Destination**을 비워 두세요.
+
 길찾기는 배치한 바닥 Collider와 `VillageNavigationBlocker` 상자로 계산합니다. 건물을 움직일 때 자식 장애물도 함께 움직입니다. `Village session/VillageNavigation` Inspector에서 경로를 베이크할 수 있으며, 비어 있으면 Play 시 경로 데이터만 계산합니다.
 
 ## 카툰 렌더링과 대상·아이템 표시

@@ -136,6 +136,7 @@ namespace Workerborn
         public bool introAccepted;
         public bool introClaimed;
         public int hiddenQuestProgress;
+        public QuestWalkSave[] questWalks = Array.Empty<QuestWalkSave>();
         public int donatedGold;
         public int donatedPotatoes;
         public bool farmUpgradePending;
@@ -1016,6 +1017,7 @@ namespace Workerborn
                 introAccepted = IntroAccepted,
                 introClaimed = IntroClaimed,
                 hiddenQuestProgress = this.hiddenQuestProgress,
+                questWalks = ExportQuestWalks(),
                 donatedGold = DonatedGold,
                 donatedPotatoes = DonatedPotatoes,
                 farmUpgradePending = FarmUpgradePending,
@@ -1220,6 +1222,7 @@ namespace Workerborn
             }
 
             state.RestorePersonalShop(save);
+            state.RestoreQuestWalks(save.questWalks);
             if (state.AwaitingIncarnation && (state.HasVillageProgress || save.gold != 0 ||
                 save is VillageSave { drops: { Length: > 0 } } || !string.IsNullOrEmpty(save.interior.id)))
                 throw new ArgumentException("An incarnation waiting on the clouds cannot carry possessions or progress from the village.");
