@@ -26,7 +26,20 @@ namespace Workerborn
         public string LegendPlayerId => Session?.LocalPlayerId ?? "single-player";
         public string LegendPlayerName => Session?.LocalPlayerName ?? "일꾼";
 
-        internal ConversationSnapshot CaptureObservedConversation() => worker.ObservedConversation?.Snapshot();
+        internal ConversationSnapshot[] CaptureObservedConversations()
+        {
+            List<ConversationSnapshot> current = null;
+            Capture(worker.IncomingConversation);
+            Capture(worker.OutgoingConversation);
+            Capture(worker.ShoppingConversation);
+            return current?.ToArray();
+
+            void Capture(ConversationInteraction conversation)
+            {
+                if (conversation is { IsPeer: false } && conversation.Snapshot() is { } snapshot)
+                    (current ??= new List<ConversationSnapshot>(ConversationSnapshot.MaximumNpcConversations)).Add(snapshot);
+            }
+        }
 
         internal bool SendConversation(ConversationCommand command, string target, string text = null, bool share = false) =>
             IsOnline && Session?.SendConversation(command, target, text, share) == true;

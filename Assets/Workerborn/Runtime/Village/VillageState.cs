@@ -317,7 +317,7 @@ namespace Workerborn
         public bool TryEquip(int entryId)
         {
             var item = CarriedItem(entryId);
-            if (item == null || item.Spec.EquipmentSlot == EquipmentSlot.None)
+            if (item == null || item.IsListed || item.Spec.EquipmentSlot == EquipmentSlot.None)
                 return Result(false, "장착할 수 없는 아이템입니다.");
             var copy = Inventory.Copy();
             if (entryId != 0 && !copy.TryRemoveAt(entryId, 1))
@@ -661,8 +661,7 @@ namespace Workerborn
 
         private bool AlreadyOwnsUniquePurchase(string itemId) => itemId switch
         {
-            ItemIds.Hoe => OwnsEquippedItem(itemId, EquipmentSlot.MainHand) || Inventory.Count(ItemIds.Hoe) > 0 ||
-                PersonalShop.Count(itemId) > 0 || CursorItem?.ItemId == itemId,
+            ItemIds.Hoe => OwnsEquippedItem(itemId, EquipmentSlot.MainHand) || Inventory.Count(ItemIds.Hoe) > 0 || CursorItem?.ItemId == itemId,
             ItemIds.Bag => OwnsEquippedItem(itemId, EquipmentSlot.Bag) || Inventory.Count(ItemIds.Bag) > 0 || CursorItem?.ItemId == itemId,
             _ => false
         };
@@ -759,7 +758,7 @@ namespace Workerborn
         public int MaximumSellQuantity(int entryId)
         {
             var entry = CarriedItem(entryId);
-            if (entry == null || !CanSell(entry.ItemId))
+            if (entry == null || entry.IsListed || !CanSell(entry.ItemId))
                 return 0;
             return entry.Spec.Price > 0 ? Math.Min(entry.Quantity, int.MaxValue / entry.Spec.Price) : entry.Quantity;
         }
@@ -781,8 +780,8 @@ namespace Workerborn
             return Result(true, $"{spec.Name} {quantity}개 판매 · {total:N0} Gold");
         }
 
-        internal int MaximumCursorSplitQuantity(int entryId) => !AwaitingIncarnation && CursorItem == null
-            ? Math.Max(0, (Inventory.Find(entryId)?.Quantity ?? 0) - 1) : 0;
+        internal int MaximumCursorSplitQuantity(int entryId) => !AwaitingIncarnation && CursorItem == null &&
+            Inventory.Find(entryId) is { IsListed: false } entry ? entry.Quantity - 1 : 0;
 
         public bool TrySplitStack(int entryId, int quantity)
         {
@@ -808,7 +807,7 @@ namespace Workerborn
             string itemId = ItemShortcutAt(index);
             if (itemId != null)
                 foreach (var entry in Inventory.Entries)
-                    if (entry.ItemId == itemId)
+                    if (entry.ItemId == itemId && !entry.IsListed)
                         return entry;
             return null;
         }
@@ -818,7 +817,7 @@ namespace Workerborn
             if (AwaitingIncarnation || (uint)index >= ShortcutCount)
                 return false;
             var entry = CarriedItem(entryId);
-            if (entry == null || !CanAssignItemShortcut(entry.Spec))
+            if (entry == null || entry.IsListed || !CanAssignItemShortcut(entry.Spec))
                 return Result(false, "장비나 사용할 수 있는 소모품을 등록해 주세요.");
             itemShortcuts[index] = entry.ItemId;
             skillShortcuts[index] = 0;
@@ -900,7 +899,7 @@ namespace Workerborn
             int amount = Math.Min(Rules.DonationItemStep, ExpansionItemsRequired - DonatedPotatoes);
             if (amount <= 0)
                 return Result(false, "필요한 물품은 모두 모였습니다.");
-            if (Inventory.Count(Rules.DonationItemId) < amount)
+            if (Inventory.AvailableCount(Rules.DonationItemId) < amount)
                 return Result(false, "기부 물품이 부족합니다.");
             int reward = DonatedGold >= ExpansionGoldRequired && DonatedPotatoes + amount >= ExpansionItemsRequired ? Rules.ExpansionRewardGold : 0;
             if (!Inventory.TryExchange(Rules.DonationItemId, amount, ItemIds.Gold, reward))
@@ -1038,7 +1037,6 @@ namespace Workerborn
                 inventoryColumns = Inventory.Columns,
                 inventoryRows = Inventory.Rows,
                 inventory = Inventory.Export(),
-                personalShop = PersonalShop.Export(),
                 itemShortcuts = (string[])itemShortcuts.Clone(),
                 skillShortcuts = (int[])skillShortcuts.Clone(),
                 pendingHarvests = pendingHarvests.ToArray(),
@@ -1077,7 +1075,8 @@ namespace Workerborn
                 save.inventoryColumns != (save.schema < SixColumnInventorySchema ? LegacyInventoryColumns : InventoryColumns) ||
                 save.inventoryRows < BaseInventoryRows ||
                 save.inventoryRows > (save.schema < SixColumnInventorySchema ? LegacyMaxInventoryRows :
-                    save.schema < SingleEquipmentSaveSchema ? GridInventory.MaxRowsBeforeEquipmentMigration : GridInventory.MaxRows))
+                    save.schema < SingleEquipmentSaveSchema ? GridInventory.MaxRowsBeforeEquipmentMigration :
+                    save.schema < InventoryListingSaveSchema ? GridInventory.MaxRowsBeforeListingMigration : GridInventory.MaxRows))
                 throw new ArgumentException("Invalid village save.");
             if ((JobStatus)save.jobStatus == JobStatus.Active && (save.lastJobDay != save.day || save.jobRequirement < 1 || save.jobRequirement > 10000 || save.jobReward < 0 || save.jobReward > 10000 || save.jobExperience < 0 || save.jobExperience > 100000))
                 throw new ArgumentException("Invalid active job.");

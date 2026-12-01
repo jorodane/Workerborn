@@ -23,7 +23,7 @@ MonoBehaviour:
   - keyword: 일상
     action: 0
     text: 올해는 땅이 좋아. 감자도 잘 여물었어.
-  - keyword: 아르바이트를 묻는다
+  - keyword: 아르바이트
     action: 1
     text: 밭에서 캐 온 감자를 모아 주겠어? 해 지기 전에 부탁해.
     requirements:

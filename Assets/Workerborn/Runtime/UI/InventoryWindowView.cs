@@ -5,7 +5,7 @@ namespace Workerborn
 {
     public sealed class InventoryWindowView : VillageWindowView
     {
-        private enum Tab { Equipment, PersonalShop, Merchant }
+        private enum Tab { Equipment, Merchant }
 
         [SerializeField]
         private RectTransform scrollContent;
@@ -25,7 +25,6 @@ namespace Workerborn
         [SerializeField] private Button[] tabButtons;
         [SerializeField] private Color selectedTabColor = new Color(.84f, .88f, .95f);
         [SerializeField] private RectTransform shopSocket;
-        [SerializeField] private PersonalShopView personalShop;
         [SerializeField]
         private EquipmentSlotPointer[] equipment;
         [SerializeField]
@@ -49,7 +48,6 @@ namespace Workerborn
         private RectTransform TabRect => (RectTransform)tabBubble.transform;
         internal RectTransform VisibleTab => tabBubble.isActiveAndEnabled ? TabRect : null;
         internal RectTransform ShopSocket => shopSocket;
-        internal PersonalShopView PersonalShop => personalShop;
         internal float MaximumHeight { get; private set; }
         private float EquipmentWidth => tabPanels[(int)Tab.Equipment].rect.width + EquipmentGap;
         internal float MaximumWidth => mainBubble.rect.width + EquipmentWidth;
@@ -75,7 +73,6 @@ namespace Workerborn
             equipmentTopLeft = new Vector2(mainBubble.rect.width + EquipmentGap - body.anchoredPosition.x, -body.anchoredPosition.y);
             MaximumHeight = mainBubble.rect.height;
             idleTabColor = tabButtons[0].targetGraphic.color;
-            personalShop.Bind(game, hud);
             for (int i = 0; i < tabButtons.Length; i++)
             {
                 var tab = (Tab)i;
@@ -193,7 +190,6 @@ namespace Workerborn
 
         public override void Refresh()
         {
-            personalShop.Refresh();
             var inventory = Game.State.Inventory;
             int cells = inventory.Columns * inventory.Rows;
             while (cellLayer.childCount < cells)

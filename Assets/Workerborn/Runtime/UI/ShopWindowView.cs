@@ -30,7 +30,7 @@ namespace Workerborn
         private Vector2 laidOutSize;
         private GridInventory LiveStock => interaction.IsObserved ? interaction.ObservedShopStock :
             interaction.Window == ConversationWindow.PersonalShop && interaction.Partner != null
-                ? interaction.Partner.CharacterState.PersonalShop : null;
+                ? interaction.Partner.CharacterState.PersonalShopCatalog : null;
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
@@ -82,7 +82,7 @@ namespace Workerborn
             tiles.Clear();
             InventoryWindowView.Clear(stock);
             shownPersonalStock = LiveStock;
-            columns = shownPersonalStock?.Columns ?? ConversationInteraction.MerchantColumns;
+            columns = shownPersonalStock?.Columns ?? ConversationSnapshot.MerchantColumns;
             if (shownPersonalStock != null)
             {
                 shownStockVersion = shownPersonalStock.Version;

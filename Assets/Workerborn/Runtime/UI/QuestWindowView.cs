@@ -57,11 +57,11 @@ namespace Workerborn
                 BindRow(legendTrial, legendTrialDisplay, guidance ? VillageQuestPage.LegendGuidance : VillageQuestPage.LegendTrial,
                     guidance ? "나무꾼에게 돌아온 기회" : "전설의 나무꾼 시련",
                     $"남은 인정 인원 {s.LegendPlacesAvailable}명", Game.Settings.FindItem(r.LegendRewardItem)?.Icon,
-                    Progress(s.Inventory.Count(ItemIds.Timber), r.LegendTrialTimber));
+                    Progress(s.Inventory.AvailableCount(ItemIds.Timber), r.LegendTrialTimber));
             }
             if (ShowRow(job, IsActive(VillageQuestPage.FarmJob)))
             {
-                int amount = s.Inventory.Count(r.JobItemId);
+                int amount = s.Inventory.AvailableCount(r.JobItemId);
                 BindRow(job, jobDisplay, VillageQuestPage.FarmJob, r.JobTitle, $"{amount}/{s.JobRequirement}  ·  {r.JobEnd / 60:00}:{r.JobEnd % 60:00}",
                     Game.Settings.FindItem(r.JobDocumentItemId)?.Icon, Progress(amount, s.JobRequirement));
             }

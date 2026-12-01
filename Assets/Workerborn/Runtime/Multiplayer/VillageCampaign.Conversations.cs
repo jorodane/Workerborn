@@ -11,6 +11,10 @@ namespace Workerborn
     {
         internal const string NpcPrefix = "npc/";
         internal const int MaximumLineLength = 1500;
+        internal const int MaximumNpcConversations = 3;
+        internal const int MaximumStockEntries = 64;
+        internal const int MerchantColumns = 8;
+        internal const int MerchantRows = 8;
         public string id, initiator, recipient, initiatorName, recipientName, speaker, line;
         public bool peer, shared, storyLocked;
         public ConversationWindow window;
@@ -18,6 +22,15 @@ namespace Workerborn
         public InventoryEntrySave[] stock;
 
         internal bool Includes(string player) => initiator == player || recipient == player;
+
+        internal static GridInventory RestoreStock(ConversationWindow window, InventoryEntrySave[] stock)
+        {
+            if (window == ConversationWindow.MerchantShop)
+                return GridInventory.Restore(MerchantColumns, MerchantRows, stock);
+            var catalog = GridInventory.Restore(VillageState.InventoryColumns, GridInventory.MaxRows, stock);
+            catalog.TrimEmptyRows();
+            return catalog;
+        }
 
         internal ConversationSnapshot WithoutContents() => new ConversationSnapshot
         {
@@ -31,7 +44,7 @@ namespace Workerborn
     {
         private const float StartConversationReach = 2.75f;
         private readonly Dictionary<string, ConversationSnapshot> playerConversations = new Dictionary<string, ConversationSnapshot>();
-        private readonly Dictionary<string, ConversationSnapshot> npcConversations = new Dictionary<string, ConversationSnapshot>();
+        private readonly Dictionary<string, List<ConversationSnapshot>> npcConversations = new Dictionary<string, List<ConversationSnapshot>>();
 
         internal bool ChangeConversation(string identity, ConversationCommand action, string target, string text, bool share)
         {
@@ -94,18 +107,38 @@ namespace Workerborn
             return false;
         }
 
-        internal void PublishNpcConversation(string identity, ConversationSnapshot state)
+        internal void PublishNpcConversations(string identity, ConversationSnapshot[] states)
         {
             var player = profiles[identity];
-            npcConversations.Remove(player.id);
-            if (state == null || !Guid.TryParseExact(state.id, "N", out _) || !state.Includes(player.id) ||
-                state.initiator == state.recipient || HasPlayerConversation(player.id))
+            if (states is not { Length: > 0 and <= ConversationSnapshot.MaximumNpcConversations } || HasPlayerConversation(player.id))
+            {
+                npcConversations.Remove(player.id);
                 return;
+            }
+            if (!npcConversations.TryGetValue(player.id, out var published))
+            {
+                published = new List<ConversationSnapshot>(states.Length);
+                npcConversations.Add(player.id, published);
+            }
+            published.Clear();
+            foreach (var state in states)
+            {
+                var current = ValidateNpcConversation(player, state);
+                if (current != null && !published.Exists(existing => existing.id == current.id))
+                    published.Add(current);
+            }
+        }
+
+        private static ConversationSnapshot ValidateNpcConversation(CampaignProfile player, ConversationSnapshot state)
+        {
+            if (state == null || !Guid.TryParseExact(state.id, "N", out _) || !state.Includes(player.id) ||
+                state.initiator == state.recipient)
+                return null;
             bool initiated = state.initiator == player.id;
             string npc = initiated ? state.recipient : state.initiator;
             if (npc == null || npc.Length <= ConversationSnapshot.NpcPrefix.Length || npc.Length > 120 ||
                 !npc.StartsWith(ConversationSnapshot.NpcPrefix, StringComparison.Ordinal))
-                return;
+                return null;
 
             var published = state.WithoutContents();
             published.id = player.id + ":" + state.id;
@@ -121,18 +154,16 @@ namespace Workerborn
                 published.window = state.window is ConversationWindow.MerchantShop or ConversationWindow.PersonalShop
                     ? state.window : ConversationWindow.Dialogue;
                 published.gold = Math.Max(0, state.gold);
-                if (published.window != ConversationWindow.Dialogue && state.stock is { Length: <= 64 })
+                if (published.window != ConversationWindow.Dialogue && state.stock is { Length: <= ConversationSnapshot.MaximumStockEntries })
                 {
                     try
                     {
-                        int columns = published.window == ConversationWindow.MerchantShop ? 8 : VillageState.PersonalShopColumns;
-                        int rows = published.window == ConversationWindow.MerchantShop ? 8 : VillageState.PersonalShopRows;
-                        published.stock = GridInventory.Restore(columns, rows, state.stock).Export();
+                        published.stock = ConversationSnapshot.RestoreStock(published.window, state.stock).Export();
                     }
                     catch (ArgumentException) { }
                 }
             }
-            npcConversations.Add(player.id, published);
+            return published;
         }
 
         internal ConversationSnapshot[] ConversationsFor(string identity)
@@ -142,7 +173,7 @@ namespace Workerborn
             foreach (var current in playerConversations.Values)
                 result.Add(current.Includes(player.id) || current.shared ? current : current.WithoutContents());
             foreach (var current in npcConversations.Values)
-                result.Add(current);
+                result.AddRange(current);
             return result.ToArray();
         }
 

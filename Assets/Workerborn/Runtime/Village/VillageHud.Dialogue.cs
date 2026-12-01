@@ -28,7 +28,10 @@ namespace Workerborn
             CloseDialogue();
             CloseWorldContext();
             dialogueInteraction = interaction;
-            game.Worker.Conversation = interaction;
+            if (interaction.Initiator == game.Worker)
+                game.Worker.OutgoingConversation = interaction;
+            else
+                game.Worker.IncomingConversation = interaction;
             DialogueStartedInReach = true;
             (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(interaction, null);
             string partner = interaction.NameOf(interaction.Other(game.Worker));

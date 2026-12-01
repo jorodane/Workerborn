@@ -23,7 +23,7 @@ namespace Workerborn
         public string Id => windowId;
         public RectTransform Rect => (RectTransform)transform;
         internal bool HasSavedPosition => dragHandle != null && dragHandle.HasSavedPosition;
-        internal bool IsFloating => dragHandle != null && Id != "tooltip" && Id != "itemcontext";
+        internal bool IsFloating => dragHandle != null && Id != "tooltip";
         internal bool IsClosing => transition != null && transition.IsClosing;
         internal bool IsOpen => gameObject.activeSelf && !IsClosing;
 

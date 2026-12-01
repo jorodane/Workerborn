@@ -129,12 +129,19 @@ def author():
     # Sample icon remains visible in Prefab Mode; data binding replaces it in Play.
     icon=b.ui('Icon',root,(28,28),(2,-2),bg=(1,1,1,1));icon['tr'].update(m_AnchorMin=vec(0,0),m_AnchorMax=vec(1,1),m_SizeDelta=vec(-4,-4),m_AnchoredPosition=vec(0,0),m_Pivot=vec(.5,.5))
     ic=b.image_component(icon);next(v for c,i,k,v,st in b.docs if i==ic)['m_RaycastTarget']=0;next(v for c,i,k,v,st in b.docs if i==ic).update(m_Sprite=assetref(BASE/'UI/Icons/potato.png'),m_PreserveAspect=1,m_RaycastTarget=0)
-    _,count=b.text('Count',root,'',(28,18),(2,-14),10,align=5);ct=next(v for c,i,k,v,st in b.docs if i==count)
-    ct['m_RaycastTarget']=0
-    count_node=next(v for c,i,k,v,st in b.docs if i==next(v for c,i,k,v,st in b.docs if i==count)['m_GameObject']['fileID'])
     _,fallback=b.text('Fallback',root,'',(28,28),(2,-2),10,align=4)
+    cover=b.ui('Sale overlay',root,(0,0),anchor=(0,0),pivot=(.5,.5),bg=(.07,.15,.23,.66))
+    cover['g']['m_IsActive']=0
+    cover['tr']['m_AnchorMax']=vec(1,1)
+    cover_image=b.image_component(cover)
+    next(v for c,i,k,v,st in b.docs if i==cover_image)['m_RaycastTarget']=0
+    sale_text,sale_label=b.text('Sale label',cover,'판매 중',(-4,18),(0,-1),13,align=4,pivot=(.5,1))
+    sale_text['tr']['m_AnchorMax']=vec(1,1)
+    next(v for c,i,k,v,st in b.docs if i==sale_label).update(m_RaycastTarget=0,m_enableAutoSizing=1,m_fontSizeMin=8,m_fontSizeMax=13,m_TextWrappingMode=0)
+    _,count=b.text('Count',root,'',(28,18),(2,-14),10,align=5)
+    next(v for c,i,k,v,st in b.docs if i==count)['m_RaycastTarget']=0
     pointer=b.script(root,'Village/InventoryItemDrag.cs')
-    item=b.script(root,'UI/UiItemView.cs',icon=ref(ic),count=ref(count),fallback=ref(fallback),background=ref(background),button=ref(button),pointer=ref(pointer));save(b,'ItemTile',item)
+    item=b.script(root,'UI/UiItemView.cs',icon=ref(ic),count=ref(count),fallback=ref(fallback),background=ref(background),button=ref(button),pointer=ref(pointer),saleOverlay=ref(cover['go']));save(b,'ItemTile',item)
     b=UIBuilder();root=b.ui('Target link',None,(0,0),(0,0),(.5,.5),(.5,.5));line=b.ui('Line',root,(100,1.5),(0,0),(.5,.5),(0,.5),(1,.88,.36,1));line_id=b.image_component(line);next(v for c,i,k,v,st in b.docs if i==line_id).update(m_RaycastTarget=0,m_Material=assetref(BASE/'Materials/TargetLink.mat'))
     view=b.script(root,'UI/TargetLinkView.cs',line=ref(line_id),thickness=1.5);save(b,'TargetLink',view)
 
@@ -212,10 +219,6 @@ def author():
     for c,i,k,v,st in b.docs:
         if 'm_RaycastTarget'in v:v['m_RaycastTarget']=0
     save(b,'ItemTooltip',view)
-    b,root,body,fields=window('itemcontext','아이템',158,150)
-    _,use,use_text=b.button('Use',body,(136,28),(0,0),'사용');_,split,_=b.button('Split',body,(136,28),(0,-38),'나누기')
-    root['tr']['m_Pivot']=vec(0,1)
-    view=b.script(root,'UI/ItemContextView.cs',**fields,use=ref(use),useLabel=ref(use_text),split=ref(split));save(b,'ItemContext',view)
 
     b,root,body,fields=window('shop','상점',376,367,(-230,145))
     static_text(b,body,'물품',(0,0),(340,24))
@@ -244,7 +247,7 @@ def author():
     _,leave,_=b.button('Leave',body,(206,28),(850,-230),'대화 종료')
     view=b.script(root,'UI/ConversationWindowView.cs',**fields,speaker=ref(speaker),occupation=ref(occupation),bodyTitle=ref(body_title),body=ref(body_text),keywords=ref(keywords['t']),actions=ref(actions['t']),leave=ref(leave),portrait=ref(portrait));save(b,'ConversationWindow',view)
 
-    window_names=['InventoryWindow','SkillsWindow','QuestWindow','QuestScrollWindow','CharacterWindow','MapWindow','SystemWindow','ItemTooltip','ItemContext','ShopWindow','QuantityWindow','ConversationWindow']
+    window_names=['InventoryWindow','SkillsWindow','QuestWindow','QuestScrollWindow','CharacterWindow','MapWindow','SystemWindow','ItemTooltip','ShopWindow','QuantityWindow','ConversationWindow']
     fields=dict(windows=[source(n) for n in window_names],item=source('ItemTile'),inventoryCell=source('InventoryCell'),actionButton=source('ActionButton'),listRow=source('ListRow'),skillBalloon=source('SkillBalloon'),worldTooltip=source('WorldTooltip'),nameplate=source('WorldNameplate'),floatingText=source('FloatingText'),playerOverhead=source('PlayerOverhead'),chat=source('VillageChat'))
     write(BASE/'Data/VillageUI.asset',[(114,11400000,'MonoBehaviour',mono('UI/VillageUiLibrary.cs',name='VillageUI',**fields),False)])
     (ROOT/'Tools/ui-prefab-manifest.json').write_text(json.dumps({name:dict(path=str(path),component=identifier) for name,(path,identifier) in results.items()},indent=2)+'\n')

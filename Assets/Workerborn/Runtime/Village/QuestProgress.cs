@@ -139,7 +139,7 @@ namespace Workerborn
             string trial = state.HasLegendGuidance(player) ? "나무꾼에게 돌아온 기회" : "전설의 나무꾼 시련";
             if (Begin(VillageQuestPage.LegendTrial, trial, rules.LegendTrialImportance, out var trialStatus))
             {
-                var timber = new QuestObjective(ItemCatalog.Get(ItemIds.Timber).Name, state.Inventory.Count(ItemIds.Timber), rules.LegendTrialTimber);
+                var timber = new QuestObjective(ItemCatalog.Get(ItemIds.Timber).Name, state.Inventory.AvailableCount(ItemIds.Timber), rules.LegendTrialTimber);
                 if (state.LegendPlacesAvailable > 0)
                     Add(trialStatus, new[] { timber }, timber.Complete ? QuestFinish.Delivery : QuestFinish.None, $"{well}에 목재 제출");
                 else

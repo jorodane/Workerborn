@@ -6,7 +6,7 @@ namespace Workerborn
     public sealed partial class VillageHud
     {
         private readonly List<ConversationThoughtView> conversationThoughts = new List<ConversationThoughtView>();
-        private readonly HashSet<HarvestWorker> visibleRecipients = new HashSet<HarvestWorker>();
+        private readonly Dictionary<HarvestWorker, int> visibleThoughtCounts = new Dictionary<HarvestWorker, int>();
         private ConversationThoughtView hoveredThought;
         private ConversationPreviewView conversationPreview;
 
@@ -34,8 +34,8 @@ namespace Workerborn
 
         private void UpdateConversationThoughts()
         {
-            visibleRecipients.Clear();
-            for (int i = conversationThoughts.Count - 1; i >= 0; i--)
+            visibleThoughtCounts.Clear();
+            for (int i = 0; i < conversationThoughts.Count;)
             {
                 var thought = conversationThoughts[i];
                 var interaction = thought.Interaction;
@@ -49,12 +49,11 @@ namespace Workerborn
                     conversationThoughts.RemoveAt(i);
                     continue;
                 }
+                i++;
                 var layer = (RectTransform)thought.transform.parent;
-                if (game.IsWorldTransitioning || !interaction.IsObserved && owner.ObservedConversation != interaction ||
-                    !owner.isActiveAndEnabled || !other.isActiveAndEnabled ||
+                if (game.IsWorldTransitioning || !owner.isActiveAndEnabled || !other.isActiveAndEnabled ||
                     !game.SharesMap(other.StandingPosition) ||
-                    !PickupNames.TryProject(game, layer, owner.StandingPosition, owner.ConversationNamePosition, out var point, out float depth) ||
-                    !visibleRecipients.Add(owner))
+                    !PickupNames.TryProject(game, layer, owner.StandingPosition, owner.ConversationNamePosition, out var point, out float depth))
                 {
                     thought.gameObject.SetActive(false);
                     continue;
@@ -65,7 +64,9 @@ namespace Workerborn
                 if (PickupNames.TryProject(game, layer, other.StandingPosition, other.ConversationNamePosition,
                     out var otherPoint, out _) && Mathf.Abs(otherPoint.x - point.x) > 1f)
                     onLeft = otherPoint.x > point.x;
-                point += new Vector2(onLeft ? -spacing : spacing, -24f);
+                visibleThoughtCounts.TryGetValue(owner, out int index);
+                visibleThoughtCounts[owner] = index + 1;
+                point += new Vector2(onLeft ? -spacing : spacing, -24f - index * (thought.Rect.rect.height + 4f));
                 Rect bounds = layer.rect;
                 float radius = thought.Rect.rect.width * .5f;
                 point.x = Mathf.Clamp(point.x, bounds.xMin + radius, bounds.xMax - radius - (interaction.Shared ? 0f : 18f));

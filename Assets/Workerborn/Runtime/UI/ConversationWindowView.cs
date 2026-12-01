@@ -26,10 +26,10 @@ namespace Workerborn
         private VillageInteractable npc;
         private ConversationInteraction interaction;
         private DialogueTopicDefinition topic;
-        private bool atOpening;
+        private bool atOpening, smallTalkOpen;
         private bool confirmingRebirth, confirmingEra, trading, waitingForWorldReply;
         private enum LookPart { Body, Hair, Face, Outfit }
-        private UiActionView nextPage;
+        private UiActionView nextPage, sharing;
         private int replyCount;
         private string presentedText, followUp;
         private string laidOutText;
@@ -58,6 +58,12 @@ namespace Workerborn
             nextPage = Instantiate(dialogueChoice, choices.transform);
             nextPage.Bind("다음", () => TryAdvancePage());
             DisableButtonSelection(nextPage.GetComponent<Button>());
+            sharing = Instantiate(dialogueChoice, speaker.transform.parent);
+            var shareRect = (RectTransform)sharing.transform;
+            shareRect.anchorMin = shareRect.anchorMax = shareRect.pivot = Vector2.one;
+            shareRect.anchoredPosition = new Vector2(-12f, 7f);
+            shareRect.sizeDelta = new Vector2(110f, 26f);
+            DisableButtonSelection(sharing.GetComponent<Button>());
             body.overflowMode = TextOverflowModes.Page;
         }
 
@@ -73,6 +79,7 @@ namespace Workerborn
             positioned = false;
             advancedFrame = -1;
             topic = selected;
+            smallTalkOpen = false;
             atOpening = selected == null || selected.action == DialogueAction.Greeting;
             visibleChoices.Clear();
             leave.gameObject.SetActive(false);
@@ -90,6 +97,7 @@ namespace Workerborn
                 return;
             }
             atOpening = false;
+            smallTalkOpen = false;
             topic = next;
             if (next.action == DialogueAction.Shop)
             {
@@ -228,7 +236,9 @@ namespace Workerborn
                 preferredTextWidth = body.GetPreferredValues(presentedText).x;
                 textWidth = 0f;
             }
-            float bubbleWidth = Mathf.Clamp(preferredTextWidth + HorizontalPadding * 2f, 320f, MaximumWidth);
+            float minimumWidth = sharing.gameObject.activeSelf
+                ? Mathf.Clamp(speaker.GetPreferredValues(speaker.text).x + 260f, 320f, MaximumWidth) : 320f;
+            float bubbleWidth = Mathf.Clamp(preferredTextWidth + HorizontalPadding * 2f, minimumWidth, MaximumWidth);
             float width = Mathf.Clamp(space.width - 24f, 1f, bubbleWidth);
             float availableTextWidth = Mathf.Max(1f, width - HorizontalPadding * 2f);
             if (textWidth != availableTextWidth)
@@ -362,7 +372,7 @@ namespace Workerborn
                 jobInfo.SetActive(false);
                 if (interaction.IsPeer)
                     Reply("메시지 입력", Hud.OpenConversationInput);
-                AddSharingChoice();
+                RefreshSharing();
                 if (!string.IsNullOrEmpty(interaction.SpeakerName))
                     speaker.text = interaction.SpeakerName;
                 ShowLine(interaction.IsPeer && string.IsNullOrEmpty(interaction.Line)
@@ -381,7 +391,7 @@ namespace Workerborn
                 topic = Game.OpeningDialogueTopic(npc, fallback);
             }
             interaction.SetStoryLock(topic?.Locked == true);
-            AddSharingChoice();
+            RefreshSharing();
             string prose = topic?.text ?? string.Empty;
             var action = topic?.action ?? DialogueAction.Greeting;
             bool available = atOpening || Game.IsDialogueTopicAvailable(npc, topic);
@@ -421,7 +431,12 @@ namespace Workerborn
 
             string response = TopicResponse(action, state, prose);
             if (atOpening)
-                AddTopicChoices();
+            {
+                if (smallTalkOpen)
+                    AddSmallTalkChoices();
+                else
+                    AddTopicChoices();
+            }
             ShowLine(response);
         }
 
@@ -430,17 +445,44 @@ namespace Workerborn
             foreach (var entry in Game.DialogueTopicsFor(npc))
             {
                 var next = entry.Topic;
-                if (next.action == DialogueAction.Greeting || string.IsNullOrWhiteSpace(next.keyword) ||
+                if (next.action == DialogueAction.Greeting || next.SmallTalk != SmallTalkTopic.None || string.IsNullOrWhiteSpace(next.keyword) ||
                     (next == topic && next.action != DialogueAction.Shop))
                     continue;
                 Reply(next.keyword, () => SelectTopic(next));
             }
-            foreach (var (sequence, reverse) in Game.ActorConversationTopics(interaction))
-                Reply(sequence.TopicName, () =>
+            if (HasSmallTalk(SmallTalkTopic.Wellbeing) || HasSmallTalk(SmallTalkTopic.Rumors))
+                Reply("잡담 나누기", () =>
                 {
-                    if (interaction.SelectTopic(sequence, reverse) && AdvanceSequence())
-                        Refresh();
+                    smallTalkOpen = true;
+                    Refresh();
                 });
+        }
+
+        private void AddSmallTalkChoices()
+        {
+            AddSmallTalkChoice("안부 묻기", SmallTalkTopic.Wellbeing);
+            AddSmallTalkChoice("주변 소문", SmallTalkTopic.Rumors);
+        }
+
+        private bool HasSmallTalk(SmallTalkTopic kind) =>
+            Game.SmallTalkLineFor(npc, kind) != null || Game.SmallTalkSequenceFor(interaction, kind).Topic != null;
+
+        private void AddSmallTalkChoice(string label, SmallTalkTopic kind)
+        {
+            if (!HasSmallTalk(kind))
+                return;
+            Reply(label, () =>
+            {
+                var activityTopic = Game.SmallTalkLineFor(npc, kind);
+                if (activityTopic != null)
+                {
+                    SelectTopic(activityTopic);
+                    return;
+                }
+                var (sequence, reverse) = Game.SmallTalkSequenceFor(interaction, kind);
+                if (sequence != null && interaction.SelectTopic(sequence, reverse) && AdvanceSequence())
+                    Refresh();
+            });
         }
 
         private bool AdvanceSequence()
@@ -451,14 +493,17 @@ namespace Workerborn
             return true;
         }
 
-        private void AddSharingChoice()
+        private void RefreshSharing()
         {
-            if (interaction.Partner != null && !interaction.StoryLocked)
-                Reply(interaction.Shared ? "대화 공유 끄기" : "대화 공유", () =>
-                {
-                    Hud.ToggleDialogueSharing();
-                    Refresh();
-                });
+            bool canShare = interaction.Partner != null && !interaction.StoryLocked;
+            sharing.gameObject.SetActive(canShare);
+            if (!canShare)
+                return;
+            sharing.Bind(interaction.Shared ? "공유 끄기" : "대화 공유", () =>
+            {
+                Hud.ToggleDialogueSharing();
+                Refresh();
+            });
         }
 
         private string TopicResponse(DialogueAction action, VillageState s, string prose)
@@ -474,7 +519,7 @@ namespace Workerborn
                         return s.CanAdvanceEra ? $"{Game.FarmSiteName}에 농장을 준비할게. 기억의 우물에서 시대를 넘길 수 있어." : "목재는 잘 받았어. 농장 후보지의 팻말을 살펴봐 줘.";
                     if (s.FoundationStage <= FarmFoundationStage.CollectingTimber && s.Inventory.Count(quest.DocumentItemId) == 0)
                         Reply("계약서를 받는다", () => RespondToWorld(CampaignAction.AcceptFoundation));
-                    int owned = s.Inventory.Count(quest.TimberItemId);
+                    int owned = s.Inventory.AvailableCount(quest.TimberItemId);
                     if (s.FoundationStage == FarmFoundationStage.CollectingTimber)
                         Reply(s.CanConfirmTimberDelivery ? "납품 완료를 확인한다" : "목재를 납품한다",
                             () => RespondToWorld(CampaignAction.DeliverTimber), s.CanConfirmTimberDelivery || owned > 0);
@@ -528,7 +573,7 @@ namespace Workerborn
             bool closed = workedToday && !active || s.Minute >= r.JobEnd;
             jobTitle.text = r.JobTitle;
             string status = active ? "진행 중" : closed ? "마감" : jobWasOpen ? "접수 중" : "접수 전";
-            string progress = active ? $"{s.Inventory.Count(r.JobItemId):N0}/{s.JobRequirement:N0}" : $"{s.OfferedJobRequirement:N0}개";
+            string progress = active ? $"{s.Inventory.AvailableCount(r.JobItemId):N0}/{s.JobRequirement:N0}" : $"{s.OfferedJobRequirement:N0}개";
             int gold = active ? s.JobReward : s.OfferedJobReward;
             int experience = s.ScaledExperience(active ? s.JobExperience : s.OfferedJobExperience);
             string rewardId = active ? s.JobRewardItemId : s.OfferedJobTier.RewardItemId;
@@ -541,7 +586,7 @@ namespace Workerborn
                 return prose;
             if (active)
                 Reply("납품한다", () => Respond(() => Game.Perform(s.TryDeliverJob), "잘 받았어. 오늘 일은 여기까지야. 고마워."),
-                    jobWasOpen && s.Inventory.Count(r.JobItemId) >= s.JobRequirement);
+                    jobWasOpen && s.Inventory.AvailableCount(r.JobItemId) >= s.JobRequirement);
             else if (!closed && jobWasOpen)
                 Reply("일을 맡는다", () => Respond(() => Game.Perform(s.TryAcceptJob), "계약서를 챙겨 가. 해 지기 전에 다시 와 줘."));
             return closed ? "오늘 일은 마감했어. 내일 다시 들러 줘." : prose;

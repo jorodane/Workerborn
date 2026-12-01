@@ -71,8 +71,10 @@ namespace Workerborn
         public string keyword;
         public DialogueAction action;
         [TextArea(3, 10)] public string text;
+        [SerializeField] private SmallTalkTopic smallTalk;
         [SerializeField, Tooltip("Hide this scene from observers and disallow sharing.")]
         private bool privateConversation;
+        internal SmallTalkTopic SmallTalk => smallTalk;
         internal bool Locked => privateConversation;
         [SerializeField, Tooltip("All requirements must be met before showing this topic.")]
         private DialogueRequirement[] requirements;

@@ -4,71 +4,88 @@ namespace Workerborn
 {
     public sealed partial class VillageState
     {
-        private const int PersonalShopSaveSchema = 20;
-        internal const int PersonalShopColumns = InventoryColumns;
-        internal const int PersonalShopRows = 4;
-        internal GridInventory PersonalShop { get; private set; } = new GridInventory(PersonalShopColumns, PersonalShopRows);
+        private const int LegacyPersonalShopSaveSchema = 20;
+        private const int InventoryListingSaveSchema = 22;
+        internal const int LegacyPersonalShopRows = 4;
+        private GridInventory catalogSource, listingCatalog;
+
+        internal GridInventory PersonalShopCatalog
+        {
+            get
+            {
+                if (catalogSource != Inventory || listingCatalog.Version != Inventory.Version)
+                {
+                    catalogSource = Inventory;
+                    listingCatalog = Inventory.CopyListings();
+                }
+                return listingCatalog;
+            }
+        }
 
         internal bool CanListPersonalShopItem(string itemId) =>
             CanSell(itemId) && IsPurchasable(itemId) && ItemCatalog.Get(itemId).Price > 0;
 
-        internal bool TryListPersonalShopItem(int entryId, int? x = null, int y = 0)
+        internal InventoryEntry FindPersonalShopListing(int id) =>
+            Inventory.Find(id) is { IsListed: true } entry ? entry : null;
+
+        internal bool TryListPersonalShopItem(int entryId)
         {
             var entry = CarriedItem(entryId);
-            if (AwaitingIncarnation || entry == null || !CanListPersonalShopItem(entry.ItemId))
-                return Result(false, "나의 상점에 진열할 수 없는 물건입니다.");
-
-            var stock = PersonalShop.Copy();
-            bool fits = x.HasValue ? stock.PlaceCursorItem(entry, x.Value, y) == entry.Quantity
-                : stock.TryAdd(entry.ItemId, entry.Quantity, entry.Condition);
-            if (!fits)
-                return Result(false, "묶음 전체를 진열할 자리가 부족해요.");
+            if (AwaitingIncarnation || entry == null || entry.IsListed || !CanListPersonalShopItem(entry.ItemId))
+                return Result(false, "판매 등록할 수 없는 물건입니다.");
             int quantity = entry.Quantity;
-            if (!TryRemoveCarriedItem(entryId, quantity))
-                return false;
-            PersonalShop.ReplaceWith(stock);
-            return Result(true, $"{entry.Spec.Name} {quantity:N0}개를 개당 {entry.Spec.Price:N0} Gold에 진열했어요.");
+            if (entryId == 0)
+            {
+                if (!Inventory.TryAdd(entry.ItemId, quantity, entry.Condition, listed: true))
+                    return Result(false, "판매할 묶음을 넣을 소지품 공간이 부족해요.");
+                RemoveCursorQuantity(quantity);
+            }
+            else
+                Inventory.SetListed(entryId, true);
+            return Result(true, $"{entry.Spec.Name} {quantity:N0}개를 개당 {entry.Spec.Price:N0} Gold에 판매 등록했어요.");
         }
 
-        internal bool TryWithdrawPersonalShopItem(int listingId)
+        internal bool TryCancelPersonalShopListing(int listingId)
         {
-            var listing = PersonalShop.Find(listingId);
-            if (AwaitingIncarnation || listing == null)
+            var listing = FindPersonalShopListing(listingId);
+            if (AwaitingIncarnation || listing == null || !Inventory.SetListed(listingId, false))
                 return false;
-            int quantity = listing.Quantity;
-            if (!Inventory.TryAdd(listing.ItemId, quantity, listing.Condition))
-                return Result(false, "진열품을 회수할 소지품 공간이 부족합니다.");
-            PersonalShop.TryRemoveAt(listingId, quantity);
-            return Result(true, $"{listing.Spec.Name} {quantity:N0}개를 회수했어요.");
+            return Result(true, $"{listing.Spec.Name} {listing.Quantity:N0}개의 판매 등록을 취소했어요.");
         }
 
         internal InventoryEntry FindPersonalShopOffer(VillageState buyer, bool foodOnly = false)
         {
             if (AwaitingIncarnation || buyer == this || buyer.AwaitingIncarnation)
                 return null;
-            foreach (var listing in PersonalShop.Entries)
-                if ((!foodOnly || listing.Spec.IsFood && buyer.CanFinishServing(listing.Spec)) &&
-                    buyer.InventoryAfterListingPurchase(listing) != null && Inventory.CanAdd(ItemIds.Gold, listing.Spec.Price))
+            foreach (var listing in Inventory.Entries)
+                if (listing.IsListed && (!foodOnly || listing.Spec.IsFood && buyer.CanFinishServing(listing.Spec)) &&
+                    buyer.InventoryAfterListingPurchase(listing) != null && InventoryAfterListingSale(listing) != null)
                     return listing;
             return null;
         }
 
         internal bool TrySellPersonalShopItem(VillageState buyer, int listingId)
         {
-            var listing = PersonalShop.Find(listingId);
+            var listing = FindPersonalShopListing(listingId);
             if (listing == null || AwaitingIncarnation || buyer == this || buyer.AwaitingIncarnation)
                 return false;
             var purchase = buyer.InventoryAfterListingPurchase(listing);
             if (purchase == null)
                 return false;
-            var payment = Inventory.Copy();
-            if (!payment.TryAdd(ItemIds.Gold, listing.Spec.Price))
+            var payment = InventoryAfterListingSale(listing);
+            if (payment == null)
                 return Result(false, "판매 대금을 받을 소지품 공간이 부족해요.");
 
-            PersonalShop.TryRemoveAt(listingId, 1);
             Inventory.ReplaceWith(payment);
             buyer.Inventory.ReplaceWith(purchase);
             return Result(true, $"{listing.Spec.Name} 1개 판매 · {listing.Spec.Price:N0} Gold");
+        }
+
+        private GridInventory InventoryAfterListingSale(InventoryEntry listing)
+        {
+            var inventory = Inventory.Copy();
+            return inventory.TryRemoveAt(listing.Id, 1, listed: true) &&
+                inventory.TryAdd(ItemIds.Gold, listing.Spec.Price) ? inventory : null;
         }
 
         private GridInventory InventoryAfterListingPurchase(InventoryEntry listing)
@@ -82,12 +99,27 @@ namespace Workerborn
 
         private void RestorePersonalShop(CharacterSave save)
         {
-            if (save.schema < PersonalShopSaveSchema || save.personalShop == null || save.personalShop.Length == 0)
+            foreach (var entry in Inventory.Entries)
+                if (entry.IsListed && (save.schema < InventoryListingSaveSchema || !CanListPersonalShopItem(entry.ItemId)))
+                    throw new ArgumentException("Invalid inventory listing.");
+
+            if (save.schema < LegacyPersonalShopSaveSchema || save.schema >= InventoryListingSaveSchema ||
+                save.personalShop == null || save.personalShop.Length == 0)
                 return;
-            PersonalShop = GridInventory.Restore(PersonalShopColumns, PersonalShopRows, save.personalShop);
-            foreach (var listing in PersonalShop.Entries)
+            var legacy = GridInventory.Restore(InventoryColumns, LegacyPersonalShopRows, save.personalShop);
+            foreach (var listing in legacy.Entries)
                 if (!CanListPersonalShopItem(listing.ItemId))
                     throw new ArgumentException("Invalid personal shop listing.");
+
+            var combined = Inventory.Copy();
+            foreach (var listing in legacy.Entries)
+                if (!combined.TryAdd(listing.ItemId, listing.Quantity, listing.Condition, listed: true))
+                {
+                    legacy.TrimEmptyRows();
+                    Inventory.AppendLegacyListings(legacy);
+                    return;
+                }
+            Inventory.ReplaceWith(combined);
         }
     }
 }

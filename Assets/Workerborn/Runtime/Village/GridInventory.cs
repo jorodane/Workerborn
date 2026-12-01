@@ -12,6 +12,7 @@ namespace Workerborn
         public int x;
         public int y;
         public EquipmentCondition condition;
+        public bool listed;
     }
 
     public sealed class InventoryEntry
@@ -22,9 +23,11 @@ namespace Workerborn
         public int X { get; internal set; }
         public int Y { get; internal set; }
         public EquipmentCondition Condition { get; internal set; }
+        internal bool IsListed { get; set; }
         public ItemSpec Spec => ItemCatalog.Get(ItemId);
         internal InventoryEntry Copy() => (InventoryEntry)MemberwiseClone();
-        internal bool MatchesStack(string itemId, EquipmentCondition condition) => ItemId == itemId && Condition.Equals(condition);
+        internal bool MatchesStack(string itemId, EquipmentCondition condition, bool listed = false) =>
+            ItemId == itemId && Condition.Equals(condition) && IsListed == listed;
     }
 
     // Adds are transactional: a full bag never silently destroys part of a pickup.
@@ -33,7 +36,8 @@ namespace Workerborn
         // Reflow can add up to two rows per row of a legacy 8×16 inventory.
         internal const int MaxRowsBeforeEquipmentMigration = 48;
         // Even a full legacy inventory can receive one eight-cell-high item from every spare equipment slot.
-        internal const int MaxRows = MaxRowsBeforeEquipmentMigration + 8 * (int)EquipmentSlot.Bag;
+        internal const int MaxRowsBeforeListingMigration = MaxRowsBeforeEquipmentMigration + 8 * (int)EquipmentSlot.Bag;
+        internal const int MaxRows = MaxRowsBeforeListingMigration + VillageState.LegacyPersonalShopRows;
 
         private List<InventoryEntry> entries = new List<InventoryEntry>();
         private int nextId = 1;
@@ -48,10 +52,16 @@ namespace Workerborn
             Columns = columns; Rows = rows;
         }
 
-        public int Count(string itemId)
+        public int Count(string itemId) => Count(itemId, onlyAvailable: false);
+
+        internal int AvailableCount(string itemId) => Count(itemId, onlyAvailable: true);
+
+        private int Count(string itemId, bool onlyAvailable)
         {
             int count = 0;
-            foreach (var entry in entries) if (entry.ItemId == itemId) count += entry.Quantity;
+            foreach (var entry in entries)
+                if (entry.ItemId == itemId && (!onlyAvailable || !entry.IsListed))
+                    count += entry.Quantity;
             return count;
         }
 
@@ -87,10 +97,12 @@ namespace Workerborn
             return true;
         }
 
-        public bool TryRemoveAt(int id, int quantity)
+        public bool TryRemoveAt(int id, int quantity) => TryRemoveAt(id, quantity, listed: false);
+
+        internal bool TryRemoveAt(int id, int quantity, bool listed)
         {
             var entry = Find(id);
-            if (entry == null || quantity < 1 || entry.Quantity < quantity) return false;
+            if (entry == null || entry.IsListed != listed || quantity < 1 || entry.Quantity < quantity) return false;
             entry.Quantity -= quantity;
             if (entry.Quantity == 0) entries.Remove(entry);
             Version++;
@@ -99,9 +111,12 @@ namespace Workerborn
 
         public bool CanAdd(string itemId, int quantity) => BuildAdded(itemId, quantity, default, out _, out _, out _);
 
-        public bool TryAdd(string itemId, int quantity, EquipmentCondition condition = default)
+        public bool TryAdd(string itemId, int quantity, EquipmentCondition condition = default) =>
+            TryAdd(itemId, quantity, condition, listed: false);
+
+        internal bool TryAdd(string itemId, int quantity, EquipmentCondition condition, bool listed)
         {
-            if (!BuildAdded(itemId, quantity, condition, out var added, out int next, out _)) return false;
+            if (!BuildAdded(itemId, quantity, condition, out var added, out int next, out _, listed: listed)) return false;
             entries = added;
             nextId = next;
             Version++;
@@ -119,7 +134,7 @@ namespace Workerborn
         }
 
         private bool BuildAdded(string itemId, int quantity, EquipmentCondition condition, out List<InventoryEntry> result, out int next,
-            out int accepted, bool allowPartial = false)
+            out int accepted, bool allowPartial = false, bool listed = false)
         {
             result = null;
             next = nextId;
@@ -131,7 +146,7 @@ namespace Workerborn
             int remaining = quantity;
             foreach (var entry in copy)
             {
-                if (!entry.MatchesStack(itemId, condition)) continue;
+                if (!entry.MatchesStack(itemId, condition, listed)) continue;
                 int amount = Math.Min(remaining, spec.MaxStack - entry.Quantity);
                 entry.Quantity += amount;
                 remaining -= amount;
@@ -144,7 +159,10 @@ namespace Workerborn
                     break;
                 }
                 int amount = Math.Min(remaining, spec.MaxStack);
-                copy.Add(new InventoryEntry { Id = next++, ItemId = itemId, Quantity = amount, X = x, Y = y, Condition = condition });
+                copy.Add(new InventoryEntry
+                {
+                    Id = next++, ItemId = itemId, Quantity = amount, X = x, Y = y, Condition = condition, IsListed = listed
+                });
                 remaining -= amount;
             }
             result = copy;
@@ -154,12 +172,12 @@ namespace Workerborn
 
         public bool TryRemove(string itemId, int quantity)
         {
-            if (quantity <= 0 || Count(itemId) < quantity) return false;
+            if (quantity <= 0 || AvailableCount(itemId) < quantity) return false;
             int remaining = quantity;
             for (int i = entries.Count - 1; i >= 0 && remaining > 0; i--)
             {
                 var entry = entries[i];
-                if (entry.ItemId != itemId) continue;
+                if (entry.ItemId != itemId || entry.IsListed) continue;
                 int amount = Math.Min(remaining, entry.Quantity);
                 entry.Quantity -= amount;
                 remaining -= amount;
@@ -172,7 +190,7 @@ namespace Workerborn
         public bool TryMove(int id, int x, int y)
         {
             var entry = Find(id);
-            if (entry == null) return false;
+            if (entry == null || entry.IsListed) return false;
             var target = entries.Find(other => other.Id != id && other.X == x && other.Y == y);
             if (target != null && target.MatchesStack(entry.ItemId, entry.Condition) && entry.Spec.MaxStack > 1)
             {
@@ -194,7 +212,7 @@ namespace Workerborn
         public int MaximumSplitQuantity(int id)
         {
             var source = Find(id);
-            return source != null && source.Quantity > 1 && FirstFit(entries, source.Spec, out _, out _)
+            return source is { IsListed: false } && source.Quantity > 1 && FirstFit(entries, source.Spec, out _, out _)
                 ? source.Quantity - 1 : 0;
         }
 
@@ -203,7 +221,7 @@ namespace Workerborn
         public bool TrySplit(int id, int quantity)
         {
             var source = Find(id);
-            if (source == null || quantity < 1 || quantity >= source.Quantity || !FirstFit(entries, source.Spec, out int x, out int y))
+            if (source == null || source.IsListed || quantity < 1 || quantity >= source.Quantity || !FirstFit(entries, source.Spec, out int x, out int y))
                 return false;
             source.Quantity -= quantity;
             entries.Add(new InventoryEntry { Id = nextId++, ItemId = source.ItemId, Quantity = quantity, X = x, Y = y, Condition = source.Condition });
@@ -261,6 +279,8 @@ namespace Workerborn
         private bool CanPlace(InventoryEntry entry, int x, int y, out InventoryEntry target)
         {
             target = null;
+            if (entry.IsListed)
+                return false;
             foreach (var other in entries)
                 if (other.Id != entry.Id && x >= other.X && x < other.X + other.Spec.Width
                     && y >= other.Y && y < other.Y + other.Spec.Height)
@@ -270,6 +290,8 @@ namespace Workerborn
                 }
             if (target == null)
                 return Fits(entries, entry.Spec, x, y, entry.Id);
+            if (target.IsListed)
+                return false;
             if (target.MatchesStack(entry.ItemId, entry.Condition))
                 return target.X == x && target.Y == y && target.Quantity < target.Spec.MaxStack;
 
@@ -284,6 +306,58 @@ namespace Workerborn
             if (rows < Rows || rows > MaxRows) throw new ArgumentOutOfRangeException(nameof(rows));
             Rows = rows;
             Version++;
+        }
+
+        internal bool SetListed(int id, bool listed)
+        {
+            var entry = Find(id);
+            if (entry == null || entry.IsListed == listed)
+                return false;
+            entry.IsListed = listed;
+            Version++;
+            return true;
+        }
+
+        internal void AppendLegacyListings(GridInventory stock)
+        {
+            int firstRow = Rows;
+            ExpandRows(Rows + stock.Rows);
+            foreach (var entry in stock.entries)
+            {
+                var listing = entry.Copy();
+                listing.Id = nextId++;
+                listing.Y += firstRow;
+                listing.IsListed = true;
+                entries.Add(listing);
+            }
+        }
+
+        internal GridInventory CopyListings()
+        {
+            var stock = new GridInventory(Columns, Rows) { Version = Version, nextId = nextId };
+            foreach (var entry in entries)
+            {
+                if (!entry.IsListed)
+                    continue;
+                if (!stock.FirstFit(stock.entries, entry.Spec, out int x, out int y))
+                {
+                    stock.entries = entries.FindAll(item => item.IsListed).ConvertAll(item => item.Copy());
+                    break;
+                }
+                var listing = entry.Copy();
+                listing.X = x;
+                listing.Y = y;
+                stock.entries.Add(listing);
+            }
+            stock.TrimEmptyRows();
+            return stock;
+        }
+
+        internal void TrimEmptyRows()
+        {
+            Rows = 1;
+            foreach (var entry in entries)
+                Rows = Math.Max(Rows, entry.Y + entry.Spec.Height);
         }
 
         public bool TryShrinkRows(int rows)
@@ -350,7 +424,7 @@ namespace Workerborn
 
         private bool Fits(List<InventoryEntry> items, ItemSpec spec, int x, int y, int ignore = -1, int secondIgnore = -1)
         {
-            if (x < 0 || y < 0 || x + spec.Width > Columns || y + spec.Height > Rows) return false;
+            if (x < 0 || y < 0 || x > Columns - spec.Width || y > Rows - spec.Height) return false;
             foreach (var item in items)
             {
                 if (item.Id == ignore || item.Id == secondIgnore) continue;
@@ -375,7 +449,8 @@ namespace Workerborn
                 var entry = entries[i];
                 result[i] = new InventoryEntrySave
                 {
-                    id = entry.Id, itemId = entry.ItemId, quantity = entry.Quantity, x = entry.X, y = entry.Y, condition = entry.Condition
+                    id = entry.Id, itemId = entry.ItemId, quantity = entry.Quantity, x = entry.X, y = entry.Y,
+                    condition = entry.Condition, listed = entry.IsListed
                 };
             }
             return result;
@@ -397,7 +472,7 @@ namespace Workerborn
                 result.entries.Add(new InventoryEntry
                 {
                     Id = item.id, ItemId = item.itemId, Quantity = item.quantity, X = item.x, Y = item.y,
-                    Condition = item.condition.ForItem(spec)
+                    Condition = item.condition.ForItem(spec), IsListed = item.listed
                 });
                 result.nextId = Math.Max(result.nextId, item.id + 1);
             }

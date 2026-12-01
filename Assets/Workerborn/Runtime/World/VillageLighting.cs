@@ -62,9 +62,12 @@ namespace Workerborn
 
         internal void SetInteriorBackground(bool inside)
         {
-            if (worldCamera == null || indoors == inside)
+            if (indoors == inside)
                 return;
             indoors = inside;
+            weather?.SetIndoors(inside);
+            if (worldCamera == null)
+                return;
             worldCamera.clearFlags = inside ? CameraClearFlags.SolidColor : outdoorClearFlags;
             worldCamera.backgroundColor = inside ? Color.black : outdoorBackground;
             worldCamera.cullingMask = inside ? outdoorCullingMask & ~(1 << VillageWeather.SkyLayer) : outdoorCullingMask;

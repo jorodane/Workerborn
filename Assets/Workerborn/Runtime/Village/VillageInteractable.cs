@@ -71,7 +71,7 @@ namespace Workerborn
             foreach (var entry in village.DialogueTopicsFor(this))
             {
                 var topic = entry.Topic;
-                if (topic.action == DialogueAction.Greeting || string.IsNullOrWhiteSpace(topic.keyword))
+                if (topic.action == DialogueAction.Greeting || topic.SmallTalk != SmallTalkTopic.None || string.IsNullOrWhiteSpace(topic.keyword))
                     continue;
                 actions.Add(new WorldContextAction(topic.keyword, () =>
                 {

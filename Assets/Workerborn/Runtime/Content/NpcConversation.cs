@@ -4,6 +4,7 @@ using UnityEngine;
 namespace Workerborn
 {
     internal enum ConversationGesture { None, Wave, Nod, Talk }
+    internal enum SmallTalkTopic { None, Wellbeing, Rumors }
 
     [Serializable]
     internal struct NpcConversationLine
@@ -22,7 +23,7 @@ namespace Workerborn
     {
         [SerializeField, Tooltip("Passing greetings leave both characters on their current routes.")]
         private bool passing;
-        [SerializeField] private string topicName;
+        [SerializeField] private SmallTalkTopic smallTalk;
         [SerializeField, Tooltip("Hide this conversation from observers and disallow sharing.")]
         private bool privateConversation;
         [SerializeField] private NpcDefinition speaker;
@@ -36,7 +37,7 @@ namespace Workerborn
         [SerializeField] private NpcConversationLine[] lines;
 
         internal int Priority => priority;
-        internal string TopicName => string.IsNullOrWhiteSpace(topicName) ? Lines[0].Text : topicName;
+        internal SmallTalkTopic SmallTalk => smallTalk;
         internal bool Locked => privateConversation;
         internal NpcConversationLine[] Lines => lines ?? Array.Empty<NpcConversationLine>();
 

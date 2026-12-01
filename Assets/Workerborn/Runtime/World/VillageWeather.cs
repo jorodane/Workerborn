@@ -5,6 +5,7 @@ using UnityEngine;
 
 namespace Workerborn
 {
+    [DefaultExecutionOrder(100)]
     public sealed class VillageWeather : MonoBehaviour
     {
         public const int SkyLayer = 12;
@@ -21,6 +22,34 @@ namespace Workerborn
         [SerializeField] private WeatherChoice[] forecast;
 
         private int appliedDay;
+        private bool indoors;
+
+        internal void SetIndoors(bool inside)
+        {
+            indoors = inside;
+            ClassifyWeatherEffects();
+        }
+
+        private void LateUpdate() => ClassifyWeatherEffects();
+
+        private void ClassifyWeatherEffects()
+        {
+            if (!indoors || sphere == null)
+                return;
+            // COZY can instantiate new effects when the forecast changes indoors.
+            SetSkyLayer(sphere.particleFXParent);
+            SetSkyLayer(sphere.thunderFXParent);
+        }
+
+        private static void SetSkyLayer(Transform effect)
+        {
+            if (effect == null)
+                return;
+            if (effect.gameObject.layer != SkyLayer)
+                effect.gameObject.layer = SkyLayer;
+            for (int i = 0; i < effect.childCount; i++)
+                SetSkyLayer(effect.GetChild(i));
+        }
 
         public WeatherProfile ProfileForDay(int day)
         {

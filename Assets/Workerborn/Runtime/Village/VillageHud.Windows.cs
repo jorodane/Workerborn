@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Workerborn
@@ -14,6 +15,8 @@ namespace Workerborn
 
         public void RefreshWindows()
         {
+            if (game?.State?.CarriedItem(selectedEntry) == null)
+                CloseItemContext();
             foreach (var view in views.Values)
                 if (view != null && view.IsOpen)
                     view.Refresh();
@@ -45,7 +48,7 @@ namespace Workerborn
                 item.Rect.sizeDelta = new Vector2(entry.Spec.Width * CellX - 2, entry.Spec.Height * CellY - 2);
                 item.Rect.anchoredPosition = new Vector2(entry.X * CellX, -entry.Y * CellY);
                 item.Display(game.Settings.FindItem(entry.ItemId), entry.ItemId, entry.Quantity, entry.Condition);
-                item.Inventory(this, entry.Id);
+                item.Inventory(this, entry);
             }
         }
 
@@ -64,7 +67,7 @@ namespace Workerborn
             selectedEntry = id;
             if (WorkerbornInput.Held("Gameplay/Names"))
             {
-                ListSelectedItemForSale();
+                ToggleSelectedItemSale();
                 return;
             }
             if (WorkerbornInput.Held("Gameplay/ShortcutBank"))
@@ -103,7 +106,7 @@ namespace Workerborn
 
         private void UseInventoryItem(InventoryEntry item)
         {
-            if (item == null)
+            if (item == null || item.IsListed)
                 return;
             if (game.State.TryGetDocumentPage(item.ItemId, out var page))
                 OpenQuestDetail(page);
@@ -178,10 +181,24 @@ namespace Workerborn
             var item = game.State.CarriedItem(selectedEntry);
             if (item == null)
                 return;
-            var view = OpenWindow("itemcontext") as ItemContextView;
-            view?.Show(item, holding);
-            if (view != null)
-                ShowAt(view, screen);
+            var actions = new List<WorldContextAction>();
+            if (!holding && !item.IsListed)
+            {
+                bool document = game.State.TryGetDocumentPage(item.ItemId, out _);
+                var spec = item.Spec;
+                string use = document ? "펼치기" : spec.TaughtSkill.HasValue ? "읽기" :
+                    spec.EquipmentSlot != EquipmentSlot.None ? "장착" : spec.IsFood || spec.HealthRestore > 0 ? "사용" : null;
+                if (use != null)
+                    actions.Add(new WorldContextAction(use, UseSelectedInventoryItem));
+                if (document || item.Quantity > 1)
+                    actions.Add(new WorldContextAction(document ? "옮기기" : "아이템 나누기", SplitSelectedInventoryItem));
+            }
+            if (game.State.CanListPersonalShopItem(item.ItemId))
+                actions.Add(new WorldContextAction(item.IsListed ? "판매 등록 취소" : "판매 등록", ToggleSelectedItemSale));
+            if (actions.Count == 0)
+                actions.Add(new WorldContextAction("닫기", null));
+            if (OpenWindow("worldcontext") is WorldContextView view && view.Show(item.Spec.Name, actions))
+                PlaceContextMenu(view, screen);
         }
 
         private bool CanShowHeldItemContext(Vector2 screen)
@@ -201,25 +218,26 @@ namespace Workerborn
                 CancelItemDrag();
         }
 
-        internal void ListSelectedItemForSale()
+        private void ToggleSelectedItemSale()
         {
             if (HasQuantityPrompt || game.AwaitingWorldCommand || game.IsWorldTransitioning)
                 return;
             CloseItemContext();
-            if (game.Perform(() => game.State.TryListPersonalShopItem(selectedEntry)) && IsHoldingItem)
+            if (game.Perform(() => game.State.FindPersonalShopListing(selectedEntry) != null
+                ? game.State.TryCancelPersonalShopListing(selectedEntry) : game.State.TryListPersonalShopItem(selectedEntry)) && IsHoldingItem)
                 CancelItemDrag();
         }
 
         private void CloseItemContext()
         {
-            if (views.TryGetValue("itemcontext", out var view))
-                view.gameObject.SetActive(false);
+            if (views.TryGetValue("worldcontext", out var view) && view is WorldContextView { IsItemMenu: true })
+                CloseWorldContext();
         }
 
         public void ShowItemTooltip(string id, Vector2 screen, int quantity = 0, bool shopListing = false,
             EquipmentCondition condition = default, bool personalListing = false)
         {
-            if (IsHoldingItem || string.IsNullOrEmpty(id))
+            if (IsHoldingItem || string.IsNullOrEmpty(id) || views.TryGetValue("worldcontext", out var menu) && menu.IsOpen)
                 return;
             var view = OpenWindow("tooltip") as ItemTooltipView;
             var spec = ItemCatalog.Get(id);
@@ -263,7 +281,7 @@ namespace Workerborn
                 return;
             }
             CloseItemContext();
-            if (item == null || item.Quantity < 2)
+            if (item == null || item.IsListed || item.Quantity < 2)
                 return;
             if (game.State.MaximumCursorSplitQuantity(item.Id) == 0)
             {
@@ -281,7 +299,7 @@ namespace Workerborn
                 return;
             CancelItemDrag();
             var item = game.State.Inventory.Find(id);
-            if (item == null || inventoryGrid == null)
+            if (item == null || item.IsListed || inventoryGrid == null)
                 return;
             CloseQuantity();
             releaseHeldOnMouseUp = releaseOnMouseUp;
@@ -336,14 +354,6 @@ namespace Workerborn
             if (game.AwaitingWorldCommand || HasQuantityPrompt || !IsHoldingItem ||
                 !views.TryGetValue("inventory", out var window) || window is not InventoryWindowView view || !InventoryOpen)
                 return;
-            if (view.PersonalShop.TryCellAt(screen, out var listingCell) &&
-                game.Targeting?.UiAt(screen)?.GetComponentInParent<PersonalShopView>() == view.PersonalShop)
-            {
-                int sourceId = draggedEntry;
-                if (game.Perform(() => game.State.TryListPersonalShopItem(sourceId, listingCell.x, listingCell.y)))
-                    CancelItemDrag();
-                return;
-            }
             if (!TryInventoryCell(screen, view, out var cell))
                 return;
             int next = 0;
@@ -356,16 +366,6 @@ namespace Workerborn
             RefreshInventoryItems();
             MoveItemDrag(screen);
             game.SaveGame(false);
-        }
-
-        internal void ClickPersonalShopItem(int listingId, Vector2 screen)
-        {
-            if (game.AwaitingWorldCommand || HasQuantityPrompt)
-                return;
-            if (IsHoldingItem)
-                EndItemDrag(screen);
-            else
-                game.Perform(() => game.State.TryWithdrawPersonalShopItem(listingId));
         }
 
         private bool TryInventoryCell(Vector2 screen, InventoryWindowView view, out Vector2Int cell)

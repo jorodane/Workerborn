@@ -778,18 +778,19 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void PersonalShopSavesStockAndExchangesRealGoodsForTheBuyersGold()
+        public void InPlaceListingSavesItsCellAndExchangesRealGoodsForTheBuyersGold()
         {
             var seller = new VillageState();
             var buyer = new VillageState();
             Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, 5), Is.True);
             int entryId = seller.Inventory.Entries[0].Id;
-            Assert.That(seller.TryListPersonalShopItem(entryId, -1, 0), Is.False);
+            Assert.That(seller.Inventory.TryMove(entryId, 2, 1), Is.True);
+            Assert.That(seller.TryListPersonalShopItem(entryId), Is.True);
             Assert.That(seller.Inventory.Count(ItemIds.Potato), Is.EqualTo(5));
-            Assert.That(seller.TryListPersonalShopItem(entryId, 2, 1), Is.True);
-            Assert.That(seller.Inventory.Count(ItemIds.Potato), Is.Zero);
+            Assert.That(seller.Inventory.AvailableCount(ItemIds.Potato), Is.Zero);
+            Assert.That(seller.TrySellStack(entryId, 1), Is.False);
             seller = VillageState.Restore(seller.Export());
-            var listing = seller.PersonalShop.Entries[0];
+            var listing = seller.FindPersonalShopListing(entryId);
             Assert.That((listing.X, listing.Y, listing.Quantity), Is.EqualTo((2, 1, 5)));
             Assert.That(seller.TrySellPersonalShopItem(buyer, listing.Id), Is.False);
             Assert.That(listing.Quantity, Is.EqualTo(5));
@@ -800,50 +801,80 @@ namespace Workerborn.Tests
             Assert.That(seller.Gold, Is.EqualTo(price));
             Assert.That(buyer.Gold, Is.EqualTo(price));
             Assert.That(buyer.Inventory.Count(ItemIds.Potato), Is.EqualTo(1));
-            Assert.That(seller.TryWithdrawPersonalShopItem(listing.Id), Is.True);
+            Assert.That(seller.TryCancelPersonalShopListing(listing.Id), Is.True);
             Assert.That(seller.Inventory.Count(ItemIds.Potato), Is.EqualTo(4));
-            Assert.That(seller.PersonalShop.Entries, Is.Empty);
+            Assert.That(seller.Inventory.AvailableCount(ItemIds.Potato), Is.EqualTo(4));
+            Assert.That(seller.PersonalShopCatalog.Entries, Is.Empty);
             Assert.That(seller.TrySellPersonalShopItem(buyer, listing.Id), Is.False);
         }
 
         [Test]
-        public void PersonalShopSaleStaysListedWhenTheSellerCannotReceiveGold()
+        public void FullInventorySaleCanUseTheLastItemsCellForPayment()
         {
             var seller = new VillageState();
             var buyer = new VillageState();
-            Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, 1), Is.True);
-            Assert.That(seller.TryListPersonalShopItem(seller.Inventory.Entries[0].Id, 0, 0), Is.True);
-            var listing = seller.PersonalShop.Entries[0];
+            Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, 2), Is.True);
+            int id = seller.Inventory.Entries[0].Id;
+            Assert.That(seller.TryListPersonalShopItem(id), Is.True);
+            var listing = seller.FindPersonalShopListing(id);
             int price = listing.Spec.Price;
             Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, price), Is.True);
             int slots = seller.Inventory.Columns * seller.Inventory.Rows;
-            Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, slots * listing.Spec.MaxStack), Is.True);
+            Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, (slots - 1) * listing.Spec.MaxStack), Is.True);
             Assert.That(seller.TrySellPersonalShopItem(buyer, listing.Id), Is.False);
             Assert.That(buyer.Gold, Is.EqualTo(price));
             Assert.That(buyer.Inventory.Count(ItemIds.Potato), Is.Zero);
-            Assert.That(seller.TryWithdrawPersonalShopItem(listing.Id), Is.False);
-            Assert.That(seller.PersonalShop.Count(ItemIds.Potato), Is.EqualTo(1));
+            Assert.That(seller.FindPersonalShopListing(id).Quantity, Is.EqualTo(2));
+            Assert.That(seller.TryCancelPersonalShopListing(id), Is.True);
+            Assert.That(seller.Inventory.TryRemoveAt(id, 1), Is.True);
+            Assert.That(seller.TryListPersonalShopItem(id), Is.True);
+            Assert.That(seller.FindPersonalShopOffer(buyer).Id, Is.EqualTo(id));
+            Assert.That(seller.TrySellPersonalShopItem(buyer, id), Is.True);
+            Assert.That(seller.FindPersonalShopListing(id), Is.Null);
+            Assert.That(seller.Gold, Is.EqualTo(price));
+            Assert.That(buyer.Gold, Is.Zero);
         }
 
         [Test]
         public void DirectListingFitsAnEntireHeldStackAndKeepsItOnTheCursorIfStockIsFull()
         {
             var seller = new VillageState();
-            var stock = seller.PersonalShop;
-            int capacity = stock.Columns * stock.Rows * ItemCatalog.Get(ItemIds.Potato).MaxStack;
-            Assert.That(stock.TryAdd(ItemIds.Potato, capacity - 1), Is.True);
-            Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, 4), Is.True);
-            var inBag = seller.Inventory.Entries.Single();
+            var inventory = seller.Inventory;
+            int stackSize = ItemCatalog.Get(ItemIds.Potato).MaxStack;
+            int capacity = inventory.Columns * inventory.Rows * stackSize;
+            Assert.That(inventory.TryAdd(ItemIds.Potato, capacity), Is.True);
+            var inBag = inventory.Entries[0];
             Assert.That(seller.TrySplitStack(inBag.Id, 2), Is.True);
 
             Assert.That(seller.TryListPersonalShopItem(0), Is.False);
             Assert.That(seller.CursorItem.Quantity, Is.EqualTo(2));
-            Assert.That(stock.Count(ItemIds.Potato), Is.EqualTo(capacity - 1));
-            Assert.That(stock.TryRemove(ItemIds.Potato, 1), Is.True);
+            Assert.That(seller.PersonalShopCatalog.Entries, Is.Empty);
+            Assert.That(inventory.TryRemoveAt(inventory.Entries[1].Id, stackSize), Is.True);
             Assert.That(seller.TryListPersonalShopItem(0), Is.True);
             Assert.That(seller.CursorItem, Is.Null);
-            Assert.That(stock.Count(ItemIds.Potato), Is.EqualTo(capacity));
-            Assert.That(seller.Inventory.Count(ItemIds.Potato), Is.EqualTo(2));
+            Assert.That(seller.PersonalShopCatalog.Count(ItemIds.Potato), Is.EqualTo(2));
+            Assert.That(inventory.Count(ItemIds.Potato), Is.EqualTo(capacity - stackSize));
+        }
+
+        [Test]
+        public void LegacyShopStockJoinsAFullInventoryWithoutDiscardingAnything()
+        {
+            var seller = new VillageState();
+            int capacity = seller.Inventory.Columns * seller.Inventory.Rows * ItemCatalog.Get(ItemIds.Potato).MaxStack;
+            Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, capacity), Is.True);
+            var legacyStock = new GridInventory(VillageState.InventoryColumns, VillageState.LegacyPersonalShopRows);
+            Assert.That(legacyStock.TryAdd(ItemIds.Branch, 3), Is.True);
+            var save = seller.Export();
+            save.schema = 21;
+            save.personalShop = legacyStock.Export();
+
+            var restored = VillageState.Restore(save);
+            var listing = restored.Inventory.Entries.Single(item => item.ItemId == ItemIds.Branch);
+            Assert.That(listing.IsListed, Is.True);
+            Assert.That(listing.Quantity, Is.EqualTo(3));
+            Assert.That(restored.Inventory.Count(ItemIds.Potato), Is.EqualTo(capacity));
+            Assert.That(restored.Inventory.Rows, Is.GreaterThan(seller.Inventory.Rows));
+            Assert.That(VillageState.Restore(restored.Export()).Inventory.Count(ItemIds.Branch), Is.EqualTo(3));
         }
 
         [Test]

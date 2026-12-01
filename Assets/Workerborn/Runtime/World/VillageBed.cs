@@ -5,12 +5,17 @@ namespace Workerborn
 {
     public sealed class VillageBed : WorldInteractable
     {
-        [SerializeField] private Transform approach;
-        [SerializeField] private Transform pose;
+        [SerializeField, Tooltip("Standing point on the floor. Face away from the mattress.")]
+        private Transform approach;
+        [SerializeField, Tooltip("Sitting contact on the edge nearest the standing point.")]
+        private Transform seatEdge;
+        [SerializeField, Tooltip("Lying animation origin on the mattress. Forward points toward the foot of the bed.")]
+        private Transform pose;
 
         internal Transform Approach => approach;
+        internal Transform SeatEdge => seatEdge;
         internal Transform Pose => pose;
-        public override bool CanInteract => base.CanInteract && approach != null && pose != null;
+        public override bool CanInteract => base.CanInteract && approach != null && seatEdge != null && pose != null;
         public override string DisplayName => "내 침대";
         public override string InteractionVerb => "잠자기";
         internal override InteractionCursor CursorFor(HarvestWorker worker) => InteractionCursor.Rest;
@@ -30,6 +35,20 @@ namespace Workerborn
                 if (BeginInteraction(worker))
                     worker.CommandApproachAt(this, approach.position, () => village.SleepInBed(worker, this, paidRoom: true));
             }));
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (approach == null || seatEdge == null || pose == null)
+                return;
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawWireSphere(approach.position, .1f);
+            Gizmos.DrawRay(approach.position, approach.forward * .4f);
+            Gizmos.DrawLine(approach.position, seatEdge.position);
+            Gizmos.DrawWireSphere(seatEdge.position, .1f);
+            Gizmos.DrawLine(seatEdge.position, pose.position);
+            Gizmos.DrawWireSphere(pose.position, .1f);
+            Gizmos.DrawRay(pose.position, pose.forward * .6f);
         }
     }
 }

@@ -20,6 +20,8 @@ namespace Workerborn
         private Button button;
         [SerializeField]
         private InventoryItemDrag pointer;
+        [SerializeField]
+        private GameObject saleOverlay;
         private VillageHud tooltipHud;
         private string tooltipItem;
         private int tooltipQuantity;
@@ -55,23 +57,24 @@ namespace Workerborn
             fallback.alpha = alpha;
         }
 
-        public void Inventory(VillageHud hud, int id)
+        public void Inventory(VillageHud hud, InventoryEntry entry)
         {
             tooltipHud = hud;
             tradeTooltip = QuantityAction.Sell;
-            personalListing = false;
+            personalListing = entry.IsListed;
+            saleOverlay.SetActive(personalListing);
             pointer.enabled = true;
             pointer.Hud = hud;
-            pointer.EntryId = id;
+            pointer.EntryId = entry.Id;
             button.onClick.RemoveAllListeners();
             background.raycastTarget = true;
         }
 
-        public void Shop(VillageHud hud, Action action, bool personalListing = false)
+        public void Shop(VillageHud hud, Action action)
         {
             tooltipHud = hud;
-            tradeTooltip = personalListing ? QuantityAction.Sell : QuantityAction.Buy;
-            this.personalListing = personalListing;
+            tradeTooltip = QuantityAction.Buy;
+            personalListing = false;
             pointer.enabled = false;
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() => action());

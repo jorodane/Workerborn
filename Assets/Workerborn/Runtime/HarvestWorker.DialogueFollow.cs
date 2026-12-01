@@ -91,7 +91,7 @@ namespace Workerborn
             }
             if (followingDialogue)
                 walkPath = !moving || partner.IsWalking;
-            if (Time.time < nextDialoguePath || IsEating || IsStandingUp || CarriedLogs > 0 || restingVisual != null ||
+            if (Time.time < nextDialoguePath || IsEating || IsStandingUp || CarriedLogs > 0 || IsResting ||
                 Action != WorkerAction.Idle && Action != WorkerAction.Sitting && !followingDialogue)
                 return;
 
@@ -151,7 +151,7 @@ namespace Workerborn
             if (dialogueDoor == door && IsInteractingWith(door))
                 return true;
             StopFollowingDialogueDoor();
-            if (IsEating || IsStandingUp || restingVisual != null)
+            if (IsEating || IsStandingUp || IsResting)
                 return true;
             Vector3 approach = door.Approach.position;
             if (!AcceptsMovementCommands || !TryGetReachablePoint(village.SurfacePosition(approach.x, approach.z), 0f, out _))

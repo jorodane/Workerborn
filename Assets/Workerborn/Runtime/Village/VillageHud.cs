@@ -225,6 +225,8 @@ namespace Workerborn
                 (WorkerbornInput.Pressed("Gameplay/Interact") || WorkerbornInput.Pressed("Camera/OrbitRight")))
             {
                 var hit = game.Targeting?.UiAt(cursor);
+                if (hit == null || hit.GetComponentInParent<WorldContextView>() == null)
+                    CloseWorldContext();
                 if (hit != null)
                     FocusWindow(hit.GetComponentInParent<VillageWindowView>());
             }
@@ -572,11 +574,17 @@ namespace Workerborn
                 CloseWorldContext();
                 return;
             }
+            PlaceContextMenu(view, screen);
+        }
+
+        private void PlaceContextMenu(WorldContextView view, Vector2 screen)
+        {
             RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, screen, null, out var point);
             var bounds = CanvasRect.rect;
             point.x = Mathf.Clamp(point.x, bounds.xMin, bounds.xMax - view.Rect.rect.width);
             point.y = Mathf.Clamp(point.y, bounds.yMin + view.Rect.rect.height, bounds.yMax);
             view.Rect.anchoredPosition = point;
+            view.transform.SetAsLastSibling();
         }
 
         public void CloseWorldContext()

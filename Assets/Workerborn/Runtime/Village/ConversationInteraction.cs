@@ -19,8 +19,6 @@ namespace Workerborn
         internal bool CanRead(HarvestWorker viewer) => Shared || viewer == Initiator || viewer == Partner;
         internal GridInventory ObservedShopStock { get; private set; }
         internal int BuyerGold => IsObserved ? observedGold : Initiator.CharacterState.Gold;
-        internal const int MerchantColumns = 8;
-        private const int MerchantRows = 8;
         private int observedGold;
         private int observedVersion = -1;
         private NpcConversation sequence;
@@ -131,7 +129,7 @@ namespace Workerborn
                 SetStoryLock(topic?.Locked == true);
                 PresentLine(Partner, topic?.text);
             }
-            else if (Target == null && Partner != null && Partner.CharacterState.PersonalShop.Entries.Count > 0)
+            else if (Target == null && Partner != null && Partner.CharacterState.PersonalShopCatalog.Entries.Count > 0)
             {
                 Window = ConversationWindow.PersonalShop;
                 PresentLine(Partner, "진열된 상품을 골라 주세요.");
@@ -149,7 +147,7 @@ namespace Workerborn
             if (Window == ConversationWindow.MerchantShop)
                 return game.BuyFrom(Initiator, Target, itemId, quantity, placeOnCursor);
             return Partner != null && quantity == 1 && !placeOnCursor &&
-                Partner.CharacterState.PersonalShop.Find(listingId)?.ItemId == itemId &&
+                Partner.CharacterState.FindPersonalShopListing(listingId)?.ItemId == itemId &&
                 game.BuyPersonalShopItem(Initiator, Partner, listingId);
         }
 
@@ -158,7 +156,7 @@ namespace Workerborn
 
         internal GridInventory MerchantStock()
         {
-            var layout = new GridInventory(MerchantColumns, MerchantRows);
+            var layout = new GridInventory(ConversationSnapshot.MerchantColumns, ConversationSnapshot.MerchantRows);
             var items = Target?.Definition?.ShopItems;
             if (items != null)
                 foreach (var definition in items)
@@ -184,8 +182,10 @@ namespace Workerborn
             state.window = Window;
             if (HasShop)
             {
-                var stock = Window == ConversationWindow.PersonalShop ? Partner.CharacterState.PersonalShop : MerchantStock();
+                var stock = Window == ConversationWindow.PersonalShop ? Partner.CharacterState.PersonalShopCatalog : MerchantStock();
                 state.stock = stock.Export();
+                if (state.stock.Length > ConversationSnapshot.MaximumStockEntries)
+                    Array.Resize(ref state.stock, ConversationSnapshot.MaximumStockEntries);
                 state.gold = BuyerGold;
                 state.version = HashCode.Combine(Version, stock.Version, state.gold);
             }
@@ -209,11 +209,9 @@ namespace Workerborn
             ObservedShopStock = null;
             if (HasShop && state.stock != null)
             {
-                bool merchant = Window == ConversationWindow.MerchantShop;
                 try
                 {
-                    ObservedShopStock = GridInventory.Restore(merchant ? MerchantColumns : VillageState.PersonalShopColumns,
-                        merchant ? MerchantRows : VillageState.PersonalShopRows, state.stock);
+                    ObservedShopStock = ConversationSnapshot.RestoreStock(Window, state.stock);
                 }
                 catch (ArgumentException) { }
             }
@@ -233,8 +231,10 @@ namespace Workerborn
         {
             if (worker == null)
                 return;
-            if (worker.Conversation == this)
-                worker.Conversation = null;
+            if (worker.IncomingConversation == this)
+                worker.IncomingConversation = null;
+            if (worker.OutgoingConversation == this)
+                worker.OutgoingConversation = null;
             if (worker.ShoppingConversation == this)
                 worker.ShoppingConversation = null;
         }

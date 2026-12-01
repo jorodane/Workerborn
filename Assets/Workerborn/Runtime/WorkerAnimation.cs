@@ -113,7 +113,7 @@ namespace Workerborn
             // Connect the base pose through the humanoid layers before giving it an output.
             Playable pose = humanoid ? (Playable)CreateUpperBodyLayers() : mixer;
             BindGaze();
-            ConnectPoseOutput(pose);
+            ConnectPoseOutput(BindBedRest(pose));
             AnimationClip[] source =
             {
                 idle,
@@ -357,11 +357,13 @@ namespace Workerborn
             if (pose == WorkerRestPose.None)
             {
                 RestPose = pose;
+                restBed = null;
                 return;
             }
             if (RestPose != pose && graph.IsValid())
             {
                 SkipStandUp();
+                ClearGaze();
                 SetGesture(WorkerGesture.None);
                 StopConversationGesture();
                 if (clip != null)
@@ -641,7 +643,8 @@ namespace Workerborn
             }
             SampleRestPose();
             if (RestPose == WorkerRestPose.Wake && RestProgress >= 1f)
-                RestPose = WorkerRestPose.None;
+                SetRestPose(WorkerRestPose.None, null);
+            UpdateBedRest();
             float total = 0f;
             int activeInput = RestPose != WorkerRestPose.None ? RestInput :
                 riding ? RideInput : Gesture is WorkerGesture.None or WorkerGesture.Eat ? Input : GestureInput;

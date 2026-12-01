@@ -70,7 +70,7 @@ namespace Workerborn.Tests
                 recipientName = "노아", storyLocked = true, shared = true, line = "숨겨진 내용",
                 window = ConversationWindow.MerchantShop, stock = stock.Export(), gold = 50
             };
-            campaign.PublishNpcConversation("a", request);
+            campaign.PublishNpcConversations("a", new[] { request });
             var visible = campaign.ConversationsFor("b").Single();
             Assert.That(visible.recipient, Is.EqualTo("npc/noah"));
             Assert.That(visible.storyLocked, Is.True);
@@ -81,7 +81,15 @@ namespace Workerborn.Tests
             Assert.That(visible.gold, Is.Zero);
 
             request.storyLocked = false;
-            campaign.PublishNpcConversation("a", request);
+            var incoming = new ConversationSnapshot
+            {
+                id = Guid.NewGuid().ToString("N"), initiator = "npc/mira", recipient = player.id,
+                initiatorName = "미라", shared = true, line = "이 물건을 볼게요.", window = ConversationWindow.PersonalShop
+            };
+            campaign.PublishNpcConversations("a", new[] { request, incoming });
+            Assert.That(campaign.ConversationsFor("b").Select(conversation => conversation.recipient),
+                Is.EquivalentTo(new[] { "npc/noah", player.id }));
+            campaign.PublishNpcConversations("a", new[] { request });
             visible = campaign.ConversationsFor("b").Single();
             Assert.That(visible.shared, Is.True);
             Assert.That(visible.stock.Single().itemId, Is.EqualTo(ItemIds.Bread));

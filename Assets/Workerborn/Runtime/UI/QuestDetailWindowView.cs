@@ -39,7 +39,7 @@ namespace Workerborn
                 description.text = page == VillageQuestPage.LegendGuidance
                     ? "나무꾼에게 돌아온 기회\n\n이 생에서 남긴 이야기가 전설이 됐어요. 기억의 우물에서 지금 시련에 도전할 수 있어요."
                     : "전설의 나무꾼 시련\n\n목재를 모아 기억의 우물에서 실력을 증명하세요.";
-                objectives.text = $"소지 목재  {s.Inventory.Count(ItemIds.Timber):N0}/{r.LegendTrialTimber:N0}\n남은 인정 인원  {s.LegendPlacesAvailable}명";
+                objectives.text = $"소지 목재  {s.Inventory.AvailableCount(ItemIds.Timber):N0}/{r.LegendTrialTimber:N0}\n남은 인정 인원  {s.LegendPlacesAvailable}명";
                 rewards.text = "보상\n" + ItemCatalog.Get(r.LegendRewardItem).Name;
                 return;
             }
@@ -50,7 +50,7 @@ namespace Workerborn
                 if (s.JobRewardItemCount > 0)
                     rewards.text += $"\n{ItemCatalog.Get(s.JobRewardItemId).Name} ×{s.JobRewardItemCount}";
                 string status = s.Job == JobStatus.Completed ? "납품 완료" : s.Job == JobStatus.Failed ? "기간 만료" : "미라와 대화해 납품하세요.";
-                int progress = s.Job == JobStatus.Completed ? s.JobRequirement : s.Inventory.Count(r.JobItemId);
+                int progress = s.Job == JobStatus.Completed ? s.JobRequirement : s.Inventory.AvailableCount(r.JobItemId);
                 objectives.text = $"{ItemCatalog.Get(r.JobItemId).Name}  {progress}/{s.JobRequirement}\n\n{s.LastJobDay}일  {r.JobStart / 60:00}:{r.JobStart % 60:00} ~ {r.JobEnd / 60:00}:{r.JobEnd % 60:00}\n\n{status}";
                 return;
             }

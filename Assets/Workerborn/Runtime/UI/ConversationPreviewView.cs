@@ -49,8 +49,7 @@ namespace Workerborn
             line.richText = !interaction.IsObserved;
             string window = interaction.Window switch
             {
-                ConversationWindow.MerchantShop => "거래",
-                ConversationWindow.PersonalShop => "나의 상점",
+                ConversationWindow.MerchantShop or ConversationWindow.PersonalShop => "거래",
                 _ => "대화"
             };
             heading.text = $"{interaction.SpeakerName}  ·  {window}";

@@ -11,7 +11,7 @@ namespace Workerborn
                 target.TryGetComponent(out partner);
             if (initiator == null || initiator == partner || target == null && partner == null ||
                 (shopping ? initiator.ShoppingConversation != null || partner?.ShoppingConversation != null :
-                    !replace && (initiator.ObservedConversation != null || partner?.ObservedConversation != null)))
+                    !replace && (initiator.OutgoingConversation != null || partner?.IncomingConversation != null)))
                 return null;
 
             var conversation = new ConversationInteraction(this, initiator, partner, target);
@@ -23,21 +23,21 @@ namespace Workerborn
             }
             else
             {
-                initiator.Conversation?.End();
-                partner?.Conversation?.End();
-                initiator.Conversation = conversation;
+                initiator.OutgoingConversation?.End();
+                partner?.IncomingConversation?.End();
+                initiator.OutgoingConversation = conversation;
                 if (partner != null)
-                    partner.Conversation = conversation;
+                    partner.IncomingConversation = conversation;
             }
             hud?.TrackConversation(conversation);
             return conversation;
         }
 
-        internal IEnumerable<(NpcConversation Topic, bool Reverse)> ActorConversationTopics(ConversationInteraction conversation)
+        internal (NpcConversation Topic, bool Reverse) SmallTalkSequenceFor(ConversationInteraction conversation, SmallTalkTopic kind)
         {
             if (conversation.Initiator != worker || conversation.Partner == null ||
                 conversation.Target?.Definition == null || State.AwaitingIncarnation)
-                yield break;
+                return default;
             var partner = conversation.Partner;
             var target = conversation.Target;
             var playerActivity = worker.Action switch
@@ -47,15 +47,25 @@ namespace Workerborn
                 WorkerAction.Harvesting => NpcActivity.Harvesting,
                 _ => NpcActivity.Idle
             };
+            (NpcConversation Topic, bool Reverse) best = default;
             foreach (var topic in settings.NpcConversations)
             {
-                if (topic == null)
+                if (topic == null || topic.SmallTalk != kind || best.Topic != null && best.Topic.Priority >= topic.Priority)
                     continue;
                 if (topic.Matches(null, null, State, playerActivity, target.Definition, partner.CharacterState, target.CurrentActivity))
-                    yield return (topic, false);
+                    best = (topic, false);
                 else if (topic.Matches(null, target.Definition, partner.CharacterState, target.CurrentActivity, null, State, playerActivity))
-                    yield return (topic, true);
+                    best = (topic, true);
             }
+            return best;
+        }
+
+        internal DialogueTopicDefinition SmallTalkLineFor(VillageInteractable npc, SmallTalkTopic kind)
+        {
+            foreach (var entry in DialogueTopicsFor(npc))
+                if (entry.Topic.SmallTalk == kind)
+                    return entry.Topic;
+            return null;
         }
 
         internal IEnumerable<(DialogueTopicDefinition Topic, bool OpenOnTalk)> DialogueTopicsFor(VillageInteractable npc,

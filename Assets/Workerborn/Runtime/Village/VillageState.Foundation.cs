@@ -96,7 +96,7 @@ namespace Workerborn
             var quest = Rules.Foundation;
             if (quest == null || FoundationStage != FarmFoundationStage.CollectingTimber)
                 return Result(false, "진행 중인 목재 납품이 없어요.");
-            int amount = Math.Min(Math.Max(0, TimberRequired - TimberDelivered), Inventory.Count(quest.TimberItemId));
+            int amount = Math.Min(Math.Max(0, TimberRequired - TimberDelivered), Inventory.AvailableCount(quest.TimberItemId));
             if (amount == 0 && !CanConfirmTimberDelivery)
                 return Result(false, "납품할 목재가 없어요.");
             bool complete = TimberDelivered + amount >= TimberRequired;

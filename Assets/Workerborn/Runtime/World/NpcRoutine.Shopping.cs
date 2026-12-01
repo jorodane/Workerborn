@@ -35,7 +35,7 @@ namespace Workerborn
         private bool BrowsePersonalShop(bool foodOnly = false)
         {
             if ((!foodOnly && Time.time < nextPersonalShopCheck) || !CanBrowsePersonalShop ||
-                game.State.PersonalShop.Entries.Count == 0)
+                game.State.PersonalShopCatalog.Entries.Count == 0)
                 return false;
             nextPersonalShopCheck = Time.time + RetryDelay;
             var listing = game.State.FindPersonalShopOffer(character.CharacterState, foodOnly);
@@ -65,7 +65,7 @@ namespace Workerborn
             }
             if (Time.time < personalShopCheckoutAt)
                 return true;
-            var listing = game.State.PersonalShop.Find(personalListing);
+            var listing = game.State.FindPersonalShopListing(personalListing);
             if (listing != null && shoppingInteraction.TryBuy(listing.ItemId, 1, listingId: personalListing))
             {
                 personalListing = -1;
@@ -167,7 +167,7 @@ namespace Workerborn
             string crop = state.Rules.JobItemId;
             long budget = state.Gold;
             if (state.CanSell(crop) && !ItemCatalog.Get(crop).IsFood)
-                budget += (long)state.Inventory.Count(crop) * ItemCatalog.Get(crop).Price;
+                budget += (long)state.Inventory.AvailableCount(crop) * ItemCatalog.Get(crop).Price;
             ItemSpec cheapest = null;
             if (seller.Definition?.ShopItems == null)
                 return null;
@@ -276,7 +276,7 @@ namespace Workerborn
                     {
                         InventoryEntry bundle = null;
                         foreach (var entry in state.Inventory.Entries)
-                            if (entry.ItemId == crop)
+                            if (entry.ItemId == crop && !entry.IsListed)
                             {
                                 bundle = entry;
                                 break;

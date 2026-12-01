@@ -17,6 +17,7 @@ namespace Workerborn
         private int shownDay;
         private bool shownJobHours;
         internal WorldInteractable Target => target.Target;
+        internal bool IsItemMenu => IsOpen && !target.IsAssigned;
 
         internal bool Show(WorldInteractable subject, Ray pointerRay)
         {
@@ -28,21 +29,32 @@ namespace Workerborn
                 shownDay = Game.State.Day;
                 shownJobHours = Game.State.JobWindowOpen;
             }
-            var shownTarget = target;
-            targetName.text = subject.DisplayName;
-            InventoryWindowView.Clear(actions);
             choices.Clear();
             subject.AddContextActions(Game, choices, pointerRay);
-            if (choices.Count == 0)
+            return ShowChoices(subject.DisplayName, choices);
+        }
+
+        internal bool Show(string itemName, IReadOnlyList<WorldContextAction> itemActions)
+        {
+            target = default;
+            return ShowChoices(itemName, itemActions);
+        }
+
+        private bool ShowChoices(string title, IReadOnlyList<WorldContextAction> options)
+        {
+            var shownTarget = target;
+            targetName.text = title;
+            InventoryWindowView.Clear(actions);
+            if (options.Count == 0)
                 return false;
-            foreach (var choice in choices)
+            foreach (var choice in options)
             {
                 var selected = choice;
                 Instantiate(Hud.Library.ActionButton, actions).Bind(selected.Label, () =>
                 {
                     Hud.CloseWorldContext();
-                    if (shownTarget.Target != null)
-                        selected.Select();
+                    if (!shownTarget.IsAssigned || shownTarget.Target != null)
+                        selected.Select?.Invoke();
                 });
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(actions);
@@ -52,6 +64,13 @@ namespace Workerborn
 
         private void LateUpdate()
         {
+            if (Game.IsWorldTransitioning)
+            {
+                Hud.CloseWorldContext();
+                return;
+            }
+            if (IsItemMenu)
+                return;
             var subject = target.Target;
             if (subject == null || Game.ControlsBlocked)
                 Hud.CloseWorldContext();

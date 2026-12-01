@@ -98,7 +98,7 @@ namespace Workerborn
         public bool TryEatBread()
         {
             foreach (var entry in Inventory.Entries)
-                if (entry.ItemId == ItemIds.Bread)
+                if (entry.ItemId == ItemIds.Bread && !entry.IsListed)
                     return TryEatFood(entry.Id);
             return Result(false, AwaitingIncarnation || NeedsRest ? "지금은 음식을 먹을 수 없어요." : "가방에 빵이 없어요.");
         }
@@ -109,7 +109,7 @@ namespace Workerborn
             message = null;
             if (AwaitingIncarnation || NeedsRest)
                 message = "지금은 음식을 먹을 수 없어요.";
-            else if (entry == null || !entry.Spec.IsFood)
+            else if (entry == null || entry.IsListed || !entry.Spec.IsFood)
                 message = "가방에 먹을 음식이 없어요.";
             else if (!CanFinishServing(entry.Spec, avoidOvereating))
                 message = "배가 불러요. 조금 소화한 뒤에 먹을 수 있어요.";

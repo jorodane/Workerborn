@@ -15,7 +15,8 @@ namespace Workerborn
             (character.Action is WorkerAction.Idle or WorkerAction.Moving or WorkerAction.Sitting) &&
             merchant == null && customer == null && personalListing == 0 && !shoppingForFoodFromPlayer;
         private bool FreeToTalk => character.Action is WorkerAction.Idle or WorkerAction.Sitting;
-        private bool ReadyToMeet => conversation == null && Time.time >= conversationCooldown && CanSocialize && !PlayerEngaged;
+        private bool ReadyToMeet => conversation == null && character.OutgoingConversation == null &&
+            Time.time >= conversationCooldown && CanSocialize;
         private bool HoldingConversation => conversation is { Passing: false, Started: true };
 
         private void SetFirstConversationChecks()
@@ -50,7 +51,8 @@ namespace Workerborn
             foreach (var subject in WorldInteractable.Active)
             {
                 if (subject is not VillageInteractable target || target.Routine is not { } candidate || candidate == this ||
-                    candidate.game != game || !candidate.ReadyToMeet || !passing && !candidate.FreeToTalk)
+                    candidate.game != game || !candidate.ReadyToMeet || candidate.character.IncomingConversation != null ||
+                    !passing && !candidate.FreeToTalk)
                     continue;
                 Vector3 point = candidate.character.StandingPosition;
                 float distance = (point - character.StandingPosition).sqrMagnitude;

@@ -40,7 +40,6 @@ namespace Workerborn
         public PortableCharacter appearance;
         public SessionAvatar avatar;
         public SessionAvatar[] avatars;
-        public ConversationSnapshot conversation;
         public ConversationSnapshot[] conversations;
         public ConversationCommand conversationCommand;
         public GroundDropSave groundDrop;
@@ -59,7 +58,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 29;
+        public const int ProtocolVersion = 30;
         public const string MenuScene = "MainMenu";
         public const string VillageScene = "VillagePrototype";
         private const float ConnectionTimeout = 15f;
@@ -637,14 +636,14 @@ namespace Workerborn
         private void PublishLocalPresence()
         {
             var pose = village.CaptureAvatar();
-            var conversation = village.CaptureObservedConversation();
+            var conversations = village.CaptureObservedConversations();
             if (authority != null && localIdentity != null)
             {
                 authority.Move(localIdentity, pose);
-                authority.PublishNpcConversation(localIdentity, conversation);
+                authority.PublishNpcConversations(localIdentity, conversations);
             }
             else if (host != null)
-                Send(host, new SessionPacket { type = SessionMessage.Move, avatar = pose, conversation = conversation });
+                Send(host, new SessionPacket { type = SessionMessage.Move, avatar = pose, conversations = conversations });
         }
 
         public bool Submit(CampaignAction action, string argument = null, int value = 1) => SubmitCommand(new SessionPacket
@@ -967,7 +966,7 @@ namespace Workerborn
                     break;
                 case SessionMessage.Move:
                     authority.Move(connection.Identity, packet.avatar);
-                    authority.PublishNpcConversation(connection.Identity, packet.conversation);
+                    authority.PublishNpcConversations(connection.Identity, packet.conversations);
                     break;
                 case SessionMessage.Conversation:
                     ApplyConversationCommand(connection.Identity, packet, connection);

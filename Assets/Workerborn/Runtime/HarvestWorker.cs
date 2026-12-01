@@ -73,10 +73,6 @@ namespace Workerborn
         private System.Action afterStanding;
         private float nextCollect;
         private int consecutiveCollections;
-        private Transform restingVisual;
-        private Transform bedPose;
-        private Vector3 restBase;
-        private Quaternion restRotation;
         internal bool IsReplica { get; private set; }
         internal Vector3 ConversationNamePosition => actor != null ? actor.NamePosition :
             TryGetComponent<VillageInteractable>(out var subject) ? subject.NamePosition : StandingPosition + Vector3.up * 1.8f;
@@ -96,7 +92,9 @@ namespace Workerborn
         internal VillagePrototype Village => village;
         internal VillageState CharacterState => characterState;
         internal CharacterActor Actor => actor;
-        internal ConversationInteraction Conversation { get; set; }
+        internal ConversationInteraction IncomingConversation { get; set; }
+        internal ConversationInteraction OutgoingConversation { get; set; }
+        internal ConversationInteraction Conversation => OutgoingConversation ?? IncomingConversation;
         internal ConversationInteraction ShoppingConversation { get; set; }
         internal ConversationInteraction ObservedConversation => ShoppingConversation ?? Conversation;
         internal string CharacterId { get; private set; }
@@ -281,8 +279,6 @@ namespace Workerborn
         {
             if (seatVisual != null)
                 seatVisual.localPosition = seatVisualBase + Vector3.up * (SeatLift * (animationDriver?.SeatLiftWeight ?? 1f));
-            if (restingVisual != null)
-                PositionOnBed();
         }
 
         private void RefreshEquipment()
@@ -1279,45 +1275,13 @@ namespace Workerborn
 
         internal float BeginBedRest(VillageBed bed, WorkerRestPose pose)
         {
-            StandUpFromBed();
             ClearStandUp();
-            restingVisual = actor?.VisualRoot;
-            bedPose = bed.Pose;
-            if (restingVisual != null)
-            {
-                restBase = restingVisual.localPosition;
-                restRotation = restingVisual.localRotation;
-            }
-            animationDriver?.SetRestPose(pose, village.Settings.RestAnimation(pose));
+            transform.rotation = bed.Approach.rotation;
+            animationDriver?.SetBedRest(bed, pose, village.Settings.RestAnimation(pose));
             return animationDriver?.RestSecondsRemaining ?? .6f;
         }
 
-        private void PositionOnBed()
-        {
-            if (!IsResting || bedPose == null)
-            {
-                StandUpFromBed();
-                return;
-            }
-            float progress = animationDriver.RestProgress;
-            float onBed = animationDriver.RestPose == WorkerRestPose.Wake
-                ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.28f, .9f, progress))
-                : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.1f, .72f, progress));
-            var parent = restingVisual.parent;
-            Vector3 forward = Vector3.ProjectOnPlane(bedPose.up, Vector3.up);
-            Quaternion facing = forward.sqrMagnitude > .001f ? Quaternion.LookRotation(forward) : parent.rotation * restRotation;
-            restingVisual.SetPositionAndRotation(Vector3.Lerp(parent.TransformPoint(restBase), bedPose.position, onBed),
-                Quaternion.Slerp(parent.rotation * restRotation, facing, onBed));
-        }
-
-        internal void StandUpFromBed()
-        {
-            if (restingVisual != null)
-                restingVisual.SetLocalPositionAndRotation(restBase, restRotation);
-            restingVisual = null;
-            bedPose = null;
-            animationDriver?.SetRestPose(WorkerRestPose.None, null);
-        }
+        internal void StandUpFromBed() => animationDriver?.SetRestPose(WorkerRestPose.None, null);
 
         private void OnDisable()
         {

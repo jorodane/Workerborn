@@ -71,10 +71,6 @@
     "path": "Assets/Workerborn/Prefabs/UI/ItemDetailWindow.prefab",
     "component": 100046
   },
-  "ItemContext": {
-    "path": "Assets/Workerborn/Prefabs/UI/ItemContext.prefab",
-    "component": 100056
-  },
   "ShopWindow": {
     "path": "Assets/Workerborn/Prefabs/UI/ShopWindow.prefab",
     "component": 100328
