@@ -12,6 +12,8 @@ namespace Workerborn
         internal VillageInteractable ConversationTarget => dialogueTarget;
         internal ConversationInteraction CurrentDialogue => dialogueInteraction;
         internal bool IsSpeakingWith(VillageInteractable target) => target != null && dialogueTarget == target;
+        internal bool DialogueDisplaysSpeaker(HarvestWorker actor) =>
+            actor != null && IsDialogueOpen && !IsShopOpen && dialogueInteraction.LineActor == actor;
         internal bool IsCurrentDialogue(ConversationInteraction interaction) =>
             interaction is { IsActive: true } && dialogueInteraction == interaction;
 

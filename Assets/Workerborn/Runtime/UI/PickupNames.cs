@@ -53,7 +53,7 @@ namespace Workerborn
             {
                 var target = pair.Key;
                 var view = pair.Value;
-                if (game.Hud.IsSpeakingWith(target as VillageInteractable) ||
+                if ((game.Hud.IsSpeakingWith(target as VillageInteractable) && !game.Hud.DialogueDisplaysSpeaker(game.Worker)) ||
                     (!alt && !target.ShowNameByDefault && target != tracked) ||
                     !TryProject(game, canvas, target.transform.position, target.NamePosition, out var point, out float depth))
                 {

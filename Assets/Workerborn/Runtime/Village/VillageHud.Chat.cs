@@ -38,10 +38,10 @@ namespace Workerborn
             return overhead;
         }
 
-        internal void PositionPlayerOverhead(PlayerOverheadView overhead, Vector3 position, Vector3 namePosition)
+        internal void PositionPlayerOverhead(PlayerOverheadView overhead, Vector3 position, Vector3 namePosition, bool show = true)
         {
             var canvas = (RectTransform)overhead.transform.parent;
-            bool visible = PickupNames.TryProject(game, canvas, position, namePosition, out var point, out float depth);
+            bool visible = PickupNames.TryProject(game, canvas, position, namePosition, out var point, out float depth) && show;
             overhead.Position(point, visible);
             overhead.Nameplate.SetBox(WorkerbornInput.Held("Gameplay/Names"));
             if (visible && pickupNames != null && pickupNames.isActiveAndEnabled && canvas == pickupNames.transform)
@@ -60,7 +60,8 @@ namespace Workerborn
                 Time.unscaledTime < playerHealthVisibleUntil ||
                 targeting != null && (targeting.IsHoveringPlayer || targeting.IsOverNameplate(localOverhead.Nameplate)));
             localOverhead.Nameplate.SetHealth(show, state.Health, state.HealthLimit);
-            PositionPlayerOverhead(localOverhead, game.PlayerActor.transform.position, game.PlayerActor.NamePosition);
+            PositionPlayerOverhead(localOverhead, game.PlayerActor.transform.position, game.PlayerActor.NamePosition,
+                !DialogueDisplaysSpeaker(game.Worker));
         }
 
         private void UpdateWalkOverhead()

@@ -6,7 +6,7 @@ namespace Workerborn.Editor
 {
     public static class VillagePrototypeMenu
     {
-        public const string ScenePath = "Assets/Workerborn/Scenes/VillagePrototype.unity";
+        public static string ScenePath => VillageStartup.Load()?.ScenePath;
         private const string P09Path = "Assets/Workerborn/Data/Characters/Player_P09_Trial.asset";
 
         [MenuItem("Workerborn/Village Prototype/Open Village")]
@@ -39,7 +39,13 @@ namespace Workerborn.Editor
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return false;
-            return EditorSceneManager.OpenScene(ScenePath).IsValid();
+            string scene = ScenePath;
+            if (string.IsNullOrWhiteSpace(scene) || AssetDatabase.LoadAssetAtPath<SceneAsset>(scene) == null)
+            {
+                Debug.LogError("Assign a world scene in Resources/VillageStartup.");
+                return false;
+            }
+            return EditorSceneManager.OpenScene(scene).IsValid();
         }
     }
 }

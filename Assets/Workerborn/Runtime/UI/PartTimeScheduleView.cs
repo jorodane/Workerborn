@@ -32,7 +32,7 @@ namespace Workerborn
         private VillagePrototype game;
         private VillageJobSchedule schedule;
         private int dayOffset;
-        private (int Day, int Minute, bool Farm, JobStatus Job, int LastJobDay, int Offset, int Revision) shown;
+        private (int Day, int Minute, int StateVersion, int Offset, int Revision) shown;
 
         private sealed class SlidingRow
         {
@@ -84,7 +84,7 @@ namespace Workerborn
             if (sliding)
                 AnimateCompact();
             var state = game.State;
-            var current = (state.Day, Mathf.FloorToInt(state.Minute), state.FarmAvailable, state.Job, state.LastJobDay, dayOffset, schedule.Revision);
+            var current = (state.Day, Mathf.FloorToInt(state.Minute), state.Version, dayOffset, schedule.Revision);
             if (hasShown && shown == current)
                 return;
             int previousMinute = shown.Minute;
@@ -251,20 +251,19 @@ namespace Workerborn
 
         private string Status(VillageJobSchedule.Entry job, bool today)
         {
-            bool contract = string.Equals(job.Id, game.State.Rules.JobId, StringComparison.Ordinal);
-            if (today && contract && shown.LastJobDay == shown.Day && shown.Job == JobStatus.Completed)
+            var state = game.State;
+            var contract = state.JobRecord(job.Id);
+            if (today && contract?.day == shown.Day && contract.status == JobStatus.Completed)
                 return "완료";
             if (today && shown.Minute >= job.End)
                 return "마감";
-            if (contract && !shown.Farm)
-                return "농장 완공 후";
+            if (game.JobFor(job.Workplace)?.IsAvailable(state) != true)
+                return "일터 준비 후";
             if (!today || shown.Minute < job.Start)
                 return "예정";
-            if (!contract)
-                return "시간대";
-            if (shown.LastJobDay != shown.Day)
+            if (contract?.day != shown.Day)
                 return "접수 중";
-            return shown.Job == JobStatus.Active ? "진행 중" : "마감";
+            return contract.status == JobStatus.Active ? "진행 중" : "마감";
         }
     }
 }

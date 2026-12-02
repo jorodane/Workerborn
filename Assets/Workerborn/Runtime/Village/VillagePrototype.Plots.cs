@@ -11,10 +11,19 @@ namespace Workerborn
 
         private VillageRules CreateVillageRules()
         {
-            var employer = FindInteraction(VillageRole.Farmer)?.Definition;
-            var (intro, expansion, foundation) = settings.GetQuests(employer);
+            var residents = new List<NpcDefinition>();
+            foreach (var npc in npcs)
+                if (npc != null && npc.Definition != null && !residents.Contains(npc.Definition))
+                    residents.Add(npc.Definition);
+            foreach (var facility in settings.PlotFacilities)
+                if (facility != null && facility.Prefab != null)
+                    foreach (var npc in facility.Prefab.GetComponentsInChildren<VillageInteractable>(true))
+                        if (npc.Definition != null && !residents.Contains(npc.Definition))
+                            residents.Add(npc.Definition);
+            var (intro, expansion, foundation) = settings.GetQuestsFor(residents);
             villageQuests = new[] { intro, expansion, foundation };
-            var rules = settings.CreateRules(employer);
+            var rules = settings.CreateRulesFor(residents);
+            rules.GuidedIncarnation = rebirthZone != null && rebirthZone.CanGuideIncarnation;
             foreach (var plot in mapRoot.GetComponentsInChildren<VillagePlot>(true))
             {
                 if (!plot.IsConfigured || !buildPlots.TryAdd(plot.Id, plot))
@@ -88,6 +97,8 @@ namespace Workerborn
         {
             foreach (var plot in buildPlots.Values)
                 plot.BindCharacters(this);
+            if (initialized)
+                hud.Jobs?.RefreshProviders();
         }
 
         internal void RegisterPlotCrop(HarvestableCrop crop, string id)
@@ -96,7 +107,7 @@ namespace Workerborn
             crop.EnsureInitialized();
             pickupPool.CanSpawn(crop.Definition?.PickupPrefab);
             allCrops.Add(crop);
-            if (crop.gameObject.activeInHierarchy && crop.Definition?.ItemId == ItemIds.Potato)
+            if (crop.gameObject.activeInHierarchy && crop.Definition != null)
                 crops.Add(crop);
         }
 

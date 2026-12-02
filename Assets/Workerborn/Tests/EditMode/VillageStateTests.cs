@@ -219,12 +219,12 @@ namespace Workerborn.Tests
         [Test]
         public void ExpandedWorldCreatesLargerOrdersAsWellAsMorePlants()
         {
-            var state = VillageState.Restore(new VillageSave { farmLevel = 2 });
+            var state = VillageState.Restore(new VillageSave { farmLevel = 2 }, PrototypeTestContent.Rules());
             state.TryAcceptJob();
             Assert.That(state.JobRequirement, Is.EqualTo(10));
             Assert.That(state.JobReward, Is.EqualTo(75));
             Assert.That(state.JobExperience, Is.EqualTo(55));
-            Assert.That(VillageState.Restore(state.Export()).JobRequirement, Is.EqualTo(10));
+            Assert.That(VillageState.Restore(state.Export(), state.Rules).JobRequirement, Is.EqualTo(10));
         }
 
         [Test]
@@ -317,11 +317,11 @@ namespace Workerborn.Tests
         [Test]
         public void InvalidActiveJobTermsAreRejectedOnLoad()
         {
-            var state = new VillageState();
+            var state = new VillageState(PrototypeTestContent.Rules());
             state.TryAcceptJob();
             var save = state.Export();
             save.jobReward = -1;
-            Assert.Throws<ArgumentException>(() => VillageState.Restore(save));
+            Assert.Throws<ArgumentException>(() => VillageState.Restore(save, state.Rules));
         }
 
         private static VillageState Funded()
@@ -330,15 +330,15 @@ namespace Workerborn.Tests
             {
                 gold = 500, level = 3, totalLevel = 10, ap = 20, skillRank = 2,
                 career = 4, introAccepted = true, introClaimed = true
-            });
+            }, PrototypeTestContent.Rules());
         }
 
         [Test]
         public void FirstJobQuestGrantsGrowthBeforeRebirthBecomesAvailable()
         {
-            var state = new VillageState();
+            var state = new VillageState(PrototypeTestContent.Rules());
             Assert.That(state.LearnSkill(SkillId.SoulGrowth), Is.True);
-            state.MeetFarmer();
+            state.AcceptIntroQuest();
             Assert.That(state.TryAcceptJob(), Is.True);
             for (int i = 0; i < 3; i++)
             {
@@ -380,7 +380,7 @@ namespace Workerborn.Tests
         [Test]
         public void JobFailsAtDeadlineAndCannotPayAfterClosing()
         {
-            var state = new VillageState();
+            var state = new VillageState(PrototypeTestContent.Rules());
             state.TryAcceptJob();
             state.Inventory.TryAdd(ItemIds.Potato, 6);
             state.AdvanceTime(200f);
@@ -394,7 +394,7 @@ namespace Workerborn.Tests
         [Test]
         public void JobRewardAndIntroQuestCannotBeClaimedTwice()
         {
-            var state = new VillageState();
+            var state = new VillageState(PrototypeTestContent.Rules());
             Assert.That(state.CanClaimIntroQuest, Is.False);
             state.TryAcceptJob();
             Assert.That(state.CanClaimIntroQuest, Is.False);
@@ -455,7 +455,7 @@ namespace Workerborn.Tests
         [Test]
         public void QuestProgressKeepsTheDeliveryCountAndCompletesAfterTheFinalAction()
         {
-            var state = new VillageState();
+            var state = new VillageState(PrototypeTestContent.Rules());
             Assert.That(state.TryAcceptJob(), Is.True);
             string item = state.Rules.JobItemId;
             string name = ItemCatalog.Get(item).Name;
@@ -499,7 +499,7 @@ namespace Workerborn.Tests
         [Test]
         public void QuestProgressPreferencesSurviveAProfileReloadAndNewContractsDefaultToVisible()
         {
-            var state = new VillageState();
+            var state = new VillageState(PrototypeTestContent.Rules());
             Assert.That(state.TryAcceptJob(), Is.True);
             Assert.That(state.ShowsQuestProgress(VillageQuestPage.FarmJob), Is.True);
             Assert.That(state.ShowsQuestProgress(VillageQuestPage.FirstWork), Is.True);
@@ -519,7 +519,7 @@ namespace Workerborn.Tests
         [Test]
         public void InsufficientDeliveryDoesNotSpendItemsOrAwardAnything()
         {
-            var state = new VillageState();
+            var state = new VillageState(PrototypeTestContent.Rules());
             state.TryAcceptJob();
             state.Inventory.TryAdd(ItemIds.Potato, 5);
             Assert.That(state.TryDeliverJob(), Is.False);
@@ -539,6 +539,7 @@ namespace Workerborn.Tests
             state.TryWaitForWork();
             Assert.That(state.TryRebirth(), Is.True);
             Assert.That(state.Career, Is.EqualTo(4));
+            Assert.That(state.TryIncarnate(default(CharacterLook).Validated().ToSelection()), Is.True);
             Assert.That(state.TryAcceptJob(), Is.True);
             Assert.That(state.JobRequirement, Is.EqualTo(10));
         }
@@ -1106,7 +1107,7 @@ namespace Workerborn.Tests
             var state = Funded();
             Assert.That(state.TryBuyForPlacement(ItemIds.FishingRod, 1), Is.True);
             Assert.That(state.Inventory.Count(ItemIds.FishingRod), Is.Zero);
-            state = VillageState.Restore(state.Export());
+            state = VillageState.Restore(state.Export(), state.Rules);
             Assert.That(state.CursorItem.Condition, Is.EqualTo(new EquipmentCondition(ItemCatalog.Get(ItemIds.FishingRod).MaxDurability)));
             Assert.That(state.TryEquip(0), Is.True);
             Assert.That(state.CursorItem, Is.Null);
@@ -1400,7 +1401,7 @@ namespace Workerborn.Tests
             state.TryAcceptJob();
             state.Inventory.TryAdd(ItemIds.Potato, 10);
             state.TryHarvest(2, false, out _);
-            var restored = VillageState.Restore(state.Export());
+            var restored = VillageState.Restore(state.Export(), state.Rules);
             Assert.That(restored.Gold, Is.EqualTo(state.Gold));
             Assert.That(restored.SkillRank, Is.EqualTo(state.SkillRank));
             Assert.That(restored.Job, Is.EqualTo(JobStatus.Active));

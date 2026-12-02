@@ -15,7 +15,7 @@ namespace Workerborn
         internal const int MaximumStockEntries = 64;
         internal const int MerchantColumns = VillageState.InventoryColumns;
         internal const int MerchantRows = 8;
-        public string id, initiator, recipient, initiatorName, recipientName, speaker, line;
+        public string id, initiator, recipient, initiatorName, recipientName, speaker, speakerId, line;
         public bool peer, shared, storyLocked;
         public ConversationWindow window;
         public int version, gold;
@@ -62,6 +62,7 @@ namespace Workerborn
                         return false;
                     current.line = line;
                     current.speaker = source.name;
+                    current.speakerId = source.id;
                     break;
                 case ConversationCommand.Share:
                     current.shared = share;
@@ -148,7 +149,9 @@ namespace Workerborn
             published.shared = state.shared && !state.storyLocked;
             if (published.shared)
             {
-                published.speaker = VillageChatText.CleanName(state.speaker, published.recipientName);
+                published.speakerId = published.Includes(state.speakerId) ? state.speakerId : null;
+                published.speaker = published.speakerId == published.initiator ? published.initiatorName :
+                    published.speakerId == published.recipient ? published.recipientName : VillageChatText.CleanName(state.speaker, published.recipientName);
                 published.line = state.line?.Length > ConversationSnapshot.MaximumLineLength
                     ? state.line.Substring(0, ConversationSnapshot.MaximumLineLength) : state.line;
                 published.window = state.window is ConversationWindow.MerchantShop or ConversationWindow.PersonalShop

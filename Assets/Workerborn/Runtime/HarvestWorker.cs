@@ -203,12 +203,12 @@ namespace Workerborn
             worldCamera = camera;
         }
 
-        internal void UseActionPresentation(HarvestWorker source)
+        internal void UseActionPresentation(VillageSettings settings)
         {
             if (attackClip == null)
-                attackClip = source.attackClip;
+                attackClip = settings.BasicAttack;
             if (fishingBobberPrefab == null)
-                fishingBobberPrefab = source.fishingBobberPrefab;
+                fishingBobberPrefab = settings.FishingBobber;
         }
 
         public void Initialize(Camera camera, WorkerAnimation animations)

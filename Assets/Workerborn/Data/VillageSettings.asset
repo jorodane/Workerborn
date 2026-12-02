@@ -73,6 +73,7 @@ MonoBehaviour:
   introQuest: {fileID: 11400000, guid: a316910e63955ff3a8de8de6d0d1fb03, type: 2}
   expansionQuest: {fileID: 11400000, guid: 9fd82f28b7565027ae8cd208ef37e123, type: 2}
   player: {fileID: 11400000, guid: 1ba8002aba425f66a1f39dff4e92351b, type: 2}
+  playerPrefab: {fileID: 100570, guid: a683e1244927520e8544cedea493d700, type: 3}
   interfaceFont: {fileID: 11400000, guid: 983a7b11a9c95d02b17b50fcf036fa03, type: 2}
   cursors: {fileID: 11400000, guid: 0899ed9264a75ab09c57cec515a85035, type: 2}
   timber: {fileID: 11400000, guid: 9d1b5d7c538c5e69b7eb0e8aa12fad54, type: 2}
@@ -284,6 +285,20 @@ MonoBehaviour:
   conversationWave: {fileID: 3094330708855449807, guid: 2ca145d436cfd7647afdc69628ba7962, type: 3}
   conversationNod: {fileID: 3094330708855449807, guid: aebbf5f310305114e8a2aba689949942, type: 3}
   conversationTalk: {fileID: 3094330708855449807, guid: 5277e5180e302184fb73653674a14c85, type: 3}
+  basicAttack: {fileID: 992911294148604404, guid: dddab171c4921bd4aa92cfec58cc6a53, type: 3}
+  fishingBobber: {fileID: 100015, guid: b0904e8a70d85938824fae2360acc308, type: 3}
+  groundSit: {fileID: 3094330708855449807, guid: 99b0420829b9c8e4fa745e88563277ef, type: 3}
+  groundSitBegin: {fileID: 3094330708855449807, guid: 93f637b1ace6efd409cf0546eb8cde85, type: 3}
+  groundSitFinish: {fileID: 3094330708855449807, guid: b64140b43e4559b4194b522596f62db1, type: 3}
+  seatSit: {fileID: 3094330708855449807, guid: fb20771c14d3a614d9cb9a8bfd52d6b3, type: 3}
+  seatSitBegin: {fileID: 3094330708855449807, guid: 1824d4618e2464b4192d6586093e312e, type: 3}
+  seatSitFinish: {fileID: 3094330708855449807, guid: f3c52eacd2163f3439014aef89728a61, type: 3}
+  jump: {fileID: 8973767263969007744, guid: 2035f8d45874b4e47a2c15ea2fa026fb, type: 3}
+  gatherSuccess: {fileID: 3094330708855449807, guid: 3896161f581ae2142b00aace91cc37ed, type: 3}
+  gatherFailure: {fileID: 3094330708855449807, guid: a4aa72ceb1bc95946860f680bb0b1a99, type: 3}
+  turnLeft: {fileID: 3094330708855449807, guid: 9cc63407e9eb8204babf8fc94b95f3e1, type: 3}
+  turnRight: {fileID: 3094330708855449807, guid: b4ae722a24b2a8d4b98cbe5ddda51e41, type: 3}
+  startHour: 8
   minutesPerSecond: 3
   wakeHour: 6
   collapseHour: 24

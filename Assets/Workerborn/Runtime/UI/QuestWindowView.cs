@@ -64,11 +64,13 @@ namespace Workerborn
                     $"남은 인정 인원 {s.LegendPlacesAvailable}명", Game.Settings.FindItem(r.LegendRewardItem)?.Icon,
                     Progress(s.Inventory.AvailableCount(ItemIds.Timber), r.LegendTrialTimber));
             }
-            if (ShowRow(job, IsActive(VillageQuestPage.FarmJob)))
+            var contract = s.CurrentJobRule;
+            if (ShowRow(job, contract != null && IsActive(VillageQuestPage.FarmJob)))
             {
-                int amount = s.Inventory.AvailableCount(r.JobItemId);
-                BindRow(job, jobDisplay, jobTracking, VillageQuestPage.FarmJob, r.JobTitle, $"{amount}/{s.JobRequirement}  ·  {r.JobEnd / 60:00}:{r.JobEnd % 60:00}",
-                    Game.Settings.FindItem(r.JobDocumentItemId)?.Icon, Progress(amount, s.JobRequirement));
+                int amount = s.Inventory.AvailableCount(contract.ItemId);
+                BindRow(job, jobDisplay, jobTracking, VillageQuestPage.FarmJob, contract.Title,
+                    $"{amount}/{s.JobRequirement}  ·  {contract.End / 60:00}:{contract.End % 60:00}",
+                    Game.Settings.FindItem(contract.DocumentItemId)?.Icon, Progress(amount, s.JobRequirement));
             }
         }
 

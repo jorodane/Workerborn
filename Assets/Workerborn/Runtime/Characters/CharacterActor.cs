@@ -38,6 +38,14 @@ namespace Workerborn
         }
         internal CharacterLook CurrentLook => customLook ?? Appearance.DefaultLook;
 
+        internal void BindPlayerSettings(VillageSettings settings)
+        {
+            var previous = Appearance;
+            playerSettings = settings;
+            if (Appearance != previous)
+                RebuildAppearance();
+        }
+
         internal void ApplyProfileLook(CharacterLook look)
         {
             customLook = look.Validated();

@@ -6,9 +6,10 @@ namespace Workerborn.Tests
 {
     public sealed class FoundationTests
     {
-        private static VillageRules Rules() => new VillageRules
+        private static VillageRules Rules()
         {
-            Foundation = new FarmFoundationRules
+            var rules = PrototypeTestContent.Rules();
+            rules.Foundation = new FarmFoundationRules
             {
                 Title = "첫 농장",
                 TimberItemId = ItemIds.Timber,
@@ -16,9 +17,10 @@ namespace Workerborn.Tests
                 DocumentItemId = ItemIds.TimberContract,
                 RewardAP = 2,
                 RewardExperience = 12
-            },
-            JobDocumentItemId = ItemIds.FarmContract
-        };
+            };
+            rules.JobDocumentItemId = ItemIds.FarmContract;
+            return rules;
+        }
 
         [Test]
         public void TwoLivesConnectBareHandEconomyTimberAndFarmContracts()
@@ -77,7 +79,7 @@ namespace Workerborn.Tests
             Assert.That(state.Equipment, Is.Empty);
             Assert.That(state.Inventory.Entries, Is.Empty);
 
-            state.FinishGuideVisit();
+            Assert.That(state.TryIncarnate(default(CharacterLook).Validated().ToSelection()), Is.True);
             Assert.That(state.TryAcceptJob(), Is.True);
             Assert.That(state.Inventory.Count(ItemIds.FarmContract), Is.EqualTo(1));
             int retail = ItemCatalog.Get(rules.JobItemId).Price * state.JobRequirement;

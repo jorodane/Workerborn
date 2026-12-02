@@ -58,9 +58,8 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 30;
+        public const int ProtocolVersion = 31;
         public const string MenuScene = "MainMenu";
-        public const string VillageScene = "VillagePrototype";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;
         private const float SaveInterval = 15f;
@@ -166,8 +165,14 @@ namespace Workerborn
             if (IsDedicated)
             {
                 Application.targetFrameRate = 30;
-                if (SceneManager.GetActiveScene().name != VillageScene)
-                    SceneManager.LoadScene(VillageScene);
+                if (VillageStartup.Load() is not { BuildIndex: >= 0 } configuration)
+                {
+                    Debug.LogError("Assign the world entry scene in Resources/VillageStartup and include it in the dedicated build.");
+                    Application.Quit(1);
+                    return;
+                }
+                if (SceneManager.GetActiveScene().buildIndex != configuration.BuildIndex)
+                    SceneManager.LoadScene(configuration.BuildIndex);
                 return;
             }
             var args = Environment.GetCommandLineArgs();
@@ -313,8 +318,13 @@ namespace Workerborn
 
         private void OpenVillage()
         {
+            if (VillageStartup.Load() is not { BuildIndex: >= 0 } configuration)
+            {
+                FailConnect("시작 지역이 설정되어 있지 않아요. 월드 씬을 확인해 주세요.");
+                return;
+            }
             Busy = true;
-            SceneManager.LoadScene(VillageScene);
+            SceneManager.LoadScene(configuration.BuildIndex);
         }
 
         private void ConfigureCloudArea(RebirthZone zone)

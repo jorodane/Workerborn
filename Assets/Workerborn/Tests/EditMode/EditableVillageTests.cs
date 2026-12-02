@@ -133,9 +133,12 @@ namespace Workerborn.Tests
         [Test]
         public void DesignerChangesAffectNewJobsButPreserveAnAcceptedContract()
         {
-            var state = new VillageState(); state.TryAcceptJob();
-            var rules = new VillageRules { MinutesPerSecond = 10f, JobStart = 600, JobEnd = 1200,
-                JobTiers = new[] { new JobTier(0, 12, 90, 70) } };
+            var state = new VillageState(PrototypeTestContent.Rules()); state.TryAcceptJob();
+            var rules = PrototypeTestContent.Rules();
+            rules.MinutesPerSecond = 10f;
+            rules.InitialMinute = rules.JobStart = 600;
+            rules.JobEnd = 1200;
+            rules.JobTiers = new[] { new JobTier(0, 12, 90, 70) };
             var restored = VillageState.Restore(state.Export(), rules);
             Assert.That(restored.JobRequirement, Is.EqualTo(6));
             Assert.That(restored.JobReward, Is.EqualTo(45));

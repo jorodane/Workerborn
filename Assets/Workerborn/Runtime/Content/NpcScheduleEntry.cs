@@ -53,13 +53,13 @@ namespace Workerborn
 
         private bool MatchesJob(VillageState state, PartTimeJobDefinition job)
         {
-            if (job == null)
+            if (job == null || string.IsNullOrWhiteSpace(job.Id))
                 return false;
-            bool villageJob = job.Id == state.Rules.JobId;
-            if (villageJob && !state.FarmAvailable)
+            var rule = state.Rules.FindJob(job.Id);
+            if (rule != null && !rule.IsAvailable(state))
                 return false;
-            int start = villageJob ? state.Rules.JobStart : job.StartMinute;
-            int end = villageJob ? state.Rules.JobEnd : job.EndMinute;
+            int start = rule?.Start ?? job.StartMinute;
+            int end = rule?.End ?? job.EndMinute;
             return start < end && state.Minute >= Math.Max(0, start - Math.Max(0, leadMinutes)) && state.Minute < end;
         }
     }

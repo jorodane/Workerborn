@@ -63,6 +63,7 @@ namespace Workerborn.Tests
         public void CampaignOwnsThePlacementAgainstAStaleCheckpointAndAfterReload()
         {
             var rules = Rules();
+            rules.GuidedIncarnation = true;
             var sites = new Dictionary<string, string>();
             var campaign = new VillageCampaign(rules, sites, 0, 0);
             Assert.That(campaign.Connect("a", "일꾼", out var a), Is.True);

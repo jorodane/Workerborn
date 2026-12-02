@@ -161,18 +161,27 @@ namespace Workerborn
             return true;
         }
 
-        private VillageInteriorMap GuestRoomForRecovery()
+        private VillageInteriorMap GuestRoomForRecovery(HarvestWorker sleeper)
         {
-            if (CurrentInterior?.Bed != null)
-                return CurrentInterior;
-            if (CurrentInterior?.GuestRoom != null)
-                return CurrentInterior.GuestRoom;
-            if (interiors.TryGetValue("inn", out var inn) && inn.GuestRoom != null)
-                return inn.GuestRoom;
+            var current = InteriorAt(sleeper.StandingPosition.x, sleeper.StandingPosition.z);
+            if (current?.Bed != null)
+                return current;
+            if (current?.GuestRoom?.Bed != null)
+                return current.GuestRoom;
+            VillageInteriorMap nearest = null;
+            float distance = float.PositiveInfinity;
             foreach (var room in interiors.Values)
-                if (room.GuestRoom != null)
-                    return room.GuestRoom;
-            return null;
+            {
+                if (room.GuestRoom?.Bed == null || !CanEnterInterior(sleeper, room.GuestRoom))
+                    continue;
+                float fromRecoveryPoint = (room.Entrance.Approach.position - restPoint.position).sqrMagnitude;
+                if (fromRecoveryPoint < distance)
+                {
+                    nearest = room.GuestRoom;
+                    distance = fromRecoveryPoint;
+                }
+            }
+            return nearest;
         }
 
         private VillageInteriorMap InteriorAt(float x, float z)

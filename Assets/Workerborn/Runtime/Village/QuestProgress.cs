@@ -85,10 +85,10 @@ namespace Workerborn
         {
             VillageQuestPage.FarmFoundation when state.Rules.Foundation != null =>
                 state.FarmAvailable ? QuestProgressStatus.Completed : QuestProgressStatus.Active,
-            VillageQuestPage.FirstWork when state.IntroClaimed => QuestProgressStatus.Completed,
-            VillageQuestPage.FirstWork when state.FarmAvailable && state.IntroAccepted => QuestProgressStatus.Active,
+            VillageQuestPage.FirstWork when state.Rules.HasIntroQuest && state.IntroClaimed => QuestProgressStatus.Completed,
+            VillageQuestPage.FirstWork when state.Rules.HasIntroQuest && state.FarmAvailable && state.IntroAccepted => QuestProgressStatus.Active,
             VillageQuestPage.Expansion when state.ExpansionQuestActive || state.FarmUpgradePending => QuestProgressStatus.Active,
-            VillageQuestPage.Expansion when state.FarmAvailable && state.FarmLevel >= state.Rules.ExpandedStage => QuestProgressStatus.Completed,
+            VillageQuestPage.Expansion when state.Rules.HasExpansionQuest && state.FarmAvailable && state.FarmLevel >= state.Rules.ExpandedStage => QuestProgressStatus.Completed,
             VillageQuestPage.FarmJob when state.Job == JobStatus.Completed => QuestProgressStatus.Completed,
             VillageQuestPage.FarmJob when state.Job == JobStatus.Active => QuestProgressStatus.Active,
             VillageQuestPage.LegendFounding when state.Rules.LegendFoundingTimber > 0 =>
@@ -98,9 +98,12 @@ namespace Workerborn
             _ => QuestProgressStatus.Inactive
         };
 
-        internal static void Read(VillageState state, string player, string farmer, string well, List<QuestProgress> result)
+        internal static void Read(VillageState state, string player, string farmer, string well, List<QuestProgress> result,
+            string jobProvider = null, string foundationProvider = null, string expansionProvider = null)
         {
             var rules = state.Rules;
+            foundationProvider ??= farmer;
+            expansionProvider ??= farmer;
             result.Clear();
             if (rules.Foundation is { } foundation &&
                 Begin(VillageQuestPage.FarmFoundation, foundation.Title, foundation.Importance, out var farmStatus))
@@ -111,11 +114,11 @@ namespace Workerborn
                 switch (state.FoundationStage)
                 {
                     case FarmFoundationStage.WaitingForContract:
-                        Add(farmStatus, new[] { new QuestObjective($"{farmer}에게 목재 계약서 받기") });
+                        Add(farmStatus, new[] { new QuestObjective($"{foundationProvider}에게 목재 계약서 받기") });
                         break;
                     case FarmFoundationStage.CollectingTimber:
                         Add(farmStatus, new[] { delivery, new QuestObjective("농장 부지 정하기") },
-                            delivery.Complete ? QuestFinish.Delivery : QuestFinish.None, $"{farmer}에게 납품");
+                            delivery.Complete ? QuestFinish.Delivery : QuestFinish.None, $"{foundationProvider}에게 납품");
                         break;
                     case FarmFoundationStage.SelectingSite:
                         Add(farmStatus, new[] { delivery, new QuestObjective("농장 부지 정하기") });
@@ -136,12 +139,13 @@ namespace Workerborn
                     new QuestObjective("기부금", state.DonatedGold, state.ExpansionGoldRequired),
                     new QuestObjective(ItemCatalog.Get(rules.DonationItemId).Name, state.DonatedPotatoes, state.ExpansionItemsRequired)
                 }, state.FarmUpgradePending || state.CanConfirmExpansion ? QuestFinish.Report : QuestFinish.None,
-                    state.FarmUpgradePending ? $"{well}에서 시대 전환" : $"{farmer}에게 보고");
+                state.FarmUpgradePending ? $"{well}에서 시대 전환" : $"{expansionProvider}에게 보고");
 
-            if (Begin(VillageQuestPage.FarmJob, rules.JobTitle, rules.JobQuestImportance, out var jobStatus))
+            var job = state.CurrentJobRule;
+            if (job != null && Begin(VillageQuestPage.FarmJob, job.Title, job.Importance, out var jobStatus))
             {
-                var goods = new QuestObjective(ItemCatalog.Get(rules.JobItemId).Name, state.Inventory.Count(rules.JobItemId), state.JobRequirement);
-                Add(jobStatus, new[] { goods }, goods.Complete ? QuestFinish.Delivery : QuestFinish.None, $"{farmer}에게 납품");
+                var goods = new QuestObjective(ItemCatalog.Get(job.ItemId).Name, state.Inventory.Count(job.ItemId), state.JobRequirement);
+                Add(jobStatus, new[] { goods }, goods.Complete ? QuestFinish.Delivery : QuestFinish.None, $"{jobProvider ?? farmer}에게 납품");
             }
 
             if (Begin(VillageQuestPage.LegendFounding, "전설의 나무꾼 이야기", rules.LegendFoundingImportance, out var foundingStatus))

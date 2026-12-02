@@ -1,0 +1,303 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace Workerborn.Tests
+{
+    public sealed class ContentWorldTests
+    {
+        private const string AssetRoot = "Assets/Workerborn/";
+        private Scene scene;
+        private string saveDirectory;
+        private readonly List<Object> ownedAssets = new List<Object>();
+        private GameObject worldRoot;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            var previous = SceneManager.GetActiveScene();
+            scene = SceneManager.CreateScene("Workerborn independent world " + Guid.NewGuid().ToString("N"));
+            SceneManager.SetActiveScene(scene);
+            if (previous.IsValid() && previous.isLoaded)
+                yield return SceneManager.UnloadSceneAsync(previous);
+            saveDirectory = Path.Combine(Application.temporaryCachePath, "workerborn-content-" + Guid.NewGuid().ToString("N"));
+            VillageSaveStore.DirectoryOverride = saveDirectory;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            if (worldRoot != null)
+                Object.Destroy(worldRoot);
+            var empty = SceneManager.CreateScene("Workerborn content test cleanup " + Guid.NewGuid().ToString("N"));
+            SceneManager.SetActiveScene(empty);
+            if (scene.IsValid() && scene.isLoaded)
+                yield return SceneManager.UnloadSceneAsync(scene);
+            foreach (var asset in ownedAssets)
+                if (asset != null)
+                    Object.Destroy(asset);
+            ownedAssets.Clear();
+            VillageSaveStore.DirectoryOverride = null;
+            ItemCatalog.ResetDefaults();
+            if (Directory.Exists(saveDirectory))
+                Directory.Delete(saveDirectory, recursive: true);
+        }
+
+        [UnityTest]
+        public IEnumerator EmptyWorldStartsAndRestoresThePlayerWithoutDemoResidentsJobsOrFacilities()
+        {
+            var game = CreateWorld(withContent: false);
+            yield return null;
+            AssertEmptyWorld(game);
+            Vector3 destination = new Vector3(-3f, 0f, 3f);
+            game.Worker.CommandMove(destination);
+            yield return Until(() => game.Worker.InReach(destination, .25f), 5f);
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Axe, 1), Is.True);
+            Assert.That(game.State.TryEquip(game.State.Inventory.Entries[0].Id), Is.True);
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Gold, 25), Is.True);
+            Assert.That(game.SaveGame(false), Is.True);
+            Assert.That(VillageSaveStore.HasSave, Is.True);
+            Vector3 savedPosition = game.Worker.StandingPosition;
+
+            Object.Destroy(worldRoot);
+            yield return null;
+            game = CreateWorld(withContent: false);
+            yield return null;
+            AssertEmptyWorld(game);
+            Assert.That(game.Worker.InReach(savedPosition, .25f), Is.True);
+            Assert.That(game.State.Equipment[EquipmentSlot.MainHand], Is.EqualTo(ItemIds.Axe));
+            Assert.That(game.State.Gold, Is.EqualTo(25));
+        }
+
+        [UnityTest]
+        public IEnumerator NewResidentJobRegionAndFacilityUseTheSameRuntimeWithoutTheDemoContent()
+        {
+            var game = CreateWorld(withContent: true);
+            yield return null;
+            var provider = game.Interactables.Single();
+            Assert.That(provider.DisplayName, Is.EqualTo("새 작업자"));
+            Assert.That(provider.Role, Is.EqualTo(VillageRole.Resident));
+            Assert.That(game.CurrentArea.Name, Is.EqualTo("바람 언덕"));
+            Assert.That(game.Hud.Jobs.Jobs.Single().Id, Is.EqualTo("hill_branch_delivery"));
+            Assert.That(game.Hud.Jobs.Jobs.Single().Workplace, Is.SameAs(provider));
+            Assert.That(game.FindInteraction(VillageRole.Farmer), Is.Null);
+            Assert.That(game.State.IntroAccepted, Is.False);
+            var plot = game.BuildPlots.Single();
+            Assert.That(game.BuildFacility(plot, 0), Is.True);
+            Assert.That(plot.InstalledFacility.Id, Is.EqualTo("hill_workshop"));
+            var resident = provider.GetComponent<HarvestWorker>();
+            var facility = plot.GetComponentInChildren<VillageFacility>();
+            yield return Until(() => provider.Routine.Activity == NpcActivity.Working &&
+                resident.InReach(facility.StandingPoint.position, .5f), 8f);
+
+            provider.RequestInteraction(game.Worker);
+            yield return Until(() => game.Hud.IsSpeakingWith(provider), 8f);
+            var conversation = game.Hud.GetComponentInChildren<ConversationWindowView>();
+            yield return Until(() => ButtonFor(conversation, "아르바이트") != null, 3f);
+            ButtonFor(conversation, "아르바이트").onClick.Invoke();
+            yield return Until(() => ButtonFor(conversation, "일을 맡는다") != null, 3f);
+            ButtonFor(conversation, "일을 맡는다").onClick.Invoke();
+            Assert.That(game.State.Job, Is.EqualTo(JobStatus.Active));
+            Assert.That(game.State.JobRequirement, Is.EqualTo(3));
+            Assert.That(game.State.CurrentJobRule.Id, Is.EqualTo("hill_branch_delivery"));
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Branch, 3), Is.True);
+            Assert.That(game.QuestTrackingTarget(VillageQuestPage.FarmJob), Is.SameAs(provider));
+            game.Hud.CloseDialogue();
+            provider.RequestInteraction(game.Worker);
+            yield return Until(() => game.Hud.IsSpeakingWith(provider), 8f);
+            conversation = game.Hud.GetComponentInChildren<ConversationWindowView>();
+            yield return Until(() => ButtonFor(conversation, "아르바이트") != null, 3f);
+            ButtonFor(conversation, "아르바이트").onClick.Invoke();
+            yield return Until(() => ButtonFor(conversation, "납품한다") != null, 3f);
+            ButtonFor(conversation, "납품한다").onClick.Invoke();
+            Assert.That(game.State.Gold, Is.EqualTo(17));
+            Assert.That(game.State.Job, Is.EqualTo(JobStatus.Completed));
+            Assert.That(game.State.IntroAccepted, Is.False);
+            Assert.That(game.SaveGame(false), Is.True);
+
+            Object.Destroy(worldRoot);
+            yield return null;
+            game = CreateWorld(withContent: true);
+            yield return null;
+            Assert.That(game.CurrentArea.Name, Is.EqualTo("바람 언덕"));
+            Assert.That(game.BuildPlots.Single().InstalledFacility.Id, Is.EqualTo("hill_workshop"));
+            Assert.That(game.State.JobRecord("hill_branch_delivery").completions, Is.EqualTo(1));
+            Assert.That(game.State.Gold, Is.EqualTo(17));
+            Assert.That(game.Interactables.Single().GetComponent<HarvestWorker>().CharacterId, Is.EqualTo("hill_worker"));
+        }
+
+        private void AssertEmptyWorld(VillagePrototype game)
+        {
+            Assert.That(game.State, Is.Not.Null);
+            Assert.That(game.Worker, Is.Not.Null);
+            Assert.That(game.InRebirthZone, Is.False);
+            Assert.That(game.State.AwaitingIncarnation, Is.False);
+            Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.True);
+            Assert.That(game.Worker.GetComponent<UnityEngine.AI.NavMeshAgent>().isOnNavMesh, Is.True);
+            Assert.That(game.Interactables, Is.Empty);
+            Assert.That(game.Crops, Is.Empty);
+            Assert.That(game.BuildPlots, Is.Empty);
+            Assert.That(game.State.Rules.Jobs, Is.Empty);
+            Assert.That(game.Hud.Jobs.Jobs, Is.Empty);
+            var quests = new List<QuestProgress>();
+            QuestProgress.Read(game.State, game.LegendPlayerId, "의뢰인", "시대 전환 장소", quests);
+            Assert.That(quests, Is.Empty);
+        }
+
+        private VillagePrototype CreateWorld(bool withContent)
+        {
+            worldRoot = new GameObject("World shell");
+            worldRoot.SetActive(false);
+            var map = Child(worldRoot.transform, "Map");
+            var terrainData = new TerrainData { heightmapResolution = 33, size = new Vector3(40f, 2f, 40f) };
+            ownedAssets.Add(terrainData);
+            var terrain = Terrain.CreateTerrainGameObject(terrainData).GetComponent<Terrain>();
+            terrain.transform.SetParent(map, false);
+            terrain.transform.localPosition = new Vector3(-20f, 0f, -20f);
+            var navigation = worldRoot.AddComponent<VillageNavigation>();
+            Set(navigation, "terrain", terrain);
+            Set(navigation, "obstacleRoot", map);
+            var settings = Object.Instantiate(Load<VillageSettings>("Data/VillageSettings.asset"));
+            ownedAssets.Add(settings);
+            Set(settings, "defaultJob", null);
+            Set(settings, "introQuest", null);
+            Set(settings, "expansionQuest", null);
+            Set(settings, "farmFoundation", null);
+            Set(settings, "woodcuttingLegend", null);
+            Set(settings, "dialogueOffers", Array.Empty<DialogueOffer>());
+            Set(settings, "npcConversations", Array.Empty<NpcConversation>());
+            Set(settings, "plotFacilities", Array.Empty<PlotFacilityDefinition>());
+            Set(settings, "minutesPerSecond", .1f);
+            var camera = Child(worldRoot.transform, "Camera").gameObject.AddComponent<Camera>();
+            var rig = camera.gameObject.AddComponent<VillageCameraRig>();
+            var hud = Object.Instantiate(Load<GameObject>("Prefabs/UI/VillageHUD.prefab"), worldRoot.transform).GetComponent<VillageHud>();
+            var region = Child(map, "Region").gameObject.AddComponent<VillageMapRegion>();
+            Set(region, "width", 40f);
+            Set(region, "depth", 40f);
+            Set(region, "mapName", withContent ? "바람 언덕" : "빈 지역");
+            Set(region, "mapDescription", withContent ? "새 작업소가 있는 언덕." : "");
+            if (withContent)
+                AddContent(settings, map);
+
+            var game = worldRoot.AddComponent<VillagePrototype>();
+            Set(game, "settings", settings);
+            Set(game, "mapRoot", map);
+            Set(game, "navigation", navigation);
+            Set(game, "worldCamera", camera);
+            Set(game, "cameraRig", rig);
+            Set(game, "hud", hud);
+            Set(game, "mapRegion", region);
+            Set(game, "spawnPoint", Child(worldRoot.transform, "Spawn"));
+            Set(game, "restPoint", Child(worldRoot.transform, "Recovery"));
+            Set(game, "droppedItems", Child(worldRoot.transform, "Drops"));
+            Set(game, "groundPickupTemplate", Load<GameObject>("Prefabs/Items/GroundPickup.prefab").GetComponent<GroundPickup>());
+            Set(game, "interiorsRoot", Child(worldRoot.transform, "Interiors"));
+            worldRoot.SetActive(true);
+            return game;
+        }
+
+        private void AddContent(VillageSettings settings, Transform map)
+        {
+            var facilityType = Asset<VillageFacilityType>();
+            var templateRoot = Child(worldRoot.transform, "Facility template storage");
+            templateRoot.gameObject.SetActive(false);
+            var template = Child(templateRoot, "New workshop");
+            Set(template.gameObject.AddComponent<VillageFacility>(), "facilityType", facilityType);
+            var facility = Asset<PlotFacilityDefinition>();
+            Set(facility, "id", "hill_workshop");
+            Set(facility, "title", "언덕 작업소");
+            Set(facility, "prefab", template.gameObject);
+            Set(settings, "plotFacilities", new[] { facility });
+            var plot = Child(map, "Hill plot").gameObject.AddComponent<VillagePlot>();
+            plot.transform.localPosition = new Vector3(5f, 0f, 3f);
+            Set(plot, "plotId", "hill_plot");
+            Set(plot, "sign", Child(plot.transform, "Plot sign").gameObject.AddComponent<VillagePlotSign>());
+
+            var job = Asset<PartTimeJobDefinition>();
+            Set(job, "id", "hill_branch_delivery");
+            Set(job, "title", "나뭇가지 납품");
+            Set(job, "item", settings.FindItem(ItemIds.Branch));
+            Set(job, "tiers", new[] { new JobTierDefinition { quantity = 3, gold = 17, experience = 4 } });
+            var dialogue = Asset<DialogueDefinition>();
+            Set(dialogue, "topics", new[]
+            {
+                new DialogueTopicDefinition { action = DialogueAction.Greeting, text = "안녕하세요." },
+                new DialogueTopicDefinition { action = DialogueAction.Job, keyword = "아르바이트", text = "나뭇가지를 모아 주세요." }
+            });
+            var resident = Asset<NpcDefinition>();
+            Set(resident, "id", "hill_worker");
+            Set(resident, "displayName", "새 작업자");
+            Set(resident, "appearance", settings.Player);
+            Set(resident, "job", job);
+            Set(resident, "dialogue", dialogue);
+            Set(resident, "startingFood", settings.FindItem(ItemIds.Bread));
+            Set(resident, "startingFoodCount", 3);
+            var schedule = new NpcScheduleEntry();
+            Set(schedule, "activity", NpcActivity.Working);
+            Set(schedule, "facility", facilityType);
+            Set(schedule, "startMinute", 0);
+            Set(schedule, "endMinute", 1440);
+            Set(resident, "dailySchedule", new[] { schedule });
+            var actor = Object.Instantiate(Load<GameObject>("Prefabs/Characters/Player.prefab"), map).GetComponent<CharacterActor>();
+            actor.transform.localPosition = new Vector3(1.5f, 0f, 1f);
+            Set(actor, "playerSettings", null);
+            Set(actor, "npc", resident);
+            var interaction = actor.gameObject.AddComponent<VillageInteractable>();
+            Set(interaction, "definition", resident);
+            interaction.AssignPersistentId("hill_worker");
+        }
+
+        private T Asset<T>() where T : ScriptableObject
+        {
+            var asset = ScriptableObject.CreateInstance<T>();
+            ownedAssets.Add(asset);
+            return asset;
+        }
+
+        private static T Load<T>(string path) where T : Object
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(AssetRoot + path);
+            Assert.That(asset, Is.Not.Null, path);
+            return asset;
+        }
+
+        private static Transform Child(Transform parent, string name)
+        {
+            var child = new GameObject(name).transform;
+            child.SetParent(parent, false);
+            return child;
+        }
+
+        private static void Set(object target, string name, object value)
+        {
+            var field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, name);
+            field.SetValue(target, value);
+        }
+
+        private static Button ButtonFor(ConversationWindowView conversation, string text) =>
+            conversation.GetComponentsInChildren<Button>().FirstOrDefault(button => button.interactable &&
+                button.GetComponentInChildren<TMP_Text>()?.text == text);
+
+        private static IEnumerator Until(Func<bool> condition, float seconds)
+        {
+            float deadline = Time.realtimeSinceStartup + seconds;
+            while (!condition() && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(condition(), Is.True, "The independent world did not reach the expected state.");
+        }
+    }
+}
+#endif

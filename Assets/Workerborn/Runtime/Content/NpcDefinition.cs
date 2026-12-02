@@ -8,7 +8,7 @@ namespace Workerborn
         [SerializeField] private string id;
         [SerializeField] private string displayName;
         [SerializeField] private string occupation;
-        [SerializeField] private VillageRole role;
+        [SerializeField] private VillageRole role = VillageRole.Resident;
         [SerializeField] private CharacterDefinition appearance;
         [SerializeField] private DialogueDefinition dialogue;
         [SerializeField] private PartTimeJobDefinition job;

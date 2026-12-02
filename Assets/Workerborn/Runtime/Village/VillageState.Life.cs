@@ -43,7 +43,8 @@ namespace Workerborn
         private const int EquipmentSetsSaveSchema = 18;
         private const int SingleEquipmentSaveSchema = 21;
         private const int TenColumnInventorySchema = 23;
-        public const int CurrentSaveSchema = TenColumnInventorySchema;
+        private const int JobRecordsSaveSchema = 24;
+        public const int CurrentSaveSchema = JobRecordsSaveSchema;
         public const int LevelLimit = 200;
         private double lifeStartedAt;
         public bool AwaitingIncarnation { get; private set; }
@@ -56,7 +57,7 @@ namespace Workerborn
         public double LifeMinutes => AwaitingIncarnation ? 0 : Math.Max(0, WorldMinute - lifeStartedAt);
         public double RebirthMinutesLeft => Math.Max(0, Rules.RebirthDays * 1440d - LifeMinutes);
         public bool CanRebirth => !AwaitingIncarnation && RebirthMinutesLeft <= 0;
-        public bool CanAdvanceEra => FoundationStage == FarmFoundationStage.ReadyToRebirth || FarmUpgradePending;
+        public bool CanAdvanceEra => FoundationStage == FarmFoundationStage.ReadyToRebirth || Rules.HasExpansionQuest && FarmUpgradePending;
         public int Health { get; private set; }
         public int HealthLimit => 100 + (Level - 1) * Rules.HealthPerLevel;
         public int AttributePoints { get; private set; }
@@ -133,21 +134,30 @@ namespace Workerborn
             nextHarvestReadyAt = long.MaxValue;
             wornEquipment.Items.Clear();
             equipment.Clear();
-            Job = JobStatus.None;
-            LastJobDay = -1;
-            JobRequirement = JobReward = JobExperience = 0;
-            JobRewardItemId = null;
-            JobRewardItemCount = 0;
+            ResetJobContracts();
             LastRestWasCollapse = false;
-            Result(true, "운명의 인도자와 다음 생을 준비하세요.");
+            if (Rules.GuidedIncarnation)
+                Result(true, "운명의 인도자와 다음 생을 준비하세요.");
+            else
+                TryIncarnate(LifeLook.GetValueOrDefault().Validated().ToSelection());
         }
 
         internal static VillageState BeforeFirstLife(VillageRules rules) => new VillageState(rules) { AwaitingIncarnation = true };
 
+        internal static VillageState CreatePlayer(VillageRules rules, CharacterLook look)
+        {
+            var state = BeforeFirstLife(rules);
+            if (!rules.GuidedIncarnation)
+                state.TryIncarnate(look.Validated().ToSelection());
+            return state;
+        }
+
         internal static VillageState RestorePlayer(VillageSave save, VillageRules rules, out bool learnedSoulGrowth)
         {
             var state = Restore(save, rules);
-            learnedSoulGrowth = !state.AwaitingIncarnation && state.LearnSkill(SkillId.SoulGrowth);
+            bool entered = state.AwaitingIncarnation && !state.Rules.GuidedIncarnation &&
+                state.TryIncarnate(state.LifeLook.GetValueOrDefault().Validated().ToSelection());
+            learnedSoulGrowth = entered || (!state.AwaitingIncarnation && state.LearnSkill(SkillId.SoulGrowth));
             return state;
         }
 
@@ -201,10 +211,12 @@ namespace Workerborn
         {
             int previousDay = Day;
             int requirementCharacters = Math.Max(1, world.requirementCharacters);
+            var foundationStage = Rules.Foundation == null ? FarmFoundationStage.Built : (FarmFoundationStage)world.foundationStage;
+            bool expansionPending = Rules.HasExpansionQuest && world.expansionReady;
             bool changed = Era != world.era || Day != world.day || FarmLevel != world.farmLevel ||
-                (int)FoundationStage != world.foundationStage || FarmSiteId != world.farmSiteId ||
+                FoundationStage != foundationStage || FarmSiteId != world.farmSiteId ||
                 TimberDelivered != world.timberDelivered || DonatedGold != world.donatedGold ||
-                DonatedPotatoes != world.donatedItems || FarmUpgradePending != world.expansionReady ||
+                DonatedPotatoes != world.donatedItems || FarmUpgradePending != expansionPending ||
                 CharacterLimit != world.characterLimit || RequirementCharacters != requirementCharacters ||
                 Legend.founders.Length != world.legend.founders.Length || Legend.recognized.Length != world.legend.recognized.Length;
             Era = world.era;
@@ -213,18 +225,18 @@ namespace Workerborn
             SyncNutrition();
             LifeDay = AwaitingIncarnation ? 1 : Math.Max(1, Day - (int)(lifeStartedAt / 1440d));
             FarmLevel = world.farmLevel;
-            FoundationStage = (FarmFoundationStage)world.foundationStage;
+            FoundationStage = foundationStage;
             TimberDelivered = world.timberDelivered;
             FarmSiteId = world.farmSiteId;
             DonatedGold = world.donatedGold;
             DonatedPotatoes = world.donatedItems;
-            FarmUpgradePending = world.expansionReady;
+            FarmUpgradePending = expansionPending;
             CharacterLimit = world.characterLimit;
             RequirementCharacters = requirementCharacters;
             Legend = world.legend;
             if (FoundationStage >= FarmFoundationStage.SelectingSite && changed)
                 RemoveDocument(Inventory, Rules.Foundation?.DocumentItemId);
-            if (Job == JobStatus.Active && (Day != previousDay || Minute >= Rules.JobEnd))
+            if (Job == JobStatus.Active && (Day != previousDay || Minute >= CurrentJobRule.End))
             {
                 ExpireJob();
                 changed = true;

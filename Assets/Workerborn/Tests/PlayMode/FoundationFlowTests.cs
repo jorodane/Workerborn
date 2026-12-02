@@ -12,6 +12,8 @@ namespace Workerborn.Tests
     public sealed class FoundationFlowTests
     {
         private VillagePrototype game;
+        private System.Collections.Generic.IReadOnlyList<HarvestableCrop> PotatoCrops =>
+            game.Crops.Where(crop => crop.Definition?.ItemId == ItemIds.Potato).ToArray();
         private string saveDirectory;
         private float previousTimeScale;
 
@@ -48,7 +50,7 @@ namespace Workerborn.Tests
         public IEnumerator FoundationBuildsTheSelectedPlotAfterReturningFromRebirth()
         {
             var state = game.State;
-            Assert.That(game.Crops, Is.Empty);
+            Assert.That(PotatoCrops, Is.Empty);
             Assert.That(state.Inventory.Entries, Is.Empty);
             yield return Incarnate();
 
@@ -98,8 +100,8 @@ namespace Workerborn.Tests
             Assert.That(state.Life, Is.EqualTo(2));
             Assert.That(state.Inventory.Entries, Is.Empty);
             Assert.That(state.Equipment, Is.Empty);
-            Assert.That(game.Crops.Count, Is.EqualTo(12));
-            Assert.That(game.Crops.All(crop => crop.transform.position.z < -10), Is.True);
+            Assert.That(PotatoCrops.Count, Is.EqualTo(12));
+            Assert.That(PotatoCrops.All(crop => crop.transform.position.z < -10), Is.True);
             yield return Incarnate();
             game.Worker.CommandInteract(game.FindInteraction(VillageRole.Farmer));
             yield return Until(() => game.Hud.IsDialogueOpen);

@@ -16,6 +16,7 @@ namespace Workerborn
         internal Transform Spawn => spawn;
         internal VillageInteractable Guide => guide;
         internal BoxCollider Floor => navigation != null ? navigation.GroundBox : null;
+        internal bool CanGuideIncarnation => Floor != null && spawn != null && guide != null && guide.Definition != null && guide.Role == VillageRole.Guide;
         internal Bounds Area => Floor.bounds;
         internal bool IsGround(Collider hit) => navigation != null && navigation.IsGround(hit);
 

@@ -339,7 +339,7 @@ namespace Workerborn.Tests
         [Test]
         public void TheServerSharesTheFelledTreeAndSavesHeldLogsAtTheCarrier()
         {
-            var rules = new VillageRules();
+            var rules = new VillageRules { GuidedIncarnation = true };
             var campaign = new VillageCampaign(rules, new Dictionary<string, string>(), 0f, -1f);
             var site = Pine();
             campaign.ConfigureTimber(new[] { site }, _ => true, _ => 0f, () => 0f);

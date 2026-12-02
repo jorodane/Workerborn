@@ -268,7 +268,7 @@ namespace Workerborn
             Vector3 end = SurfacePosition(point.x, point.z) + Vector3.up * .08f;
             bool recent = shared && drop.hasDropOrigin && drop.reservedUntilUtc - PickupUtcNow > GroundDropSave.ReservationMilliseconds - 1_000;
             Vector3 start = recent ? new Vector3(drop.originX, drop.originY, drop.originZ) : end;
-            var item = SpawnPickup(prefab, drop.itemId == potato.ItemId ? potato : null, drop.quantity, start, end, settled: !recent);
+            var item = SpawnPickup(prefab, CropForItem(drop.itemId), drop.quantity, start, end, settled: !recent);
             TrackGroundPickup(item, drop, shared);
         }
 

@@ -37,9 +37,10 @@ namespace Workerborn
                 return;
             var state = game.State;
             legendPlaces = state.LegendPlacesAvailable;
-            string farmer = game.FindInteraction(VillageRole.Farmer)?.DisplayName ?? "미라";
-            string well = game.FindInteraction(VillageRole.Shrine)?.DisplayName ?? "기억의 우물";
-            QuestProgress.Read(state, game.LegendPlayerId, farmer, well, progress);
+            string well = game.FindInteraction(VillageRole.Shrine)?.DisplayName ?? "시대 전환 장소";
+            QuestProgress.Read(state, game.LegendPlayerId, ProviderName(VillageQuestPage.FirstWork), well, progress,
+                ProviderName(VillageQuestPage.FarmJob), ProviderName(VillageQuestPage.FarmFoundation),
+                ProviderName(VillageQuestPage.Expansion));
             game.AppendQuestWalkObjectives(progress);
 
             visible.Clear();
@@ -83,5 +84,7 @@ namespace Workerborn
             int importance = right.Importance.CompareTo(left.Importance);
             return importance != 0 ? importance : left.Page.CompareTo(right.Page);
         }
+
+        private string ProviderName(VillageQuestPage page) => game.QuestProvider(page)?.DisplayName ?? "의뢰인";
     }
 }

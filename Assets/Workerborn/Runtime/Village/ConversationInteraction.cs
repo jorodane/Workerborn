@@ -203,10 +203,10 @@ namespace Workerborn
 
         internal void PresentLine(HarvestWorker speaker, string line)
         {
-            LineActor = speaker;
             string name = NameOf(speaker);
-            if (SpeakerName == name && Line == line)
+            if (LineActor == speaker && SpeakerName == name && Line == line)
                 return;
+            LineActor = speaker;
             SpeakerName = name;
             Line = line ?? "";
             Version++;
@@ -274,6 +274,7 @@ namespace Workerborn
             if (!Shared)
                 return state;
             state.speaker = SpeakerName;
+            state.speakerId = LineActor != null ? NetworkActorId(LineActor) : null;
             state.line = Line;
             state.window = Window;
             if (HasShop)
@@ -299,6 +300,14 @@ namespace Workerborn
             Shared = state.shared;
             StoryLocked = state.storyLocked;
             Window = state.window;
+            HarvestWorker actor = null;
+            if (!string.IsNullOrEmpty(state.speakerId))
+                actor = state.speakerId == state.initiator ? Initiator : state.speakerId == state.recipient ? Partner : null;
+            else if (!string.IsNullOrEmpty(state.speaker))
+                actor = state.speaker == state.initiatorName && state.speaker != state.recipientName ? Initiator : Partner;
+            if (LineActor != actor || Line != (state.line ?? ""))
+                SequenceLineRevision++;
+            LineActor = actor;
             Line = state.line ?? "";
             SpeakerName = state.speaker;
             observedGold = state.gold;

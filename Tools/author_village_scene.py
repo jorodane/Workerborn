@@ -298,7 +298,7 @@ for index,(title,id) in enumerate(zip(['메뉴','캐릭터','스킬','소지품'
 events=s.node('EventSystem')
 uiscript(events,'76c392e42b5098c458856cdf6ecaaaa1',m_FirstSelected=ref(),m_sendNavigationEvents=1,m_DragThreshold=10)
 uiscript(events,'01614664b831546d2ae94a42149d80ac',m_SendPointerHoverToParent=1,m_MoveRepeatDelay=.5,m_MoveRepeatRate=.1,m_XRTrackingOrigin=ref(),m_ActionsAsset=ref(),m_DeselectOnBackgroundClick=1,m_PointerBehavior=0,m_CursorLockBehavior=0,m_ScrollDeltaPerTick=6)
-s.script(controller,'Village/VillagePrototype.cs',settings=settings,mapRoot=ref(maproot['t']),navigation=ref(nav),player=ref(actor),worker=ref(worker),worldCamera=ref(330585545),cameraRig=ref(rig),hud=ref(hud),mapRegion=ref(map_region),portraitCamera=ref(portraitCamera),portraitTexture=assetref(BASE/'UI/Portrait.rendertexture'),spawnPoint=ref(spawn['t']),restPoint=ref(rest['t']),droppedItems=ref(drops['t']),potato=assetref(BASE/'Data/Potato.asset'),sun=ref(410087040),lanterns=lamps,loadSavedGame=1)
+s.script(controller,'Village/VillagePrototype.cs',settings=settings,mapRoot=ref(maproot['t']),navigation=ref(nav),player=ref(actor),worker=ref(worker),worldCamera=ref(330585545),cameraRig=ref(rig),hud=ref(hud),mapRegion=ref(map_region),portraitCamera=ref(portraitCamera),portraitTexture=assetref(BASE/'UI/Portrait.rendertexture'),spawnPoint=ref(spawn['t']),restPoint=ref(rest['t']),droppedItems=ref(drops['t']),sun=ref(410087040),lanterns=lamps,loadSavedGame=1)
 s.add(1660057539,'SceneRoots',dict(m_ObjectHideFlags=0,m_Roots=s.roots),9223372036854775807)
 write(BASE/'Scenes/VillagePrototype.unity',s.docs)
 

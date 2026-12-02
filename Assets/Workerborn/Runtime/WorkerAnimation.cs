@@ -66,20 +66,30 @@ namespace Workerborn
         private bool timedWork;
         private int target;
 
-        internal void UseDefaultGestures(WorkerAnimation source)
+        internal void UseDefaultGestures(VillageSettings settings)
         {
-            if (source == null || source == this)
-                return;
+            if (groundSit == null)
+                groundSit = settings.GroundSit;
+            if (groundSitBegin == null)
+                groundSitBegin = settings.GroundSitBegin;
+            if (groundSitFinish == null)
+                groundSitFinish = settings.GroundSitFinish;
+            if (seatSit == null)
+                seatSit = settings.SeatSit;
+            if (seatSitBegin == null)
+                seatSitBegin = settings.SeatSitBegin;
+            if (seatSitFinish == null)
+                seatSitFinish = settings.SeatSitFinish;
             if (jump == null)
-                jump = source.jump;
+                jump = settings.Jump;
             if (gatherSuccess == null)
-                gatherSuccess = source.gatherSuccess;
+                gatherSuccess = settings.GatherSuccess;
             if (gatherFailure == null)
-                gatherFailure = source.gatherFailure;
+                gatherFailure = settings.GatherFailure;
             if (turnLeft == null)
-                turnLeft = source.turnLeft;
+                turnLeft = settings.TurnLeft;
             if (turnRight == null)
-                turnRight = source.turnRight;
+                turnRight = settings.TurnRight;
         }
 
         public void Initialize(Animator animator, AnimationClip idle, AnimationClip move, AnimationClip work, AnimationClip walk = null)

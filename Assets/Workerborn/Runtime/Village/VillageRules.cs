@@ -18,6 +18,26 @@ namespace Workerborn
         }
     }
 
+    internal sealed class PartTimeJobRule
+    {
+        internal string Id, Title, Description, ItemId, DocumentItemId;
+        internal int Importance = 60;
+        internal int Start = 480, End = 1080;
+        internal JobTier[] Tiers = Array.Empty<JobTier>();
+        internal int ExtraQuantity, ExtraGold, ExtraExperience;
+        internal bool RequiresFoundation;
+
+        internal bool IsConfigured => !string.IsNullOrWhiteSpace(Id) && !string.IsNullOrWhiteSpace(Title) &&
+            ItemCatalog.Contains(ItemId) && Start >= 0 && Start < End && End <= 1440 && Tiers is { Length: > 0 } &&
+            (string.IsNullOrEmpty(DocumentItemId) || ItemCatalog.Contains(DocumentItemId)) &&
+            Array.TrueForAll(Tiers, tier => tier != null && tier.Quantity > 0 && tier.Gold >= 0 &&
+                tier.Experience >= 0 && tier.RewardItemCount >= 0 &&
+                (tier.RewardItemCount == 0 || ItemCatalog.Contains(tier.RewardItemId)));
+
+        internal bool IsAvailable(VillageState state) => !RequiresFoundation || state.FarmAvailable;
+        internal bool IsOpen(VillageState state) => IsAvailable(state) && state.Minute >= Start && state.Minute < End;
+    }
+
     public sealed class FarmFoundationRules
     {
         internal int Importance = 120;
@@ -49,6 +69,8 @@ namespace Workerborn
         public void SetSkill(SkillProgression skill) => skills[(int)skill.Id] = skill;
 
         public float MinutesPerSecond = 3f;
+        public int InitialMinute = 480;
+        public bool GuidedIncarnation;
         public int WakeMinute = 360;
         public int CollapseMinute = 1440;
         public int RoomPrice = 10;
@@ -58,12 +80,12 @@ namespace Workerborn
         public float SeatedRecoveryMultiplier = 2.5f;
         public NutritionRules Nutrition = new NutritionRules();
         public int RebirthDays = 7;
-        public int LegendFoundingTimber = 100;
-        public int LegendTrialTimber = 25;
+        public int LegendFoundingTimber;
+        public int LegendTrialTimber;
         public int LegendMaturationDays = 7;
         internal int LegendFoundingImportance = 20;
         internal int LegendTrialImportance = 30;
-        public string LegendRewardItem = ItemIds.LegendAxe;
+        public string LegendRewardItem;
         public int HealthPerLevel = 2;
         public int StaminaPerLevel = 1;
         public int ExpansionRewardGold;
@@ -72,31 +94,67 @@ namespace Workerborn
         public int APPerLevel = 2;
         public int HarvestExperience = 8;
         public int HarvestEnergy = 5;
-        public string JobId = "potato_delivery";
-        public string JobTitle = "감자 납품";
-        internal int JobQuestImportance = 60;
-        public string JobDescription = "";
-        public string JobItemId = ItemIds.Potato;
-        public string JobDocumentItemId;
-        public int JobStart = 480;
-        public int JobEnd = 1080;
-        public JobTier[] JobTiers = { new JobTier(0, 6, 45, 35), new JobTier(3, 10, 80, 60), new JobTier(8, 16, 140, 100) };
-        public int WorldJobQuantity = 4;
-        public int WorldJobGold = 30;
-        public int WorldJobExperience = 20;
-        public string IntroTitle = "마을의 새 일꾼";
+        private PartTimeJobRule primaryJob = new PartTimeJobRule();
+        private readonly Dictionary<string, PartTimeJobRule> additionalJobs = new Dictionary<string, PartTimeJobRule>(StringComparer.Ordinal);
+        internal string LegacyJobId;
+
+        internal PartTimeJobRule DefaultJob => primaryJob.IsConfigured ? primaryJob : null;
+        internal PartTimeJobRule FindJob(string id)
+        {
+            if (string.IsNullOrEmpty(id) || id == primaryJob.Id)
+                return DefaultJob;
+            return additionalJobs.TryGetValue(id, out var job) ? job : null;
+        }
+
+        internal IEnumerable<PartTimeJobRule> Jobs
+        {
+            get
+            {
+                if (DefaultJob != null)
+                    yield return DefaultJob;
+                foreach (var job in additionalJobs.Values)
+                    yield return job;
+            }
+        }
+
+        internal void RegisterJob(PartTimeJobRule job)
+        {
+            if (!job.IsConfigured || FindJob(job.Id) != null)
+                return;
+            if (DefaultJob == null)
+                primaryJob = job;
+            else
+                additionalJobs.Add(job.Id, job);
+        }
+
+        public string JobId { get => primaryJob.Id; set => primaryJob.Id = value; }
+        public string JobTitle { get => primaryJob.Title; set => primaryJob.Title = value; }
+        internal int JobQuestImportance { get => primaryJob.Importance; set => primaryJob.Importance = value; }
+        public string JobDescription { get => primaryJob.Description; set => primaryJob.Description = value; }
+        public string JobItemId { get => primaryJob.ItemId; set => primaryJob.ItemId = value; }
+        public string JobDocumentItemId { get => primaryJob.DocumentItemId; set => primaryJob.DocumentItemId = value; }
+        public int JobStart { get => primaryJob.Start; set => primaryJob.Start = value; }
+        public int JobEnd { get => primaryJob.End; set => primaryJob.End = value; }
+        public JobTier[] JobTiers { get => primaryJob.Tiers; set => primaryJob.Tiers = value; }
+        public int WorldJobQuantity { get => primaryJob.ExtraQuantity; set => primaryJob.ExtraQuantity = value; }
+        public int WorldJobGold { get => primaryJob.ExtraGold; set => primaryJob.ExtraGold = value; }
+        public int WorldJobExperience { get => primaryJob.ExtraExperience; set => primaryJob.ExtraExperience = value; }
+        internal bool JobRequiresFoundation { get => primaryJob.RequiresFoundation; set => primaryJob.RequiresFoundation = value; }
+        internal bool HasIntroQuest => !string.IsNullOrWhiteSpace(IntroTitle);
+        public string IntroTitle;
         internal int IntroQuestImportance = 110;
-        public string IntroDescription = "농부의 아르바이트를 마치고 보고한다.";
+        public string IntroDescription;
         public int IntroRequiredJobs = 1;
         public int IntroGold = 30;
         public int IntroAP = 2;
         public int IntroExperience = 15;
-        public string ExpansionTitle = "농장에 남긴 발자국";
+        internal bool HasExpansionQuest => !string.IsNullOrWhiteSpace(ExpansionTitle);
+        public string ExpansionTitle;
         internal int ExpansionQuestImportance = 100;
-        public string ExpansionDescription = "마을의 농장 확장에 필요한 자원을 보탠다.";
+        public string ExpansionDescription;
         public int DonationGold = 100;
         public int DonationItems = 20;
-        public string DonationItemId = ItemIds.Potato;
+        public string DonationItemId;
         public int DonationGoldStep = 25;
         public int DonationItemStep = 5;
         public int ExpandedStage = 2;

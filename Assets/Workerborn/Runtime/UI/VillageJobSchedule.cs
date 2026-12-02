@@ -28,7 +28,7 @@ namespace Workerborn
         }
 
         private readonly VillagePrototype game;
-        private readonly List<Entry> jobs;
+        private readonly List<Entry> jobs = new List<Entry>();
         private Entry pinned;
         internal IReadOnlyList<Entry> Jobs => jobs;
         internal int Revision { get; private set; }
@@ -37,28 +37,32 @@ namespace Workerborn
         internal VillageJobSchedule(VillagePrototype owner)
         {
             game = owner;
+            RefreshProviders();
+        }
+
+        internal void RefreshProviders()
+        {
             var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
             foreach (var npc in game.Interactables)
             {
-                if (npc == null)
+                if (npc == null || !npc.isActiveAndEnabled)
                     continue;
-                var job = npc.Definition?.Job;
-                if (job == null || string.IsNullOrWhiteSpace(job.Id) || job.StartMinute >= job.EndMinute)
+                var job = game.JobFor(npc);
+                if (job == null)
                     continue;
                 if (!entries.TryGetValue(job.Id, out var existing) ||
                     (existing.Workplace.Role == VillageRole.NoticeBoard && npc.Role != VillageRole.NoticeBoard))
-                    entries[job.Id] = new Entry(job.Id, job.Title, job.StartMinute, job.EndMinute, npc);
+                {
+                    var previous = jobs.Find(entry => entry.Id == job.Id && entry.Workplace == npc);
+                    entries[job.Id] = previous ?? new Entry(job.Id, job.Title, job.Start, job.End, npc);
+                }
             }
-
-            var rules = game.State.Rules;
-            if (!string.IsNullOrWhiteSpace(rules.JobId) && rules.JobStart < rules.JobEnd)
-            {
-                entries.TryGetValue(rules.JobId, out var listed);
-                entries[rules.JobId] = new Entry(rules.JobId, rules.JobTitle, rules.JobStart, rules.JobEnd,
-                    game.FindInteraction(VillageRole.Farmer) ?? listed?.Workplace);
-            }
-            jobs = new List<Entry>(entries.Values);
+            string pinnedId = pinned?.Id;
+            jobs.Clear();
+            jobs.AddRange(entries.Values);
             jobs.Sort((a, b) => a.Start != b.Start ? a.Start.CompareTo(b.Start) : string.CompareOrdinal(a.Id, b.Id));
+            pinned = pinnedId != null && entries.TryGetValue(pinnedId, out var replacement) ? replacement : null;
+            Revision++;
         }
 
         internal bool IsPinned(Entry job) => job != null && pinned == job;
@@ -114,9 +118,9 @@ namespace Workerborn
         internal bool IsOpenNow(Entry job)
         {
             var state = game.State;
-            return state.Minute >= job.Start && state.Minute < job.End &&
-                (job.Id != state.Rules.JobId || state.FarmAvailable &&
-                (state.LastJobDay != state.Day || state.Job is not (JobStatus.Completed or JobStatus.Failed)));
+            var record = state.JobRecord(job.Id);
+            return job.Workplace != null && game.JobFor(job.Workplace)?.IsOpen(state) == true &&
+                (record?.day != state.Day || record.status is not (JobStatus.Completed or JobStatus.Failed));
         }
     }
 }

@@ -29,6 +29,7 @@ MonoBehaviour:
     type: 2
   startHour: 8
   endHour: 18
+  requiresFoundation: 1
   tiers:
   - requiredCompletions: 0
     quantity: 6

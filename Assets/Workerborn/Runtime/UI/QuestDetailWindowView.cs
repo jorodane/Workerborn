@@ -36,44 +36,65 @@ namespace Workerborn
         {
             var s = Game.State;
             var r = s.Rules;
+            bool configured = page switch
+            {
+                VillageQuestPage.FirstWork => r.HasIntroQuest,
+                VillageQuestPage.Expansion => r.HasExpansionQuest,
+                VillageQuestPage.FarmFoundation or VillageQuestPage.TimberContract => r.Foundation != null,
+                VillageQuestPage.FarmJob => s.CurrentJobRule != null,
+                VillageQuestPage.LegendFounding => r.LegendFoundingTimber > 0,
+                VillageQuestPage.LegendTrial or VillageQuestPage.LegendGuidance => r.LegendTrialTimber > 0,
+                _ => false
+            };
+            if (!configured)
+            {
+                description.text = "진행 중인 퀘스트가 없습니다.";
+                objectives.text = rewards.text = string.Empty;
+                return;
+            }
+            string eraPlace = Game.FindInteraction(VillageRole.Shrine)?.DisplayName ?? "시대 전환 장소";
             if (page == VillageQuestPage.LegendFounding)
             {
-                description.text = "전설의 나무꾼 이야기\n\n여러 생애에 걸쳐 목재를 벌목하고 기억의 우물에 업적을 남기세요.";
+                description.text = $"전설의 나무꾼 이야기\n\n여러 생애에 걸쳐 목재를 벌목하고 {eraPlace}에 업적을 남기세요.";
                 objectives.text = $"누적 벌목  {s.LifetimeTimber:N0}/{r.LegendFoundingTimber:N0}\n" +
-                    (s.HasFoundedLegend(Game.LegendPlayerId) ? "전설 기록 완료" : "기억의 우물에서 전설을 기록하세요.");
+                    (s.HasFoundedLegend(Game.LegendPlayerId) ? "전설 기록 완료" : $"{eraPlace}에서 전설을 기록하세요.");
                 rewards.text = $"인게임 {r.LegendMaturationDays}일이 지나거나 시대가 바뀌면 시련을 열어요.";
                 return;
             }
             if (page == VillageQuestPage.LegendTrial || page == VillageQuestPage.LegendGuidance)
             {
                 description.text = page == VillageQuestPage.LegendGuidance
-                    ? "나무꾼에게 돌아온 기회\n\n이 생에서 남긴 이야기가 전설이 됐어요. 기억의 우물에서 지금 시련에 도전할 수 있어요."
-                    : "전설의 나무꾼 시련\n\n목재를 모아 기억의 우물에서 실력을 증명하세요.";
+                    ? $"나무꾼에게 돌아온 기회\n\n이 생에서 남긴 이야기가 전설이 됐어요. {eraPlace}에서 지금 시련에 도전할 수 있어요."
+                    : $"전설의 나무꾼 시련\n\n목재를 모아 {eraPlace}에서 실력을 증명하세요.";
                 objectives.text = $"소지 목재  {s.Inventory.AvailableCount(ItemIds.Timber):N0}/{r.LegendTrialTimber:N0}\n남은 인정 인원  {s.LegendPlacesAvailable}명";
                 rewards.text = "보상\n" + ItemCatalog.Get(r.LegendRewardItem).Name;
                 return;
             }
             if (page == VillageQuestPage.FarmJob)
             {
-                description.text = r.JobTitle + "\n\n" + r.JobDescription;
+                var job = s.CurrentJobRule;
+                description.text = job.Title + "\n\n" + job.Description;
                 rewards.text = $"보수\n{s.JobReward} Gold\n경험치 {s.ScaledExperience(s.JobExperience)}";
                 if (s.JobRewardItemCount > 0)
                     rewards.text += $"\n{ItemCatalog.Get(s.JobRewardItemId).Name} ×{s.JobRewardItemCount}";
-                string status = s.Job == JobStatus.Completed ? "납품 완료" : s.Job == JobStatus.Failed ? "기간 만료" : "미라와 대화해 납품하세요.";
-                int progress = s.Job == JobStatus.Completed ? s.JobRequirement : s.Inventory.AvailableCount(r.JobItemId);
-                objectives.text = $"{ItemCatalog.Get(r.JobItemId).Name}  {progress}/{s.JobRequirement}\n\n{s.LastJobDay}일  {r.JobStart / 60:00}:{r.JobStart % 60:00} ~ {r.JobEnd / 60:00}:{r.JobEnd % 60:00}\n\n{status}";
+                string provider = Game.QuestProvider(page)?.DisplayName ?? "의뢰인";
+                string status = s.Job == JobStatus.Completed ? "납품 완료" : s.Job == JobStatus.Failed ? "기간 만료" : $"{provider}와 대화해 납품하세요.";
+                int progress = s.Job == JobStatus.Completed ? s.JobRequirement : s.Inventory.AvailableCount(job.ItemId);
+                objectives.text = $"{ItemCatalog.Get(job.ItemId).Name}  {progress}/{s.JobRequirement}\n\n{s.LastJobDay}일  {job.Start / 60:00}:{job.Start % 60:00} ~ {job.End / 60:00}:{job.End % 60:00}\n\n{status}";
                 return;
             }
             if (r.Foundation != null && (page == VillageQuestPage.FarmFoundation || page == VillageQuestPage.TimberContract))
             {
                 var quest = r.Foundation;
+                string provider = Game.QuestProvider(page)?.DisplayName ?? "의뢰인";
+                string material = ItemCatalog.Get(quest.TimberItemId).Name;
                 bool delivered = s.FoundationStage >= FarmFoundationStage.SelectingSite;
                 if (page == VillageQuestPage.TimberContract)
                 {
-                    description.text = (Game.Settings.FindItem(quest.DocumentItemId)?.DisplayName ?? quest.Title) + "\n\n농장 건설에 필요한 목재를 미라에게 납품하세요.";
+                    description.text = (Game.Settings.FindItem(quest.DocumentItemId)?.DisplayName ?? quest.Title) + $"\n\n필요한 {material}을 {provider}에게 납품하세요.";
                     rewards.text = $"보상\n{quest.RewardGold} Gold\nAP {quest.RewardAP}\n경험치 {s.ScaledExperience(quest.RewardExperience)}";
                     objectives.text = $"누적 납품  {s.TimberDelivered:N0}/{s.TimberRequired:N0}\n\n" +
-                        (delivered ? "납품 완료" : s.CanConfirmTimberDelivery ? "요구량을 채웠어요. 미라에게 납품 완료를 확인하세요." :
+                        (delivered ? "납품 완료" : s.CanConfirmTimberDelivery ? $"요구량을 채웠어요. {provider}에게 납품 완료를 확인하세요." :
                             "도끼를 장착해 나무를 베세요. 밑동이나 줄기를 내려찍어 통나무를 만들고, 통나무를 한 번 더 내려찍으면 목재를 얻을 수 있어요.");
                 }
                 else
@@ -82,10 +103,10 @@ namespace Workerborn
                     rewards.text = "시대 전환 후 농장 완공";
                     objectives.text = s.FoundationStage switch
                     {
-                        FarmFoundationStage.WaitingForContract => "미라와 대화해 목재 계약서를 받으세요.",
-                        FarmFoundationStage.CollectingTimber => s.CanConfirmTimberDelivery ? "미라에게 납품 완료를 확인하세요." : "계약서에 적힌 목재를 모아 미라에게 납품하세요.",
+                        FarmFoundationStage.WaitingForContract => $"{provider}에게 계약서를 받으세요.",
+                        FarmFoundationStage.CollectingTimber => s.CanConfirmTimberDelivery ? $"{provider}에게 납품 완료를 확인하세요." : $"계약서에 적힌 {material}을 모아 {provider}에게 납품하세요.",
                         FarmFoundationStage.SelectingSite => "농장 후보지의 팻말을 클릭해 부지를 정하세요.",
-                        FarmFoundationStage.ReadyToRebirth => Game.FarmSiteName + "\n\n기억의 우물에서 시대를 전환하세요.",
+                        FarmFoundationStage.ReadyToRebirth => Game.FarmSiteName + $"\n\n{eraPlace}에서 시대를 전환하세요.",
                         _ => "농장이 완공되었습니다."
                     };
                 }
@@ -99,8 +120,8 @@ namespace Workerborn
             objectives.text = expansion
                 ? $"기부금  {s.DonatedGold:N0}/{s.ExpansionGoldRequired:N0}G\n\n{ItemCatalog.Get(r.DonationItemId).Name}  {s.DonatedPotatoes:N0}/{s.ExpansionItemsRequired:N0}\n\n" +
                     (s.FarmUpgradePending ? "[완료] 시대 전환 가능" : s.CanConfirmExpansion ? "요구량을 채웠어요. 확장 준비를 확인하세요." : "[진행 중]")
-                : $"농장 아르바이트 완료  {Mathf.Min(s.Career, r.IntroRequiredJobs)}/{r.IntroRequiredJobs}\n\n" +
-                    (s.IntroClaimed ? "[완료] 보상 수령" : s.CanClaimIntroQuest ? "미라와 대화해 보고" : "[진행 중]");
+                : $"아르바이트 완료  {Mathf.Min(s.Career, r.IntroRequiredJobs)}/{r.IntroRequiredJobs}\n\n" +
+                    (s.IntroClaimed ? "[완료] 보상 수령" : s.CanClaimIntroQuest ? $"{Game.QuestProvider(page)?.DisplayName ?? "의뢰인"}에게 보고" : "[진행 중]");
         }
 
         internal void RefreshTracking()

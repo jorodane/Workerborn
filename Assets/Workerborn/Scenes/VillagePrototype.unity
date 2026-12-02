@@ -1905,7 +1905,6 @@ MonoBehaviour:
   droppedItems: {fileID: 100585}
   groundPickupTemplate: {fileID: 100008, guid: 130a8393b8ec481188feaf2f98db8b82, type: 3}
   prewarmGroundPickups: 32
-  potato: {fileID: 11400000, guid: 0d1178ea5a6458b882a6e049865d0fc3, type: 2}
   lighting: {fileID: 920000018}
   effects: {fileID: 920000021}
   loadSavedGame: 1

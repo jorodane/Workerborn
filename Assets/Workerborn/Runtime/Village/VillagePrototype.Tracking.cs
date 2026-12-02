@@ -36,11 +36,11 @@ namespace Workerborn
                 return leader != null && leader.CanInteract;
             return page switch
             {
-                VillageQuestPage.FirstWork => s.FarmAvailable && s.IntroAccepted && !s.IntroClaimed,
+                VillageQuestPage.FirstWork => s.Rules.HasIntroQuest && s.FarmAvailable && s.IntroAccepted && !s.IntroClaimed,
                 VillageQuestPage.Expansion => s.ExpansionQuestActive || s.FarmUpgradePending,
                 VillageQuestPage.FarmFoundation => !s.FarmAvailable,
                 VillageQuestPage.TimberContract => s.TimberContractActive,
-                VillageQuestPage.FarmJob => s.FarmAvailable && s.Job == JobStatus.Active,
+                VillageQuestPage.FarmJob => s.CurrentJobRule?.IsAvailable(s) == true && s.Job == JobStatus.Active,
                 VillageQuestPage.LegendFounding => s.Rules.LegendFoundingTimber > 0 && !s.HasFoundedLegend(LegendPlayerId),
                 VillageQuestPage.LegendTrial or VillageQuestPage.LegendGuidance => s.Legend.founders.Length > 0 && !s.HasProvenLegend(LegendPlayerId),
                 _ => false
@@ -54,7 +54,7 @@ namespace Workerborn
             if (TryGetQuestWalkObjective(page, out var walk, out var leader) && !walk.Complete)
                 return leader;
             var s = State;
-            var farmer = FindInteraction(VillageRole.Farmer);
+            var provider = QuestProvider(page);
             switch (page)
             {
                 case VillageQuestPage.FarmFoundation when s.FoundationStage == FarmFoundationStage.SelectingSite:
@@ -65,15 +65,16 @@ namespace Workerborn
                 case VillageQuestPage.TimberContract:
                     var contract = s.Rules.Foundation;
                     return s.CanConfirmTimberDelivery || s.Inventory.Count(contract.DocumentItemId) == 0 || s.Inventory.Count(contract.TimberItemId) > 0
-                        ? farmer : HarvestTrackingTarget(contract.TimberItemId);
+                        ? provider : HarvestTrackingTarget(contract.TimberItemId);
                 case VillageQuestPage.FirstWork:
                     if (s.CanClaimIntroQuest)
-                        return farmer;
+                        return provider;
                     if (!s.JobWindowOpen)
                         return null;
-                    return s.Job == JobStatus.Active ? FarmJobTrackingTarget(farmer) : s.LastJobDay != s.Day ? farmer : null;
+                    var jobProvider = JobProvider(s.CurrentJobRule?.Id);
+                    return s.Job == JobStatus.Active ? FarmJobTrackingTarget(jobProvider) : s.LastJobDay != s.Day ? jobProvider : null;
                 case VillageQuestPage.FarmJob:
-                    return s.JobWindowOpen ? FarmJobTrackingTarget(farmer) : null;
+                    return s.JobWindowOpen ? FarmJobTrackingTarget(provider) : null;
                 case VillageQuestPage.Expansion when s.FarmUpgradePending:
                     return FindInteraction(VillageRole.Shrine);
                 case VillageQuestPage.Expansion:
@@ -81,7 +82,7 @@ namespace Workerborn
                     int itemsNeeded = Mathf.Min(s.Rules.DonationItemStep, s.ExpansionItemsRequired - s.DonatedPotatoes);
                     if (s.CanConfirmExpansion || goldNeeded > 0 && s.Gold >= goldNeeded ||
                         itemsNeeded > 0 && s.Inventory.Count(s.Rules.DonationItemId) >= itemsNeeded)
-                        return farmer;
+                        return provider;
                     return itemsNeeded > 0 ? HarvestTrackingTarget(s.Rules.DonationItemId) : null;
                 case VillageQuestPage.LegendFounding:
                     return s.CanRecordLegend(LegendPlayerId) ? FindInteraction(VillageRole.Shrine) : null;
@@ -99,24 +100,29 @@ namespace Workerborn
             if (trackingTarget != null || TryGetQuestWalkObjective(page, out var walk, out _) && !walk.Complete)
                 return trackingTarget;
 
-            var farmer = FindInteraction(VillageRole.Farmer);
+            var provider = QuestProvider(page);
             return page switch
             {
-                VillageQuestPage.FirstWork when State.Job != JobStatus.Active => farmer,
-                VillageQuestPage.FirstWork or VillageQuestPage.FarmJob => FarmJobTrackingTarget(farmer, requireReady: false) ?? farmer,
+                VillageQuestPage.FirstWork when State.Job != JobStatus.Active => provider,
+                VillageQuestPage.FirstWork or VillageQuestPage.FarmJob => FarmJobTrackingTarget(JobProvider(State.CurrentJobRule?.Id), requireReady: false) ?? provider,
                 VillageQuestPage.Expansion when State.DonatedPotatoes < State.ExpansionItemsRequired =>
-                    HarvestTrackingTarget(State.Rules.DonationItemId, requireReady: false) ?? farmer,
-                VillageQuestPage.Expansion => farmer,
+                    HarvestTrackingTarget(State.Rules.DonationItemId, requireReady: false) ?? provider,
+                VillageQuestPage.Expansion => provider,
                 VillageQuestPage.FarmFoundation when State.FoundationStage == FarmFoundationStage.ReadyToRebirth => FindInteraction(VillageRole.Shrine),
                 VillageQuestPage.FarmFoundation when State.FoundationStage == FarmFoundationStage.CollectingTimber =>
-                    HarvestTrackingTarget(State.Rules.Foundation.TimberItemId, requireReady: false) ?? farmer,
+                    HarvestTrackingTarget(State.Rules.Foundation.TimberItemId, requireReady: false) ?? provider,
                 VillageQuestPage.LegendFounding or VillageQuestPage.LegendTrial => FindInteraction(VillageRole.Shrine),
                 _ => null
             };
         }
 
-        private WorldInteractable FarmJobTrackingTarget(VillageInteractable farmer, bool requireReady = true) =>
-            State.Inventory.Count(State.Rules.JobItemId) >= State.JobRequirement ? farmer : HarvestTrackingTarget(State.Rules.JobItemId, requireReady);
+        private WorldInteractable FarmJobTrackingTarget(VillageInteractable provider, bool requireReady = true)
+        {
+            var job = State.CurrentJobRule;
+            if (job == null)
+                return null;
+            return State.Inventory.Count(job.ItemId) >= State.JobRequirement ? provider : HarvestTrackingTarget(job.ItemId, requireReady);
+        }
 
         private WorldInteractable HarvestTrackingTarget(string item, bool requireReady = true)
         {

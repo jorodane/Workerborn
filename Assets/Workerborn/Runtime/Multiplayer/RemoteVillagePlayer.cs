@@ -40,6 +40,8 @@ namespace Workerborn
             hud = game.Hud;
             PlayerId = id;
             Character = GetComponent<HarvestWorker>();
+            Character.UseActionPresentation(settings);
+            animationDriver?.UseDefaultGestures(settings);
             GetComponent<UnityEngine.AI.NavMeshAgent>().enabled = false;
             Character.BindReplica(game, id, animationDriver);
             GetComponent<VillageInteractable>().BindRemote(this, name);
@@ -204,7 +206,7 @@ namespace Workerborn
             }
             if (label != null && hud != null)
             {
-                hud.PositionPlayerOverhead(label, transform.position, NamePosition);
+                hud.PositionPlayerOverhead(label, transform.position, NamePosition, !hud.DialogueDisplaysSpeaker(Character));
             }
         }
 

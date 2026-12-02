@@ -36,13 +36,13 @@ namespace Workerborn
         [SerializeField] private VillageWeekdays weekdays = VillageWeekdays.All;
         [SerializeField] private VillageCalendarEvent calendarEvent;
 
-        internal bool IsMet(VillageState state, DialogueQuestStage questStage, NpcActivity currentActivity)
+        internal bool IsMet(VillageState state, DialogueQuestStage questStage, NpcActivity currentActivity, PartTimeJobRule job = null)
         {
             bool? matches = kind switch
             {
                 DialogueRequirementKind.QuestStage when questStage != DialogueQuestStage.None => (questStages & questStage) != 0,
                 DialogueRequirementKind.FarmAvailable => state.FarmAvailable,
-                DialogueRequirementKind.JobWindowOpen => state.JobWindowOpen,
+                DialogueRequirementKind.JobWindowOpen => (job ?? state.CurrentJobRule)?.IsOpen(state) == true,
                 DialogueRequirementKind.MinimumEra => state.Era >= minimum,
                 DialogueRequirementKind.MinimumLife => state.Life >= minimum,
                 DialogueRequirementKind.ItemCount when item != null => state.Inventory.Count(item.Id) >= minimum,
@@ -55,11 +55,11 @@ namespace Workerborn
         }
 
         internal static bool AllMet(DialogueRequirement[] requirements, VillageState state, NpcActivity activity,
-            DialogueQuestStage questStage = DialogueQuestStage.None)
+            DialogueQuestStage questStage = DialogueQuestStage.None, PartTimeJobRule job = null)
         {
             if (requirements != null)
                 foreach (var requirement in requirements)
-                    if (requirement == null || !requirement.IsMet(state, questStage, activity))
+                    if (requirement == null || !requirement.IsMet(state, questStage, activity, job))
                         return false;
             return true;
         }
@@ -84,8 +84,8 @@ namespace Workerborn
         [SerializeField, Tooltip("All requirements must be met before showing this topic.")]
         private DialogueRequirement[] requirements;
 
-        internal bool IsAvailable(VillageState state, NpcActivity activity, DialogueQuestStage questStage = DialogueQuestStage.None) =>
-            DialogueRequirement.AllMet(requirements, state, activity, questStage);
+        internal bool IsAvailable(VillageState state, NpcActivity activity, DialogueQuestStage questStage = DialogueQuestStage.None, PartTimeJobRule job = null) =>
+            DialogueRequirement.AllMet(requirements, state, activity, questStage, job);
     }
 
     [Serializable]

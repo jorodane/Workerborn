@@ -257,7 +257,8 @@ namespace Workerborn
             int needed = MealStockNeeded();
             if (needed == 0 || seller.Definition?.ShopItems == null)
                 return default;
-            var produce = state.CanSell(state.Rules.JobItemId) ? ItemCatalog.Get(state.Rules.JobItemId) : null;
+            string goods = npc.Definition.Job?.Item?.Id;
+            var produce = state.CanSell(goods) ? ItemCatalog.Get(goods) : null;
             int producePrice = produce is { IsFood: false } ? produce.Price : 0;
             long proceeds = producePrice > 0 ? (long)state.Inventory.AvailableCount(produce.Id) * producePrice : 0;
             long budget = System.Math.Min(int.MaxValue, state.Gold + proceeds);
@@ -362,7 +363,7 @@ namespace Workerborn
             if (food == null)
                 return;
             var state = character.CharacterState;
-            string crop = state.Rules.JobItemId;
+            string crop = npc.Definition.Job?.Item?.Id;
             int cost = food.Price * amount;
             if (state.Gold < cost)
             {

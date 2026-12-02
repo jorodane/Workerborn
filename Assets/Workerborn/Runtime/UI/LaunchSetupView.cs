@@ -179,7 +179,7 @@ namespace Workerborn
                 world.initialCharacterLimit = limit;
             }
             if (worldIndex < 0)
-                world.name = PortableCharacter.CleanName(worldName.text, "솔바람 마을");
+                world.name = PortableCharacter.CleanName(worldName.text, "새 월드");
             status.text = "";
             ShowCharacter();
         }

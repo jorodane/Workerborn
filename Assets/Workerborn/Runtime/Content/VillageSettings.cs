@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 
@@ -25,6 +26,8 @@ namespace Workerborn
         private DialogueOffer[] dialogueOffers;
         [SerializeField]
         private CharacterDefinition player;
+        [SerializeField, Tooltip("Controllable character prefab used when the entry scene has no placed player.")]
+        private CharacterActor playerPrefab;
         [SerializeField]
         private TMP_FontAsset interfaceFont;
         [SerializeField] private VillageCursorSet cursors;
@@ -33,6 +36,20 @@ namespace Workerborn
         [SerializeField] private AnimationClip knockdownAnimation;
         [SerializeField] private AnimationClip lieDownAnimation;
         [SerializeField] private AnimationClip wakeAnimation;
+        [Header("Common character actions")]
+        [SerializeField] private AnimationClip basicAttack;
+        [SerializeField] private FishingBobber fishingBobber;
+        [SerializeField] private AnimationClip groundSit;
+        [SerializeField] private AnimationClip groundSitBegin;
+        [SerializeField] private AnimationClip groundSitFinish;
+        [SerializeField] private AnimationClip seatSit;
+        [SerializeField] private AnimationClip seatSitBegin;
+        [SerializeField] private AnimationClip seatSitFinish;
+        [SerializeField] private AnimationClip jump;
+        [SerializeField] private AnimationClip gatherSuccess;
+        [SerializeField] private AnimationClip gatherFailure;
+        [SerializeField] private AnimationClip turnLeft;
+        [SerializeField] private AnimationClip turnRight;
         [Header("NPC Conversations")]
         [SerializeField] private NpcConversation[] npcConversations;
         [SerializeField] private AnimationClip conversationWave;
@@ -41,6 +58,8 @@ namespace Workerborn
         [Header("Time and rest")]
         [SerializeField, Min(0.1f)]
         private float minutesPerSecond = 3f;
+        [SerializeField, Range(0, 23)]
+        private int startHour = 8;
         [SerializeField, Range(0, 23)]
         private int wakeHour = 6;
         [SerializeField, Range(1, 24)]
@@ -70,10 +89,24 @@ namespace Workerborn
         [SerializeField, Min(1)]
         private int harvestEnergy = 5;
         public CharacterDefinition Player => player;
+        internal CharacterActor PlayerPrefab => playerPrefab;
         public TMP_FontAsset InterfaceFont => interfaceFont;
         internal VillageCursorSet Cursors => cursors;
         internal TimberAssets Timber => timber;
         internal AnimationClip EatingAnimation => eatingAnimation;
+        internal AnimationClip BasicAttack => basicAttack;
+        internal FishingBobber FishingBobber => fishingBobber;
+        internal AnimationClip GroundSit => groundSit;
+        internal AnimationClip GroundSitBegin => groundSitBegin;
+        internal AnimationClip GroundSitFinish => groundSitFinish;
+        internal AnimationClip SeatSit => seatSit;
+        internal AnimationClip SeatSitBegin => seatSitBegin;
+        internal AnimationClip SeatSitFinish => seatSitFinish;
+        internal AnimationClip Jump => jump;
+        internal AnimationClip GatherSuccess => gatherSuccess;
+        internal AnimationClip GatherFailure => gatherFailure;
+        internal AnimationClip TurnLeft => turnLeft;
+        internal AnimationClip TurnRight => turnRight;
         internal AnimationClip RestAnimation(WorkerRestPose pose) => pose switch
         {
             WorkerRestPose.Collapse => knockdownAnimation,
@@ -127,12 +160,16 @@ namespace Workerborn
         [SerializeField] private WoodcuttingLegendDefinition woodcuttingLegend;
         public RemoteVillagePlayer RemotePlayerPrefab => remotePlayerPrefab;
 
-        internal (QuestDefinition Introduction, QuestDefinition Expansion, QuestDefinition Foundation) GetQuests(NpcDefinition employer)
+        internal (QuestDefinition Introduction, QuestDefinition Expansion, QuestDefinition Foundation) GetQuests(NpcDefinition resident) =>
+            GetQuestsFor(resident == null ? System.Array.Empty<NpcDefinition>() : new[] { resident });
+
+        internal (QuestDefinition Introduction, QuestDefinition Expansion, QuestDefinition Foundation) GetQuestsFor(IReadOnlyList<NpcDefinition> residents)
         {
             var introduction = introQuest;
             var expansion = expansionQuest;
-            if (employer != null && employer.Quests != null)
-                foreach (var quest in employer.Quests)
+            var foundation = farmFoundation;
+            foreach (var resident in residents)
+                foreach (var quest in resident?.Quests ?? System.Array.Empty<QuestDefinition>())
                 {
                     if (quest == null)
                         continue;
@@ -140,14 +177,18 @@ namespace Workerborn
                         introduction = quest;
                     if (quest.Kind == QuestKind.WorldContribution)
                         expansion = quest;
+                    if (quest.Kind == QuestKind.FarmFoundation)
+                        foundation = quest;
                 }
-            return (introduction, expansion, farmFoundation);
+            return (introduction, expansion, foundation);
         }
 
-        public VillageRules CreateRules(NpcDefinition employer = null)
+        public VillageRules CreateRules(NpcDefinition employer = null) =>
+            CreateRulesFor(employer == null ? System.Array.Empty<NpcDefinition>() : new[] { employer });
+
+        internal VillageRules CreateRulesFor(IReadOnlyList<NpcDefinition> residents)
         {
-            var jobDefinition = employer != null && employer.Job != null ? employer.Job : defaultJob;
-            var (introduction, expansion, foundation) = GetQuests(employer);
+            var (introduction, expansion, foundation) = GetQuestsFor(residents);
 
             if (items != null)
             {
@@ -161,6 +202,7 @@ namespace Workerborn
             var rules = new VillageRules
             {
                 MinutesPerSecond = minutesPerSecond,
+                InitialMinute = Mathf.Clamp(startHour, 0, 23) * 60,
                 Nutrition = nutrition ?? new NutritionRules(),
                 WakeMinute = wakeHour * 60,
                 CollapseMinute = collapseHour * 60,
@@ -197,29 +239,15 @@ namespace Workerborn
                 if (skill != null)
                     rules.SetSkill(skill.ToProgression());
             }
-            if (jobDefinition != null)
+            if (defaultJob != null)
             {
-                rules.JobTitle = jobDefinition.Title;
-                rules.JobId = jobDefinition.Id;
-                rules.JobQuestImportance = jobDefinition.QuestImportance;
-                rules.JobDescription = jobDefinition.Description;
-                rules.JobItemId = jobDefinition.Item != null ? jobDefinition.Item.Id : ItemIds.Potato;
-                rules.JobDocumentItemId = jobDefinition.ContractItem?.Id;
-                rules.JobStart = jobDefinition.StartMinute;
-                rules.JobEnd = jobDefinition.EndMinute;
-                var tiers = jobDefinition.Tiers;
-                if (tiers != null && tiers.Length > 0)
-                {
-                    rules.JobTiers = new JobTier[tiers.Length];
-                    for (int i = 0; i < tiers.Length; i++)
-                        rules.JobTiers[i] = new JobTier(tiers[i].requiredCompletions, tiers[i].quantity, tiers[i].gold, tiers[i].experience,
-                            tiers[i].rewardItem?.Id, tiers[i].rewardItem != null ? tiers[i].rewardItemCount : 0);
-                }
-
-                rules.WorldJobQuantity = jobDefinition.ExtraQuantity;
-                rules.WorldJobGold = jobDefinition.ExtraGold;
-                rules.WorldJobExperience = jobDefinition.ExtraExperience;
+                rules.RegisterJob(defaultJob.ToRule());
+                if (rules.FindJob(defaultJob.Id) != null)
+                    rules.LegacyJobId = defaultJob.Id;
             }
+            foreach (var resident in residents)
+                if (resident != null && resident.Job != null)
+                    rules.RegisterJob(resident.Job.ToRule());
 
             if (introduction != null)
             {
@@ -232,14 +260,14 @@ namespace Workerborn
                 rules.IntroExperience = introduction.RewardExperience;
             }
 
-            if (expansion != null)
+            if (expansion != null && expansion.ContributionItem != null)
             {
                 rules.ExpansionTitle = expansion.Title;
                 rules.ExpansionQuestImportance = expansion.Importance;
                 rules.ExpansionDescription = expansion.Description;
                 rules.DonationGold = expansion.RequiredGold;
                 rules.DonationItems = expansion.RequiredItems;
-                rules.DonationItemId = expansion.ContributionItem != null ? expansion.ContributionItem.Id : ItemIds.Potato;
+                rules.DonationItemId = expansion.ContributionItem.Id;
                 rules.DonationGoldStep = expansion.GoldPerContribution;
                 rules.DonationItemStep = expansion.ItemsPerContribution;
                 rules.ExpandedStage = expansion.ResultingWorldStage;

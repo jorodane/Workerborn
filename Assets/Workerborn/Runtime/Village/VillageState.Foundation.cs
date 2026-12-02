@@ -34,7 +34,7 @@ namespace Workerborn
         public bool NeedsGuide => Rules.Foundation != null && LastGuideLife < Life;
         public bool CanSelectFarmSite => FoundationStage == FarmFoundationStage.SelectingSite || FoundationStage == FarmFoundationStage.ReadyToRebirth;
         public bool TimberContractActive => Rules.Foundation != null && FoundationStage == FarmFoundationStage.CollectingTimber;
-        public bool ExpansionQuestActive => FarmAvailable && !FarmUpgradePending && FarmLevel < Rules.ExpandedStage;
+        public bool ExpansionQuestActive => Rules.HasExpansionQuest && FarmAvailable && !FarmUpgradePending && FarmLevel < Rules.ExpandedStage;
         public int TimberRequired => WorldCapacity.ScaleRequirement(Rules.Foundation?.TimberCount ?? 0, RequirementCharacters);
         public int ExpansionGoldRequired => WorldCapacity.ScaleRequirement(Rules.DonationGold, RequirementCharacters);
         public int ExpansionItemsRequired => WorldCapacity.ScaleRequirement(Rules.DonationItems, RequirementCharacters);
@@ -69,7 +69,7 @@ namespace Workerborn
                     page = VillageQuestPage.TimberContract;
                     return true;
                 }
-                if (itemId == Rules.JobDocumentItemId)
+                if (Job == JobStatus.Active && itemId == CurrentJobRule.DocumentItemId)
                 {
                     page = VillageQuestPage.FarmJob;
                     return true;
@@ -136,7 +136,7 @@ namespace Workerborn
                 return Result(false, "목재 납품을 끝낸 뒤 부지를 정할 수 있어요.");
             FarmSiteId = siteId;
             FoundationStage = FarmFoundationStage.ReadyToRebirth;
-            return Result(true, $"{siteName}에 농장을 짓기로 했어요. 기억의 우물에서 시대 전환을 진행하세요.");
+            return Result(true, $"{siteName}에 농장을 짓기로 했어요. 시대 전환을 진행하세요.");
         }
 
         private static FarmFoundationStage RestoreFoundationStage(CharacterSave save, VillageRules rules)

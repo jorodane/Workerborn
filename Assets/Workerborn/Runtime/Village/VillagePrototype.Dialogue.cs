@@ -68,6 +68,57 @@ namespace Workerborn
             return null;
         }
 
+        internal PartTimeJobRule JobFor(VillageInteractable npc)
+        {
+            var definition = npc != null ? npc.Definition?.Job : null;
+            return definition != null && !string.IsNullOrWhiteSpace(definition.Id) ? State.Rules.FindJob(definition.Id) : null;
+        }
+
+        internal VillageInteractable JobProvider(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+                return null;
+            VillageInteractable board = null;
+            foreach (var npc in npcs)
+            {
+                if (npc == null || !npc.isActiveAndEnabled || npc.Definition?.Job?.Id != id)
+                    continue;
+                if (npc.Role != VillageRole.NoticeBoard)
+                    return npc;
+                board ??= npc;
+            }
+            return board;
+        }
+
+        internal VillageInteractable QuestProvider(VillageQuestPage page)
+        {
+            if (page == VillageQuestPage.FarmJob)
+                return JobProvider(State.CurrentJobRule?.Id);
+            page = QuestProgress.DisplayPage(page);
+            foreach (var npc in npcs)
+                if (npc != null && SuppliesQuest(npc, page))
+                    return npc;
+            return null;
+        }
+
+        private bool SuppliesQuest(VillageInteractable npc, VillageQuestPage page)
+        {
+            var definition = npc.Definition;
+            if (definition == null)
+                return false;
+            foreach (var quest in villageQuests)
+            {
+                if (quest == null || quest.Page != page)
+                    continue;
+                if (definition.Quests != null && System.Array.IndexOf(definition.Quests, quest) >= 0)
+                    return true;
+                foreach (var offer in quest.DialogueOffers)
+                    if (offer?.Recipient == definition)
+                        return true;
+            }
+            return false;
+        }
+
         internal IEnumerable<(DialogueTopicDefinition Topic, bool OpenOnTalk)> DialogueTopicsFor(VillageInteractable npc,
             VillageState state = null)
         {
@@ -76,26 +127,29 @@ namespace Workerborn
             if (recipient == null)
                 yield break;
             var activity = npc.CurrentActivity;
+            var job = JobFor(npc);
 
             if (recipient.Dialogue != null)
                 foreach (var topic in recipient.Dialogue.Topics)
-                    if (topic != null && topic.IsAvailable(state, activity))
+                    if (topic != null && (topic.action != DialogueAction.Job || job != null) &&
+                        topic.IsAvailable(state, activity, job: job))
                         yield return (topic, false);
 
             foreach (var quest in villageQuests)
                 if (quest != null)
-                    foreach (var entry in AvailableOffers(quest.DialogueOffers, recipient, activity, quest.DialogueStage(state), state))
+                    foreach (var entry in AvailableOffers(quest.DialogueOffers, recipient, activity, quest.DialogueStage(state), state, job))
                         yield return entry;
 
-            foreach (var entry in AvailableOffers(settings.DialogueOffers, recipient, activity, DialogueQuestStage.None, state))
+            foreach (var entry in AvailableOffers(settings.DialogueOffers, recipient, activity, DialogueQuestStage.None, state, job))
                 yield return entry;
         }
 
         private IEnumerable<(DialogueTopicDefinition Topic, bool OpenOnTalk)> AvailableOffers(
-            DialogueOffer[] offers, NpcDefinition recipient, NpcActivity activity, DialogueQuestStage stage, VillageState state)
+            DialogueOffer[] offers, NpcDefinition recipient, NpcActivity activity, DialogueQuestStage stage, VillageState state, PartTimeJobRule job)
         {
             foreach (var offer in offers)
-                if (offer != null && offer.Recipient == recipient && offer.Topic != null && offer.Topic.IsAvailable(state, activity, stage))
+                if (offer != null && offer.Recipient == recipient && offer.Topic != null &&
+                    (offer.Topic.action != DialogueAction.Job || job != null) && offer.Topic.IsAvailable(state, activity, stage, job))
                     yield return (offer.Topic, offer.OpenOnTalk);
         }
 

@@ -12,6 +12,14 @@ namespace Workerborn.Tests
     public sealed class PrefabAuthoringTests
     {
         [Test]
+        public void ConfiguredEntrySceneCanBeLoadedByBothClientAndServer()
+        {
+            var startup = VillageStartup.Load();
+            Assert.That(startup, Is.Not.Null);
+            Assert.That(startup.BuildIndex, Is.GreaterThanOrEqualTo(0));
+        }
+
+        [Test]
         public void MountTypesCanUseABoxColliderAndOptOutOfCombat()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Workerborn/Prefabs/Interaction/ChestnutHorse.prefab");

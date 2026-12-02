@@ -180,7 +180,7 @@ namespace Workerborn
         {
             if (npc == null || !IsOpen)
                 return;
-            if (jobWasOpen != Game.State.JobWindowOpen ||
+            if (jobWasOpen != (Game.JobFor(npc)?.IsOpen(Game.State) == true) ||
                 (interaction.IsPeer || interaction.WalkQuest != null) && seenConversationVersion != interaction.Version)
                 Refresh();
             if (body.maxVisibleCharacters >= pageEnd)
@@ -242,7 +242,7 @@ namespace Workerborn
                 return;
             if (IsClosing)
             {
-                bool tracked = PickupNames.TryProject(Game, Hud.CanvasRect, npc.transform.position, npc.NamePosition, out var origin, out _);
+                bool tracked = TryProjectSpeaker(out var origin);
                 SetMotionOrigin(tracked, origin);
                 return;
             }
@@ -258,6 +258,19 @@ namespace Workerborn
         private void SetMotionOrigin(bool tracked, Vector2 point)
         {
             SetOpeningOrigin(tracked ? point - (Rect.anchoredPosition + Hud.CanvasRect.rect.center) : (Vector2?)null);
+        }
+
+        private bool TryProjectSpeaker(out Vector2 point)
+        {
+            var actor = interaction.LineActor;
+            // NPCs already have a world nameplate anchor; the local player uses the character's head.
+            if (actor != null)
+            {
+                if (actor.TryGetComponent<VillageInteractable>(out var subject))
+                    return PickupNames.TryProject(Game, Hud.CanvasRect, subject.transform.position, subject.NamePosition, out point, out _);
+                return PickupNames.TryProject(Game, Hud.CanvasRect, actor.StandingPosition, actor.ConversationNamePosition, out point, out _);
+            }
+            return PickupNames.TryProject(Game, Hud.CanvasRect, npc.transform.position, npc.NamePosition, out point, out _);
         }
 
         private void LayoutBubble()
@@ -292,7 +305,7 @@ namespace Workerborn
             textArea.offsetMax = new Vector2(-HorizontalPadding, -VerticalPadding);
 
             var point = new Vector2(space.center.x, space.center.y - 84f);
-            bool tracked = PickupNames.TryProject(Game, Hud.CanvasRect, npc.transform.position, npc.NamePosition, out var speakerPoint, out _);
+            bool tracked = TryProjectSpeaker(out var speakerPoint);
             if (tracked)
                 point = speakerPoint;
             float left = space.xMin + width * .5f + 10f;
@@ -408,7 +421,8 @@ namespace Workerborn
             body.richText = !interaction.IsPeer;
             leaveLabel.text = "대화 끝내기";
             var state = Game.State;
-            jobWasOpen = state.JobWindowOpen;
+            var job = Game.JobFor(npc);
+            jobWasOpen = job?.IsOpen(state) == true;
             seenConversationVersion = interaction.Version;
             if (interaction.IsPeer || interaction.HasSequence)
             {
@@ -449,7 +463,7 @@ namespace Workerborn
             string prose = topic?.text ?? string.Empty;
             var action = topic?.action ?? DialogueAction.Greeting;
             bool available = atOpening || Game.IsDialogueTopicAvailable(npc, topic);
-            jobInfo.SetActive(followUp == null && available && action == DialogueAction.Job && state.FarmAvailable);
+            jobInfo.SetActive(followUp == null && available && action == DialogueAction.Job && job?.IsAvailable(state) == true);
 
             if (followUp != null)
             {
@@ -611,30 +625,36 @@ namespace Workerborn
 
         private string JobResponse(VillageState s, string prose)
         {
-            if (!s.FarmAvailable)
-                return "농장이 완공되면 여기에서 일자리를 안내합니다.";
-            var r = s.Rules;
-            bool active = s.Job == JobStatus.Active;
-            bool workedToday = s.LastJobDay == s.Day;
-            bool closed = workedToday && !active || s.Minute >= r.JobEnd;
-            jobTitle.text = r.JobTitle;
+            var job = Game.JobFor(npc);
+            if (job == null)
+                return prose;
+            if (!job.IsAvailable(s))
+                return "일터가 준비되면 여기에서 일자리를 안내합니다.";
+            var record = s.JobRecord(job.Id);
+            bool active = record?.status == JobStatus.Active;
+            bool workedToday = record?.day == s.Day;
+            bool closed = workedToday && !active || s.Minute >= job.End;
+            jobTitle.text = job.Title;
             string status = active ? "진행 중" : closed ? "마감" : jobWasOpen ? "접수 중" : "접수 전";
-            string progress = active ? $"{s.Inventory.AvailableCount(r.JobItemId):N0}/{s.JobRequirement:N0}" : $"{s.OfferedJobRequirement:N0}개";
-            int gold = active ? s.JobReward : s.OfferedJobReward;
-            int experience = s.ScaledExperience(active ? s.JobExperience : s.OfferedJobExperience);
-            string rewardId = active ? s.JobRewardItemId : s.OfferedJobTier.RewardItemId;
-            int rewardCount = active ? s.JobRewardItemCount : s.OfferedJobTier.RewardItemCount;
+            string progress = active ? $"{s.Inventory.AvailableCount(job.ItemId):N0}/{record.quantity:N0}" : $"{s.OfferedQuantity(job):N0}개";
+            int gold = active ? record.gold : s.OfferedGold(job);
+            int experience = s.ScaledExperience(active ? record.experience : s.OfferedExperience(job));
+            var tier = s.OfferedTier(job);
+            string rewardId = active ? record.rewardItemId : tier.RewardItemId;
+            int rewardCount = active ? record.rewardItemCount : tier.RewardItemCount;
             string reward = rewardCount > 0 ? $"\n{ItemCatalog.Get(rewardId).Name} ×{rewardCount:N0}" : "";
-            jobDetails.text = $"{VillageClockView.TimeLabel(r.JobStart)}–{VillageClockView.TimeLabel(r.JobEnd)}  ·  {status}\n" +
-                $"{ItemCatalog.Get(r.JobItemId).Name}  {progress}\n보수  {gold:N0} Gold  ·  경험치 {experience:N0}{reward}";
+            jobDetails.text = $"{VillageClockView.TimeLabel(job.Start)}–{VillageClockView.TimeLabel(job.End)}  ·  {status}\n" +
+                $"{ItemCatalog.Get(job.ItemId).Name}  {progress}\n보수  {gold:N0} Gold  ·  경험치 {experience:N0}{reward}";
 
             if (npc.Role == VillageRole.NoticeBoard)
                 return prose;
             if (active)
-                Reply("납품한다", () => Respond(() => Game.Perform(s.TryDeliverJob), "잘 받았어. 오늘 일은 여기까지야. 고마워."),
-                    jobWasOpen && s.Inventory.AvailableCount(r.JobItemId) >= s.JobRequirement);
+                Reply("납품한다", () => Respond(() => Game.Perform(() => s.TryDeliverJob(job.Id)), "잘 받았어. 오늘 일은 여기까지야. 고마워."),
+                    jobWasOpen && s.Inventory.AvailableCount(job.ItemId) >= record.quantity);
             else if (!closed && jobWasOpen)
-                Reply("일을 맡는다", () => Respond(() => Game.Perform(s.TryAcceptJob), "계약서를 챙겨 가. 해 지기 전에 다시 와 줘."));
+                Reply("일을 맡는다", () => Respond(() => Game.Perform(() => s.TryAcceptJob(job.Id)),
+                    string.IsNullOrEmpty(job.DocumentItemId) ? "마감 시간 전에 다시 와 줘." : "계약서를 챙겨 가. 마감 시간 전에 다시 와 줘."),
+                    !s.HasOtherActiveJob(job.Id));
             return closed ? "오늘 일은 마감했어. 내일 다시 들러 줘." : prose;
         }
 

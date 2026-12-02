@@ -7,8 +7,8 @@ namespace Workerborn
     [DisallowMultipleComponent]
     public sealed class VillageMapRegion : MonoBehaviour
     {
-        internal const string DefaultMapName = "솔바람 마을";
-        internal const string DefaultMapDescription = "밭을 가꾸고 장을 보며 하루를 보내는 마을.";
+        internal const string DefaultMapName = "지역";
+        internal const string DefaultMapDescription = "";
 
         [Serializable]
         private struct LayerColor

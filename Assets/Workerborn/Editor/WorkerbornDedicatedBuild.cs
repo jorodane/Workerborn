@@ -48,7 +48,7 @@ namespace Workerborn.Editor
             var scenes = new[]
             {
                 "Assets/Workerborn/Scenes/MainMenu.unity",
-                "Assets/Workerborn/Scenes/VillagePrototype.unity"
+                VillageStartup.Load()?.ScenePath
             };
             if (scenes.Any(scene => !File.Exists(scene)))
                 throw new BuildFailedException("The Workerborn scenes are missing.");

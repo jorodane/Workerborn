@@ -30,7 +30,7 @@ namespace Workerborn
             {
                 shownActivity = npc.CurrentActivity;
                 shownDay = Game.State.Day;
-                shownJobHours = Game.State.JobWindowOpen;
+                shownJobHours = Game.JobFor(npc)?.IsOpen(Game.State) == true;
             }
             choices.Clear();
             subject.AddContextActions(Game, choices, pointerRay);
@@ -86,7 +86,7 @@ namespace Workerborn
             if (subject == null || Game.ControlsBlocked)
                 Hud.CloseWorldContext();
             else if (subject is VillageInteractable npc &&
-                (npc.CurrentActivity != shownActivity || Game.State.Day != shownDay || Game.State.JobWindowOpen != shownJobHours))
+                (npc.CurrentActivity != shownActivity || Game.State.Day != shownDay || (Game.JobFor(npc)?.IsOpen(Game.State) == true) != shownJobHours))
                 Show(npc, pointerRay);
         }
     }

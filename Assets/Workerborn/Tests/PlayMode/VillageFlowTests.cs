@@ -23,6 +23,8 @@ namespace Workerborn.Tests
     public sealed class VillageFlowTests
     {
         private VillagePrototype game;
+        private System.Collections.Generic.IReadOnlyList<HarvestableCrop> PotatoCrops =>
+            game.Crops.Where(crop => crop.Definition?.ItemId == ItemIds.Potato).ToArray();
         private string saveDirectory;
         private const string Scene = "Assets/Workerborn/Scenes/VillagePrototype.unity";
         [UnitySetUp]
@@ -36,7 +38,7 @@ namespace Workerborn.Tests
             game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
             Assert.That(game, Is.Not.Null);
             Assert.That(game.Worker, Is.Not.Null);
-            Assert.That(game.Crops.Count, Is.EqualTo(12));
+            Assert.That(PotatoCrops.Count, Is.EqualTo(12));
             Assert.That(game.Interactables.Count, Is.EqualTo(5));
             Assert.That(game.InRebirthZone, Is.False);
             // Most tests isolate the player and world action under test from concurrent farm work.
@@ -294,7 +296,7 @@ namespace Workerborn.Tests
                 Assert.That(resident.InReach(facility.StandingPoint.position, .5f), Is.True);
                 Assert.That(game.CurrentInterior, Is.Null);
 
-                game.State.MeetFarmer();
+                game.State.AcceptIntroQuest();
                 yield return Until(() => resident.ActiveCrop != null, 30f);
                 Assert.That(resident.SharesMap(inn.Approach.position), Is.True);
             }
@@ -491,7 +493,7 @@ namespace Workerborn.Tests
             Assert.That(game.Hud.IsDialogueOpen, Is.True);
             Assert.That(Vector3.Dot(player.transform.forward, direction), Is.LessThan(-.99f));
             Assert.That(Vector3.Dot(resident.transform.forward, -direction), Is.LessThan(-.99f));
-            var crop = game.Crops.First();
+            var crop = PotatoCrops.First();
             player.CommandHarvest(crop);
             var door = WorldInteractable.Active.OfType<VillageBuildingDoor>().Single(entry => entry.BuildingId == "inn");
             door.RequestInteraction(player);
@@ -551,6 +553,64 @@ namespace Workerborn.Tests
                 float depth = camera.WorldToViewportPoint(merchant.NamePosition).z;
                 camera.transform.position += merchant.NamePosition - camera.ViewportToWorldPoint(new Vector3(x, .5f, depth));
             }
+        }
+
+        [UnityTest]
+        public IEnumerator ScriptedConversationBubbleMovesBetweenTheActualSpeakers()
+        {
+            var merchant = game.FindInteraction(VillageRole.Merchant);
+            merchant.Routine.enabled = false;
+            var resident = merchant.GetComponent<HarvestWorker>();
+            var sequence = new NpcConversation();
+            SetField(sequence, "lines", new[] { Line(true), Line(false), Line(true) });
+            var rig = game.CameraRig;
+            rig.enabled = false;
+            try
+            {
+                Vector3 nearby = game.Worker.StandingPosition + game.WorldCamera.transform.right * 1.6f;
+                Assert.That(NavMesh.SamplePosition(nearby, out var destination, 1f, NavMesh.AllAreas), Is.True);
+                Assert.That(resident.WarpTo(destination.position), Is.True);
+                game.Hud.OpenDialogue(merchant);
+                var conversation = game.Worker.Conversation;
+                var panel = game.Hud.GetComponentInChildren<ConversationWindowView>();
+                Assert.That(conversation.SelectTopic(sequence), Is.True);
+                float? previousX = null;
+                foreach (var expected in new[] { resident, game.Worker, resident })
+                {
+                    Assert.That(conversation.TryAdvanceLine(out var actor, out _), Is.True);
+                    Assert.That(actor, Is.SameAs(expected));
+                    panel.Refresh();
+                    yield return null;
+                    Vector3 point = expected == resident ? merchant.NamePosition : game.PlayerActor.NamePosition;
+                    Assert.That(PickupNames.TryProject(game, game.Hud.CanvasRect, expected.StandingPosition,
+                        point, out var local, out _), Is.True);
+                    Rect canvas = game.Hud.CanvasRect.rect;
+                    float halfWidth = panel.Rect.rect.width * .5f + 10f;
+                    Assert.That(panel.Rect.anchoredPosition.x,
+                        Is.EqualTo(Mathf.Clamp(local.x, canvas.xMin + halfWidth, canvas.xMax - halfWidth) - canvas.center.x).Within(.1f));
+                    if (previousX.HasValue)
+                        Assert.That(Mathf.Abs(panel.Rect.anchoredPosition.x - previousX.Value), Is.GreaterThan(5f));
+                    previousX = panel.Rect.anchoredPosition.x;
+                    Assert.That(panel.transform.Find("Opening content/Speaker").GetComponent<TMP_Text>().text,
+                        Is.EqualTo(conversation.NameOf(expected)));
+                }
+            }
+            finally
+            {
+                rig.enabled = true;
+            }
+
+            static NpcConversationLine Line(bool partnerSpeaks)
+            {
+                object line = new NpcConversationLine();
+                SetField(line, "partnerSpeaks", partnerSpeaks);
+                SetField(line, "text", "안녕하세요.");
+                return (NpcConversationLine)line;
+            }
+
+            static void SetField(object instance, string field, object value) =>
+                instance.GetType().GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    .SetValue(instance, value);
         }
 
         [UnityTest]
@@ -723,7 +783,7 @@ namespace Workerborn.Tests
             try
             {
                 walkField.SetValue(quest, walk);
-                game.State.MeetFarmer();
+                game.State.AcceptIntroQuest();
                 Assert.That(leader.WarpTo(start), Is.True);
                 farmer.Routine.enabled = true;
 
@@ -1884,7 +1944,7 @@ namespace Workerborn.Tests
         [UnityTest]
         public IEnumerator ExhaustingStaminaStopsTheHarvestAndAllowsSitting()
         {
-            var crop = game.Crops.First();
+            var crop = PotatoCrops.First();
             Vector3 point = crop.transform.position + Vector3.right * .9f;
             Assert.That(NavMesh.SamplePosition(point, out var stand, .5f, NavMesh.AllAreas), Is.True);
             Assert.That(game.Worker.WarpTo(stand.position), Is.True);
@@ -1910,7 +1970,7 @@ namespace Workerborn.Tests
         [UnityTest]
         public IEnumerator FailedVillageHarvestKeepsTheCropAvailable()
         {
-            var crop = game.Crops[0];
+            var crop = PotatoCrops[0];
             var definition = crop.Definition;
             string original = JsonUtility.ToJson(definition);
             try
@@ -1941,7 +2001,7 @@ namespace Workerborn.Tests
         public IEnumerator PracticeRankHarvestLandsAndCollectsOneItemPerSecond()
         {
             var worker = game.Worker;
-            var crop = game.Crops[0];
+            var crop = PotatoCrops[0];
             Vector3 start = crop.transform.position;
             Assert.That(NavMesh.SamplePosition(start, out var standing, 1.4f, NavMesh.AllAreas), Is.True);
             Assert.That(worker.WarpTo(standing.position), Is.True);
@@ -1975,7 +2035,7 @@ namespace Workerborn.Tests
         [UnityTest]
         public IEnumerator MaxRankHarvestAcquisitionDeliversThroughThePlayerHarvestAction()
         {
-            var crop = game.Crops[0];
+            var crop = PotatoCrops[0];
             var definition = crop.Definition;
             string original = JsonUtility.ToJson(definition);
             try
@@ -2004,9 +2064,9 @@ namespace Workerborn.Tests
         public IEnumerator HarvestPickUpDeliverClaimQuestAndRebirth()
         {
             Assert.That(game.Perform(game.State.TryAcceptJob), Is.True);
-            for (int i = 0; i < game.Crops.Count && game.State.Inventory.Count(ItemIds.Potato) < game.State.JobRequirement; i++)
+            for (int i = 0; i < PotatoCrops.Count && game.State.Inventory.Count(ItemIds.Potato) < game.State.JobRequirement; i++)
             {
-                var crop = game.Crops[i];
+                var crop = PotatoCrops[i];
                 int charges = crop.Remaining;
                 game.Worker.CommandHarvest(crop);
                 yield return Until(() => game.Worker.ActiveCrop == crop, 12f);
@@ -2062,7 +2122,7 @@ namespace Workerborn.Tests
             int groundItems = game.GroundItemCount;
             farmer.Routine.enabled = true;
             yield return Until(() => farmer.CurrentActivity == NpcActivity.Harvesting, 3f);
-            Assert.That(game.Crops.Any(crop => Vector3.Distance(crop.transform.position, farmer.transform.position) < 2f), Is.True);
+            Assert.That(PotatoCrops.Any(crop => Vector3.Distance(crop.transform.position, farmer.transform.position) < 2f), Is.True);
             Assert.That(game.DialogueTopicsFor(farmer).Any(entry => entry.Topic.keyword == "밭일은 어때요?"), Is.True);
             yield return Until(() => farmer.GetComponent<WorkerAnimation>().CurrentAction == (int)WorkerMotion.Work, 3f);
             yield return Until(() => character.CharacterState.Inventory.Count(ItemIds.Potato) > 0, 12f);
@@ -2207,16 +2267,16 @@ namespace Workerborn.Tests
         public IEnumerator SaveReloadPreservesBagTimeAndDepletedCrops()
         {
             game.State.Inventory.TryAdd(ItemIds.Potato, 7);
-            game.Crops[0].RestoreRemaining(0);
-            game.Crops[1].RestoreRemaining(2);
+            PotatoCrops[0].RestoreRemaining(0);
+            PotatoCrops[1].RestoreRemaining(2);
             game.State.AdvanceTime(10f);
             Assert.That(game.SaveGame(false), Is.True);
             yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
             yield return null;
             game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
             Assert.That(game.State.Inventory.Count(ItemIds.Potato), Is.EqualTo(7));
-            Assert.That(game.Crops[0].Remaining, Is.Zero);
-            Assert.That(game.Crops[1].Remaining, Is.EqualTo(2));
+            Assert.That(PotatoCrops[0].Remaining, Is.Zero);
+            Assert.That(PotatoCrops[1].Remaining, Is.EqualTo(2));
             Assert.That(game.State.Minute, Is.GreaterThanOrEqualTo(510f));
             Assert.That(game.State.Minute, Is.LessThan(520f));
         }
@@ -2241,11 +2301,11 @@ namespace Workerborn.Tests
             yield return null;
             game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
             Assert.That(game.State.FarmUpgradePending, Is.True);
-            Assert.That(game.Crops.Count, Is.EqualTo(12));
+            Assert.That(PotatoCrops.Count, Is.EqualTo(12));
             game.AdvanceEra();
             yield return Until(() => !game.IsWorldTransitioning, 3f);
             Assert.That(game.State.FarmLevel, Is.EqualTo(2));
-            Assert.That(game.Crops.Count, Is.EqualTo(24));
+            Assert.That(PotatoCrops.Count, Is.EqualTo(24));
             Assert.That(game.State.OfferedJobRequirement, Is.EqualTo(10));
         }
 
@@ -2291,7 +2351,7 @@ namespace Workerborn.Tests
             try
             {
                 Vector3 at = NearbyDestination();
-                item.Initialize(game.Crops[0].Definition, at, at, true);
+                item.Initialize(PotatoCrops[0].Definition, at, at, true);
                 Assert.That(game.Worker.IsInPickupRange(item), Is.False);
                 UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard, new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.LeftAlt));
                 yield return null;
@@ -2400,7 +2460,7 @@ namespace Workerborn.Tests
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 Assert.Ignore("Picking around the rendered mesh requires a graphics device.");
             var mouse = InputSystem.AddDevice<Mouse>();
-            var crop = game.Crops[0];
+            var crop = PotatoCrops[0];
             var assist = crop.GetComponentsInChildren<Collider>().Single(c => c.gameObject.layer == PointerTargeting.HoverAssistLayer);
             var visual = crop.transform.Find("Plant visual");
             Vector3 originalPosition = visual.localPosition;
@@ -2481,7 +2541,7 @@ namespace Workerborn.Tests
         [UnityTest]
         public IEnumerator PickupDuringHarvestDoesNotMoveOrCancelTheWorkerEvenDuringDropFlight()
         {
-            var crop = game.Crops[0];
+            var crop = PotatoCrops[0];
             game.Worker.CommandHarvest(crop);
             yield return Until(() => game.Worker.Action == WorkerAction.Harvesting, 10f);
             var at = game.Worker.transform.position;
@@ -2503,7 +2563,7 @@ namespace Workerborn.Tests
         [UnityTest]
         public IEnumerator DepletedCropLeavesRaycastsAndRestoresItsInteractionAfterReset()
         {
-            var crop = game.Crops[0];
+            var crop = PotatoCrops[0];
             var collider = crop.GetComponent<Collider>();
             var assist = crop.GetComponentsInChildren<Collider>().Single(c => c.gameObject.layer == PointerTargeting.HoverAssistLayer);
             crop.RestoreRemaining(0);
@@ -2642,7 +2702,7 @@ namespace Workerborn.Tests
                 {
                     pile[i] = UnityEngine.Object.Instantiate(prefab);
                     Vector3 at = i == 0 ? position + game.WorldCamera.transform.forward * .75f : position;
-                    pile[i].Initialize(game.Crops[0].Definition, at, at, true);
+                    pile[i].Initialize(PotatoCrops[0].Definition, at, at, true);
                 }
 
                 yield return null;
@@ -2755,7 +2815,7 @@ namespace Workerborn.Tests
             var mouse = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>();
             try
             {
-                game.Worker.CommandHarvest(game.Crops[0]);
+                game.Worker.CommandHarvest(PotatoCrops[0]);
                 var before = game.WorldCamera.transform.rotation;
                 UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse, new UnityEngine.InputSystem.LowLevel.MouseState { position = new Vector2(500, 400), buttons = 4 });
                 yield return null;
@@ -2890,7 +2950,7 @@ namespace Workerborn.Tests
             var builtFarm = large.GetComponentInChildren<VillageFacility>();
             Assert.That(builtFarm.FacilityType, Is.EqualTo(farmType));
             Assert.That(builtFarm.GetComponentsInChildren<HarvestableCrop>().Length, Is.EqualTo(64));
-            Assert.That(game.Crops.Count, Is.EqualTo(76));
+            Assert.That(PotatoCrops.Count, Is.EqualTo(76));
             Assert.That(game.State.Export().plotPlacements.Single().facilityId, Is.EqualTo("potato_field"));
 
             Assert.That(game.PerformWorld(CampaignAction.BuildFacility, "east_pond", 4), Is.True);
@@ -3612,7 +3672,7 @@ namespace Workerborn.Tests
                 Assert.That(game.Hud.IsDialogueOpen, Is.False);
                 Assert.That(menu.IsOpen, Is.False);
 
-                var crop = game.Crops[0];
+                var crop = PotatoCrops[0];
                 Assert.That(NavMesh.SamplePosition(crop.transform.position + Vector3.right * .9f, out var stand, .5f, NavMesh.AllAreas), Is.True);
                 Assert.That(player.WarpTo(stand.position), Is.True);
                 player.CommandHarvest(crop);
@@ -4609,7 +4669,7 @@ namespace Workerborn.Tests
             try
             {
                 Vector3 at = NearbyDestination();
-                item.Initialize(game.Crops[0].Definition, at, at, true);
+                item.Initialize(PotatoCrops[0].Definition, at, at, true);
                 Assert.That(worker.IsInPickupRange(item), Is.False);
                 int quantity = game.State.Inventory.Count(ItemIds.Potato) + item.Quantity;
                 item.RequestInteraction(worker);
@@ -4655,7 +4715,7 @@ namespace Workerborn.Tests
             var horse = UnityEngine.Object.FindFirstObjectByType<VillageMount>();
             Assert.That(worker.WarpTo(horse.transform.position), Is.True);
             Assert.That(game.RequestMount(horse), Is.True);
-            var crop = game.Crops.Where(candidate => !worker.InReach(candidate.transform.position, candidate.InteractionDistance + 2f))
+            var crop = PotatoCrops.Where(candidate => !worker.InReach(candidate.transform.position, candidate.InteractionDistance + 2f))
                 .OrderBy(candidate => (candidate.transform.position - worker.StandingPosition).sqrMagnitude)
                 .First(candidate => worker.TryGetReachablePoint(candidate.transform.position, candidate.InteractionDistance * .8f, out _));
             Assert.That(game.CanHarvest(crop), Is.True);

@@ -39,8 +39,6 @@ namespace Workerborn
         [SerializeField, Min(0)]
         private int prewarmGroundPickups = 32;
         [SerializeField]
-        private CropDefinition potato;
-        [SerializeField]
         private VillageLighting lighting;
         [SerializeField]
         private VillageEffects effects;
@@ -134,7 +132,19 @@ namespace Workerborn
                 StartHeadless();
                 return;
             }
+            if (settings != null && spawnPoint != null)
+            {
+                if (player == null && settings.PlayerPrefab != null)
+                    player = Instantiate(settings.PlayerPrefab, spawnPoint.position, spawnPoint.rotation, transform);
+                if (player != null)
+                {
+                    player.BindPlayerSettings(settings);
+                    if (worker == null)
+                        worker = player.GetComponent<HarvestWorker>();
+                }
+            }
             if (settings == null || mapRoot == null || navigation == null || player == null || worker == null || worldCamera == null || cameraRig == null || hud == null || spawnPoint == null || restPoint == null || droppedItems == null ||
+                player.Appearance == null || worker.gameObject != player.gameObject ||
                 groundPickupTemplate == null || groundPickupTemplate.Visual == null || groundPickupTemplate.GetComponent<CapsuleCollider>() == null)
             {
                 Debug.LogError("Village scene references are incomplete. Assign them in the VillagePrototype Inspector.", this);
@@ -158,12 +168,13 @@ namespace Workerborn
                 playLanding = effects.PlayLanding;
             animals = mapRoot.GetComponentsInChildren<MonsterInteractable>(true);
             npcs.AddRange(mapRoot.GetComponentsInChildren<VillageInteractable>(true));
+            npcs.RemoveAll(npc => npc.gameObject == player.gameObject);
             stages = mapRoot.GetComponentsInChildren<VillageWorldStage>(true);
             farmSites = mapRoot.GetComponentsInChildren<VillageFarmSite>(true);
             if (farm != null)
                 originalFarmPosition = farm.position;
             var rules = CreateVillageRules();
-            State = IsAppearanceTrial ? new VillageState(rules) : VillageState.BeforeFirstLife(rules);
+            State = IsAppearanceTrial ? new VillageState(rules) : VillageState.CreatePlayer(rules, player.CurrentLook);
             string notice = null;
             usesSelectedWorld = !IsAppearanceTrial && Session?.HasLocalWorld == true;
             bool reloading = Session != null && Session.TakeSoloReload(out restoredWorld, out notice);
@@ -309,7 +320,7 @@ namespace Workerborn
             mapRegion?.Invalidate();
             crops.Clear();
             foreach (var crop in allCrops)
-                if (crop.gameObject.activeInHierarchy && crop.Definition != null && crop.Definition.ItemId == ItemIds.Potato)
+                if (crop.gameObject.activeInHierarchy && crop.Definition != null)
                     crops.Add(crop);
         }
 
@@ -334,7 +345,7 @@ namespace Workerborn
         public VillageInteractable FindInteraction(VillageRole role)
         {
             foreach (var npc in npcs)
-                if (npc.Role == role)
+                if (npc != null && npc.Role == role)
                     return npc;
             return null;
         }
@@ -372,8 +383,8 @@ namespace Workerborn
 
         private void PrepareConversation(HarvestWorker speaker, VillageInteractable target)
         {
-            if (!target.IsRemotePlayer && target.Role == VillageRole.Farmer)
-                speaker.CharacterState.MeetFarmer();
+            if (!target.IsRemotePlayer && SuppliesQuest(target, VillageQuestPage.FirstWork))
+                speaker.CharacterState.AcceptIntroQuest();
         }
 
         public bool CanHarvest(HarvestableCrop target) => CanHarvest(worker, target);
@@ -458,6 +469,14 @@ namespace Workerborn
                 effects.PlayDropTrail(item);
             }
             return item;
+        }
+
+        private CropDefinition CropForItem(string itemId)
+        {
+            foreach (var crop in allCrops)
+                if (crop != null && crop.Definition?.ItemId == itemId)
+                    return crop.Definition;
+            return null;
         }
 
         private void RemovePickup(GroundPickup pickup)
@@ -727,7 +746,7 @@ namespace Workerborn
 
         private void WakeAtLodging(HarvestWorker sleeper)
         {
-            var room = GuestRoomForRecovery();
+            var room = GuestRoomForRecovery(sleeper);
             var arrival = room != null ? room.Bed.Approach : restPoint;
             bool arrived = TryWarpCharacter(sleeper, arrival.position, room);
             if (!arrived && room != null)
@@ -835,7 +854,7 @@ namespace Workerborn
             }
             else if (InRebirthZone)
                 EnterVillage();
-            else if (eraChanged)
+            else if (eraChanged || reborn)
                 Travel(spawnPoint.position, toClouds: false);
             lighting?.SetDate(State.Day, State.Minute);
             hud.RefreshWindows();
@@ -1051,7 +1070,7 @@ namespace Workerborn
 
                     var source = settings.FindItem(drop.itemId)?.GroundPrefab;
                     if (pickupPool.CanSpawn(source))
-                        SpawnPickup(source, drop.itemId == potato.ItemId ? potato : null, drop.quantity, end, end, settled: true);
+                        SpawnPickup(source, CropForItem(drop.itemId), drop.quantity, end, end, settled: true);
                 }
             if (usesSelectedWorld && !IsOnline && Session != null)
                 foreach (var drop in Session.SharedGroundDrops)

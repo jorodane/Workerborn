@@ -10,7 +10,8 @@ namespace Workerborn
         Innkeeper,
         Shrine,
         NoticeBoard,
-        Guide
+        Guide,
+        Resident
     }
 
     public class VillageInteractable : WorldInteractable
@@ -38,7 +39,7 @@ namespace Workerborn
         internal void BindRemote(RemoteVillagePlayer peer, string name)
         {
             remote = peer;
-            Initialize(VillageRole.Farmer, name, "");
+            Initialize(VillageRole.Resident, name, "");
         }
         public override string InteractionVerb => Role == VillageRole.NoticeBoard ? "게시판 보기" : Role == VillageRole.Shrine ? "기도하기" : "대화하기";
         internal override InteractionCursor CursorFor(HarvestWorker worker) => Role switch

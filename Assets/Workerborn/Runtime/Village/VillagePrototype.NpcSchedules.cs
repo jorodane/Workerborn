@@ -29,9 +29,11 @@ namespace Workerborn
         private void BindWorker(CharacterActor actor, HarvestWorker character, VillageState state, string id,
             Camera inputCamera = null, string playerId = null)
         {
-            BindCharacter(actor);
             var animation = actor.GetComponent<WorkerAnimation>();
+            character.UseActionPresentation(settings);
+            animation?.UseDefaultGestures(settings);
             animation?.ConfigureEating(settings.EatingAnimation);
+            BindCharacter(actor);
             character.Initialize(inputCamera, animation);
             character.BindVillage(this, state, id, playerId);
         }
@@ -39,11 +41,16 @@ namespace Workerborn
         internal void BindNpcCharacter(CharacterActor actor, string instanceId = null, bool inClouds = false,
             VillageInteriorMap plotInterior = null)
         {
-            if (!actor.TryGetComponent<VillageInteractable>(out var npc) || npc.Definition == null)
+            if (actor == player || !actor.TryGetComponent<VillageInteractable>(out var npc) || npc.Definition == null)
                 return;
             string id = instanceId ?? (string.IsNullOrEmpty(npc.PersistentId) ? npc.Definition.Id : npc.PersistentId);
             if (string.IsNullOrWhiteSpace(id) || villageCharacters.TryGetValue(id, out var previous) && previous != null && previous.isActiveAndEnabled)
                 return;
+
+            if (!inClouds && !npcs.Contains(npc))
+                npcs.Add(npc);
+            if (npc.Definition.Job != null)
+                State.Rules.RegisterJob(npc.Definition.Job.ToRule());
 
             string spawnBuilding = npc.Definition.SpawnInsideBuilding;
             if (!inClouds && !string.IsNullOrEmpty(spawnBuilding))
@@ -60,8 +67,6 @@ namespace Workerborn
             var character = actor.GetComponent<HarvestWorker>();
             if (character == null)
                 character = actor.gameObject.AddComponent<HarvestWorker>();
-            character.UseActionPresentation(worker);
-            actor.GetComponent<WorkerAnimation>()?.UseDefaultGestures(player.GetComponent<WorkerAnimation>());
             var state = inClouds ? VillageState.BeforeFirstLife(State.Rules) : new VillageState(State.Rules);
             state.LearnSkill(SkillId.HarvestAcquisition, SkillProgression.MaxRank);
             BindWorker(actor, character, state, id);

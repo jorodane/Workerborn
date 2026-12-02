@@ -164,7 +164,7 @@ namespace Workerborn
             {
                 if (!HasFreeCharacterSlot)
                     return false;
-                var state = VillageState.BeforeFirstLife(rules);
+                var state = VillageState.CreatePlayer(rules, look);
                 state.BeginInWorld(World);
                 profile = new CampaignProfile
                 {
@@ -619,8 +619,21 @@ namespace Workerborn
             save.characterLimit = World.characterLimit;
             save.requirementCharacters = World.requirementCharacters;
             save.legend = World.legend;
-            if (save.jobStatus == (int)JobStatus.Active && (save.lastJobDay != World.day || World.minute >= rules.JobEnd))
-                save.jobStatus = (int)JobStatus.Failed;
+            if (save.jobStatus == (int)JobStatus.Active)
+            {
+                string jobId = save.selectedJobId ?? rules.LegacyJobId;
+                var job = !string.IsNullOrEmpty(jobId) ? rules.FindJob(jobId) : null;
+                if (job == null || save.lastJobDay != World.day || World.minute >= job.End)
+                    save.jobStatus = (int)JobStatus.Failed;
+            }
+            if (save.jobs != null)
+                foreach (var record in save.jobs)
+                    if (record != null && record.status == JobStatus.Active)
+                    {
+                        var job = rules.FindJob(record.id);
+                        if (job == null || record.day != World.day || World.minute >= job.End)
+                            record.status = JobStatus.Failed;
+                    }
         }
 
         public CampaignRecord Export()

@@ -148,6 +148,8 @@ namespace Workerborn
         public int jobExperience;
         public string jobRewardItemId;
         public int jobRewardItemCount;
+        public string selectedJobId;
+        public PartTimeJobSave[] jobs;
         public int foundationStage;
         public string farmSiteId;
         public PlotPlacement[] plotPlacements = Array.Empty<PlotPlacement>();
@@ -250,18 +252,11 @@ namespace Workerborn
         public int LifetimeHarvests { get; private set; }
         public bool IntroAccepted { get; private set; }
         public bool IntroClaimed { get; private set; }
-        public bool CanClaimIntroQuest => IntroAccepted && !IntroClaimed && Career >= Rules.IntroRequiredJobs;
+        public bool CanClaimIntroQuest => Rules.HasIntroQuest && IntroAccepted && !IntroClaimed && Career >= Rules.IntroRequiredJobs;
         public int DonatedGold { get; private set; }
         public int DonatedPotatoes { get; private set; }
         public bool FarmUpgradePending { get; private set; }
         public int FarmLevel { get; private set; } = 1;
-        public int LastJobDay { get; private set; } = -1;
-        public JobStatus Job { get; private set; }
-        public int JobRequirement { get; private set; }
-        public int JobReward { get; private set; }
-        public int JobExperience { get; private set; }
-        public string JobRewardItemId { get; private set; }
-        public int JobRewardItemCount { get; private set; }
         public bool BagExpanded => equipment.ContainsKey(EquipmentSlot.Bag);
         public bool LastRestWasCollapse { get; private set; }
         public GridInventory Inventory { get; private set; } = new GridInventory(InventoryColumns, BaseInventoryRows);
@@ -286,31 +281,13 @@ namespace Workerborn
             equipment.TryGetValue(EquipmentSlot.MainHand, out var equipped) &&
                 (equipped == itemId || itemId == ItemIds.Axe && equipped == ItemIds.LegendAxe);
 
-        public int CareerTier
-        {
-            get
-            {
-                int tier = 0;
-                for (int i = 0; i < Rules.JobTiers.Length; i++)
-                    if (Career >= Rules.JobTiers[i].RequiredCompletions)
-                        tier = i;
-                return tier + 1;
-            }
-        }
-
-        public JobTier OfferedJobTier => Rules.JobTiers[CareerTier - 1];
-        public int OfferedJobRequirement => OfferedJobTier.Quantity + (FarmLevel - 1) * Rules.WorldJobQuantity;
-        public int OfferedJobReward => OfferedJobTier.Gold + (FarmLevel - 1) * Rules.WorldJobGold;
-        public int OfferedJobExperience => OfferedJobTier.Experience + (FarmLevel - 1) * Rules.WorldJobExperience;
-        public bool JobWindowOpen => Minute >= Rules.JobStart && Minute < Rules.JobEnd;
-
         public VillageState(VillageRules rules = null)
         {
             Rules = rules ?? new VillageRules();
             RefreshSkillStats();
             RestoreStamina(StaminaLimit);
             Health = HealthLimit;
-            Minute = Rules.JobStart;
+            Minute = Rules.InitialMinute;
             lifeStartedAt = WorldMinute;
             nutritionAt = WorldMinute;
             if (Rules.Foundation == null)
@@ -476,7 +453,7 @@ namespace Workerborn
                     Version++;
                 return false;
             }
-            if (Job == JobStatus.Active && Minute >= Rules.JobEnd)
+            if (Job == JobStatus.Active && Minute >= CurrentJobRule.End)
             {
                 ExpireJob();
                 Result(false, "아르바이트 시간이 종료되었습니다.");
@@ -500,67 +477,12 @@ namespace Workerborn
             return applied;
         }
 
-        public void MeetFarmer()
+        public void AcceptIntroQuest()
         {
-            if (!FarmAvailable || IntroAccepted)
+            if (!Rules.HasIntroQuest || !FarmAvailable || IntroAccepted)
                 return;
             IntroAccepted = true;
             Result(true, "퀘스트 수락: " + Rules.IntroTitle);
-        }
-
-        public bool TryAcceptJob()
-        {
-            if (!FarmAvailable)
-                return Result(false, "농장이 완공되면 아르바이트를 받을 수 있어요.");
-            if (!JobWindowOpen)
-                return Result(false, $"접수·납품 시간은 {Rules.JobStart / 60:00}:{Rules.JobStart % 60:00}~{Rules.JobEnd / 60:00}:{Rules.JobEnd % 60:00}입니다.");
-            if (LastJobDay == Day)
-                return Result(false, "오늘의 아르바이트는 이미 받았어요. 내일 다시 찾아와 주세요.");
-            string document = Rules.JobDocumentItemId;
-            if (!string.IsNullOrEmpty(document) && Inventory.Count(document) == 0 && !Inventory.TryAdd(document, 1))
-                return Result(false, "계약서를 넣을 소지품 공간이 부족합니다.");
-            MeetFarmer();
-            LastJobDay = Day;
-            Job = JobStatus.Active;
-            SetQuestProgressVisible(VillageQuestPage.FarmJob, visible: true);
-            JobRequirement = OfferedJobRequirement;
-            JobReward = OfferedJobReward;
-            JobExperience = OfferedJobExperience;
-            JobRewardItemId = OfferedJobTier.RewardItemId;
-            JobRewardItemCount = OfferedJobTier.RewardItemCount;
-            return Result(true, $"아르바이트 수락: {Rules.JobTitle} ({JobRequirement}개)");
-        }
-
-        public bool TryDeliverJob()
-        {
-            if (Job != JobStatus.Active || LastJobDay != Day)
-                return Result(false, "진행 중인 아르바이트가 없어요.");
-            if (!JobWindowOpen)
-            {
-                if (Minute >= Rules.JobEnd)
-                    ExpireJob();
-                return Result(false, "아르바이트 납품 시간이 아니에요.");
-            }
-
-            var updated = Inventory.Copy();
-            if (!updated.TryRemove(Rules.JobItemId, JobRequirement))
-                return Result(false, "납품할 물품이 부족합니다.");
-            RemoveDocument(updated, Rules.JobDocumentItemId);
-            if (JobReward > 0 && !updated.TryAdd(ItemIds.Gold, JobReward)
-                || JobRewardItemCount > 0 && !updated.TryAdd(JobRewardItemId, JobRewardItemCount))
-                return Result(false, "보상을 받을 소지품 공간이 부족합니다.");
-            Inventory.ReplaceWith(updated);
-            Job = JobStatus.Completed;
-            Career++;
-            int earned = AddExperience(JobExperience);
-            string experience = earned > 0 ? $" · 경험치 {earned:N0}" : "";
-            return Result(true, $"아르바이트 완료! {JobReward}G{experience} · 농장 경력 +1");
-        }
-
-        private void ExpireJob()
-        {
-            Job = JobStatus.Failed;
-            RemoveDocument(Inventory, Rules.JobDocumentItemId);
         }
 
         public bool TryClaimIntroQuest()
@@ -978,11 +900,14 @@ namespace Workerborn
 
         public bool TryWaitForWork()
         {
-            if (Minute >= Rules.JobStart)
+            if (CurrentJobRule == null)
+                return Result(false, "등록된 아르바이트가 없어요.");
+            int start = CurrentJobRule.Start;
+            if (Minute >= start)
                 return Result(false, "이미 접수 시간이 지났습니다.");
-            Minute = Rules.JobStart;
+            Minute = start;
             SyncNutrition();
-            return Result(true, $"{Rules.JobStart / 60:00}:{Rules.JobStart % 60:00}까지 기다렸습니다.");
+            return Result(true, $"{start / 60:00}:{start % 60:00}까지 기다렸습니다.");
         }
 
         public VillageSave Export() => Export<VillageSave>();
@@ -1044,6 +969,8 @@ namespace Workerborn
                 jobExperience = JobExperience,
                 jobRewardItemId = JobRewardItemId,
                 jobRewardItemCount = JobRewardItemCount,
+                selectedJobId = selectedJobId,
+                jobs = ExportJobs(),
                 foundationStage = (int)FoundationStage,
                 farmSiteId = FarmSiteId,
                 plotPlacements = plotPlacements,
@@ -1164,20 +1091,13 @@ namespace Workerborn
                 AP = save.ap,
                 Career = save.career,
                 LifetimeHarvests = save.lifetimeHarvests,
-                IntroAccepted = save.introAccepted,
-                IntroClaimed = save.introClaimed,
+                IntroAccepted = rules.HasIntroQuest && save.introAccepted,
+                IntroClaimed = rules.HasIntroQuest && save.introClaimed,
                 hiddenQuestProgress = save.hiddenQuestProgress,
                 DonatedGold = save.donatedGold,
                 DonatedPotatoes = save.donatedPotatoes,
-                FarmUpgradePending = save.farmUpgradePending,
+                FarmUpgradePending = rules.HasExpansionQuest && save.farmUpgradePending,
                 FarmLevel = save.farmLevel,
-                LastJobDay = save.lastJobDay,
-                Job = (JobStatus)save.jobStatus,
-                JobRequirement = save.jobRequirement,
-                JobReward = save.jobReward,
-                JobExperience = save.jobExperience,
-                JobRewardItemId = save.jobRewardItemId,
-                JobRewardItemCount = save.jobRewardItemCount,
                 FoundationStage = foundationStage,
                 LifetimeTimber = save.lifetimeTimber,
                 Legend = RestoreLegend(save.legend),
@@ -1239,17 +1159,11 @@ namespace Workerborn
 
             state.RestorePersonalShop(save);
             state.RestoreQuestWalks(save.questWalks);
+            state.RestoreJobs(save);
             if (state.AwaitingIncarnation && (state.HasVillageProgress || save.gold != 0 ||
                 save is VillageSave { drops: { Length: > 0 } } || !string.IsNullOrEmpty(save.interior.id)))
                 throw new ArgumentException("An incarnation waiting on the clouds cannot carry possessions or progress from the village.");
 
-            if (state.Job == JobStatus.Active && state.Minute >= rules.JobEnd)
-                state.ExpireJob();
-            if (state.Job != JobStatus.Active)
-                RemoveDocument(inventory, rules.JobDocumentItemId);
-            else if (save.schema < 3 && !string.IsNullOrEmpty(rules.JobDocumentItemId)
-                && state.Inventory.Count(rules.JobDocumentItemId) == 0)
-                state.Inventory.TryAdd(rules.JobDocumentItemId, 1);
             if (state.FoundationStage >= FarmFoundationStage.SelectingSite)
                 RemoveDocument(inventory, rules.Foundation?.DocumentItemId);
             if (inventory.Columns != InventoryColumns)

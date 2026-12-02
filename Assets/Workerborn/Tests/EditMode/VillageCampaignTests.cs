@@ -11,18 +11,20 @@ namespace Workerborn.Tests
 {
     public sealed class VillageCampaignTests
     {
-        private static VillageRules Rules() => new VillageRules
+        private static VillageRules Rules()
         {
-            MinutesPerSecond = 1,
-            Foundation = new FarmFoundationRules
+            var rules = PrototypeTestContent.Rules();
+            rules.MinutesPerSecond = 1;
+            rules.Foundation = new FarmFoundationRules
             {
                 TimberItemId = ItemIds.Timber,
                 DocumentItemId = ItemIds.TimberContract,
                 TimberCount = 6,
                 RewardAP = 2,
                 RewardExperience = 36
-            }
-        };
+            };
+            return rules;
+        }
 
         [Test]
         public void PlayerConversationsShareLinesOnlyWithParticipantsOrAfterAnExplicitShare()
@@ -43,11 +45,15 @@ namespace Workerborn.Tests
             Assert.That(campaign.ChangeConversation("b", ConversationCommand.Speak, id, "둘만의 이야기", false), Is.True);
             Assert.That(campaign.ConversationsFor("a").Single().line, Is.EqualTo("둘만의 이야기"));
             Assert.That(campaign.ConversationsFor("a").Single().speaker, Is.EqualTo(listener.name));
+            Assert.That(campaign.ConversationsFor("a").Single().speakerId, Is.EqualTo(listener.id));
             Assert.That(campaign.ConversationsFor("c").Single().line, Is.Null);
             Assert.That(campaign.ConversationsFor("c").Single().speaker, Is.Null);
+            Assert.That(campaign.ConversationsFor("c").Single().speakerId, Is.Null);
             Assert.That(campaign.ChangeConversation("c", ConversationCommand.Share, id, null, true), Is.False);
             Assert.That(campaign.ChangeConversation("a", ConversationCommand.Share, id, null, true), Is.True);
             Assert.That(campaign.ConversationsFor("c").Single().line, Is.EqualTo("둘만의 이야기"));
+            Assert.That(campaign.ChangeConversation("a", ConversationCommand.Speak, id, "응", false), Is.True);
+            Assert.That(campaign.ConversationsFor("b").Single().speakerId, Is.EqualTo(speaker.id));
             Assert.That(campaign.ChangeConversation("b", ConversationCommand.Share, id, null, false), Is.True);
             Assert.That(campaign.ConversationsFor("c").Single().line, Is.Null);
 
