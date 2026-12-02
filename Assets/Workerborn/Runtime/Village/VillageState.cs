@@ -99,7 +99,6 @@ namespace Workerborn
     public class CharacterSave
     {
         public string mapId;
-        public int layoutEra;
         public string characterId;
         public int schema = 1;
         public int day = 1;
@@ -197,7 +196,6 @@ namespace Workerborn
             if (teleport)
                 return;
             mapId = source.mapId ?? mapId;
-            layoutEra = source.layoutEra;
             interior = source.interior;
             yaw = source.yaw;
             sitting = source.sitting;
@@ -209,14 +207,9 @@ namespace Workerborn
             castZ = source.castZ;
         }
 
-        internal bool MatchesLayout(VillageRules rules) =>
-            (string.IsNullOrEmpty(mapId) || string.IsNullOrEmpty(rules.MapId) || mapId == rules.MapId) &&
-            (rules.LayoutEra == 0 || layoutEra == rules.LayoutEra || layoutEra == 0 && rules.LayoutEra == 1);
-
-        internal void ArriveInLayout(VillageRules rules, float x, float z)
+        internal void ArriveAtSpawn(VillageRules rules, float x, float z)
         {
             mapId = rules.MapId;
-            layoutEra = rules.LayoutEra;
             playerX = x;
             playerZ = z;
             interior = default;
@@ -241,13 +234,7 @@ namespace Workerborn
         public GroundDropSave[] drops = Array.Empty<GroundDropSave>();
         public CharacterSave[] characters = Array.Empty<CharacterSave>();
 
-        internal void ResetLayoutResources()
-        {
-            cropRemaining = Array.Empty<int>();
-            cropStates = Array.Empty<CropStateSave>();
-            animalStates = Array.Empty<AnimalStateSave>();
-            collectedPickupIds = Array.Empty<string>();
-        }
+
     }
 
     // Unity-independent rules, shared by the playable village and its NUnit tests.
@@ -949,7 +936,6 @@ namespace Workerborn
             {
                 schema = CurrentSaveSchema,
                 mapId = Rules.MapId,
-                layoutEra = Rules.LayoutEra,
                 awaitingIncarnation = AwaitingIncarnation,
                 hasLifeLook = LifeLook.HasValue,
                 lifeLook = LifeLook.GetValueOrDefault(),

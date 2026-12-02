@@ -269,12 +269,14 @@ namespace Workerborn
         private readonly Dictionary<string, TimberLogSave> logs = new Dictionary<string, TimberLogSave>();
         private readonly List<TimberTreeSave> pendingCrowns = new List<TimberTreeSave>();
         private readonly Func<float> roll;
+        private readonly Func<string, bool> standingAvailable;
         private WoodlandSave snapshot;
         private int revision;
 
         internal TimberWork(IEnumerable<TimberSite> sites, Func<float> roll, WoodlandSave saved = null,
-            Func<TimberPoint, bool> ground = null, Func<TimberPoint, float> height = null)
+            Func<TimberPoint, bool> ground = null, Func<TimberPoint, float> height = null, Func<string, bool> standingAvailable = null)
         {
+            this.standingAvailable = standingAvailable;
             foreach (var site in sites)
                 if (!string.IsNullOrEmpty(site.Id))
                     this.sites[site.Id] = site;
@@ -422,10 +424,11 @@ namespace Workerborn
 
         internal void StartDay(int day)
         {
+            // Felled records (including fully dismantled trees) are permanent world
+            // changes. Only renewable standing-tree production expires with the day.
             var expired = new List<string>();
             foreach (var tree in trees.Values)
-                if (tree.felledDay == 0 && tree.productDay < day && tree.fellingCut == 0 ||
-                    tree.felledDay > 0 && tree.felledDay < day && tree.parts == 0 && tree.crownProducts == null)
+                if (tree.felledDay == 0 && tree.productDay < day && tree.fellingCut == 0)
                     expired.Add(tree.id);
             if (expired.Count == 0)
                 return;
@@ -548,7 +551,11 @@ namespace Workerborn
             if (!trees.TryGetValue(site.Id, out var tree))
                 tree = new TimberTreeSave { id = site.Id };
             if (tree.felledDay == 0 && (order.action == TimberAction.Strike || order.action == TimberAction.Fell))
+            {
+                if (standingAvailable?.Invoke(site.Id) == false)
+                    return TimberResult.Rejected;
                 return WorkStanding(order, worker, workerId, site, tree, at, facing, day, deliver, out message);
+            }
             if (order.action == TimberAction.Split && order.part is >= TimberPart.Stump and <= TimberPart.Trunk &&
                 order.part != TimberPart.Log && tree.Has(order.part))
                 return SplitPart(order.part, worker, site, tree, at, occupied, deliver, out message);

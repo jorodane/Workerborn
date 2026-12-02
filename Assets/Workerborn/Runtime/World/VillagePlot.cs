@@ -11,6 +11,8 @@ namespace Workerborn
         [SerializeField, Tooltip("Unique, permanent ID of this plot in the world save.")]
         private string plotId;
         [SerializeField] private string displayName = "건설 부지";
+        [SerializeField, Min(1), Tooltip("New plots can debut in a later era. Once introduced, the same plot ID and installed facility persist in every subsequent era.")]
+        private int firstEra = 1;
         [SerializeField, Min(1)] private int width = 1;
         [SerializeField, Min(1)] private int depth = 1;
         [SerializeField] private PlotGround ground;
@@ -21,27 +23,59 @@ namespace Workerborn
 
         private GameObject contents;
         private VillageInteriorMap interior;
+        private readonly Transform[] corners = new Transform[4];
         internal PlotFacilityDefinition InstalledFacility { get; private set; }
         internal string Id => plotId;
         public string DisplayName => displayName;
-        internal PlotFootprint Footprint => new PlotFootprint(width, depth, ground);
+        public int FirstEra => Mathf.Max(1, firstEra);
+        internal PlotFootprint Footprint => new PlotFootprint(width, depth, ground, FirstEra);
         internal bool IsConfigured => !string.IsNullOrWhiteSpace(plotId) && sign != null && Footprint.IsValid;
 
         internal void Bind(VillagePrototype village)
         {
+            sign.Bind(this);
+            if (cornerMarker != null)
+                for (int i = 0; i < corners.Length; i++)
+                    if (corners[i] == null)
+                        corners[i] = Instantiate(cornerMarker, transform).transform;
+            RefreshSurface(village);
+        }
+
+        public bool ApplyEraAvailability(int afterEra, int era)
+        {
+            if (afterEra != 0 && !(afterEra < FirstEra && FirstEra <= era))
+                return false;
+            bool available = era >= FirstEra;
+            if (gameObject.activeSelf == available)
+                return false;
+            gameObject.SetActive(available);
+            return true;
+        }
+
+        // The constructed contents stay parented to this plot. Moving its authored
+        // location must not destroy/recreate its facility, crops or room.
+        internal void RefreshSurface(VillagePrototype village)
+        {
             transform.position = village.SurfacePosition(transform.position.x, transform.position.z);
             float halfDepth = depth * CellSide * .5f;
             sign.transform.position = Surface(village, 0f, halfDepth + .45f);
-            sign.Bind(this);
             if (frontMarker != null)
                 frontMarker.position = Surface(village, 0f, halfDepth - .42f);
-            if (cornerMarker == null)
-                return;
-
             float halfWidth = width * CellSide * .5f;
+            int index = 0;
             for (int x = -1; x <= 1; x += 2)
                 for (int z = -1; z <= 1; z += 2)
-                    Instantiate(cornerMarker, Surface(village, x * halfWidth, z * halfDepth), transform.rotation, transform);
+                {
+                    if (corners[index] != null)
+                        corners[index].SetPositionAndRotation(Surface(village, x * halfWidth, z * halfDepth), transform.rotation);
+                    index++;
+                }
+            if (contents != null && InstalledFacility != null && InstalledFacility.FillsPlot)
+                foreach (Transform child in contents.transform)
+                {
+                    Vector3 position = child.position;
+                    child.position = village.SurfacePosition(position.x, position.z) + Vector3.up * .025f;
+                }
         }
 
         internal bool Render(VillagePrototype village, PlotFacilityDefinition facility, out bool navigationChanged)

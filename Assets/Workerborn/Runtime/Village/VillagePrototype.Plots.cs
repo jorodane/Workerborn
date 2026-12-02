@@ -24,10 +24,9 @@ namespace Workerborn
             villageQuests = new[] { intro, expansion, foundation };
             var rules = settings.CreateRulesFor(residents);
             var startup = VillageStartup.Load();
-            if (startup != null && startup.TryFindScene(gameObject.scene.path, out var map, out var layout))
+            if (startup != null && startup.TryFindScene(gameObject.scene.path, out var map))
             {
                 rules.MapId = map.Id;
-                rules.LayoutEra = layout.firstEra;
             }
             rules.GuidedIncarnation = rebirthZone != null && rebirthZone.CanGuideIncarnation;
             foreach (var plot in mapRoot.GetComponentsInChildren<VillagePlot>(true))
@@ -66,8 +65,6 @@ namespace Workerborn
             foreach (var plot in buildPlots.Values)
             {
                 var facility = settings.FindPlotFacility(State.FacilityAt(plot.Id));
-                if (facility != null && !plot.Footprint.Contains(facility.Footprint))
-                    facility = null;
                 geometryChanged |= plot.Render(this, facility, out bool obstaclesChanged);
                 navigationChanged |= obstaclesChanged;
             }

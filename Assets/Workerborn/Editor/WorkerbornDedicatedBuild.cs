@@ -47,7 +47,7 @@ namespace Workerborn.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             var startup = VillageStartup.Load();
             if (startup == null || string.IsNullOrWhiteSpace(startup.ScenePath))
-                throw new BuildFailedException("Assign the starting map and its era layouts in VillageStartup.");
+                throw new BuildFailedException("Assign the starting map and its shared scene in VillageStartup.");
             var scenes = new[] { "Assets/Workerborn/Scenes/MainMenu.unity" }.Concat(startup.ScenePaths()).Distinct().ToArray();
             if (scenes.Any(scene => !File.Exists(scene)))
                 throw new BuildFailedException("The Workerborn scenes are missing.");

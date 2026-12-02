@@ -26,7 +26,7 @@ namespace Workerborn
         public string id;
         public string name;
         public string mapId;
-        public int era, layoutEra;
+        public int era;
         public string mountId, parkedMountId;
         public string foodItem;
         public CharacterLook look;
@@ -88,14 +88,14 @@ namespace Workerborn
 
     internal sealed partial class VillageCampaign
     {
-        private VillageRules rules;
-        private IReadOnlyDictionary<string, string> sites;
+        private readonly VillageRules rules;
+        private readonly IReadOnlyDictionary<string, string> sites;
         private readonly Dictionary<string, CampaignProfile> profiles = new Dictionary<string, CampaignProfile>();
         private readonly HashSet<string> connected = new HashSet<string>();
         private readonly HashSet<string> votes = new HashSet<string>();
         private readonly Dictionary<string, SessionAvatar> avatars = new Dictionary<string, SessionAvatar>();
         private double deadline;
-        private float spawnX, spawnZ;
+        private readonly float spawnX, spawnZ;
         private Func<float, float, bool> isCloudPosition;
         private SessionAvatar cloudSpawn;
         public string WorldId { get; }
@@ -182,7 +182,7 @@ namespace Workerborn
                 SpawnAtStart(profile);
                 profiles.Add(identity, profile);
             }
-            if (profile.enteredEra != World.era || !profile.character.MatchesLayout(rules))
+            if (profile.enteredEra != World.era)
                 SpawnAtStart(profile);
             profile.name = name;
             profile.lastConnectedUtc = now;
@@ -352,7 +352,7 @@ namespace Workerborn
             var profile = profiles[identity];
             if (save == null || save.schema != VillageState.CurrentSaveSchema ||
                 save.era != World.era || save.life != profile.character.life ||
-                (rules.LayoutEra > 0 && (save.mapId != rules.MapId || save.layoutEra != rules.LayoutEra)) ||
+                (!string.IsNullOrEmpty(rules.MapId) && save.mapId != rules.MapId) ||
                 save.awaitingIncarnation != profile.character.awaitingIncarnation ||
                 double.IsNaN(save.lifeStartedAt) || Math.Abs(save.lifeStartedAt - profile.character.lifeStartedAt) > .001 ||
                 !FiniteCoordinate(save.playerX) || !FiniteCoordinate(save.playerZ) || isCloudPosition?.Invoke(save.playerX, save.playerZ) == true)
@@ -377,7 +377,7 @@ namespace Workerborn
             if (pose == null || !FiniteCoordinate(pose.x) || !FiniteCoordinate(pose.y) ||
                 !FiniteCoordinate(pose.z) || !FiniteCoordinate(pose.yaw) || pose.motion < 0 || pose.motion > (int)WorkerMotion.SeatSit)
                 return;
-            if (rules.LayoutEra > 0 && (pose.mapId != rules.MapId || pose.era != World.era || pose.layoutEra != rules.LayoutEra))
+            if (!string.IsNullOrEmpty(rules.MapId) && (pose.mapId != rules.MapId || pose.era != World.era))
                 return;
             var character = profiles[identity].character;
             if (isCloudPosition != null && isCloudPosition(pose.x, pose.z) != character.awaitingIncarnation)
@@ -562,11 +562,11 @@ namespace Workerborn
             profile.character.characters = previous.characters;
             profile.character.woodland = previous.woodland;
             profile.character.mounts = previous.mounts;
-            profile.character.cropRemaining = teleport ? Array.Empty<int>() : previous.cropRemaining;
-            profile.character.cropStates = teleport ? Array.Empty<CropStateSave>() : previous.cropStates;
-            profile.character.animalStates = teleport ? Array.Empty<AnimalStateSave>() : previous.animalStates;
-            profile.character.collectedPickupIds = teleport && previous.life != state.Life ? Array.Empty<string>() : previous.collectedPickupIds;
-            profile.character.drops = teleport && previous.life != state.Life ? Array.Empty<GroundDropSave>() : previous.drops;
+            profile.character.cropRemaining = previous.cropRemaining;
+            profile.character.cropStates = previous.cropStates;
+            profile.character.animalStates = previous.animalStates;
+            profile.character.collectedPickupIds = previous.collectedPickupIds;
+            profile.character.drops = previous.drops;
             if (teleport)
             {
                 ReleaseMount(profile.id);
@@ -581,7 +581,6 @@ namespace Workerborn
             var origin = character.awaitingIncarnation ? cloudSpawn : null;
             avatar.mapId = rules.MapId;
             avatar.era = World.era;
-            avatar.layoutEra = rules.LayoutEra;
             avatar.x = origin?.x ?? character.playerX;
             avatar.y = origin?.y ?? 0f;
             avatar.z = origin?.z ?? character.playerZ;
@@ -608,49 +607,7 @@ namespace Workerborn
         {
             EndConversationsFor(profile.id);
             profile.enteredEra = World.era;
-            if (!profile.character.MatchesLayout(rules))
-                profile.character.ResetLayoutResources();
-            profile.character.ArriveInLayout(rules, spawnX, spawnZ);
-        }
-
-        internal void PrepareLayoutChange()
-        {
-            storedWoodland = CaptureWoodlandForSave();
-            timber = null;
-            savedMounts = CaptureParkedMounts();
-            mounts.Clear();
-            mountGround = null;
-            isCloudPosition = null;
-            cloudSpawn = null;
-        }
-
-        internal void RebindLayout(VillageRules nextRules, IReadOnlyDictionary<string, string> nextSites, float x, float z)
-        {
-            if (!string.IsNullOrEmpty(World.mapId) && nextRules.MapId != World.mapId)
-                throw new ArgumentException("An era layout must belong to the same map.");
-            rules = nextRules;
-            sites = nextSites;
-            spawnX = x;
-            spawnZ = z;
-            World.mapId = rules.MapId;
-            foreach (var profile in profiles.Values)
-            {
-                ApplyWorld(profile.character);
-                if (profile.enteredEra == World.era && !profile.character.MatchesLayout(rules))
-                    SpawnAtStart(profile);
-                // A new scene may no longer have an incarnation guide. Apply the same
-                // character migration used on startup before accepting its next checkpoint.
-                var state = VillageState.RestorePlayer(profile.character, rules, out bool learnedSoulGrowth);
-                if (learnedSoulGrowth)
-                    SaveCharacter(profile, state, teleport: false);
-            }
-        }
-
-        internal void RefreshLayoutAvatars()
-        {
-            foreach (var profile in profiles.Values)
-                if (avatars.TryGetValue(profile.identity, out var avatar))
-                    SetAvatarStart(profile.character, avatar);
+            profile.character.ArriveAtSpawn(rules, spawnX, spawnZ);
         }
 
         private void ApplyWorld(VillageSave save)

@@ -41,6 +41,79 @@ namespace Workerborn.Tests
             return TimberResult.Rejected;
         }
 
+        [Test]
+        public void FullyDismantledTreesStayRemovedAcrossDaysAndReloads()
+        {
+            var saved = new WoodlandSave
+            {
+                trees = new[] { new TimberTreeSave { id = "pine", felledDay = 1, parts = 0 } }
+            };
+            var work = new TimberWork(new[] { Pine() }, () => 0f, saved);
+            work.StartDay(100);
+            Assert.That(work.Capture().trees.Single().felledDay, Is.EqualTo(1));
+            work = new TimberWork(new[] { Pine() }, () => 0f, work.Capture());
+            work.StartDay(101);
+            Assert.That(work.Capture().trees.Single().parts, Is.Zero);
+            var order = new TimberOrder { action = TimberAction.Fell, target = "pine" };
+            Assert.That(work.Perform(order, Worker(), "worker", new TimberPoint(0f, -1f), 0f, 101,
+                _ => false, _ => true, _ => true, out _), Is.EqualTo(TimberResult.Rejected));
+        }
+
+        [Test]
+        public void CampaignEraAdvanceAndWorldReloadRetainTheSameWoodland()
+        {
+            var rules = new VillageRules { MapId = "forest", MinutesPerSecond = 1f, ExpansionTitle = "Expand", DonationItemId = ItemIds.Branch };
+            var sites = new Dictionary<string, string>();
+            var record = new VillageCampaign(rules, sites, 0, -1).Export();
+            record.woodland = new WoodlandSave
+            {
+                trees = new[] { new TimberTreeSave { id = "pine", felledDay = 1, parts = 0 } },
+                logs = new[] { new TimberLogSave { id = "saved-log", sourceTree = "pine", sourcePart = TimberPart.Lower, point = new TimberPoint(2, 3) } }
+            };
+            var campaign = new VillageCampaign(rules, sites, 0, -1, record);
+            campaign.ConfigureTimber(new[] { Pine() }, _ => true, _ => 0, () => 0);
+            Assert.That(campaign.Connect("a", "Worker", out _), Is.True);
+            campaign.World.expansionReady = true;
+            Assert.That(campaign.Announce(CampaignAction.AnnounceEra, 1, out _), Is.True);
+            Assert.That(campaign.Tick(1440), Is.True);
+            Assert.That(campaign.World.era, Is.EqualTo(2));
+            Assert.That(campaign.Woodland.trees.Single().felledDay, Is.EqualTo(1));
+            Assert.That(campaign.Woodland.logs.Single().id, Is.EqualTo("saved-log"));
+            campaign = new VillageCampaign(rules, sites, 0, -1, campaign.Export());
+            campaign.ConfigureTimber(new[] { Pine() }, _ => true, _ => 0, () => 0);
+            Assert.That(campaign.World.era, Is.EqualTo(2));
+            Assert.That(campaign.Woodland.trees.Single().parts, Is.Zero);
+            Assert.That(campaign.Woodland.logs.Single().sourceTree, Is.EqualTo("pine"));
+        }
+
+        [Test]
+        public void DevelopmentCanClearAStandingTreeWithoutDeletingItsSavedTimber()
+        {
+            bool available = true;
+            var site = Pine();
+            var saved = new WoodlandSave
+            {
+                trees = new[] { new TimberTreeSave { id = site.Id, felledDay = 1, parts = 1 << (int)TimberPart.Stump } },
+                logs = new[] { new TimberLogSave { id = "old-log", sourceTree = site.Id, sourcePart = TimberPart.Lower, point = new TimberPoint(2, 3) } }
+            };
+            var secondSite = new TimberSite("future", new TimberPoint(0, 1), ItemIds.Axe, 4, 2.2f, .6f, 0f, .44f, 6.44f, .19f, site.Products);
+            var work = new TimberWork(new[] { site, secondSite }, () => 0f, saved, standingAvailable: _ => available);
+            available = false;
+            var worker = Worker();
+            var strike = new TimberOrder { action = TimberAction.Strike, target = "future" };
+            Assert.That(work.Perform(strike, worker, "worker", new TimberPoint(0, 0), 0, 2, _ => false, _ => true, _ => true, out _),
+                Is.EqualTo(TimberResult.Rejected));
+            Assert.That(work.Capture().trees.Single().Has(TimberPart.Stump), Is.True);
+            Assert.That(work.Capture().logs.Single().id, Is.EqualTo("old-log"));
+            Assert.That(work.Capture().logs.Single().sourceTree, Is.EqualTo(site.Id));
+            // Development changes standing availability, not a previously harvested log or stump.
+            worker.LearnSkill(SkillId.Woodcutting, SkillProgression.MaxRank);
+            var split = new TimberOrder { action = TimberAction.Split, target = site.Id, part = TimberPart.Stump };
+            Assert.That(CompleteCut(() => work.Perform(split, worker, "worker", new TimberPoint(0, -1), 0, 2,
+                _ => false, _ => true, _ => true, out _)), Is.EqualTo(TimberResult.Succeeded));
+            Assert.That(work.Capture().trees.Single().Has(TimberPart.Stump), Is.False);
+        }
+
         [TestCase(0, 500, 20)]
         [TestCase(1, 600, 17)]
         public void FellingUsesEachImpactAndKeepsItsProgressAcrossSaves(int rank, int perHit, int hits)

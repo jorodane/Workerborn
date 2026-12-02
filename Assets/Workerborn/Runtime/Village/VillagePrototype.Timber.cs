@@ -13,6 +13,7 @@ namespace Workerborn
         private readonly Dictionary<(string Id, TimberPart Part), TimberFall> timberMotions =
             new Dictionary<(string, TimberPart), TimberFall>();
         private Transform headlessTimberPhysics;
+        private Transform headlessTimberCollisions;
         private readonly Dictionary<string, BoxCollider> serverStandingTrees = new Dictionary<string, BoxCollider>();
         private float nextCrownDelivery;
         private readonly Dictionary<(string Tree, TimberPart Part), TimberPiece> felledPieces =
@@ -38,44 +39,82 @@ namespace Workerborn
             var sites = TimberSites();
             if (IsOnline)
             {
-                Session?.ConfigureTimber(sites, IsTimberGround, TimberSurfaceHeight);
+                Session?.ConfigureTimber(sites, IsTimberGround, TimberSurfaceHeight, IsStandingTimberAvailable);
                 PresentWoodland(Session?.StartingWoodland);
                 return;
             }
             var saved = restoredWorld?.woodland ?? (usesSelectedWorld ? Session?.StartingWoodland : null);
-            soloTimber = new TimberWork(sites, () => UnityEngine.Random.value, saved, IsTimberGround, TimberSurfaceHeight);
+            soloTimber = new TimberWork(sites, () => UnityEngine.Random.value, saved, IsTimberGround, TimberSurfaceHeight, IsStandingTimberAvailable);
             soloTimber.StartDay(State.Day);
             PresentWoodland(soloTimber.Capture());
         }
 
+        private bool IsMapObjectPresent(Transform target)
+        {
+            // The headless map root is deliberately disabled. The authored activeSelf
+            // values below it still describe which objects exist in the current era.
+            for (var current = target; current != null && current != mapRoot; current = current.parent)
+                if (!current.gameObject.activeSelf)
+                    return false;
+            return true;
+        }
+
+        private bool IsStandingTimberAvailable(string id) => timberTrees.TryGetValue(id, out var tree) &&
+            tree != null && IsMapObjectPresent(tree.transform);
+
         private void StartHeadlessTimberPhysics()
         {
             headlessTimberPhysics = new GameObject("Server timber physics").transform;
+            RefreshHeadlessTimberCollisions();
+        }
+
+        private void RefreshHeadlessTimberCollisions()
+        {
+            if (headlessTimberPhysics == null)
+                return;
+            if (headlessTimberCollisions != null)
+            {
+                headlessTimberCollisions.gameObject.SetActive(false);
+                Destroy(headlessTimberCollisions.gameObject);
+            }
+            headlessTimberCollisions = new GameObject("Static map collisions").transform;
+            headlessTimberCollisions.SetParent(headlessTimberPhysics, false);
+            serverStandingTrees.Clear();
             var terrain = GroundTerrain;
             if (terrain != null)
             {
                 var ground = new GameObject("Terrain collision");
-                ground.transform.SetParent(headlessTimberPhysics, false);
+                ground.transform.SetParent(headlessTimberCollisions, false);
                 ground.transform.SetPositionAndRotation(terrain.transform.position, terrain.transform.rotation);
                 ground.AddComponent<TerrainCollider>().terrainData = terrain.terrainData;
             }
+            var felled = new HashSet<string>();
+            var woodland = Session?.StartingWoodland;
+            if (woodland?.trees != null)
+                foreach (var record in woodland.trees)
+                    if (record.felledDay > 0)
+                        felled.Add(record.id);
             var standingBoxes = new HashSet<BoxCollider>();
             foreach (var pair in timberTrees)
             {
                 var source = pair.Value.StandingCollision;
-                if (source == null || !source.enabled || !source.gameObject.activeInHierarchy)
+                if (source == null)
                     continue;
                 standingBoxes.Add(source);
+                if (!source.enabled || !IsStandingTimberAvailable(pair.Key) || !IsMapObjectPresent(source.transform) || felled.Contains(pair.Key))
+                    continue;
                 serverStandingTrees.Add(pair.Key, CopyCollision(source));
             }
-            foreach (var obstacle in mapRoot.GetComponentsInChildren<VillageNavigationBlocker>())
-                if (obstacle.TryGetComponent<BoxCollider>(out var source) && source.enabled && !source.isTrigger && !standingBoxes.Contains(source))
+            foreach (var obstacle in mapRoot.GetComponentsInChildren<VillageNavigationBlocker>(true))
+                if (IsMapObjectPresent(obstacle.transform) && obstacle.TryGetComponent<BoxCollider>(out var source) && source.enabled &&
+                    !source.isTrigger && !standingBoxes.Contains(source))
                     CopyCollision(source);
+            Physics.SyncTransforms();
 
             BoxCollider CopyCollision(BoxCollider source)
             {
                 var collision = new GameObject(source.gameObject.name) { layer = source.gameObject.layer };
-                collision.transform.SetParent(headlessTimberPhysics, false);
+                collision.transform.SetParent(headlessTimberCollisions, false);
                 collision.transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
                 collision.transform.localScale = source.transform.lossyScale;
                 var collider = collision.AddComponent<BoxCollider>();

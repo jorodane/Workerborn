@@ -135,14 +135,13 @@ namespace Workerborn
             farmSites = mapRoot.GetComponentsInChildren<VillageFarmSite>(true);
             npcs.AddRange(mapRoot.GetComponentsInChildren<VillageInteractable>(true));
             Session.InitializeAuthority(CreateVillageRules(), AuthoredSites(), spawnPoint.position, rebirthZone);
+            ApplyMapEra(Session.AuthorityEra);
             InitializeMounts(headless: true);
-            Session.ConfigureTimber(TimberSites(), IsTimberGround, TimberSurfaceHeight, this);
+            Session.ConfigureTimber(TimberSites(), IsTimberGround, TimberSurfaceHeight, IsStandingTimberAvailable, this);
             var roots = gameObject.scene.GetRootGameObjects();
             StartHeadlessTimberPhysics();
             foreach (var root in roots)
                 root.SetActive(false);
-            Session.CompleteLayoutLoad();
-            Session.ReloadAuthorityLayout();
         }
 
         private Dictionary<string, string> AuthoredSites()
@@ -214,7 +213,7 @@ namespace Workerborn
             var seat = worker.OccupiedSeat;
             Vector3 seatPoint = seat != null ? seat.Position : pose.position;
             return new SessionAvatar { x = pose.position.x, y = pose.position.y, z = pose.position.z,
-                mapId = State.Rules.MapId, era = State.Era, layoutEra = State.Rules.LayoutEra,
+                mapId = State.Rules.MapId, era = State.Era,
                 yaw = pose.eulerAngles.y, motion = animation.CurrentAction,
                 mountId = worker.CurrentMount != null ? worker.CurrentMount.PersistentId : null, parkedMountId = ParkedMountId,
                 hasSeat = seat != null, seatX = seatPoint.x, seatY = seatPoint.y, seatZ = seatPoint.z, seatLift = worker.SeatLift,
@@ -268,7 +267,7 @@ namespace Workerborn
             int day = State.Day;
             State.ApplyWorld(world);
             if (era != State.Era)
-                FinishTransition(reborn: false, eraChanged: true);
+                FinishTransition(reborn: false, eraChanged: true, dayChanged: day != State.Day);
             else
             {
                 RefreshBuiltPlots();
@@ -315,7 +314,7 @@ namespace Workerborn
             bool eraChanged = era != State.Era;
             if (reborn || eraChanged || State.AwaitingIncarnation != wasAwaitingIncarnation)
             {
-                FinishTransition(reborn, eraChanged);
+                FinishTransition(reborn, eraChanged, dayChanged: day != State.Day);
                 SaveGame(false);
                 if (string.IsNullOrEmpty(message) && eraChanged)
                     message = $"{State.Era}시대가 시작됐어요.";

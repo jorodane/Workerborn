@@ -74,7 +74,6 @@ namespace Workerborn
         private MonsterInteractable[] animals;
         private readonly List<VillageInteractable> npcs = new List<VillageInteractable>();
         private readonly List<GroundPickup> pickups = new List<GroundPickup>();
-        private readonly List<GroundPickup> authoredPickups = new List<GroundPickup>();
         private GroundPickupPool pickupPool;
         private Action<Vector3> playLanding;
         private VillageFarmSite[] farmSites;
@@ -190,7 +189,6 @@ namespace Workerborn
                 State.SetPreviewEra(layoutPreviewEra);
             string notice = null;
             usesSelectedWorld = !IsEditorTrial && Session?.HasLocalWorld == true;
-            bool layoutReload = Session?.IsReloadingLayout == true;
             bool reloading = !IsLayoutPreview && Session != null && Session.TakeSoloReload(out restoredWorld, out notice);
             if (reloading)
                 State = VillageState.RestorePlayer(restoredWorld, rules, out _);
@@ -203,11 +201,6 @@ namespace Workerborn
                 if (restoredWorld != null)
                     State = VillageState.RestorePlayer(restoredWorld, rules, out _);
             }
-            else if (layoutReload && Session.InitialCharacter != null)
-            {
-                restoredWorld = Session.InitialCharacter;
-                State = VillageState.RestorePlayer(restoredWorld, rules, out _);
-            }
             else if (!IsLayoutPreview && loadSavedGame && VillageSaveStore.TryLoad(out var savedState, out var savedWorld, out notice, rules, repairBackup: !IsAppearanceTrial))
             {
                 State = savedState;
@@ -216,6 +209,7 @@ namespace Workerborn
             if (!IsEditorTrial && State.LifeLook.HasValue)
                 player.ApplyProfileLook(State.LifeLook.Value);
 
+            ApplyMapEra(State.Era);
             foreach (var crop in allCrops)
             {
                 crop.EnsureInitialized();
@@ -228,7 +222,7 @@ namespace Workerborn
                 plot.Bind(this);
             BindBuildingDoors();
             bool plotBlocksNavigation = RenderPlots();
-            navigation.Activate(useBakedData: !plotBlocksNavigation && State.FarmAvailable && string.IsNullOrEmpty(State.FarmSiteId));
+            navigation.Activate(useBakedData: !HasEraGeometry && !plotBlocksNavigation && State.FarmAvailable && string.IsNullOrEmpty(State.FarmSiteId));
             rebirthZone?.Initialize(this);
             var agent = worker.GetComponent<NavMeshAgent>();
             agent.enabled = true;
@@ -250,7 +244,6 @@ namespace Workerborn
                     if (!string.IsNullOrEmpty(item.PersistentId))
                     {
                         item.KeepForRespawn();
-                        authoredPickups.Add(item);
                     }
                 }
             hud.Initialize(this, settings.InterfaceFont);
@@ -265,11 +258,9 @@ namespace Workerborn
             SettleLegacyNpcDrops();
             lighting?.SetDate(State.Day, State.Minute);
             initialized = true;
-            if (reloading || layoutReload)
+            if (reloading)
                 TryWorldTransition(null);
             Session?.Attach(this);
-            if (layoutReload && !IsOnline && !IsEditorTrial)
-                SaveGame(false);
             nextSave = Time.unscaledTime + 15f;
             if (restoredWorld != null)
             {
@@ -851,7 +842,7 @@ namespace Workerborn
             });
         }
 
-        private void FinishTransition(bool reborn, bool eraChanged)
+        private void FinishTransition(bool reborn, bool eraChanged, bool dayChanged = false)
         {
             EndQuestWalk();
             hud.CancelItemDrag();
@@ -859,37 +850,13 @@ namespace Workerborn
             effects?.Clear();
             hud.ClearFloatingText();
             if (reborn)
-            {
                 worker.ResetLifeActivity();
-                for (int i = pickups.Count - 1; i >= 0; i--)
-                    if (pickups[i] != null)
-                        pickups[i].Despawn();
-                pickups.Clear();
-                collectedPickups.Clear();
-                foreach (var pickup in authoredPickups)
-                {
-                    if (pickup == null || string.IsNullOrEmpty(pickup.PersistentId))
-                        continue;
-                    pickup.RespawnAuthored();
-                    pickups.Add(pickup);
-                }
-            }
             if (eraChanged)
-            {
-                if (!IsEditorTrial && Session?.ReloadEraLayout(this, CaptureSave(), State.ExportWorld(), loadSavedGame) == true)
-                {
-                    initialized = false;
-                    return;
-                }
-                ApplyWorldStage();
-                RenderPlots();
-                var agent = worker.GetComponent<NavMeshAgent>();
-                agent.enabled = false;
-                navigation.Activate(useBakedData: false);
-                agent.enabled = true;
-                BindBuiltCharacters();
-            }
-            ResetDailyResources();
+                DevelopVillage();
+            // Personal reincarnation and era development do not reset the world.
+            // Only an actual new harvest day replenishes renewable resources.
+            if (dayChanged)
+                ResetDailyResources();
             hud.CloseDialogue();
             if (State.AwaitingIncarnation)
             {
@@ -1042,8 +1009,6 @@ namespace Workerborn
         {
             if (restoredWorld == null)
                 return;
-            if (!restoredWorld.MatchesLayout(State.Rules))
-                restoredWorld.ResetLayoutResources();
             if (restoredWorld.collectedPickupIds != null)
                 foreach (var id in restoredWorld.collectedPickupIds)
                     collectedPickups.Add(id);
@@ -1128,7 +1093,7 @@ namespace Workerborn
 
         public bool SaveGame(bool notify)
         {
-            if (!initialized || Session?.IsReloadingLayout == true)
+            if (!initialized)
                 return false;
             if (IsOnline)
             {
@@ -1223,7 +1188,7 @@ namespace Workerborn
 
         private void Update()
         {
-            if (!initialized || Session?.IsReloadingLayout == true)
+            if (!initialized)
                 return;
             long now = PickupUtcNow;
             ReleaseLocalGroundDrops(now);

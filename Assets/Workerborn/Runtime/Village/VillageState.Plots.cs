@@ -7,17 +7,18 @@ namespace Workerborn
 
     internal readonly struct PlotFootprint
     {
-        internal readonly int Width, Depth;
+        internal readonly int Width, Depth, FirstEra;
         internal readonly PlotGround Ground;
 
-        internal PlotFootprint(int width, int depth, PlotGround ground)
+        internal PlotFootprint(int width, int depth, PlotGround ground, int firstEra = 1)
         {
             Width = width;
             Depth = depth;
             Ground = ground;
+            FirstEra = firstEra;
         }
 
-        internal bool IsValid => Width >= 1 && Depth >= 1 && (Ground == PlotGround.Land || Ground == PlotGround.Fishing);
+        internal bool IsValid => Width >= 1 && Depth >= 1 && FirstEra >= 1 && (Ground == PlotGround.Land || Ground == PlotGround.Fishing);
 
         internal bool Contains(PlotFootprint required) => Ground == required.Ground &&
             Width >= required.Width && Depth >= required.Depth;
@@ -51,18 +52,17 @@ namespace Workerborn
 
         internal string FacilityAt(string plotId)
         {
-            if (string.IsNullOrEmpty(plotId) || !Rules.BuildPlots.TryGetValue(plotId, out var available))
+            if (string.IsNullOrEmpty(plotId) || !Rules.BuildPlots.TryGetValue(plotId, out var available) || Era < available.FirstEra)
                 return null;
             foreach (var placement in plotPlacements)
-                if (placement.plotId == plotId && Rules.FindFacility(placement.facilityId) is { } facility &&
-                    available.Contains(facility.Footprint))
+                if (placement.plotId == plotId)
                     return placement.facilityId;
             return null;
         }
 
         internal bool CanInstallFacility(string plotId, int choice, out string reason)
         {
-            if (plotId == null || !Rules.BuildPlots.TryGetValue(plotId, out var available) ||
+            if (plotId == null || !Rules.BuildPlots.TryGetValue(plotId, out var available) || Era < available.FirstEra ||
                 (uint)choice >= Rules.PlotFacilities.Length || Rules.PlotFacilities[choice] is not PlotFacilityRule facility ||
                 !available.Contains(facility.Footprint))
             {

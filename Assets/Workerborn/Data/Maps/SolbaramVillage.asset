@@ -14,6 +14,5 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   id: solbaram_village
   displayName: 솔바람 마을
-  layouts:
-  - firstEra: 1
-    scenePath: Assets/Workerborn/Scenes/VillagePrototype.unity
+  scenePath: Assets/Workerborn/Scenes/VillagePrototype.unity
+  layouts: []

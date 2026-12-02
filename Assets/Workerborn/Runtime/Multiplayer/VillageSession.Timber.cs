@@ -13,10 +13,10 @@ namespace Workerborn
         internal bool OwnsTimberPhysics => authority != null;
 
         internal void ConfigureTimber(TimberSite[] sites, Func<TimberPoint, bool> ground, Func<TimberPoint, float> height,
-            VillagePrototype headless = null)
+            Func<string, bool> standingAvailable, VillagePrototype headless = null)
         {
             headlessTimber = headless;
-            authority?.ConfigureTimber(sites, ground, height, () => UnityEngine.Random.value);
+            authority?.ConfigureTimber(sites, ground, height, () => UnityEngine.Random.value, standingAvailable);
             if (authority != null)
                 QueueCreatedDrops(authority.ReleaseTimberCrownDrops(GroundDropSave.UtcNow));
         }

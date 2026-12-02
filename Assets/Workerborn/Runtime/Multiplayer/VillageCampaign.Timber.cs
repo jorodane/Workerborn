@@ -51,11 +51,12 @@ namespace Workerborn
             return null;
         }
 
-        internal void ConfigureTimber(TimberSite[] sites, Func<TimberPoint, bool> ground, Func<TimberPoint, float> height, Func<float> roll)
+        internal void ConfigureTimber(TimberSite[] sites, Func<TimberPoint, bool> ground, Func<TimberPoint, float> height, Func<float> roll,
+            Func<string, bool> standingAvailable = null)
         {
             timberGround = ground;
             timberHeight = height;
-            timber = new TimberWork(sites, roll, storedWoodland, ground, height);
+            timber = new TimberWork(sites, roll, storedWoodland, ground, height, standingAvailable);
             timber.StartDay(World.day);
         }
 

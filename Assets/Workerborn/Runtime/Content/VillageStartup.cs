@@ -16,43 +16,35 @@ namespace Workerborn
 
         public IReadOnlyList<VillageMapDefinition> Maps => maps ?? Array.Empty<VillageMapDefinition>();
         public VillageMapDefinition EntryMap => entryMap;
-        public string ScenePath => TryResolve(null, 1, out _, out var layout) ? layout.scenePath : null;
+        public string ScenePath => TryResolve(null, out _, out string path) ? path : null;
         public static VillageStartup Load() => Resources.Load<VillageStartup>("VillageStartup");
         internal int BuildIndex => string.IsNullOrWhiteSpace(ScenePath) ? -1 : SceneUtility.GetBuildIndexByScenePath(ScenePath);
 
-        public bool TryResolve(string mapId, int era, out VillageMapDefinition map, out MapEraScene layout)
+        public bool TryResolve(string mapId, out VillageMapDefinition map, out string path)
         {
             map = null;
-            layout = null;
-            if (era < 1)
-                return false;
+            path = null;
             if (Maps.Count == 0)
             {
                 if (!string.IsNullOrEmpty(mapId) || string.IsNullOrWhiteSpace(scenePath))
                     return false;
-                layout = new MapEraScene { scenePath = scenePath };
+                path = scenePath;
                 return true;
             }
-            if (string.IsNullOrEmpty(mapId))
-                map = entryMap;
-            else
-                foreach (var candidate in Maps)
-                    if (candidate != null && candidate.Id == mapId)
-                    {
-                        if (map != null)
-                            return false;
-                        map = candidate;
-                    }
-            if (map == null || !IsRegistered(map))
+            string id = string.IsNullOrEmpty(mapId) ? entryMap?.Id : mapId;
+            if (string.IsNullOrWhiteSpace(id))
                 return false;
-            int matchingIdCount = 0;
             foreach (var candidate in Maps)
-                if (candidate != null && candidate.Id == map.Id)
-                    matchingIdCount++;
-            if (matchingIdCount != 1)
+                if (candidate != null && candidate.Id == id)
+                {
+                    if (map != null)
+                        return false;
+                    map = candidate;
+                }
+            if (map == null || !map.IsConfigured)
                 return false;
-            layout = map.LayoutFor(era);
-            return layout != null && TryFindScene(layout.scenePath, out var owner, out _) && owner == map;
+            path = map.ScenePath;
+            return TryFindScene(path, out var owner) && owner == map;
         }
 
         public bool IsRegistered(VillageMapDefinition map)
@@ -63,24 +55,16 @@ namespace Workerborn
             return false;
         }
 
-        public bool TryFindScene(string path, out VillageMapDefinition map, out MapEraScene layout)
+        public bool TryFindScene(string path, out VillageMapDefinition map)
         {
             map = null;
-            layout = null;
             foreach (var candidate in Maps)
-            {
-                if (candidate == null || !candidate.IsConfigured)
-                    continue;
-                foreach (var variant in candidate.Layouts)
+                if (candidate != null && candidate.IsConfigured && candidate.ScenePath == path)
                 {
-                    if (variant.scenePath != path)
-                        continue;
                     if (map != null)
                         return false;
                     map = candidate;
-                    layout = variant;
                 }
-            }
             return map != null;
         }
 
@@ -94,10 +78,8 @@ namespace Workerborn
             }
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var map in Maps)
-                if (map != null)
-                    foreach (var layout in map.Layouts)
-                        if (layout != null && !string.IsNullOrWhiteSpace(layout.scenePath) && seen.Add(layout.scenePath))
-                            yield return layout.scenePath;
+                if (map != null && map.IsConfigured && seen.Add(map.ScenePath))
+                    yield return map.ScenePath;
         }
     }
 }
