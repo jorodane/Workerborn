@@ -138,6 +138,66 @@ namespace Workerborn.Tests
             Assert.That(game.Interactables.Single().GetComponent<HarvestWorker>().CharacterId, Is.EqualTo("hill_worker"));
         }
 
+        [UnityTest]
+        public IEnumerator SavedFacilityResidentIsBoundOnceWithItsPlotScopedIdentity()
+        {
+            const string residentId = "plot/hill_plot/hill_workshop/character/0";
+            var game = CreateWorld(withContent: true, residentInFacility: true);
+            yield return null;
+            Assert.That(game.Interactables, Is.Empty);
+            Assert.That(game.BuildFacility(game.BuildPlots.Single(), 0), Is.True);
+            var resident = game.Interactables.Single().GetComponent<HarvestWorker>();
+            Assert.That(resident.CharacterId, Is.EqualTo(residentId));
+            Assert.That(resident.CharacterState.Inventory.TryAdd(ItemIds.Branch, 4), Is.True);
+            Assert.That(game.SaveGame(false), Is.True);
+
+            Object.Destroy(worldRoot);
+            yield return null;
+            game = CreateWorld(withContent: true, residentInFacility: true);
+            yield return null;
+
+            var provider = game.Interactables.Single();
+            resident = provider.GetComponent<HarvestWorker>();
+            Assert.That(game.BuildPlots.Single().InstalledFacility.Id, Is.EqualTo("hill_workshop"));
+            Assert.That(resident.CharacterId, Is.EqualTo(residentId));
+            Assert.That(game.FindCharacter(residentId), Is.SameAs(resident));
+            Assert.That(game.FindCharacter("hill_worker"), Is.Null);
+            Assert.That(resident.CharacterState.Inventory.Count(ItemIds.Branch), Is.EqualTo(4));
+            Assert.That(provider.GetComponents<NpcRoutine>(), Has.Length.EqualTo(1));
+            Assert.That(provider.Routine, Is.SameAs(provider.GetComponent<NpcRoutine>()));
+            Assert.That(game.CaptureSave().characters.Single().characterId, Is.EqualTo(residentId));
+        }
+
+        [UnityTest]
+        public IEnumerator RepeatedBindingReusesAnAuthoredRoutineAndPreservesAnInactiveResident()
+        {
+            var game = CreateWorld(withContent: true, preattachedRoutine: true);
+            yield return null;
+            var provider = game.Interactables.Single();
+            var actor = provider.GetComponent<CharacterActor>();
+            var resident = provider.GetComponent<HarvestWorker>();
+            var routine = provider.Routine;
+            var state = resident.CharacterState;
+            Assert.That(routine, Is.Not.Null);
+            Assert.That(provider.GetComponents<NpcRoutine>(), Has.Length.EqualTo(1));
+            Assert.That(state.Inventory.TryAdd(ItemIds.Branch, 4), Is.True);
+
+            game.BindNpcCharacter(actor, "another-discovery-path");
+            actor.gameObject.SetActive(false);
+            game.BindNpcCharacter(actor);
+            actor.gameObject.SetActive(true);
+            yield return null;
+
+            Assert.That(resident.CharacterId, Is.EqualTo("hill_worker"));
+            Assert.That(game.FindCharacter("hill_worker"), Is.SameAs(resident));
+            Assert.That(game.FindCharacter("another-discovery-path"), Is.Null);
+            Assert.That(resident.CharacterState, Is.SameAs(state));
+            Assert.That(state.Inventory.Count(ItemIds.Branch), Is.EqualTo(4));
+            Assert.That(provider.Routine, Is.SameAs(routine));
+            Assert.That(provider.GetComponents<NpcRoutine>(), Has.Length.EqualTo(1));
+            Assert.That(game.CaptureSave().characters, Has.Length.EqualTo(1));
+        }
+
         private void AssertEmptyWorld(VillagePrototype game)
         {
             Assert.That(game.State, Is.Not.Null);
@@ -156,7 +216,7 @@ namespace Workerborn.Tests
             Assert.That(quests, Is.Empty);
         }
 
-        private VillagePrototype CreateWorld(bool withContent)
+        private VillagePrototype CreateWorld(bool withContent, bool residentInFacility = false, bool preattachedRoutine = false)
         {
             worldRoot = new GameObject("World shell");
             worldRoot.SetActive(false);
@@ -189,7 +249,7 @@ namespace Workerborn.Tests
             Set(region, "mapName", withContent ? "바람 언덕" : "빈 지역");
             Set(region, "mapDescription", withContent ? "새 작업소가 있는 언덕." : "");
             if (withContent)
-                AddContent(settings, map);
+                AddContent(settings, map, residentInFacility, preattachedRoutine);
 
             var game = worldRoot.AddComponent<VillagePrototype>();
             Set(game, "settings", settings);
@@ -208,7 +268,7 @@ namespace Workerborn.Tests
             return game;
         }
 
-        private void AddContent(VillageSettings settings, Transform map)
+        private void AddContent(VillageSettings settings, Transform map, bool residentInFacility, bool preattachedRoutine)
         {
             var facilityType = Asset<VillageFacilityType>();
             var templateRoot = Child(worldRoot.transform, "Facility template storage");
@@ -250,13 +310,15 @@ namespace Workerborn.Tests
             Set(schedule, "startMinute", 0);
             Set(schedule, "endMinute", 1440);
             Set(resident, "dailySchedule", new[] { schedule });
-            var actor = Object.Instantiate(Load<GameObject>("Prefabs/Characters/Player.prefab"), map).GetComponent<CharacterActor>();
+            var actor = Object.Instantiate(Load<GameObject>("Prefabs/Characters/Player.prefab"), residentInFacility ? template : map).GetComponent<CharacterActor>();
             actor.transform.localPosition = new Vector3(1.5f, 0f, 1f);
             Set(actor, "playerSettings", null);
             Set(actor, "npc", resident);
             var interaction = actor.gameObject.AddComponent<VillageInteractable>();
             Set(interaction, "definition", resident);
             interaction.AssignPersistentId("hill_worker");
+            if (preattachedRoutine)
+                actor.gameObject.AddComponent<NpcRoutine>();
         }
 
         private T Asset<T>() where T : ScriptableObject

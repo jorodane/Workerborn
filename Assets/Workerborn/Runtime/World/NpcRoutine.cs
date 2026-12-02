@@ -52,6 +52,10 @@ namespace Workerborn
 
         internal void Bind(VillagePrototype owner, VillageInteractable subject, HarvestWorker worker)
         {
+            if (game == owner && npc == subject && character == worker)
+                return;
+            if (character != null)
+                character.HarvestAttemptFinished -= PauseAfterHarvest;
             game = owner;
             npc = subject;
             character = worker;

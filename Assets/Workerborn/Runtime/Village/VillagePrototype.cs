@@ -229,13 +229,14 @@ namespace Workerborn
             if (NavMesh.SamplePosition(SurfacePosition(spawnPoint.position.x, spawnPoint.position.z), out var initialPosition, 2f, NavMesh.AllAreas))
                 agent.Warp(initialPosition.position);
             BindWorker(player, worker, State, LocalCharacterId, worldCamera, LegendPlayerId);
-            BindBuiltCharacters();
             foreach (var npc in npcs)
             {
-                var actor = npc.GetComponent<CharacterActor>();
-                if (actor != null)
+                if (npc != null && npc.TryGetComponent<CharacterActor>(out var actor))
                     BindNpcCharacter(actor);
             }
+            // Built residents are not part of the initially authored list. Bind
+            // them through their plot exactly once, using its stable instance ID.
+            BindBuiltCharacters();
 
             foreach (var item in FindObjectsByType<GroundPickup>(FindObjectsSortMode.None))
                 if (item.gameObject.scene == gameObject.scene)

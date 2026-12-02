@@ -41,11 +41,30 @@ namespace Workerborn
         internal void BindNpcCharacter(CharacterActor actor, string instanceId = null, bool inClouds = false,
             VillageInteriorMap plotInterior = null)
         {
-            if (actor == player || !actor.TryGetComponent<VillageInteractable>(out var npc) || npc.Definition == null)
+            if (actor == null || actor == player || !actor.TryGetComponent<VillageInteractable>(out var npc) || npc.Definition == null)
                 return;
+
+            // The same resident can be discovered through its plot and through the
+            // world NPC list, even while its GameObject is inactive. Its first
+            // binding owns the persistent ID, state and schedule for this world.
+            var character = actor.GetComponent<HarvestWorker>();
+            if (character != null && character.Village == this)
+                return;
+
             string id = instanceId ?? (string.IsNullOrEmpty(npc.PersistentId) ? npc.Definition.Id : npc.PersistentId);
             if (string.IsNullOrWhiteSpace(id) || villageCharacters.TryGetValue(id, out var previous) && previous != null && previous.isActiveAndEnabled)
                 return;
+
+            if (character == null)
+                character = actor.gameObject.AddComponent<HarvestWorker>();
+            NpcRoutine routine = null;
+            if (!inClouds && !actor.TryGetComponent(out routine))
+                routine = actor.gameObject.AddComponent<NpcRoutine>();
+            if (character == null || !inClouds && routine == null)
+            {
+                Debug.LogError("Could not attach the resident's worker or schedule component.", actor);
+                return;
+            }
 
             if (!inClouds && !npcs.Contains(npc))
                 npcs.Add(npc);
@@ -64,9 +83,6 @@ namespace Workerborn
                 }
             }
 
-            var character = actor.GetComponent<HarvestWorker>();
-            if (character == null)
-                character = actor.gameObject.AddComponent<HarvestWorker>();
             var state = inClouds ? VillageState.BeforeFirstLife(State.Rules) : new VillageState(State.Rules);
             state.LearnSkill(SkillId.HarvestAcquisition, SkillProgression.MaxRank);
             BindWorker(actor, character, state, id);
@@ -77,7 +93,6 @@ namespace Workerborn
 
             if (inClouds)
                 return;
-            var routine = actor.gameObject.AddComponent<NpcRoutine>();
             routine.Bind(this, npc, character);
             npc.Routine = routine;
             if (initialized)
