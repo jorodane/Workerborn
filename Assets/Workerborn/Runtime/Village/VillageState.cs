@@ -233,6 +233,7 @@ namespace Workerborn
         public string[] collectedPickupIds = Array.Empty<string>();
         public GroundDropSave[] drops = Array.Empty<GroundDropSave>();
         public CharacterSave[] characters = Array.Empty<CharacterSave>();
+        public FacilityStockSave[] facilityStocks = Array.Empty<FacilityStockSave>();
 
 
     }

@@ -103,6 +103,7 @@ namespace Workerborn
                 if (!village.RemovePlotInterior(interior))
                     return false;
                 interior = null;
+                village.RememberFacilityStocks(contents);
                 navigationChanged = contents.GetComponentInChildren<VillageNavigationBlocker>() != null;
                 foreach (var crop in contents.GetComponentsInChildren<HarvestableCrop>(true))
                     village.RemovePlotCrop(crop);
@@ -123,6 +124,7 @@ namespace Workerborn
             {
                 Instantiate(facility.Prefab, contents.transform, false);
                 interior = village.AddPlotInterior(this, contents.GetComponentInChildren<VillageBuildingDoor>(true));
+                village.ScopeFacilityStocks(contents, resourceId);
                 var crops = contents.GetComponentsInChildren<HarvestableCrop>(true);
                 for (int i = 0; i < crops.Length; i++)
                     village.RegisterPlotCrop(crops[i], $"{resourceId}/{i}");

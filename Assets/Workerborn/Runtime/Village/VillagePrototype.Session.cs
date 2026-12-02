@@ -17,6 +17,7 @@ namespace Workerborn
         private bool wasOnline;
         public bool IsOnline => wasOnline || Session?.Online == true;
         public bool AwaitingWorldCommand => IsOnline && Session?.Submitting == true;
+        internal bool AwaitingItemHandoff => IsOnline && Session?.AwaitingItemHandoff == true;
         internal bool AwaitingAutomaticHarvest => IsOnline && Session?.AwaitingAutomaticHarvest == true;
         public bool CanInviteFriends => Session?.SteamHost == true;
         public bool CanManageServer => Session?.CanManage == true;
@@ -280,17 +281,17 @@ namespace Workerborn
         }
 
         internal void ApplySessionProfile(VillageSave save, VillageWorldRecord world, string message, bool transition,
-            HarvestPickupResult[] harvests = null)
+            HarvestPickupResult[] harvests = null, bool handoff = false)
         {
             if (!initialized || world?.legend == null)
                 return;
             PresentWorldUpdate(() => ChangesDateOrEra(world) || save != null &&
                 (save.life != State.Life || save.awaitingIncarnation != State.AwaitingIncarnation),
-                () => ApplySessionProfileNow(save, world, message, transition, harvests));
+                () => ApplySessionProfileNow(save, world, message, transition, harvests, handoff));
         }
 
         private void ApplySessionProfileNow(VillageSave save, VillageWorldRecord world, string message, bool transition,
-            HarvestPickupResult[] harvests)
+            HarvestPickupResult[] harvests, bool handoff)
         {
             if (world.era < State.Era)
                 return;
@@ -301,7 +302,9 @@ namespace Workerborn
             int day = State.Day;
             if (save != null && (!transition || save.life != life || save.awaitingIncarnation != wasAwaitingIncarnation))
             {
-                if (harvests != null && save.life == life && save.awaitingIncarnation == wasAwaitingIncarnation)
+                if (handoff && save.life == life && save.awaitingIncarnation == wasAwaitingIncarnation)
+                    State.ApplyHandoffInventory(VillageState.RestorePlayer(save, State.Rules, out _));
+                else if (harvests != null && save.life == life && save.awaitingIncarnation == wasAwaitingIncarnation)
                     State.Inventory.ReplaceWith(GridInventory.Restore(save.inventoryColumns, save.inventoryRows, save.inventory));
                 else
                 {

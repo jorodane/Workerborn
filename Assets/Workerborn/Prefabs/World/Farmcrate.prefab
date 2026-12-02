@@ -15,6 +15,7 @@ GameObject:
       fileID: 100123
   - component:
       fileID: 100128
+  - component: {fileID: 980041001}
   m_Layer: 0
   m_Name: Farm crate
   m_TagString: Untagged
@@ -445,3 +446,34 @@ MeshCollider:
     fileID: -2219772026510597019
     guid: b92893e980215084cb3e01b5a5213edf
     type: 3
+--- !u!114 &980041001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100122}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3f57f3deae34b8993b3c74c6da51751, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  nameOffset: {x: 0, y: 1.45, z: 0}
+  onInteractionRequested:
+    m_PersistentCalls:
+      m_Calls: []
+  persistentId:
+  onInteractionCompleted:
+    m_PersistentCalls:
+      m_Calls: []
+  interactionDistance: 2.5
+  displayName: 보급품 상자
+  accepts:
+  - item: {fileID: 11400000, guid: 74aa858d8448591fb97f2aef6f2527f3, type: 2}
+    capacity: 40
+  - item: {fileID: 11400000, guid: 0b6aea990be9511cb653eaa17255d689, type: 2}
+    capacity: 60
+  - item: {fileID: 11400000, guid: 4e56cd6ed70b5d8b9ce7e3011d8a40e0, type: 2}
+    capacity: 40
+  - item: {fileID: 11400000, guid: 608359c05769534d8eff00afb932220e, type: 2}
+    capacity: 20

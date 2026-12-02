@@ -9,6 +9,7 @@ namespace Workerborn
         private RectTransform dragGhost;
         private int selectedEntry;
         private int draggedEntry;
+        private int shownHeldQuantity;
         private bool releaseHeldOnMouseUp;
         private float CellX => views.TryGetValue("inventory", out var view) ? ((InventoryWindowView)view).CellSize.x : 32f;
         private float CellY => views.TryGetValue("inventory", out var view) ? ((InventoryWindowView)view).CellSize.y : 32f;
@@ -322,7 +323,8 @@ namespace Workerborn
             dragGhost.pivot = new Vector2(0, 1);
             dragGhost.sizeDelta = new Vector2(item.Spec.Width * CellX, item.Spec.Height * CellY);
             visual.Display(game.Settings.FindItem(item.ItemId), item.ItemId, item.Quantity);
-            visual.ShowIconOnly(showQuantity: draggedEntry == 0);
+            shownHeldQuantity = item.Quantity;
+            visual.ShowIconOnly(showQuantity: true);
             MoveItemDrag(screen);
         }
 
@@ -351,6 +353,7 @@ namespace Workerborn
                 return;
             if (!TryInventoryCell(screen, view, out var cell))
                 return;
+            game.Worker.CancelPendingItemTransfer();
             int next = 0;
             bool success = draggedEntry == 0 ? game.State.TryPlaceCursorItem(cell.x, cell.y) :
                 game.State.Inventory.TryPlaceHeld(draggedEntry, cell.x, cell.y, out next);
@@ -381,19 +384,66 @@ namespace Workerborn
             return true;
         }
 
+        // The held stack can be handed to an actor, supplied to a facility, or put on the ground.
         public void DropHeldOnGround(Vector2 screen)
         {
             if (HasQuantityPrompt || !IsHoldingItem || releaseHeldOnMouseUp || game.Targeting == null ||
-                (!game.Worker.CanPerformWorldActions && !IsShopOpen) ||
+                game.AwaitingWorldCommand || (!game.Worker.CanPerformWorldActions && !IsShopOpen) ||
                 !WorkerbornInput.IsInView(game.WorldCamera, screen))
                 return;
+
+            game.Worker.CancelPendingItemTransfer();
+            var target = game.Targeting.HeldItemTarget(screen);
+            if (target != null)
+            {
+                if (target is VillageFacilityStock facility)
+                    game.Worker.CommandDepositItem(draggedEntry, facility, _ => RefreshHeldStack());
+                else if (target.TryGetComponent<HarvestWorker>(out var recipient))
+                    game.Worker.CommandGiveItem(draggedEntry, recipient, _ => RefreshHeldStack());
+                // A full/incompatible receiver is never treated as a click on the ground behind it.
+                return;
+            }
+
             if (!game.Targeting.TryDropPoint(screen, out var ground))
             {
-                ShowToast("아이템을 놓을 바닥을 선택해 주세요.");
+                ShowToast("아이템을 놓을 바닥이나 받을 대상을 선택해 주세요.");
                 return;
             }
             if (game.Worker.CommandDrop(draggedEntry, ground) && (draggedEntry != 0 || game.State.CursorItem == null))
                 CancelItemDrag();
+        }
+
+        private string HeldTransferHint(WorldInteractable target)
+        {
+            var held = game.State.CarriedItem(draggedEntry);
+            if (held == null || target == null)
+                return null;
+            if (target is VillageFacilityStock stock)
+            {
+                int capacity = stock.Capacity(held.ItemId);
+                int amount = Mathf.Min(held.Quantity, stock.Remaining(held.ItemId));
+                if (capacity == 0)
+                    return "추가할 수 없는 물품";
+                if (amount == 0)
+                    return $"{ItemCatalog.Get(held.ItemId).Name}: 보관 한도 도달";
+                return $"추가하기 ({amount:N0}개)";
+            }
+            if (target.TryGetComponent<HarvestWorker>(out var receiver))
+                return $"건네기 ({held.Quantity:N0}개)";
+            return null;
+        }
+
+        private void RefreshHeldStack()
+        {
+            if (!IsHoldingItem)
+            {
+                if (dragGhost != null)
+                    ClearHeldVisual();
+                return;
+            }
+            var current = game.State.CarriedItem(draggedEntry);
+            if (current == null || dragGhost == null || current.Quantity != shownHeldQuantity)
+                ShowHeldItem(WorkerbornInput.Point);
         }
 
         private void ReleaseDraggedItem()
@@ -418,6 +468,7 @@ namespace Workerborn
 
         public void CancelItemDrag()
         {
+            game?.Worker?.CancelPendingItemTransfer();
             bool wasHolding = IsHoldingItem;
             if (game?.State.CursorItem != null)
             {
@@ -440,6 +491,7 @@ namespace Workerborn
 
         private void ClearHeldVisual()
         {
+            shownHeldQuantity = 0;
             if (dragGhost != null)
             {
                 dragGhost.gameObject.SetActive(false);

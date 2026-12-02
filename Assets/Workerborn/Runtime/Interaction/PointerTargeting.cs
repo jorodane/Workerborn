@@ -195,6 +195,53 @@ namespace Workerborn
             return true;
         }
 
+        internal WorldInteractable HeldItemTarget(Vector2 screen)
+        {
+            if (game == null || !WorkerbornInput.IsInView(game.WorldCamera, screen))
+                return null;
+            var ui = UiAt(screen);
+            var plate = InteractiveNameplate(ui);
+            if (ui != null && plate == null)
+                return null;
+            var target = plate != null ? plate.Target : PickTarget(screen, control: false);
+            // For direct clicks use the same mesh picking as ordinary interactions. A physics
+            // fallback also makes authored receivers usable while a fresh mask is being captured.
+            if (target == null && ui == null)
+                target = PickReceiverCollider(screen);
+            return IsItemRecipient(target) && game.SharesMap(target.transform.position) ? target : null;
+        }
+
+        private bool IsItemRecipient(WorldInteractable target) => target != null && target.CanInteract &&
+            target.gameObject.scene == game.gameObject.scene && (target is VillageFacilityStock ||
+                target.TryGetComponent<HarvestWorker>(out var recipient) && recipient != game.Worker);
+
+        private WorldInteractable PickReceiverCollider(Vector2 screen)
+        {
+            Ray ray = game.WorldCamera.ScreenPointToRay(screen);
+            int layers = VillageMapProp.PointerLayers | (1 << HoverAssistLayer);
+            int count = Physics.RaycastNonAlloc(ray, worldHits, PointerDistance, layers, QueryTriggerInteraction.Collide);
+            var hits = worldHits;
+            if (count == worldHits.Length)
+            {
+                hits = Physics.RaycastAll(ray, PointerDistance, layers, QueryTriggerInteraction.Collide);
+                count = hits.Length;
+            }
+            float closest = PointerDistance;
+            WorldInteractable result = null;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = hits[i];
+                if (hit.distance >= closest || visibility != null && visibility.IgnorePointerCollider(hit.collider))
+                    continue;
+                var target = hit.collider.GetComponentInParent<WorldInteractable>();
+                if (target == null && hit.collider.isTrigger)
+                    continue;
+                closest = hit.distance;
+                result = IsItemRecipient(target) ? target : null;
+            }
+            return result;
+        }
+
         private static WorldNameplateView InteractiveNameplate(GameObject ui)
         {
             var plate = ui != null ? ui.GetComponentInParent<WorldNameplateView>() : null;
@@ -230,27 +277,32 @@ namespace Workerborn
             WorldInteractable target = null;
             if (aimingThrow && !overUi && !game.CameraRig.IsOrbiting)
                 UpdateThrowAim(cursor, worker);
-            if (!aimingThrow && game.Hud.AllowsGroundItems && !game.Hud.IsHoldingItem)
+            bool holding = game.Hud.IsHoldingItem;
+            if (!aimingThrow && game.Hud.AllowsGroundItems)
             {
-                if (plate != null)
+                if (holding)
+                    target = HeldItemTarget(cursor);
+                else if (plate != null)
                     target = plate.Target;
                 else if (!overUi)
                     target = PickTarget(cursor, control && !game.ControlsBlocked);
             }
 
             if (target != null && (!target.CanInteract || !game.SharesMap(target.transform.position) ||
-                game.ControlsBlocked && !(target is GroundPickup)))
+                game.ControlsBlocked && target is not GroundPickup && !(holding && worker.AcceptsItemTransferCommands)))
                 target = null;
             if (rightPressed)
             {
-                rightTarget = new WorldTargetReference(target);
+                rightTarget = new WorldTargetReference(holding ? null : target);
                 game.Hud.CloseWorldContext();
             }
             if (target == worker.CurrentMount)
                 target = null;
             ShowCursor(game.CameraRig.IsOrbiting ? InteractionCursor.Orbit :
                 ThrowAim != TimberThrowAim.None ? InteractionCursor.Throw :
-                target != null && worker.CanRequestInteraction(target) ? target.CursorFor(worker) : InteractionCursor.Default);
+                target == null ? InteractionCursor.Default :
+                holding ? worker.AcceptsItemTransferCommands ? InteractionCursor.Manage : InteractionCursor.Default :
+                worker.CanRequestInteraction(target) ? target.CursorFor(worker) : InteractionCursor.Default);
             if (pointerOnWorld && target == null && playerCollider != null)
             {
                 Ray ray = game.WorldCamera.ScreenPointToRay(cursor);

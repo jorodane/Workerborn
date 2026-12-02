@@ -14,6 +14,7 @@ namespace Workerborn
         private readonly List<(string Key, string Title)> quests = new List<(string, string)>();
         internal int Count => quests.Count;
         internal QuestNpcMark Mark { get; private set; }
+        internal string JobTitle { get; private set; }
         internal string Summary => Count == 0 ? null : Count == 1 ? quests[0].Title : $"{Count}개의 퀘스트";
         internal string Details
         {
@@ -30,7 +31,7 @@ namespace Workerborn
 
         internal void Add(string key, string title, QuestNpcMark mark = QuestNpcMark.None)
         {
-            if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(title))
+            if (string.IsNullOrWhiteSpace(key) || key.StartsWith("job:", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(title))
                 return;
             if (mark > Mark)
                 Mark = mark;
@@ -38,9 +39,12 @@ namespace Workerborn
                 quests.Add((key, title));
         }
 
+        internal void SetJob(string title) => JobTitle = title;
+
         internal void Clear()
         {
             quests.Clear();
+            JobTitle = null;
             Mark = QuestNpcMark.None;
         }
     }
@@ -134,7 +138,7 @@ namespace Workerborn
             _ => null
         };
 
-        internal static QuestNpcMark MarkFor(VillageState state, VillageQuestPage page, string player, PartTimeJobRule job = null)
+        internal static QuestNpcMark MarkFor(VillageState state, VillageQuestPage page, string player)
         {
             if (state.AwaitingIncarnation)
                 return QuestNpcMark.None;
@@ -151,15 +155,13 @@ namespace Workerborn
                         (long)state.TimberDelivered + state.Inventory.AvailableCount(foundation.TimberItemId) >= state.TimberRequired)
                         ? QuestNpcMark.TurnIn : QuestNpcMark.None;
                 case VillageQuestPage.FirstWork:
-                    if (state.CanClaimIntroQuest)
-                        return QuestNpcMark.TurnIn;
-                    return state.Rules.HasIntroQuest && state.FarmAvailable && !state.IntroAccepted && state.CanAcceptJobOffer(job)
-                        ? QuestNpcMark.Available : QuestNpcMark.None;
+                    // The introduction starts as a consequence of accepting a job, not an
+                    // independent quest offer. Show the job clock until the real report is ready.
+                    return state.CanClaimIntroQuest ? QuestNpcMark.TurnIn : QuestNpcMark.None;
                 case VillageQuestPage.Expansion:
                     return state.CanConfirmExpansion ? QuestNpcMark.TurnIn : QuestNpcMark.None;
                 case VillageQuestPage.FarmJob:
-                    return state.CanCompleteJobOffer(job) ? QuestNpcMark.TurnIn :
-                        state.CanAcceptJobOffer(job) ? QuestNpcMark.Available : QuestNpcMark.None;
+                    return QuestNpcMark.None;
                 case VillageQuestPage.LegendFounding:
                     return state.CanRecordLegend(player) ? QuestNpcMark.TurnIn : QuestNpcMark.None;
                 case VillageQuestPage.LegendTrial:
@@ -168,6 +170,10 @@ namespace Workerborn
                     return QuestNpcMark.None;
             }
         }
+
+        internal static bool ShowsJobClock(VillageState state, PartTimeJobRule job) =>
+            job != null && !state.AwaitingIncarnation && job.IsOpen(state) &&
+            (state.CanAcceptJobOffer(job) || state.Job == JobStatus.Active && state.CurrentJobRule?.Id == job.Id);
 
         internal static QuestProgressStatus StatusFor(VillageState state, VillageQuestPage page, string player) => DisplayPage(page) switch
         {

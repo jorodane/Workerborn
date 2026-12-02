@@ -248,7 +248,7 @@ namespace Workerborn
 
         private void Update()
         {
-            if (IsReplica || IsResting)
+            if (IsReplica || IsResting || WaitForPeerHandoff())
                 return;
             if (CurrentMount == null && !ReferenceEquals(CurrentMount, null))
                 EndRiding(false);
@@ -818,24 +818,35 @@ namespace Workerborn
             }
             if (DeferUntilStanding(() => Approach(target, point, arrival)))
                 return;
+            NavigateToInteraction(target, point, arrival);
+        }
+
+        private bool NavigateToInteraction(WorldInteractable target, Vector3? point, System.Action arrival)
+        {
             float offset = point.HasValue ? 0f : InteractionReach(target) * .7f;
             if (!NavigateNear(point ?? target.transform.position, offset,
                 walk: !IsLocallyControlled && target is VillageInteractable, requireSight: !point.HasValue && NeedsInteractionSight(target)))
-                return;
+                return false;
             interactionTarget = target;
             onInteractionArrival = arrival;
             if (!point.HasValue)
                 TrackApproach(target, offset);
+            return true;
         }
 
-        internal bool CommandApproachCharacter(HarvestWorker target, float reach, System.Action arrival)
+        internal bool CommandApproachCharacter(HarvestWorker target, float reach, System.Action arrival, bool walk = true)
         {
             if (!AcceptsMovementCommands || target == null || !target.isActiveAndEnabled || !SharesMap(target.StandingPosition))
                 return false;
-            if (DeferUntilStanding(() => CommandApproachCharacter(target, reach, arrival)))
+            if (DeferUntilStanding(() => CommandApproachCharacter(target, reach, arrival, walk)))
                 return true;
+            return NavigateToCharacter(target, reach, arrival, walk);
+        }
+
+        private bool NavigateToCharacter(HarvestWorker target, float reach, System.Action arrival, bool walk)
+        {
             float offset = reach * .6f;
-            if (!NavigateNear(target.StandingPosition, offset, walk: true, requireSight: true))
+            if (!NavigateNear(target.StandingPosition, offset, walk: walk, requireSight: true))
                 return false;
             approachCharacter = target;
             approachCharacterReach = reach;
@@ -1054,7 +1065,14 @@ namespace Workerborn
             agent.ResetPath();
             approachTarget = default;
             approachCharacter = null;
-            if (pendingDrop != null)
+            if (pendingItemTransfer is { } transfer)
+            {
+                interactionTarget = null;
+                onInteractionArrival = null;
+                Action = WorkerAction.Idle;
+                FinishItemTransfer(transfer);
+            }
+            else if (pendingDrop != null)
             {
                 Cancel();
                 Message?.Invoke("그곳에 아이템을 놓을 수 없어요.");
@@ -1381,6 +1399,7 @@ namespace Workerborn
             axeCut = null;
             onInteractionArrival = null;
             pendingDrop = null;
+            pendingItemTransfer = null;
             mountedApproach = workAfterDismount = null;
         }
 

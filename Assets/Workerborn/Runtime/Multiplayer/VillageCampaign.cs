@@ -560,6 +560,7 @@ namespace Workerborn
             profile.character = state.Export();
             profile.character.CopyPoseAndAction(previous, teleport);
             profile.character.characters = previous.characters;
+            profile.character.facilityStocks = previous.facilityStocks;
             profile.character.woodland = previous.woodland;
             profile.character.mounts = previous.mounts;
             profile.character.cropRemaining = previous.cropRemaining;

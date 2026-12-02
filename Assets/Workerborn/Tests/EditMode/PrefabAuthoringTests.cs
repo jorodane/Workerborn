@@ -27,6 +27,22 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void StockPrefabDefinesIndependentMaterialCapacitiesAndQuestMarksUseSpriteAssets()
+        {
+            var crate = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Workerborn/Prefabs/World/Farmcrate.prefab");
+            var stock = crate.GetComponent<VillageFacilityStock>();
+            Assert.That(stock, Is.Not.Null);
+            Assert.That(stock.Capacity(ItemIds.Potato), Is.EqualTo(40));
+            Assert.That(stock.Capacity(ItemIds.Branch), Is.EqualTo(60));
+            Assert.That(stock.Capacity(ItemIds.Timber), Is.EqualTo(40));
+            Assert.That(stock.Capacity(ItemIds.Bread), Is.Zero);
+
+            var nameplate = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Workerborn/Prefabs/UI/WorldNameplate.prefab");
+            Assert.That(nameplate.transform.Find("Quest symbol").GetComponent<UnityEngine.UI.Image>().sprite.name, Is.EqualTo("QuestOffer"));
+            Assert.That(nameplate.transform.Find("Job clock").GetComponent<UnityEngine.UI.Image>().sprite.name, Is.EqualTo("JobClock"));
+        }
+
+        [Test]
         public void MountTypesCanUseABoxColliderAndOptOutOfCombat()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Workerborn/Prefabs/Interaction/ChestnutHorse.prefab");

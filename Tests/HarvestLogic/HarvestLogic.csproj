@@ -16,6 +16,8 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Foundation.cs" Link="VillageState.Foundation.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.QuestWalk.cs" Link="VillageState.QuestWalk.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/QuestProgress.cs" Link="QuestProgress.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/ItemTransfer.cs" Link="ItemTransfer.cs" />
+    <Compile Include="../../Assets/Workerborn/Tests/EditMode/ItemTransferTests.cs" Link="ItemTransferTests.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Plots.cs" Link="VillageState.Plots.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageRules.cs" Link="VillageRules.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageCalendar.cs" Link="VillageCalendar.cs" />
@@ -45,6 +47,7 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/TimberWork.cs" Link="TimberWork.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Legends.cs" Link="VillageState.Legends.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.cs" Link="VillageCampaign.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.ItemTransfer.cs" Link="VillageCampaign.ItemTransfer.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.Conversations.cs" Link="VillageCampaign.Conversations.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.GroundDrops.cs" Link="VillageCampaign.GroundDrops.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.Timber.cs" Link="VillageCampaign.Timber.cs" />

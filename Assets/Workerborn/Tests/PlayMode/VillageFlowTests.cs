@@ -4233,12 +4233,108 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator HeldItemsCanFollowAMovingCharacterAndBeGivenWithoutADrop()
+        {
+            var recipient = game.FindInteraction(VillageRole.Farmer).GetComponent<HarvestWorker>();
+            var recipientAgent = recipient.GetComponent<NavMeshAgent>();
+            recipient.Cancel();
+            Assert.That(recipientAgent.Warp(NearbyDestination(5f, direct: true)), Is.True);
+            int before = recipient.CharacterState.Inventory.Count(ItemIds.Potato);
+            int carriedBefore = game.State.Inventory.Count(ItemIds.Potato);
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Potato, 5), Is.True);
+            int entryId = game.State.Inventory.Entries.First(item => item.ItemId == ItemIds.Potato).Id;
+            int amount = game.State.Inventory.Find(entryId).Quantity;
+            int groundItems = WorldInteractable.Active.OfType<GroundPickup>().Count();
+            game.Hud.OpenWindow("inventory");
+            yield return null;
+            game.Hud.BeginItemDrag(entryId, new Vector2(Screen.width * .5f, Screen.height * .5f));
+            Assert.That(game.Hud.IsHoldingItem, Is.True);
+            Assert.That(game.Worker.CommandGiveItem(entryId, recipient), Is.True,
+                "Holding the stack must not disable its own movement/transfer command.");
+            Assert.That(game.State.Inventory.Find(entryId).Quantity, Is.EqualTo(amount));
+            Assert.That(recipientAgent.Warp(NearbyDestination(7f, direct: true)), Is.True);
+            yield return Until(() => recipient.CharacterState.Inventory.Count(ItemIds.Potato) == before + amount, 12f);
+            Assert.That(game.State.Inventory.Count(ItemIds.Potato), Is.EqualTo(carriedBefore + 5 - amount));
+            Assert.That(game.State.Inventory.Find(entryId), Is.Null);
+            yield return null;
+            Assert.That(game.Hud.IsHoldingItem, Is.False);
+            Assert.That(WorldInteractable.Active.OfType<GroundPickup>().Count(), Is.EqualTo(groundItems));
+
+            // The receiver's AI can issue exactly the same command back to the player's actual bag.
+            var returning = recipient.CharacterState.Inventory.Entries.First(item => item.ItemId == ItemIds.Potato);
+            int returnAmount = returning.Quantity;
+            int playerCount = game.State.Inventory.Count(ItemIds.Potato);
+            Assert.That(recipient.CommandGiveItem(returning.Id, game.Worker), Is.True);
+            yield return Until(() => game.State.Inventory.Count(ItemIds.Potato) == playerCount + returnAmount, 4f);
+        }
+
+        [UnityTest]
+        public IEnumerator HeldItemClickDepositsOnlyWhatFitsAndStockSurvivesReload()
+        {
+            var facility = UnityEngine.Object.FindFirstObjectByType<VillageFacilityStock>();
+            Assert.That(facility, Is.Not.Null);
+            int capacity = facility.Capacity(ItemIds.Potato);
+            Assert.That(capacity, Is.GreaterThan(3));
+            // Fill all but three spaces, so the held quantity has a genuine remainder.
+            facility.Stock.Restore(new[] { new FacilityStockItemSave { itemId = ItemIds.Potato, quantity = capacity - 3 } });
+            Assert.That(game.Worker.TryGetReachablePoint(facility.transform.position, facility.InteractionDistance * .6f, out var near), Is.True);
+            game.Worker.Cancel();
+            Assert.That(game.Worker.GetComponent<NavMeshAgent>().Warp(near), Is.True);
+            game.CameraRig.SnapToTarget();
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Potato, 10), Is.True);
+            int entryId = game.State.Inventory.Entries.First(item => item.ItemId == ItemIds.Potato).Id;
+            Assert.That(game.State.TrySplitStack(entryId, 7), Is.True);
+
+            var view = UnityEngine.Object.Instantiate(game.Hud.Library.Nameplate, game.Hud.transform);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                view.Bind(facility, game.Targeting);
+                view.SetBox(true);
+                view.PlaceAt(Vector2.zero);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftAlt));
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                Vector2 screen = Center(view.transform);
+                Assert.That(game.Targeting.HeldItemTarget(screen), Is.SameAs(facility));
+                int drops = WorldInteractable.Active.OfType<GroundPickup>().Count();
+                game.Hud.DropHeldOnGround(screen);
+                yield return Until(() => facility.Count(ItemIds.Potato) == capacity, 5f);
+                Assert.That(game.State.CursorItem.Quantity, Is.EqualTo(4));
+                Assert.That(game.Hud.IsHoldingItem, Is.True);
+                game.Hud.DropHeldOnGround(screen);
+                Assert.That(game.State.CursorItem.Quantity, Is.EqualTo(4), "A full receiver must not turn into a ground drop.");
+                Assert.That(WorldInteractable.Active.OfType<GroundPickup>().Count(), Is.EqualTo(drops));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(view.gameObject);
+                InputSystem.RemoveDevice(keyboard);
+            }
+
+            string id = facility.PersistentId;
+            Assert.That(game.SaveGame(false), Is.True);
+            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
+            yield return null;
+            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            var restored = UnityEngine.Object.FindObjectsByType<VillageFacilityStock>(FindObjectsSortMode.None)
+                .Single(stock => stock.PersistentId == id);
+            Assert.That(restored.Count(ItemIds.Potato), Is.EqualTo(capacity));
+            Assert.That(game.State.CursorItem.Quantity, Is.EqualTo(4));
+        }
+
+        [UnityTest]
         public IEnumerator QuestRelatedNpcHoverDoesNotTrackAndTheSummaryListsItsQuests()
         {
             var farmer = game.FindInteraction(VillageRole.Farmer);
-            yield return Until(() => game.Hud.QuestLabelFor(farmer)?.Mark == QuestNpcMark.Available, 2f);
+            yield return Until(() => game.Hud.QuestLabelFor(farmer)?.JobTitle != null, 2f);
+            Assert.That(game.Hud.QuestLabelFor(farmer).Mark, Is.EqualTo(QuestNpcMark.None));
             Assert.That(game.State.TryAcceptJob(), Is.True);
             Assert.That(game.State.Inventory.TryAdd(game.State.Rules.JobItemId, game.State.JobRequirement), Is.True);
+            yield return null;
+            Assert.That(game.Hud.QuestLabelFor(farmer).Mark, Is.EqualTo(QuestNpcMark.None));
+            Assert.That(game.Hud.QuestLabelFor(farmer).JobTitle, Is.Not.Null);
+            Assert.That(game.State.TryDeliverJob(), Is.True);
             yield return Until(() => game.Hud.QuestLabelFor(farmer)?.Mark == QuestNpcMark.TurnIn, 2f);
             Assert.That(game.Hud.QuestLabelFor(farmer).Count, Is.GreaterThanOrEqualTo(2));
             var view = UnityEngine.Object.Instantiate(game.Hud.Library.Nameplate, game.Hud.transform);
@@ -4250,7 +4346,8 @@ namespace Workerborn.Tests
                 view.SetQuestCue(game.Hud.QuestLabelFor(farmer));
                 view.SetBox(true);
                 view.PlaceAt(Vector2.zero);
-                Assert.That(view.transform.Find("Quest symbol").GetComponent<TMP_Text>().text, Is.EqualTo("?"));
+                Assert.That(view.transform.Find("Quest symbol").GetComponent<Image>().sprite.name, Is.EqualTo("QuestTurnIn"));
+                Assert.That(view.transform.Find("Job clock").gameObject.activeSelf, Is.False);
                 var summary = view.transform.Find("Quest title").GetComponent<TMP_Text>();
                 Assert.That(summary.text, Is.EqualTo(game.Hud.QuestLabelFor(farmer).Summary));
 

@@ -277,10 +277,7 @@ namespace Workerborn
         {
             if (game == null || game.Worker == null)
                 return;
-            if (IsHoldingItem && dragGhost == null)
-                ShowHeldItem(WorkerbornInput.Point);
-            else if (!IsHoldingItem && dragGhost != null)
-                ClearHeldVisual();
+            RefreshHeldStack();
             if (!game.IsWorldTransitioning && !game.AwaitingWorldCommand)
                 ReleaseDraggedItem();
             var state = game.State;
@@ -386,8 +383,10 @@ namespace Workerborn
             var questTrackingButton = game.Targeting?.HoveredUi?.GetComponentInParent<QuestTrackingButton>();
             var hoveredUi = game.Targeting?.HoveredUi;
             var hoveredNameplate = hoveredUi != null ? hoveredUi.GetComponentInParent<WorldNameplateView>() : null;
-            string questList = hoveredNameplate != null && hoveredNameplate.IsQuestLabel(hoveredUi)
-                ? QuestLabelFor(hoveredNameplate.Subject)?.Details : null;
+            string questList = null;
+            if (hoveredNameplate != null && hoveredNameplate.IsQuestLabel(hoveredUi) &&
+                QuestLabelFor(hoveredNameplate.Subject) is { } questCue)
+                questList = hoveredNameplate.IsJobLabel(hoveredUi) ? $"아르바이트: {questCue.JobTitle}" : questCue.Details;
             if (WorkerbornInput.TryGetPointerPosition(out var pointer) &&
                 (questList ?? questTrackingButton?.Hint ?? NavigationHintAt(pointer) ?? ConversationSharingHint(pointer)) is { } hint)
             {
@@ -395,7 +394,9 @@ namespace Workerborn
                 if (hoverTip.GetSiblingIndex() != CanvasRect.childCount - 1)
                     hoverTip.SetAsLastSibling();
             }
-            bool show = !string.IsNullOrEmpty(verb) && !IsHoldingItem && skillShortcutGhost == null;
+            if (IsHoldingItem)
+                verb = HeldTransferHint(target);
+            bool show = !string.IsNullOrEmpty(verb) && skillShortcutGhost == null;
             hoverTip.gameObject.SetActive(show);
             if (show)
             {

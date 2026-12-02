@@ -1010,6 +1010,7 @@ namespace Workerborn
         {
             if (restoredWorld == null)
                 return;
+            RestoreFacilityStocks(restoredWorld.facilityStocks);
             if (restoredWorld.collectedPickupIds != null)
                 foreach (var id in restoredWorld.collectedPickupIds)
                     collectedPickups.Add(id);
@@ -1148,6 +1149,7 @@ namespace Workerborn
         {
             var save = CaptureCharacter<VillageSave>(worker);
             save.characters = CaptureVillageCharacters();
+            save.facilityStocks = CaptureFacilityStocks();
             save.woodland = CaptureSoloWoodland();
             save.mounts = CaptureSoloMounts();
             if (State.AwaitingIncarnation)

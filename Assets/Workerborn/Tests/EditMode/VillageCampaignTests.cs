@@ -27,6 +27,67 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void PeerHandoffUsesBothFreshInventoriesAndConservesTheHeldStack()
+        {
+            var rules = Rules();
+            var campaign = new VillageCampaign(rules, Sites, 0f, 0f);
+            Assert.That(campaign.Connect("a", "하나", out var sender), Is.True);
+            Assert.That(campaign.Connect("b", "둘", out var receiver), Is.True);
+            Incarnate(campaign, "a");
+            Incarnate(campaign, "b");
+            var giver = VillageState.Restore(sender.character, rules);
+            var target = VillageState.Restore(receiver.character, rules);
+            Assert.That(giver.Inventory.TryAdd(ItemIds.Potato, 6), Is.True);
+            // Not previously checkpointed by the recipient: the gift must preserve it.
+            Assert.That(target.Inventory.TryAdd(ItemIds.Branch, 4), Is.True);
+            var stack = giver.Inventory.Entries.Single(item => item.ItemId == ItemIds.Potato);
+            Assert.That(giver.TrySplitStack(stack.Id, 5), Is.True);
+            var sourceSave = giver.Export();
+            sourceSave.facilityStocks = new[] { new FacilityStockSave { id = "stock/food",
+                items = new[] { new FacilityStockItemSave { itemId = ItemIds.Potato, quantity = 7 } } } };
+            var targetSave = target.Export();
+            Assert.That(campaign.TryHandoffItem("a", sourceSave, "b", targetSave, 0, out var receipt, out _), Is.True);
+            Assert.That(receipt.quantity, Is.EqualTo(5));
+            Assert.That(receipt.giver, Is.EqualTo(sender.id));
+            Assert.That(receipt.recipient, Is.EqualTo(receiver.id));
+            giver = VillageState.Restore(sender.character, rules);
+            target = VillageState.Restore(receiver.character, rules);
+            Assert.That(giver.CursorItem, Is.Null);
+            Assert.That(giver.Inventory.Count(ItemIds.Potato), Is.EqualTo(1));
+            Assert.That(target.Inventory.Count(ItemIds.Potato), Is.EqualTo(5));
+            Assert.That(target.Inventory.Count(ItemIds.Branch), Is.EqualTo(4));
+            Assert.That(sender.character.facilityStocks.Single().items.Single().quantity, Is.EqualTo(7));
+            var reloaded = new VillageCampaign(rules, Sites, 0f, 0f, campaign.Export());
+            Assert.That(VillageState.Restore(reloaded.Profile("b").character, rules).Inventory.Count(ItemIds.Potato), Is.EqualTo(5));
+        }
+
+        [Test]
+        public void PeerHandoffRejectsOtherRoomsOutOfReachAndDisconnectedRecipients()
+        {
+            var rules = Rules();
+            var campaign = new VillageCampaign(rules, Sites, 0f, 0f);
+            Assert.That(campaign.Connect("a", "하나", out var sender), Is.True);
+            Assert.That(campaign.Connect("b", "둘", out var receiver), Is.True);
+            Incarnate(campaign, "a");
+            Incarnate(campaign, "b");
+            var giver = VillageState.Restore(sender.character, rules);
+            Assert.That(giver.Inventory.TryAdd(ItemIds.Potato, 5), Is.True);
+            var sourceSave = giver.Export();
+            var targetSave = VillageState.Restore(receiver.character, rules).Export();
+            int id = giver.Inventory.Entries.Single(item => item.ItemId == ItemIds.Potato).Id;
+            targetSave.playerX = sourceSave.playerX + 10f;
+            Assert.That(campaign.TryHandoffItem("a", sourceSave, "b", targetSave, id, out _, out _), Is.False);
+            targetSave.playerX = sourceSave.playerX;
+            targetSave.interior.id = "another-room";
+            Assert.That(campaign.TryHandoffItem("a", sourceSave, "b", targetSave, id, out _, out _), Is.False);
+            targetSave.interior = default;
+            campaign.Disconnect("b");
+            Assert.That(campaign.TryHandoffItem("a", sourceSave, "b", targetSave, id, out _, out _), Is.False);
+            Assert.That(VillageState.Restore(sender.character, rules).Inventory.Count(ItemIds.Potato), Is.EqualTo(5));
+            Assert.That(VillageState.Restore(receiver.character, rules).Inventory.Count(ItemIds.Potato), Is.Zero);
+        }
+
+        [Test]
         public void PlayerConversationsShareLinesOnlyWithParticipantsOrAfterAnExplicitShare()
         {
             var campaign = new VillageCampaign(Rules(), Sites, 0f, 0f);

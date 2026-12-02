@@ -99,6 +99,9 @@ namespace Workerborn
                 TrackedTarget = MapCueTarget(target);
                 UpdateQuestMapCues();
                 foreach (var npc in game.Interactables)
+                {
+                    if (game.VisibleJobCue(npc) is { } job)
+                        LabelFor(npc).SetJob(job.Title);
                     foreach (var quest in game.RelatedQuests(npc))
                     {
                         AddQuestLabel(npc, quest.Key, quest.Title, quest.Mark);
@@ -106,6 +109,7 @@ namespace Workerborn
                         if (route != npc)
                             AddQuestLabel(route, quest.Key, quest.Title);
                     }
+                }
             }
             bool aiming = game.Worker.AimingTimberThrow && !game.ControlsBlocked && skillShortcutGhost == null &&
                 game.Targeting != null && game.IsTimberGround(TimberLocation.Planar(game.Worker.StandingPosition));
@@ -144,8 +148,11 @@ namespace Workerborn
                 bool tracked = IsTrackingQuest(page) && TrackedTarget == marker;
                 questMapCues[marker] = new QuestMapCue(existing.Emphasized || emphasized, existing.Tracked || tracked,
                     existing.ThroughDoor || marker != destination);
-                AddQuestLabel(marker, QuestProgress.KeyFor(page, game.State.CurrentJobRule?.Id),
-                    QuestProgress.TitleFor(game.State, page, game.LegendPlayerId));
+                // Active jobs retain their map pins and tracking controls, but do not
+                // count as ordinary quests on a character or entrance.
+                if (page != VillageQuestPage.FarmJob)
+                    AddQuestLabel(marker, QuestProgress.KeyFor(page, game.State.CurrentJobRule?.Id),
+                        QuestProgress.TitleFor(game.State, page, game.LegendPlayerId));
             }
         }
 
@@ -155,12 +162,17 @@ namespace Workerborn
                 return;
             if (target is not VillageInteractable npc || !npc.TryGetComponent<CharacterActor>(out _))
                 mark = QuestNpcMark.None;
+            LabelFor(target).Add(key, title, mark);
+        }
+
+        private QuestWorldLabel LabelFor(WorldInteractable target)
+        {
             if (!questWorldLabels.TryGetValue(target, out var label))
             {
                 label = availableQuestLabels.Count > 0 ? availableQuestLabels.Pop() : new QuestWorldLabel();
                 questWorldLabels.Add(target, label);
             }
-            label.Add(key, title, mark);
+            return label;
         }
 
         private WorldInteractable MapCueTarget(WorldInteractable target, bool requireOpen = true)

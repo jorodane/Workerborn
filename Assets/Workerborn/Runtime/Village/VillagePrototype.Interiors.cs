@@ -65,6 +65,7 @@ namespace Workerborn
             var offset = new Vector3(slot % InteriorsPerRow, 0f, slot / InteriorsPerRow * 2) * InteriorSpacing;
             var room = Instantiate(prefab, interiorsRoot.position + offset, Quaternion.identity, interiorsRoot);
             room.Bind(this, door, id);
+            ScopeFacilityStocks(room.gameObject, "room/" + id);
             interiors.Add(id, room);
             door.Bind(this, room);
             if (room.GuestRoomPrefab is { IsConfigured: true, Bed: not null } guestPrefab)
@@ -72,6 +73,7 @@ namespace Workerborn
                 var guest = Instantiate(guestPrefab, room.transform.position + Vector3.forward * InteriorSpacing,
                     Quaternion.identity, interiorsRoot);
                 guest.Bind(this, room.GuestRoomDoor != null ? room.GuestRoomDoor : door, id + "/guest", room);
+                ScopeFacilityStocks(guest.gameObject, "room/" + id + "/guest");
                 room.GuestRoom = guest;
                 room.GuestRoomDoor?.Bind(this, guest);
                 interiors.Add(guest.Id, guest);
@@ -92,10 +94,12 @@ namespace Workerborn
             room.Entrance.Unbind();
             if (room.GuestRoom != null)
             {
+                RememberFacilityStocks(room.GuestRoom.gameObject);
                 interiors.Remove(room.GuestRoom.Id);
                 room.GuestRoom.gameObject.SetActive(false);
                 Destroy(room.GuestRoom.gameObject);
             }
+            RememberFacilityStocks(room.gameObject);
             interiors.Remove(room.Id);
             room.gameObject.SetActive(false);
             Destroy(room.gameObject);

@@ -505,13 +505,19 @@ namespace Workerborn.Tests
             Assert.That(label.Count, Is.EqualTo(1));
             Assert.That(label.Summary, Is.EqualTo("첫 농장"));
             Assert.That(label.Details, Is.Null);
+            label.SetJob("감자 납품");
             label.Add("job:potato", "감자 납품", QuestNpcMark.TurnIn);
-            label.Add("job:potato", "감자 납품", QuestNpcMark.Available);
+            Assert.That(label.Count, Is.EqualTo(1));
+            Assert.That(label.Mark, Is.EqualTo(QuestNpcMark.Available));
+            Assert.That(label.JobTitle, Is.EqualTo("감자 납품"));
+            label.Add("quest:expansion", "목재 지원", QuestNpcMark.TurnIn);
+            label.Add("quest:expansion", "목재 지원", QuestNpcMark.Available);
             Assert.That(label.Summary, Is.EqualTo("2개의 퀘스트"));
-            Assert.That(label.Details, Is.EqualTo("• 첫 농장\n• 감자 납품"));
+            Assert.That(label.Details, Is.EqualTo("• 첫 농장\n• 목재 지원"));
             Assert.That(label.Mark, Is.EqualTo(QuestNpcMark.TurnIn));
             label.Clear();
             Assert.That(label.Summary, Is.Null);
+            Assert.That(label.JobTitle, Is.Null);
             Assert.That(label.Mark, Is.EqualTo(QuestNpcMark.None));
         }
 
@@ -520,20 +526,23 @@ namespace Workerborn.Tests
         {
             var state = new VillageState(PrototypeTestContent.Rules());
             var job = state.Rules.DefaultJob;
-            Assert.That(Mark(VillageQuestPage.FirstWork), Is.EqualTo(QuestNpcMark.Available));
-            Assert.That(Mark(VillageQuestPage.FarmJob), Is.EqualTo(QuestNpcMark.Available));
+            Assert.That(Mark(VillageQuestPage.FirstWork), Is.EqualTo(QuestNpcMark.None));
+            Assert.That(Mark(VillageQuestPage.FarmJob), Is.EqualTo(QuestNpcMark.None));
+            Assert.That(QuestProgress.ShowsJobClock(state, job), Is.True);
             Assert.That(state.TryAcceptJob(), Is.True);
             Assert.That(Mark(VillageQuestPage.FirstWork), Is.EqualTo(QuestNpcMark.None));
             Assert.That(Mark(VillageQuestPage.FarmJob), Is.EqualTo(QuestNpcMark.None));
             Assert.That(state.Inventory.TryAdd(job.ItemId, state.JobRequirement), Is.True);
-            Assert.That(Mark(VillageQuestPage.FarmJob), Is.EqualTo(QuestNpcMark.TurnIn));
+            Assert.That(Mark(VillageQuestPage.FarmJob), Is.EqualTo(QuestNpcMark.None));
+            Assert.That(QuestProgress.ShowsJobClock(state, job), Is.True);
             Assert.That(state.TryDeliverJob(), Is.True);
+            Assert.That(QuestProgress.ShowsJobClock(state, job), Is.False);
             Assert.That(Mark(VillageQuestPage.FarmJob), Is.EqualTo(QuestNpcMark.None));
             Assert.That(Mark(VillageQuestPage.FirstWork), Is.EqualTo(QuestNpcMark.TurnIn));
             Assert.That(state.TryClaimIntroQuest(), Is.True);
             Assert.That(Mark(VillageQuestPage.FirstWork), Is.EqualTo(QuestNpcMark.None));
 
-            QuestNpcMark Mark(VillageQuestPage page) => QuestProgress.MarkFor(state, page, "player", job);
+            QuestNpcMark Mark(VillageQuestPage page) => QuestProgress.MarkFor(state, page, "player");
         }
 
         [Test]

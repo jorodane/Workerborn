@@ -15,7 +15,7 @@ namespace Workerborn
     internal enum SessionMessage
     {
         Hello = 1, Welcome, Checkpoint, Move, Command, World, Profile, Error, Leave, Chat, Ping, Pong,
-        RemoveClient, DiscoverWorld, Administration, GroundTransfer, GatheredDrops, GroundItems, TimberWork, TimberImpact, TimberLanding, Mount, Conversation
+        RemoveClient, DiscoverWorld, Administration, GroundTransfer, GatheredDrops, GroundItems, TimberWork, TimberImpact, TimberLanding, Mount, Conversation, ItemHandoff, ItemHandoffOffer, ItemHandoffReady
     }
 
     [Serializable]
@@ -42,6 +42,8 @@ namespace Workerborn
         public SessionAvatar[] avatars;
         public ConversationSnapshot[] conversations;
         public ConversationCommand conversationCommand;
+        public string handoffId;
+        public ItemHandoffReceipt itemHandoff;
         public GroundDropSave groundDrop;
         public GroundDropSave[] groundDrops;
         public string[] removedGroundDrops;
@@ -58,7 +60,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 33;
+        public const int ProtocolVersion = 34;
         public const string MenuScene = "MainMenu";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;
@@ -465,6 +467,7 @@ namespace Workerborn
             save.cropRemaining = existing.cropRemaining;
             save.woodland = existing.woodland;
             save.cropStates = existing.cropStates;
+            save.facilityStocks = existing.facilityStocks;
             save.animalStates = existing.animalStates;
             save.collectedPickupIds = existing.collectedPickupIds;
             save.drops = existing.drops;
@@ -694,6 +697,11 @@ namespace Workerborn
                     TimberCommand(localIdentity, packet, null);
                 else if (packet.type == SessionMessage.Mount)
                     MountCommand(localIdentity, packet, null);
+                else if (packet.type == SessionMessage.ItemHandoff)
+                {
+                    WaitForHandoff(packet.request);
+                    BeginItemHandoff(localIdentity, packet, null);
+                }
                 else
                     CampaignCommand(localIdentity, packet, null);
                 PublishWorld();
@@ -706,6 +714,7 @@ namespace Workerborn
             }
             waitingForRequest = packet.request;
             waitingForAutomaticHarvest = packet.automaticHarvest;
+            waitingForItemHandoff = packet.type == SessionMessage.ItemHandoff;
             requestBy = Time.unscaledTime + ConnectionTimeout;
             return true;
         }
@@ -818,6 +827,7 @@ namespace Workerborn
                 PollAuthority(now);
                 if (authority == null || exitRequested)
                     return;
+                ExpireItemHandoffs(now);
                 if (authority.WillAdvance(Time.unscaledDeltaTime) && village != null)
                     Checkpoint(village.CaptureSave());
                 if (authority.Tick(Time.unscaledDeltaTime))
@@ -1005,6 +1015,12 @@ namespace Workerborn
                 case SessionMessage.GroundTransfer:
                     GroundTransfer(connection.Identity, packet, connection);
                     break;
+                case SessionMessage.ItemHandoff:
+                    BeginItemHandoff(connection.Identity, packet, connection);
+                    break;
+                case SessionMessage.ItemHandoffReady:
+                    CompleteItemHandoff(connection.Identity, packet, connection);
+                    break;
                 case SessionMessage.TimberWork:
                     TimberCommand(connection.Identity, packet, connection);
                     break;
@@ -1130,7 +1146,7 @@ namespace Workerborn
         private void SendProfile(string identity, Connection connection, string message, int request, bool includeCharacter, bool transition,
             string collectedDropId = null, int collectedQuantity = 0, GroundDropSave remainder = null,
             HarvestPickupResult[] automaticHarvests = null, TimberYield[] timberAcquired = null, MountSave[] mounts = null,
-            TimberResult timberResult = default, int timberCutProgress = 0)
+            TimberResult timberResult = default, int timberCutProgress = 0, ItemHandoffReceipt itemHandoff = null)
         {
             var packet = new SessionPacket
             {
@@ -1139,7 +1155,8 @@ namespace Workerborn
                 request = request, value = transition ? 1 : 0, collectedDropId = collectedDropId,
                 collectedQuantity = collectedQuantity, groundDrop = remainder,
                 automaticHarvest = automaticHarvests != null, automaticHarvests = automaticHarvests,
-                timberAcquired = timberAcquired, timberResult = timberResult, timberCutProgress = timberCutProgress, mounts = mounts
+                timberAcquired = timberAcquired, timberResult = timberResult, timberCutProgress = timberCutProgress, mounts = mounts,
+                itemHandoff = itemHandoff
             };
             if (connection == null)
                 ApplyProfile(packet);
@@ -1252,6 +1269,10 @@ namespace Workerborn
                 ApplyAdministrationReply(packet);
             else if (packet.type == SessionMessage.Profile)
                 ApplyProfile(packet);
+            else if (packet.type == SessionMessage.ItemHandoffOffer && LocalPlayerId != null)
+                PrepareItemHandoff(packet);
+            else if (packet.type == SessionMessage.ItemHandoff && packet.itemHandoff != null)
+                village?.PresentItemHandoff(packet.itemHandoff);
             else if (packet.type == SessionMessage.TimberImpact && LocalPlayerId != null)
                 village?.PlayRemoteTimberImpact(packet.timberOrder);
             else if (packet.type == SessionMessage.TimberLanding && LocalPlayerId != null)
@@ -1303,10 +1324,19 @@ namespace Workerborn
         private void ApplyProfile(SessionPacket packet)
         {
             UpdateStatus(packet.status);
+            Action<int> handoffCompletion = null;
+            bool handoffReply = false;
             if (packet.request != 0 && packet.request == waitingForRequest)
             {
                 waitingForRequest = 0;
                 waitingForAutomaticHarvest = false;
+                if (waitingForItemHandoff)
+                {
+                    handoffReply = true;
+                    handoffCompletion = outgoingHandoffCompletion;
+                    outgoingHandoffCompletion = null;
+                    waitingForItemHandoff = false;
+                }
             }
             if (village != null)
             {
@@ -1315,18 +1345,22 @@ namespace Workerborn
                     ApplyAutomaticHarvestLedger(harvests);
                 bool dismountedForWork = packet.mounts != null && village.Worker.WaitingForWorkDismount &&
                     !Array.Exists(packet.mounts, row => row?.rider == LocalPlayerId);
-                village.ApplySessionProfile(packet.character, packet.world, dismountedForWork ? null : packet.message, packet.value == 1, harvests);
+                village.ApplySessionProfile(packet.character, packet.world, dismountedForWork ? null : packet.message, packet.value == 1, harvests,
+                    handoff: packet.itemHandoff != null);
+                if (packet.itemHandoff != null)
+                    village.PresentItemHandoff(packet.itemHandoff);
                 village.PresentMounts(packet.mounts);
                 if (packet.timberAcquired is { Length: > 0 })
                     village.PlayTimberAcquisitions(village.Worker, packet.timberAcquired);
                 ReceiveTimberWorkReply(packet);
                 if (!string.IsNullOrEmpty(packet.collectedDropId))
                     ApplyGroundPickupReply(packet);
-                if (!packet.automaticHarvest && packet.request != 0 && packet.request == requestSequence)
+                if (!packet.automaticHarvest && !handoffReply && packet.request != 0 && packet.request == requestSequence)
                     village.Hud.FinishDialogueWorldReply(packet.character != null, packet.message);
             }
             else if (InitialCharacter != null && packet.character != null)
                 InitialCharacter = packet.character;
+            handoffCompletion?.Invoke(packet.itemHandoff?.quantity ?? 0);
         }
 
         private void UpdateStatus(CampaignStatus status)
@@ -1529,6 +1563,9 @@ namespace Workerborn
             Busy = false;
             waitingForRequest = 0;
             waitingForAutomaticHarvest = false;
+            waitingForItemHandoff = false;
+            pendingHandoffs.Clear();
+            outgoingHandoffCompletion = null;
             receivedGroundDrops.Clear();
             pendingGatheredDrops.Clear();
             pickupClockAtSync = 0;

@@ -17,7 +17,10 @@ namespace Workerborn
         [SerializeField] private Image trackingLeft;
         [SerializeField] private Image trackingRight;
         [SerializeField] private TMP_Text questTitle;
-        [SerializeField] private TMP_Text questSymbol;
+        [SerializeField] private Image questSymbol;
+        [SerializeField] private Image jobClock;
+        [SerializeField] private Sprite questAvailableIcon;
+        [SerializeField] private Sprite questTurnInIcon;
         [SerializeField]
         private Vector2 padding = new Vector2(14f, 6f);
         [SerializeField]
@@ -104,7 +107,8 @@ namespace Workerborn
             trackingRight.gameObject.SetActive(tracked);
         }
 
-        internal bool IsQuestLabel(GameObject hit) => questTitle != null && hit == questTitle.gameObject;
+        internal bool IsJobLabel(GameObject hit) => jobClock != null && hit == jobClock.gameObject;
+        internal bool IsQuestLabel(GameObject hit) => questTitle != null && hit == questTitle.gameObject || IsJobLabel(hit);
 
         internal void SetQuestCue(QuestWorldLabel cue)
         {
@@ -121,14 +125,23 @@ namespace Workerborn
                 if (questTitle.gameObject.activeSelf != hasTitle)
                     questTitle.gameObject.SetActive(hasTitle);
             }
+            var mark = cue?.Mark ?? QuestNpcMark.None;
+            bool hasQuestMark = mark != QuestNpcMark.None;
+            bool hasJob = !string.IsNullOrWhiteSpace(cue?.JobTitle);
+            float y = hasTitle ? 36f : 15f;
+
             if (questSymbol != null)
             {
-                var mark = cue?.Mark ?? QuestNpcMark.None;
-                questSymbol.text = mark == QuestNpcMark.TurnIn ? "?" : mark == QuestNpcMark.Available ? "!" : "";
-                questSymbol.color = mark == QuestNpcMark.TurnIn ? new Color(.68f, .94f, 1f) : new Color(1f, .81f, .28f);
-                questSymbol.rectTransform.anchoredPosition = new Vector2(0f, hasTitle ? 34f : 14f);
-                if (questSymbol.gameObject.activeSelf != (mark != QuestNpcMark.None))
-                    questSymbol.gameObject.SetActive(mark != QuestNpcMark.None);
+                questSymbol.sprite = mark == QuestNpcMark.TurnIn ? questTurnInIcon : questAvailableIcon;
+                questSymbol.rectTransform.anchoredPosition = new Vector2(hasJob ? -13f : 0f, y);
+                if (questSymbol.gameObject.activeSelf != hasQuestMark)
+                    questSymbol.gameObject.SetActive(hasQuestMark);
+            }
+            if (jobClock != null)
+            {
+                jobClock.rectTransform.anchoredPosition = new Vector2(hasQuestMark ? 13f : 0f, y);
+                if (jobClock.gameObject.activeSelf != hasJob)
+                    jobClock.gameObject.SetActive(hasJob);
             }
         }
 
