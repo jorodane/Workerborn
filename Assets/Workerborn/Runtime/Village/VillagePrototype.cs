@@ -84,6 +84,9 @@ namespace Workerborn
         private float nextSave;
         private bool initialized;
         private bool IsAppearanceTrial { get; set; }
+        private int layoutPreviewEra;
+        private bool IsLayoutPreview => layoutPreviewEra > 0;
+        private bool IsEditorTrial => IsAppearanceTrial || IsLayoutPreview;
         private bool usesSelectedWorld;
         public VillageState State { get; private set; }
         public VillageSettings Settings => settings;
@@ -154,9 +157,17 @@ namespace Workerborn
 
 #if UNITY_EDITOR
             if (!IsOnline)
+            {
                 ApplyEditorAppearanceTrial();
+                ApplyEditorLayoutPreview();
+            }
 #endif
-            if (Session?.SelectedCharacter != null && !IsAppearanceTrial)
+            if (!IsEditorTrial && loadSavedGame && Session?.RedirectDirectPlay(gameObject.scene.path) == true)
+            {
+                enabled = false;
+                return;
+            }
+            if (Session?.SelectedCharacter != null && !IsEditorTrial)
                 player.ApplyProfileLook(Session.SelectedCharacter.look);
 
             allCrops.AddRange(mapRoot.GetComponentsInChildren<HarvestableCrop>(true));
@@ -174,10 +185,13 @@ namespace Workerborn
             if (farm != null)
                 originalFarmPosition = farm.position;
             var rules = CreateVillageRules();
-            State = IsAppearanceTrial ? new VillageState(rules) : VillageState.CreatePlayer(rules, player.CurrentLook);
+            State = IsEditorTrial ? new VillageState(rules) : VillageState.CreatePlayer(rules, player.CurrentLook);
+            if (IsLayoutPreview)
+                State.SetPreviewEra(layoutPreviewEra);
             string notice = null;
-            usesSelectedWorld = !IsAppearanceTrial && Session?.HasLocalWorld == true;
-            bool reloading = Session != null && Session.TakeSoloReload(out restoredWorld, out notice);
+            usesSelectedWorld = !IsEditorTrial && Session?.HasLocalWorld == true;
+            bool layoutReload = Session?.IsReloadingLayout == true;
+            bool reloading = !IsLayoutPreview && Session != null && Session.TakeSoloReload(out restoredWorld, out notice);
             if (reloading)
                 State = VillageState.RestorePlayer(restoredWorld, rules, out _);
             else if (IsOnline || usesSelectedWorld)
@@ -189,12 +203,17 @@ namespace Workerborn
                 if (restoredWorld != null)
                     State = VillageState.RestorePlayer(restoredWorld, rules, out _);
             }
-            else if (loadSavedGame && VillageSaveStore.TryLoad(out var savedState, out var savedWorld, out notice, rules, repairBackup: !IsAppearanceTrial))
+            else if (layoutReload && Session.InitialCharacter != null)
+            {
+                restoredWorld = Session.InitialCharacter;
+                State = VillageState.RestorePlayer(restoredWorld, rules, out _);
+            }
+            else if (!IsLayoutPreview && loadSavedGame && VillageSaveStore.TryLoad(out var savedState, out var savedWorld, out notice, rules, repairBackup: !IsAppearanceTrial))
             {
                 State = savedState;
                 restoredWorld = savedWorld;
             }
-            if (!IsAppearanceTrial && State.LifeLook.HasValue)
+            if (!IsEditorTrial && State.LifeLook.HasValue)
                 player.ApplyProfileLook(State.LifeLook.Value);
 
             foreach (var crop in allCrops)
@@ -246,9 +265,11 @@ namespace Workerborn
             SettleLegacyNpcDrops();
             lighting?.SetDate(State.Day, State.Minute);
             initialized = true;
-            if (reloading)
+            if (reloading || layoutReload)
                 TryWorldTransition(null);
             Session?.Attach(this);
+            if (layoutReload && !IsOnline && !IsEditorTrial)
+                SaveGame(false);
             nextSave = Time.unscaledTime + 15f;
             if (restoredWorld != null)
             {
@@ -263,10 +284,28 @@ namespace Workerborn
                 hud.ShowToast(notice);
             if (IsAppearanceTrial)
                 hud.ShowToast("외형 시험 중 · 진행은 저장하지 않아요.");
+            if (IsLayoutPreview)
+                hud.ShowToast($"{layoutPreviewEra}시대 맵 시험 중 · 진행은 저장하지 않아요.");
         }
 
 #if UNITY_EDITOR
         private const string AppearanceTrialKey = "Workerborn.EditorAppearanceTrial";
+        private const string LayoutTrialKey = "Workerborn.EditorLayoutEra";
+        private const string LayoutTrialSceneKey = "Workerborn.EditorLayoutScene";
+
+        public static void QueueEditorLayoutPreview(string scenePath, int era)
+        {
+            UnityEditor.SessionState.SetString(LayoutTrialSceneKey, scenePath);
+            UnityEditor.SessionState.SetInt(LayoutTrialKey, era);
+        }
+
+        private void ApplyEditorLayoutPreview()
+        {
+            if (UnityEditor.SessionState.GetString(LayoutTrialSceneKey, "") == gameObject.scene.path)
+                layoutPreviewEra = UnityEditor.SessionState.GetInt(LayoutTrialKey, 0);
+            UnityEditor.SessionState.EraseString(LayoutTrialSceneKey);
+            UnityEditor.SessionState.EraseInt(LayoutTrialKey);
+        }
 
         public static void QueueEditorAppearanceTrial(CharacterDefinition definition)
         {
@@ -837,6 +876,11 @@ namespace Workerborn
             }
             if (eraChanged)
             {
+                if (!IsEditorTrial && Session?.ReloadEraLayout(this, CaptureSave(), State.ExportWorld(), loadSavedGame) == true)
+                {
+                    initialized = false;
+                    return;
+                }
                 ApplyWorldStage();
                 RenderPlots();
                 var agent = worker.GetComponent<NavMeshAgent>();
@@ -998,6 +1042,8 @@ namespace Workerborn
         {
             if (restoredWorld == null)
                 return;
+            if (!restoredWorld.MatchesLayout(State.Rules))
+                restoredWorld.ResetLayoutResources();
             if (restoredWorld.collectedPickupIds != null)
                 foreach (var id in restoredWorld.collectedPickupIds)
                     collectedPickups.Add(id);
@@ -1082,7 +1128,7 @@ namespace Workerborn
 
         public bool SaveGame(bool notify)
         {
-            if (!initialized)
+            if (!initialized || Session?.IsReloadingLayout == true)
                 return false;
             if (IsOnline)
             {
@@ -1100,10 +1146,10 @@ namespace Workerborn
                 nextSave = Time.unscaledTime + 15f;
                 return saved;
             }
-            if (!loadSavedGame || IsAppearanceTrial)
+            if (!loadSavedGame || IsEditorTrial)
             {
                 if (notify)
-                    hud.ShowToast(IsAppearanceTrial ? "외형 시험 중의 진행은 저장하지 않아요." : "이 세션은 저장을 사용하지 않습니다.");
+                    hud.ShowToast(IsEditorTrial ? "편집 시험 중의 진행은 저장하지 않아요." : "이 세션은 저장을 사용하지 않습니다.");
                 return false;
             }
             bool success = VillageSaveStore.TrySave(CaptureSave(), out _);
@@ -1113,7 +1159,7 @@ namespace Workerborn
             return success;
         }
 
-        public bool CanReloadSavedGame => initialized && !State.AwaitingIncarnation && !IsOnline && !IsAppearanceTrial && Session != null &&
+        public bool CanReloadSavedGame => initialized && !State.AwaitingIncarnation && !IsOnline && !IsEditorTrial && Session != null &&
             (usesSelectedWorld ? Session.HasLocalSave : loadSavedGame && VillageSaveStore.HasSave);
 
         public void ReloadSavedGame()
@@ -1177,7 +1223,7 @@ namespace Workerborn
 
         private void Update()
         {
-            if (!initialized)
+            if (!initialized || Session?.IsReloadingLayout == true)
                 return;
             long now = PickupUtcNow;
             ReleaseLocalGroundDrops(now);
@@ -1206,7 +1252,7 @@ namespace Workerborn
             UpdateVillageCharacters(now);
             UpdateQuestWalk();
 
-            if (Time.unscaledTime >= nextSave && (IsOnline || usesSelectedWorld || loadSavedGame && !IsAppearanceTrial))
+            if (Time.unscaledTime >= nextSave && (IsOnline || usesSelectedWorld || loadSavedGame && !IsEditorTrial))
                 SaveGame(false);
             lighting?.SetDate(State.Day, State.Minute);
         }

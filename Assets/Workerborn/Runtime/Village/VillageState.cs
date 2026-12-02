@@ -98,6 +98,8 @@ namespace Workerborn
     [Serializable]
     public class CharacterSave
     {
+        public string mapId;
+        public int layoutEra;
         public string characterId;
         public int schema = 1;
         public int day = 1;
@@ -194,6 +196,8 @@ namespace Workerborn
             playerZ = source.playerZ;
             if (teleport)
                 return;
+            mapId = source.mapId ?? mapId;
+            layoutEra = source.layoutEra;
             interior = source.interior;
             yaw = source.yaw;
             sitting = source.sitting;
@@ -203,6 +207,25 @@ namespace Workerborn
             castX = source.castX;
             castY = source.castY;
             castZ = source.castZ;
+        }
+
+        internal bool MatchesLayout(VillageRules rules) =>
+            (string.IsNullOrEmpty(mapId) || string.IsNullOrEmpty(rules.MapId) || mapId == rules.MapId) &&
+            (rules.LayoutEra == 0 || layoutEra == rules.LayoutEra || layoutEra == 0 && rules.LayoutEra == 1);
+
+        internal void ArriveInLayout(VillageRules rules, float x, float z)
+        {
+            mapId = rules.MapId;
+            layoutEra = rules.LayoutEra;
+            playerX = x;
+            playerZ = z;
+            interior = default;
+            yaw = 0f;
+            sitting = false;
+            harvestTargetId = null;
+            harvestProgress = 0f;
+            casting = false;
+            castX = castZ = 0f;
         }
     }
 
@@ -217,6 +240,14 @@ namespace Workerborn
         public string[] collectedPickupIds = Array.Empty<string>();
         public GroundDropSave[] drops = Array.Empty<GroundDropSave>();
         public CharacterSave[] characters = Array.Empty<CharacterSave>();
+
+        internal void ResetLayoutResources()
+        {
+            cropRemaining = Array.Empty<int>();
+            cropStates = Array.Empty<CropStateSave>();
+            animalStates = Array.Empty<AnimalStateSave>();
+            collectedPickupIds = Array.Empty<string>();
+        }
     }
 
     // Unity-independent rules, shared by the playable village and its NUnit tests.
@@ -917,6 +948,8 @@ namespace Workerborn
             return new T
             {
                 schema = CurrentSaveSchema,
+                mapId = Rules.MapId,
+                layoutEra = Rules.LayoutEra,
                 awaitingIncarnation = AwaitingIncarnation,
                 hasLifeLook = LifeLook.HasValue,
                 lifeLook = LifeLook.GetValueOrDefault(),
@@ -994,6 +1027,9 @@ namespace Workerborn
         public static VillageState Restore(CharacterSave save, VillageRules rules = null)
         {
             rules = rules ?? new VillageRules();
+            if (save != null && !string.IsNullOrEmpty(save.mapId) && !string.IsNullOrEmpty(rules.MapId) &&
+                save.mapId != rules.MapId)
+                throw new ArgumentException("The save belongs to a different map.");
             // An earlier era may have collected more than the current era requires.
             int highestScale = save != null && save.characterLimit > 0 ? WorldCapacity.MaxCharacters : 1;
             if (save == null || save.schema < 1 || save.schema > CurrentSaveSchema ||

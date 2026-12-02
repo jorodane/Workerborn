@@ -69,6 +69,8 @@ namespace Workerborn
         public void SetSkill(SkillProgression skill) => skills[(int)skill.Id] = skill;
 
         public float MinutesPerSecond = 3f;
+        internal string MapId;
+        internal int LayoutEra;
         public int InitialMinute = 480;
         public bool GuidedIncarnation;
         public int WakeMinute = 360;

@@ -7,6 +7,7 @@ namespace Workerborn
     [Serializable]
     public sealed class VillageWorldRecord
     {
+        public string mapId;
         public int era = 1;
         public int day = 1;
         public float minute;
@@ -44,7 +45,8 @@ namespace Workerborn
         private const int SingleEquipmentSaveSchema = 21;
         private const int TenColumnInventorySchema = 23;
         private const int JobRecordsSaveSchema = 24;
-        public const int CurrentSaveSchema = JobRecordsSaveSchema;
+        private const int MapLayoutSaveSchema = 25;
+        public const int CurrentSaveSchema = MapLayoutSaveSchema;
         public const int LevelLimit = 200;
         private double lifeStartedAt;
         public bool AwaitingIncarnation { get; private set; }
@@ -152,6 +154,14 @@ namespace Workerborn
             return state;
         }
 
+        internal void SetPreviewEra(int era)
+        {
+            Era = Math.Max(1, era);
+            if (era > 1)
+                FoundationStage = FarmFoundationStage.Built;
+            LearnSkill(SkillId.SoulGrowth);
+        }
+
         internal static VillageState RestorePlayer(VillageSave save, VillageRules rules, out bool learnedSoulGrowth)
         {
             var state = Restore(save, rules);
@@ -191,6 +201,7 @@ namespace Workerborn
 
         public VillageWorldRecord ExportWorld() => new VillageWorldRecord
         {
+            mapId = Rules.MapId,
             era = Era,
             day = Day,
             minute = Minute,

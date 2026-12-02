@@ -17,6 +17,14 @@ namespace Workerborn.Tests
             var startup = VillageStartup.Load();
             Assert.That(startup, Is.Not.Null);
             Assert.That(startup.BuildIndex, Is.GreaterThanOrEqualTo(0));
+            Assert.That(startup.EntryMap, Is.Not.Null);
+            Assert.That(startup.EntryMap.IsConfigured, Is.True);
+            Assert.That(startup.TryResolve(startup.EntryMap.Id, 1, out var map, out var layout), Is.True);
+            Assert.That(map, Is.SameAs(startup.EntryMap));
+            Assert.That(layout.scenePath, Is.EqualTo(startup.ScenePath));
+            Assert.That(startup.TryFindScene(layout.scenePath, out var owner, out var registered), Is.True);
+            Assert.That(owner, Is.SameAs(map));
+            Assert.That(registered.firstEra, Is.EqualTo(layout.firstEra));
         }
 
         [Test]

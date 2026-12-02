@@ -58,7 +58,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 31;
+        public const int ProtocolVersion = 32;
         public const string MenuScene = "MainMenu";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;
@@ -165,14 +165,14 @@ namespace Workerborn
             if (IsDedicated)
             {
                 Application.targetFrameRate = 30;
-                if (VillageStartup.Load() is not { BuildIndex: >= 0 } configuration)
+                if (!TryEntryLayout(out var layout, out int index))
                 {
                     Debug.LogError("Assign the world entry scene in Resources/VillageStartup and include it in the dedicated build.");
                     Application.Quit(1);
                     return;
                 }
-                if (SceneManager.GetActiveScene().buildIndex != configuration.BuildIndex)
-                    SceneManager.LoadScene(configuration.BuildIndex);
+                if (SceneManager.GetActiveScene().path != layout.scenePath)
+                    SceneManager.LoadScene(index);
                 return;
             }
             var args = Environment.GetCommandLineArgs();
@@ -318,19 +318,22 @@ namespace Workerborn
 
         private void OpenVillage()
         {
-            if (VillageStartup.Load() is not { BuildIndex: >= 0 } configuration)
+            if (!TryEntryLayout(out _, out int index))
             {
                 FailConnect("시작 지역이 설정되어 있지 않아요. 월드 씬을 확인해 주세요.");
                 return;
             }
             Busy = true;
-            SceneManager.LoadScene(configuration.BuildIndex);
+            SceneManager.LoadScene(index);
         }
 
         private void ConfigureCloudArea(RebirthZone zone)
         {
             if (zone == null || zone.Floor == null || zone.Spawn == null)
+            {
+                authority.ConfigureCloudArea(null, null);
                 return;
+            }
             Bounds area = zone.Area;
             Transform spawn = zone.Spawn;
             Vector3 position = spawn.position;
@@ -342,6 +345,8 @@ namespace Workerborn
         {
             try
             {
+                if (RebindAuthorityForLayout(rules, sites, spawn, cloudArea))
+                    return;
                 if (IsDedicated)
                 {
                     var args = Environment.GetCommandLineArgs();
@@ -355,7 +360,7 @@ namespace Workerborn
                     if (Array.IndexOf(args, "-character-limit") >= 0 &&
                         (!int.TryParse(limitText, out characterLimit) || !WorldCapacity.IsValid(characterLimit)))
                         throw new ArgumentException($"Use -character-limit between 1 and {WorldCapacity.MaxCharacters}.");
-                    string path = Option(args, "-world") ?? Path.Combine(Application.persistentDataPath, "worlds", "dedicated.json");
+                    string path = DedicatedWorldPath();
                     if (Array.IndexOf(args, DedicatedAdminProtocol.PipeOption) >= 0)
                     {
                         if (!Guid.TryParseExact(Option(args, DedicatedAdminProtocol.PipeOption), "N", out var pipeId))
@@ -493,6 +498,19 @@ namespace Workerborn
             {
                 if (localIdentity == null || savePath == null || SelectedCharacter == null)
                     return false;
+                if (TryReadLayoutHeader(savePath, true, out string mapId, out int era))
+                {
+                    if (!TryResolveLayout(mapId, era, out var layout, out int index))
+                        return false;
+                    if (layout.scenePath != SceneManager.GetActiveScene().path)
+                    {
+                        saveLock?.Dispose();
+                        saveLock = null;
+                        authority = null;
+                        BeginLayoutLoad(index);
+                        return true;
+                    }
+                }
                 VillageCampaign restored;
                 try { restored = ReadCampaign(rules, sites, spawn); }
                 catch (Exception error) when (error is IOException || error is InvalidDataException ||
@@ -547,6 +565,9 @@ namespace Workerborn
             }
             initialWoodland = null;
             initialMounts = null;
+            CompleteLayoutLoad();
+            if (authority != null && ReloadAuthorityLayout())
+                return;
             if (inviteWhenReady)
             {
                 inviteWhenReady = false;
@@ -738,6 +759,8 @@ namespace Workerborn
                 SceneManager.LoadScene(MenuScene);
                 return;
             }
+            if (layoutReloading)
+                return;
             steam.Poll(ReceiveSteam);
             float now = Time.unscaledTime;
             if (leaveBy > 0 && now >= leaveBy)
@@ -805,6 +828,8 @@ namespace Workerborn
                     Checkpoint(village.CaptureSave());
                 if (authority.Tick(Time.unscaledDeltaTime))
                 {
+                    if (ReloadAuthorityLayout())
+                        return;
                     foreach (var connection in connections)
                         if (connection.Identity != null && !connection.Leaving)
                             SendProfile(connection.Identity, connection, null, 0, true, transition: true);
@@ -1250,7 +1275,7 @@ namespace Workerborn
             {
                 SynchronizePickupClock(packet.pickupUtc);
                 UpdateStatus(packet.status);
-                if (village != null)
+                if (village != null && !layoutReloading && !AwaitingLayoutProfile(packet.world))
                 {
                     village.ApplySharedWorld(packet.world, packet.avatars, packet.conversations);
                     village.PresentWoodland(packet.woodland);
@@ -1290,6 +1315,14 @@ namespace Workerborn
                 waitingForRequest = 0;
                 waitingForAutomaticHarvest = false;
             }
+            if (layoutReloading)
+            {
+                if (packet.character != null && (InitialCharacter == null || packet.character.era >= InitialCharacter.era))
+                    InitialCharacter = packet.character;
+                return;
+            }
+            if (ProfileNeedsLayout(packet))
+                return;
             if (village != null)
             {
                 var harvests = packet.automaticHarvest ? packet.automaticHarvests ?? Array.Empty<HarvestPickupResult>() : null;
@@ -1504,6 +1537,8 @@ namespace Workerborn
             ClearTimberWorkReply();
             pendingSoloReload = null;
             reloadNotice = null;
+            layoutReloading = false;
+            rebindAuthorityLayout = false;
             Administration = null;
             adminLog.Clear();
             village = null;

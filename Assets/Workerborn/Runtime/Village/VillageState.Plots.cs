@@ -51,8 +51,11 @@ namespace Workerborn
 
         internal string FacilityAt(string plotId)
         {
+            if (string.IsNullOrEmpty(plotId) || !Rules.BuildPlots.TryGetValue(plotId, out var available))
+                return null;
             foreach (var placement in plotPlacements)
-                if (placement.plotId == plotId)
+                if (placement.plotId == plotId && Rules.FindFacility(placement.facilityId) is { } facility &&
+                    available.Contains(facility.Footprint))
                     return placement.facilityId;
             return null;
         }

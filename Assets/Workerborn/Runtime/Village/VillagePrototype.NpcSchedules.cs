@@ -186,7 +186,7 @@ namespace Workerborn
 
         private void RestoreCharacterPosition(HarvestWorker character, CharacterSave save)
         {
-            if (save.awaitingIncarnation)
+            if (save.awaitingIncarnation || !save.MatchesLayout(State.Rules))
                 return;
             bool restored = TryRestoreInterior(save.interior, out var room, out var point) && TryWarpCharacter(character, point, room);
             if (!restored && float.IsFinite(save.playerX) && float.IsFinite(save.playerZ))
@@ -201,7 +201,7 @@ namespace Workerborn
 
         private void RestoreCharacterAction(HarvestWorker character, CharacterSave save)
         {
-            if (save.awaitingIncarnation || string.IsNullOrEmpty(save.harvestTargetId) || !float.IsFinite(save.harvestProgress))
+            if (save.awaitingIncarnation || !save.MatchesLayout(State.Rules) || string.IsNullOrEmpty(save.harvestTargetId) || !float.IsFinite(save.harvestProgress))
                 return;
             foreach (var crop in allCrops)
                 if (crop != null && crop.PersistentId == save.harvestTargetId && crop.CanInteract)

@@ -34,6 +34,8 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.HarvestAcquisition.cs" Link="VillageState.HarvestAcquisition.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Life.cs" Link="VillageState.Life.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Jobs.cs" Link="VillageState.Jobs.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Content/MapEraScene.cs" Link="MapEraScene.cs" />
+    <Compile Include="../../Assets/Workerborn/Tests/EditMode/MapLayoutTests.cs" Link="MapLayoutTests.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/PrototypeTestContent.cs" Link="PrototypeTestContent.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/ContentIndependenceTests.cs" Link="ContentIndependenceTests.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Timber.cs" Link="VillageState.Timber.cs" />

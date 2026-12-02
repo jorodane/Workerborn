@@ -141,6 +141,8 @@ namespace Workerborn
             StartHeadlessTimberPhysics();
             foreach (var root in roots)
                 root.SetActive(false);
+            Session.CompleteLayoutLoad();
+            Session.ReloadAuthorityLayout();
         }
 
         private Dictionary<string, string> AuthoredSites()
@@ -212,6 +214,7 @@ namespace Workerborn
             var seat = worker.OccupiedSeat;
             Vector3 seatPoint = seat != null ? seat.Position : pose.position;
             return new SessionAvatar { x = pose.position.x, y = pose.position.y, z = pose.position.z,
+                mapId = State.Rules.MapId, era = State.Era, layoutEra = State.Rules.LayoutEra,
                 yaw = pose.eulerAngles.y, motion = animation.CurrentAction,
                 mountId = worker.CurrentMount != null ? worker.CurrentMount.PersistentId : null, parkedMountId = ParkedMountId,
                 hasSeat = seat != null, seatX = seatPoint.x, seatY = seatPoint.y, seatZ = seatPoint.z, seatLift = worker.SeatLift,

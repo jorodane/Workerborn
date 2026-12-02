@@ -23,6 +23,12 @@ namespace Workerborn
             var (intro, expansion, foundation) = settings.GetQuestsFor(residents);
             villageQuests = new[] { intro, expansion, foundation };
             var rules = settings.CreateRulesFor(residents);
+            var startup = VillageStartup.Load();
+            if (startup != null && startup.TryFindScene(gameObject.scene.path, out var map, out var layout))
+            {
+                rules.MapId = map.Id;
+                rules.LayoutEra = layout.firstEra;
+            }
             rules.GuidedIncarnation = rebirthZone != null && rebirthZone.CanGuideIncarnation;
             foreach (var plot in mapRoot.GetComponentsInChildren<VillagePlot>(true))
             {

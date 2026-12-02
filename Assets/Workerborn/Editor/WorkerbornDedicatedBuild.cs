@@ -45,11 +45,10 @@ namespace Workerborn.Editor
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target))
                 throw new BuildFailedException("Install Dedicated Server Build Support for the selected target in Unity Hub.");
             Directory.CreateDirectory(Path.GetDirectoryName(output));
-            var scenes = new[]
-            {
-                "Assets/Workerborn/Scenes/MainMenu.unity",
-                VillageStartup.Load()?.ScenePath
-            };
+            var startup = VillageStartup.Load();
+            if (startup == null || string.IsNullOrWhiteSpace(startup.ScenePath))
+                throw new BuildFailedException("Assign the starting map and its era layouts in VillageStartup.");
+            var scenes = new[] { "Assets/Workerborn/Scenes/MainMenu.unity" }.Concat(startup.ScenePaths()).Distinct().ToArray();
             if (scenes.Any(scene => !File.Exists(scene)))
                 throw new BuildFailedException("The Workerborn scenes are missing.");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions

@@ -12,4 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6eff6dddc42644b89fe3ce15fbcf36e3, type: 3}
   m_Name: VillageStartup
   m_EditorClassIdentifier:
-  scenePath: Assets/Workerborn/Scenes/VillagePrototype.unity
+  scenePath:
+  entryMap: {fileID: 11400000, guid: f1fd5fd510414bcf9da7e4cac3256bc8, type: 2}
+  maps:
+  - {fileID: 11400000, guid: f1fd5fd510414bcf9da7e4cac3256bc8, type: 2}
