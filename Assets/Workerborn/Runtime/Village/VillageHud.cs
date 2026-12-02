@@ -61,7 +61,6 @@ namespace Workerborn
         private RectTransform skillBubble;
         private SkillBalloonView skillBalloon;
         private RectTransform hoverTip;
-        private TMP_Text hoverText;
         private readonly Queue<string> log = new Queue<string>();
         private string lastLoggedMessage;
         private readonly Dictionary<string, RectTransform> windows = new Dictionary<string, RectTransform>();
@@ -144,7 +143,6 @@ namespace Workerborn
             skillBubble.gameObject.SetActive(false);
             var tooltip = Instantiate(library.WorldTooltip, transform);
             hoverTip = tooltip.Rect;
-            hoverText = tooltip.Label;
             hoverTip.gameObject.SetActive(false);
         }
 
@@ -386,8 +384,12 @@ namespace Workerborn
                 _ => target != null && target.CanInteract && worker.CanRequestInteraction(target) ? target.InteractionVerbFor(worker) : null
             };
             var questTrackingButton = game.Targeting?.HoveredUi?.GetComponentInParent<QuestTrackingButton>();
+            var hoveredUi = game.Targeting?.HoveredUi;
+            var hoveredNameplate = hoveredUi != null ? hoveredUi.GetComponentInParent<WorldNameplateView>() : null;
+            string questList = hoveredNameplate != null && hoveredNameplate.IsQuestLabel(hoveredUi)
+                ? QuestLabelFor(hoveredNameplate.Subject)?.Details : null;
             if (WorkerbornInput.TryGetPointerPosition(out var pointer) &&
-                (questTrackingButton?.Hint ?? NavigationHintAt(pointer) ?? ConversationSharingHint(pointer)) is { } hint)
+                (questList ?? questTrackingButton?.Hint ?? NavigationHintAt(pointer) ?? ConversationSharingHint(pointer)) is { } hint)
             {
                 verb = hint;
                 if (hoverTip.GetSiblingIndex() != CanvasRect.childCount - 1)
@@ -397,9 +399,10 @@ namespace Workerborn
             hoverTip.gameObject.SetActive(show);
             if (show)
             {
-                hoverText.text = verb;
+                var tooltip = hoverTip.GetComponent<WorldTooltipView>();
+                tooltip.ShowText(verb, questList != null, CanvasRect.rect.width);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, WorkerbornInput.Point, null, out var cursor);
-                var offset = hoverTip.GetComponent<WorldTooltipView>().CursorOffset;
+                var offset = tooltip.CursorOffset;
                 Vector2 at = cursor + offset;
                 at.x = Mathf.Clamp(at.x, CanvasRect.rect.xMin, CanvasRect.rect.xMax - hoverTip.rect.width);
                 at.y = Mathf.Clamp(at.y, CanvasRect.rect.yMin + hoverTip.rect.height, CanvasRect.rect.yMax);

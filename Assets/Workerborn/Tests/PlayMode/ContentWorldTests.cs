@@ -198,6 +198,47 @@ namespace Workerborn.Tests
             Assert.That(game.CaptureSave().characters, Has.Length.EqualTo(1));
         }
 
+        [UnityTest]
+        public IEnumerator MealAndRestSchedulesHoldTheResidentUntilTheBreakEnds()
+        {
+            var game = CreateWorld(withContent: true, scheduledBreaks: true);
+            yield return null;
+            var resident = game.Interactables.Single().GetComponent<HarvestWorker>();
+            yield return Until(() => resident.IsEating, 5f);
+            yield return Until(() => !resident.IsEating && resident.Action == WorkerAction.Sitting, 8f);
+            Assert.That(resident.CharacterState.Inventory.Count(ItemIds.Bread), Is.LessThan(3));
+            Assert.That(game.State.Minute, Is.LessThan(510f));
+            yield return new WaitForSecondsRealtime(2f);
+            Assert.That(resident.Action, Is.EqualTo(WorkerAction.Sitting));
+
+            game.State.AdvanceTime((511f - game.State.Minute) / game.State.Rules.MinutesPerSecond);
+            yield return Until(() => resident.Action == WorkerAction.Sitting && !resident.IsEating, 5f);
+            yield return new WaitForSecondsRealtime(2f);
+            Assert.That(resident.Action, Is.EqualTo(WorkerAction.Sitting));
+            game.State.AdvanceTime((541f - game.State.Minute) / game.State.Rules.MinutesPerSecond);
+            yield return Until(() => resident.Action != WorkerAction.Sitting, 5f);
+        }
+
+        [UnityTest]
+        public IEnumerator SuccessfulGearChangesCancelMovementButFailedEquipDoesNot()
+        {
+            var game = CreateWorld(withContent: false);
+            yield return null;
+            var state = game.State;
+            Assert.That(state.Inventory.TryAdd(ItemIds.Axe, 1), Is.True);
+            int axe = state.Inventory.Entries.Single().Id;
+            game.Worker.CommandMove(new Vector3(-5f, 0f, 5f));
+            Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Moving));
+            Assert.That(state.TryEquip(-1), Is.False);
+            Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Moving));
+            Assert.That(state.TryEquip(axe), Is.True);
+            Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Idle));
+            game.Worker.CommandMove(new Vector3(4f, 0f, 4f));
+            Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Moving));
+            Assert.That(state.TryUnequip(EquipmentSlot.MainHand), Is.True);
+            Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Idle));
+        }
+
         private void AssertEmptyWorld(VillagePrototype game)
         {
             Assert.That(game.State, Is.Not.Null);
@@ -216,7 +257,8 @@ namespace Workerborn.Tests
             Assert.That(quests, Is.Empty);
         }
 
-        private VillagePrototype CreateWorld(bool withContent, bool residentInFacility = false, bool preattachedRoutine = false)
+        private VillagePrototype CreateWorld(bool withContent, bool residentInFacility = false, bool preattachedRoutine = false,
+            bool scheduledBreaks = false)
         {
             worldRoot = new GameObject("World shell");
             worldRoot.SetActive(false);
@@ -249,7 +291,7 @@ namespace Workerborn.Tests
             Set(region, "mapName", withContent ? "바람 언덕" : "빈 지역");
             Set(region, "mapDescription", withContent ? "새 작업소가 있는 언덕." : "");
             if (withContent)
-                AddContent(settings, map, residentInFacility, preattachedRoutine);
+                AddContent(settings, map, residentInFacility, preattachedRoutine, scheduledBreaks);
 
             var game = worldRoot.AddComponent<VillagePrototype>();
             Set(game, "settings", settings);
@@ -268,7 +310,7 @@ namespace Workerborn.Tests
             return game;
         }
 
-        private void AddContent(VillageSettings settings, Transform map, bool residentInFacility, bool preattachedRoutine)
+        private void AddContent(VillageSettings settings, Transform map, bool residentInFacility, bool preattachedRoutine, bool scheduledBreaks)
         {
             var facilityType = Asset<VillageFacilityType>();
             var templateRoot = Child(worldRoot.transform, "Facility template storage");
@@ -307,9 +349,22 @@ namespace Workerborn.Tests
             var schedule = new NpcScheduleEntry();
             Set(schedule, "activity", NpcActivity.Working);
             Set(schedule, "facility", facilityType);
-            Set(schedule, "startMinute", 0);
+            Set(schedule, "startMinute", scheduledBreaks ? 540 : 0);
             Set(schedule, "endMinute", 1440);
-            Set(resident, "dailySchedule", new[] { schedule });
+            if (scheduledBreaks)
+            {
+                var meal = new NpcScheduleEntry();
+                Set(meal, "activity", NpcActivity.Eating);
+                Set(meal, "startMinute", 0);
+                Set(meal, "endMinute", 510);
+                var rest = new NpcScheduleEntry();
+                Set(rest, "activity", NpcActivity.Resting);
+                Set(rest, "startMinute", 510);
+                Set(rest, "endMinute", 540);
+                Set(resident, "dailySchedule", new[] { meal, rest, schedule });
+            }
+            else
+                Set(resident, "dailySchedule", new[] { schedule });
             var actor = Object.Instantiate(Load<GameObject>("Prefabs/Characters/Player.prefab"), residentInFacility ? template : map).GetComponent<CharacterActor>();
             actor.transform.localPosition = new Vector3(1.5f, 0f, 1f);
             Set(actor, "playerSettings", null);

@@ -5,6 +5,45 @@ namespace Workerborn
 {
     internal enum QuestProgressStatus { Inactive, Active, Completed }
     internal enum QuestFinish { None, Report, Delivery }
+    internal enum QuestNpcMark { None, Available, TurnIn }
+
+    // Several destinations/offer paths may lead to the same physical NPC or door.
+    // Count quest identities, not repeated routes or coincidentally equal titles.
+    internal sealed class QuestWorldLabel
+    {
+        private readonly List<(string Key, string Title)> quests = new List<(string, string)>();
+        internal int Count => quests.Count;
+        internal QuestNpcMark Mark { get; private set; }
+        internal string Summary => Count == 0 ? null : Count == 1 ? quests[0].Title : $"{Count}개의 퀘스트";
+        internal string Details
+        {
+            get
+            {
+                if (Count < 2)
+                    return null;
+                var titles = new string[Count];
+                for (int i = 0; i < Count; i++)
+                    titles[i] = "• " + quests[i].Title;
+                return string.Join("\n", titles);
+            }
+        }
+
+        internal void Add(string key, string title, QuestNpcMark mark = QuestNpcMark.None)
+        {
+            if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(title))
+                return;
+            if (mark > Mark)
+                Mark = mark;
+            if (!quests.Exists(quest => quest.Key == key))
+                quests.Add((key, title));
+        }
+
+        internal void Clear()
+        {
+            quests.Clear();
+            Mark = QuestNpcMark.None;
+        }
+    }
 
     internal readonly struct QuestObjective
     {
@@ -81,6 +120,55 @@ namespace Workerborn
             _ => page
         };
 
+        internal static string KeyFor(VillageQuestPage page, string job = null) => page == VillageQuestPage.FarmJob
+            ? "job:" + job : "quest:" + (int)DisplayPage(page);
+
+        internal static string TitleFor(VillageState state, VillageQuestPage page, string player) => DisplayPage(page) switch
+        {
+            VillageQuestPage.FarmFoundation => state.Rules.Foundation?.Title,
+            VillageQuestPage.FirstWork => state.Rules.IntroTitle,
+            VillageQuestPage.Expansion => state.Rules.ExpansionTitle,
+            VillageQuestPage.FarmJob => state.CurrentJobRule?.Title,
+            VillageQuestPage.LegendFounding => "전설의 나무꾼 이야기",
+            VillageQuestPage.LegendTrial => state.HasLegendGuidance(player) ? "나무꾼에게 돌아온 기회" : "전설의 나무꾼 시련",
+            _ => null
+        };
+
+        internal static QuestNpcMark MarkFor(VillageState state, VillageQuestPage page, string player, PartTimeJobRule job = null)
+        {
+            if (state.AwaitingIncarnation)
+                return QuestNpcMark.None;
+            switch (DisplayPage(page))
+            {
+                case VillageQuestPage.FarmFoundation:
+                    var foundation = state.Rules.Foundation;
+                    if (foundation == null)
+                        return QuestNpcMark.None;
+                    if (state.FoundationStage == FarmFoundationStage.WaitingForContract &&
+                        state.Inventory.Count(foundation.DocumentItemId) == 0)
+                        return QuestNpcMark.Available;
+                    return state.TimberContractActive && (state.CanConfirmTimberDelivery ||
+                        (long)state.TimberDelivered + state.Inventory.AvailableCount(foundation.TimberItemId) >= state.TimberRequired)
+                        ? QuestNpcMark.TurnIn : QuestNpcMark.None;
+                case VillageQuestPage.FirstWork:
+                    if (state.CanClaimIntroQuest)
+                        return QuestNpcMark.TurnIn;
+                    return state.Rules.HasIntroQuest && state.FarmAvailable && !state.IntroAccepted && state.CanAcceptJobOffer(job)
+                        ? QuestNpcMark.Available : QuestNpcMark.None;
+                case VillageQuestPage.Expansion:
+                    return state.CanConfirmExpansion ? QuestNpcMark.TurnIn : QuestNpcMark.None;
+                case VillageQuestPage.FarmJob:
+                    return state.CanCompleteJobOffer(job) ? QuestNpcMark.TurnIn :
+                        state.CanAcceptJobOffer(job) ? QuestNpcMark.Available : QuestNpcMark.None;
+                case VillageQuestPage.LegendFounding:
+                    return state.CanRecordLegend(player) ? QuestNpcMark.TurnIn : QuestNpcMark.None;
+                case VillageQuestPage.LegendTrial:
+                    return state.CanProveLegend(player) ? QuestNpcMark.TurnIn : QuestNpcMark.None;
+                default:
+                    return QuestNpcMark.None;
+            }
+        }
+
         internal static QuestProgressStatus StatusFor(VillageState state, VillageQuestPage page, string player) => DisplayPage(page) switch
         {
             VillageQuestPage.FarmFoundation when state.Rules.Foundation != null =>
@@ -148,11 +236,11 @@ namespace Workerborn
                 Add(jobStatus, new[] { goods }, goods.Complete ? QuestFinish.Delivery : QuestFinish.None, $"{jobProvider ?? farmer}에게 납품");
             }
 
-            if (Begin(VillageQuestPage.LegendFounding, "전설의 나무꾼 이야기", rules.LegendFoundingImportance, out var foundingStatus))
+            if (Begin(VillageQuestPage.LegendFounding, TitleFor(state, VillageQuestPage.LegendFounding, player), rules.LegendFoundingImportance, out var foundingStatus))
                 Add(foundingStatus, new[] { new QuestObjective("누적 벌목", state.LifetimeTimber, rules.LegendFoundingTimber) },
                     state.CanRecordLegend(player) ? QuestFinish.Report : QuestFinish.None, $"{well}에 기록");
 
-            string trial = state.HasLegendGuidance(player) ? "나무꾼에게 돌아온 기회" : "전설의 나무꾼 시련";
+            string trial = TitleFor(state, VillageQuestPage.LegendTrial, player);
             if (Begin(VillageQuestPage.LegendTrial, trial, rules.LegendTrialImportance, out var trialStatus))
             {
                 var timber = new QuestObjective(ItemCatalog.Get(ItemIds.Timber).Name, state.Inventory.AvailableCount(ItemIds.Timber), rules.LegendTrialTimber);

@@ -116,6 +116,59 @@ namespace Workerborn
             };
         }
 
+        internal System.Collections.Generic.IEnumerable<(string Key, string Title, QuestNpcMark Mark)> RelatedQuests(VillageInteractable npc)
+        {
+            if (npc == null || npc.Definition == null || !npc.CanInteract || npc.IsRemotePlayer || State.AwaitingIncarnation)
+                yield break;
+
+            var job = JobFor(npc);
+            bool jobDialogue = job != null && FindDialogueTopic(npc, DialogueAction.Job) != null;
+            var walkOffer = AvailableQuestWalk(npc);
+            foreach (var quest in villageQuests)
+            {
+                if (quest == null)
+                    continue;
+                var page = quest.Page;
+                bool walking = TryGetQuestWalkObjective(page, out var objective, out var leader) && !objective.Complete;
+                bool provider = SuppliesQuest(npc.Definition, quest);
+                if (!provider && !(walking && leader == npc))
+                    continue;
+
+                var mark = provider ? QuestProgress.MarkFor(State, page, LegendPlayerId, job) : QuestNpcMark.None;
+                DialogueAction action = page switch
+                {
+                    VillageQuestPage.FarmFoundation => DialogueAction.Foundation,
+                    VillageQuestPage.FirstWork when mark == QuestNpcMark.Available => DialogueAction.Job,
+                    VillageQuestPage.FirstWork => DialogueAction.IntroQuest,
+                    VillageQuestPage.Expansion => DialogueAction.Contribution,
+                    _ => DialogueAction.PlainText
+                };
+                if ((mark != QuestNpcMark.None && FindDialogueTopic(npc, action) == null) ||
+                    (mark == QuestNpcMark.TurnIn && walking))
+                    mark = QuestNpcMark.None;
+                if (walkOffer == quest && !State.TryGetQuestWalk(quest.Id, out _))
+                    mark = QuestNpcMark.Available;
+
+                if (QuestStatus(page) == QuestProgressStatus.Active || mark != QuestNpcMark.None)
+                    yield return (QuestProgress.KeyFor(page), quest.Title, mark);
+            }
+
+            if (job != null)
+            {
+                bool active = State.Job == JobStatus.Active && State.CurrentJobRule?.Id == job.Id;
+                var mark = jobDialogue && npc.Role != VillageRole.NoticeBoard
+                    ? QuestProgress.MarkFor(State, VillageQuestPage.FarmJob, LegendPlayerId, job) : QuestNpcMark.None;
+                if (active || mark != QuestNpcMark.None)
+                    yield return (QuestProgress.KeyFor(VillageQuestPage.FarmJob, job.Id), job.Title, mark);
+            }
+
+            if (FindDialogueTopic(npc, DialogueAction.Legend) != null)
+                foreach (var page in new[] { VillageQuestPage.LegendFounding, VillageQuestPage.LegendTrial })
+                    if (QuestStatus(page) == QuestProgressStatus.Active)
+                        yield return (QuestProgress.KeyFor(page), QuestProgress.TitleFor(State, page, LegendPlayerId),
+                            QuestProgress.MarkFor(State, page, LegendPlayerId));
+        }
+
         private WorldInteractable FarmJobTrackingTarget(VillageInteractable provider, bool requireReady = true)
         {
             var job = State.CurrentJobRule;

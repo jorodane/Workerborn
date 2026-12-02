@@ -24,6 +24,8 @@ namespace Workerborn
     {
         private static readonly VillageQuestPage[] questPages = (VillageQuestPage[])Enum.GetValues(typeof(VillageQuestPage));
         private readonly Dictionary<WorldInteractable, QuestMapCue> questMapCues = new Dictionary<WorldInteractable, QuestMapCue>();
+        private readonly Dictionary<WorldInteractable, QuestWorldLabel> questWorldLabels = new Dictionary<WorldInteractable, QuestWorldLabel>();
+        private readonly Stack<QuestWorldLabel> availableQuestLabels = new Stack<QuestWorldLabel>();
         private VillageQuestPage? trackedQuest;
         private WorldInteractable hoveredQuestTarget;
         internal event Action QuestTrackingChanged;
@@ -31,6 +33,8 @@ namespace Workerborn
         internal WorldInteractable TrackedJobTarget => trackedQuest.HasValue ? null : TrackedTarget;
         internal WorldInteractable DisplayedTrackingTarget => hoveredQuestTarget != null ? hoveredQuestTarget : TrackedTarget;
         internal IReadOnlyDictionary<WorldInteractable, QuestMapCue> QuestMapCues => questMapCues;
+        internal QuestWorldLabel QuestLabelFor(WorldInteractable target) =>
+            target != null && questWorldLabels.TryGetValue(target, out var label) ? label : null;
 
         internal void BindQuestProgressToggle(UiActionView button, VillageQuestPage page)
         {
@@ -83,11 +87,25 @@ namespace Workerborn
             TrackedTarget = null;
             hoveredQuestTarget = null;
             questMapCues.Clear();
+            foreach (var label in questWorldLabels.Values)
+            {
+                label.Clear();
+                availableQuestLabels.Push(label);
+            }
+            questWorldLabels.Clear();
             if (!game.IsWorldTransitioning && !game.InRebirthZone)
             {
                 WorldInteractable target = trackedQuest.HasValue ? game.QuestTrackingTarget(trackedQuest.Value) : Jobs.PinnedProvider;
                 TrackedTarget = MapCueTarget(target);
                 UpdateQuestMapCues();
+                foreach (var npc in game.Interactables)
+                    foreach (var quest in game.RelatedQuests(npc))
+                    {
+                        AddQuestLabel(npc, quest.Key, quest.Title, quest.Mark);
+                        var route = MapCueTarget(npc, requireOpen: false);
+                        if (route != npc)
+                            AddQuestLabel(route, quest.Key, quest.Title);
+                    }
             }
             bool aiming = game.Worker.AimingTimberThrow && !game.ControlsBlocked && skillShortcutGhost == null &&
                 game.Targeting != null && game.IsTimberGround(TimberLocation.Planar(game.Worker.StandingPosition));
@@ -118,13 +136,31 @@ namespace Workerborn
                 if (marker == null)
                     continue;
                 questMapCues.TryGetValue(marker, out var existing);
-                bool emphasized = hoveredPage == page || hoveredWorld == destination || hoveredWorld == marker || hoveredMarker == marker;
+                // Only quest UI / documents / quest pins cause temporary tracking.
+                // Hovering an NPC or an entrance itself is ordinary world interaction.
+                bool emphasized = hoveredPage == page || hoveredMarker == marker;
                 if (emphasized && hoveredQuestTarget == null)
                     hoveredQuestTarget = MapCueTarget(trackingTarget);
                 bool tracked = IsTrackingQuest(page) && TrackedTarget == marker;
                 questMapCues[marker] = new QuestMapCue(existing.Emphasized || emphasized, existing.Tracked || tracked,
                     existing.ThroughDoor || marker != destination);
+                AddQuestLabel(marker, QuestProgress.KeyFor(page, game.State.CurrentJobRule?.Id),
+                    QuestProgress.TitleFor(game.State, page, game.LegendPlayerId));
             }
+        }
+
+        private void AddQuestLabel(WorldInteractable target, string key, string title, QuestNpcMark mark = QuestNpcMark.None)
+        {
+            if (target == null || string.IsNullOrWhiteSpace(title) || target is not (VillageInteractable or VillageBuildingDoor))
+                return;
+            if (target is not VillageInteractable npc || !npc.TryGetComponent<CharacterActor>(out _))
+                mark = QuestNpcMark.None;
+            if (!questWorldLabels.TryGetValue(target, out var label))
+            {
+                label = availableQuestLabels.Count > 0 ? availableQuestLabels.Pop() : new QuestWorldLabel();
+                questWorldLabels.Add(target, label);
+            }
+            label.Add(key, title, mark);
         }
 
         private WorldInteractable MapCueTarget(WorldInteractable target, bool requireOpen = true)

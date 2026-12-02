@@ -290,6 +290,8 @@ namespace Workerborn
         public int Version { get; private set; }
         public int NoticeSerial { get; private set; }
         internal event Action<string, int, int> ItemSold;
+        internal event Action<string, int, int> ItemPurchased;
+        internal event Action EquipmentChanged;
         public string LastMessage { get; private set; } = "";
         internal string LastNotice { get; private set; }
         public int NextLevelExperience => 20 + Level * 10;
@@ -329,7 +331,9 @@ namespace Workerborn
             SetEquippedItem(slot, item.Spec, item.Condition);
             if (entryId == 0)
                 RemoveCursorQuantity(1);
-            return Result(true, item.Spec.Name + " 장착");
+            Result(true, item.Spec.Name + " 장착");
+            EquipmentChanged?.Invoke();
+            return true;
         }
 
         public bool TryUnequip(EquipmentSlot slot)
@@ -343,7 +347,9 @@ namespace Workerborn
             Inventory.ReplaceWith(copy);
             wornEquipment.Items.Remove(slot);
             equipment.Remove(slot);
-            return Result(true, ItemCatalog.Get(item.ItemId).Name + " 해제");
+            Result(true, ItemCatalog.Get(item.ItemId).Name + " 해제");
+            EquipmentChanged?.Invoke();
+            return true;
         }
 
         private void SetEquippedItem(EquipmentSlot slot, ItemSpec item, EquipmentCondition condition = default)
@@ -643,7 +649,7 @@ namespace Workerborn
                     return Result(false, "골드가 부족해요.");
                 CursorItem = new InventoryEntry { ItemId = itemId, Quantity = quantity, Condition = default(EquipmentCondition).ForItem(spec) };
                 cursorItemWasSplit = false;
-                return Result(true, $"{spec.Name} {quantity}개 구입! {cost}G를 지불했어요.", announce: false);
+                return ConfirmItemPurchase(itemId, quantity, cost);
             }
             if (itemId == ItemIds.Bag)
             {
@@ -651,11 +657,22 @@ namespace Workerborn
                     return Result(false, "골드가 부족해요.");
                 SetEquippedItem(EquipmentSlot.Bag, spec);
                 SetBagCapacity(Inventory, true);
-                return Result(true, $"{spec.Name} 구입 및 장착. {spec.Price}G를 지불했어요.", announce: false);
+                ConfirmItemPurchase(itemId, quantity, cost, equipped: true);
+                EquipmentChanged?.Invoke();
+                return true;
             }
             if (!Inventory.TryExchange(ItemIds.Gold, cost, itemId, quantity))
                 return Result(false, "골드나 소지품 공간이 부족합니다.");
-            return Result(true, $"{spec.Name} {quantity}개 구입! {cost}G를 지불했어요.", announce: false);
+            return ConfirmItemPurchase(itemId, quantity, cost);
+        }
+
+        private bool ConfirmItemPurchase(string itemId, int quantity, int gold, bool equipped = false)
+        {
+            string item = ItemCatalog.Get(itemId).Name;
+            Result(true, equipped ? $"{item} 구입 및 장착. {gold}G를 지불했어요." :
+                $"{item} {quantity}개 구입! {gold}G를 지불했어요.", announce: false);
+            ItemPurchased?.Invoke(itemId, quantity, gold);
+            return true;
         }
 
         // A purchased or split stack on the cursor has no source cell and uses entry ID zero.

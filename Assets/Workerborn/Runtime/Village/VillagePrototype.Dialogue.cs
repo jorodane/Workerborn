@@ -110,12 +110,19 @@ namespace Workerborn
             {
                 if (quest == null || quest.Page != page)
                     continue;
-                if (definition.Quests != null && System.Array.IndexOf(definition.Quests, quest) >= 0)
+                if (SuppliesQuest(definition, quest))
                     return true;
-                foreach (var offer in quest.DialogueOffers)
-                    if (offer?.Recipient == definition)
-                        return true;
             }
+            return false;
+        }
+
+        private static bool SuppliesQuest(NpcDefinition definition, QuestDefinition quest)
+        {
+            if (definition.Quests != null && System.Array.IndexOf(definition.Quests, quest) >= 0)
+                return true;
+            foreach (var offer in quest.DialogueOffers)
+                if (offer?.Recipient == definition)
+                    return true;
             return false;
         }
 

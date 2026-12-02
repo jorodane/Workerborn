@@ -186,10 +186,29 @@ namespace Workerborn
 
         internal void SetCharacterState(VillageState state)
         {
+            if (characterState != state)
+            {
+                if (characterState != null)
+                    characterState.EquipmentChanged -= HandleEquipmentChanged;
+                state.EquipmentChanged += HandleEquipmentChanged;
+            }
             characterState = state;
             equipmentVersion = -1;
             if (state.LifeLook.HasValue)
                 actor?.ApplyProfileLook(state.LifeLook.Value);
+            RefreshEquipment();
+        }
+
+        private void HandleEquipmentChanged()
+        {
+            if (IsReplica)
+                return;
+            bool hadTimberSkill = TimberSkill.HasValue;
+            if (hadTimberSkill)
+                TryCancelTimberSkill(force: true);
+            else if (Action is WorkerAction.Moving or WorkerAction.Harvesting or WorkerAction.Attacking || IsEating || IsStandingUp)
+                Cancel();
+            workFeedbackUntil = 0f;
             RefreshEquipment();
         }
 
@@ -1512,6 +1531,12 @@ namespace Workerborn
             ClearStandUp();
             StandUpFromBed();
             ResetCollectHold();
+        }
+
+        private void OnDestroy()
+        {
+            if (characterState != null)
+                characterState.EquipmentChanged -= HandleEquipmentChanged;
         }
     }
 }

@@ -497,6 +497,46 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void QuestWorldLabelsDeduplicateRoutesAndPreferReadyToReport()
+        {
+            var label = new QuestWorldLabel();
+            label.Add("foundation", "첫 농장", QuestNpcMark.Available);
+            label.Add("foundation", "첫 농장");
+            Assert.That(label.Count, Is.EqualTo(1));
+            Assert.That(label.Summary, Is.EqualTo("첫 농장"));
+            Assert.That(label.Details, Is.Null);
+            label.Add("job:potato", "감자 납품", QuestNpcMark.TurnIn);
+            label.Add("job:potato", "감자 납품", QuestNpcMark.Available);
+            Assert.That(label.Summary, Is.EqualTo("2개의 퀘스트"));
+            Assert.That(label.Details, Is.EqualTo("• 첫 농장\n• 감자 납품"));
+            Assert.That(label.Mark, Is.EqualTo(QuestNpcMark.TurnIn));
+            label.Clear();
+            Assert.That(label.Summary, Is.Null);
+            Assert.That(label.Mark, Is.EqualTo(QuestNpcMark.None));
+        }
+
+        [Test]
+        public void QuestMarksFollowActualAcceptanceDeliveryAndClaimState()
+        {
+            var state = new VillageState(PrototypeTestContent.Rules());
+            var job = state.Rules.DefaultJob;
+            Assert.That(Mark(VillageQuestPage.FirstWork), Is.EqualTo(QuestNpcMark.Available));
+            Assert.That(Mark(VillageQuestPage.FarmJob), Is.EqualTo(QuestNpcMark.Available));
+            Assert.That(state.TryAcceptJob(), Is.True);
+            Assert.That(Mark(VillageQuestPage.FirstWork), Is.EqualTo(QuestNpcMark.None));
+            Assert.That(Mark(VillageQuestPage.FarmJob), Is.EqualTo(QuestNpcMark.None));
+            Assert.That(state.Inventory.TryAdd(job.ItemId, state.JobRequirement), Is.True);
+            Assert.That(Mark(VillageQuestPage.FarmJob), Is.EqualTo(QuestNpcMark.TurnIn));
+            Assert.That(state.TryDeliverJob(), Is.True);
+            Assert.That(Mark(VillageQuestPage.FarmJob), Is.EqualTo(QuestNpcMark.None));
+            Assert.That(Mark(VillageQuestPage.FirstWork), Is.EqualTo(QuestNpcMark.TurnIn));
+            Assert.That(state.TryClaimIntroQuest(), Is.True);
+            Assert.That(Mark(VillageQuestPage.FirstWork), Is.EqualTo(QuestNpcMark.None));
+
+            QuestNpcMark Mark(VillageQuestPage page) => QuestProgress.MarkFor(state, page, "player", job);
+        }
+
+        [Test]
         public void QuestProgressPreferencesSurviveAProfileReloadAndNewContractsDefaultToVisible()
         {
             var state = new VillageState(PrototypeTestContent.Rules());
@@ -835,6 +875,8 @@ namespace Workerborn.Tests
         {
             var seller = new VillageState();
             var buyer = new VillageState();
+            var purchases = new List<(string Item, int Quantity, int Gold)>();
+            buyer.ItemPurchased += (item, quantity, gold) => purchases.Add((item, quantity, gold));
             Assert.That(seller.Inventory.TryAdd(ItemIds.Potato, 5), Is.True);
             int entryId = seller.Inventory.Entries[0].Id;
             Assert.That(seller.Inventory.TryMove(entryId, 2, 1), Is.True);
@@ -847,6 +889,7 @@ namespace Workerborn.Tests
             Assert.That((listing.X, listing.Y, listing.Quantity), Is.EqualTo((2, 1, 5)));
             Assert.That(seller.TrySellPersonalShopItem(buyer, listing.Id), Is.False);
             Assert.That(listing.Quantity, Is.EqualTo(5));
+            Assert.That(purchases, Is.Empty);
 
             int price = listing.Spec.Price;
             var sales = new List<(string Item, int Quantity, int Gold)>();
@@ -854,6 +897,7 @@ namespace Workerborn.Tests
             Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, price * 2), Is.True);
             Assert.That(seller.TrySellPersonalShopItem(buyer, listing.Id), Is.True);
             Assert.That(sales, Is.EqualTo(new[] { (ItemIds.Potato, 1, price) }));
+            Assert.That(purchases, Is.EqualTo(new[] { (ItemIds.Potato, 1, price) }));
             Assert.That(seller.Gold, Is.EqualTo(price));
             Assert.That(buyer.Gold, Is.EqualTo(price));
             Assert.That(buyer.Inventory.Count(ItemIds.Potato), Is.EqualTo(1));
@@ -1014,6 +1058,36 @@ namespace Workerborn.Tests
             Assert.That(state.TryBuy(ItemIds.Bread), Is.False);
             Assert.That(state.Gold, Is.Zero);
             Assert.That(state.Inventory.Count(ItemIds.Bread), Is.Zero);
+        }
+
+        [Test]
+        public void SuccessfulPurchasesAndEquipmentChangesReportCommittedTransactions()
+        {
+            var state = Funded();
+            var receipts = new List<(string Item, int Quantity, int Gold)>();
+            state.ItemPurchased += (item, quantity, gold) => receipts.Add((item, quantity, gold));
+            int equipmentChanges = 0;
+            state.EquipmentChanged += () => equipmentChanges++;
+            int wallet = state.Gold;
+            int breadPrice = ItemCatalog.Get(ItemIds.Bread).Price;
+            Assert.That(state.TryBuy(ItemIds.Bread, 2), Is.True);
+            Assert.That(state.TryBuyForPlacement(ItemIds.Bread, 3), Is.True);
+            Assert.That(state.TryBuyForPlacement(ItemIds.Bread, 1), Is.False);
+            Assert.That(receipts, Is.EqualTo(new[] { (ItemIds.Bread, 2, breadPrice * 2), (ItemIds.Bread, 3, breadPrice * 3) }));
+            Assert.That(state.Gold, Is.EqualTo(wallet - breadPrice * 5));
+            Assert.That(equipmentChanges, Is.Zero);
+            Assert.That(state.TryStowCursorItem(), Is.True);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Axe, 1), Is.True);
+            var axe = state.Inventory.Entries.Single(item => item.ItemId == ItemIds.Axe);
+            Assert.That(state.TryEquip(-1), Is.False);
+            Assert.That(equipmentChanges, Is.Zero);
+            Assert.That(state.TryEquip(axe.Id), Is.True);
+            Assert.That(state.TryUnequip(EquipmentSlot.MainHand), Is.True);
+            Assert.That(state.TryUnequip(EquipmentSlot.MainHand), Is.False);
+            Assert.That(equipmentChanges, Is.EqualTo(2));
+            Assert.That(state.TryBuy(ItemIds.Bag), Is.True);
+            Assert.That(equipmentChanges, Is.EqualTo(3));
+            Assert.That(receipts.Last(), Is.EqualTo((ItemIds.Bag, 1, ItemCatalog.Get(ItemIds.Bag).Price)));
         }
 
         [Test]

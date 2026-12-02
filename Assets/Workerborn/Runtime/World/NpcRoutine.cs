@@ -18,6 +18,7 @@ namespace Workerborn
         private QuestNpcState questState;
         private NpcScheduleEntry mealSchedule;
         private bool finishedAssignedMeal;
+        private bool restPeriod;
         private NpcActivity scheduledActivity;
         private VillageFacilityType scheduledFacility;
         private FacilityTarget goal;
@@ -104,6 +105,8 @@ namespace Workerborn
             var schedule = assignment == null
                 ? NpcScheduleEntry.Resolve(npc.Definition.DailySchedule, game.State, npc.Definition.Job) : null;
             var scheduledMeal = schedule?.Activity == NpcActivity.Eating ? schedule : null;
+            var desiredActivity = assignment?.Activity ?? schedule?.Activity;
+            restPeriod = desiredActivity is NpcActivity.Resting or NpcActivity.Eating;
             if (questState != assignment || mealSchedule != scheduledMeal)
             {
                 questState = assignment;
@@ -114,10 +117,22 @@ namespace Workerborn
             }
             bool canNavigate = character.EnsureNavigation();
 
-            if (questState?.Activity == NpcActivity.Eating || mealSchedule != null)
+            if (restPeriod)
             {
-                if (!finishedAssignedMeal)
-                    UpdateMeals(canNavigate, assigned: true);
+                var facility = assignment?.Facility ?? schedule?.Facility;
+                bool assignedMeal = desiredActivity == NpcActivity.Eating;
+                // Breaks reserve their whole schedule interval. Eating or buying
+                // food can interrupt a break, but work and opportunistic shopping
+                // must not replace the remainder of it.
+                if (state is RoutineState.Serving or RoutineState.Browsing)
+                    ChangeState(RoutineState.Scheduled, NpcActivity.Resting, facility, keepSeat: true);
+                if (ContinueConversation() || character.IsEating ||
+                    (assignedMeal ? !finishedAssignedMeal && UpdateMeals(canNavigate, assigned: true) :
+                        questState == null && UpdateMeals(canNavigate)))
+                    return;
+                ChangeState(RoutineState.Scheduled, NpcActivity.Resting, facility, keepSeat: true);
+                if (canNavigate)
+                    UpdateFacility();
                 return;
             }
             if (questState != null)
@@ -246,7 +261,7 @@ namespace Workerborn
             }
             if (ResumeSavedHarvest())
                 return;
-            if ((scheduledFacility == null && state != RoutineState.Recovering) || Time.time < harvestResumeAt)
+            if ((scheduledFacility == null && state != RoutineState.Recovering && scheduledActivity != NpcActivity.Resting) || Time.time < harvestResumeAt)
             {
                 if (questState == null)
                     TryNearbyConversation();
@@ -255,6 +270,11 @@ namespace Workerborn
             if (Time.time < retryAt)
                 return;
             retryAt = Time.time + RetryDelay;
+            if (scheduledActivity == NpcActivity.Resting && scheduledFacility == null && state != RoutineState.Recovering)
+            {
+                character.ToggleSit();
+                return;
+            }
             if (!planned || goal.Activity != scheduledActivity || !ExecuteTask(goal))
             {
                 ClearGoal();
@@ -271,9 +291,8 @@ namespace Workerborn
                     }
                     target = FindTarget(NpcActivity.Working, scheduledFacility);
                 }
-                if (target.Facility != null)
-                    ExecuteTask(target);
-                else if (state == RoutineState.Recovering)
+                bool started = target.Facility != null && ExecuteTask(target);
+                if (!started && (state == RoutineState.Recovering || scheduledActivity == NpcActivity.Resting))
                     character.ToggleSit();
             }
             if (questState == null && character.Action == WorkerAction.Idle)
@@ -473,7 +492,7 @@ namespace Workerborn
             else if (state == RoutineState.Serving)
                 customer?.StopShopping();
 
-            bool enteringFirstSchedule = state == RoutineState.Inactive && next == RoutineState.Scheduled && questState == null;
+            bool enteringFirstSchedule = state == RoutineState.Inactive && next == RoutineState.Scheduled && questState == null && activity != NpcActivity.Resting;
             if (!enteringFirstSchedule)
                 conversation?.End();
             if (cancelAction && !enteringFirstSchedule && (character.IsEating || character.IsStandingUp ||

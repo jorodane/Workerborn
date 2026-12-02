@@ -22,7 +22,7 @@ namespace Workerborn
         private bool AtCheckout => merchant != null && merchant.Routine != null && merchant.Routine.customer == this;
         private bool ReadyToTrade => IsAvailableResident && !character.IsEating && !character.IsStandingUp &&
             FreeToTalk && !AtCheckout && !HoldingConversation;
-        private bool OffersMeals => IsAvailableResident && questState == null && mealSchedule == null && !PlayerEngaged;
+        private bool OffersMeals => IsAvailableResident && questState == null && mealSchedule == null && !restPeriod && !PlayerEngaged;
         private bool CanServeMeals => OffersMeals && !character.IsEating && !character.IsStandingUp &&
             (FreeToTalk || character.Action == WorkerAction.Moving) && !AtCheckout && !HoldingConversation &&
             state is (RoutineState.Inactive or RoutineState.Scheduled or RoutineState.Serving);

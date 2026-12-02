@@ -59,6 +59,12 @@ namespace Workerborn
 
         internal bool HasOtherActiveJob(string id) => Job == JobStatus.Active && selectedJobId != id;
 
+        internal bool CanAcceptJobOffer(PartTimeJobRule job) => job != null && !AwaitingIncarnation && job.IsOpen(this) &&
+            !HasOtherActiveJob(job.Id) && JobRecord(job.Id)?.day != Day;
+
+        internal bool CanCompleteJobOffer(PartTimeJobRule job) => job != null && !AwaitingIncarnation && job.IsOpen(this) &&
+            Job == JobStatus.Active && selectedJobId == job.Id && LastJobDay == Day && Inventory.AvailableCount(job.ItemId) >= JobRequirement;
+
         public bool TryAcceptJob() => TryAcceptJob(Rules.DefaultJob?.Id);
 
         internal bool TryAcceptJob(string id)

@@ -42,7 +42,7 @@ namespace Workerborn
             foreach (var target in WorldInteractable.Active)
             {
                 if (!CanDisplay(target) || !game.SharesMap(target.transform.position) ||
-                    (!target.ShowNameByDefault && !alt && target != tracked) || names.ContainsKey(target))
+                    (!target.ShowNameByDefault && !alt && target != tracked && game.Hud.QuestLabelFor(target) == null) || names.ContainsKey(target))
                     continue;
                 var view = nameplates.Rent();
                 view.Bind(target, game.Targeting);
@@ -53,8 +53,9 @@ namespace Workerborn
             {
                 var target = pair.Key;
                 var view = pair.Value;
+                var quest = game.Hud.QuestLabelFor(target);
                 if ((game.Hud.IsSpeakingWith(target as VillageInteractable) && !game.Hud.DialogueDisplaysSpeaker(game.Worker)) ||
-                    (!alt && !target.ShowNameByDefault && target != tracked) ||
+                    (!alt && !target.ShowNameByDefault && target != tracked && quest == null) ||
                     !TryProject(game, canvas, target.transform.position, target.NamePosition, out var point, out float depth))
                 {
                     view.gameObject.SetActive(false);
@@ -68,6 +69,7 @@ namespace Workerborn
                     view.SetHealth(showHealth, monster.Health, monster.Combat.Health);
                 }
                 view.SetTracked(target == tracked);
+                view.SetQuestCue(quest);
                 view.SetBox(alt);
                 view.PlaceAt(point);
                 IncludeDepth(view.transform, depth);

@@ -152,16 +152,11 @@ namespace Workerborn
 
         private bool UnequipItem(EquipmentSlot slot)
         {
-            if (HasQuantityPrompt || IsHoldingItem || game.Worker.CarriedLogs > 0)
+            if (HasQuantityPrompt || IsHoldingItem)
                 return false;
             bool changed = game.Perform(() => game.State.TryUnequip(slot));
             if (changed)
-            {
                 HideItemTooltip();
-                var worker = game.Worker;
-                if (worker.Action is WorkerAction.Harvesting or WorkerAction.Attacking || worker.IsApproachingInteraction)
-                    worker.Cancel();
-            }
             return changed;
         }
 

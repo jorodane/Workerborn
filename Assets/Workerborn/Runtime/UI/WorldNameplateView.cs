@@ -16,6 +16,8 @@ namespace Workerborn
         [SerializeField] private HealthBarView healthBar;
         [SerializeField] private Image trackingLeft;
         [SerializeField] private Image trackingRight;
+        [SerializeField] private TMP_Text questTitle;
+        [SerializeField] private TMP_Text questSymbol;
         [SerializeField]
         private Vector2 padding = new Vector2(14f, 6f);
         [SerializeField]
@@ -53,6 +55,7 @@ namespace Workerborn
             else
                 SetHealth(false);
             SetTracked(false);
+            SetQuestCue(null);
             SetBox(false);
         }
 
@@ -74,6 +77,7 @@ namespace Workerborn
             targeting = null;
             SetHealth(false);
             SetTracked(false);
+            SetQuestCue(null);
             SetBox(false);
         }
 
@@ -98,6 +102,34 @@ namespace Workerborn
                 return;
             trackingLeft.gameObject.SetActive(tracked);
             trackingRight.gameObject.SetActive(tracked);
+        }
+
+        internal bool IsQuestLabel(GameObject hit) => questTitle != null && hit == questTitle.gameObject;
+
+        internal void SetQuestCue(QuestWorldLabel cue)
+        {
+            string summary = cue?.Summary;
+            bool hasTitle = !string.IsNullOrEmpty(summary);
+            if (questTitle != null)
+            {
+                if (questTitle.text != (summary ?? ""))
+                {
+                    questTitle.text = summary ?? "";
+                    questTitle.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(48f, questTitle.preferredWidth + 10f));
+                }
+                questTitle.raycastTarget = cue?.Count > 1;
+                if (questTitle.gameObject.activeSelf != hasTitle)
+                    questTitle.gameObject.SetActive(hasTitle);
+            }
+            if (questSymbol != null)
+            {
+                var mark = cue?.Mark ?? QuestNpcMark.None;
+                questSymbol.text = mark == QuestNpcMark.TurnIn ? "?" : mark == QuestNpcMark.Available ? "!" : "";
+                questSymbol.color = mark == QuestNpcMark.TurnIn ? new Color(.68f, .94f, 1f) : new Color(1f, .81f, .28f);
+                questSymbol.rectTransform.anchoredPosition = new Vector2(0f, hasTitle ? 34f : 14f);
+                if (questSymbol.gameObject.activeSelf != (mark != QuestNpcMark.None))
+                    questSymbol.gameObject.SetActive(mark != QuestNpcMark.None);
+            }
         }
 
         public void SetBox(bool visible)

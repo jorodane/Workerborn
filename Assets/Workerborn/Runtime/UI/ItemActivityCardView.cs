@@ -13,16 +13,18 @@ namespace Workerborn
 
         internal RectTransform Rect => (RectTransform)transform;
 
-        internal void Show(Sprite sprite, string item, long quantity, bool sale, long gold)
+        internal void Show(Sprite sprite, string item, long quantity, bool sale, long gold, bool purchase = false)
         {
             icon.sprite = sprite;
             icon.enabled = sprite != null;
             title.text = item;
-            title.rectTransform.anchoredPosition = new Vector2(title.rectTransform.anchoredPosition.x, sale ? -13f : -24f);
+            title.rectTransform.anchoredPosition = new Vector2(title.rectTransform.anchoredPosition.x, sale || purchase ? -13f : -24f);
             amount.text = sale ? $"×{quantity:N0}" : $"+{quantity:N0}";
-            saleProceeds.gameObject.SetActive(sale);
+            saleProceeds.gameObject.SetActive(sale || purchase);
             if (sale)
                 saleProceeds.text = $"판매 · +{gold:N0} Gold";
+            else if (purchase)
+                saleProceeds.text = $"구매 · -{gold:N0} Gold";
         }
     }
 }

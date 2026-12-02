@@ -222,9 +222,9 @@ namespace Workerborn
             }
         }
 
-        internal bool TryCancelTimberSkill(bool preserveUnrelatedActions = false)
+        internal bool TryCancelTimberSkill(bool preserveUnrelatedActions = false, bool force = false)
         {
-            if (TimberSkill == null || !CanPerformWorldActions)
+            if (TimberSkill == null || !force && !CanPerformWorldActions)
                 return false;
             choosingLog = aimingThrow = false;
             if (!preserveUnrelatedActions || interactionTarget is TimberPiece { Part: TimberPart.Log } ||

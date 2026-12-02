@@ -101,6 +101,7 @@ namespace Workerborn
 
             Inventory.ReplaceWith(payment);
             buyer.Inventory.ReplaceWith(purchase);
+            buyer.ConfirmItemPurchase(listing.ItemId, quantity, listing.Spec.Price * quantity);
             return ConfirmItemSale(listing.ItemId, quantity, listing.Spec.Price * quantity);
         }
 

@@ -20,12 +20,14 @@ namespace Workerborn
         private int life, stateVersion, inventoryVersion;
         private bool awaiting;
         private long saleGold;
+        private readonly Dictionary<string, long> purchasedGold = new Dictionary<string, long>();
 
         private sealed class Card
         {
             internal ItemActivityCardView View;
             internal string Item;
             internal bool Sale;
+            internal bool Purchase;
             internal long Amount, Gold;
             internal float HideAfter, Reveal;
         }
@@ -70,6 +72,7 @@ namespace Workerborn
                 Unsubscribe();
                 state = current;
                 state.ItemSold += RecordSale;
+                state.ItemPurchased += RecordPurchase;
             }
             life = current.Life;
             awaiting = current.AwaitingIncarnation;
@@ -96,13 +99,15 @@ namespace Workerborn
                 {
                     previousCounts.TryGetValue(item.Key, out long before);
                     long delta = item.Value - before - (item.Key == ItemIds.Gold ? saleGold : 0);
-                    ChangeCard(item.Key, delta);
+                    bool bought = purchasedGold.TryGetValue(item.Key, out long cost);
+                    ChangeCard(item.Key, delta, purchase: bought, gold: cost);
                 }
                 foreach (var item in previousCounts)
                     if (!counts.ContainsKey(item.Key))
                         ChangeCard(item.Key, -item.Value - (item.Key == ItemIds.Gold ? saleGold : 0));
             }
             saleGold = 0;
+            purchasedGold.Clear();
             (previousCounts, counts) = (counts, previousCounts);
         }
 
@@ -118,9 +123,17 @@ namespace Workerborn
             ChangeCard(item, quantity, sale: true, gold: gold);
         }
 
-        private void ChangeCard(string item, long delta, bool sale = false, int gold = 0)
+        private void RecordPurchase(string item, int quantity, int gold)
         {
-            if (delta == 0)
+            // Counts already contain the acquired item. Keep only the receipt's
+            // actual payment here so a purchase is not counted as a second gain.
+            purchasedGold.TryGetValue(item, out long previous);
+            purchasedGold[item] = previous + gold;
+        }
+
+        private void ChangeCard(string item, long delta, bool sale = false, long gold = 0, bool purchase = false)
+        {
+            if (delta == 0 && !purchase)
                 return;
             int index = cards.FindIndex(card => card.Item == item && card.Sale == sale);
             Card entry;
@@ -135,7 +148,7 @@ namespace Workerborn
             }
             else
             {
-                if (delta < 0)
+                if (delta <= 0)
                     return;
                 entry = new Card { Item = item, Sale = sale, View = pool.Rent() };
                 PlaceCard(entry, 0f);
@@ -144,8 +157,9 @@ namespace Workerborn
             }
             entry.Amount += delta;
             entry.Gold += gold;
+            entry.Purchase |= purchase;
             entry.HideAfter = Time.unscaledTime + visibleSeconds;
-            entry.View.Show(settings.FindItem(item)?.Icon, ItemCatalog.Get(item).Name, entry.Amount, sale, entry.Gold);
+            entry.View.Show(settings.FindItem(item)?.Icon, ItemCatalog.Get(item).Name, entry.Amount, sale, entry.Gold, entry.Purchase);
         }
 
         private static void PlaceCard(Card card, float down)
@@ -164,7 +178,10 @@ namespace Workerborn
         private void Unsubscribe()
         {
             if (state != null)
+            {
                 state.ItemSold -= RecordSale;
+                state.ItemPurchased -= RecordPurchase;
+            }
         }
 
         private void OnDestroy() => Unsubscribe();

@@ -39,6 +39,21 @@ namespace Workerborn
                     if (corners[i] == null)
                         corners[i] = Instantiate(cornerMarker, transform).transform;
             RefreshSurface(village);
+            RefreshPlotMarkers();
+        }
+
+        private void RefreshPlotMarkers()
+        {
+            bool vacant = InstalledFacility == null;
+            if (sign.gameObject != gameObject)
+                sign.gameObject.SetActive(vacant);
+            else
+                sign.enabled = vacant;
+            if (frontMarker != null && frontMarker != transform)
+                frontMarker.gameObject.SetActive(vacant);
+            foreach (var corner in corners)
+                if (corner != null)
+                    corner.gameObject.SetActive(vacant);
         }
 
         public bool ApplyEraAvailability(int afterEra, int era)
@@ -95,6 +110,7 @@ namespace Workerborn
                 Destroy(contents);
             }
             InstalledFacility = facility;
+            RefreshPlotMarkers();
             if (facility == null)
                 return true;
 

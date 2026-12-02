@@ -188,11 +188,17 @@ namespace Workerborn
             if (game == null || !WorkerbornInput.IsInView(game.WorldCamera, screen))
                 return false;
             GameObject ui = UiAt(screen);
-            if ((ui != null && ui.GetComponentInParent<WorldNameplateView>() == null) ||
+            if ((ui != null && InteractiveNameplate(ui) == null) ||
                 !TryWorldHit(screen, out var hit) || !game.IsGround(hit.collider))
                 return false;
             point = hit.point;
             return true;
+        }
+
+        private static WorldNameplateView InteractiveNameplate(GameObject ui)
+        {
+            var plate = ui != null ? ui.GetComponentInParent<WorldNameplateView>() : null;
+            return plate != null && !plate.IsQuestLabel(ui) ? plate : null;
         }
 
         private void Update()
@@ -211,7 +217,7 @@ namespace Workerborn
             }
 
             var ui = HoveredUi = UiAt(cursor);
-            var plate = ui != null ? ui.GetComponentInParent<WorldNameplateView>() : null;
+            var plate = InteractiveNameplate(ui);
             hoveredPlate = plate;
             bool overUi = ui != null && plate == null;
             var worker = game.Worker;

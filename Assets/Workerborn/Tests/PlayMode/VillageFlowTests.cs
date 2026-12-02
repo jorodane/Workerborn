@@ -2561,6 +2561,21 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator EquippingAnotherItemCancelsAnActiveHarvest()
+        {
+            var crop = PotatoCrops[0];
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Axe, 1), Is.True);
+            int axe = game.State.Inventory.Entries.Single(item => item.ItemId == ItemIds.Axe).Id;
+            game.Worker.CommandHarvest(crop);
+            yield return Until(() => game.Worker.Action == WorkerAction.Harvesting, 10f);
+            Assert.That(crop.IsBeingHarvested, Is.True);
+            Assert.That(game.State.TryEquip(axe), Is.True);
+            Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Idle));
+            Assert.That(crop.IsBeingHarvested, Is.False);
+            Assert.That(game.Worker.DisplayedWorkSkill, Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator DepletedCropLeavesRaycastsAndRestoresItsInteractionAfterReset()
         {
             var crop = PotatoCrops[0];
@@ -2944,6 +2959,13 @@ namespace Workerborn.Tests
                 Is.EquivalentTo(new[] { "감자밭", "상점", "여관", "광장" }));
             var field = options.Single(row => row.GetComponentsInChildren<TMP_Text>().First().text == "감자밭");
             field.GetComponent<Button>().onClick.Invoke();
+            Assert.That(sign.gameObject.activeSelf, Is.False);
+            Assert.That(sign.CanInteract, Is.False);
+            var markerFields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var front = (Transform)typeof(VillagePlot).GetField("frontMarker", markerFields).GetValue(large);
+            var corners = (Transform[])typeof(VillagePlot).GetField("corners", markerFields).GetValue(large);
+            Assert.That(front.gameObject.activeSelf, Is.False);
+            Assert.That(corners.All(corner => corner != null && !corner.gameObject.activeSelf), Is.True);
             Assert.That(VillagePlot.CellSide, Is.EqualTo(5f));
             var farmType = game.FindInteraction(VillageRole.Farmer).Definition.DailySchedule
                 .Single(entry => entry.Activity == NpcActivity.Harvesting).Facility;
@@ -4197,6 +4219,8 @@ namespace Workerborn.Tests
             inn.RequestInteraction(game.Worker);
             yield return Until(() => game.CurrentInterior == inn.Interior && !game.IsWorldTransitioning, 5f);
             yield return Until(() => game.Hud.QuestMapCues.TryGetValue(inn.Interior.Exit, out var cue) && cue.ThroughDoor, 2f);
+            Assert.That(game.Hud.QuestLabelFor(inn.Interior.Exit)?.Count, Is.GreaterThan(0));
+            Assert.That(game.Hud.QuestLabelFor(inn.Interior.Exit).Mark, Is.EqualTo(QuestNpcMark.None));
 
             IEnumerator Hover(Transform control)
             {
@@ -4205,6 +4229,51 @@ namespace Workerborn.Tests
                 yield return Until(() => game.Targeting.HoveredUi != null &&
                     game.Targeting.HoveredUi.transform.IsChildOf(control) &&
                     game.Hud.QuestMapCues.TryGetValue(farmer, out var cue) && cue.Emphasized, 2f);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator QuestRelatedNpcHoverDoesNotTrackAndTheSummaryListsItsQuests()
+        {
+            var farmer = game.FindInteraction(VillageRole.Farmer);
+            yield return Until(() => game.Hud.QuestLabelFor(farmer)?.Mark == QuestNpcMark.Available, 2f);
+            Assert.That(game.State.TryAcceptJob(), Is.True);
+            Assert.That(game.State.Inventory.TryAdd(game.State.Rules.JobItemId, game.State.JobRequirement), Is.True);
+            yield return Until(() => game.Hud.QuestLabelFor(farmer)?.Mark == QuestNpcMark.TurnIn, 2f);
+            Assert.That(game.Hud.QuestLabelFor(farmer).Count, Is.GreaterThanOrEqualTo(2));
+            var view = UnityEngine.Object.Instantiate(game.Hud.Library.Nameplate, game.Hud.transform);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                view.Bind(farmer, game.Targeting);
+                view.SetQuestCue(game.Hud.QuestLabelFor(farmer));
+                view.SetBox(true);
+                view.PlaceAt(Vector2.zero);
+                Assert.That(view.transform.Find("Quest symbol").GetComponent<TMP_Text>().text, Is.EqualTo("?"));
+                var summary = view.transform.Find("Quest title").GetComponent<TMP_Text>();
+                Assert.That(summary.text, Is.EqualTo(game.Hud.QuestLabelFor(farmer).Summary));
+
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftAlt));
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = Center(view.transform) });
+                yield return Until(() => game.Targeting.CurrentTarget == farmer, 2f);
+                Assert.That(game.Hud.DisplayedTrackingTarget, Is.Null);
+                Assert.That(game.Hud.QuestMapCues[farmer].Emphasized, Is.False);
+
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = Center(summary.transform) });
+                yield return Until(() => game.Targeting.HoveredUi == summary.gameObject &&
+                    game.Hud.GetComponentInChildren<WorldTooltipView>()?.Label.text == game.Hud.QuestLabelFor(farmer).Details, 2f);
+                Assert.That(game.Targeting.CurrentTarget, Is.Null);
+                Assert.That(game.Hud.DisplayedTrackingTarget, Is.Null);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(view.gameObject);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
             }
         }
 
@@ -4240,6 +4309,28 @@ namespace Workerborn.Tests
 
             ItemActivityCardView[] Cards() => feed.GetComponentsInChildren<ItemActivityCardView>();
             static string Label(ItemActivityCardView card, string name) => card.transform.Find(name).GetComponent<TMP_Text>().text;
+        }
+
+        [UnityTest]
+        public IEnumerator PurchasedItemsMergeAcquisitionCountsAndDisplayTheActualCost()
+        {
+            var feed = game.Hud.GetComponentInChildren<ItemActivityFeedView>();
+            var state = game.State;
+            int price = ItemCatalog.Get(ItemIds.Bread).Price;
+            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, price * 4), Is.True);
+            yield return null;
+            Assert.That(state.TryBuy(ItemIds.Bread, 2), Is.True);
+            yield return Until(() => BreadCard() != null && Receipt() == $"구매 · -{price * 2:N0} Gold", 2f);
+            Assert.That(BreadCard().transform.Find("Item amount").GetComponent<TMP_Text>().text, Is.EqualTo("+2"));
+            Assert.That(state.TryBuyForPlacement(ItemIds.Bread, 1), Is.True);
+            yield return Until(() => Receipt() == $"구매 · -{price * 3:N0} Gold", 2f);
+            Assert.That(BreadCard().transform.Find("Item amount").GetComponent<TMP_Text>().text, Is.EqualTo("+3"));
+            Assert.That(state.TryStowCursorItem(), Is.True);
+            yield return null;
+            Assert.That(BreadCard().transform.Find("Item amount").GetComponent<TMP_Text>().text, Is.EqualTo("+3"));
+            ItemActivityCardView BreadCard() => feed.GetComponentsInChildren<ItemActivityCardView>().SingleOrDefault(card =>
+                card.transform.Find("Item name").GetComponent<TMP_Text>().text == ItemCatalog.Get(ItemIds.Bread).Name);
+            string Receipt() => BreadCard()?.transform.Find("Sale proceeds").GetComponent<TMP_Text>().text;
         }
 
         [UnityTest]
