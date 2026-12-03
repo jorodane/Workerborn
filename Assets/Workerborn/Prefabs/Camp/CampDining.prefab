@@ -688,7 +688,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 809481011, guid: c468f94cc96056d6a1579f71c25d225a, type: 3}
       propertyPath: facilityType
-      value: 
+      value:
       objectReference: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -754,7 +754,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 809481011, guid: c468f94cc96056d6a1579f71c25d225a, type: 3}
       propertyPath: facilityType
-      value: 
+      value:
       objectReference: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -931,7 +931,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 809481011, guid: c468f94cc96056d6a1579f71c25d225a, type: 3}
       propertyPath: facilityType
-      value: 
+      value:
       objectReference: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -997,7 +997,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 809481011, guid: c468f94cc96056d6a1579f71c25d225a, type: 3}
       propertyPath: facilityType
-      value: 
+      value:
       objectReference: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

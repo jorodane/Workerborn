@@ -221,8 +221,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5e423449dd50552bb317b598c0ab4c21, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!114 &100572 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 100572, guid: a683e1244927520e8544cedea493d700, type: 3}
@@ -232,8 +232,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: dbc4372c87105106a76a595abc5f4398, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!1 &100580
 GameObject:
   m_ObjectHideFlags: 0
@@ -372,8 +372,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c1969f96cadd50d3bb988f06ea9ddc46, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   ground: {fileID: 0}
   terrain: {fileID: 2034113349}
   obstacleRoot: {fileID: 100002}
@@ -391,8 +391,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 17e38bc951875974bfe7ac75f9fba2f4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   fieldOfView: 50
   pivotHeight: 1.1
   initialDistance: 7.5
@@ -412,8 +412,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8affa0d2280a5748b6c108f735322c1c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!1 &100704
 GameObject:
   m_ObjectHideFlags: 0
@@ -458,8 +458,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 76c392e42b5098c458856cdf6ecaaaa1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   m_FirstSelected: {fileID: 0}
   m_sendNavigationEvents: 1
   m_DragThreshold: 10
@@ -473,8 +473,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 01614664b831546d2ae94a42149d80ac, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   m_SendPointerHoverToParent: 1
   m_MoveRepeatDelay: 0.5
   m_MoveRepeatRate: 0.1
@@ -504,8 +504,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ebe84282175d5372980864bf2668592b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   settings: {fileID: 11400000, guid: 36855f072f40570a88a72f5d49ab4ddb, type: 2}
   mapRoot: {fileID: 100002}
   navigation: {fileID: 100588}
@@ -5079,8 +5079,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   m_RenderShadows: 1
   m_RequiresDepthTextureOption: 2
   m_RequiresOpaqueTextureOption: 2
@@ -5221,8 +5221,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   m_UsePipelineSettings: 1
   m_AdditionalLightsShadowResolutionTier: 2
   m_CustomShadowLayers: 0
@@ -9661,8 +9661,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   m_IsGlobal: 1
   priority: 0
   blendDistance: 0
@@ -9693,8 +9693,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: dc915ce713415117862a18a3576a120b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   palette: {fileID: 11400000, guid: d83d85ba5a8454c281d58a2e2ff40a7f, type: 2}
 --- !u!1001 &832576526
 PrefabInstance:
@@ -9750,7 +9750,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 100570, guid: a683e1244927520e8544cedea493d700, type: 3}
       propertyPath: visualRoot
-      value: 
+      value:
       objectReference: {fileID: 2067351509}
     - target: {fileID: 100570, guid: a683e1244927520e8544cedea493d700, type: 3}
       propertyPath: appliedAppearanceHash
@@ -9922,7 +9922,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3457469884334801407, guid: a683e1244927520e8544cedea493d700, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
-      value: 
+      value:
       objectReference: {fileID: 2100000, guid: 84f9b0c23ae45d7c9e9c4ad5026e50b8, type: 2}
     - target: {fileID: 3539339535983491686, guid: a683e1244927520e8544cedea493d700, type: 3}
       propertyPath: m_Layer
@@ -9938,7 +9938,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3854138007155445499, guid: a683e1244927520e8544cedea493d700, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
-      value: 
+      value:
       objectReference: {fileID: 2100000, guid: 84f9b0c23ae45d7c9e9c4ad5026e50b8, type: 2}
     - target: {fileID: 4017549700610850701, guid: a683e1244927520e8544cedea493d700, type: 3}
       propertyPath: m_Layer
@@ -10098,7 +10098,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7305427695261037851, guid: a683e1244927520e8544cedea493d700, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
-      value: 
+      value:
       objectReference: {fileID: 2100000, guid: 84f9b0c23ae45d7c9e9c4ad5026e50b8, type: 2}
     - target: {fileID: 7313615532402484454, guid: a683e1244927520e8544cedea493d700, type: 3}
       propertyPath: m_Layer
@@ -10757,8 +10757,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4c764c06dba25d8cbc5017810533e0df, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   portraitCamera: {fileID: 832576595}
   distance: 3
   height: 1.26
@@ -10772,8 +10772,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d4738203646d5856b13a69a1d77af1c2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   maskMaterial: {fileID: 2100000, guid: 450a5892bf6657fab45191b7fbd131eb, type: 2}
   outlineFilter: {fileID: 2100000, guid: eb77ddaf5b195cd8887ab0b15c7570cf, type: 2}
   outlinePixels: 3
@@ -10792,7 +10792,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
   m_RenderShadows: 1
   m_RequiresDepthTextureOption: 2
@@ -10836,8 +10836,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fadc0cfc17a9518c849dc4986ba1640b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   actions: {fileID: -944628639613478452, guid: 968ff0f490b85dbc91a43943a3508a8f, type: 3}
 --- !u!114 &900000011
 MonoBehaviour:
@@ -10849,8 +10849,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5eb5b78058dd5c12ac59351406ee2207, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   player: {fileID: 0}
   lowerSightPoint: {x: 0, y: 0.6, z: 0}
   upperSightPoint: {x: 0, y: 1.5, z: 0}
@@ -10869,7 +10869,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 361, guid: d502f47ac78651a9a057f87a79332c21, type: 3}
       propertyPath: visualRoot
-      value: 
+      value:
       objectReference: {fileID: 1928979460}
     - target: {fileID: 361, guid: d502f47ac78651a9a057f87a79332c21, type: 3}
       propertyPath: appliedAppearanceHash
@@ -15333,8 +15333,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c19e09f1eb555e7987d2ff69a14a3220, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!1001 &910000020
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -15385,8 +15385,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6bc025ecb0cc5130be4909f64e6d48c7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!114 &920000018
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -15397,8 +15397,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a60af3ec90d65adab8cb4bfcef3fbd96, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   sun: {fileID: 410087040}
   lanterns: []
   worldCamera: {fileID: 330585545}
@@ -15454,8 +15454,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4cc9ca6dfd5e53469713a3e6f5bb644c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
   library: {fileID: 11400000, guid: 8faf7ad47c8659beb74272a318fea992, type: 2}
 --- !u!1001 &920100001
 PrefabInstance:
@@ -15564,8 +15564,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 020e9e4a0e9c55738996938cddbc396a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!1 &921150101
 GameObject:
   m_ObjectHideFlags: 0
@@ -15877,7 +15877,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 100013, guid: 531381e1646d5207b0248971fb27037b, type: 3}
       propertyPath: initialFacility
-      value: 
+      value:
       objectReference: {fileID: 11400000, guid: 489e1b5c8efb5eb7a797c318781bffc8, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -15963,7 +15963,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 100013, guid: 531381e1646d5207b0248971fb27037b, type: 3}
       propertyPath: initialFacility
-      value: 
+      value:
       objectReference: {fileID: 11400000, guid: 5542b0c59f5653fd982dffb375b35888, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

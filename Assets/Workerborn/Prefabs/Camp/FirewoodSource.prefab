@@ -520,7 +520,7 @@ MonoBehaviour:
   onInteractionRequested:
     m_PersistentCalls:
       m_Calls: []
-  persistentId: 
+  persistentId:
   onInteractionCompleted:
     m_PersistentCalls:
       m_Calls: []
