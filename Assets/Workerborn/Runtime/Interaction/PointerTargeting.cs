@@ -111,6 +111,11 @@ namespace Workerborn
                     renderer.GetComponentInParent<VillageEffects>(true) == null)
                     geometry.Add(renderer);
             staticGeometry = geometry.ToArray();
+            InvalidatePicking();
+        }
+
+        internal void InvalidatePicking()
+        {
             generation++;
             pixels = null;
             nextCapture = 0f;
@@ -271,11 +276,10 @@ namespace Workerborn
                 // interactable, item, nameplate or context menu can be hit.
                 currentTarget = pressTarget = rightTarget = default;
                 ShowCursor(game.CameraRig.IsOrbiting ? InteractionCursor.Orbit : InteractionCursor.Default);
-                var floor = game.RebirthArea?.Floor;
-                if (game.AppearanceNavigationAllowed && ui == null && floor != null &&
+                if (game.AppearanceNavigationAllowed && ui == null &&
                     WorkerbornInput.Pressed("Gameplay/Interact") && game.Worker.AcceptsDirectMovement &&
-                    floor.Raycast(game.WorldCamera.ScreenPointToRay(cursor), out var destination, PointerDistance))
-                    game.Worker.CommandMove(destination.point, WorkerbornInput.Held("Gameplay/Walk"));
+                    TryMovementPoint(cursor, out var destination))
+                    game.Worker.CommandMove(destination, WorkerbornInput.Held("Gameplay/Walk"));
                 return;
             }
             var plate = InteractiveNameplate(ui);
@@ -299,7 +303,7 @@ namespace Workerborn
                 else if (plate != null)
                     target = plate.Target;
                 else if (!overUi)
-                    target = PickTarget(cursor, control && !game.ControlsBlocked);
+                    target = PickTarget(cursor, control && !game.ControlsBlocked, confirmCurrentBounds: pressed);
             }
 
             if (target != null && (!target.CanInteract || !game.SharesMap(target.transform.position) ||
@@ -363,9 +367,8 @@ namespace Workerborn
                 return;
             if (target != null)
                 target.RequestInteraction(game.Worker, game.WorldCamera.ScreenPointToRay(cursor));
-            else if (worker.AcceptsDirectMovement && !overUi && !control && (HasMask || maskMaterial == null) &&
-                TryWorldHit(cursor, out var hit) && game.IsGround(hit.collider))
-                worker.CommandMove(hit.point, WorkerbornInput.Held("Gameplay/Walk"));
+            else if (worker.AcceptsDirectMovement && !overUi && !control && TryMovementPoint(cursor, out var point))
+                worker.CommandMove(point, WorkerbornInput.Held("Gameplay/Walk"));
         }
 
         private void UpdateThrowAim(Vector2 screen, HarvestWorker worker)
@@ -383,7 +386,7 @@ namespace Workerborn
 
         private WorldInteractable SnapshotTarget(int id) => snapshot != null && id > 0 && id < snapshot.Length ? snapshot[id].Target : null;
 
-        private WorldInteractable PickTarget(Vector2 cursor, bool control)
+        private WorldInteractable PickTarget(Vector2 cursor, bool control, bool confirmCurrentBounds = false)
         {
             if (!HasMask)
                 return control ? null : PickHoverAssist(cursor, fallbackOnly: true);
@@ -393,6 +396,12 @@ namespace Workerborn
                     cursor.x, cursor.y, Screen.width, Screen.height);
                 var target = id != 0 ? SnapshotTarget(id) : null;
                 if (target is VillageMount mount && !mount.CoversPointer(game.WorldCamera.ScreenPointToRay(cursor)))
+                    target = null;
+                // Readback describes an earlier camera/pose. On a real click,
+                // a target that has already left the ray must not steal a
+                // click on clear ground (especially while turning the view).
+                if (confirmCurrentBounds && target != null &&
+                    !TargetBoundsCover(target, game.WorldCamera.ScreenPointToRay(cursor), PointerDistance))
                     target = null;
                 return target ?? PickHoverAssist(cursor);
             }
@@ -450,6 +459,66 @@ namespace Workerborn
 
         private bool TryWorldHit(Vector2 cursor, out RaycastHit nearest) =>
             TryWorldHit(game.WorldCamera.ScreenPointToRay(cursor), out nearest);
+
+        internal bool TryMovementPoint(Vector2 cursor, out Vector3 point)
+        {
+            point = default;
+            if (game == null || !WorkerbornInput.IsInView(game.WorldCamera, cursor))
+                return false;
+            var ground = game.CurrentGroundCollider;
+            if (ground == null || !ground.enabled || !ground.gameObject.activeInHierarchy)
+                return false;
+            var ray = game.WorldCamera.ScreenPointToRay(cursor);
+            float distance;
+            if (ground is BoxCollider box)
+            {
+                if (!GroundClickProjection.TryFlatPoint(ray, box.bounds, game.Worker.StandingPosition,
+                    game.InRebirthZone, PointerDistance, out point, out distance))
+                    return false;
+                if (game.InRebirthZone)
+                    point = game.Worker.LimitToWalkableEdge(point);
+            }
+            else
+            {
+                if (!ground.Raycast(ray, out var hit, PointerDistance))
+                    return false;
+                point = hit.point;
+                distance = hit.distance;
+            }
+
+            if (game.IsAppearanceEditing)
+                return true;
+            // The actual current map floor is independent of GPU picking.
+            // Keep real meshes in front of it as blockers, as for item drops.
+            if (TryWorldHit(ray, out var blocker) && blocker.collider != ground && blocker.distance <= distance)
+                return false;
+            if (HasMask || maskMaterial == null)
+                return true;
+            // An unrelated pending GPU readback is not a reason to disable
+            // movement on empty ground. Only defer where the click may be an
+            // interaction; normal mesh/hover-assist selection still wins.
+            foreach (var target in WorldInteractable.Active)
+                if (target != null && target.CanInteract && target != game.Worker.CurrentMount &&
+                    target.gameObject.scene == game.gameObject.scene && game.SharesMap(target.transform.position) &&
+                    TargetBoundsCover(target, ray, distance))
+                    return false;
+            return true;
+        }
+
+        private bool TargetBoundsCover(WorldInteractable target, Ray ray, float maxDistance)
+        {
+            target.GetComponentsInChildren(false, actorGeometry);
+            foreach (var renderer in actorGeometry)
+            {
+                if (!IsPickVisible(renderer))
+                    continue;
+                var bounds = renderer.bounds;
+                bounds.Expand(.05f); // account for a reduced-resolution mask edge
+                if (bounds.IntersectRay(ray, out float distance) && distance <= maxDistance)
+                    return true;
+            }
+            return false;
+        }
 
         private bool TryWorldHit(Ray ray, out RaycastHit nearest)
         {
@@ -646,13 +715,7 @@ namespace Workerborn
                         targetIds[renderer] = id;
             }
 
-            var command = drawCommands;
-            command.Clear();
-            command.name = forOutline ? "Visible selected silhouette" : "Workerborn visible target mask";
-            command.SetRenderTarget(destination);
-            command.ClearRenderTarget(true, true, Color.clear);
-            command.SetViewport(new Rect(0, 0, destination.width, destination.height));
-            command.SetGlobalMatrix("_SelectionViewProjection", GL.GetGPUProjectionMatrix(game.WorldCamera.projectionMatrix, false) * game.WorldCamera.worldToCameraMatrix);
+            var command = PrepareMask(destination, forOutline ? "Visible selected silhouette" : "Workerborn visible target mask");
             if (terrainMask != null && terrain != null)
             {
                 command.SetGlobalTexture("_SelectionBaseMap", Texture2D.whiteTexture);
@@ -662,7 +725,6 @@ namespace Workerborn
                 command.DrawMesh(terrainMask, terrain.transform.localToWorldMatrix, maskMaterial, 0, 0);
             }
 
-            GeometryUtility.CalculateFrustumPlanes(game.WorldCamera, maskFrustum);
             foreach (var renderer in staticGeometry)
                 Draw(command, renderer, Vector4.zero);
             game.Worker.GetComponentsInChildren(false, actorGeometry);
@@ -677,6 +739,42 @@ namespace Workerborn
                 Draw(command, pair.Key, color);
             }
             Graphics.ExecuteCommandBuffer(command);
+        }
+
+        private CommandBuffer PrepareMask(RenderTexture destination, string label)
+        {
+            var command = drawCommands;
+            command.Clear();
+            command.name = label;
+            command.SetRenderTarget(destination);
+            command.ClearRenderTarget(true, true, Color.clear);
+            command.SetViewport(new Rect(0, 0, destination.width, destination.height));
+            command.SetGlobalMatrix("_SelectionViewProjection", GL.GetGPUProjectionMatrix(game.WorldCamera.projectionMatrix, false) * game.WorldCamera.worldToCameraMatrix);
+            GeometryUtility.CalculateFrustumPlanes(game.WorldCamera, maskFrustum);
+            return command;
+        }
+
+        // Reuse the mesh/cutout path with the actual animated visual. This
+        // mask is GPU-only; it does not replace or read back the player's image.
+        internal bool DrawAppearancePlayerCoverage(RenderTexture destination)
+        {
+            var visual = game?.PlayerActor?.VisualRoot;
+            if (visual == null || maskMaterial == null || drawCommands == null)
+                return false;
+            var active = RenderTexture.active;
+            try
+            {
+                var command = PrepareMask(destination, "Appearance player coverage");
+                visual.GetComponentsInChildren(false, actorGeometry);
+                foreach (var renderer in actorGeometry)
+                    Draw(command, renderer, Vector4.one);
+                Graphics.ExecuteCommandBuffer(command);
+                return true;
+            }
+            finally
+            {
+                RenderTexture.active = active;
+            }
         }
 
         private void Capture()

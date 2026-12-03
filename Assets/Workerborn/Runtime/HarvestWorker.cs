@@ -920,6 +920,20 @@ namespace Workerborn
         internal bool TryGetReachablePoint(Vector3 target, float offset, out Vector3 point) =>
             TryApproachPath(target, offset, out _, out point);
 
+        // The surface can extend beyond the baked agent-centre boundary.
+        // For a projected ground click, keep the original heading when that
+        // endpoint is outside the NavMesh (including eroded box corners).
+        internal Vector3 LimitToWalkableEdge(Vector3 target)
+        {
+            if (agent == null || !agent.isOnNavMesh)
+                return target;
+            var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+            if (!NavMesh.SamplePosition(target, out _, .08f, filter) &&
+                agent.Raycast(target, out var edge) && edge.mask == 0 && SharesMap(edge.position))
+                return edge.position;
+            return target;
+        }
+
         internal bool TryMeasurePathFrom(Vector3 origin, Vector3 target, float offset, bool requireSight, out float distance)
         {
             bool reachable = TryApproachPath(target, offset, out var path, out _, origin, requireSight);

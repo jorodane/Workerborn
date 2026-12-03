@@ -283,7 +283,10 @@ namespace Workerborn
             if (character == worker)
             {
                 if (CurrentInterior != room || InRebirthZone != toClouds)
+                {
                     effects?.Clear();
+                    targeting?.InvalidatePicking();
+                }
                 CurrentInterior = room;
                 InRebirthZone = toClouds;
                 lighting?.SetAreaBackground(room != null, toClouds);

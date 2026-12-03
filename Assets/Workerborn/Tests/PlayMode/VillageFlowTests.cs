@@ -970,6 +970,139 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator CloudMovementClicksUseTheCurrentFloorInEveryCameraDirection()
+        {
+            Assert.That(VillageSaveStore.TrySave(VillageState.BeforeFirstLife(game.State.Rules).Export(), out _), Is.True);
+            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
+            yield return null;
+            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return Until(() => game.InRebirthZone && game.Worker.AcceptsDirectMovement && !game.IsWorldTransitioning, 4f);
+            var worker = game.Worker;
+            var camera = game.WorldCamera;
+            var area = game.RebirthArea.Area;
+            Vector3 center = new Vector3(area.center.x, area.max.y, area.center.z);
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var blocker = new GameObject("Ground click blocker", typeof(BoxCollider));
+            blocker.layer = VillageMapProp.PointerGeometryLayer;
+            blocker.SetActive(false);
+            try
+            {
+                foreach (float yaw in new[] { 0f, 90f, 180f, 270f })
+                {
+                    Assert.That(worker.WarpTo(center), Is.True);
+                    var orbit = new VillageCameraRig.OrbitPose(yaw, 35f, 6f);
+                    game.CameraRig.BlendOrbit(orbit, orbit, 1f);
+                    Vector3 towardCamera = Vector3.ProjectOnPlane(camera.transform.position - center, Vector3.up).normalized;
+                    Vector3 clicked = center + towardCamera * 1.5f;
+                    Vector2 screen = camera.WorldToScreenPoint(clicked);
+                    Assert.That(WorkerbornInput.IsInView(camera, screen), Is.True);
+                    Assert.That(game.Targeting.OverUi(screen), Is.False);
+                    // Even the very first frame, before target readback has
+                    // produced anything for the new camera, can move on clear ground.
+                    game.Targeting.InvalidatePicking();
+                    Assert.That(game.Targeting.TryMovementPoint(screen, out var destination), Is.True);
+                    Assert.That(Vector3.Distance(clicked, destination), Is.LessThan(.1f));
+
+                    if (yaw == 0f)
+                    {
+                        var ray = camera.ScreenPointToRay(screen);
+                        blocker.transform.position = ray.GetPoint(2f);
+                        blocker.SetActive(true);
+                        Physics.SyncTransforms();
+                        Assert.That(game.Targeting.TryMovementPoint(screen, out _), Is.False,
+                            "A real intervening collider is still a blocker.");
+                        blocker.SetActive(false);
+                        Physics.SyncTransforms();
+                    }
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = screen, buttons = 1 });
+                    yield return null;
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = screen });
+                    yield return Until(() => worker.InReach(destination, .2f), 3f);
+                }
+
+                // With the camera outside the cloud bank, the bottom of the
+                // view can point at the side of the old walkable box or miss it
+                // completely. The click still walks as far as that heading allows.
+                Assert.That(worker.WarpTo(center + Vector3.back * (area.extents.z - 2.4f)), Is.True);
+                var lowOrbit = new VillageCameraRig.OrbitPose(0f, 18f, 7.5f);
+                game.CameraRig.BlendOrbit(lowOrbit, lowOrbit, 1f);
+                Vector3 outside = new Vector3(center.x, area.max.y, area.min.z - .5f);
+                Vector2 edgeClick = camera.WorldToScreenPoint(outside);
+                Assert.That(WorkerbornInput.IsInView(camera, edgeClick), Is.True);
+                Assert.That(game.Targeting.OverUi(edgeClick), Is.False);
+                game.Targeting.InvalidatePicking();
+                Assert.That(game.Targeting.TryMovementPoint(edgeClick, out var edge), Is.True);
+                Assert.That(game.RebirthArea.Contains(edge.x, edge.z), Is.True);
+                Assert.That(edge.z, Is.LessThan(worker.StandingPosition.z - .7f));
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = edgeClick, buttons = 1 });
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = edgeClick });
+                yield return Until(() => worker.InReach(edge, .25f), 3f);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+                UnityEngine.Object.Destroy(blocker);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator IrisUsesTheActualAnimatedCharacterCoverageAndReleasesItAtBothEnds()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("Character coverage requires a graphics device.");
+            var camera = game.WorldCamera;
+            var actor = game.PlayerActor;
+            var visual = actor.VisualRoot;
+            int cameraCount = UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsSortMode.None).Length;
+            int mask = camera.cullingMask;
+            using (var iris = new AppearanceIris(camera, game.Targeting, actor.RenderLayer))
+            {
+                iris.SetProgress(.5f);
+                yield return Until(() => camera.transform.Find(AppearanceIris.MeshName)?.GetComponent<MeshRenderer>()
+                    .sharedMaterial.GetTexture("_PlayerMask") is RenderTexture texture && texture.IsCreated(), 3f);
+                var plane = camera.transform.Find(AppearanceIris.MeshName);
+                var renderer = plane.GetComponent<MeshRenderer>();
+                var material = renderer.sharedMaterial;
+                var coverage = material.GetTexture("_PlayerMask") as RenderTexture;
+                Assert.That(coverage, Is.Not.Null);
+                Assert.That(coverage.IsCreated(), Is.True);
+                Assert.That(coverage.width, Is.EqualTo(camera.pixelWidth));
+                Assert.That(coverage.height, Is.EqualTo(camera.pixelHeight));
+                Assert.That(material.GetVector("_IrisGeometry").z, Is.EqualTo(AppearanceIris.RadiusPixels(.5f,
+                    coverage.width, coverage.height)).Within(.01f));
+                var previous = RenderTexture.active;
+                var readback = new Texture2D(coverage.width, coverage.height, TextureFormat.RGBA32, false, true);
+                try
+                {
+                    RenderTexture.active = coverage;
+                    readback.ReadPixels(new Rect(0f, 0f, coverage.width, coverage.height), 0, 0, false);
+                    var pixels = readback.GetPixels32();
+                    Assert.That(pixels.Any(pixel => pixel.a == 255), Is.True, "The live player must be present in the coverage.");
+                    Assert.That(pixels.Any(pixel => pixel.a == 0), Is.True, "The scenery is not part of player coverage.");
+                }
+                finally
+                {
+                    RenderTexture.active = previous;
+                    UnityEngine.Object.Destroy(readback);
+                }
+                Assert.That(camera.cullingMask, Is.EqualTo(mask));
+                Assert.That(camera.targetTexture, Is.Null);
+                Assert.That(actor.VisualRoot, Is.SameAs(visual));
+                Assert.That(UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsSortMode.None).Length, Is.EqualTo(cameraCount));
+                iris.SetProgress(1f);
+                Assert.That(renderer.enabled, Is.False);
+                Assert.That(material.GetTexture("_PlayerMask") as RenderTexture, Is.Null);
+                iris.SetProgress(.5f);
+                yield return Until(() => material.GetTexture("_PlayerMask") is RenderTexture texture && texture.IsCreated(), 3f);
+                iris.SetProgress(0f);
+                Assert.That(material.GetTexture("_PlayerMask") as RenderTexture, Is.Null);
+            }
+            yield return null;
+            Assert.That(camera.transform.Find(AppearanceIris.MeshName), Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator FirstLifeWaitsOnWalkableCloudsUntilTheGuideConfirmsIncarnation()
         {
             var waiting = VillageState.BeforeFirstLife(game.State.Rules);
@@ -1115,6 +1248,22 @@ namespace Workerborn.Tests
                 yield return Until(() => Vector3.Dot(agent.nextPosition - start, direction) > .25f, 2f);
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return null;
+
+                // The editor has no rendered floor. A click on the camera
+                // side still resolves on the same walkable cloud surface.
+                var cloudArea = game.RebirthArea.Area;
+                Vector3 cloudCenter = new Vector3(cloudArea.center.x, cloudArea.max.y, cloudArea.center.z);
+                Assert.That(game.Worker.WarpTo(cloudCenter), Is.True);
+                var movementOrbit = new VillageCameraRig.OrbitPose(0f, 35f, 6f);
+                game.CameraRig.BlendOrbit(movementOrbit, movementOrbit, 1f);
+                Vector3 clicked = cloudCenter + Vector3.back * 1.5f;
+                Vector2 walkingClick = camera.WorldToScreenPoint(clicked);
+                Assert.That(WorkerbornInput.IsInView(camera, walkingClick), Is.True);
+                Assert.That(game.Targeting.OverUi(walkingClick), Is.False);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = walkingClick, buttons = 1 });
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = walkingClick });
+                yield return Until(() => game.Worker.InReach(clicked, .22f), 3f);
 
                 Vector2 cursor = new Vector2(Screen.width * .5f, Screen.height * .5f);
                 float zoom = game.CameraRig.Distance;

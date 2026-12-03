@@ -1,0 +1,3 @@
+# Unity's native serializer uses "- " for empty TagManager layer strings.
+# Keep that separator instead of treating it as a whitespace error.
+ProjectSettings/TagManager.asset whitespace=-blank-at-eol

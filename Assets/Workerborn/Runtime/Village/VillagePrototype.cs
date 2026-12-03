@@ -54,6 +54,9 @@ namespace Workerborn
         [SerializeField] private Transform farm;
         public PointerTargeting Targeting => targeting;
         public Terrain GroundTerrain => navigation != null ? navigation.GroundTerrain : null;
+        internal Collider CurrentGroundCollider => CurrentInterior != null ? CurrentInterior.Floor :
+            InRebirthZone ? rebirthZone?.Floor :
+            GroundTerrain != null ? GroundTerrain.GetComponent<TerrainCollider>() : navigation?.GroundBox;
         public bool IsGround(Collider hit)
         {
             if (CurrentInterior != null)
@@ -975,8 +978,7 @@ namespace Workerborn
             Rect area = MapBounds;
             if (area.width <= 0f || area.height <= 0f)
                 return false;
-            Collider ground = CurrentInterior != null ? CurrentInterior.Floor : InRebirthZone ? rebirthZone.Floor :
-                GroundTerrain != null ? GroundTerrain.GetComponent<TerrainCollider>() : navigation.GroundBox;
+            Collider ground = CurrentGroundCollider;
             if (ground == null)
                 return false;
             Vector2 point = area.min + Vector2.Scale(mapPoint, area.size);

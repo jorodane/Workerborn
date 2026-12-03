@@ -10,6 +10,19 @@ from unity_asset_geometry import documents,GUIDS
 from resolve_owned_prefabs import body, expand
 from unity_yaml import dump, color
 CONTENT=ROOT/'Assets/Workerborn'
+# Unity's native TagManager writes an empty string with a space after the
+# list marker. A generic YAML parser still accepts a bare dash as null, but
+# the Unity serializer can fail later on m_SortingLayers (not the bad slot).
+tag_manager=(ROOT/'ProjectSettings/TagManager.asset').read_text()
+layers=tag_manager.split('  layers:\n',1)[1].split('  m_SortingLayers:',1)[0].splitlines()
+assert len(layers)==32 and all(line.startswith('  - ') for line in layers), 'TagManager: invalid native layer entry'
+assert layers[8:14]==['  - VillageObstacle','  - PlayerAppearance','  - NpcPortrait',
+                     '  - PointerGeometry','  - Weather Sky','  - Hover Assist']
+assert '\n  -\n' not in tag_manager, 'TagManager: bare list marker is not an empty Unity string'
+iris_material=documents(CONTENT/'Resources/AppearanceIris.mat')[0]['Material']
+assert GUIDS[iris_material['m_Shader']['guid']]==CONTENT/'Shaders/AppearanceIris.shader'
+iris_shader=(CONTENT/'Shaders/AppearanceIris.shader').read_text()
+assert 'length((input.uv - .5) * _IrisGeometry.xy)' in iris_shader and 'inside * (1.0 - alpha)' in iris_shader
 UI_GUIDS=json.loads((ROOT/'Tools/unity_ui_guids.json').read_text())
 CLASSES={}
 for path in (CONTENT/'Runtime').rglob('*.cs'):

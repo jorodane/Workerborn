@@ -1,14 +1,12 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Workerborn
 {
     public sealed partial class VillagePrototype
     {
-        private const float SceneryWipeSeconds = .42f;
+        private const float AppearanceIrisSeconds = .42f;
         private const float AppearanceOrbitSeconds = .48f;
         private AppearancePresentation appearancePresentation;
 
@@ -39,12 +37,12 @@ namespace Workerborn
             hud.SetWorldFade(0f, false);
             incarnationCovered = false;
             float started = Time.unscaledTime;
-            for (float progress = 0; progress < 1f; progress = (Time.unscaledTime - started) / SceneryWipeSeconds)
+            for (float progress = 0; progress < 1f; progress = (Time.unscaledTime - started) / AppearanceIrisSeconds)
             {
-                presentation.SetWipe(Mathf.SmoothStep(0f, 1f, progress));
+                presentation.SetIris(Mathf.SmoothStep(0f, 1f, progress));
                 yield return null;
             }
-            presentation.SetWipe(1f);
+            presentation.SetIris(1f);
             var from = cameraRig.CaptureOrbit();
             var front = cameraRig.AppearanceFrontOrbit;
             started = Time.unscaledTime;
@@ -68,9 +66,16 @@ namespace Workerborn
             {
                 float blend = Mathf.SmoothStep(0f, 1f, progress);
                 cameraRig.BlendOrbit(from, presentation.HomeOrbit, blend);
-                presentation.SetWipe(1f - blend);
                 yield return null;
             }
+            cameraRig.BlendOrbit(presentation.HomeOrbit, presentation.HomeOrbit, 1f);
+            started = Time.unscaledTime;
+            for (float progress = 0; progress < 1f; progress = (Time.unscaledTime - started) / AppearanceIrisSeconds)
+            {
+                presentation.SetIris(1f - Mathf.SmoothStep(0f, 1f, progress));
+                yield return null;
+            }
+            presentation.SetIris(0f);
             EndAppearancePresentation();
         }
 
@@ -82,8 +87,8 @@ namespace Workerborn
             appearancePresentation = null;
         }
 
-        // A camera-only radial reveal. Do not deactivate scenery or NPCs:
-        // their routines, colliders, navigation and simulation remain live.
+        // The iris operates on screen pixels, not the distance to world
+        // objects. Scenery and NPCs keep all of their simulation and colliders.
         private sealed class AppearancePresentation : IDisposable
         {
             private readonly VillagePrototype game;
@@ -91,10 +96,7 @@ namespace Workerborn
             private readonly CameraVisibility visibility;
             private readonly bool visibilityWasEnabled;
             private readonly int ordinaryMask, isolatedMask;
-            private readonly List<(Renderer Renderer, float Distance)> scenery = new List<(Renderer, float)>();
-            private readonly List<(Renderer Renderer, bool WasHidden)> temporarilyHidden = new List<(Renderer, bool)>();
-            private readonly float radius;
-            private float wipe;
+            private readonly AppearanceIris iris;
             internal VillageCameraRig.OrbitPose HomeOrbit { get; }
 
             internal AppearancePresentation(VillagePrototype game)
@@ -110,65 +112,24 @@ namespace Workerborn
                 visibilityWasEnabled = visibility != null && visibility.enabled;
                 if (visibility != null)
                     visibility.enabled = false;
-                Vector3 center = game.worker.transform.position;
-                radius = Mathf.Max(12f, game.rebirthZone.Area.extents.magnitude * 2f + 4f);
-                foreach (var renderer in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
-                {
-                    if (renderer.gameObject.scene != game.gameObject.scene ||
-                        renderer.transform.IsChildOf(game.player.transform) ||
-                        renderer.gameObject.layer == VillageWeather.SkyLayer ||
-                        (ordinaryMask & (1 << renderer.gameObject.layer)) == 0)
-                        continue;
-                    scenery.Add((renderer, Vector3.Distance(center, renderer.bounds.ClosestPoint(center))));
-                }
+                iris = new AppearanceIris(camera, game.targeting, game.player.RenderLayer);
+                game.targeting?.InvalidatePicking();
                 game.hud.BeginAppearanceConcealment();
-                RenderPipelineManager.beginCameraRendering += BeforeCamera;
-                RenderPipelineManager.endCameraRendering += AfterCamera;
             }
 
-            internal void SetWipe(float amount)
+            internal void SetIris(float amount)
             {
-                wipe = Mathf.Clamp01(amount);
+                float progress = Mathf.Clamp01(amount);
                 if (camera != null)
-                    camera.cullingMask = wipe >= 1f ? isolatedMask : ordinaryMask;
-                game.hud.SetAppearanceConcealment(wipe);
-            }
-
-            private void BeforeCamera(ScriptableRenderContext context, Camera renderingCamera)
-            {
-                if (renderingCamera != camera)
-                    return;
-                RestoreRenderers();
-                if (wipe <= 0f || wipe >= 1f)
-                    return;
-                float reach = radius * wipe;
-                foreach (var entry in scenery)
-                    if (entry.Renderer != null && entry.Distance <= reach && entry.Renderer.enabled)
-                    {
-                        temporarilyHidden.Add((entry.Renderer, entry.Renderer.forceRenderingOff));
-                        entry.Renderer.forceRenderingOff = true;
-                    }
-            }
-
-            private void AfterCamera(ScriptableRenderContext context, Camera renderingCamera)
-            {
-                if (renderingCamera == camera)
-                    RestoreRenderers();
-            }
-
-            private void RestoreRenderers()
-            {
-                foreach (var entry in temporarilyHidden)
-                    if (entry.Renderer != null)
-                        entry.Renderer.forceRenderingOff = entry.WasHidden;
-                temporarilyHidden.Clear();
+                    camera.cullingMask = progress >= 1f ? isolatedMask : ordinaryMask;
+                iris.SetProgress(progress);
+                game.hud.SetAppearanceConcealment(progress);
             }
 
             public void Dispose()
             {
-                RenderPipelineManager.beginCameraRendering -= BeforeCamera;
-                RenderPipelineManager.endCameraRendering -= AfterCamera;
-                RestoreRenderers();
+                iris.Dispose();
+                game.targeting?.InvalidatePicking();
                 // A real map change may already have installed the next
                 // area's camera settings. Only restore the cloud mask here.
                 if (camera != null && game.InRebirthZone)
