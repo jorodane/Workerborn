@@ -484,6 +484,7 @@ MonoBehaviour:
   m_Name: ''
   m_EditorClassIdentifier: ''
   previewCamera: {fileID: 784000005}
+  previewLight: {fileID: 784000010}
   appearance: {fileID: 11400000, guid: 1ba8002aba425f66a1f39dff4e92351b, type: 2}
   animationDriver: {fileID: 784000006}
 --- !u!1 &784000008

@@ -182,6 +182,7 @@ namespace Workerborn
         public bool awaitingIncarnation;
         public bool hasLifeLook;
         public CharacterLook lifeLook;
+        public LifeAppearanceSpan[] appearanceHistory = Array.Empty<LifeAppearanceSpan>();
         public EquipmentEntrySave[] equipment = Array.Empty<EquipmentEntrySave>();
         public EquipmentEntrySave[] otherEquipment = Array.Empty<EquipmentEntrySave>();
         public int equipmentSet, blockedEquipment, otherBlockedEquipment;
@@ -973,6 +974,7 @@ namespace Workerborn
                 awaitingIncarnation = AwaitingIncarnation,
                 hasLifeLook = LifeLook.HasValue,
                 lifeLook = LifeLook.GetValueOrDefault(),
+                appearanceHistory = appearanceHistory.ToArray(),
                 equipment = wornEquipment.ExportItems(),
                 day = Day,
                 lifeDay = LifeDay,
@@ -1162,6 +1164,7 @@ namespace Workerborn
                 LastGuideLife = save.schema < 3 ? save.life : save.lastGuideLife,
                 Inventory = inventory
             };
+            state.RestoreAppearanceHistory(save);
             state.RestoreSkills(save);
             state.RestoreHarvestAcquisitions(save);
             if (save.itemShortcuts != null)

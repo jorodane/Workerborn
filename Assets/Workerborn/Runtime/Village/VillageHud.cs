@@ -226,7 +226,7 @@ namespace Workerborn
 
         private void Update()
         {
-            if (WorkerbornInput.Current == null || game == null || game.IsWorldTransitioning)
+            if (CharacterCreationFlow.BlocksGameplay || WorkerbornInput.Current == null || game == null || game.IsWorldTransitioning)
                 return;
             bool hasPointer = WorkerbornInput.TryGetPointerPosition(out var cursor);
             if (hasPointer && !game.AwaitingWorldCommand &&

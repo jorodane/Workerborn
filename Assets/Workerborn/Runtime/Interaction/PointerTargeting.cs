@@ -489,7 +489,7 @@ namespace Workerborn
 
         private void RenderForWorldCamera(ScriptableRenderContext context, Camera camera)
         {
-            if (game == null || camera != game.WorldCamera || maskMaterial == null ||
+            if (CharacterCreationFlow.IsOpen || game == null || camera != game.WorldCamera || maskMaterial == null ||
                 Screen.width < 1 || Screen.height < 1 || !game.Hud.AllowsGroundItems)
                 return;
 

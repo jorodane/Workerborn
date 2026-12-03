@@ -156,7 +156,7 @@ namespace Workerborn
 
         public bool PerformWorld(CampaignAction action, string argument = null, int value = 1)
         {
-            if (IsWorldTransitioning)
+            if (CharacterCreationFlow.IsOpen || IsWorldTransitioning)
                 return false;
             bool incarnate = action == CampaignAction.Incarnate;
             bool eraChoice = IsOnline && action is (CampaignAction.VoteForEra or CampaignAction.AnnounceEra or

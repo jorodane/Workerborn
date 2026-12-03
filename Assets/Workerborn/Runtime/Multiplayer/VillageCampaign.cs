@@ -152,6 +152,8 @@ namespace Workerborn
                     var state = VillageState.RestorePlayer(profile.character, rules, out bool learnedSoulGrowth);
                     if (learnedSoulGrowth)
                         SaveCharacter(profile, state, teleport: false);
+                    else
+                        profile.character.appearanceHistory = state.AppearanceHistory.ToArray();
                     profiles.Add(profile.identity, profile);
                 }
                 RestoreGroundDrops(saved.groundDrops);
@@ -367,6 +369,7 @@ namespace Workerborn
             save.lifeStartedAt = profile.character.lifeStartedAt;
             save.hasLifeLook = profile.character.hasLifeLook;
             save.lifeLook = profile.character.lifeLook;
+            save.appearanceHistory = profile.character.appearanceHistory;
             ApplyWorld(save);
             try
             {

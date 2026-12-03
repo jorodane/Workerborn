@@ -48,6 +48,9 @@ namespace Workerborn.Tests
         [UnityTearDown]
         public IEnumerator LeaveVillage()
         {
+            var creator = SceneManager.GetSceneByPath(CharacterCreationFlow.ScenePath);
+            if (creator.isLoaded)
+                yield return SceneManager.UnloadSceneAsync(creator);
             // Unload the save-writing component before restoring the player's normal save path.
             if (game != null)
             {
@@ -1018,22 +1021,107 @@ namespace Workerborn.Tests
             var body = dialogue.GetComponentsInChildren<TMP_Text>().Single(text => text.name == "Dialogue");
             Assert.That(body.text, Does.Contain("영혼의 성장").And.Contain("경험치"));
             Assert.That(dialogue.GetComponentsInChildren<Button>().Any(button =>
-                button.GetComponentInChildren<TMP_Text>()?.text == "환생하기"), Is.False);
+                button.GetComponentInChildren<TMP_Text>()?.text == "캐릭터 생성"), Is.False);
             yield return Until(() => dialogue.GetComponentsInChildren<Button>().Any(button =>
                 button.GetComponentInChildren<TMP_Text>()?.text == "다음"), 3f);
             FindButton(dialogue, "다음").onClick.Invoke();
             Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.False);
+            var original = game.PlayerActor.CurrentLook;
+            FindButton(dialogue, "캐릭터 생성").onClick.Invoke();
+            yield return Until(() => UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
+            var editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
+            Assert.That(editor.gameObject.scene.path, Is.EqualTo(CharacterCreationFlow.ScenePath));
+            Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(Scene));
+            Assert.That(game.ControlsBlocked, Is.True);
+            editor.GetComponentsInChildren<Button>().Single(button => button.name == "Next Hair").onClick.Invoke();
+            Assert.That(editor.DraftLook.hair, Is.Not.EqualTo(original.hair));
+            Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(original));
+            Assert.That(game.State.AppearanceHistory, Is.Empty);
+            FindButton(editor, "돌아가기").onClick.Invoke();
+            yield return Until(() => !CharacterCreationFlow.IsOpen, 5f);
+            Assert.That(game.State.AwaitingIncarnation, Is.True);
+            Assert.That(game.Hud.IsSpeakingWith(guide), Is.True);
+            Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(original));
+            FindButton(dialogue, "캐릭터 생성").onClick.Invoke();
+            yield return Until(() => UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
+            editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
             var look = new CharacterLook { body = 1, hair = 7, face = 2, outfit = 4 };
-            game.PreviewIncarnationLook(look);
-            FindButton(dialogue, "환생하기").onClick.Invoke();
-            yield return Until(() => !game.InRebirthZone, 3f);
+            SelectCreatorLook(editor, look);
+            FindButton(editor, "첫 생 시작하기").onClick.Invoke();
+            yield return Until(() => !game.InRebirthZone, 8f);
             Assert.That(game.InRebirthZone, Is.False);
             Assert.That(game.State.LifeMinutes, Is.EqualTo(0).Within(.02));
             Assert.That(game.State.LifeLook, Is.EqualTo(look));
+            Assert.That(game.State.AppearanceInLife(1), Is.EqualTo(look));
             Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.True);
             Assert.That(game.State.Inventory.Entries, Is.Empty);
             Assert.That(game.State.RankOf(SkillId.Harvesting), Is.EqualTo(1));
             yield return Until(() => areaName.text == "솔바람 마을" && announcement.gameObject.activeSelf, 3f);
+        }
+
+        private static void SelectCreatorLook(CharacterCreationView editor, CharacterLook look)
+        {
+            var buttons = editor.GetComponentsInChildren<Button>();
+            void Choose(string part, Func<CharacterLook, int> value, int count)
+            {
+                var next = buttons.Single(button => button.name == "Next " + part);
+                for (int i = 0; i < count && value(editor.DraftLook) != value(look); i++)
+                    next.onClick.Invoke();
+                Assert.That(value(editor.DraftLook), Is.EqualTo(value(look)));
+            }
+            Choose("Body", value => value.body, 2);
+            Choose("Hair", value => value.hair, CharacterLook.HairCount);
+            Choose("Face", value => value.face, CharacterLook.FaceCount);
+            Choose("Outfit", value => value.outfit, CharacterLook.OutfitCount);
+        }
+
+        [UnityTest]
+        public IEnumerator RebirthCanKeepItsLookOrChooseAnotherInTheSharedScene()
+        {
+            var rules = game.State.Rules;
+            var oldLook = new CharacterLook { body = 1, hair = 6, face = 2, outfit = 5 };
+            var waiting = VillageState.BeforeFirstLife(rules);
+            Assert.That(waiting.TryIncarnate(oldLook.ToSelection()), Is.True);
+            waiting.RebirthPersonalLife();
+            Assert.That(VillageSaveStore.TrySave(waiting.Export(), out _), Is.True);
+            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
+            yield return null;
+            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            Assert.That(game.InRebirthZone, Is.True);
+            game.Hud.OpenDialogue(game.RebirthArea.Guide);
+            var dialogue = UnityEngine.Object.FindFirstObjectByType<ConversationWindowView>();
+            yield return Until(() => dialogue.GetComponentsInChildren<Button>().Any(button =>
+                button.GetComponentInChildren<TMP_Text>()?.text == "이 모습 그대로 환생"), 3f);
+            FindButton(dialogue, "이 모습 그대로 환생").onClick.Invoke();
+            yield return Until(() => !game.InRebirthZone && !game.IsWorldTransitioning, 5f);
+            Assert.That(CharacterCreationFlow.IsOpen, Is.False);
+            Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
+            Assert.That(game.State.AppearanceHistory.Single().lastLife, Is.EqualTo(2));
+
+            waiting = VillageState.Restore(game.CaptureSave(), rules);
+            waiting.RebirthPersonalLife();
+            Assert.That(VillageSaveStore.TrySave(waiting.Export(), out _), Is.True);
+            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
+            yield return null;
+            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            Assert.That(game.State.Life, Is.EqualTo(3));
+            game.Hud.OpenDialogue(game.RebirthArea.Guide);
+            dialogue = UnityEngine.Object.FindFirstObjectByType<ConversationWindowView>();
+            yield return Until(() => dialogue.GetComponentsInChildren<Button>().Any(button =>
+                button.GetComponentInChildren<TMP_Text>()?.text == "새로운 모습으로 환생"), 3f);
+            FindButton(dialogue, "새로운 모습으로 환생").onClick.Invoke();
+            yield return Until(() => UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
+            var editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
+            Assert.That(editor.DraftLook, Is.EqualTo(oldLook));
+            var changed = oldLook;
+            changed.face = 3;
+            SelectCreatorLook(editor, changed);
+            FindButton(editor, "환생하기").onClick.Invoke();
+            yield return Until(() => !game.InRebirthZone && !game.IsWorldTransitioning, 8f);
+            Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Different));
+            Assert.That(game.State.AppearanceInLife(1), Is.EqualTo(oldLook));
+            Assert.That(game.State.AppearanceInLife(2), Is.EqualTo(oldLook));
+            Assert.That(game.State.AppearanceInLife(3), Is.EqualTo(changed));
         }
 
         [UnityTest]

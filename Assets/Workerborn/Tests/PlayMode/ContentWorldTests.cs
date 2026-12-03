@@ -39,6 +39,9 @@ namespace Workerborn.Tests
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            var creator = SceneManager.GetSceneByPath(CharacterCreationFlow.ScenePath);
+            if (creator.isLoaded)
+                yield return SceneManager.UnloadSceneAsync(creator);
             if (worldRoot != null)
                 Object.Destroy(worldRoot);
             var empty = SceneManager.CreateScene("Workerborn content test cleanup " + Guid.NewGuid().ToString("N"));
@@ -53,6 +56,46 @@ namespace Workerborn.Tests
             ItemCatalog.ResetDefaults();
             if (Directory.Exists(saveDirectory))
                 Directory.Delete(saveDirectory, recursive: true);
+        }
+
+        [UnityTest]
+        public IEnumerator MenuProfileCreationAndEditingUseTheSeparateSceneWithoutSavingDrafts()
+        {
+            string menuPath = AssetRoot + "Scenes/MainMenu.unity";
+            yield return SceneManager.LoadSceneAsync(menuPath, LoadSceneMode.Single);
+            scene = SceneManager.GetActiveScene();
+            yield return null;
+            var menu = Object.FindFirstObjectByType<FrontEndMenu>();
+            Assert.That(menu, Is.Not.Null);
+            var setup = menu.GetComponentInChildren<LaunchSetupView>(true);
+            setup.gameObject.SetActive(true);
+            // Use an in-memory directory. Do not launch or write the player's
+            // real character catalog from this test.
+            setup.Open(new LaunchDirectory(), null, (_, _) => Assert.Fail("Drafts must not launch the game."), false);
+            Button ButtonForLabel(Component root, string label) =>
+                root.GetComponentsInChildren<Button>().Single(button => button.GetComponentInChildren<TMP_Text>()?.text == label);
+            Assert.That(ButtonForLabel(setup, "이 캐릭터로 시작").interactable, Is.False);
+            ButtonForLabel(setup, "새 캐릭터 만들기").onClick.Invoke();
+            yield return Until(() => Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
+            var editor = Object.FindFirstObjectByType<CharacterCreationView>();
+            Assert.That(scene.path, Is.EqualTo(menuPath));
+            Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(scene));
+            editor.GetComponentInChildren<TMP_InputField>().SetTextWithoutNotify("에이든");
+            editor.GetComponentsInChildren<Button>().Single(button => button.name == "Next Hair").onClick.Invoke();
+            var chosen = editor.DraftLook;
+            ButtonForLabel(editor, "생성하기").onClick.Invoke();
+            yield return Until(() => !CharacterCreationFlow.IsOpen, 5f);
+            Assert.That(ButtonForLabel(setup, "이 캐릭터로 시작").interactable, Is.True);
+            Assert.That(setup.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "에이든"), Is.True);
+            ButtonForLabel(setup, "선택한 캐릭터 편집").onClick.Invoke();
+            yield return Until(() => Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
+            editor = Object.FindFirstObjectByType<CharacterCreationView>();
+            Assert.That(editor.DraftLook, Is.EqualTo(chosen));
+            editor.GetComponentInChildren<TMP_InputField>().SetTextWithoutNotify("취소되는 이름");
+            editor.GetComponentsInChildren<Button>().Single(button => button.name == "Next Hair").onClick.Invoke();
+            ButtonForLabel(editor, "돌아가기").onClick.Invoke();
+            yield return Until(() => !CharacterCreationFlow.IsOpen, 5f);
+            Assert.That(setup.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "에이든"), Is.True);
         }
 
         [UnityTest]

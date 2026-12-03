@@ -106,6 +106,8 @@ hud_ids = check_nested_file_ids(hud)
 for prefab in sorted((CONTENT / 'Prefabs').rglob('*.prefab')):
     check_nested_file_ids(prefab)
 check_nested_file_ids(CONTENT / 'Scenes/RefugeeCamp.unity')
+creation_scene = CONTENT / 'Scenes/CharacterCreation.unity'
+check_nested_file_ids(creation_scene)
 
 hud_guid = next(guid for guid, path in GUIDS.items() if path == hud)
 scene = CONTENT / 'Scenes/VillagePrototype.unity'
@@ -120,6 +122,35 @@ for instance in hud_instances:
 
 count=0
 for path in [*(CONTENT/'Prefabs').rglob('*.prefab'),*(CONTENT/'Data').rglob('*.asset')]:count+=validate(path)
+count+=validate(creation_scene)
+count+=validate(CONTENT/'Scenes/MainMenu.unity')
+creator_rows={row['_id']:row for row in documents(creation_scene)}
+creator=next(body(row) for row in creator_rows.values()
+             if GUIDS.get(body(row).get('m_Script',{}).get('guid'))==CONTENT/'Runtime/UI/CharacterCreationView.cs')
+for selector in creator['selectors']:
+    assert body(creator_rows[selector['value']['fileID']])['m_Script']['guid']==UI_GUIDS['TMP_Text']
+    for direction in ('previous','next'):
+        assert body(creator_rows[selector[direction]['fileID']])['m_Script']['guid']==UI_GUIDS['Button']
+assert sorted(row['part'] for row in creator['selectors'])==[0,1,2,3]
+for field in ('standaloneInput','standaloneCamera'):
+    assert body(creator_rows[creator[field]['fileID']])['m_IsActive']==0, 'Additive editing must reuse the existing input and camera.'
+assert 'Assets/Workerborn/Scenes/CharacterCreation.unity' in (ROOT/'ProjectSettings/EditorBuildSettings.asset').read_text()
+
+def local_refs(value):
+    if isinstance(value,dict):
+        if value.get('fileID') and not value.get('guid'):
+            yield value['fileID']
+        for child in value.values():
+            yield from local_refs(child)
+    elif isinstance(value,list):
+        for child in value:
+            yield from local_refs(child)
+
+for asset in (creation_scene, ui/'MainMenu.prefab'):
+    rows=documents(asset)
+    ids={row['_id'] for row in rows}
+    for row in rows:
+        assert set(local_refs(body(row))).issubset(ids), f'{asset.name}: missing local reference in {row["_id"]}'
 for child in ['VillageInteractable','HarvestableCrop','GroundPickup','MonsterInteractable','AnimalNpc','LoggingTree','VillagePlotSign','TimberPiece']:assert subclass(child,'WorldInteractable')
 assert subclass('FishingWater','HarvestableCrop')
 for name in ['Mira','Noah','Lena','Player']:assert (CONTENT/'Prefabs/Characters'/(name+'.prefab')).is_file()

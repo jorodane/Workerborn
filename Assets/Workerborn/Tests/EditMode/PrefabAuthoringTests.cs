@@ -27,6 +27,19 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void CharacterCreationHasAnIndependentRegisteredSceneAndPortraitTarget()
+        {
+            const string root = "Assets/Workerborn/";
+            Assert.That(AssetDatabase.LoadAssetAtPath<SceneAsset>(CharacterCreationFlow.ScenePath), Is.Not.Null);
+            Assert.That(UnityEngine.SceneManagement.SceneUtility.GetBuildIndexByScenePath(CharacterCreationFlow.ScenePath), Is.GreaterThanOrEqualTo(0));
+            var portrait = AssetDatabase.LoadAssetAtPath<RenderTexture>(root + "UI/CharacterCreationPortrait.rendertexture");
+            Assert.That(portrait, Is.Not.Null);
+            Assert.That(portrait.width, Is.EqualTo(640));
+            Assert.That(portrait.height, Is.EqualTo(800));
+            Assert.That(portrait, Is.Not.SameAs(AssetDatabase.LoadAssetAtPath<RenderTexture>(root + "UI/Portrait.rendertexture")));
+        }
+
+        [Test]
         public void RefugeeCampHasItsOwnRegisteredTerrainResidentsAndInitialPlotFacilities()
         {
             const string root = "Assets/Workerborn/";

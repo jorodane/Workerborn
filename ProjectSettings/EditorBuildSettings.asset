@@ -20,6 +20,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Workerborn/Scenes/RefugeeCamp.unity
     guid: 1eb6c73a07275b649f4fd7e550c0adf3
+  - enabled: 1
+    path: Assets/Workerborn/Scenes/CharacterCreation.unity
+    guid: ea49e5629ac057edbfc23618b1c3f2aa
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 968ff0f490b85dbc91a43943a3508a8f, type: 3}
   m_UseUCBPForAssetBundles: 0

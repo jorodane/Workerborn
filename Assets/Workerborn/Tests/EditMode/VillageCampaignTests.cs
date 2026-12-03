@@ -1160,6 +1160,34 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void CampaignOwnsTheConfirmedAppearanceHistoryAcrossRebirthAndCheckpoints()
+        {
+            var rules = Rules();
+            var campaign = new VillageCampaign(rules, Sites, 10, 22);
+            Assert.That(campaign.Connect("a", "일꾼", out var profile), Is.True);
+            var look = new CharacterLook { body = 1, hair = 3, outfit = 7, face = 2 };
+            Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, look.ToSelection(), false, out _), Is.True);
+            campaign.Tick((rules.RebirthDays + 1) * 1440f / rules.MinutesPerSecond);
+            Assert.That(campaign.Perform("a", CampaignAction.Rebirth, null, 0, false, out _), Is.True);
+            Assert.That(profile.character.awaitingIncarnation, Is.True);
+            Assert.That(profile.character.appearanceHistory.Single().lastLife, Is.EqualTo(1));
+            Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, look.ToSelection(), false, out _), Is.True);
+            var state = VillageState.Restore(profile.character, rules);
+            Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
+            var checkpoint = state.Export();
+            checkpoint.lifeLook = new CharacterLook { hair = 13 };
+            checkpoint.appearanceHistory = Array.Empty<LifeAppearanceSpan>();
+            Assert.That(campaign.Checkpoint("a", checkpoint), Is.True);
+            Assert.That(profile.character.lifeLook, Is.EqualTo(look));
+            Assert.That(profile.character.appearanceHistory.Single().lastLife, Is.EqualTo(2));
+            campaign = new VillageCampaign(rules, Sites, 10, 22, campaign.Export());
+            Assert.That(campaign.Connect("a", "일꾼", out profile), Is.True);
+            state = VillageState.Restore(profile.character, rules);
+            Assert.That(state.AppearanceInLife(1), Is.EqualTo(look));
+            Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
+        }
+
+        [Test]
         public void ExistingCampaignPlayersGainSoulGrowthAndKeepTheirWorldRecords()
         {
             var rules = Rules();

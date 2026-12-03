@@ -19,10 +19,11 @@ namespace Workerborn
         public InputActionAsset Actions => runtime;
 
         private InputAction Find(string name) => runtime != null ? runtime.FindAction(name, false) : null;
-        public static bool Pressed(string name) => Current?.Find(name)?.WasPressedThisFrame() ?? false;
-        public static bool Released(string name) => Current?.Find(name)?.WasReleasedThisFrame() ?? false;
-        public static bool Held(string name) => Current?.Find(name)?.IsPressed() ?? false;
-        public static Vector2 Move => Current?.Find("Gameplay/Move")?.ReadValue<Vector2>() ?? Vector2.zero;
+        public static bool Pressed(string name) => !CharacterCreationFlow.BlocksGameplay && (Current?.Find(name)?.WasPressedThisFrame() ?? false);
+        public static bool Released(string name) => !CharacterCreationFlow.BlocksGameplay && (Current?.Find(name)?.WasReleasedThisFrame() ?? false);
+        public static bool Held(string name) => !CharacterCreationFlow.BlocksGameplay && (Current?.Find(name)?.IsPressed() ?? false);
+        public static Vector2 Move => CharacterCreationFlow.BlocksGameplay ? Vector2.zero :
+            Current?.Find("Gameplay/Move")?.ReadValue<Vector2>() ?? Vector2.zero;
 
         public static Vector2 Point
         {
@@ -37,6 +38,8 @@ namespace Workerborn
         {
             get
             {
+                if (CharacterCreationFlow.BlocksGameplay)
+                    return Vector2.zero;
                 var delta = Current?.Find("Camera/Look")?.ReadValue<Vector2>() ?? Vector2.zero;
                 return IsFinite(delta) ? delta : Vector2.zero;
             }
@@ -46,6 +49,8 @@ namespace Workerborn
         {
             get
             {
+                if (CharacterCreationFlow.BlocksGameplay)
+                    return 0f;
                 float delta = Current?.Find("Camera/Zoom")?.ReadValue<float>() ?? 0f;
                 return float.IsFinite(delta) ? delta : 0f;
             }
@@ -55,6 +60,8 @@ namespace Workerborn
         {
             var input = Current;
             position = input != null ? input.lastPointerPosition : Vector2.zero;
+            if (CharacterCreationFlow.BlocksGameplay)
+                return false;
             var action = input?.Find("Gameplay/Point");
             if (action == null)
                 return false;

@@ -5,12 +5,29 @@ namespace Workerborn
     public sealed class LaunchCharacterPreview : MonoBehaviour
     {
         [SerializeField] private Camera previewCamera;
+        [SerializeField] private Light previewLight;
         [SerializeField] private CharacterDefinition appearance;
         [SerializeField] private WorkerAnimation animationDriver;
         private GameObject model;
 
         public RenderTexture Texture => previewCamera.targetTexture;
         public CharacterLook DefaultLook => appearance.DefaultLook;
+        internal bool SupportsCustomization => appearance != null && appearance.UsesP09;
+        internal CharacterDefinition Appearance => appearance;
+        private void Awake() => Hide();
+
+        internal void UseAppearance(CharacterDefinition definition)
+        {
+            if (definition == null || appearance == definition)
+                return;
+            if (model != null)
+            {
+                model.SetActive(false);
+                Destroy(model);
+                model = null;
+            }
+            appearance = definition;
+        }
 
         public void Show(CharacterLook look)
         {
@@ -21,11 +38,25 @@ namespace Workerborn
                     child.gameObject.layer = 10;
                 animationDriver.Initialize(model.GetComponentInChildren<Animator>(), appearance.Idle, appearance.Idle, appearance.Idle);
             }
-            else
+            else if (SupportsCustomization)
                 P09Wardrobe.Apply(model.transform, look);
             previewCamera.enabled = true;
+            if (previewLight != null)
+                previewLight.enabled = true;
         }
 
-        public void Hide() => previewCamera.enabled = false;
+        internal void Rotate(float degrees)
+        {
+            if (model != null)
+                model.transform.localRotation *= Quaternion.Euler(0f, degrees, 0f);
+        }
+
+        public void Hide()
+        {
+            if (previewCamera != null)
+                previewCamera.enabled = false;
+            if (previewLight != null)
+                previewLight.enabled = false;
+        }
     }
 }

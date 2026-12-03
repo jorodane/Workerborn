@@ -1359,6 +1359,64 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void AppearanceHistoryRecordsConfirmedLivesAndCompressesUnchangedAppearances()
+        {
+            var rules = PrototypeTestContent.Rules();
+            var first = new CharacterLook { body = 1, hair = 7, outfit = 4, face = 2 };
+            var state = VillageState.BeforeFirstLife(rules);
+            Assert.That(state.AppearanceHistory, Is.Empty);
+            Assert.That(state.TryIncarnate(first.ToSelection()), Is.True);
+            Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
+            Assert.That(state.AppearanceInLife(1), Is.EqualTo(first));
+            state.RebirthPersonalLife();
+            Assert.That(state.AppearanceInLife(2), Is.Null);
+            Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
+            // Saving on the clouds must not add a life that has not begun.
+            state = VillageState.Restore(state.Export(), rules);
+            Assert.That(state.LifeLook, Is.EqualTo(first));
+            Assert.That(state.TryIncarnate(first.ToSelection()), Is.True);
+            Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
+            Assert.That(state.AppearanceHistory.Count, Is.EqualTo(1));
+            Assert.That(state.AppearanceHistory[0].firstLife, Is.EqualTo(1));
+            Assert.That(state.AppearanceHistory[0].lastLife, Is.EqualTo(2));
+
+            state.RebirthPersonalLife();
+            var changed = first;
+            changed.face = 3;
+            Assert.That(state.TryIncarnate(changed.ToSelection()), Is.True);
+            state = VillageState.Restore(state.Export(), rules);
+            Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Different));
+            Assert.That(state.AppearanceHistory.Count, Is.EqualTo(2));
+            Assert.That(state.AppearanceInLife(1), Is.EqualTo(first));
+            Assert.That(state.AppearanceInLife(2), Is.EqualTo(first));
+            Assert.That(state.AppearanceInLife(3), Is.EqualTo(changed));
+            Assert.That(state.AppearanceInLife(4), Is.Null);
+        }
+
+        [Test]
+        public void OlderAppearanceSavesRememberOnlyTheLookTheyActuallyStored()
+        {
+            var rules = PrototypeTestContent.Rules();
+            var look = new CharacterLook { body = 0, hair = 4, outfit = 2, face = 1 };
+            var state = VillageState.BeforeFirstLife(rules);
+            Assert.That(state.TryIncarnate(look.ToSelection()), Is.True);
+            state.RebirthPersonalLife();
+            Assert.That(state.TryIncarnate(look.ToSelection()), Is.True);
+            var legacy = state.Export();
+            legacy.schema = 25;
+            legacy.appearanceHistory = null;
+            state = VillageState.Restore(legacy, rules);
+            Assert.That(state.AppearanceInLife(1), Is.Null);
+            Assert.That(state.AppearanceInLife(2), Is.EqualTo(look));
+            Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
+            state.RebirthPersonalLife();
+            Assert.That(state.TryIncarnate(look.ToSelection()), Is.True);
+            Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
+            Assert.That(state.AppearanceHistory.Single().firstLife, Is.EqualTo(2));
+            Assert.That(state.AppearanceHistory.Single().lastLife, Is.EqualTo(3));
+        }
+
+        [Test]
         public void RebirthResetsPropertyButPreservesSkillsApCareerAndTheWorld()
         {
             var state = Funded();

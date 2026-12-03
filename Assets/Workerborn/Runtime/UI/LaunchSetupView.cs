@@ -12,15 +12,10 @@ namespace Workerborn
         [SerializeField] private GameObject characterPanel;
         [SerializeField] private TMP_Text worldChoice;
         [SerializeField] private TMP_Text characterChoice;
-        [SerializeField] private TMP_Text body;
-        [SerializeField] private TMP_Text hair;
-        [SerializeField] private TMP_Text outfit;
-        [SerializeField] private TMP_Text face;
         [SerializeField] private TMP_Text status;
         [SerializeField] private TMP_InputField worldName;
         [SerializeField] private GameObject worldCapacityRow;
         [SerializeField] private TMP_InputField worldCapacity;
-        [SerializeField] private TMP_InputField characterName;
         [SerializeField] private Button previousWorld;
         [SerializeField] private Button nextWorld;
         [SerializeField] private Button newWorld;
@@ -28,11 +23,8 @@ namespace Workerborn
         [SerializeField] private Button previousCharacter;
         [SerializeField] private Button nextCharacter;
         [SerializeField] private Button newCharacter;
+        [SerializeField] private Button editCharacter;
         [SerializeField] private Button launch;
-        [SerializeField] private Button bodyCycle;
-        [SerializeField] private Button hairCycle;
-        [SerializeField] private Button outfitCycle;
-        [SerializeField] private Button faceCycle;
         [SerializeField] private RawImage portrait;
 
         private LaunchDirectory directory;
@@ -53,27 +45,8 @@ namespace Workerborn
             useWorld.onClick.AddListener(UseWorld);
             previousCharacter.onClick.AddListener(() => ChooseCharacter(-1));
             nextCharacter.onClick.AddListener(() => ChooseCharacter(1));
-            newCharacter.onClick.AddListener(() => SetCharacter(-1));
-            bodyCycle.onClick.AddListener(() =>
-            {
-                character.look.body = 1 - character.look.body;
-                UpdateLook();
-            });
-            hairCycle.onClick.AddListener(() =>
-            {
-                character.look.hair = character.look.hair % CharacterLook.HairCount + 1;
-                UpdateLook();
-            });
-            outfitCycle.onClick.AddListener(() =>
-            {
-                character.look.outfit = character.look.outfit % CharacterLook.OutfitCount + 1;
-                UpdateLook();
-            });
-            faceCycle.onClick.AddListener(() =>
-            {
-                character.look.face = character.look.face % CharacterLook.FaceCount + 1;
-                UpdateLook();
-            });
+            newCharacter.onClick.AddListener(CreateCharacter);
+            editCharacter.onClick.AddListener(EditCharacter);
             launch.onClick.AddListener(Launch);
         }
 
@@ -114,9 +87,8 @@ namespace Workerborn
 
         internal void SetBusy(bool busy)
         {
-            launch.interactable = !busy;
-            characterName.interactable = !busy;
-            bodyCycle.interactable = hairCycle.interactable = outfitCycle.interactable = faceCycle.interactable = !busy;
+            busy |= CharacterCreationFlow.IsOpen;
+            launch.interactable = editCharacter.interactable = !busy && character != null;
             previousCharacter.interactable = nextCharacter.interactable = !busy && directory != null && directory.characters.Count > 0;
             newCharacter.interactable = !busy;
         }
@@ -189,10 +161,10 @@ namespace Workerborn
             selectingWorld = false;
             worldPanel.SetActive(false);
             characterPanel.SetActive(true);
-            if (character == null)
-                SetCharacter(directory.characters.Count > 0 ? 0 : -1);
+            if (character == null && directory.characters.Count > 0)
+                SetCharacter(0);
             else
-                UpdateLook();
+                UpdateCharacterChoice();
         }
 
         private void ChooseCharacter(int direction)
@@ -205,37 +177,64 @@ namespace Workerborn
         private void SetCharacter(int index)
         {
             characterIndex = index;
-            if (index < 0)
+            var saved = directory.characters[index];
+            character = new PortableCharacter { id = saved.id, name = saved.name, look = saved.look.Validated() };
+            UpdateCharacterChoice();
+        }
+
+        private void CreateCharacter()
+        {
+            var draft = PortableCharacter.New();
+            if (preview != null)
+                draft.look = preview.DefaultLook;
+            OpenCharacterEditor(draft, -1, CharacterCreationMode.NewProfile);
+        }
+
+        private void EditCharacter()
+        {
+            if (character != null)
+                OpenCharacterEditor(character, characterIndex, CharacterCreationMode.EditProfile);
+        }
+
+        private void OpenCharacterEditor(PortableCharacter draft, int index, CharacterCreationMode mode)
+        {
+            if (!CharacterCreationFlow.Open(this, preview != null ? preview.Appearance : null, mode,
+                draft.name, draft.look, 1, result =>
+                {
+                    if (result.HasValue)
+                    {
+                        character = new PortableCharacter { id = draft.id, name = result.Value.Name, look = result.Value.Look };
+                        characterIndex = index;
+                        status.text = "";
+                    }
+                    UpdateCharacterChoice();
+                }))
+                status.text = "캐릭터 편집 화면을 열지 못했어요.";
+            else
+                preview?.Hide();
+        }
+
+        private void UpdateCharacterChoice()
+        {
+            if (character == null)
             {
-                character = PortableCharacter.New();
-                if (preview != null)
-                    character.look = preview.DefaultLook;
+                characterIndex = -1;
+                characterChoice.text = "캐릭터를 만들어 주세요.";
+                preview?.Hide();
             }
             else
             {
-                var saved = directory.characters[index];
-                character = new PortableCharacter { id = saved.id, name = saved.name, look = saved.look.Validated() };
+                characterChoice.text = characterIndex < 0 ? character.name :
+                    $"{characterIndex + 1}/{directory.characters.Count}  {character.name}";
+                preview?.Show(character.look);
             }
-            characterChoice.text = index < 0 ? "새 캐릭터" : $"{index + 1}/{directory.characters.Count}  {character.name}";
-            characterName.SetTextWithoutNotify(character.name);
-            UpdateLook();
-        }
-
-        private void UpdateLook()
-        {
-            var look = character.look.Validated();
-            body.text = look.body == 0 ? "체형 1" : "체형 2";
-            hair.text = $"머리 {look.hair:00}";
-            outfit.text = $"의상 {look.outfit:00}";
-            face.text = $"얼굴 {look.face:00}";
-            preview?.Show(look);
+            SetBusy(false);
         }
 
         private void Launch()
         {
-            if (character == null)
+            if (character == null || CharacterCreationFlow.IsOpen)
                 return;
-            character.name = PortableCharacter.CleanName(characterName.text, "일꾼");
             character.look = character.look.Validated();
             if (!directory.Store(world, character, out var error))
             {

@@ -27,6 +27,8 @@ namespace Workerborn
             return ((look.body * HairCount + look.hair - 1) * OutfitCount + look.outfit - 1) * FaceCount + look.face - 1;
         }
 
+        public bool SameAppearance(CharacterLook other) => ToSelection() == other.ToSelection();
+
         internal static bool TryFromSelection(int selection, out CharacterLook look)
         {
             look = default;
@@ -40,5 +42,17 @@ namespace Workerborn
             look.body = selection / HairCount;
             return true;
         }
+    }
+
+    public enum LifeAppearanceChange { Unknown, Same, Different }
+
+    // Consecutive lives with exactly the same base appearance share a record.
+    // Equipment worn during a life is independent of the incarnation's look.
+    [Serializable]
+    public struct LifeAppearanceSpan
+    {
+        public int firstLife;
+        public int lastLife;
+        public CharacterLook look;
     }
 }

@@ -52,6 +52,8 @@ namespace Workerborn
 
         private void Back()
         {
+            if (CharacterCreationFlow.IsOpen)
+                return;
             if (session.Busy)
             {
                 session.CancelConnection();
@@ -113,6 +115,8 @@ namespace Workerborn
 
         private void Update()
         {
+            if (CharacterCreationFlow.IsOpen)
+                return;
             if (session.TryTakeInvite(out ulong lobby))
                 SelectProfile(multiplayerPanel, false, (_, character) => session.JoinFriend(lobby, character));
             bool ready = !session.Busy;

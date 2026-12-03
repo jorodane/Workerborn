@@ -33,7 +33,6 @@ namespace Workerborn
         private DialogueTopicDefinition topic;
         private bool atOpening, smallTalkOpen;
         private bool confirmingRebirth, confirmingEra, waitingForWorldReply;
-        private enum LookPart { Body, Hair, Face, Outfit }
         private UiActionView nextPage, goBack;
         private Sprite lockedIcon;
         private int replyCount;
@@ -394,23 +393,6 @@ namespace Workerborn
             replies[replyCount++].Bind(text, callback, enabled);
         }
 
-        private void LookOption(string label, LookPart part)
-        {
-            Reply(label, () =>
-            {
-                var look = Game.IncarnationLook;
-                switch (part)
-                {
-                    case LookPart.Body: look.body = 1 - look.body; break;
-                    case LookPart.Hair: look.hair = look.hair % CharacterLook.HairCount + 1; break;
-                    case LookPart.Face: look.face = look.face % CharacterLook.FaceCount + 1; break;
-                    case LookPart.Outfit: look.outfit = look.outfit % CharacterLook.OutfitCount + 1; break;
-                }
-                Game.PreviewIncarnationLook(look);
-                Refresh();
-            });
-        }
-
         public override void Refresh()
         {
             if (npc == null)
@@ -479,15 +461,27 @@ namespace Workerborn
 
             if (npc.Role == VillageRole.Guide && action is (DialogueAction.Greeting or DialogueAction.GuideAfter or DialogueAction.GuideSoulGrowth))
             {
-                LookOption("체형", LookPart.Body);
-                LookOption("머리", LookPart.Hair);
-                LookOption("얼굴", LookPart.Face);
-                LookOption("기본 의상", LookPart.Outfit);
-                Reply("환생하기", Game.ConfirmIncarnation, state.AwaitingIncarnation);
+                if (state.AwaitingIncarnation)
+                {
+                    if (state.Life > 1)
+                    {
+                        Reply("이 모습 그대로 환생", Game.ConfirmIncarnation);
+                        Reply("새로운 모습으로 환생", Game.OpenIncarnationEditor);
+                    }
+                    else
+                    {
+                        if (Game.HasPreparedInitialLook)
+                        {
+                            Reply("정한 모습으로 시작", Game.ConfirmIncarnation);
+                            Reply("외형 다시 편집", Game.OpenIncarnationEditor);
+                        }
+                        else
+                            Reply("캐릭터 생성", Game.OpenIncarnationEditor);
+                    }
+                }
                 if (atOpening)
                     AddTopicChoices();
-                var look = Game.IncarnationLook;
-                ShowLine($"{prose}\n\n{state.Life}번째 생 · 레벨 1\n체형 {look.body + 1}   머리 {look.hair}   얼굴 {look.face}   기본 의상 {look.outfit}");
+                ShowLine(prose);
                 return;
             }
 

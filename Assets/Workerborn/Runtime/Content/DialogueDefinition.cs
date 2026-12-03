@@ -7,7 +7,8 @@ namespace Workerborn
 
     public enum DialogueRequirementKind
     {
-        QuestStage, FarmAvailable, JobWindowOpen, MinimumEra, MinimumLife, ItemCount, NpcActivity, Weekday, CalendarEvent
+        QuestStage, FarmAvailable, JobWindowOpen, MinimumEra, MinimumLife, ItemCount, NpcActivity, Weekday, CalendarEvent,
+        AppearanceRetained, AppearanceChanged
     }
 
     [Flags]
@@ -49,6 +50,10 @@ namespace Workerborn
                 DialogueRequirementKind.NpcActivity => activity == currentActivity,
                 DialogueRequirementKind.Weekday => (weekdays & VillageCalendar.Weekday(state.Day)) != 0,
                 DialogueRequirementKind.CalendarEvent when calendarEvent != null => calendarEvent.OccursOn(state.Day),
+                DialogueRequirementKind.AppearanceRetained when state.AppearanceChange != LifeAppearanceChange.Unknown =>
+                    state.AppearanceChange == LifeAppearanceChange.Same,
+                DialogueRequirementKind.AppearanceChanged when state.AppearanceChange != LifeAppearanceChange.Unknown =>
+                    state.AppearanceChange == LifeAppearanceChange.Different,
                 _ => null
             };
             return matches.HasValue && matches.Value != invert;

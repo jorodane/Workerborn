@@ -30,7 +30,7 @@ namespace Workerborn
 
         private void UpdateDialogueFollow()
         {
-            if (village == null || village.IsWorldTransitioning || village.AwaitingWorldCommand)
+            if (CharacterCreationFlow.IsOpen || village == null || village.IsWorldTransitioning || village.AwaitingWorldCommand)
             {
                 StopDialogueFollow();
                 return;
