@@ -102,25 +102,75 @@ profile_status = text('Profile status', card, '', (460, 25), (0, -44), 15)
 profile_cancel, _ = button('Cancel name', card, '돌아가기', (188, 48), (-106, -104))
 profile_confirm, profile_confirm_label = button('Save name', card, '생성하기', (188, 48), (106, -104), accent)
 
-# Cloud layout is transparent, with actual world camera visible everywhere.
+# Cloud layout is transparent. Three pages of small outlined bubbles
+# surround the real character; no full-screen opaque editor or portrait.
 cloud = full('Cloud editor', root, active=0)
-heading = text('Cloud heading', cloud, '첫 생의 모습', (600, 44), (0, -30), 28, anchor=(.5, 1), bold=True)
-continuity = text('Continuity', cloud, '실제 모습을 보며 원하는 외형을 선택하세요.', (720, 30), (0, -72), 17, anchor=(.5, 1))
+heading = text('Cloud heading', cloud, '첫 생의 모습', (600, 44), (0, -25), 28, anchor=(.5, 1), bold=True)
+continuity = text('Continuity', cloud, '실제 모습을 보며 원하는 외형을 선택하세요.', (790, 30), (0, -64), 17, anchor=(.5, 1))
+tabs_root = centered('Appearance tabs', cloud, (490, 42), (0, -108), anchor=(.5, 1))
 text('Controls hint', cloud, 'WASD · 바닥 클릭으로 이동   |   우클릭 드래그 · 휠로 시점 조정',
      (900, 28), (0, 90), 16, anchor=(.5, 0))
-rows = []
-for part, label, initial, index, offset in [
-    ('Body', '체형', '1 / 2', 0, (-235, -60)),
-    ('Hair', '머리', '01 / 13', 1, (-235, 95)),
-    ('Face', '얼굴', '01 / 03', 2, (235, 95))]:
-    group = centered(part + ' bubble', cloud, (188, 68), offset, bg=paper)
-    bubble_image(group, paper)
-    text(part + ' title', group, label, (100, 28), (0, 14), 17, bold=True)
-    value = text(part + ' value', group, initial, (100, 23), (0, -10), 16)
-    previous, _ = button('Previous ' + part, group, '‹', (42, 46), (-66, 0), accent, 22)
-    next_button, _ = button('Next ' + part, group, '›', (42, 46), (66, 0), accent, 22)
-    rows.append(dict(part=index, bubble=ref(group['t']), value=ref(value),
-                     previous=ref(previous), next=ref(next_button)))
+rows, sliders, pages = [], [], []
+basic_left = [('Body','체형','여성',0), ('Hair','머리','01 / 13',1), ('Face','얼굴','01 / 03',2), ('Beard','수염','없음',7)]
+basic_right = [('HairColor','머리색','기본',3), ('EyeColor','눈동자색','기본',4), ('SkinColor','피부색','기본',5), ('Expression','평소 표정','기본',6)]
+face_left = [('EyeSize','눈 크기',8), ('EyeSpacing','눈 간격',9), ('EyeHeight','눈 높이',10), ('NoseHeight','코 높이',11)]
+face_right = [('NoseWidth','코 너비',12), ('MouthSize','입 크기',13), ('JawWidth','턱 너비',14), ('ChinLength','턱 길이',15)]
+body_left = [('Height','키',16), ('Shoulders','어깨 너비',17), ('Arms','팔 비율',18), ('Legs','다리 비율',19), ('Build','체형 볼륨',20)]
+body_right = [('Waist','허리 너비',21), ('Hips','골반 너비',22), ('Abdomen','배 볼륨',23), ('Bust','가슴 크기',24), ('FullnessPreview','과식 변형 미리보기',25)]
+
+def slider_row(parent, part, label, index, pos):
+    test = part == 'FullnessPreview'
+    group = centered(part+' bubble', parent, (222, 58), pos, bg=accent if test else paper)
+    bubble_image(group, accent if test else paper)
+    text(part+' title', group, label, (148, 22), (-25, 14), 16, bold=True)
+    value = text(part+' value', group, '0%' if test else '기본', (52, 22), (78, 14), 14)
+    slider = centered(part+' slider', group, (190, 27), (0, -11), bg=(.22,.31,.34,.36))
+    track = centered('Track', slider, (182, 6), (0, 0), bg=(.24,.34,.38,1))
+    data(b.image_component(track))['m_RaycastTarget']=0
+    fill = centered('Fill', track, (0, 0), bg=(.37,.68,.72,1), anchor=(0, .5))
+    fill['tr'].update(m_AnchorMin=vec(0,0), m_AnchorMax=vec(.5 if not test else 0,1),
+                      m_Pivot=vec(0,.5),m_SizeDelta=vec(0,0))
+    data(b.image_component(fill))['m_RaycastTarget']=0
+    area = centered('Handle area', slider, (172, 23))
+    handle = centered('Handle', area, (20, 22), bg=paper)
+    bubble_image(handle,paper)
+    identifier = b.selectable(slider,'Slider',b.image_component(handle),
+        m_FillRect=ref(fill['t']), m_HandleRect=ref(handle['t']),m_Direction=0,
+        m_MinValue=0 if test else -100, m_MaxValue=100, m_WholeNumbers=1,m_Value=0,
+        m_OnValueChanged=dict(m_PersistentCalls=dict(m_Calls=[])))
+    # Keyboard navigation stays in the world, rather than silently changing sliders.
+    data(identifier)['m_Navigation']['m_Mode']=0
+    return dict(part=index,bubble=ref(group['t']), value=ref(value), slider=ref(identifier))
+
+for category,title,left,right,idx in [
+    ('Basic','기본',basic_left,basic_right,0),
+    ('Face','얼굴',face_left,face_right,1),
+    ('Body','신체',body_left,body_right,2)]:
+    tab,_=button(category+' tab',tabs_root,title,(154,38),((idx-1)*166,0),accent if idx==0 else paper)
+    page=full(category+' page', cloud, active=int(idx==0))
+    groups=[]
+    for side,entries in [('left',left),('right',right)]:
+        spacing=72 if idx==0 else 65
+        h=len(entries)*spacing
+        group=centered(category+' '+side,page,(222,h),((-1 if side=='left' else 1)*350,0))
+        groups.append(group)
+        for j,entry in enumerate(entries):
+            pos=(0,h*.5-spacing*(j+.5))
+            if idx==0:
+                part,label,initial,index=entry
+                bubble=centered(part+' bubble',group,(222,64),pos,bg=paper)
+                bubble_image(bubble,paper)
+                text(part+' title',bubble,label,(118,26),(0,14),17,bold=True)
+                val=text(part+' value',bubble,initial,(118,23),(0,-10),16)
+                prev,_=button('Previous '+part,bubble,'‹',(42,44),(-85,0),accent,22)
+                nxt,_=button('Next '+part,bubble,'›',(42,44),(85,0),accent,22)
+                data(prev)['m_Navigation']['m_Mode']=0
+                data(nxt)['m_Navigation']['m_Mode']=0
+                rows.append(dict(part=index,bubble=ref(bubble['t']),value=ref(val),previous=ref(prev),next=ref(nxt)))
+            else:
+                part,label,index=entry
+                sliders.append(slider_row(group,part,label,index,pos))
+    pages.append(dict(category=idx, page=ref(page['go']),button=ref(tab),left=ref(groups[0]['t']),right=ref(groups[1]['t'])))
 
 actions = centered('Action buttons', cloud, (558, 56), (0, 42), anchor=(.5, 0))
 reset, _ = button('Reset look', actions, '초기 모습', (126, 46), (-206, 0))
@@ -141,6 +191,7 @@ b.script(root, 'UI/CharacterCreationView.cs',
     profileConfirmLabel=ref(profile_confirm_label), profileStatus=ref(profile_status),
     profileConfirm=ref(profile_confirm), profileCancel=ref(profile_cancel),
     cloudPanel=ref(cloud['t']), heading=ref(heading), continuity=ref(continuity), selectors=rows,
+    morphSelectors=sliders, pages=pages, tabBar=ref(tabs_root['go']),
     actionButtons=ref(actions['go']), confirm=ref(confirm), cancel=ref(cancel), reset=ref(reset),
     arrivalConfirmation=ref(arrival['go']), arrivalQuestion=ref(question), confirmArrival=ref(arrive),
     keepEditing=ref(keep), transition=ref(transition), standaloneInput=ref(4511101), standaloneCamera=ref(4511105))
@@ -155,4 +206,4 @@ output += standalone
 output += '--- !u!1660057539 &9223372036854775807\n' + dump({'SceneRoots': {
     'm_ObjectHideFlags': 0, 'm_Roots': [ref(root['t']), ref(4511102), ref(4511106)]}})
 path.write_text(output)
-print(f'Authored UI-only creator with {len(b.docs)} layout records, menu identity and 3 cloud selectors.')
+print(f'Authored UI-only creator with {len(b.docs)} layout records, menu identity and cloud appearance pages.')

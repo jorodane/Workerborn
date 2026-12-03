@@ -32,9 +32,7 @@ namespace Workerborn
         [SerializeField] private AnimationClip turnLeft;
         [SerializeField] private AnimationClip turnRight;
         private Animator rig;
-        private Transform waist, upperTorso;
-        private Vector3 waistScale, torsoScale;
-        private float overeating, shownOvereating;
+        private CharacterDeformation deformation;
         private PlayableGraph graph;
         private AnimationMixerPlayable mixer;
         private AnimationPlayableOutput animationOutput;
@@ -115,16 +113,7 @@ namespace Workerborn
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             humanoid = animator.isHuman;
             rig = animator;
-            waist = humanoid ? rig.GetBoneTransform(HumanBodyBones.Spine) : null;
-            upperTorso = humanoid ? rig.GetBoneTransform(HumanBodyBones.Chest) : null;
-            if (waist != null && upperTorso != null && upperTorso.parent == waist)
-            {
-                waistScale = waist.localScale;
-                torsoScale = upperTorso.localScale;
-            }
-            else
-                waist = null;
-            shownOvereating = 0f;
+            deformation = CharacterDeformation.ForAnimator(animator);
             mountFootPose = default;
             graph = PlayableGraph.Create("Workerborn existing character animations");
             graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
@@ -546,17 +535,12 @@ namespace Workerborn
             SetGesture(WorkerGesture.TimberToss);
         }
 
-        internal void SetOvereating(float amount) => overeating = Mathf.Clamp01(amount);
+        internal void SetOvereating(float amount) => deformation?.SetFullness(amount);
 
         private void LateUpdate()
         {
-            if (waist == null || upperTorso == null || shownOvereating <= 0f && overeating <= 0f)
-                return;
-            shownOvereating = Mathf.MoveTowards(shownOvereating, overeating, Time.deltaTime * 2.5f);
-            Vector3 shape = new Vector3(1f + .18f * shownOvereating, 1f, 1f + .42f * shownOvereating);
-            waist.localScale = Vector3.Scale(waistScale, shape);
-            // Compensate at the chest so the head and shoulders keep their proportions.
-            upperTorso.localScale = Vector3.Scale(torsoScale, new Vector3(1f / shape.x, 1f, 1f / shape.z));
+            deformation?.SetMotionContext(!riding && !IsStandingUp &&
+                target < (int)WorkerMotion.GroundSit && RestPose == WorkerRestPose.None);
         }
 
         internal void SetCarrying(AnimationClip clip, bool active)

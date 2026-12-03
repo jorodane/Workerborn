@@ -18,6 +18,9 @@ namespace Workerborn
         private int renderLayer = 2;
         private CharacterDefinition trialAppearance = null;
         private CharacterLook? customLook;
+        private CharacterDeformation deformation;
+        private IReadOnlyDictionary<EquipmentSlot, string> lastEquipment;
+        private VillageSettings equipmentSettings;
         private Transform headBone;
         public CharacterDefinition Appearance => trialAppearance != null ? trialAppearance :
             npc != null ? npc.Appearance : playerSettings != null ? playerSettings.Player : appearance;
@@ -37,7 +40,9 @@ namespace Workerborn
                     : (visualRoot != null ? visualRoot.position : transform.position) + Vector3.up * ((Appearance?.Height ?? 1.7f) + .21f);
             }
         }
-        internal CharacterLook CurrentLook => customLook ?? Appearance.DefaultLook;
+        internal CharacterLook CurrentLook => customLook ?? (Appearance?.DefaultLook ?? default(CharacterLook).Validated());
+        internal CharacterDeformation Deformation => deformation;
+        internal float VisualHeight => (Appearance?.Height ?? 1.7f) * (deformation?.HeightFactor ?? 1f);
 
         internal void BindPlayerSettings(VillageSettings settings)
         {
@@ -49,10 +54,37 @@ namespace Workerborn
 
         internal void ApplyProfileLook(CharacterLook look)
         {
+            var previous = CurrentLook;
             customLook = look.Validated();
-            if (Appearance?.UsesP09 == true && visualRoot != null)
-                P09Wardrobe.Apply(visualRoot, CurrentLook);
+            if (visualRoot == null)
+                return;
+            bool wardrobeChanged = !previous.SameWardrobe(CurrentLook);
+            if (Appearance?.UsesP09 == true && wardrobeChanged)
+                P09Wardrobe.Apply(visualRoot, CurrentLook, lastEquipment, equipmentSettings);
+            if (Application.isPlaying)
+            {
+                bool existed = deformation != null && deformation.transform == visualRoot;
+                EnsureDeformation();
+                if (existed && !previous.SameAppearance(CurrentLook))
+                    deformation.ApplyLook(CurrentLook, wardrobeChanged);
+            }
         }
+        // The village's Awake can bind the animation graph before an
+        // individual resident's OnEnable. Always give it the ACTUAL actor's
+        // deformation host; never create a second, generic belly effect.
+        internal CharacterDeformation EnsureDeformation()
+        {
+            if (visualRoot == null || Appearance == null)
+                return null;
+            if (deformation != null && deformation.transform == visualRoot)
+                return deformation;
+            if (Appearance.UsesP09)
+                P09Wardrobe.Apply(visualRoot, CurrentLook, lastEquipment, equipmentSettings);
+            Appearance.ToonPalette?.Apply(visualRoot);
+            deformation = CharacterDeformation.Attach(visualRoot, Appearance, CurrentLook);
+            return deformation;
+        }
+
         public Animator Animator => visualRoot != null ? visualRoot.GetComponentInChildren<Animator>() : null;
 
         [SerializeField, HideInInspector]
@@ -79,6 +111,8 @@ namespace Workerborn
 
         public void ShowEquipment(IReadOnlyDictionary<EquipmentSlot, string> equipment, VillageSettings settings)
         {
+            lastEquipment = equipment;
+            equipmentSettings = settings;
             if (visualRoot == null || visualRoot.childCount == 0)
                 return;
             var rig = visualRoot.GetChild(0);
@@ -154,6 +188,7 @@ namespace Workerborn
                 if (p09)
                     P09Wardrobe.Apply(rig, CurrentLook, equipment, settings);
                 CharacterGarment.RefreshSkin(rig);
+                deformation?.RefreshWardrobe();
             }
         }
 
@@ -169,13 +204,15 @@ namespace Workerborn
             if (Application.isPlaying)
                 SuppressBodyCollision(gameObject);
             if (Appearance?.UsesP09 == true && visualRoot != null)
-                P09Wardrobe.Apply(visualRoot, CurrentLook);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, lastEquipment, equipmentSettings);
             Appearance?.ToonPalette?.Apply(visualRoot);
             CharacterAssembler.ApplyTints(visualRoot, Appearance);
             if (visualRoot != null)
                 foreach (var child in visualRoot.GetComponentsInChildren<Transform>(true))
                     child.gameObject.layer = renderLayer;
             CharacterGarment.RefreshSkin(visualRoot);
+            if (Application.isPlaying && visualRoot != null && Appearance != null)
+                EnsureDeformation()?.ApplyLook(CurrentLook, true);
         }
 
         internal static void SuppressBodyCollision(GameObject actor)

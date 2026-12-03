@@ -90,6 +90,8 @@ namespace Workerborn
                 root.transform.localScale = Vector3.one * scale;
             }
 
+            if (Application.isPlaying)
+                CharacterDeformation.Attach(root.transform, definition, look ?? definition.DefaultLook);
             return root;
         }
 

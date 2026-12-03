@@ -65,12 +65,31 @@ namespace Workerborn.Tests
 
                 var selectors = (System.Array)typeof(CharacterCreationView).GetField("selectors", fields).GetValue(view);
                 Assert.That(selectors, Is.Not.Null);
-                Assert.That(selectors.Length, Is.EqualTo(3));
+                Assert.That(selectors.Length, Is.EqualTo(8));
                 foreach (var row in selectors)
                 {
                     Assert.That(row, Is.Not.Null);
                     foreach (string name in new[] { "bubble", "value", "previous", "next" })
                         AssertLocalReference((Object)row.GetType().GetField(name).GetValue(row), "selector." + name);
+                }
+
+                foreach (var (field, length, members) in new[]
+                {
+                    ("morphSelectors", 18, new[] { "bubble", "value", "slider" }),
+                    ("pages", 3, new[] { "page", "button", "left", "right" })
+                })
+                {
+                    var rows = (System.Array)typeof(CharacterCreationView).GetField(field, fields).GetValue(view);
+                    Assert.That(rows.Length, Is.EqualTo(length));
+                    foreach (var row in rows)
+                        foreach (string member in members)
+                            AssertLocalReference((Object)row.GetType().GetField(member).GetValue(row), field + "." + member);
+                }
+                foreach (var slider in view.GetComponentsInChildren<Slider>(true))
+                {
+                    Assert.That(slider.onValueChanged, Is.Not.Null, slider.name);
+                    Assert.That(slider.handleRect != null && slider.fillRect != null && slider.targetGraphic != null, Is.True, slider.name);
+                    Assert.That(slider.wholeNumbers, Is.True);
                 }
 
                 foreach (var button in view.GetComponentsInChildren<Button>(true))

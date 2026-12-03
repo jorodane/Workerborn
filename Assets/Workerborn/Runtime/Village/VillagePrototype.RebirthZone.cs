@@ -126,7 +126,7 @@ namespace Workerborn
             while (StillDeparting(life))
             {
                 if (!IsWorldTransitioning && !AwaitingWorldCommand && !CharacterCreationFlow.IsOpen)
-                    PerformWorld(completion, value: look.ToSelection());
+                    PerformWorld(completion, incarnationLook: returnToClouds ? (CharacterLook?)null : look);
                 yield return null;
                 if (StillDeparting(life) && !IsWorldTransitioning && !AwaitingWorldCommand)
                     yield return new WaitForSecondsRealtime(.25f);

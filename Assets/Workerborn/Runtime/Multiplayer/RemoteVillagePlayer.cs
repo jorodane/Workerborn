@@ -20,7 +20,8 @@ namespace Workerborn
         private float seatLift;
         private SessionAvatar afterStanding;
         private Transform modularModel;
-        private int lookSelection;
+        private CharacterLook presentedLook;
+        private CharacterDeformation deformation;
         private Vector3 visualBase;
         private Quaternion visualRotation;
         private VillageMount mount;
@@ -54,7 +55,8 @@ namespace Workerborn
                 if (appearance.UsesP09)
                 {
                     modularModel = model.transform;
-                    lookSelection = look.ToSelection();
+                    presentedLook = look.Validated();
+                    deformation = model.GetComponent<CharacterDeformation>();
                 }
                 var animator = model.GetComponentInChildren<Animator>();
                 animationDriver?.Initialize(animator, appearance.Idle, appearance.Run, appearance.Work, appearance.Walk);
@@ -87,10 +89,14 @@ namespace Workerborn
 
         internal void SetPose(SessionAvatar avatar, float surfaceY)
         {
-            if (modularModel != null && lookSelection != avatar.look.ToSelection())
+            if (modularModel != null && !presentedLook.SameAppearance(avatar.look))
             {
-                lookSelection = avatar.look.ToSelection();
-                P09Wardrobe.Apply(modularModel, avatar.look.Validated());
+                var next = avatar.look.Validated();
+                bool wardrobeChanged = !presentedLook.SameWardrobe(next);
+                if (wardrobeChanged)
+                    P09Wardrobe.Apply(modularModel, next);
+                deformation?.ApplyLook(next, wardrobeChanged);
+                presentedLook = next;
             }
             float height = Mathf.Abs(avatar.y - surfaceY) < 3f ? avatar.y : surfaceY;
             destination = new Vector3(avatar.x, height, avatar.z);

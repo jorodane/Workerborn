@@ -25,6 +25,12 @@ namespace Workerborn
                 player.ApplyProfileLook(look);
         }
 
+        internal void PreviewAppearanceFullness(float? fullness)
+        {
+            if (IsAppearanceEditing && player != null)
+                player.Deformation?.SetPreviewFullness(fullness);
+        }
+
         private IEnumerator EnterAppearancePresentation()
         {
             if (appearancePresentation == null)
@@ -55,6 +61,7 @@ namespace Workerborn
             if (appearancePresentation == null)
                 yield break;
             var presentation = appearancePresentation;
+            cameraRig.ReturnAppearanceFocus();
             var from = cameraRig.CaptureOrbit();
             float started = Time.unscaledTime;
             for (float progress = 0; progress < 1f; progress = (Time.unscaledTime - started) / AppearanceOrbitSeconds)
@@ -69,6 +76,8 @@ namespace Workerborn
 
         private void EndAppearancePresentation()
         {
+            if (appearancePresentation != null)
+                PreviewAppearanceFullness(null);
             appearancePresentation?.Dispose();
             appearancePresentation = null;
         }
@@ -167,7 +176,10 @@ namespace Workerborn
                 if (visibility != null)
                     visibility.enabled = visibilityWasEnabled;
                 if (game.cameraRig != null)
+                {
+                    game.cameraRig.ReturnAppearanceFocus(immediate: true);
                     game.cameraRig.BlendOrbit(HomeOrbit, HomeOrbit, 1f);
+                }
                 if (game.hud != null)
                     game.hud.EndAppearanceConcealment();
             }

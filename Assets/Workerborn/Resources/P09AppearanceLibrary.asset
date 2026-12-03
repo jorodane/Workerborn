@@ -1,0 +1,1773 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7a4c013fb9c557aa48795010f200ae0, type: 3}
+  m_Name: P09AppearanceLibrary
+  m_EditorClassIdentifier: ''
+  restBones:
+  - name: P09_Body(Clone)
+    position: {x: 0, y: 0, z: 0}
+    x: {x: 1.0, y: 0.0, z: 0.0}
+    y: {x: 0.0, y: 1.0, z: 0.0}
+    z: {x: 0.0, y: 0.0, z: 1.0}
+  - name: Facial_Hair
+    position: {x: 0.0, y: 0.0, z: 0.0}
+    x: {x: 1.0, y: 0.0, z: 9.0e-08}
+    y: {x: 9.0e-08, y: 0.0, z: -1.0}
+    z: {x: 0.0, y: 1.0, z: 0.0}
+  - name: Hair
+    position: {x: 0.0, y: 0.0, z: 0.0}
+    x: {x: 1.0, y: 0.0, z: 9.0e-08}
+    y: {x: 9.0e-08, y: 0.0, z: -1.0}
+    z: {x: 0.0, y: 1.0, z: 0.0}
+  - name: Skeleton_P09_Body
+    position: {x: 0.0, y: 0.0, z: 0.0}
+    x: {x: 1.0, y: 0.0, z: 9.0e-08}
+    y: {x: 9.0e-08, y: 0.0, z: -1.0}
+    z: {x: 0.0, y: 1.0, z: 0.0}
+  - name: root
+    position: {x: 0.0, y: 0.0, z: 0.0}
+    x: {x: 1.0, y: 0.0, z: 9.0e-08}
+    y: {x: -0.0, y: 1.0, z: 1.4e-07}
+    z: {x: -9.0e-08, y: -1.4e-07, z: 1.0}
+  - name: Hips
+    position: {x: 0.0, y: 0.94004595, z: -3.187e-05}
+    x: {x: 1.0, y: 0.0, z: 9.0e-08}
+    y: {x: -0.0, y: 1.0, z: 2.99e-06}
+    z: {x: -9.0e-08, y: -2.99e-06, z: 1.0}
+  - name: Spine
+    position: {x: 0.0, y: 1.01567995, z: -3.164e-05}
+    x: {x: -1.0, y: 0.0, z: -2.4e-07}
+    y: {x: -0.0, y: 0.99999206, z: 0.00398414}
+    z: {x: 2.4e-07, y: 0.00398414, z: -0.99999206}
+  - name: Chest
+    position: {x: -0.0, y: 1.10349235, z: 0.00031822}
+    x: {x: -1.0, y: -2.0e-08, z: -1.7e-07}
+    y: {x: 2.0e-08, y: 0.98212815, z: -0.18821313}
+    z: {x: 1.7e-07, y: -0.18821314, z: -0.98212821}
+  - name: UpperChest
+    position: {x: 0.0, y: 1.21293001, z: -0.0206542}
+    x: {x: -1.0, y: -1.0e-08, z: -1.7e-07}
+    y: {x: 1.0e-08, y: 0.98781847, z: -0.15560989}
+    z: {x: 1.7e-07, y: -0.1556099, z: -0.98781853}
+  - name: Neck
+    position: {x: 0.0, y: 1.29770618, z: -0.03400888}
+    x: {x: -1.0, y: 2.0e-08, z: -1.7e-07}
+    y: {x: -2.0e-08, y: 0.96425724, z: 0.26496726}
+    z: {x: 1.7e-07, y: 0.26496724, z: -0.96425734}
+  - name: Head
+    position: {x: 0.0, y: 1.36128511, z: -0.01653813}
+    x: {x: -1.0, y: -0.0, z: -1.7e-07}
+    y: {x: 0.0, y: 0.99999983, z: -7.3e-07}
+    z: {x: 1.7e-07, y: -7.2e-07, z: -1.00000003}
+  - name: eye_L
+    position: {x: -0.03032623, y: 1.41511657, z: 0.02560683}
+    x: {x: 6.2e-07, y: 0.99999983, z: 1.1e-07}
+    y: {x: -0.29383133, y: 7.0e-08, z: 0.95585721}
+    z: {x: 0.95585722, y: -6.3e-07, z: 0.29383135}
+  - name: eye_L_end
+    position: {x: -0.04047988, y: 1.41511657, z: 0.05863749}
+    x: {x: 6.2e-07, y: 0.99999983, z: 1.1e-07}
+    y: {x: -0.29383133, y: 7.0e-08, z: 0.95585721}
+    z: {x: 0.95585722, y: -6.3e-07, z: 0.29383135}
+  - name: eye_R
+    position: {x: 0.03032622, y: 1.41511657, z: 0.02560683}
+    x: {x: -3.5e-07, y: 0.99999983, z: 1.0e-07}
+    y: {x: 0.29383113, y: -0.0, z: 0.95585759}
+    z: {x: 0.95585746, y: 3.7e-07, z: -0.29383111}
+  - name: eye_R_end
+    position: {x: 0.04047987, y: 1.41511656, z: 0.0586375}
+    x: {x: -3.5e-07, y: 0.99999983, z: 1.0e-07}
+    y: {x: 0.29383113, y: -0.0, z: 0.95585759}
+    z: {x: 0.95585746, y: 3.7e-07, z: -0.29383111}
+  - name: shoulder_L
+    position: {x: -0.03488, y: 1.25475001, z: -0.01199981}
+    x: {x: -4.28e-05, y: 0.99999982, z: -5.433e-05}
+    y: {x: -0.97260161, y: -5.426e-05, z: -0.2324779}
+    z: {x: -0.23247793, y: 4.291e-05, z: 0.97260161}
+  - name: Arm_L
+    position: {x: -0.10730698, y: 1.24174597, z: -0.02931231}
+    x: {x: 2.44e-05, y: 0.99999982, z: 2.441e-05}
+    y: {x: -0.99999994, y: 2.44e-05, z: 3.0e-08}
+    z: {x: 0.0, y: -2.438e-05, z: 0.99999993}
+  - name: forearm_L
+    position: {x: -0.30894922, y: 1.24175091, z: -0.0293123}
+    x: {x: 1.6e-07, y: 0.99999982, z: 1.7e-07}
+    y: {x: -0.99999994, y: 1.6e-07, z: 3.3e-07}
+    z: {x: 3.0e-07, y: -1.5e-07, z: 0.99999993}
+  - name: hand_L
+    position: {x: -0.51585601, y: 1.24175095, z: -0.02931223}
+    x: {x: 0.01319339, y: 0.99991279, z: 1.8e-07}
+    y: {x: -0.99991285, y: 0.01319339, z: 1.3e-07}
+    z: {x: 1.1e-07, y: -1.6e-07, z: 0.99999993}
+  - name: finger_thumbs_proximal_L
+    position: {x: -0.5336638, y: 1.22805485, z: 0.0028909}
+    x: {x: -0.48647195, y: 0.86877691, z: -0.09258182}
+    y: {x: -0.60633185, y: -0.25940916, z: 0.75171032}
+    z: {x: 0.62905206, y: 0.42182131, z: 0.65296254}
+  - name: finger_thumbs_intermediate_L
+    position: {x: -0.55166874, y: 1.22035168, z: 0.02521281}
+    x: {x: -0.49238599, y: 0.86520295, z: -0.09475992}
+    y: {x: -0.60309356, y: -0.26065208, z: 0.75388241}
+    z: {x: 0.62756191, y: 0.42835021, z: 0.65013984}
+  - name: finger_thumbs_distal_L
+    position: {x: -0.56424954, y: 1.21491446, z: 0.04093909}
+    x: {x: -0.48101778, y: 0.87202011, z: -0.09056631}
+    y: {x: -0.60872684, y: -0.25785618, z: 0.75030784}
+    z: {x: 0.63093054, y: 0.4160416, z: 0.65485564}
+  - name: finger_thumbs_distal_L_end
+    position: {x: -0.57471362, y: 1.21048189, z: 0.05383696}
+    x: {x: -0.48101778, y: 0.87202011, z: -0.09056631}
+    y: {x: -0.60872684, y: -0.25785618, z: 0.75030784}
+    z: {x: 0.63093054, y: 0.4160416, z: 0.65485564}
+  - name: finger_index_proximal_L
+    position: {x: -0.58717106, y: 1.22750035, z: -0.00453664}
+    x: {x: -0.0354727, y: -0.00036798, z: -0.99937051}
+    y: {x: -0.99879413, y: -0.03394553, z: 0.03546477}
+    z: {x: -0.03393721, y: 0.99942344, z: 0.00083663}
+  - name: finger_index_intermediate_L
+    position: {x: -0.61845455, y: 1.22643713, z: -0.00342584}
+    x: {x: -0.0354727, y: -0.00036801, z: -0.99937051}
+    y: {x: -0.99879413, y: -0.03394553, z: 0.03546477}
+    z: {x: -0.03393721, y: 0.99942344, z: 0.00083659}
+  - name: finger_index_distal_L
+    position: {x: -0.63916497, y: 1.22573326, z: -0.00269047}
+    x: {x: -0.0354727, y: -0.00036801, z: -0.99937051}
+    y: {x: -0.99879413, y: -0.03394553, z: 0.03546477}
+    z: {x: -0.03393721, y: 0.99942344, z: 0.00083659}
+  - name: finger_index_distal_L_end
+    position: {x: -0.65944552, y: 1.22504399, z: -0.00197035}
+    x: {x: -0.0354727, y: -0.00036801, z: -0.99937051}
+    y: {x: -0.99879413, y: -0.03394553, z: 0.03546477}
+    z: {x: -0.03393721, y: 0.99942344, z: 0.00083659}
+  - name: finger_middle_proximal_L
+    position: {x: -0.58856196, y: 1.22959908, z: -0.01944484}
+    x: {x: -0.03547141, y: -0.00036795, z: -0.99937056}
+    y: {x: -0.99879426, y: -0.03394301, z: 0.03546348}
+    z: {x: -0.0339347, y: 0.99942352, z: 0.00083653}
+  - name: finger_middle_intermediate_L
+    position: {x: -0.62395995, y: 1.22839612, z: -0.01818799}
+    x: {x: -0.03547141, y: -0.00036798, z: -0.99937056}
+    y: {x: -0.99879426, y: -0.03394301, z: 0.03546348}
+    z: {x: -0.0339347, y: 0.99942352, z: 0.00083649}
+  - name: finger_middle_distal_L
+    position: {x: -0.64586299, y: 1.22765177, z: -0.0174103}
+    x: {x: -0.03547141, y: -0.00036798, z: -0.99937056}
+    y: {x: -0.99879426, y: -0.03394301, z: 0.03546348}
+    z: {x: -0.0339347, y: 0.99942352, z: 0.00083649}
+  - name: finger_middle_distal_L_end
+    position: {x: -0.66936695, y: 1.22685301, z: -0.01657576}
+    x: {x: -0.03547141, y: -0.00036798, z: -0.99937056}
+    y: {x: -0.99879426, y: -0.03394301, z: 0.03546348}
+    z: {x: -0.0339347, y: 0.99942352, z: 0.00083649}
+  - name: finger_ring_proximal_L
+    position: {x: -0.58610245, y: 1.22744953, z: -0.0338767}
+    x: {x: -0.03547197, y: -0.00036787, z: -0.99937054}
+    y: {x: -0.99879421, y: -0.033944, z: 0.03546404}
+    z: {x: -0.03393568, y: 0.99942349, z: 0.00083666}
+  - name: finger_ring_intermediate_L
+    position: {x: -0.6186359, y: 1.22634388, z: -0.03272154}
+    x: {x: -0.03547197, y: -0.00036791, z: -0.99937054}
+    y: {x: -0.99879421, y: -0.033944, z: 0.03546404}
+    z: {x: -0.03393568, y: 0.99942349, z: 0.00083662}
+  - name: finger_ring_distal_L
+    position: {x: -0.64043326, y: 1.2256031, z: -0.03194758}
+    x: {x: -0.03547197, y: -0.00036791, z: -0.99937054}
+    y: {x: -0.99879421, y: -0.033944, z: 0.03546404}
+    z: {x: -0.03393568, y: 0.99942349, z: 0.00083662}
+  - name: finger_ring_distal_L_end
+    position: {x: -0.66207235, y: 1.2248677, z: -0.03117924}
+    x: {x: -0.03547197, y: -0.00036791, z: -0.99937054}
+    y: {x: -0.99879421, y: -0.033944, z: 0.03546404}
+    z: {x: -0.03393568, y: 0.99942349, z: 0.00083662}
+  - name: finger_little_proximal_L
+    position: {x: -0.58277171, y: 1.22576298, z: -0.0471047}
+    x: {x: -0.03547256, y: -0.00036804, z: -0.99937052}
+    y: {x: -0.99879414, y: -0.03394541, z: 0.03546464}
+    z: {x: -0.0339371, y: 0.99942344, z: 0.00083655}
+  - name: finger_little_intermediate_L
+    position: {x: -0.60772115, y: 1.22491504, z: -0.04621881}
+    x: {x: -0.03547256, y: -0.00036808, z: -0.99937052}
+    y: {x: -0.99879414, y: -0.03394541, z: 0.03546464}
+    z: {x: -0.0339371, y: 0.99942344, z: 0.00083652}
+  - name: finger_little_distal_L
+    position: {x: -0.62359447, y: 1.22437556, z: -0.04565519}
+    x: {x: -0.03547256, y: -0.00036808, z: -0.99937052}
+    y: {x: -0.99879414, y: -0.03394541, z: 0.03546464}
+    z: {x: -0.0339371, y: 0.99942344, z: 0.00083652}
+  - name: finger_little_distal_L_end
+    position: {x: -0.63929559, y: 1.22384194, z: -0.04509768}
+    x: {x: -0.03547256, y: -0.00036808, z: -0.99937052}
+    y: {x: -0.99879414, y: -0.03394541, z: 0.03546464}
+    z: {x: -0.0339371, y: 0.99942344, z: 0.00083652}
+  - name: forarm_Twist_L
+    position: {x: -0.4195976, y: 1.2417501, z: -0.02931229}
+    x: {x: 3.3e-07, y: 0.99999982, z: 1.4e-07}
+    y: {x: -0.99999988, y: 3.3e-07, z: 7.0e-08}
+    z: {x: 4.0e-08, y: -1.1e-07, z: 0.99999987}
+  - name: forarm_Twist_L_end
+    position: {x: -0.51585596, y: 1.24175013, z: -0.02931228}
+    x: {x: 3.3e-07, y: 0.99999982, z: 1.4e-07}
+    y: {x: -0.99999988, y: 3.3e-07, z: 7.0e-08}
+    z: {x: 4.0e-08, y: -1.1e-07, z: 0.99999987}
+  - name: z_elbow_L
+    position: {x: -0.30894922, y: 1.24175091, z: -0.0293123}
+    x: {x: 1.7e-07, y: 0.99999976, z: 1.3e-07}
+    y: {x: 1.4e-07, y: 1.0e-07, z: -0.99999993}
+    z: {x: -0.99999984, y: 1.7e-07, z: -1.1e-07}
+  - name: z_elbow_L_end
+    position: {x: -0.30894922, y: 1.24175092, z: -0.05368445}
+    x: {x: 1.7e-07, y: 0.99999976, z: 1.3e-07}
+    y: {x: 1.4e-07, y: 1.0e-07, z: -0.99999993}
+    z: {x: -0.99999984, y: 1.7e-07, z: -1.1e-07}
+  - name: shoulder_Twist_L
+    position: {x: -0.07109363, y: 1.25474907, z: -0.0206561}
+    x: {x: -4.526e-05, y: 0.99999992, z: -5.756e-05}
+    y: {x: -0.97260163, y: -5.741e-05, z: -0.23247782}
+    z: {x: -0.2324779, y: 4.548e-05, z: 0.97260182}
+  - name: shoulder_Twist_L_end
+    position: {x: -0.10730713, y: 1.25474693, z: -0.02931209}
+    x: {x: -4.526e-05, y: 0.99999992, z: -5.756e-05}
+    y: {x: -0.97260163, y: -5.741e-05, z: -0.23247782}
+    z: {x: -0.2324779, y: 4.548e-05, z: 0.97260182}
+  - name: shoulder_R
+    position: {x: 0.03488, y: 1.25475001, z: -0.01199981}
+    x: {x: 4.325e-05, y: 0.99999998, z: -5.434e-05}
+    y: {x: 0.97260178, y: -5.47e-05, z: -0.23247787}
+    z: {x: -0.23247786, y: -4.281e-05, z: -0.97260163}
+  - name: Arm_R
+    position: {x: 0.107307, y: 1.24174605, z: -0.0293123}
+    x: {x: 2.391e-05, y: -0.99999998, z: -2.463e-05}
+    y: {x: 0.99999989, y: 2.391e-05, z: 0.0}
+    z: {x: -5.0e-08, y: -2.46e-05, z: 0.99999988}
+  - name: forearm_R
+    position: {x: 0.30894923, y: 1.24175089, z: -0.0293123}
+    x: {x: -3.3e-07, y: -0.99999998, z: -2.9e-07}
+    y: {x: 0.99999989, y: -3.3e-07, z: 3.0e-07}
+    z: {x: -3.4e-07, y: -2.6e-07, z: 0.99999988}
+  - name: hand_R
+    position: {x: 0.51585601, y: 1.24175082, z: -0.02931223}
+    x: {x: 0.01319627, y: -0.99991291, z: -3.1e-07}
+    y: {x: 0.99991276, y: 0.01319627, z: -4.0e-08}
+    z: {x: -0.0, y: -2.9e-07, z: 0.99999988}
+  - name: finger_thumbs_proximal_R
+    position: {x: 0.53366384, y: 1.22805466, z: 0.00289089}
+    x: {x: -0.48647238, y: -0.8687772, z: 0.09257808}
+    y: {x: 0.60633258, y: -0.25941339, z: 0.75170804}
+    z: {x: -0.62905085, y: 0.42181845, z: 0.65296548}
+  - name: finger_thumbs_intermediate_R
+    position: {x: 0.55166882, y: 1.22035145, z: 0.02521279}
+    x: {x: -0.49238631, y: -0.86520331, z: 0.09475614}
+    y: {x: 0.60309426, y: -0.26065627, z: 0.75388005}
+    z: {x: -0.62756077, y: 0.42834724, z: 0.65014283}
+  - name: finger_thumbs_distal_R
+    position: {x: 0.56424961, y: 1.21491392, z: 0.04093908}
+    x: {x: -0.48101809, y: -0.87202031, z: 0.09056244}
+    y: {x: 0.60872751, y: -0.25786042, z: 0.75030549}
+    z: {x: -0.63092925, y: 0.41603854, z: 0.65485845}
+  - name: finger_thumbs_distal_R_end
+    position: {x: 0.5747137, y: 1.21048128, z: 0.05383691}
+    x: {x: -0.48101809, y: -0.87202031, z: 0.09056244}
+    y: {x: 0.60872751, y: -0.25786042, z: 0.75030549}
+    z: {x: -0.63092925, y: 0.41603854, z: 0.65485845}
+  - name: finger_index_proximal_R
+    position: {x: 0.5871711, y: 1.22750031, z: -0.00453666}
+    x: {x: -0.03547192, y: 0.00036798, z: 0.99937049}
+    y: {x: 0.99879426, y: -0.03394112, z: 0.03546393}
+    z: {x: 0.0339328, y: 0.99942375, z: 0.00083644}
+  - name: finger_index_intermediate_R
+    position: {x: 0.61845465, y: 1.22643722, z: -0.00342588}
+    x: {x: -0.03547192, y: 0.00036801, z: 0.99937049}
+    y: {x: 0.99879426, y: -0.03394112, z: 0.03546393}
+    z: {x: 0.0339328, y: 0.99942375, z: 0.00083641}
+  - name: finger_index_distal_R
+    position: {x: 0.63916518, y: 1.22573344, z: -0.00269052}
+    x: {x: -0.03547192, y: 0.00036801, z: 0.99937049}
+    y: {x: 0.99879426, y: -0.03394112, z: 0.03546393}
+    z: {x: 0.0339328, y: 0.99942375, z: 0.00083641}
+  - name: finger_index_distal_R_end
+    position: {x: 0.65944573, y: 1.22504426, z: -0.00197042}
+    x: {x: -0.03547192, y: 0.00036801, z: 0.99937049}
+    y: {x: 0.99879426, y: -0.03394112, z: 0.03546393}
+    z: {x: 0.0339328, y: 0.99942375, z: 0.00083641}
+  - name: finger_middle_proximal_R
+    position: {x: 0.58856199, y: 1.22959905, z: -0.01944486}
+    x: {x: -0.03547335, y: 0.0003678, z: 0.99937044}
+    y: {x: 0.99879412, y: -0.03394383, z: 0.03546534}
+    z: {x: 0.0339355, y: 0.99942366, z: 0.00083677}
+  - name: finger_middle_intermediate_R
+    position: {x: 0.62396002, y: 1.22839605, z: -0.01818794}
+    x: {x: -0.03547335, y: 0.00036783, z: 0.99937044}
+    y: {x: 0.99879412, y: -0.03394383, z: 0.03546534}
+    z: {x: 0.0339355, y: 0.99942366, z: 0.00083673}
+  - name: finger_middle_distal_R
+    position: {x: 0.64586317, y: 1.22765168, z: -0.0174102}
+    x: {x: -0.03547335, y: 0.00036783, z: 0.99937044}
+    y: {x: 0.99879412, y: -0.03394383, z: 0.03546534}
+    z: {x: 0.0339355, y: 0.99942366, z: 0.00083673}
+  - name: finger_middle_distal_R_end
+    position: {x: 0.66936712, y: 1.2268529, z: -0.01657562}
+    x: {x: -0.03547335, y: 0.00036783, z: 0.99937044}
+    y: {x: 0.99879412, y: -0.03394383, z: 0.03546534}
+    z: {x: 0.0339355, y: 0.99942366, z: 0.00083673}
+  - name: finger_ring_proximal_R
+    position: {x: 0.58610248, y: 1.22744949, z: -0.03387671}
+    x: {x: -0.03547089, y: 0.00036784, z: 0.99937053}
+    y: {x: 0.99879436, y: -0.03393935, z: 0.03546289}
+    z: {x: 0.03393103, y: 0.99942381, z: 0.00083649}
+  - name: finger_ring_intermediate_R
+    position: {x: 0.61863599, y: 1.22634399, z: -0.03272159}
+    x: {x: -0.03547089, y: 0.00036787, z: 0.99937053}
+    y: {x: 0.99879436, y: -0.03393935, z: 0.03546289}
+    z: {x: 0.03393103, y: 0.99942381, z: 0.00083646}
+  - name: finger_ring_distal_R
+    position: {x: 0.64043347, y: 1.22560331, z: -0.03194765}
+    x: {x: -0.03547089, y: 0.00036787, z: 0.99937053}
+    y: {x: 0.99879436, y: -0.03393935, z: 0.03546289}
+    z: {x: 0.03393103, y: 0.99942381, z: 0.00083646}
+  - name: finger_ring_distal_R_end
+    position: {x: 0.66207256, y: 1.224868, z: -0.03117934}
+    x: {x: -0.03547089, y: 0.00036787, z: 0.99937053}
+    y: {x: 0.99879436, y: -0.03393935, z: 0.03546289}
+    z: {x: 0.03393103, y: 0.99942381, z: 0.00083646}
+  - name: finger_little_proximal_R
+    position: {x: 0.58277175, y: 1.22576293, z: -0.04710471}
+    x: {x: -0.03547195, y: 0.00036809, z: 0.99937049}
+    y: {x: 0.99879426, y: -0.03394102, z: 0.03546396}
+    z: {x: 0.0339327, y: 0.99942375, z: 0.00083633}
+  - name: finger_little_intermediate_R
+    position: {x: 0.60772125, y: 1.22491509, z: -0.04621883}
+    x: {x: -0.03547195, y: 0.00036812, z: 0.99937049}
+    y: {x: 0.99879426, y: -0.03394102, z: 0.03546396}
+    z: {x: 0.0339327, y: 0.99942375, z: 0.0008363}
+  - name: finger_little_distal_R
+    position: {x: 0.62359463, y: 1.22437569, z: -0.04565521}
+    x: {x: -0.03547195, y: 0.00036812, z: 0.99937049}
+    y: {x: 0.99879426, y: -0.03394102, z: 0.03546396}
+    z: {x: 0.0339327, y: 0.99942375, z: 0.0008363}
+  - name: finger_little_distal_R_end
+    position: {x: 0.63929574, y: 1.22384213, z: -0.04509772}
+    x: {x: -0.03547195, y: 0.00036812, z: 0.99937049}
+    y: {x: 0.99879426, y: -0.03394102, z: 0.03546396}
+    z: {x: 0.0339327, y: 0.99942375, z: 0.0008363}
+  - name: forarm_Twist_R
+    position: {x: 0.41959765, y: 1.24175002, z: -0.02931229}
+    x: {x: -2.9e-07, y: -0.99999988, z: -2.0e-07}
+    y: {x: 0.99999979, y: -2.9e-07, z: 1.2e-07}
+    z: {x: -1.6e-07, y: -1.8e-07, z: 1.00000008}
+  - name: forarm_Twist_R_end
+    position: {x: 0.51585601, y: 1.24174999, z: -0.02931228}
+    x: {x: -2.9e-07, y: -0.99999988, z: -2.0e-07}
+    y: {x: 0.99999979, y: -2.9e-07, z: 1.2e-07}
+    z: {x: -1.6e-07, y: -1.8e-07, z: 1.00000008}
+  - name: z_elbow_R
+    position: {x: 0.30894923, y: 1.24175089, z: -0.0293123}
+    x: {x: -3.0e-07, y: -0.99999988, z: -2.3e-07}
+    y: {x: -9.0e-08, y: 2.1e-07, z: -0.99999988}
+    z: {x: 0.99999979, y: -3.0e-07, z: -1.4e-07}
+  - name: z_elbow_R_end
+    position: {x: 0.30894922, y: 1.2417509, z: -0.05368444}
+    x: {x: -3.0e-07, y: -0.99999988, z: -2.3e-07}
+    y: {x: -9.0e-08, y: 2.1e-07, z: -0.99999988}
+    z: {x: 0.99999979, y: -3.0e-07, z: -1.4e-07}
+  - name: shoulder_Twist_R
+    position: {x: 0.07109365, y: 1.25474917, z: -0.02065609}
+    x: {x: 4.586e-05, y: 1.00000008, z: -5.762e-05}
+    y: {x: 0.97260182, y: -5.8e-05, z: -0.23247774}
+    z: {x: -0.23247773, y: -4.54e-05, z: -0.97260166}
+  - name: shoulder_Twist_R_end
+    position: {x: 0.10730716, y: 1.25474701, z: -0.02931208}
+    x: {x: 4.586e-05, y: 1.00000008, z: -5.762e-05}
+    y: {x: 0.97260182, y: -5.8e-05, z: -0.23247774}
+    z: {x: -0.23247773, y: -4.54e-05, z: -0.97260166}
+  - name: ShieldTarget_Back
+    position: {x: 2.0e-08, y: 1.14553995, z: -0.20869622}
+    x: {x: -1.0, y: 0.0, z: -9.0e-08}
+    y: {x: -9.0e-08, y: -5.0e-08, z: 0.99999988}
+    z: {x: 0.0, y: 0.99999982, z: 7.0e-08}
+  - name: ShieldTarget_Back_end
+    position: {x: 1.0e-08, y: 1.14553995, z: -0.1140653}
+    x: {x: -1.0, y: 0.0, z: -9.0e-08}
+    y: {x: -9.0e-08, y: -5.0e-08, z: 0.99999988}
+    z: {x: 0.0, y: 0.99999982, z: 7.0e-08}
+  - name: WeaponTarget_Back
+    position: {x: 0.0501652, y: 1.26202855, z: -0.11999981}
+    x: {x: 0.88518401, y: -0.46522467, z: 0.00392713}
+    y: {x: 0.46522827, y: 0.88519064, z: 1.6e-07}
+    z: {x: -0.00347634, y: 0.00182689, z: 0.99999223}
+  - name: WeaponTarget_Back_end
+    position: {x: 0.09939094, y: 1.35569045, z: -0.11999979}
+    x: {x: 0.88518401, y: -0.46522467, z: 0.00392713}
+    y: {x: 0.46522827, y: 0.88519064, z: 1.6e-07}
+    z: {x: -0.00347634, y: 0.00182689, z: 0.99999223}
+  - name: bust_01_L
+    position: {x: -0.04006287, y: 1.17021107, z: 0.03094855}
+    x: {x: -0.92472488, y: 1.2e-07, z: -0.38063602}
+    y: {x: -0.38063604, y: -1.9e-07, z: 0.92472493}
+    z: {x: 4.0e-08, y: 0.99999988, z: 2.5e-07}
+  - name: bust_02_L
+    position: {x: -0.08087364, y: 1.17021093, z: 0.13009506}
+    x: {x: 0.92461561, y: 0.0, z: 0.38090137}
+    y: {x: 0.3809014, y: 1.7e-07, z: -0.92461566}
+    z: {x: -6.0e-08, y: 0.99999988, z: 1.7e-07}
+  - name: bust_02_L_end
+    position: {x: -0.0581177, y: 1.17021094, z: 0.07485638}
+    x: {x: 0.92461561, y: 0.0, z: 0.38090137}
+    y: {x: 0.3809014, y: 1.7e-07, z: -0.92461566}
+    z: {x: -6.0e-08, y: 0.99999988, z: 1.7e-07}
+  - name: bust_01_R
+    position: {x: 0.04006287, y: 1.17021107, z: 0.03094855}
+    x: {x: -0.92472497, y: -1.9e-07, z: 0.38063581}
+    y: {x: 0.38063581, y: -2.3e-07, z: 0.92472496}
+    z: {x: -9.0e-08, y: 0.99999984, z: 3.0e-07}
+  - name: bust_02_R
+    position: {x: 0.08087362, y: 1.17021115, z: 0.13009507}
+    x: {x: 0.92461561, y: 1.2e-07, z: -0.38090138}
+    y: {x: -0.38090138, y: 2.6e-07, z: -0.9246156}
+    z: {x: -2.0e-08, y: 0.99999994, z: 3.1e-07}
+  - name: bust_02_R_end
+    position: {x: 0.05811769, y: 1.17021117, z: 0.07485639}
+    x: {x: 0.92461561, y: 1.2e-07, z: -0.38090138}
+    y: {x: -0.38090138, y: 2.6e-07, z: -0.9246156}
+    z: {x: -2.0e-08, y: 0.99999994, z: 3.1e-07}
+  - name: Upper_Leg_L
+    position: {x: -0.08815024, y: 0.88805979, z: -3.167e-05}
+    x: {x: 1.0, y: 1.41e-06, z: 7.2e-07}
+    y: {x: 1.41e-06, y: -1.0, z: 2.64e-06}
+    z: {x: 7.2e-07, y: -2.64e-06, z: -1.0}
+  - name: Lower_Leg_L
+    position: {x: -0.0881497, y: 0.50659121, z: -0.01783587}
+    x: {x: 1.0, y: 1.1e-07, z: 2.0e-07}
+    y: {x: 1.1e-07, y: -1.0, z: -2.1e-07}
+    z: {x: 2.0e-07, y: 2.1e-07, z: -1.0}
+  - name: Foot_L
+    position: {x: -0.08814966, y: 0.09502853, z: -0.01783596}
+    x: {x: 1.0, y: -1.12e-06, z: -3.6e-07}
+    y: {x: -5.1e-07, y: -0.68226767, z: 0.73110247}
+    z: {x: -1.06e-06, y: -0.73110243, z: -0.68226763}
+  - name: Toes_L
+    position: {x: -0.08814971, y: 0.02611549, z: 0.05600969}
+    x: {x: -1.0, y: -1.0e-08, z: -5.0e-08}
+    y: {x: -5.0e-08, y: -3.0e-07, z: 0.99999997}
+    z: {x: -1.0e-08, y: 0.99999997, z: 2.4e-07}
+  - name: Toes_L_end
+    position: {x: -0.08814971, y: 0.02611548, z: 0.10412996}
+    x: {x: -1.0, y: -1.0e-08, z: -5.0e-08}
+    y: {x: -5.0e-08, y: -3.0e-07, z: 0.99999997}
+    z: {x: -1.0e-08, y: 0.99999997, z: 2.4e-07}
+  - name: z_knee_L
+    position: {x: -0.08869775, y: 0.50659119, z: -3.066e-05}
+    x: {x: 1.0, y: 0.0, z: 9.0e-08}
+    y: {x: -9.0e-08, y: -3.0e-07, z: 1.0}
+    z: {x: 0.0, y: -1.0, z: -3.0e-07}
+  - name: z_knee_L_end
+    position: {x: -0.08869775, y: 0.50659118, z: 0.04845035}
+    x: {x: 1.0, y: 0.0, z: 9.0e-08}
+    y: {x: -9.0e-08, y: -3.0e-07, z: 1.0}
+    z: {x: 0.0, y: -1.0, z: -3.0e-07}
+  - name: Osiri_L
+    position: {x: -0.08815023, y: 0.9127211, z: -3.166e-05}
+    x: {x: 1.0, y: 0.0, z: 9.0e-08}
+    y: {x: 9.0e-08, y: 1.6e-07, z: -1.0}
+    z: {x: -0.0, y: 1.0, z: 1.6e-07}
+  - name: Osiri_L.001
+    position: {x: -0.08815023, y: 0.9127211, z: -0.01067902}
+    x: {x: 1.0, y: 0.0, z: -1.2e-07}
+    y: {x: -1.2e-07, y: 1.1e-07, z: -1.0}
+    z: {x: -0.0, y: 1.0, z: 1.1e-07}
+  - name: Osiri_L.001_end
+    position: {x: -0.08815023, y: 0.9127211, z: -0.08152967}
+    x: {x: 1.0, y: 0.0, z: -1.2e-07}
+    y: {x: -1.2e-07, y: 1.1e-07, z: -1.0}
+    z: {x: -0.0, y: 1.0, z: 1.1e-07}
+  - name: Upper_Leg_R
+    position: {x: 0.08815024, y: 0.88805979, z: -3.165e-05}
+    x: {x: 1.0, y: -1.41e-06, z: -5.4e-07}
+    y: {x: -1.41e-06, y: -1.0, z: 2.64e-06}
+    z: {x: -5.4e-07, y: -2.64e-06, z: -1.0}
+  - name: Lower_Leg_R
+    position: {x: 0.08814971, y: 0.50659121, z: -0.01783586}
+    x: {x: 1.0, y: -1.1e-07, z: -2.0e-08}
+    y: {x: -1.1e-07, y: -1.0, z: -2.1e-07}
+    z: {x: -2.0e-08, y: 2.1e-07, z: -1.0}
+  - name: Foot_R
+    position: {x: 0.08814966, y: 0.09502853, z: -0.01783594}
+    x: {x: 1.0, y: 1.12e-06, z: 5.3e-07}
+    y: {x: 3.8e-07, y: -0.68226767, z: 0.73110247}
+    z: {x: 1.18e-06, y: -0.73110243, z: -0.68226763}
+  - name: Toes_R
+    position: {x: 0.0881497, y: 0.02611549, z: 0.0560097}
+    x: {x: -1.0, y: 1.0e-08, z: -1.2e-07}
+    y: {x: -1.2e-07, y: -3.0e-07, z: 0.99999997}
+    z: {x: 1.0e-08, y: 0.99999997, z: 2.4e-07}
+  - name: Toes_R_end
+    position: {x: 0.0881497, y: 0.02611548, z: 0.10412998}
+    x: {x: -1.0, y: 1.0e-08, z: -1.2e-07}
+    y: {x: -1.2e-07, y: -3.0e-07, z: 0.99999997}
+    z: {x: 1.0e-08, y: 0.99999997, z: 2.4e-07}
+  - name: z_knee_R
+    position: {x: 0.08869775, y: 0.50659119, z: -3.064e-05}
+    x: {x: 1.0, y: -0.0, z: 9.0e-08}
+    y: {x: -9.0e-08, y: -3.0e-07, z: 1.0}
+    z: {x: -0.0, y: -1.0, z: -3.0e-07}
+  - name: z_knee_R_end
+    position: {x: 0.08869774, y: 0.50659118, z: 0.04845036}
+    x: {x: 1.0, y: -0.0, z: 9.0e-08}
+    y: {x: -9.0e-08, y: -3.0e-07, z: 1.0}
+    z: {x: -0.0, y: -1.0, z: -3.0e-07}
+  - name: Osiri_R
+    position: {x: 0.08815023, y: 0.9127211, z: -3.165e-05}
+    x: {x: 1.0, y: 0.0, z: 9.0e-08}
+    y: {x: 9.0e-08, y: 1.6e-07, z: -1.0}
+    z: {x: -0.0, y: 1.0, z: 1.6e-07}
+  - name: Osiri_R.001
+    position: {x: 0.08815023, y: 0.9127211, z: -0.010679}
+    x: {x: 1.0, y: -0.0, z: 3.0e-07}
+    y: {x: 3.0e-07, y: 1.1e-07, z: -1.0}
+    z: {x: 0.0, y: 1.0, z: 1.1e-07}
+  - name: Osiri_R.001_end
+    position: {x: 0.08815025, y: 0.9127211, z: -0.08152965}
+    x: {x: 1.0, y: -0.0, z: 3.0e-07}
+    y: {x: 3.0e-07, y: 1.1e-07, z: -1.0}
+    z: {x: 0.0, y: 1.0, z: 1.1e-07}
+  - name: TighBone_L
+    position: {x: -0.00313633, y: 1.02580702, z: -3.164e-05}
+    x: {x: 0.61862081, y: -0.78568118, z: 0.00376646}
+    y: {x: -0.78568675, y: -0.61862519, z: -1.0e-07}
+    z: {x: 0.0023301, y: -0.00295919, z: -0.99999301}
+  - name: TighBone_L_end
+    position: {x: -0.1036189, y: 0.94669018, z: -3.165e-05}
+    x: {x: 0.61862081, y: -0.78568118, z: 0.00376646}
+    y: {x: -0.78568675, y: -0.61862519, z: -1.0e-07}
+    z: {x: 0.0023301, y: -0.00295919, z: -0.99999301}
+  - name: TighBone_R
+    position: {x: 0.00313633, y: 1.02580702, z: -3.164e-05}
+    x: {x: 0.61862071, y: 0.78568138, z: -0.00376648}
+    y: {x: 0.78568695, y: -0.6186251, z: 4.0e-08}
+    z: {x: -0.00233, y: -0.00295929, z: -0.99999311}
+  - name: TighBone_R_end
+    position: {x: 0.10361892, y: 0.9466902, z: -3.163e-05}
+    x: {x: 0.61862071, y: 0.78568138, z: -0.00376648}
+    y: {x: 0.78568695, y: -0.6186251, z: 4.0e-08}
+    z: {x: -0.00233, y: -0.00295929, z: -0.99999311}
+  - name: Leg_Crotch_R
+    position: {x: 0.00259527, y: 0.95779055, z: -3.165e-05}
+    x: {x: 0.8024726, y: 0.50869776, z: -0.31187197}
+    y: {x: 0.59285265, y: -0.62056437, z: 0.51325004}
+    z: {x: 0.06755252, y: -0.59676328, z: -0.79956879}
+  - name: Leg_Crotch_R_end
+    position: {x: 0.06814238, y: 0.88917957, z: 0.05671442}
+    x: {x: 0.8024726, y: 0.50869776, z: -0.31187197}
+    y: {x: 0.59285265, y: -0.62056437, z: 0.51325004}
+    z: {x: 0.06755252, y: -0.59676328, z: -0.79956879}
+  - name: Leg_Crotch_L
+    position: {x: -0.00259527, y: 0.95779055, z: -3.165e-05}
+    x: {x: 0.80247248, y: -0.50869767, z: 0.31187209}
+    y: {x: -0.5928527, y: -0.62056424, z: 0.51325013}
+    z: {x: -0.0675525, y: -0.59676356, z: -0.79956883}
+  - name: Leg_Crotch_L_end
+    position: {x: -0.06814238, y: 0.88917958, z: 0.05671443}
+    x: {x: 0.80247248, y: -0.50869767, z: 0.31187209}
+    y: {x: -0.5928527, y: -0.62056424, z: 0.51325013}
+    z: {x: -0.0675525, y: -0.59676356, z: -0.79956883}
+  morphs:
+  - control: 8
+    face: 1
+    regions:
+    - center: {x: 0.0303, y: 1.412, z: 0.051}
+      radius: {x: 0.033, y: 0.03, z: 0.034}
+      translation: {x: 0.0, y: 0.0, z: 0.0}
+      stretch: {x: 0.2052, y: 0.228, z: 0.0456}
+      mirrored: 1
+  - control: 9
+    face: 1
+    regions:
+    - center: {x: 0.0303, y: 1.412, z: 0.051}
+      radius: {x: 0.033, y: 0.03, z: 0.034}
+      translation: {x: 0.0057, y: 0.0, z: 0.0}
+      stretch: {x: 0.0, y: 0.0, z: 0.0}
+      mirrored: 1
+  - control: 10
+    face: 1
+    regions:
+    - center: {x: 0.0303, y: 1.412, z: 0.051}
+      radius: {x: 0.033, y: 0.03, z: 0.034}
+      translation: {x: 0.0, y: 0.00532, z: 0.0}
+      stretch: {x: 0.0, y: 0.0, z: 0.0}
+      mirrored: 1
+  - control: 11
+    face: 1
+    regions:
+    - center: {x: 0, y: 1.385, z: 0.076}
+      radius: {x: 0.023, y: 0.027, z: 0.028}
+      translation: {x: 0.0, y: 0.0, z: 0.00912}
+      stretch: {x: 0.0, y: 0.0, z: 0.0}
+      mirrored: 0
+  - control: 12
+    face: 1
+    regions:
+    - center: {x: 0, y: 1.383, z: 0.075}
+      radius: {x: 0.026, y: 0.023, z: 0.03}
+      translation: {x: 0.0, y: 0.0, z: 0.0}
+      stretch: {x: 0.3192, y: 0.0, z: 0.0}
+      mirrored: 0
+  - control: 13
+    face: 1
+    regions:
+    - center: {x: 0, y: 1.357, z: 0.062}
+      radius: {x: 0.038, y: 0.021, z: 0.033}
+      translation: {x: 0.0, y: 0.0, z: 0.0}
+      stretch: {x: 0.2736, y: 0.1824, z: 0.0304}
+      mirrored: 0
+  - control: 14
+    face: 1
+    regions:
+    - center: {x: 0, y: 1.355, z: 0.036}
+      radius: {x: 0.095, y: 0.042, z: 0.083}
+      translation: {x: 0.0, y: 0.0, z: 0.0}
+      stretch: {x: 0.19, y: 0.0, z: 0.0}
+      mirrored: 0
+  - control: 15
+    face: 1
+    regions:
+    - center: {x: 0, y: 1.337, z: 0.042}
+      radius: {x: 0.058, y: 0.03, z: 0.043}
+      translation: {x: 0.0, y: -0.0076, z: 0.0}
+      stretch: {x: 0.0, y: 0.0, z: 0.0}
+      mirrored: 0
+  - control: 20
+    face: 0
+    regions:
+    - center: {x: 0, y: 1.105, z: 0}
+      radius: {x: 0.235, y: 0.265, z: 0.21}
+      translation: {x: 0, y: 0, z: 0}
+      stretch: {x: 0.2, y: 0, z: 0.18}
+      mirrored: 0
+    - center: {x: 0.278, y: 1.242, z: -0.029}
+      radius: {x: 0.245, y: 0.106, z: 0.117}
+      translation: {x: 0, y: 0, z: 0}
+      stretch: {x: 0, y: 0.19, z: 0.19}
+      mirrored: 1
+    - center: {x: 0.088, y: 0.625, z: -0.005}
+      radius: {x: 0.105, y: 0.325, z: 0.13}
+      translation: {x: 0, y: 0, z: 0}
+      stretch: {x: 0.23, y: 0, z: 0.23}
+      mirrored: 1
+  - control: 21
+    face: 0
+    regions:
+    - center: {x: 0, y: 1.035, z: 0}
+      radius: {x: 0.205, y: 0.128, z: 0.175}
+      translation: {x: 0, y: 0, z: 0}
+      stretch: {x: 0.29, y: 0, z: 0.09}
+      mirrored: 0
+  - control: 22
+    face: 0
+    regions:
+    - center: {x: 0, y: 0.912, z: -0.005}
+      radius: {x: 0.235, y: 0.155, z: 0.185}
+      translation: {x: 0, y: 0, z: 0}
+      stretch: {x: 0.23, y: 0, z: 0.18}
+      mirrored: 0
+  - control: 23
+    face: 0
+    regions:
+    - center: {x: 0, y: 1.035, z: 0.065}
+      radius: {x: 0.2, y: 0.178, z: 0.157}
+      translation: {x: 0, y: 0, z: 0.054}
+      stretch: {x: 0.1, y: 0, z: 0.03}
+      mirrored: 0
+  expressions:
+  - label: 기본
+    weights: []
+  - label: 미소
+    weights:
+    - renderer: Female_Face_01
+      shape: Brows_High
+      weight: 20.0
+    - renderer: Female_Face_01
+      shape: Brows_Soft
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Eye_Smile
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Brows_High
+      weight: 20.0
+    - renderer: Female_Face_02
+      shape: Brows_Soft
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Eye_Smile
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Brows_High
+      weight: 20.0
+    - renderer: Female_Face_03
+      shape: Brows_Soft
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Eye_Smile
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Brows_High
+      weight: 20.0
+    - renderer: Male_Face_01
+      shape: Brows_Soft
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Eye_Smile
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Brows_High
+      weight: 20.0
+    - renderer: Male_Face_02
+      shape: Brows_Soft
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Eye_Smile
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Brows_High
+      weight: 20.0
+    - renderer: Male_Face_03
+      shape: Brows_Soft
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Eye_Smile
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Male_FacialHair_01
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Male_FacialHair_02
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Male_FacialHair_03
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Male_FacialHair_04
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Male_FacialHair_05
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Male_FacialHair_06
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Male_FacialHair_07
+      shape: Mouth_Smile
+      weight: 100.0
+    - renderer: Male_FacialHair_08
+      shape: Mouth_Smile
+      weight: 100.0
+  - label: 즐거움
+    weights:
+    - renderer: Female_Face_01
+      shape: Brows_High
+      weight: 25.0
+    - renderer: Female_Face_01
+      shape: Brows_Positive
+      weight: 30.0
+    - renderer: Female_Face_01
+      shape: Brows_Soft
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Eye_Fun
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Eye_Smile
+      weight: 15.0
+    - renderer: Female_Face_01
+      shape: Mouth_Smile_Teeth
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Brows_High
+      weight: 25.0
+    - renderer: Female_Face_02
+      shape: Brows_Positive
+      weight: 30.0
+    - renderer: Female_Face_02
+      shape: Brows_Soft
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Eye_Fun
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Eye_Smile
+      weight: 15.0
+    - renderer: Female_Face_02
+      shape: Mouth_Smile_Teeth
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Brows_High
+      weight: 25.0
+    - renderer: Female_Face_03
+      shape: Brows_Positive
+      weight: 30.0
+    - renderer: Female_Face_03
+      shape: Brows_Soft
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Eye_Fun
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Eye_Smile
+      weight: 15.0
+    - renderer: Female_Face_03
+      shape: Mouth_Smile_Teeth
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Brows_High
+      weight: 30.0
+    - renderer: Male_Face_01
+      shape: Brows_Positive
+      weight: 35.0
+    - renderer: Male_Face_01
+      shape: Brows_Soft
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Eye_Fun
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Eye_Smile
+      weight: 15.0
+    - renderer: Male_Face_01
+      shape: Mouth_Smile_Teeth
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Brows_High
+      weight: 30.0
+    - renderer: Male_Face_02
+      shape: Brows_Positive
+      weight: 35.0
+    - renderer: Male_Face_02
+      shape: Brows_Soft
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Eye_Fun
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Eye_Smile
+      weight: 15.0
+    - renderer: Male_Face_02
+      shape: Mouth_Smile_Teeth
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Brows_High
+      weight: 30.0
+    - renderer: Male_Face_03
+      shape: Brows_Positive
+      weight: 35.0
+    - renderer: Male_Face_03
+      shape: Brows_Soft
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Eye_Fun
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Eye_Smile
+      weight: 15.0
+    - renderer: Male_Face_03
+      shape: Mouth_Smile_Teeth
+      weight: 100.0
+    - renderer: Male_FacialHair_01
+      shape: Mouth_Smile_Big
+      weight: 100.0
+    - renderer: Male_FacialHair_02
+      shape: Mouth_Smile_Big
+      weight: 100.0
+    - renderer: Male_FacialHair_03
+      shape: Mouth_Smile_Big
+      weight: 100.0
+    - renderer: Male_FacialHair_04
+      shape: Mouth_Smile_Big
+      weight: 100.0
+    - renderer: Male_FacialHair_05
+      shape: Mouth_Smile_Big
+      weight: 100.0
+    - renderer: Male_FacialHair_06
+      shape: Mouth_Smile_Big
+      weight: 100.0
+    - renderer: Male_FacialHair_07
+      shape: Mouth_Smile_Big
+      weight: 100.0
+    - renderer: Male_FacialHair_08
+      shape: Mouth_Smile_Big
+      weight: 100.0
+  - label: 또렷함
+    weights:
+    - renderer: Female_Face_01
+      shape: Brows_Flat
+      weight: 25.0
+    - renderer: Female_Face_01
+      shape: Brows_Hard
+      weight: 25.0
+    - renderer: Female_Face_01
+      shape: Brows_Low
+      weight: 75.0
+    - renderer: Female_Face_01
+      shape: Eye_Damage
+      weight: 25.0
+    - renderer: Female_Face_01
+      shape: Eye_Flat
+      weight: 10.0
+    - renderer: Female_Face_01
+      shape: Eye_Hard
+      weight: 25.0
+    - renderer: Female_Face_02
+      shape: Brows_Flat
+      weight: 25.0
+    - renderer: Female_Face_02
+      shape: Brows_Hard
+      weight: 25.0
+    - renderer: Female_Face_02
+      shape: Brows_Low
+      weight: 75.0
+    - renderer: Female_Face_02
+      shape: Eye_Damage
+      weight: 25.0
+    - renderer: Female_Face_02
+      shape: Eye_Flat
+      weight: 10.0
+    - renderer: Female_Face_02
+      shape: Eye_Hard
+      weight: 25.0
+    - renderer: Female_Face_03
+      shape: Brows_Flat
+      weight: 25.0
+    - renderer: Female_Face_03
+      shape: Brows_Hard
+      weight: 25.0
+    - renderer: Female_Face_03
+      shape: Brows_Low
+      weight: 75.0
+    - renderer: Female_Face_03
+      shape: Eye_Damage
+      weight: 25.0
+    - renderer: Female_Face_03
+      shape: Eye_Flat
+      weight: 10.0
+    - renderer: Female_Face_03
+      shape: Eye_Hard
+      weight: 25.0
+    - renderer: Male_Face_01
+      shape: Brows_Flat
+      weight: 25.0
+    - renderer: Male_Face_01
+      shape: Brows_Hard
+      weight: 25.0
+    - renderer: Male_Face_01
+      shape: Brows_Low
+      weight: 85.0
+    - renderer: Male_Face_01
+      shape: Eye_Damage
+      weight: 25.0
+    - renderer: Male_Face_01
+      shape: Eye_Flat
+      weight: 10.0
+    - renderer: Male_Face_01
+      shape: Eye_Hard
+      weight: 25.0
+    - renderer: Male_Face_02
+      shape: Brows_Flat
+      weight: 25.0
+    - renderer: Male_Face_02
+      shape: Brows_Hard
+      weight: 25.0
+    - renderer: Male_Face_02
+      shape: Brows_Low
+      weight: 85.0
+    - renderer: Male_Face_02
+      shape: Eye_Damage
+      weight: 25.0
+    - renderer: Male_Face_02
+      shape: Eye_Flat
+      weight: 10.0
+    - renderer: Male_Face_02
+      shape: Eye_Hard
+      weight: 25.0
+    - renderer: Male_Face_03
+      shape: Brows_Flat
+      weight: 25.0
+    - renderer: Male_Face_03
+      shape: Brows_Hard
+      weight: 25.0
+    - renderer: Male_Face_03
+      shape: Brows_Low
+      weight: 85.0
+    - renderer: Male_Face_03
+      shape: Eye_Damage
+      weight: 25.0
+    - renderer: Male_Face_03
+      shape: Eye_Flat
+      weight: 10.0
+    - renderer: Male_Face_03
+      shape: Eye_Hard
+      weight: 25.0
+  - label: 새침함
+    weights:
+    - renderer: Female_Face_01
+      shape: Brows_Flat
+      weight: 75.0
+    - renderer: Female_Face_01
+      shape: Brows_Low
+      weight: 75.0
+    - renderer: Female_Face_01
+      shape: Eye_Jito
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Eye_ShrinkPupil
+      weight: 60.0
+    - renderer: Female_Face_01
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Female_Face_02
+      shape: Brows_Flat
+      weight: 75.0
+    - renderer: Female_Face_02
+      shape: Brows_Low
+      weight: 75.0
+    - renderer: Female_Face_02
+      shape: Eye_Jito
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Eye_ShrinkPupil
+      weight: 60.0
+    - renderer: Female_Face_02
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Female_Face_03
+      shape: Brows_Flat
+      weight: 75.0
+    - renderer: Female_Face_03
+      shape: Brows_Low
+      weight: 75.0
+    - renderer: Female_Face_03
+      shape: Eye_Jito
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Eye_ShrinkPupil
+      weight: 60.0
+    - renderer: Female_Face_03
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Male_Face_01
+      shape: Brows_Flat
+      weight: 90.0
+    - renderer: Male_Face_01
+      shape: Brows_Low
+      weight: 90.0
+    - renderer: Male_Face_01
+      shape: Eye_Jito
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Eye_ShrinkPupil
+      weight: 60.0
+    - renderer: Male_Face_01
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_Face_02
+      shape: Brows_Flat
+      weight: 90.0
+    - renderer: Male_Face_02
+      shape: Brows_Low
+      weight: 90.0
+    - renderer: Male_Face_02
+      shape: Eye_Jito
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Eye_ShrinkPupil
+      weight: 60.0
+    - renderer: Male_Face_02
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_Face_03
+      shape: Brows_Flat
+      weight: 90.0
+    - renderer: Male_Face_03
+      shape: Brows_Low
+      weight: 90.0
+    - renderer: Male_Face_03
+      shape: Eye_Jito
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Eye_ShrinkPupil
+      weight: 60.0
+    - renderer: Male_Face_03
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_01
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_02
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_03
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_04
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_05
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_06
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_07
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_08
+      shape: Mouth_Negative
+      weight: 40.0
+  - label: 슬픔
+    weights:
+    - renderer: Female_Face_01
+      shape: Brows_Down
+      weight: 50.0
+    - renderer: Female_Face_01
+      shape: Brows_Low
+      weight: 50.0
+    - renderer: Female_Face_01
+      shape: Brows_Negative
+      weight: 68.3
+    - renderer: Female_Face_01
+      shape: Eye_Blink
+      weight: 20.0
+    - renderer: Female_Face_01
+      shape: Eye_Fun
+      weight: 15.0
+    - renderer: Female_Face_01
+      shape: Eye_Jito
+      weight: 20.0
+    - renderer: Female_Face_01
+      shape: Eye_Soft
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Brows_Down
+      weight: 50.0
+    - renderer: Female_Face_02
+      shape: Brows_Low
+      weight: 50.0
+    - renderer: Female_Face_02
+      shape: Brows_Negative
+      weight: 68.3
+    - renderer: Female_Face_02
+      shape: Eye_Blink
+      weight: 20.0
+    - renderer: Female_Face_02
+      shape: Eye_Fun
+      weight: 15.0
+    - renderer: Female_Face_02
+      shape: Eye_Jito
+      weight: 20.0
+    - renderer: Female_Face_02
+      shape: Eye_Soft
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Brows_Down
+      weight: 50.0
+    - renderer: Female_Face_03
+      shape: Brows_Low
+      weight: 50.0
+    - renderer: Female_Face_03
+      shape: Brows_Negative
+      weight: 68.3
+    - renderer: Female_Face_03
+      shape: Eye_Blink
+      weight: 20.0
+    - renderer: Female_Face_03
+      shape: Eye_Fun
+      weight: 15.0
+    - renderer: Female_Face_03
+      shape: Eye_Jito
+      weight: 20.0
+    - renderer: Female_Face_03
+      shape: Eye_Soft
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Brows_Down
+      weight: 30.0
+    - renderer: Male_Face_01
+      shape: Brows_Low
+      weight: 35.0
+    - renderer: Male_Face_01
+      shape: Brows_Negative
+      weight: 80.0
+    - renderer: Male_Face_01
+      shape: Eye_Blink
+      weight: 15.0
+    - renderer: Male_Face_01
+      shape: Eye_Fun
+      weight: 20.0
+    - renderer: Male_Face_01
+      shape: Eye_Jito
+      weight: 40.0
+    - renderer: Male_Face_01
+      shape: Eye_Soft
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_Face_02
+      shape: Brows_Down
+      weight: 30.0
+    - renderer: Male_Face_02
+      shape: Brows_Low
+      weight: 35.0
+    - renderer: Male_Face_02
+      shape: Brows_Negative
+      weight: 80.0
+    - renderer: Male_Face_02
+      shape: Eye_Blink
+      weight: 15.0
+    - renderer: Male_Face_02
+      shape: Eye_Fun
+      weight: 20.0
+    - renderer: Male_Face_02
+      shape: Eye_Jito
+      weight: 40.0
+    - renderer: Male_Face_02
+      shape: Eye_Soft
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_Face_03
+      shape: Brows_Down
+      weight: 30.0
+    - renderer: Male_Face_03
+      shape: Brows_Low
+      weight: 35.0
+    - renderer: Male_Face_03
+      shape: Brows_Negative
+      weight: 80.0
+    - renderer: Male_Face_03
+      shape: Eye_Blink
+      weight: 15.0
+    - renderer: Male_Face_03
+      shape: Eye_Fun
+      weight: 20.0
+    - renderer: Male_Face_03
+      shape: Eye_Jito
+      weight: 40.0
+    - renderer: Male_Face_03
+      shape: Eye_Soft
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_01
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_02
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_03
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_04
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_05
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_06
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_07
+      shape: Mouth_Negative
+      weight: 40.0
+    - renderer: Male_FacialHair_08
+      shape: Mouth_Negative
+      weight: 40.0
+  - label: 놀람
+    weights:
+    - renderer: Female_Face_01
+      shape: Brows_High
+      weight: 60.0
+    - renderer: Female_Face_01
+      shape: Brows_Positive
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Brows_Up
+      weight: 25.0
+    - renderer: Female_Face_01
+      shape: Eye_Big
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Eye_ShrinkPupil
+      weight: 50.0
+    - renderer: Female_Face_01
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Female_Face_02
+      shape: Brows_High
+      weight: 60.0
+    - renderer: Female_Face_02
+      shape: Brows_Positive
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Brows_Up
+      weight: 25.0
+    - renderer: Female_Face_02
+      shape: Eye_Big
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Eye_ShrinkPupil
+      weight: 50.0
+    - renderer: Female_Face_02
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Female_Face_03
+      shape: Brows_High
+      weight: 60.0
+    - renderer: Female_Face_03
+      shape: Brows_Positive
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Brows_Up
+      weight: 25.0
+    - renderer: Female_Face_03
+      shape: Eye_Big
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Eye_ShrinkPupil
+      weight: 50.0
+    - renderer: Female_Face_03
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Male_Face_01
+      shape: Brows_High
+      weight: 50.0
+    - renderer: Male_Face_01
+      shape: Brows_Positive
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Brows_Up
+      weight: 15.0
+    - renderer: Male_Face_01
+      shape: Eye_Big
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Eye_ShrinkPupil
+      weight: 50.0
+    - renderer: Male_Face_01
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Male_Face_02
+      shape: Brows_High
+      weight: 50.0
+    - renderer: Male_Face_02
+      shape: Brows_Positive
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Brows_Up
+      weight: 15.0
+    - renderer: Male_Face_02
+      shape: Eye_Big
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Eye_ShrinkPupil
+      weight: 50.0
+    - renderer: Male_Face_02
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Male_Face_03
+      shape: Brows_High
+      weight: 50.0
+    - renderer: Male_Face_03
+      shape: Brows_Positive
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Brows_Up
+      weight: 15.0
+    - renderer: Male_Face_03
+      shape: Eye_Big
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Eye_ShrinkPupil
+      weight: 50.0
+    - renderer: Male_Face_03
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Male_FacialHair_01
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Male_FacialHair_02
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Male_FacialHair_03
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Male_FacialHair_04
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Male_FacialHair_05
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Male_FacialHair_06
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Male_FacialHair_07
+      shape: Mouth_Negative
+      weight: 50.0
+    - renderer: Male_FacialHair_08
+      shape: Mouth_Negative
+      weight: 50.0
+  - label: 화남
+    weights:
+    - renderer: Female_Face_01
+      shape: Brows_Hard
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Brows_Low
+      weight: 73.7
+    - renderer: Female_Face_01
+      shape: Eye_Big
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Eye_Hard
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Brows_Hard
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Brows_Low
+      weight: 73.7
+    - renderer: Female_Face_02
+      shape: Eye_Big
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Eye_Hard
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Brows_Hard
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Brows_Low
+      weight: 73.7
+    - renderer: Female_Face_03
+      shape: Eye_Big
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Eye_Hard
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Brows_Hard
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Eye_Big
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Eye_Hard
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Brows_Hard
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Eye_Big
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Eye_Hard
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Brows_Hard
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Eye_Big
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Eye_Hard
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Male_FacialHair_01
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Male_FacialHair_02
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Male_FacialHair_03
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Male_FacialHair_04
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Male_FacialHair_05
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Male_FacialHair_06
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Male_FacialHair_07
+      shape: Mouth_Shout
+      weight: 100.0
+    - renderer: Male_FacialHair_08
+      shape: Mouth_Shout
+      weight: 100.0
+  - label: 아픔
+    weights:
+    - renderer: Female_Face_01
+      shape: Brows_Hard
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Eye_Damage
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Brows_Hard
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Eye_Damage
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Brows_Hard
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Eye_Damage
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Brows_Hard
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Eye_Damage
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Brows_Hard
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Eye_Damage
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Brows_Hard
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Eye_Damage
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Male_FacialHair_01
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Male_FacialHair_02
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Male_FacialHair_03
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Male_FacialHair_04
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Male_FacialHair_05
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Male_FacialHair_06
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Male_FacialHair_07
+      shape: Mouth_Clench
+      weight: 100.0
+    - renderer: Male_FacialHair_08
+      shape: Mouth_Clench
+      weight: 100.0
+  - label: 난처함
+    weights:
+    - renderer: Female_Face_01
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Brows_Negative
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Brows_Weak
+      weight: 20.0
+    - renderer: Female_Face_01
+      shape: Eye_Flat
+      weight: 100.0
+    - renderer: Female_Face_01
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Brows_Negative
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Brows_Weak
+      weight: 20.0
+    - renderer: Female_Face_02
+      shape: Eye_Flat
+      weight: 100.0
+    - renderer: Female_Face_02
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Brows_Negative
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Brows_Weak
+      weight: 20.0
+    - renderer: Female_Face_03
+      shape: Eye_Flat
+      weight: 100.0
+    - renderer: Female_Face_03
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Brows_Negative
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Brows_Weak
+      weight: 20.0
+    - renderer: Male_Face_01
+      shape: Eye_Flat
+      weight: 100.0
+    - renderer: Male_Face_01
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Brows_Negative
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Brows_Weak
+      weight: 20.0
+    - renderer: Male_Face_02
+      shape: Eye_Flat
+      weight: 100.0
+    - renderer: Male_Face_02
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Brows_Low
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Brows_Negative
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Brows_Weak
+      weight: 20.0
+    - renderer: Male_Face_03
+      shape: Eye_Flat
+      weight: 100.0
+    - renderer: Male_Face_03
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Male_FacialHair_01
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Male_FacialHair_02
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Male_FacialHair_03
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Male_FacialHair_04
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Male_FacialHair_05
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Male_FacialHair_06
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Male_FacialHair_07
+      shape: Mouth_Tongue
+      weight: 100.0
+    - renderer: Male_FacialHair_08
+      shape: Mouth_Tongue
+      weight: 100.0

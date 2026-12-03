@@ -56,6 +56,7 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/DedicatedAdminProtocol.cs" Link="DedicatedAdminProtocol.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageChatText.cs" Link="VillageChatText.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Characters/CharacterLook.cs" Link="CharacterLook.cs" />
+    <Compile Include="../../Assets/Workerborn/Tests/EditMode/CharacterLookTests.cs" Link="CharacterLookTests.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Characters/CharacterGaze.cs" Link="CharacterGaze.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Characters/CharacterEmote.cs" Link="CharacterEmote.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageTcpPeer.cs" Link="VillageTcpPeer.cs" />

@@ -1,3 +1,4 @@
+using System;
 using UnityEditor;
 using UnityEngine;
 
@@ -13,6 +14,7 @@ namespace Workerborn.Editor
         private bool dirty = true;
         private int seenRevision = -1;
         private CharacterPartDefinition[] partLibrary;
+        private bool showP09Basic = true, showP09Face, showP09Body;
         private void OnEnable()
         {
             EditorApplication.projectChanged += InvalidateLibrary;
@@ -46,7 +48,6 @@ namespace Workerborn.Editor
                 "skinTint",
                 "clothingTint",
                 "useP09",
-                "p09Look",
                 "rightHandSocket",
                 "leftHandSocket",
                 "idle",
@@ -57,6 +58,8 @@ namespace Workerborn.Editor
 
             )
                 EditorGUILayout.PropertyField(serializedObject.FindProperty(field), true);
+            if (serializedObject.FindProperty("useP09").boolValue)
+                DrawP09Look();
             serializedObject.ApplyModifiedProperties();
             if (EditorGUI.EndChangeCheck())
             {
@@ -70,6 +73,58 @@ namespace Workerborn.Editor
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
                 if (GUILayout.Button("이 외형으로 마을 테스트"))
                     VillagePrototypeMenu.PlayWithAppearance((CharacterDefinition)target);
+        }
+
+        private void DrawP09Look()
+        {
+            var property = serializedObject.FindProperty("p09Look");
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("P09 외형", EditorStyles.boldLabel);
+            void Control(AppearanceControl control)
+            {
+                var range = CharacterLook.RangeOf(control);
+                string name = control.ToString();
+                name = char.ToLowerInvariant(name[0]) + name.Substring(1);
+                var container = control >= AppearanceControl.Height ? property.FindPropertyRelative("bodyShape") :
+                    control >= AppearanceControl.EyeSize ? property.FindPropertyRelative("faceShape") : property;
+                var value = container.FindPropertyRelative(name);
+                bool male = property.FindPropertyRelative("body").intValue == 1;
+                if (control == AppearanceControl.Beard && !male || control == AppearanceControl.Bust && male)
+                {
+                    value.intValue = 0;
+                    return;
+                }
+                int current = Math.Clamp(value.intValue, range.Minimum, range.Maximum);
+                if (control < AppearanceControl.EyeSize)
+                {
+                    var labels = new string[range.Maximum - range.Minimum + 1];
+                    for (int i = 0; i < labels.Length; i++)
+                        labels[i] = CharacterLook.DisplayValue(control, i + range.Minimum);
+                    value.intValue = range.Minimum + EditorGUILayout.Popup(CharacterLook.LabelOf(control),
+                        current - range.Minimum, labels);
+                }
+                else
+                    value.intValue = EditorGUILayout.IntSlider(CharacterLook.LabelOf(control), current, range.Minimum, range.Maximum);
+            }
+            showP09Basic = EditorGUILayout.Foldout(showP09Basic, "기본 외형과 색상", true);
+            if (showP09Basic)
+            {
+                foreach (AppearanceControl control in Enum.GetValues(typeof(AppearanceControl)))
+                    if (control < AppearanceControl.EyeSize)
+                        Control(control);
+                var outfit = property.FindPropertyRelative("outfit");
+                outfit.intValue = EditorGUILayout.IntSlider("NPC 기본 의상", Math.Clamp(outfit.intValue, 1, CharacterLook.OutfitCount), 1, CharacterLook.OutfitCount);
+            }
+            showP09Face = EditorGUILayout.Foldout(showP09Face, "얼굴 형태", true);
+            if (showP09Face)
+                foreach (AppearanceControl control in Enum.GetValues(typeof(AppearanceControl)))
+                    if (control >= AppearanceControl.EyeSize && control < AppearanceControl.Height)
+                        Control(control);
+            showP09Body = EditorGUILayout.Foldout(showP09Body, "신체 비율", true);
+            if (showP09Body)
+                foreach (AppearanceControl control in Enum.GetValues(typeof(AppearanceControl)))
+                    if (control >= AppearanceControl.Height && control < AppearanceControl.FullnessPreview)
+                        Control(control);
         }
 
         private void DrawPart(string propertyName, string label, CharacterPartSlot slot)
@@ -157,6 +212,8 @@ namespace Workerborn.Editor
                 var animator = model.GetComponentInChildren<Animator>();
                 if (definition.Idle != null)
                     definition.Idle.SampleAnimation(animator != null ? animator.gameObject : model.transform.GetChild(0).gameObject, 0f);
+                if (definition.UsesP09)
+                    CharacterDeformation.Attach(model.transform, definition, definition.DefaultLook);
                 dirty = false;
             }
 

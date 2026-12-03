@@ -84,6 +84,7 @@ namespace Workerborn
             }
 
             var state = inClouds ? VillageState.BeforeFirstLife(State.Rules) : new VillageState(State.Rules);
+            state.RememberInitialAppearance(actor.CurrentLook);
             state.LearnSkill(SkillId.HarvestAcquisition, SkillProgression.MaxRank);
             BindWorker(actor, character, state, id);
             character.EnsureNavigation();
@@ -117,6 +118,8 @@ namespace Workerborn
                     try
                     {
                         var state = VillageState.Restore(saved, State.Rules);
+                        if (character.Actor != null)
+                            state.RememberInitialAppearance(character.Actor.CurrentLook);
                         state.LearnSkill(SkillId.HarvestAcquisition, SkillProgression.MaxRank);
                         character.SetCharacterState(state);
                         RestoreCharacterPosition(character, saved);

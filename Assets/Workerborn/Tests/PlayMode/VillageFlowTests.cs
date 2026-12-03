@@ -1078,6 +1078,8 @@ namespace Workerborn.Tests
             Assert.That(game.WorldCamera, Is.SameAs(camera));
             Assert.That(game.PlayerActor, Is.SameAs(actor));
             Assert.That(actor.VisualRoot, Is.SameAs(visual));
+            Assert.That(actor.VisualRoot.GetComponentsInChildren<CharacterDeformation>(true).Length, Is.EqualTo(1));
+            Assert.That(CharacterDeformation.ForAnimator(actor.Animator), Is.SameAs(actor.Deformation));
             Assert.That(camera.cullingMask, Is.EqualTo((1 << actor.RenderLayer) | (homeMask & (1 << VillageWeather.SkyLayer))));
             Assert.That(camera.backgroundColor, Is.EqualTo(cloudBackground));
             Assert.That(game.CameraRig.Distance, Is.EqualTo(3.4f).Within(.1f));
@@ -1135,6 +1137,29 @@ namespace Workerborn.Tests
                 InputSystem.RemoveDevice(keyboard);
                 InputSystem.RemoveDevice(mouse);
             }
+            Button CreatorButton(string name) => editor.GetComponentsInChildren<Button>(true).Single(button => button.name == name);
+            Slider CreatorSlider(string name) => editor.GetComponentsInChildren<Slider>(true).Single(slider => slider.name == name);
+            CreatorButton("Face tab").onClick.Invoke();
+            yield return Until(() => game.CameraRig.Distance < 1f, 2f);
+            CreatorSlider("NoseHeight slider").value = 65f;
+            Assert.That(game.PlayerActor.CurrentLook.faceShape.noseHeight, Is.EqualTo(65));
+            var faceMesh = actor.VisualRoot.GetComponentsInChildren<SkinnedMeshRenderer>().Single(renderer =>
+                P09MorphMesh.IsFace(renderer.name) && renderer.name.Contains("_Face_"));
+            int nose = faceMesh.sharedMesh.GetBlendShapeIndex(P09MorphMesh.ShapeName(AppearanceControl.NoseHeight, true));
+            Assert.That(nose, Is.GreaterThanOrEqualTo(0));
+            Assert.That(faceMesh.GetBlendShapeWeight(nose), Is.EqualTo(65).Within(.01f));
+
+            CreatorButton("Body tab").onClick.Invoke();
+            yield return Until(() => game.CameraRig.Distance > 3f, 2f);
+            CreatorSlider("Abdomen slider").value = 30f;
+            float fullnessBefore = game.State.Overeating;
+            var draftBeforePreview = editor.DraftLook;
+            CreatorSlider("FullnessPreview slider").value = 100f;
+            yield return Until(() => actor.Deformation.DisplayedFullness > .99f, 2f);
+            Assert.That(actor.Deformation.EffectiveAbdomen, Is.EqualTo(.615f).Within(.01f));
+            Assert.That(game.State.Overeating, Is.EqualTo(fullnessBefore));
+            Assert.That(editor.DraftLook, Is.EqualTo(draftBeforePreview));
+            Assert.That(game.State.LifeLook, Is.EqualTo(committedLook));
             var cloudPosition = game.Worker.transform.position;
             FindButton(editor, "취소").onClick.Invoke();
             yield return Until(() => !CharacterCreationFlow.IsOpen && !game.State.HasDepartedForIncarnation && !game.IsWorldTransitioning, 8f);
@@ -1147,6 +1172,7 @@ namespace Workerborn.Tests
             Assert.That(fade.gameObject.activeSelf, Is.False);
             Assert.That(game.Hud.IsSpeakingWith(guide), Is.False);
             Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(original));
+            Assert.That(actor.Deformation.DisplayedFullness, Is.EqualTo(game.State.Overeating).Within(.01f));
             Assert.That(game.IsAppearanceEditing || game.Hud.AppearanceUiConcealed, Is.False);
             Assert.That(camera.cullingMask, Is.EqualTo(homeMask));
             Assert.That(game.CameraRig.Distance, Is.EqualTo(homeOrbit.Distance));
@@ -1158,7 +1184,10 @@ namespace Workerborn.Tests
             yield return Until(() => UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
             editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
             Assert.That(editor.DraftLook, Is.EqualTo(original), "A cancelled draft is not applied to the cloud character.");
-            var look = new CharacterLook { body = 1, hair = 7, face = 2, outfit = original.outfit };
+            var look = new CharacterLook { body = 1, hair = 7, face = 2, outfit = original.outfit,
+                hairColor = 3, eyeColor = 4, skinColor = 2, beard = 2, expression = 1,
+                faceShape = new CharacterFaceShape { eyeSize = 45, noseHeight = -35 },
+                bodyShape = new CharacterBodyShape { height = 20, abdomen = 40, shoulders = 15 } };
             SelectCreatorLook(editor, look);
             FindButton(editor, "외형 확정").onClick.Invoke();
             Assert.That(game.AppearanceNavigationAllowed, Is.False);
@@ -1214,31 +1243,51 @@ namespace Workerborn.Tests
                 button.onClick = null;
                 button.targetGraphic = null;
             }
+            foreach (var slider in view.GetComponentsInChildren<Slider>(true))
+            {
+                slider.onValueChanged = null;
+                slider.targetGraphic = null;
+                slider.handleRect = null;
+                slider.fillRect = null;
+            }
         }
 
         private static void SelectCreatorLook(CharacterCreationView editor, CharacterLook look)
         {
-            var buttons = editor.GetComponentsInChildren<Button>();
-            void Choose(string part, Func<CharacterLook, int> value, int count)
+            Button Button(string name) => editor.GetComponentsInChildren<Button>(true).Single(button => button.name == name);
+            Button("Basic tab").onClick.Invoke();
+            foreach (AppearanceControl control in System.Enum.GetValues(typeof(AppearanceControl)))
             {
-                var next = buttons.Single(button => button.name == "Next " + part);
-                for (int i = 0; i < count && value(editor.DraftLook) != value(look); i++)
+                if (control >= AppearanceControl.EyeSize || !CharacterLook.Available(control, look))
+                    continue;
+                var range = CharacterLook.RangeOf(control);
+                var next = Button("Next " + control);
+                for (int i = range.Minimum; i <= range.Maximum && editor.DraftLook.ValueOf(control) != look.ValueOf(control); i++)
                     next.onClick.Invoke();
-                Assert.That(value(editor.DraftLook), Is.EqualTo(value(look)));
+                Assert.That(editor.DraftLook.ValueOf(control), Is.EqualTo(look.ValueOf(control)), control.ToString());
             }
-            Choose("Body", value => value.body, 2);
-            Choose("Hair", value => value.hair, CharacterLook.HairCount);
-            Choose("Face", value => value.face, CharacterLook.FaceCount);
-            Assert.That(editor.DraftLook.outfit, Is.EqualTo(look.outfit));
+            Button("Face tab").onClick.Invoke();
+            foreach (var slider in editor.GetComponentsInChildren<Slider>())
+                if (System.Enum.TryParse(slider.name.Replace(" slider", ""), out AppearanceControl control))
+                    slider.value = look.ValueOf(control);
+            Button("Body tab").onClick.Invoke();
+            foreach (var slider in editor.GetComponentsInChildren<Slider>())
+                if (System.Enum.TryParse(slider.name.Replace(" slider", ""), out AppearanceControl control) &&
+                    control != AppearanceControl.FullnessPreview && CharacterLook.Available(control, look))
+                    slider.value = look.ValueOf(control);
+            Button("Basic tab").onClick.Invoke();
+            Assert.That(editor.DraftLook, Is.EqualTo(look.Validated()));
         }
 
         [UnityTest]
         public IEnumerator RebirthCanKeepItsLookOrChooseAnotherInTheSharedScene()
         {
             var rules = game.State.Rules;
-            var oldLook = new CharacterLook { body = 1, hair = 6, face = 2, outfit = 5 };
+            var oldLook = new CharacterLook { body = 1, hair = 6, face = 2, outfit = 5,
+                skinColor = 3, hairColor = 5, beard = 1, faceShape = new CharacterFaceShape { jawWidth = 30 },
+                bodyShape = new CharacterBodyShape { arms = -25, abdomen = 40 } };
             var waiting = VillageState.BeforeFirstLife(rules);
-            Assert.That(waiting.TryIncarnate(oldLook.ToSelection()), Is.True);
+            Assert.That(waiting.TryIncarnate(oldLook), Is.True);
             waiting.RebirthPersonalLife();
             Assert.That(VillageSaveStore.TrySave(waiting.Export(), out _), Is.True);
             yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);

@@ -39,6 +39,38 @@ namespace Workerborn
         private bool rightClickAllowed;
         private bool middlePressed;
         private Vector2 pressPoint;
+        private bool faceFocus, appearanceFocusZoom;
+        private float faceBlend, focusStarted, focusDistanceFrom, focusPitchFrom;
+        internal Vector3 AppearanceHeadFocus
+        {
+            get
+            {
+                var actor = game?.PlayerActor;
+                var rig = actor?.Animator;
+                var head = rig != null && rig.isHuman && rig.avatar != null && rig.avatar.isValid ? rig.GetBoneTransform(HumanBodyBones.Head) : null;
+                float height = actor?.VisualHeight ?? 1.7f;
+                return head != null ? head.position + Vector3.up * height * .04f :
+                    target.position + Vector3.up * height * .9f;
+            }
+        }
+
+        internal void FocusAppearance(bool face)
+        {
+            if (game?.IsAppearanceEditing != true || faceFocus == face)
+                return;
+            faceFocus = face;
+            appearanceFocusZoom = true;
+            focusStarted = Time.unscaledTime;
+            focusDistanceFrom = distance;
+            focusPitchFrom = pitch;
+        }
+
+        internal void ReturnAppearanceFocus(bool immediate = false)
+        {
+            faceFocus = appearanceFocusZoom = false;
+            if (immediate)
+                faceBlend = 0f;
+        }
         public bool RightClickThisFrame { get; private set; }
         internal bool IsOrbiting { get; private set; }
         public float Distance => distance;
@@ -136,6 +168,7 @@ namespace Workerborn
                 if ((rightDragged || middlePressed) && canOrbit)
                 {
                     IsOrbiting = true;
+                    appearanceFocusZoom = false;
                     Vector2 delta = WorkerbornInput.Look;
                     yaw += delta.x * orbitSensitivity;
                     pitch = Mathf.Clamp(pitch - delta.y * orbitSensitivity, pitchLimits.x, pitchLimits.y);
@@ -143,7 +176,14 @@ namespace Workerborn
             }
 
             if (!transitioning && canAdjustView && !overUi)
-                distance = OrbitZoom.Apply(distance, WorkerbornInput.Scroll, minimumDistance, maximumDistance, zoomSensitivity);
+            {
+                float scroll = WorkerbornInput.Scroll;
+                if (!Mathf.Approximately(scroll, 0f))
+                    appearanceFocusZoom = false;
+                float near = faceFocus && game?.IsAppearanceEditing == true ? .58f : minimumDistance;
+                if (!appearanceFocusZoom)
+                    distance = OrbitZoom.Apply(distance, scroll, near, maximumDistance, zoomSensitivity);
+            }
             if (rightPressed && (yaw != previousYaw || pitch != previousPitch || distance != previousDistance))
                 rightViewMoved = true;
 
@@ -167,14 +207,29 @@ namespace Workerborn
 
         private void LateUpdate()
         {
-            if (target != null)
-                UpdatePose();
+            if (target == null)
+                return;
+            faceBlend = Mathf.MoveTowards(faceBlend, faceFocus ? 1f : 0f, Time.unscaledDeltaTime * 5f);
+            if (appearanceFocusZoom)
+            {
+                float progress = Mathf.Clamp01((Time.unscaledTime - focusStarted) / .28f);
+                float blend = Mathf.SmoothStep(0f, 1f, progress);
+                distance = Mathf.Lerp(focusDistanceFrom, faceFocus ? .89f : 3.4f, blend);
+                pitch = Mathf.Lerp(focusPitchFrom, faceFocus ? 1f : 8f, blend);
+                appearanceFocusZoom = progress < 1f;
+            }
+            UpdatePose();
         }
 
         private void UpdatePose()
         {
             Vector3 anchor = target.position;
             focus = anchor + Vector3.up * pivotHeight;
+            if (game?.IsAppearanceEditing == true && game.PlayerActor != null)
+            {
+                var bodyFocus = anchor + Vector3.up * pivotHeight * (game.PlayerActor.Deformation?.HeightFactor ?? 1f);
+                focus = Vector3.Lerp(bodyFocus, AppearanceHeadFocus, faceBlend);
+            }
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 direction = rotation * Vector3.back;
             Vector3 position = focus + direction * distance;

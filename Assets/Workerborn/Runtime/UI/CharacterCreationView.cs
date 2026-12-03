@@ -15,16 +15,34 @@ namespace Workerborn
     // character; the launch menu only establishes the portable identity.
     public sealed class CharacterCreationView : MonoBehaviour
     {
-        private enum LookPart { Body, Hair, Face }
+        private enum Category { Basic, Face, Body }
 
         [Serializable]
         private sealed class LookSelector
         {
-            public LookPart part;
+            public AppearanceControl part;
             public RectTransform bubble;
             public TMP_Text value;
             public Button previous;
             public Button next;
+        }
+
+        [Serializable]
+        private sealed class MorphSelector
+        {
+            public AppearanceControl part;
+            public RectTransform bubble;
+            public TMP_Text value;
+            public Slider slider;
+        }
+
+        [Serializable]
+        private sealed class AppearancePage
+        {
+            public Category category;
+            public GameObject page;
+            public Button button;
+            public RectTransform left, right;
         }
 
         [SerializeField] private GameObject profilePanel;
@@ -38,6 +56,9 @@ namespace Workerborn
         [SerializeField] private TMP_Text heading;
         [SerializeField] private TMP_Text continuity;
         [SerializeField] private LookSelector[] selectors;
+        [SerializeField] private MorphSelector[] morphSelectors;
+        [SerializeField] private AppearancePage[] pages;
+        [SerializeField] private GameObject tabBar;
         [SerializeField] private GameObject actionButtons;
         [SerializeField] private Button confirm;
         [SerializeField] private Button cancel;
@@ -53,7 +74,9 @@ namespace Workerborn
         private CharacterCreationFlow.Request request;
         private VillagePrototype world;
         private CharacterLook original, draft;
-        private bool finishing, bindingsReady;
+        private Category category;
+        private int fullnessPreview;
+        private bool finishing, bindingsReady, refreshingControls;
         private bool IsLifeEditor => request?.Mode is CharacterCreationMode.FirstLife or CharacterCreationMode.Rebirth;
         internal CharacterLook DraftLook => draft;
         internal bool IsReady { get; private set; }
@@ -107,6 +130,17 @@ namespace Workerborn
                     row.next.onClick.AddListener(() => Cycle(row.part, 1));
                     row.previous.interactable = row.next.interactable = world.PlayerActor.Appearance.UsesP09;
                 }
+                foreach (var selector in morphSelectors)
+                {
+                    var row = selector;
+                    row.slider.onValueChanged.AddListener(value => ChangeMorph(row.part, Mathf.RoundToInt(value)));
+                }
+                foreach (var tab in pages)
+                {
+                    var page = tab;
+                    page.button.onClick.AddListener(() => SelectCategory(page.category));
+                }
+                ShowCategory();
                 confirm.onClick.AddListener(AskArrival);
                 cancel.onClick.AddListener(Cancel);
                 reset.onClick.AddListener(ResetLook);
@@ -202,7 +236,8 @@ namespace Workerborn
             cancel = RequireButton(cancel, "Cancel");
             reset = RequireButton(reset, "Reset look");
             var authored = selectors ?? Array.Empty<LookSelector>();
-            selectors = Enum.GetValues(typeof(LookPart)).Cast<LookPart>().Select(part =>
+            selectors = Enum.GetValues(typeof(AppearanceControl)).Cast<AppearanceControl>()
+                .Where(part => part < AppearanceControl.EyeSize).Select(part =>
             {
                 var row = authored.FirstOrDefault(entry => entry != null && entry.part == part) ??
                     new LookSelector { part = part };
@@ -214,6 +249,55 @@ namespace Workerborn
                     row.next = RequireButton(row.next, "Next " + part, row.bubble);
                 }
                 return row;
+            }).ToArray();
+            var authoredMorphs = morphSelectors ?? Array.Empty<MorphSelector>();
+            morphSelectors = Enum.GetValues(typeof(AppearanceControl)).Cast<AppearanceControl>()
+                .Where(part => part >= AppearanceControl.EyeSize).Select(part =>
+            {
+                var row = authoredMorphs.FirstOrDefault(entry => entry != null && entry.part == part) ??
+                    new MorphSelector { part = part };
+                row.bubble = Require(row.bubble, part + " bubble");
+                if (row.bubble != null)
+                {
+                    row.value = Require(row.value, part + " value", row.bubble);
+                    row.slider = Require(row.slider, part + " slider", row.bubble);
+                    if (row.slider != null)
+                    {
+                        if (row.slider.onValueChanged == null)
+                            row.slider.onValueChanged = new Slider.SliderEvent();
+                        var handle = Require(row.slider.handleRect, "Handle", row.slider.transform);
+                        var fill = Require(row.slider.fillRect, "Fill", row.slider.transform);
+                        if (handle != null && fill != null)
+                        {
+                            row.slider.handleRect = handle;
+                            row.slider.fillRect = fill;
+                            if (row.slider.targetGraphic == null)
+                                row.slider.targetGraphic = handle.GetComponent<Graphic>();
+                        }
+                        if (row.slider.targetGraphic == null)
+                            missing.Add(part + " slider target graphic");
+                        var range = CharacterLook.RangeOf(part);
+                        row.slider.minValue = range.Minimum;
+                        row.slider.maxValue = range.Maximum;
+                        row.slider.wholeNumbers = true;
+                    }
+                }
+                return row;
+            }).ToArray();
+            tabBar = RequireObject(tabBar, "Appearance tabs");
+            var authoredPages = pages ?? Array.Empty<AppearancePage>();
+            pages = Enum.GetValues(typeof(Category)).Cast<Category>().Select(tab =>
+            {
+                var page = authoredPages.FirstOrDefault(entry => entry != null && entry.category == tab) ??
+                    new AppearancePage { category = tab };
+                page.page = RequireObject(page.page, tab + " page");
+                page.button = RequireButton(page.button, tab + " tab");
+                if (page.page != null)
+                {
+                    page.left = Require(page.left, tab + " left", page.page.transform);
+                    page.right = Require(page.right, tab + " right", page.page.transform);
+                }
+                return page;
             }).ToArray();
             arrivalConfirmation = RequireObject(arrivalConfirmation, "Arrival confirmation");
             if (arrivalConfirmation != null)
@@ -257,7 +341,9 @@ namespace Workerborn
             var camera = world.WorldCamera;
             var actor = world.PlayerActor;
             Vector3 feet = actor.transform.position;
-            float height = actor.Appearance.Height;
+            float height = actor.VisualHeight;
+            Vector3 target = category == Category.Face ? world.CameraRig.AppearanceHeadFocus :
+                feet + Vector3.up * height * .55f;
             Vector2 Project(Vector3 position)
             {
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(cloudPanel,
@@ -265,44 +351,95 @@ namespace Workerborn
                 return point;
             }
 
-            Vector2 center = Project(feet + Vector3.up * height * .55f);
-            Vector2 head = Project(feet + Vector3.up * height * .88f);
-            Vector2 waist = Project(feet + Vector3.up * height * .35f);
-            float halfWidth = Mathf.Max(38f, Mathf.Abs(Project(feet + Vector3.up * height * .55f + camera.transform.right * .4f).x - center.x));
+            var page = pages.First(entry => entry.category == category);
+            Vector2 center = Project(target);
+            float radius = category == Category.Face ? height * .100f : height * .235f;
+            float halfWidth = Mathf.Max(38f, Mathf.Abs(Project(target + camera.transform.right * radius).x - center.x));
             Rect viewport = cloudPanel.rect;
-            // Reserve two vertical slots on the left, even at an extreme
-            // zoom or when the projected head is close to a screen edge.
-            float hairHeight = selectors.First(row => row.part == LookPart.Hair).bubble.rect.height;
-            float bodyHeight = selectors.First(row => row.part == LookPart.Body).bubble.rect.height;
-            float gap = (hairHeight + bodyHeight) * .5f + 12f;
-            float hairY = Mathf.Clamp(head.y, viewport.yMin + bodyHeight * .5f + 108f + gap,
-                viewport.yMax - hairHeight * .5f - 76f);
-            foreach (var row in selectors)
+            void Place(RectTransform stack, float side)
             {
-                var size = row.bubble.rect.size;
-                float side = row.part == LookPart.Face ? 1f : -1f;
-                float y = row.part == LookPart.Body ? Mathf.Min(waist.y, hairY - gap)
-                    : row.part == LookPart.Hair ? hairY : head.y;
-                // Follow the projected character, including when the user
-                // walks or orbits; reserve space for the lower action dock.
+                Vector2 size = stack.rect.size;
+                float lower = viewport.yMin + size.y * .5f + 110f;
+                float upper = viewport.yMax - size.y * .5f - 136f;
+                float y = lower <= upper ? Mathf.Clamp(center.y, lower, upper) : (lower + upper) * .5f;
                 float x = center.x + side * (halfWidth + size.x * .5f + 16f);
-                row.bubble.anchoredPosition = new Vector2(
-                    Mathf.Clamp(x, viewport.xMin + size.x * .5f + 12f, viewport.xMax - size.x * .5f - 12f),
-                    Mathf.Clamp(y, viewport.yMin + size.y * .5f + 108f, viewport.yMax - size.y * .5f - 76f));
+                stack.anchoredPosition = new Vector2(
+                    Mathf.Clamp(x, viewport.xMin + size.x * .5f + 12f, viewport.xMax - size.x * .5f - 12f), y);
             }
+            Place(page.left, -1f);
+            Place(page.right, 1f);
         }
 
-        private static int Offset(int index, int count, int step) => (index - 1 + step + count) % count + 1;
-        private void Cycle(LookPart part, int step)
+        private void SelectCategory(Category next)
         {
-            if (!AllowsWorldNavigation || !world.PlayerActor.Appearance.UsesP09)
+            if (!AllowsWorldNavigation || category == next)
                 return;
-            switch (part)
+            if (category == Category.Body)
+                ClearFullnessPreview();
+            category = next;
+            ShowCategory();
+            world.CameraRig.FocusAppearance(category == Category.Face);
+            PositionBubbles();
+        }
+
+        private void ShowCategory()
+        {
+            foreach (var page in pages)
             {
-                case LookPart.Body: draft.body = 1 - draft.body; break;
-                case LookPart.Hair: draft.hair = Offset(draft.hair, CharacterLook.HairCount, step); break;
-                case LookPart.Face: draft.face = Offset(draft.face, CharacterLook.FaceCount, step); break;
+                bool selected = page.category == category;
+                page.page.SetActive(selected);
+                page.button.interactable = !selected;
+                if (page.button.targetGraphic != null)
+                    page.button.targetGraphic.color = selected ? new Color(.83f, .93f, .96f, 1f) : new Color(1f, .98f, .92f, 1f);
             }
+            tabBar.SetActive(true);
+        }
+
+        private void ClearFullnessPreview()
+        {
+            fullnessPreview = 0;
+            world?.PreviewAppearanceFullness(null);
+            foreach (var selector in morphSelectors)
+                if (selector.part == AppearanceControl.FullnessPreview)
+                {
+                    SetSliderValue(selector.slider, 0);
+                    selector.value.text = "0%";
+                }
+        }
+
+        private void Cycle(AppearanceControl part, int step)
+        {
+            if (!AllowsWorldNavigation || !world.PlayerActor.Appearance.UsesP09 || !CharacterLook.Available(part, draft))
+                return;
+            var range = CharacterLook.RangeOf(part);
+            int count = range.Maximum - range.Minimum + 1;
+            int next = range.Minimum + (draft.ValueOf(part) - range.Minimum + step + count) % count;
+            draft = draft.With(part, next);
+            RefreshLook();
+        }
+
+        private void SetSliderValue(Slider slider, int value)
+        {
+            bool wasRefreshing = refreshingControls;
+            refreshingControls = true;
+            slider.value = value;
+            refreshingControls = wasRefreshing;
+        }
+
+        private void ChangeMorph(AppearanceControl part, int value)
+        {
+            if (refreshingControls || !AllowsWorldNavigation || !world.PlayerActor.Appearance.UsesP09 || !CharacterLook.Available(part, draft))
+                return;
+            if (part == AppearanceControl.FullnessPreview)
+            {
+                fullnessPreview = Mathf.Clamp(value, 0, 100);
+                world.PreviewAppearanceFullness(fullnessPreview / 100f);
+                foreach (var selector in morphSelectors)
+                    if (selector.part == part)
+                        selector.value.text = CharacterLook.DisplayValue(part, fullnessPreview);
+                return;
+            }
+            draft = draft.With(part, value);
             RefreshLook();
         }
 
@@ -310,19 +447,28 @@ namespace Workerborn
         {
             if (!AllowsWorldNavigation)
                 return;
+            ClearFullnessPreview();
             draft = original;
             RefreshLook();
         }
 
         private void RefreshLook()
         {
+            bool supported = world.PlayerActor.Appearance.UsesP09;
             foreach (var selector in selectors)
-                selector.value.text = selector.part switch
-                {
-                    LookPart.Body => $"{draft.body + 1} / 2",
-                    LookPart.Hair => $"{draft.hair:00} / {CharacterLook.HairCount:00}",
-                    _ => $"{draft.face:00} / {CharacterLook.FaceCount:00}"
-                };
+            {
+                bool available = supported && CharacterLook.Available(selector.part, draft);
+                selector.previous.interactable = selector.next.interactable = available;
+                selector.value.text = available ? CharacterLook.DisplayValue(selector.part, draft.ValueOf(selector.part)) : "해당 없음";
+            }
+            foreach (var selector in morphSelectors)
+            {
+                bool available = supported && CharacterLook.Available(selector.part, draft);
+                int value = selector.part == AppearanceControl.FullnessPreview ? fullnessPreview : draft.ValueOf(selector.part);
+                selector.slider.interactable = available;
+                SetSliderValue(selector.slider, value);
+                selector.value.text = available ? CharacterLook.DisplayValue(selector.part, value) : "해당 없음";
+            }
             continuity.text = request.Life > 1
                 ? draft.SameAppearance(original) ? "이전 생과 같은 모습이에요." : "이전 생과 달라진 모습이에요."
                 : "실제 모습을 보며 원하는 외형을 선택하세요.";
@@ -346,6 +492,9 @@ namespace Workerborn
             if (!AllowsWorldNavigation)
                 return;
             world.Worker.Cancel();
+            ClearFullnessPreview();
+            foreach (var page in pages) page.page.SetActive(false);
+            tabBar.SetActive(false);
             arrivalQuestion.text = request.Mode == CharacterCreationMode.Rebirth ? "이 모습으로 환생할까요?" : "이 모습으로 첫 생을 시작할까요?";
             actionButtons.SetActive(false);
             arrivalConfirmation.SetActive(true);
@@ -364,6 +513,7 @@ namespace Workerborn
                 return;
             arrivalConfirmation.SetActive(false);
             actionButtons.SetActive(true);
+            ShowCategory();
             EventSystem.current?.SetSelectedGameObject(null);
         }
 
@@ -384,6 +534,8 @@ namespace Workerborn
             finishing = true;
             IsReady = false;
             world?.Worker.Cancel();
+            if (world != null)
+                ClearFullnessPreview();
             StartCoroutine(CloseWithFade(result));
         }
 
@@ -429,6 +581,11 @@ namespace Workerborn
                 StartCoroutine(Reveal());
         }
 
-        private void OnDestroy() => CharacterCreationFlow.ViewDestroyed(this);
+        private void OnDestroy()
+        {
+            if (world != null)
+                world.PreviewAppearanceFullness(null);
+            CharacterCreationFlow.ViewDestroyed(this);
+        }
     }
 }

@@ -457,7 +457,7 @@ namespace Workerborn
 
         private static bool FiniteCoordinate(float value) => !float.IsNaN(value) && Math.Abs(value) <= 10000f;
 
-        public bool Perform(string identity, CampaignAction action, string argument, int value, bool operatorRights, out string message)
+        public bool Perform(string identity, CampaignAction action, string argument, int value, bool operatorRights, out string message, CharacterLook? incarnationLook = null)
         {
             message = null;
             var profile = profiles[identity];
@@ -510,7 +510,8 @@ namespace Workerborn
                 CampaignAction.Rebirth => state.TryRebirth(),
                 CampaignAction.DepartIncarnation => state.TryDepartIncarnation((IncarnationDeparture)value),
                 CampaignAction.CancelIncarnationDeparture => state.TryCancelIncarnationDeparture(),
-                CampaignAction.Incarnate => state.TryIncarnate(value),
+                CampaignAction.Incarnate => incarnationLook.HasValue
+                    ? state.TryIncarnate(incarnationLook.Value) : state.TryIncarnate(value),
                 CampaignAction.RecordLegend => state.TryRecordLegend(profile.id, profile.name),
                 CampaignAction.ProveLegend => state.TryProveLegend(profile.id),
                 CampaignAction.BuildFacility => state.TryInstallFacility(argument, value),

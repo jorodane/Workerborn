@@ -154,7 +154,7 @@ namespace Workerborn
             return catalog;
         }
 
-        public bool PerformWorld(CampaignAction action, string argument = null, int value = 1)
+        public bool PerformWorld(CampaignAction action, string argument = null, int value = 1, CharacterLook? incarnationLook = null)
         {
             if (CharacterCreationFlow.IsOpen || IsWorldTransitioning)
                 return false;
@@ -170,7 +170,7 @@ namespace Workerborn
                 return false;
             if (IsOnline)
             {
-                bool submitted = Session.Submit(action, argument, value);
+                bool submitted = Session.Submit(action, argument, value, incarnationLook);
                 if (submitted && Session.Submitting)
                     worker.Cancel();
                 return submitted;
@@ -200,8 +200,9 @@ namespace Workerborn
             }
             if (incarnate || action == CampaignAction.Rebirth)
             {
-                Func<bool> changeLife = incarnate ? () => State.TryIncarnate(value) : State.TryRebirth;
-                if (incarnate ? !State.CanIncarnate(value) : !State.CanRebirth)
+                Func<bool> changeLife = incarnate ? () => incarnationLook.HasValue
+                    ? State.TryIncarnate(incarnationLook.Value) : State.TryIncarnate(value) : State.TryRebirth;
+                if (incarnate ? (incarnationLook.HasValue ? !State.CanIncarnate(incarnationLook.Value) : !State.CanIncarnate(value)) : !State.CanRebirth)
                 {
                     changeLife();
                     hud.ShowToast(State.LastMessage);

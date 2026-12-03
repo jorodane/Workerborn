@@ -48,7 +48,7 @@ namespace Workerborn
         private const int MapLayoutSaveSchema = 25;
         internal const int LegacyAppearanceHistorySaveSchema = MapLayoutSaveSchema + 1;
         private const int IncarnationDepartureSaveSchema = LegacyAppearanceHistorySaveSchema + 1;
-        public const int CurrentSaveSchema = IncarnationDepartureSaveSchema;
+        public const int CurrentSaveSchema = IncarnationDepartureSaveSchema + 1;
         public const int LevelLimit = 200;
         private double lifeStartedAt;
         public bool AwaitingIncarnation { get; private set; }
@@ -56,6 +56,14 @@ namespace Workerborn
         public LifeAppearanceChange AppearanceChange { get; private set; }
         public IncarnationDeparture Departure { get; private set; }
         public bool HasDepartedForIncarnation => AwaitingIncarnation && Departure != IncarnationDeparture.None;
+
+        // Authored residents use the same persisted look as a player. Older
+        // resident records receive their definition's look once on binding.
+        internal void RememberInitialAppearance(CharacterLook look)
+        {
+            if (!LifeLook.HasValue)
+                LifeLook = look.Validated();
+        }
 
         private static LifeAppearanceChange CompareLooks(CharacterLook previous, CharacterLook next) =>
             previous.SameAppearance(next) ? LifeAppearanceChange.Same : LifeAppearanceChange.Different;
@@ -200,7 +208,7 @@ namespace Workerborn
             if (Rules.GuidedIncarnation)
                 Result(true, "운명의 인도자와 다음 생을 준비하세요.");
             else
-                TryIncarnate(LifeLook.GetValueOrDefault().Validated().ToSelection());
+                TryIncarnate(LifeLook.GetValueOrDefault().Validated());
         }
 
         internal static VillageState BeforeFirstLife(VillageRules rules) => new VillageState(rules) { AwaitingIncarnation = true };
@@ -209,7 +217,7 @@ namespace Workerborn
         {
             var state = BeforeFirstLife(rules);
             if (!rules.GuidedIncarnation)
-                state.TryIncarnate(look.Validated().ToSelection());
+                state.TryIncarnate(look.Validated());
             return state;
         }
 
@@ -225,23 +233,27 @@ namespace Workerborn
         {
             var state = Restore(save, rules);
             bool entered = state.AwaitingIncarnation && !state.Rules.GuidedIncarnation &&
-                state.TryIncarnate(state.LifeLook.GetValueOrDefault().Validated().ToSelection());
+                state.TryIncarnate(state.LifeLook.GetValueOrDefault().Validated());
             learnedSoulGrowth = entered || (!state.AwaitingIncarnation && state.LearnSkill(SkillId.SoulGrowth));
             return state;
         }
 
-        internal bool CanIncarnate(int selection) => CanIncarnate(selection, out _);
-
-        private bool CanIncarnate(int selection, out CharacterLook look)
-        {
-            look = default;
-            return AwaitingIncarnation && !HasVillageProgress && CharacterLook.TryFromSelection(selection, out look);
-        }
+        internal bool CanIncarnate(CharacterLook look) => AwaitingIncarnation && !HasVillageProgress;
+        internal bool CanIncarnate(int selection) => CharacterLook.TryFromSelection(selection, out var look) && CanIncarnate(look);
 
         internal bool TryIncarnate(int selection)
         {
-            if (!CanIncarnate(selection, out var look))
+            if (!CharacterLook.TryFromSelection(selection, out var look))
                 return Result(false, "운명의 인도자에게서 다시 환생을 준비해 주세요.");
+            return TryIncarnate(look);
+        }
+
+        internal bool TryIncarnate(CharacterLook requested)
+        {
+            if (!CanIncarnate(requested))
+                return Result(false, "운명의 인도자에게서 다시 환생을 준비해 주세요.");
+            // Keeping a previous life must never discard its custom morphs.
+            var look = (Departure == IncarnationDeparture.KeepAppearance && LifeLook.HasValue ? LifeLook.Value : requested).Validated();
             AppearanceChange = Life > 1 && LifeLook.HasValue
                 ? CompareLooks(LifeLook.Value, look) : LifeAppearanceChange.Unknown;
             LifeLook = look;

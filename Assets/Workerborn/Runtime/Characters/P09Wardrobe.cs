@@ -41,6 +41,8 @@ namespace Workerborn
                     Set(part, hair == look.hair && headMesh == null);
                 else if (name.StartsWith("Male_Face_", StringComparison.Ordinal) || name.StartsWith("Female_Face_", StringComparison.Ordinal))
                     Set(part, name == $"{body}_Face_{look.face:00}");
+                else if (Numbered(name, "Male_FacialHair_", 2, out int beard))
+                    Set(part, male && look.beard == beard);
                 else if (Numbered(name, "Armor_", 3, out int set))
                     Set(part, set == torso || set == arms || set == legs || set == waist || set == cap);
                 else if (name.Contains("_Armor_") && part.TryGetComponent<SkinnedMeshRenderer>(out _))

@@ -38,6 +38,8 @@ namespace Workerborn
         public Vector3 timberContact;
         public CampaignStatus status;
         public PortableCharacter appearance;
+        public bool hasIncarnationLook;
+        public CharacterLook incarnationLook;
         public SessionAvatar avatar;
         public SessionAvatar[] avatars;
         public ConversationSnapshot[] conversations;
@@ -61,7 +63,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 38;
+        public const int ProtocolVersion = 39;
         public const string MenuScene = "MainMenu";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;
@@ -682,10 +684,12 @@ namespace Workerborn
                 Send(host, new SessionPacket { type = SessionMessage.Move, avatar = pose, conversations = conversations });
         }
 
-        public bool Submit(CampaignAction action, string argument = null, int value = 1) => SubmitCommand(new SessionPacket
-        {
-            type = SessionMessage.Command, action = action, argument = argument, value = value
-        });
+        public bool Submit(CampaignAction action, string argument = null, int value = 1, CharacterLook? incarnationLook = null) =>
+            SubmitCommand(new SessionPacket
+            {
+                type = SessionMessage.Command, action = action, argument = argument, value = value,
+                hasIncarnationLook = incarnationLook.HasValue, incarnationLook = incarnationLook.GetValueOrDefault()
+            });
 
         private bool SubmitCommand(SessionPacket packet)
         {
@@ -1142,7 +1146,8 @@ namespace Workerborn
             }
             string message = "시대 정보가 변경됐어요. 다시 시도해 주세요.";
             bool success = authority.Checkpoint(identity, packet.character) &&
-                authority.Perform(identity, packet.action, packet.argument, packet.value, CanManageProfile(identity), out message);
+                authority.Perform(identity, packet.action, packet.argument, packet.value, CanManageProfile(identity), out message,
+                    packet.hasIncarnationLook ? packet.incarnationLook : (CharacterLook?)null);
             bool characterChanged = success && packet.action != CampaignAction.VoteForEra && packet.action != CampaignAction.AnnounceEra &&
                 packet.action != CampaignAction.CancelAnnouncement && packet.action != CampaignAction.ParticipateInEra && packet.action != CampaignAction.BuildFacility;
             SendProfile(identity, connection, message, packet.request, characterChanged, transition: false);

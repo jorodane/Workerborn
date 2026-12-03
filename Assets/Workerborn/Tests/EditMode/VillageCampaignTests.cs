@@ -1202,6 +1202,40 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void CampaignCommitsAndReplicatesTheWholeAppearanceNotTheLegacyPartIndex()
+        {
+            var rules = Rules();
+            var campaign = new VillageCampaign(rules, Sites, 10, 22);
+            Assert.That(campaign.Connect("a", "일꾼", out var profile), Is.True);
+            var look = new CharacterLook
+            {
+                body = 1, hair = 10, face = 2, outfit = 3, hairColor = 4, eyeColor = 2, skinColor = 1,
+                beard = 6, expression = 3,
+                faceShape = new CharacterFaceShape { noseWidth = 85, eyeSize = -40 },
+                bodyShape = new CharacterBodyShape { height = -35, abdomen = 60, arms = 15 }
+            }.Validated();
+            Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, 0, false, out _, look), Is.False);
+            Depart(campaign, "a", IncarnationDeparture.EditAppearance);
+            Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, 0, false, out _, look), Is.True);
+            Assert.That(profile.character.lifeLook, Is.EqualTo(look));
+            Assert.That(campaign.Avatars().Single().look, Is.EqualTo(look));
+            var checkpoint = VillageState.Restore(profile.character, rules).Export();
+            checkpoint.lifeLook = look.With(AppearanceControl.Abdomen, -100);
+            Assert.That(campaign.Checkpoint("a", checkpoint), Is.True);
+            Assert.That(profile.character.lifeLook, Is.EqualTo(look));
+            campaign = new VillageCampaign(rules, Sites, 10, 22, campaign.Export());
+            Assert.That(campaign.Connect("a", "일꾼", out profile), Is.True);
+            Assert.That(campaign.Avatars().Single().look, Is.EqualTo(look));
+            campaign.Tick((rules.RebirthDays + 1) * 1440f / rules.MinutesPerSecond);
+            Assert.That(campaign.Perform("a", CampaignAction.Rebirth, null, 0, false, out _), Is.True);
+            Depart(campaign, "a", IncarnationDeparture.KeepAppearance);
+            Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, 0, false, out _, default(CharacterLook)), Is.True);
+            Assert.That(profile.character.lifeLook, Is.EqualTo(look));
+            Assert.That(campaign.Avatars().Single().look, Is.EqualTo(look));
+            Assert.That(profile.character.appearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
+        }
+
+        [Test]
         public void CampaignHidesDepartedCharactersAndOwnsTheLatestAppearanceComparison()
         {
             var rules = Rules();

@@ -144,7 +144,40 @@ for selector in creator['selectors']:
     assert GUIDS[image['m_Sprite']['guid']] == CONTENT/'UI/Icons/ReplyBubble.png'
     for direction in ('previous','next'):
         assert body(creator_rows[selector[direction]['fileID']])['m_Script']['guid']==UI_GUIDS['Button']
-assert sorted(row['part'] for row in creator['selectors'])==[0,1,2]
+assert sorted(row['part'] for row in creator['selectors'])==list(range(8))
+assert sorted(row['part'] for row in creator['morphSelectors'])==list(range(8,26))
+for selector in creator['morphSelectors']:
+    assert kind(creator_rows[selector['bubble']['fileID']])=='RectTransform'
+    assert body(creator_rows[selector['value']['fileID']])['m_Script']['guid']==UI_GUIDS['TMP_Text']
+    slider=body(creator_rows[selector['slider']['fileID']])
+    assert slider['m_Script']['guid']==UI_GUIDS['Slider']
+    assert slider['m_WholeNumbers']==1 and slider['m_MaxValue']==100
+    assert slider['m_MinValue']==(0 if selector['part']==25 else -100)
+    for field in ('m_HandleRect','m_FillRect'):
+        assert kind(creator_rows[slider[field]['fileID']])=='RectTransform'
+    assert isinstance(slider['m_OnValueChanged']['m_PersistentCalls']['m_Calls'],list)
+    assert slider['m_TargetGraphic']['fileID'] in creator_rows
+assert sorted(page['category'] for page in creator['pages'])==[0,1,2]
+for page in creator['pages']:
+    assert body(creator_rows[page['page']['fileID']])['m_IsActive']==int(page['category']==0)
+    assert body(creator_rows[page['button']['fileID']])['m_Script']['guid']==UI_GUIDS['Button']
+    assert all(kind(creator_rows[page[side]['fileID']])=='RectTransform' for side in ('left','right'))
+libpath=CONTENT/'Resources/P09AppearanceLibrary.asset'
+library=body(documents(libpath)[0])
+assert GUIDS[library['m_Script']['guid']]==CONTENT/'Runtime/Characters/P09AppearanceLibrary.cs'
+assert {m['control'] for m in library['morphs'] if m['face']}==set(range(8,16))
+assert {m['control'] for m in library['morphs'] if not m['face']}=={20,21,22,23}
+assert len(library['expressions'])==10
+for group,length,alternate in [('Hair',9,True),('Eye',5,False),('Skin',3,True)]:
+    for index in range(1,length+1):
+        choice=body(documents(CONTENT/f'Resources/P09Colors/{group}{index:02}.asset')[0])
+        assert GUIDS[choice['m_Script']['guid']]==CONTENT/'Runtime/Characters/P09ColorChoice.cs'
+        assert GUIDS[choice['standard']['guid']].suffix=='.mat'
+        if alternate:
+            assert GUIDS[choice['alternate']['guid']].suffix=='.mat'
+        else:
+            assert choice['alternate']['fileID']==0
+assert {bone['name'] for bone in library['restBones']} >= {'Head','Hips','Spine','Chest','shoulder_L','shoulder_R','bust_01_L','bust_01_R'}
 for field in ('standaloneInput','standaloneCamera'):
     assert body(creator_rows[creator[field]['fileID']])['m_IsActive']==0, 'Additive editing must reuse the existing input and camera.'
 assert body(creator_rows[creator['profilePanel']['fileID']])['m_IsActive'] == 1
