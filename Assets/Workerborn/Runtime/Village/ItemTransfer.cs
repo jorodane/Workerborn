@@ -56,24 +56,45 @@ namespace Workerborn
     public sealed class FacilityStockSave
     {
         public string id;
+        // Absolute in-game minute through which timed inputs have been consumed.
+        public double consumedThrough = -1d;
         public FacilityStockItemSave[] items = Array.Empty<FacilityStockItemSave>();
     }
 
-    // Physical facilities may accept different items up to independently authored limits.
-    // Unlike a character's grid this is a material stock, with no cell packing.
-    internal sealed class FacilityStock
+    internal readonly struct FacilitySupplyRule
     {
-        private readonly Dictionary<string, int> limits = new Dictionary<string, int>();
-        private readonly List<FacilityStockItemSave> items = new List<FacilityStockItemSave>();
+        internal readonly string Item;
+        internal readonly int Capacity, ConsumptionMinutes, ConsumptionAmount, PerUse;
 
-        internal FacilityStock(IEnumerable<KeyValuePair<string, int>> accepted)
+        internal FacilitySupplyRule(string item, int capacity, int consumptionMinutes, int consumptionAmount, int perUse = 0)
         {
-            foreach (var rule in accepted)
-                if (ItemCatalog.Contains(rule.Key) && rule.Value > 0)
-                    limits.TryAdd(rule.Key, rule.Value);
+            Item = item;
+            Capacity = capacity;
+            ConsumptionMinutes = Math.Max(0, consumptionMinutes);
+            ConsumptionAmount = Math.Max(0, consumptionAmount);
+            PerUse = Math.Max(0, perUse);
         }
 
-        internal int Capacity(string itemId) => itemId != null && limits.TryGetValue(itemId, out int capacity) ? capacity : 0;
+        internal bool Timed => ConsumptionMinutes > 0 && ConsumptionAmount > 0;
+        internal bool IsConfigured => Capacity > 0 && ItemCatalog.Contains(Item) && (Timed || PerUse > 0);
+    }
+
+    // Inputs are committed to a facility's operation, never stored for later withdrawal.
+    // Every accepted resource must have a periodic consumption rate or a per-use cost.
+    internal sealed class FacilityStock
+    {
+        private readonly Dictionary<string, FacilitySupplyRule> rules = new Dictionary<string, FacilitySupplyRule>();
+        private readonly List<FacilityStockItemSave> items = new List<FacilityStockItemSave>();
+        internal double ConsumedThrough { get; private set; } = -1d;
+
+        internal FacilityStock(IEnumerable<FacilitySupplyRule> accepted)
+        {
+            foreach (var rule in accepted)
+                if (rule.IsConfigured)
+                    rules.TryAdd(rule.Item, rule);
+        }
+
+        internal int Capacity(string itemId) => itemId != null && rules.TryGetValue(itemId, out var rule) ? rule.Capacity : 0;
         internal int Count(string itemId)
         {
             int count = 0;
@@ -85,8 +106,9 @@ namespace Workerborn
 
         internal int Remaining(string itemId) => Math.Max(0, Capacity(itemId) - Count(itemId));
 
-        internal int Deposit(VillageState source, InventoryEntry requested)
+        internal int Deposit(VillageState source, InventoryEntry requested, double now)
         {
+            AdvanceTime(now);
             if (!ItemTransfer.Matches(source, requested))
                 return 0;
             int amount = Math.Min(requested.Quantity, Remaining(requested.ItemId));
@@ -96,7 +118,65 @@ namespace Workerborn
             return amount;
         }
 
-        // A future crafting or cooking action can consume its materials without creating a world drop.
+        // Use calendar boundaries rather than frame counts, including sleep and time skips.
+        // Empty periods aren't charged against materials delivered later.
+        internal void AdvanceTime(double now)
+        {
+            if (double.IsNaN(now) || double.IsInfinity(now) || now < 0)
+                return;
+            if (ConsumedThrough >= 0 && now > ConsumedThrough)
+                foreach (var rule in rules.Values)
+                {
+                    if (!rule.Timed)
+                        continue;
+                    double ticks = Math.Floor(now / rule.ConsumptionMinutes) -
+                        Math.Floor(ConsumedThrough / rule.ConsumptionMinutes);
+                    int amount = (int)Math.Min(Count(rule.Item), ticks * rule.ConsumptionAmount);
+                    if (amount > 0)
+                        TryConsume(rule.Item, amount);
+                }
+            if (now > ConsumedThrough)
+                ConsumedThrough = now;
+        }
+
+        internal bool CanUse
+        {
+            get
+            {
+                bool hasInputs = false;
+                foreach (var rule in rules.Values)
+                    if (rule.PerUse > 0)
+                    {
+                        hasInputs = true;
+                        if (Count(rule.Item) < rule.PerUse)
+                            return false;
+                    }
+                return hasInputs;
+            }
+        }
+
+        // One use consumes the complete recipe, or nothing when any input is missing.
+        internal bool TryUse()
+        {
+            if (!CanUse)
+                return false;
+            foreach (var rule in rules.Values)
+                if (rule.PerUse > 0)
+                    TryConsume(rule.Item, rule.PerUse);
+            return true;
+        }
+
+        internal bool TryProduce(VillageState producer, string output, int quantity)
+        {
+            if (producer == null || producer.AwaitingIncarnation || quantity <= 0 || !CanUse)
+                return false;
+            var inventory = producer.Inventory.Copy();
+            if (!inventory.TryAdd(output, quantity) || !TryUse())
+                return false;
+            producer.Inventory.ReplaceWith(inventory);
+            return true;
+        }
+
         internal bool TryConsume(string itemId, int quantity)
         {
             if (quantity <= 0 || Count(itemId) < quantity)
@@ -115,29 +195,11 @@ namespace Workerborn
             return true;
         }
 
-        // Workers can collect materials for another task. Their bag capacity still applies.
-        internal int Withdraw(VillageState recipient, string itemId, int quantity)
+        internal void Clear(double now)
         {
-            if (recipient == null || recipient.AwaitingIncarnation || quantity <= 0)
-                return 0;
-            int transferred = 0;
-            for (int i = 0; i < items.Count && transferred < quantity;)
-            {
-                var item = items[i];
-                if (item.itemId != itemId)
-                {
-                    i++;
-                    continue;
-                }
-                int amount = recipient.Inventory.TryAddUpTo(itemId, Math.Min(quantity - transferred, item.quantity), item.condition);
-                item.quantity -= amount;
-                transferred += amount;
-                if (item.quantity == 0)
-                    items.RemoveAt(i);
-                else
-                    i++;
-            }
-            return transferred;
+            items.Clear();
+            ConsumedThrough = -1d;
+            AdvanceTime(now);
         }
 
         internal FacilityStockItemSave[] Capture()
@@ -151,16 +213,16 @@ namespace Workerborn
             return result;
         }
 
-        internal void Restore(IEnumerable<FacilityStockItemSave> saved)
+        internal void Restore(IEnumerable<FacilityStockItemSave> saved, double consumedThrough = -1d)
         {
             items.Clear();
+            ConsumedThrough = double.IsFinite(consumedThrough) && consumedThrough >= 0 ? consumedThrough : -1d;
             if (saved == null)
                 return;
             foreach (var item in saved)
-                if (item != null && item.quantity > 0 && ItemCatalog.Contains(item.itemId))
+                if (item != null && item.quantity > 0 && Capacity(item.itemId) > 0)
                 {
-                    // Keep existing materials even if a later era reduces the receiving limit.
-                    int amount = Math.Min(item.quantity, int.MaxValue - Count(item.itemId));
+                    int amount = Math.Min(item.quantity, Capacity(item.itemId) - Count(item.itemId));
                     if (amount > 0)
                         Add(item.itemId, amount, item.condition);
                 }

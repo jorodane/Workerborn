@@ -5,6 +5,8 @@ namespace Workerborn
 {
     public enum NpcActivity { Idle, Walking, Working, Harvesting, Resting, Event, Eating, Shopping, Talking }
 
+    public enum NpcProductionMode { None, HarvestInput, HuntInput, OperateFacility }
+
     [Serializable]
     public sealed class NpcScheduleEntry
     {
@@ -22,6 +24,20 @@ namespace Workerborn
         private int leadMinutes = 45;
         [SerializeField, Min(0), Tooltip("Gold earned once per day when the NPC starts working at this facility.")]
         private int goldPerWorkDay;
+        [Header("Optional production work")]
+        [SerializeField] private NpcProductionMode productionMode;
+        [SerializeField] private ItemDefinition supplyItem;
+        [SerializeField] private VillageFacilityType deliveryFacility;
+        [SerializeField, Min(1)] private int outputStockTarget = 8;
+        [SerializeField] private bool shareFood;
+        [SerializeField, Min(0)] private int personalFoodReserve = 2;
+
+        internal NpcProductionMode Production => productionMode;
+        internal string SupplyItem => supplyItem != null ? supplyItem.Id : null;
+        internal VillageFacilityType DeliveryFacility => deliveryFacility;
+        internal int OutputStockTarget => Mathf.Max(1, outputStockTarget);
+        internal bool ShareFood => shareFood;
+        internal int PersonalFoodReserve => Mathf.Max(0, personalFoodReserve);
 
         internal NpcActivity Activity => activity;
         internal VillageFacilityType Facility => facility;

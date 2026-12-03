@@ -218,12 +218,15 @@ namespace Workerborn
                 return false;
             if (HasShop)
                 return true;
-            if (Target != null && Target.Definition?.ShopItems is { Length: > 0 })
+            if (Partner == null || Partner.IsReplica)
+                return false;
+            if (Target != null && (Target.Definition?.AcceptsPlayerSales == true ||
+                Partner.CharacterState.PersonalShopCatalog.Entries.Count > 0))
             {
                 Window = ConversationWindow.MerchantShop;
                 var topic = game.FindDialogueTopic(Target, DialogueAction.Shop, Initiator.CharacterState);
                 SetStoryLock(topic?.Locked == true);
-                PresentLine(Partner, topic?.text);
+                PresentLine(Partner, topic?.text ?? "진열된 상품을 골라 주세요.");
             }
             else if (Target == null && Partner != null && Partner.CharacterState.PersonalShopCatalog.Entries.Count > 0)
             {
@@ -236,30 +239,31 @@ namespace Workerborn
             return true;
         }
 
-        internal bool TryBuy(string itemId, int quantity, bool placeOnCursor = false, int listingId = 0)
-        {
-            if (!HasShop || IsObserved)
-                return false;
-            if (Window == ConversationWindow.MerchantShop)
-                return game.BuyFrom(Initiator, Target, itemId, quantity, placeOnCursor);
-            return Partner != null && !placeOnCursor &&
-                Partner.CharacterState.FindPersonalShopListing(listingId)?.ItemId == itemId &&
-                game.BuyPersonalShopItem(Initiator, Partner, listingId, quantity);
-        }
+        internal bool TryBuy(string itemId, int quantity, bool placeOnCursor = false, int listingId = 0) =>
+            HasShop && !IsObserved && Partner != null && !Partner.IsReplica &&
+            Partner.CharacterState.ListingFor(itemId, listingId) is { } listing &&
+            game.BuyPersonalShopItem(Initiator, Partner, listing.Id, quantity, placeOnCursor);
 
-        internal bool TrySell(int entryId, int quantity) => IsActive && !IsObserved && Window == ConversationWindow.MerchantShop &&
+        internal int MaximumBuy(string itemId, int listingId, bool placeOnCursor) =>
+            HasShop && Partner != null && !Partner.IsReplica
+                ? Partner.CharacterState.MaximumPersonalShopPurchase(Initiator.CharacterState,
+                    Partner.CharacterState.ListingFor(itemId, listingId), int.MaxValue, placeOnCursor) : 0;
+
+        internal InventoryEntry StockEntry(string itemId, int listingId) =>
+            HasShop && Partner != null && !Partner.IsReplica ? Partner.CharacterState.ListingFor(itemId, listingId) : null;
+
+        internal bool CanSellToPartner => HasShop && !IsObserved && Target?.Definition?.AcceptsPlayerSales == true &&
+            Partner != null && !Partner.IsReplica;
+
+        internal int MaximumSell(int entryId) => CanSellToPartner && Initiator.CharacterState.CarriedItem(entryId) is { } item
+            ? Initiator.CharacterState.MaximumDirectSale(Partner.CharacterState, entryId,
+                Target.Definition.DirectSaleDemand(Partner.CharacterState, item.ItemId)) : 0;
+
+        internal bool TrySell(int entryId, int quantity) => quantity > 0 && quantity <= MaximumSell(entryId) &&
             game.SellTo(Initiator, Target, entryId, quantity);
 
-        internal GridInventory MerchantStock()
-        {
-            var layout = new GridInventory(ConversationSnapshot.MerchantColumns, ConversationSnapshot.MerchantRows);
-            var items = Target?.Definition?.ShopItems;
-            if (items != null)
-                foreach (var definition in items)
-                    if (definition != null && layout.Count(definition.Id) == 0)
-                        layout.TryAdd(definition.Id, 1);
-            return layout;
-        }
+        internal GridInventory MerchantStock() => Partner != null && !Partner.IsReplica
+            ? Partner.CharacterState.PersonalShopCatalog : null;
 
         internal ConversationSnapshot Snapshot()
         {

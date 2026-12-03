@@ -146,6 +146,8 @@ namespace Workerborn
                     if (profile == null || string.IsNullOrEmpty(profile.identity) || string.IsNullOrEmpty(profile.id) ||
                         profile.character == null || profiles.ContainsKey(profile.identity))
                         throw new ArgumentException("Invalid campaign profile.");
+                    if (profile.character.era < World.era)
+                        profile.character.ClearAbandonedResources();
                     ApplyWorld(profile.character);
                     var state = VillageState.RestorePlayer(profile.character, rules, out bool learnedSoulGrowth);
                     if (learnedSoulGrowth)
@@ -209,10 +211,15 @@ namespace Workerborn
 
         public void StoreSolo(string identity, VillageWorldRecord world, VillageSave save)
         {
+            var profile = profiles[identity];
+            if (world.era != World.era || save.life != profile.character.life)
+            {
+                ClearAbandonedWorldResources();
+                save.ClearAbandonedResources();
+            }
             World = world;
             storedWoodland = save.woodland ?? storedWoodland;
             savedMounts = save.mounts ?? savedMounts;
-            var profile = profiles[identity];
             profile.enteredEra = world.era;
             if (!save.awaitingIncarnation)
             {
@@ -535,6 +542,7 @@ namespace Workerborn
             sample.BeginInWorld(World);
             sample.TryAdvanceEra(reincarnate: false);
             World = sample.ExportWorld();
+            ClearAbandonedWorldResources();
             foreach (var profile in profiles.Values)
             {
                 ApplyWorld(profile.character);

@@ -467,13 +467,25 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   interactionDistance: 2.5
-  displayName: 보급품 상자
+  displayName: 운영 자원 투입함
   accepts:
   - item: {fileID: 11400000, guid: 74aa858d8448591fb97f2aef6f2527f3, type: 2}
     capacity: 40
+    consumptionMinutes: 60
+    consumptionAmount: 1
+    perUse: 0
   - item: {fileID: 11400000, guid: 0b6aea990be9511cb653eaa17255d689, type: 2}
     capacity: 60
+    consumptionMinutes: 60
+    consumptionAmount: 1
+    perUse: 0
   - item: {fileID: 11400000, guid: 4e56cd6ed70b5d8b9ce7e3011d8a40e0, type: 2}
     capacity: 40
+    consumptionMinutes: 60
+    consumptionAmount: 1
+    perUse: 0
   - item: {fileID: 11400000, guid: 608359c05769534d8eff00afb932220e, type: 2}
     capacity: 20
+    consumptionMinutes: 60
+    consumptionAmount: 1
+    perUse: 0

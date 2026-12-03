@@ -8,6 +8,17 @@ namespace Workerborn
         private readonly GroundDropPiles groundDrops = new GroundDropPiles();
         internal IEnumerable<GroundDropSave> SharedGroundDrops => groundDrops.Active;
 
+        private void ClearAbandonedWorldResources()
+        {
+            groundDrops.Clear();
+            timber?.DiscardPendingCrownProducts();
+            foreach (var profile in profiles.Values)
+            {
+                profile.character.ClearAbandonedResources();
+                profile.NextHarvestPickupAt = 0;
+            }
+        }
+
         internal bool TryGetGroundDrop(string dropId, out GroundDropSave drop) => groundDrops.TryGet(dropId, out drop);
 
         internal void ReleaseExpiredDrops(long now, Action<string> changed) => groundDrops.ReleaseExpired(now, changed);

@@ -37,7 +37,7 @@ namespace Workerborn
 
             village?.PlayTimberLanding(contact);
             QueueCreatedDrops(drops);
-            var packet = new SessionPacket { type = SessionMessage.TimberLanding, timberContact = contact, groundDrops = drops, pickupUtc = now };
+            var packet = new SessionPacket { type = SessionMessage.TimberLanding, timberContact = contact, groundDrops = drops, pickupUtc = now, groundEra = authority.World.era };
             foreach (var connection in connections)
             {
                 if (connection.Identity == null || connection.Leaving || !Send(connection, packet))

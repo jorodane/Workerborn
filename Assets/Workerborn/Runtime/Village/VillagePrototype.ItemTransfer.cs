@@ -34,7 +34,7 @@ namespace Workerborn
             else if (recipient == null && facility != null && facility.CanInteract && facility.gameObject.scene == gameObject.scene &&
                 source.SharesMap(facility.transform.position) && source.InReach(facility.transform.position, facility.InteractionDistance))
             {
-                amount = facility.Stock.Deposit(source.CharacterState, stack);
+                amount = facility.Stock.Deposit(source.CharacterState, stack, State.WorldMinute);
                 destination = facility.transform;
                 destinationName = facility.DisplayName;
             }
@@ -58,6 +58,16 @@ namespace Workerborn
                 hud.ShowToast(!ItemTransfer.Matches(source.CharacterState, stack)
                     ? "들고 있는 물품이 바뀌었어요." : "받는 곳에 물품을 넣을 공간이 부족해요.");
             return amount;
+        }
+
+        internal void FinishFacilityProduction(HarvestWorker producer, VillageFacilityStock facility)
+        {
+            if (SharesMap(facility.transform.position) && SharesMap(producer.StandingPosition))
+                effects?.PlayTrade(facility.transform, producer.transform, 0);
+            if (producer.IsLocallyControlled)
+                hud.ShowToast($"{ItemCatalog.Get(facility.OutputItem).Name} {facility.OutputCount:N0}개 완성!");
+            hud.RefreshWindows();
+            SaveGame(false);
         }
 
         internal void PresentItemHandoff(ItemHandoffReceipt receipt)
@@ -90,7 +100,7 @@ namespace Workerborn
                 }
                 facility.AssignPersistentId($"{scope}/stock/{local}");
                 if (savedFacilityStocks.TryGetValue(facility.PersistentId, out var saved))
-                    facility.Stock.Restore(saved.items);
+                    RestoreSupply(facility, saved);
             }
         }
 
@@ -107,7 +117,7 @@ namespace Workerborn
             if (!string.IsNullOrEmpty(facility.PersistentId))
                 savedFacilityStocks[facility.PersistentId] = new FacilityStockSave
                 {
-                    id = facility.PersistentId, items = facility.Stock.Capture()
+                    id = facility.PersistentId, items = facility.Stock.Capture(), consumedThrough = facility.Stock.ConsumedThrough
                 };
         }
 
@@ -118,8 +128,37 @@ namespace Workerborn
         private FacilityStockSave[] CaptureFacilityStocks()
         {
             foreach (var facility in AuthoredFacilityStocks())
+            {
+                facility.Stock.AdvanceTime(State.WorldMinute);
                 RememberStock(facility);
+            }
             return savedFacilityStocks.Values.OrderBy(stock => stock.id).ToArray();
+        }
+
+        private void RestoreSupply(VillageFacilityStock facility, FacilityStockSave saved)
+        {
+            // Legacy saves without a consumption clock start consuming from the load time.
+            facility.Stock.Restore(saved.items, saved.consumedThrough <= State.WorldMinute ? saved.consumedThrough : -1d);
+            facility.Stock.AdvanceTime(State.WorldMinute);
+        }
+
+        private double nextSupplyTick = -1d;
+        private void TickFacilitySupplies()
+        {
+            double now = State.WorldMinute;
+            if (now < nextSupplyTick)
+                return;
+            nextSupplyTick = now + 1d;
+            foreach (var facility in AuthoredFacilityStocks())
+                facility.Stock.AdvanceTime(now);
+        }
+
+        private void ClearFacilitySupplies()
+        {
+            savedFacilityStocks.Clear();
+            nextSupplyTick = -1d;
+            foreach (var facility in AuthoredFacilityStocks())
+                facility.Stock.Clear(State.WorldMinute);
         }
 
         private void RestoreFacilityStocks(FacilityStockSave[] saved)
@@ -131,7 +170,7 @@ namespace Workerborn
                         savedFacilityStocks[entry.id] = entry;
             foreach (var facility in AuthoredFacilityStocks())
                 if (savedFacilityStocks.TryGetValue(facility.PersistentId, out var entry))
-                    facility.Stock.Restore(entry.items);
+                    RestoreSupply(facility, entry);
         }
     }
 }

@@ -33,7 +33,7 @@ namespace Workerborn
         private readonly List<RectTransform> cells = new List<RectTransform>();
         private Vector2 laidOutSize;
         private GridInventory LiveStock => interaction.IsObserved ? interaction.ObservedShopStock :
-            interaction.Window == ConversationWindow.PersonalShop && interaction.Partner != null
+            interaction.Partner != null && !interaction.Partner.IsReplica
                 ? interaction.Partner.CharacterState.PersonalShopCatalog : null;
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
@@ -62,7 +62,7 @@ namespace Workerborn
             speech.gameObject.SetActive(!readOnly);
             leave.gameObject.SetActive(!readOnly);
             SetBodyInputEnabled(!readOnly);
-            sellTarget.Hud = readOnly ? null : Hud;
+            sellTarget.Hud = readOnly || !interaction.CanSellToPartner ? null : Hud;
             Refresh();
             if (!readOnly)
                 LayoutWindow();
@@ -137,7 +137,7 @@ namespace Workerborn
             if (readOnly)
                 item.Passive();
             else
-                item.Shop(Hud, () => Hud.ClickShopItem(entry.ItemId, WorkerbornInput.Point));
+                item.Shop(Hud, () => Hud.ClickShopItem(entry.ItemId, WorkerbornInput.Point, entry.Id));
         }
 
         private void LateUpdate()

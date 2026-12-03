@@ -664,7 +664,8 @@ namespace Workerborn
 
         public void OpenShop(VillageInteractable npc)
         {
-            if (npc == null || npc.Definition?.ShopItems is not { Length: > 0 })
+            if (npc == null || !npc.TryGetComponent<HarvestWorker>(out var seller) || seller.IsReplica ||
+                seller.CharacterState.PersonalShopCatalog.Entries.Count == 0 && npc.Definition?.AcceptsPlayerSales != true)
                 return;
             if (dialogueTarget != npc)
                 OpenDialogue(npc);
@@ -681,20 +682,26 @@ namespace Workerborn
             shop.Open(dialogueInteraction);
         }
 
-        internal void ClickShopItem(string id, Vector2 screen)
+        internal void ClickShopItem(string id, Vector2 screen, int listingId = 0)
         {
             if (!IsShopOpen || HasQuantityPrompt)
                 return;
             if (IsHoldingItem)
                 SellHeldItem(screen);
             else if (WorkerbornInput.Held("Gameplay/Target"))
-                TryBuyShopItem(id, 1, placeOnCursor: false);
+                TryBuyShopItem(id, 1, placeOnCursor: false, listingId: listingId);
             else
-                OpenQuantity(id, QuantityAction.Buy, screen: screen);
+                OpenQuantity(id, QuantityAction.Buy, listingId, screen: screen);
         }
 
-        internal bool TryBuyShopItem(string id, int quantity, bool placeOnCursor) =>
-            IsShopOpen && dialogueInteraction.TryBuy(id, quantity, placeOnCursor);
+        internal bool TryBuyShopItem(string id, int quantity, bool placeOnCursor, int listingId = 0) =>
+            IsShopOpen && dialogueInteraction.TryBuy(id, quantity, placeOnCursor, listingId);
+
+        internal int MaximumShopBuy(string id, int listingId) =>
+            IsShopOpen ? dialogueInteraction.MaximumBuy(id, listingId, placeOnCursor: true) : 0;
+        internal InventoryEntry ShopEntry(string id, int listingId) =>
+            IsShopOpen ? dialogueInteraction.StockEntry(id, listingId) : null;
+        internal int MaximumShopSell(int entryId) => IsShopOpen ? dialogueInteraction.MaximumSell(entryId) : 0;
 
         internal bool TrySellShopItem(int entryId, int quantity) =>
             IsShopOpen && dialogueInteraction.TrySell(entryId, quantity);
@@ -775,14 +782,14 @@ namespace Workerborn
                 return;
             if (entryId != 0)
                 CancelItemDrag();
-            if (game.State.MaximumSellQuantity(item.Id) == 0)
+            if (MaximumShopSell(item.Id) == 0)
             {
                 ShowToast("이 물건은 판매할 수 없습니다.");
                 return;
             }
             bool warn = quick && game.Settings.FindItem(item.ItemId)?.ConfirmQuickSale == true;
             if (quick && !warn)
-                TrySellShopItem(item.Id, item.Quantity);
+                TrySellShopItem(item.Id, MaximumShopSell(item.Id));
             else
                 OpenQuantity(item.ItemId, QuantityAction.Sell, item.Id, screen, warn);
         }

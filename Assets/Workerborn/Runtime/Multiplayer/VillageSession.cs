@@ -53,6 +53,7 @@ namespace Workerborn
         public string collectedDropId;
         public int collectedQuantity;
         public long pickupUtc;
+        public int groundEra;
         public ServerAdminAction adminAction;
         public DedicatedAdminStatus adminStatus;
     }
@@ -60,7 +61,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 34;
+        public const int ProtocolVersion = 35;
         public const string MenuScene = "MainMenu";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;
@@ -832,6 +833,10 @@ namespace Workerborn
                     Checkpoint(village.CaptureSave());
                 if (authority.Tick(Time.unscaledDeltaTime))
                 {
+                    ObserveGroundEra(authority.World.era);
+                    pendingGatheredDrops.Clear();
+                    foreach (var connection in connections)
+                        connection.PendingGroundDrops.Clear();
                     headlessTimber?.ApplyHeadlessEra(AuthorityEra);
                     foreach (var connection in connections)
                         if (connection.Identity != null && !connection.Leaving)
@@ -840,6 +845,7 @@ namespace Workerborn
                         SendProfile(localIdentity, null, null, 0, true, transition: true);
                     SaveWorld();
                 }
+                ObserveGroundEra(authority.World.era);
                 if (now >= nextSave)
                     SaveWorld();
             }
@@ -1207,6 +1213,8 @@ namespace Workerborn
                 return;
             }
             lastHostMessage = Time.unscaledTime;
+            if (packet.world != null)
+                ObserveGroundEra(packet.world.era);
             if (packet.type == SessionMessage.DiscoverWorld && connection.Tcp != null && dedicatedWorldKey == null &&
                 Guid.TryParseExact(packet.worldId, "N", out var worldId))
             {
@@ -1323,6 +1331,9 @@ namespace Workerborn
 
         private void ApplyProfile(SessionPacket packet)
         {
+            if (packet.world != null)
+                ObserveGroundEra(packet.world.era);
+            bool currentGroundEra = packet.world?.era >= groundDropEra;
             UpdateStatus(packet.status);
             Action<int> handoffCompletion = null;
             bool handoffReply = false;
@@ -1341,7 +1352,7 @@ namespace Workerborn
             if (village != null)
             {
                 var harvests = packet.automaticHarvest ? packet.automaticHarvests ?? Array.Empty<HarvestPickupResult>() : null;
-                if (harvests != null)
+                if (harvests != null && currentGroundEra)
                     ApplyAutomaticHarvestLedger(harvests);
                 bool dismountedForWork = packet.mounts != null && village.Worker.WaitingForWorkDismount &&
                     !Array.Exists(packet.mounts, row => row?.rider == LocalPlayerId);
@@ -1353,7 +1364,7 @@ namespace Workerborn
                 if (packet.timberAcquired is { Length: > 0 })
                     village.PlayTimberAcquisitions(village.Worker, packet.timberAcquired);
                 ReceiveTimberWorkReply(packet);
-                if (!string.IsNullOrEmpty(packet.collectedDropId))
+                if (currentGroundEra && !string.IsNullOrEmpty(packet.collectedDropId))
                     ApplyGroundPickupReply(packet);
                 if (!packet.automaticHarvest && !handoffReply && packet.request != 0 && packet.request == requestSequence)
                     village.Hud.FinishDialogueWorldReply(packet.character != null, packet.message);
@@ -1569,6 +1580,7 @@ namespace Workerborn
             receivedGroundDrops.Clear();
             pendingGatheredDrops.Clear();
             pickupClockAtSync = 0;
+            groundDropEra = 0;
             leaveBy = 0;
             nextLocalChat = 0;
             inviteWhenReady = false;

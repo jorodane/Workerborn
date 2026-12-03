@@ -13,7 +13,34 @@ namespace Workerborn
         [SerializeField] private DialogueDefinition dialogue;
         [SerializeField] private PartTimeJobDefinition job;
         [SerializeField] private QuestDefinition[] quests;
-        [SerializeField] private ItemDefinition[] shopItems;
+        [SerializeField, HideInInspector] private ItemDefinition[] shopItems; // legacy catalog metadata, never a source of goods
+        [SerializeField, Tooltip("Allow this character to make direct purchases from a visitor, using their own gold and bag.")]
+        private bool acceptsPlayerSales;
+        [SerializeField, Tooltip("One-time initial inventory. These entries are real possessions and are never replenished by opening a shop.")]
+        private StartingGood[] startingGoods;
+        [SerializeField, Tooltip("List surplus goods while keeping the specified reserve for personal needs.")]
+        private SalePolicy[] salePolicies;
+
+        [System.Serializable]
+        internal sealed class StartingGood
+        {
+            public ItemDefinition item;
+            [Min(1)] public int quantity = 1;
+            public bool equipped;
+            public bool listed;
+        }
+
+        [System.Serializable]
+        internal sealed class SalePolicy
+        {
+            public ItemDefinition item;
+            [Min(0)] public int keep;
+        }
+
+        internal bool AcceptsPlayerSales => acceptsPlayerSales;
+        internal StartingGood[] StartingGoods => startingGoods ?? System.Array.Empty<StartingGood>();
+        internal SalePolicy[] SalePolicies => salePolicies ?? System.Array.Empty<SalePolicy>();
+
         [SerializeField, Min(0.5f)] private float interactionDistance = 1.8f;
         [SerializeField, Tooltip("Building ID to start inside when the resident has no saved position.")]
         private string spawnInsideBuilding;
@@ -60,6 +87,15 @@ namespace Workerborn
             [SerializeField, Range(1, 20)] private int count = 1;
             internal string ItemId => item != null ? item.Id : null;
             internal int Count => Mathf.Clamp(count, 1, 20);
+        }
+
+        internal int DirectSaleDemand(VillageState buyer, string itemId)
+        {
+            if (!acceptsPlayerSales || buyer == null || string.IsNullOrEmpty(itemId))
+                return 0;
+            if (stockTargets == null || stockTargets.Length == 0)
+                return int.MaxValue;
+            return StockTargetFor(itemId) is int target ? Mathf.Max(0, target - buyer.Inventory.AvailableCount(itemId)) : 0;
         }
 
         internal int? StockTargetFor(string itemId)

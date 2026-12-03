@@ -104,7 +104,7 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator VillagerTracksTheMovingMerchantAndBuysAMealWithProduce()
+        public IEnumerator VillagerTracksTheMovingMerchantAndBuysAMealWithActualGold()
         {
             var farmer = game.FindInteraction(VillageRole.Farmer);
             var merchant = game.FindInteraction(VillageRole.Merchant);
@@ -112,8 +112,11 @@ namespace Workerborn.Tests
             var state = visitor.CharacterState;
             Assert.That(state.Inventory.TryRemove(ItemIds.Bread, state.Inventory.Count(ItemIds.Bread)), Is.True);
             Assert.That(state.Inventory.TryRemove(ItemIds.Gold, state.Gold), Is.True);
-            Assert.That(state.Inventory.TryAdd(ItemIds.Potato, 4), Is.True);
+            int price = ItemCatalog.Get(ItemIds.Bread).Price;
+            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, price), Is.True);
             var seller = merchant.GetComponent<HarvestWorker>();
+            int sellerGold = seller.CharacterState.Gold;
+            int listedBefore = seller.CharacterState.PersonalShopCatalog.Count(ItemIds.Bread);
             Vector3 start = game.Worker.StandingPosition;
             Vector3 end = NearbyDestination(9f, direct: true);
             Vector3 direction = Vector3.ProjectOnPlane(end - start, Vector3.up).normalized;
@@ -143,8 +146,9 @@ namespace Workerborn.Tests
             Assert.That(state.Inventory.Count(ItemIds.Bread), Is.Zero);
 
             yield return Until(() => state.Inventory.Count(ItemIds.Bread) == 1, 5f);
-            Assert.That(state.Inventory.Count(ItemIds.Potato), Is.Zero);
-            Assert.That(state.Gold, Is.EqualTo(4 * ItemCatalog.Get(ItemIds.Potato).Price - ItemCatalog.Get(ItemIds.Bread).Price));
+            Assert.That(state.Gold, Is.Zero);
+            Assert.That(seller.CharacterState.Gold, Is.EqualTo(sellerGold + price));
+            Assert.That(seller.CharacterState.PersonalShopCatalog.Count(ItemIds.Bread), Is.EqualTo(listedBefore - 1));
             yield return Until(() => visitor.IsEating, 4f);
             yield return Until(() => !state.NpcMealDue, 3f);
             Assert.That(state.Inventory.Count(ItemIds.Bread), Is.Zero);

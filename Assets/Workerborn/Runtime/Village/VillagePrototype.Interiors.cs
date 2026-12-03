@@ -176,12 +176,13 @@ namespace Workerborn
             float distance = float.PositiveInfinity;
             foreach (var room in interiors.Values)
             {
-                if (room.GuestRoom?.Bed == null || !CanEnterInterior(sleeper, room.GuestRoom))
+                var destination = room.GuestRoom?.Bed != null ? room.GuestRoom : room.Bed != null ? room : null;
+                if (destination == null || !CanEnterInterior(sleeper, destination))
                     continue;
                 float fromRecoveryPoint = (room.Entrance.Approach.position - restPoint.position).sqrMagnitude;
                 if (fromRecoveryPoint < distance)
                 {
-                    nearest = room.GuestRoom;
+                    nearest = destination;
                     distance = fromRecoveryPoint;
                 }
             }

@@ -68,8 +68,8 @@ namespace Workerborn
 
         private int Maximum => action switch
         {
-            QuantityAction.Buy => Game.State.MaximumBuyQuantity(id),
-            QuantityAction.Sell when Stack != null => Game.State.MaximumSellQuantity(entryId),
+            QuantityAction.Buy => Hud.MaximumShopBuy(id, entryId),
+            QuantityAction.Sell when Stack != null => Hud.MaximumShopSell(entryId),
             QuantityAction.Split when Stack != null => Game.State.MaximumCursorSplitQuantity(entryId),
             _ => 0
         };
@@ -117,7 +117,7 @@ namespace Workerborn
             quantityInput.gameObject.SetActive(showAmount);
             foreach (var button in amountButtons)
                 button.gameObject.SetActive(showAmount);
-            item.Display(Game.Settings.FindItem(id), id, quantity, action == QuantityAction.Buy ? default : Stack?.Condition ?? default);
+            item.Display(Game.Settings.FindItem(id), id, quantity, action == QuantityAction.Buy ? Hud.ShopEntry(id, entryId)?.Condition ?? default : Stack?.Condition ?? default);
             item.SetTradeTooltip(action is QuantityAction.Buy or QuantityAction.Sell ? action : null);
             title.text = confirmQuickSale ? $"{spec.Name} · 즉시 판매 확인" : spec.Name;
             total.text = action == QuantityAction.Split
@@ -146,7 +146,7 @@ namespace Workerborn
             {
                 QuantityAction.Sell => Stack != null && Hud.TrySellShopItem(entryId, quantity),
                 QuantityAction.Split => Stack != null && Game.Perform(() => Game.State.TrySplitStack(entryId, quantity)),
-                _ => Hud.TryBuyShopItem(id, quantity, placeOnCursor: true)
+                _ => Hud.TryBuyShopItem(id, quantity, placeOnCursor: true, listingId: entryId)
             };
             if (success)
             {

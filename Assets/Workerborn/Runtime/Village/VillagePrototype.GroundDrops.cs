@@ -193,6 +193,27 @@ namespace Workerborn
                 localGroundDrops.Remove(id);
         }
 
+        private void ClearAbandonedResources()
+        {
+            // Never respawn the old loose items, but leave authored collectibles in place.
+            foreach (var item in new List<GroundPickup>(pickups))
+                if (item != null && (item.IsPooled || item.DropRecord != null))
+                    item.Despawn();
+            localGroundDrops.Clear();
+            dropViews.Clear();
+            legacyNpcDrops.Clear();
+            nearbyHarvests.Clear();
+            autoPickupIds.Clear();
+            nextHarvestPickupScan = 0f;
+            nextHarvestPickupAt = 0;
+            State.ClearUncollectedHarvests();
+            foreach (var character in villageCharacters.Values)
+                if (character != null)
+                    character.CharacterState.ClearUncollectedHarvests();
+            soloTimber?.DiscardPendingCrownProducts();
+            ClearFacilitySupplies();
+        }
+
         private void ReleaseLocalGroundDrops(long now)
         {
             localGroundDrops.ReleaseExpired(now, id =>

@@ -23,7 +23,7 @@ namespace Workerborn
         }
 
         internal bool CanListPersonalShopItem(string itemId) =>
-            CanSell(itemId) && IsPurchasable(itemId) && ItemCatalog.Get(itemId).Price > 0;
+            IsPurchasable(itemId) && ItemCatalog.Get(itemId).Price > 0;
 
         internal InventoryEntry FindPersonalShopListing(int id) =>
             Inventory.Find(id) is { IsListed: true } entry ? entry : null;
@@ -75,50 +75,114 @@ namespace Workerborn
             return best;
         }
 
-        internal int MaximumPersonalShopPurchase(VillageState buyer, InventoryEntry listing, int wanted)
+        internal InventoryEntry ListingFor(string itemId, int listingId = 0)
         {
-            if (wanted <= 0 || listing == null || !listing.IsListed || AwaitingIncarnation || buyer == this || buyer.AwaitingIncarnation)
+            if (listingId != 0)
+                return FindPersonalShopListing(listingId) is { } exact && exact.ItemId == itemId ? exact : null;
+            foreach (var item in Inventory.Entries)
+                if (item.IsListed && item.ItemId == itemId)
+                    return item;
+            return null;
+        }
+
+        internal int MaximumPersonalShopPurchase(VillageState buyer, InventoryEntry listing, int wanted, bool placeOnCursor = false) =>
+            MaximumTrade(buyer, listing, wanted, placeOnCursor, listed: true);
+
+        internal int MaximumDirectSale(VillageState buyer, int entryId, int wanted) =>
+            MaximumTrade(buyer, CarriedItem(entryId), wanted, placeOnCursor: false, listed: false);
+
+        private int MaximumTrade(VillageState buyer, InventoryEntry entry, int wanted, bool placeOnCursor, bool listed)
+        {
+            if (wanted <= 0 || entry == null || entry.IsListed != listed || AwaitingIncarnation || buyer == this ||
+                buyer == null || buyer.AwaitingIncarnation || entry.Spec.Price <= 0 ||
+                listed && !CanListPersonalShopItem(entry.ItemId) || !listed && !CanSell(entry.ItemId) ||
+                placeOnCursor && buyer.CursorItem != null)
                 return 0;
-            int limit = Math.Min(wanted, Math.Min(listing.Quantity, buyer.MaximumBuyQuantity(listing.ItemId)));
-            // A full stack sale can free a cell for the payment even when a partial sale cannot.
+            int affordable = listed ? buyer.MaximumBuyQuantity(entry.ItemId) : buyer.Gold / entry.Spec.Price;
+            int limit = Math.Min(wanted, Math.Min(entry.Quantity, affordable));
+            // A full-stack sale can free a cell for the payment even when a partial sale cannot.
             for (int count = limit; count > 0; count--)
-                if (buyer.InventoryAfterListingPurchase(listing, count) != null && InventoryAfterListingSale(listing, count) != null)
+                if (buyer.InventoryAfterTradePurchase(entry, count, placeOnCursor) != null &&
+                    InventoryAfterTradeSale(entry, count, listed) != null)
                     return count;
             return 0;
         }
 
-        internal bool TrySellPersonalShopItem(VillageState buyer, int listingId, int quantity = 1)
-        {
-            var listing = FindPersonalShopListing(listingId);
-            if (listing == null || quantity < 1 || quantity > listing.Quantity || AwaitingIncarnation || buyer == this || buyer.AwaitingIncarnation)
-                return false;
-            var purchase = buyer.InventoryAfterListingPurchase(listing, quantity);
-            if (purchase == null)
-                return false;
-            var payment = InventoryAfterListingSale(listing, quantity);
-            if (payment == null)
-                return Result(false, "판매 대금을 받을 소지품 공간이 부족해요.");
+        internal bool TrySellPersonalShopItem(VillageState buyer, int listingId, int quantity = 1, bool placeOnCursor = false) =>
+            TryTrade(buyer, FindPersonalShopListing(listingId), quantity, placeOnCursor, listed: true);
 
+        internal bool TrySellToCharacter(VillageState buyer, int entryId, int quantity) =>
+            TryTrade(buyer, CarriedItem(entryId), quantity, placeOnCursor: false, listed: false);
+
+        private bool TryTrade(VillageState buyer, InventoryEntry entry, int quantity, bool placeOnCursor, bool listed)
+        {
+            if (entry == null || quantity < 1 || MaximumTrade(buyer, entry, quantity, placeOnCursor, listed) != quantity)
+                return false;
+            var purchase = buyer.InventoryAfterTradePurchase(entry, quantity, placeOnCursor);
+            var payment = InventoryAfterTradeSale(entry, quantity, listed);
+            if (purchase == null || payment == null)
+                return false;
+
+            // Both bags are planned before any asset changes hands.
             Inventory.ReplaceWith(payment);
+            if (entry.Id == 0)
+                RemoveCursorQuantity(quantity);
             buyer.Inventory.ReplaceWith(purchase);
-            buyer.ConfirmItemPurchase(listing.ItemId, quantity, listing.Spec.Price * quantity);
-            return ConfirmItemSale(listing.ItemId, quantity, listing.Spec.Price * quantity);
+            if (placeOnCursor)
+            {
+                buyer.CursorItem = new InventoryEntry { ItemId = entry.ItemId, Quantity = quantity, Condition = entry.Condition };
+                buyer.cursorItemWasSplit = false;
+                buyer.Version++;
+            }
+            buyer.ConfirmItemPurchase(entry.ItemId, quantity, entry.Spec.Price * quantity);
+            return ConfirmItemSale(entry.ItemId, quantity, entry.Spec.Price * quantity);
         }
 
-        private GridInventory InventoryAfterListingSale(InventoryEntry listing, int quantity)
+        private GridInventory InventoryAfterTradeSale(InventoryEntry entry, int quantity, bool listed)
         {
             var inventory = Inventory.Copy();
-            return inventory.TryRemoveAt(listing.Id, quantity, listed: true) &&
-                inventory.TryAdd(ItemIds.Gold, listing.Spec.Price * quantity) ? inventory : null;
+            return (entry.Id == 0 || inventory.TryRemoveAt(entry.Id, quantity, listed)) &&
+                inventory.TryAdd(ItemIds.Gold, entry.Spec.Price * quantity) ? inventory : null;
         }
 
-        private GridInventory InventoryAfterListingPurchase(InventoryEntry listing, int quantity)
+        private GridInventory InventoryAfterTradePurchase(InventoryEntry entry, int quantity, bool placeOnCursor)
         {
-            if (quantity > MaximumBuyQuantity(listing.ItemId))
-                return null;
             var inventory = Inventory.Copy();
-            return inventory.TryRemove(ItemIds.Gold, listing.Spec.Price * quantity) &&
-                inventory.TryAdd(listing.ItemId, quantity, listing.Condition) ? inventory : null;
+            return inventory.TryRemove(ItemIds.Gold, entry.Spec.Price * quantity) &&
+                (placeOnCursor || inventory.TryAdd(entry.ItemId, quantity, entry.Condition)) ? inventory : null;
+        }
+
+        // A resident uses the same listing state as a player. Partial reserves are
+        // split transactionally; lack of a spare cell simply leaves them unlisted.
+        internal void ListSurplus(string itemId, int keep)
+        {
+            if (!CanListPersonalShopItem(itemId))
+                return;
+            int surplus = Inventory.AvailableCount(itemId) - Math.Max(0, keep);
+            if (surplus <= 0)
+                return;
+            var entries = new System.Collections.Generic.List<InventoryEntry>(Inventory.Entries);
+            foreach (var entry in entries)
+            {
+                if (entry.IsListed || entry.ItemId != itemId)
+                    continue;
+                int quantity = Math.Min(surplus, entry.Quantity);
+                if (quantity == entry.Quantity)
+                {
+                    if (!TryListPersonalShopItem(entry.Id))
+                        continue;
+                }
+                else
+                {
+                    var copy = Inventory.Copy();
+                    if (!copy.TryRemoveAt(entry.Id, quantity) || !copy.TryAdd(itemId, quantity, entry.Condition, listed: true))
+                        continue;
+                    Inventory.ReplaceWith(copy);
+                }
+                surplus -= quantity;
+                if (surplus <= 0)
+                    break;
+            }
         }
 
         private void RestorePersonalShop(CharacterSave save)

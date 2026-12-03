@@ -12,6 +12,19 @@ namespace Workerborn
         private readonly List<GroundDropSave> pendingGatheredDrops = new List<GroundDropSave>();
         private long pickupClockAtSync;
         private double pickupClockSyncedAt;
+        private int groundDropEra;
+
+        private void ObserveGroundEra(int era)
+        {
+            if (era <= groundDropEra)
+                return;
+            if (groundDropEra > 0)
+            {
+                receivedGroundDrops.Clear();
+                pendingGatheredDrops.Clear();
+            }
+            groundDropEra = era;
+        }
 
         internal long PickupUtcNow => authority != null || pickupClockAtSync == 0 ? GroundDropSave.UtcNow :
             pickupClockAtSync + (long)((Time.realtimeSinceStartupAsDouble - pickupClockSyncedAt) * 1000d);
@@ -169,13 +182,16 @@ namespace Workerborn
             if (Send(connection, new SessionPacket
             {
                 type = SessionMessage.GroundItems, groundDrops = added.ToArray(), removedGroundDrops = removed.ToArray(),
-                pickupUtc = GroundDropSave.UtcNow
+                pickupUtc = GroundDropSave.UtcNow, groundEra = authority.World.era
             }))
                 connection.PendingGroundDrops.ExceptWith(changed);
         }
 
         private void ReceiveGroundChanges(SessionPacket packet)
         {
+            if (packet.groundEra < groundDropEra)
+                return;
+            ObserveGroundEra(packet.groundEra);
             SynchronizePickupClock(packet.pickupUtc);
             foreach (string id in packet.removedGroundDrops ?? Array.Empty<string>())
                 if (!string.IsNullOrEmpty(id))

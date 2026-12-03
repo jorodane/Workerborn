@@ -54,6 +54,7 @@ namespace Workerborn
     public sealed class VillageRules
     {
         internal readonly Dictionary<string, PlotFootprint> BuildPlots = new Dictionary<string, PlotFootprint>();
+        internal readonly Dictionary<string, string> InitialPlotFacilities = new Dictionary<string, string>();
         internal PlotFacilityRule[] PlotFacilities = Array.Empty<PlotFacilityRule>();
 
         internal PlotFacilityRule FindFacility(string id)

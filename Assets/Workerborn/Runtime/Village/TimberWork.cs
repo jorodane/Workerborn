@@ -498,6 +498,19 @@ namespace Workerborn
             return true;
         }
 
+        internal void DiscardPendingCrownProducts()
+        {
+            if (pendingCrowns.Count == 0)
+                return;
+            foreach (var tree in pendingCrowns)
+            {
+                tree.crownProducts = null;
+                tree.crownOwner = null;
+            }
+            pendingCrowns.Clear();
+            Changed();
+        }
+
         internal bool ReleaseCrownProducts(Func<string, TimberPoint, List<TimberYield>, bool> deliver, string treeId = null)
         {
             bool changed = false;

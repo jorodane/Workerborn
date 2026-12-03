@@ -37,6 +37,14 @@ namespace Workerborn
                     continue;
                 }
                 rules.BuildPlots.Add(plot.Id, plot.Footprint);
+                if (plot.InitialFacility != null)
+                {
+                    var initial = rules.FindFacility(plot.InitialFacility.Id);
+                    if (initial != null && plot.Footprint.Contains(initial.Footprint))
+                        rules.InitialPlotFacilities.Add(plot.Id, initial.Id);
+                    else
+                        Debug.LogError("Initial facility must be registered and fit its plot.", plot);
+                }
             }
             return rules;
         }

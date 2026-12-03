@@ -12,7 +12,8 @@ namespace Workerborn
         Moving,
         Harvesting,
         Attacking,
-        Sitting
+        Sitting,
+        Producing
     }
 
     [RequireComponent(typeof(NavMeshAgent))]
@@ -206,7 +207,7 @@ namespace Workerborn
             bool hadTimberSkill = TimberSkill.HasValue;
             if (hadTimberSkill)
                 TryCancelTimberSkill(force: true);
-            else if (Action is WorkerAction.Moving or WorkerAction.Harvesting or WorkerAction.Attacking || IsEating || IsStandingUp)
+            else if (Action is WorkerAction.Moving or WorkerAction.Harvesting or WorkerAction.Attacking or WorkerAction.Producing || IsEating || IsStandingUp)
                 Cancel();
             workFeedbackUntil = 0f;
             RefreshEquipment();
@@ -275,7 +276,7 @@ namespace Workerborn
                 Quaternion.Angle(occupiedSeatFacing, transform.rotation) > .5f))
                 Cancel();
             UpdateEating();
-            bool working = Action is WorkerAction.Harvesting or WorkerAction.Attacking;
+            bool working = Action is WorkerAction.Harvesting or WorkerAction.Attacking or WorkerAction.Producing;
             bool carried = UpdateTimberCarry();
             bool awaitingAutomaticHarvest = IsLocallyControlled && village?.AwaitingAutomaticHarvest == true;
             if (!manualMoving && Action == WorkerAction.Moving)
@@ -287,6 +288,8 @@ namespace Workerborn
             }
             else if (axeCut != null && !awaitingAutomaticHarvest)
                 UpdateAxeCut();
+            else if (Action == WorkerAction.Producing && !awaitingAutomaticHarvest)
+                UpdateFacilityWork();
             else if (Action == WorkerAction.Harvesting && !awaitingAutomaticHarvest)
                 UpdateHarvest();
             else if (Action == WorkerAction.Attacking && !awaitingAutomaticHarvest)
@@ -300,7 +303,7 @@ namespace Workerborn
             var motion = Action switch
             {
                 WorkerAction.Moving => IsWalking ? WorkerMotion.Walk : WorkerMotion.Run,
-                WorkerAction.Harvesting or WorkerAction.Attacking => WorkerMotion.Work,
+                WorkerAction.Harvesting or WorkerAction.Attacking or WorkerAction.Producing => WorkerMotion.Work,
                 WorkerAction.Sitting => onSeat ? WorkerMotion.SeatSit : WorkerMotion.GroundSit,
                 _ => WorkerMotion.Idle
             };
@@ -344,7 +347,7 @@ namespace Workerborn
                 Cancel();
                 return true;
             }
-            if (Action == WorkerAction.Harvesting || Action == WorkerAction.Attacking)
+            if (Action is WorkerAction.Harvesting or WorkerAction.Attacking or WorkerAction.Producing)
                 return false;
 
             Cancel();
@@ -1400,6 +1403,7 @@ namespace Workerborn
             onInteractionArrival = null;
             pendingDrop = null;
             pendingItemTransfer = null;
+            facilityWork = null;
             mountedApproach = workAfterDismount = null;
         }
 

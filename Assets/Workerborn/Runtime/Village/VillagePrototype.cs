@@ -649,36 +649,36 @@ namespace Workerborn
 
         internal bool BuyFrom(HarvestWorker buyer, VillageInteractable seller, string id, int quantity, bool placeOnCursor = false)
         {
-            if (IsWorldTransitioning || buyer.CharacterState.AwaitingIncarnation || seller == null || !seller.Offers(id))
-                return false;
-            var state = buyer.CharacterState;
-            int wallet = state.Gold;
-            bool Buy() => placeOnCursor ? state.TryBuyForPlacement(id, quantity) : state.TryBuy(id, quantity);
-            if (!(buyer.IsLocallyControlled ? Perform(Buy) : Buy()))
-                return false;
-            if (SharesMap(buyer.transform.position) && SharesMap(seller.transform.position))
-                effects?.PlayTrade(seller.transform, buyer.transform, wallet - state.Gold);
-            return true;
+            if (seller != null && seller.TryGetComponent<HarvestWorker>(out var resident) && !resident.IsReplica &&
+                resident.CharacterState.ListingFor(id) is { } listing)
+                return BuyPersonalShopItem(buyer, resident, listing.Id, quantity, placeOnCursor);
+            return false;
         }
 
         internal bool SellTo(HarvestWorker seller, VillageInteractable buyer, int entryId, int quantity)
         {
-            if (IsWorldTransitioning || seller.CharacterState.AwaitingIncarnation || buyer == null)
+            if (IsWorldTransitioning || AwaitingWorldCommand || buyer?.Definition?.AcceptsPlayerSales != true ||
+                !buyer.TryGetComponent<HarvestWorker>(out var resident) || resident.IsReplica)
+                return false;
+            if (seller.CharacterState.CarriedItem(entryId) is not { } goods ||
+                quantity > buyer.Definition.DirectSaleDemand(resident.CharacterState, goods.ItemId))
                 return false;
             int wallet = seller.CharacterState.Gold;
-            bool Sell() => seller.CharacterState.TrySellStack(entryId, quantity);
-            if (!(seller.IsLocallyControlled ? Perform(Sell) : Sell()))
+            if (!seller.CharacterState.TrySellToCharacter(resident.CharacterState, entryId, quantity))
                 return false;
-            if (SharesMap(seller.transform.position) && SharesMap(buyer.transform.position))
-                effects?.PlayTrade(seller.transform, buyer.transform, seller.CharacterState.Gold - wallet);
+            if (SharesMap(seller.StandingPosition) && SharesMap(resident.StandingPosition))
+                effects?.PlayTrade(seller.transform, resident.transform, seller.CharacterState.Gold - wallet);
+            hud.RefreshWindows();
+            SaveGame(false);
             return true;
         }
 
-        internal bool BuyPersonalShopItem(HarvestWorker buyer, HarvestWorker seller, int listingId, int quantity)
+        internal bool BuyPersonalShopItem(HarvestWorker buyer, HarvestWorker seller, int listingId, int quantity, bool placeOnCursor = false)
         {
             int wallet = buyer.CharacterState.Gold;
             if (IsWorldTransitioning || AwaitingWorldCommand ||
-                !seller.CharacterState.TrySellPersonalShopItem(buyer.CharacterState, listingId, quantity))
+                buyer.IsReplica || seller.IsReplica ||
+                !seller.CharacterState.TrySellPersonalShopItem(buyer.CharacterState, listingId, quantity, placeOnCursor))
                 return false;
             if (SharesMap(seller.StandingPosition) && SharesMap(buyer.StandingPosition))
                 effects?.PlayTrade(seller.transform, buyer.transform, wallet - buyer.CharacterState.Gold);
@@ -852,10 +852,15 @@ namespace Workerborn
             hud.ClearFloatingText();
             if (reborn)
                 worker.ResetLifeActivity();
+            if (eraChanged || reborn && !IsOnline)
+                ClearAbandonedResources();
             if (eraChanged)
+            {
                 DevelopVillage();
-            // Personal reincarnation and era development do not reset the world.
-            // Only an actual new harvest day replenishes renewable resources.
+                RefreshSharedGroundPickups();
+            }
+            // Keep development, authored objects and felled tree geometry. Only
+            // disposable inventory drops and operating inputs age out over the long skip.
             if (dayChanged)
                 ResetDailyResources();
             hud.CloseDialogue();
@@ -1152,8 +1157,6 @@ namespace Workerborn
             save.facilityStocks = CaptureFacilityStocks();
             save.woodland = CaptureSoloWoodland();
             save.mounts = CaptureSoloMounts();
-            if (State.AwaitingIncarnation)
-                return save;
             save.cropStates = new CropStateSave[allCrops.Count];
             for (int i = 0; i < allCrops.Count; i++)
                 save.cropStates[i] = new CropStateSave
@@ -1217,6 +1220,7 @@ namespace Workerborn
                 return;
             }
             TickClock(elapsed);
+            TickFacilitySupplies();
             UpdateVillageCharacters(now);
             UpdateQuestWalk();
 

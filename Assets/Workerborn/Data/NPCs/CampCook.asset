@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8a2d8bb34455a83a5bd976867b29ad5, type: 3}
+  m_Name: CampCook
+  m_EditorClassIdentifier:
+  id: campcook
+  displayName: 나래
+  occupation: 조리와 시설 관리
+  role: 6
+  appearance: {fileID: 11400000, guid: d9ca2b88fd4f50febd7e846d65f10e43, type: 2}
+  dialogue: {fileID: 11400000, guid: 1736f447a5bf5224b8e1adfedb142906, type: 2}
+  job: {fileID: 0}
+  quests: []
+  shopItems: []
+  acceptsPlayerSales: 1
+  startingFood: {fileID: 11400000, guid: c4f8e31f38b352b8a65b30d4a2bf847d, type: 2}
+  startingFoodCount: 2
+  mealStockTarget: 2
+  shoppingGold: 45
+  interactionDistance: 1.8
+  preferredFoods:
+  - {fileID: 11400000, guid: c4f8e31f38b352b8a65b30d4a2bf847d, type: 2}
+  salePolicies:
+  - item: {fileID: 11400000, guid: c4f8e31f38b352b8a65b30d4a2bf847d, type: 2}
+    keep: 6
+  stockTargets:
+  - item: {fileID: 11400000, guid: 608359c05769534d8eff00afb932220e, type: 2}
+    count: 4
+  - item: {fileID: 11400000, guid: 2a294e4ad2e957f0ae43c1278aef2493, type: 2}
+    count: 6
+  dailySchedule:
+  - activity: 6
+    facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
+    weekdays: 127
+    startMinute: 480
+    endMinute: 540
+    productionMode: 0
+    supplyItem: {fileID: 0}
+    deliveryFacility: {fileID: 0}
+    outputStockTarget: 12
+    shareFood: 0
+    personalFoodReserve: 2
+  - activity: 6
+    facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
+    weekdays: 127
+    startMinute: 720
+    endMinute: 780
+    productionMode: 0
+    supplyItem: {fileID: 0}
+    deliveryFacility: {fileID: 0}
+    outputStockTarget: 12
+    shareFood: 0
+    personalFoodReserve: 2
+  - activity: 6
+    facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
+    weekdays: 127
+    startMinute: 1080
+    endMinute: 1140
+    productionMode: 0
+    supplyItem: {fileID: 0}
+    deliveryFacility: {fileID: 0}
+    outputStockTarget: 12
+    shareFood: 0
+    personalFoodReserve: 2
+  - activity: 2
+    facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
+    weekdays: 127
+    startMinute: 360
+    endMinute: 1200
+    productionMode: 3
+    supplyItem: {fileID: 0}
+    deliveryFacility: {fileID: 0}
+    outputStockTarget: 12
+    shareFood: 1
+    personalFoodReserve: 2
+  - activity: 4
+    facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
+    weekdays: 127
+    startMinute: 1200
+    endMinute: 360
+    productionMode: 0
+    supplyItem: {fileID: 0}
+    deliveryFacility: {fileID: 0}
+    outputStockTarget: 12
+    shareFood: 0
+    personalFoodReserve: 2

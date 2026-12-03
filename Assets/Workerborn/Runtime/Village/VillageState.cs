@@ -170,6 +170,7 @@ namespace Workerborn
         public bool sitting;
         public bool npcMealsIssued;
         public bool npcShoppingGoldIssued;
+        public bool npcStartingGoodsIssued;
         public int npcLastPaidDay;
         public string harvestTargetId;
         public float harvestProgress;
@@ -234,6 +235,21 @@ namespace Workerborn
         public GroundDropSave[] drops = Array.Empty<GroundDropSave>();
         public CharacterSave[] characters = Array.Empty<CharacterSave>();
         public FacilityStockSave[] facilityStocks = Array.Empty<FacilityStockSave>();
+
+        internal void ClearAbandonedResources()
+        {
+            facilityStocks = Array.Empty<FacilityStockSave>();
+            // Keep authored pickups (and their collected IDs); loose inventory/yield
+            // records cannot survive the years between lives/eras.
+            drops = drops == null ? Array.Empty<GroundDropSave>() : Array.FindAll(drops, drop =>
+                drop != null && !string.IsNullOrEmpty(drop.id) && string.IsNullOrEmpty(drop.ownerId) &&
+                string.IsNullOrEmpty(drop.harvestedBy) && !drop.harvestYield && !drop.hasDropOrigin);
+            pendingHarvests = Array.Empty<HarvestAcquisitionSave>();
+            if (characters != null)
+                foreach (var character in characters)
+                    if (character != null)
+                        character.pendingHarvests = Array.Empty<HarvestAcquisitionSave>();
+        }
 
 
     }
@@ -1010,7 +1026,7 @@ namespace Workerborn
                 jobs = ExportJobs(),
                 foundationStage = (int)FoundationStage,
                 farmSiteId = FarmSiteId,
-                plotPlacements = plotPlacements,
+                plotPlacements = CapturePlotPlacements(),
                 lastGuideLife = LastGuideLife,
                 bagExpanded = BagExpanded,
                 inventoryColumns = Inventory.Columns,
@@ -1201,7 +1217,7 @@ namespace Workerborn
             state.RestoreQuestWalks(save.questWalks);
             state.RestoreJobs(save);
             if (state.AwaitingIncarnation && (state.HasVillageProgress || save.gold != 0 ||
-                save is VillageSave { drops: { Length: > 0 } } || !string.IsNullOrEmpty(save.interior.id)))
+                !string.IsNullOrEmpty(save.interior.id)))
                 throw new ArgumentException("An incarnation waiting on the clouds cannot carry possessions or progress from the village.");
 
             if (state.FoundationStage >= FarmFoundationStage.SelectingSite)

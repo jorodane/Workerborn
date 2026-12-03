@@ -18,6 +18,12 @@ namespace Workerborn
         private const int HarvestAcquisitionSaveSchema = 10;
         // Receives saved harvests from before automatic pickup used ground drops.
         private readonly List<HarvestAcquisitionSave> pendingHarvests = new List<HarvestAcquisitionSave>();
+
+        internal void ClearUncollectedHarvests()
+        {
+            pendingHarvests.Clear();
+            nextHarvestReadyAt = long.MaxValue;
+        }
         private long nextHarvestReadyAt = long.MaxValue;
         private int lastAcquisitionInventoryVersion = -1;
 

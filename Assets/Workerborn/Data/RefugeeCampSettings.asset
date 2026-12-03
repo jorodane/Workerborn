@@ -1,0 +1,131 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67215e8fbbc757099aae5c00096661c4, type: 3}
+  m_Name: RefugeeCampSettings
+  m_EditorClassIdentifier: ''
+  items:
+  - {fileID: 11400000, guid: 2a294e4ad2e957f0ae43c1278aef2493, type: 2}
+  - {fileID: 11400000, guid: c4f8e31f38b352b8a65b30d4a2bf847d, type: 2}
+  - {fileID: 11400000, guid: 74aa858d8448591fb97f2aef6f2527f3, type: 2}
+  - {fileID: 11400000, guid: 7b471b1e3b6d5bdd8451d9df97649c0a, type: 2}
+  - {fileID: 11400000, guid: effa54f9e030447b9354f4ba9ae7c833, type: 2}
+  - {fileID: 11400000, guid: 923022ccb7665a26bfa386401df4ae16, type: 2}
+  - {fileID: 11400000, guid: 6191d8b13f735ea6a0871f62c91f712d, type: 2}
+  - {fileID: 11400000, guid: 6de5ad19e9765aeba9e31a1e72b56c89, type: 2}
+  - {fileID: 11400000, guid: f799ea29c7015a35b22d16958d15ffde, type: 2}
+  - {fileID: 11400000, guid: 4e56cd6ed70b5d8b9ce7e3011d8a40e0, type: 2}
+  - {fileID: 11400000, guid: fb89a1163c7f57bf89f3be42a30ab97c, type: 2}
+  - {fileID: 11400000, guid: 4aca5391145a59108b6ae8cb1db30b35, type: 2}
+  - {fileID: 11400000, guid: a6775afb11c05a77a0b1f68fa97eebd7, type: 2}
+  - {fileID: 11400000, guid: 5b72d31c7814522088957299ce39cc8f, type: 2}
+  - {fileID: 11400000, guid: 4072aa1bd7185335a1b04d5db204b62a, type: 2}
+  - {fileID: 11400000, guid: 31bcf1891fbc563892440986af575a8d, type: 2}
+  - {fileID: 11400000, guid: 0e4a86e8cf2a5fdaafc29902e47d30eb, type: 2}
+  - {fileID: 11400000, guid: c8483cb65fa85278a4653ccb78981b83, type: 2}
+  - {fileID: 11400000, guid: 608359c05769534d8eff00afb932220e, type: 2}
+  - {fileID: 11400000, guid: 0b6aea990be9511cb653eaa17255d689, type: 2}
+  - {fileID: 11400000, guid: 94f4ff335a7d53bfb35dcbfb0481aa51, type: 2}
+  - {fileID: 11400000, guid: b88151912b855ae89b248fd099ca72d4, type: 2}
+  - {fileID: 11400000, guid: bb1ef81786595f10aee828aaf57a217c, type: 2}
+  - {fileID: 11400000, guid: be25891987af59c68b7a5d07cf6f3374, type: 2}
+  - {fileID: 11400000, guid: a9bf3db62896520b8ef9a6999eba2ed2, type: 2}
+  - {fileID: 11400000, guid: cc2cf3e4077d533d8f15d3426b679c96, type: 2}
+  - {fileID: 11400000, guid: 8ce3328d5bb650d88111ee7016c81d44, type: 2}
+  - {fileID: 11400000, guid: a709da70b3fa54c8bd41c3b9c1e4b189, type: 2}
+  - {fileID: 11400000, guid: 805ede2a1c565156af85c6bb860e6cc7, type: 2}
+  - {fileID: 11400000, guid: 2d1693c3b422596498ca7054ee68a83d, type: 2}
+  - {fileID: 11400000, guid: d67a260e69d75658aa3edd9aeb694c3d, type: 2}
+  - {fileID: 11400000, guid: 3301ee1f46ac51a5add15abce1a5462b, type: 2}
+  - {fileID: 11400000, guid: 5b25bceb83af5d0e916701bc6e7dd243, type: 2}
+  - {fileID: 11400000, guid: feee03b5bca45bcfae68b29fde87657b, type: 2}
+  - {fileID: 11400000, guid: 08b4780e253a506183f8f3851d6db3f8, type: 2}
+  - {fileID: 11400000, guid: 25f7591c3ee35ea68a3ad7e84afb1521, type: 2}
+  - {fileID: 11400000, guid: d52e693d78bd589ca664958768b8bff1, type: 2}
+  - {fileID: 11400000, guid: e0196159af1e5d33914c4904c904ed11, type: 2}
+  skills:
+  - {fileID: 11400000, guid: 621d8bbd2e435add925d683cd1874aaf, type: 2}
+  - {fileID: 11400000, guid: 5c5694c0fe18556f9615ee867a0e5668, type: 2}
+  - {fileID: 11400000, guid: 55e3269551d55ae1812b37132d855af6, type: 2}
+  - {fileID: 11400000, guid: 84e7f6cf7bd959c3953506d48d7c87f3, type: 2}
+  - {fileID: 11400000, guid: 25b5046aa7015add94616f12cd701b28, type: 2}
+  - {fileID: 11400000, guid: 74bc6cf72a29520a8df092968ca41d54, type: 2}
+  - {fileID: 11400000, guid: 0aead22c39ce5095824e2ccb4ab182a0, type: 2}
+  - {fileID: 11400000, guid: 65c78904121a5774a071d51940c72a1b, type: 2}
+  - {fileID: 11400000, guid: 710ebf51e2ad580eb2e4799edddef040, type: 2}
+  - {fileID: 11400000, guid: 9996c48b6ea85c3199aa719806ab0677, type: 2}
+  - {fileID: 11400000, guid: 0d926b31c45558049463906659b4e092, type: 2}
+  - {fileID: 11400000, guid: 39d575d3a32b58e08b78ad510cfa0ed2, type: 2}
+  - {fileID: 11400000, guid: 2519854ec03f51f1a0f44a1884d67af8, type: 2}
+  plotFacilities:
+  - {fileID: 11400000, guid: 489e1b5c8efb5eb7a797c318781bffc8, type: 2}
+  - {fileID: 11400000, guid: 5542b0c59f5653fd982dffb375b35888, type: 2}
+  defaultJob: {fileID: 0}
+  introQuest: {fileID: 0}
+  expansionQuest: {fileID: 0}
+  player: {fileID: 11400000, guid: 1ba8002aba425f66a1f39dff4e92351b, type: 2}
+  playerPrefab: {fileID: 100570, guid: a683e1244927520e8544cedea493d700, type: 3}
+  interfaceFont: {fileID: 11400000, guid: 983a7b11a9c95d02b17b50fcf036fa03, type: 2}
+  cursors: {fileID: 11400000, guid: 0899ed9264a75ab09c57cec515a85035, type: 2}
+  timber: {fileID: 11400000, guid: 9d1b5d7c538c5e69b7eb0e8aa12fad54, type: 2}
+  eatingAnimation: {fileID: -755408144417358176, guid: cd11ab127b9174241bea1048fd7d6d45, type: 3}
+  knockdownAnimation: {fileID: 3094330708855449807, guid: 0a25c0df162034c45bf7090377c75713, type: 3}
+  lieDownAnimation: {fileID: 8849246836564394483, guid: fb6146511b160964ab351f965d5d772c, type: 3}
+  wakeAnimation: {fileID: 75126652446866908, guid: 07761293be87b424eb86ac55e611173d, type: 3}
+  npcConversations: []
+  conversationWave: {fileID: 3094330708855449807, guid: 2ca145d436cfd7647afdc69628ba7962, type: 3}
+  conversationNod: {fileID: 3094330708855449807, guid: aebbf5f310305114e8a2aba689949942, type: 3}
+  conversationTalk: {fileID: 3094330708855449807, guid: 5277e5180e302184fb73653674a14c85, type: 3}
+  basicAttack: {fileID: 992911294148604404, guid: dddab171c4921bd4aa92cfec58cc6a53, type: 3}
+  fishingBobber: {fileID: 100015, guid: b0904e8a70d85938824fae2360acc308, type: 3}
+  groundSit: {fileID: 3094330708855449807, guid: 99b0420829b9c8e4fa745e88563277ef, type: 3}
+  groundSitBegin: {fileID: 3094330708855449807, guid: 93f637b1ace6efd409cf0546eb8cde85, type: 3}
+  groundSitFinish: {fileID: 3094330708855449807, guid: b64140b43e4559b4194b522596f62db1, type: 3}
+  seatSit: {fileID: 3094330708855449807, guid: fb20771c14d3a614d9cb9a8bfd52d6b3, type: 3}
+  seatSitBegin: {fileID: 3094330708855449807, guid: 1824d4618e2464b4192d6586093e312e, type: 3}
+  seatSitFinish: {fileID: 3094330708855449807, guid: f3c52eacd2163f3439014aef89728a61, type: 3}
+  jump: {fileID: 8973767263969007744, guid: 2035f8d45874b4e47a2c15ea2fa026fb, type: 3}
+  gatherSuccess: {fileID: 3094330708855449807, guid: 3896161f581ae2142b00aace91cc37ed, type: 3}
+  gatherFailure: {fileID: 3094330708855449807, guid: a4aa72ceb1bc95946860f680bb0b1a99, type: 3}
+  turnLeft: {fileID: 3094330708855449807, guid: 9cc63407e9eb8204babf8fc94b95f3e1, type: 3}
+  turnRight: {fileID: 3094330708855449807, guid: b4ae722a24b2a8d4b98cbe5ddda51e41, type: 3}
+  startHour: 8
+  minutesPerSecond: 3
+  wakeHour: 6
+  collapseHour: 24
+  roomPrice: 10
+  freeRestEnergy: 70
+  collapseEnergy: 45
+  staminaRecoveryPerSecond: 2
+  seatedRecoveryMultiplier: 2.5
+  nutrition:
+    fullnessCapacity: 100
+    overeatingThreshold: 0.7
+    digestionPerHour: 12
+    nourishmentLossPerHour: 0.05
+    nourishmentLossPerWorkStamina: 0.0025
+    breakfastMinute: 480
+    lunchMinute: 720
+    dinnerMinute: 1080
+    mealWindowMinutes: 120
+    hungryStaminaFraction: 0.55
+    breadFullness: 20
+    breadNourishment: 0.33
+  rebirthDays: 7
+  healthPerLevel: 2
+  staminaPerLevel: 1
+  apPerLevel: 2
+  harvestExperience: 8
+  harvestEnergy: 5
+  farmFoundation: {fileID: 0}
+  remotePlayerPrefab: {fileID: 100006, guid: 71dd2fe1f8ff50ffb419a8c7e25cd4ac, type: 3}
+  woodcuttingLegend: {fileID: 0}
+  dialogueOffers: []

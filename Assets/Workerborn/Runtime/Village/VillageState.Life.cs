@@ -132,8 +132,7 @@ namespace Workerborn
             Inventory = new GridInventory(InventoryColumns, BaseInventoryRows);
             CursorItem = null;
             cursorItemWasSplit = false;
-            pendingHarvests.Clear();
-            nextHarvestReadyAt = long.MaxValue;
+            ClearUncollectedHarvests();
             wornEquipment.Items.Clear();
             equipment.Clear();
             ResetJobContracts();
@@ -215,7 +214,7 @@ namespace Workerborn
             characterLimit = CharacterLimit,
             requirementCharacters = RequirementCharacters,
             legend = Legend,
-            plotPlacements = plotPlacements
+            plotPlacements = CapturePlotPlacements()
         };
 
         internal void ApplyWorld(VillageWorldRecord world)

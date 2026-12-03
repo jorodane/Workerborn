@@ -12,6 +12,9 @@ namespace Workerborn
         private string scenePath;
         [SerializeField, Tooltip("Map used when creating a new world.")]
         private VillageMapDefinition entryMap;
+        [SerializeField, Tooltip("Map of saves created before map IDs were stored.")]
+        private VillageMapDefinition legacyMap;
+        internal string LegacyMapId => legacyMap != null ? legacyMap.Id : entryMap?.Id;
         [SerializeField] private VillageMapDefinition[] maps = Array.Empty<VillageMapDefinition>();
 
         public IReadOnlyList<VillageMapDefinition> Maps => maps ?? Array.Empty<VillageMapDefinition>();

@@ -24,7 +24,7 @@ namespace Workerborn
                 animationDriver.SetGazeTarget(null);
                 return;
             }
-            bool working = Action is WorkerAction.Harvesting or WorkerAction.Attacking;
+            bool working = Action is WorkerAction.Harvesting or WorkerAction.Attacking or WorkerAction.Producing;
             Vector3? point = animationDriver.PointingTarget ?? InteractionGazePoint() ?? PointerGazePoint();
             animationDriver.SetGazeTarget(point, working ? .55f : 1f);
         }

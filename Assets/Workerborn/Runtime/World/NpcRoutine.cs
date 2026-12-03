@@ -41,12 +41,15 @@ namespace Workerborn
         {
             WorkerAction.Moving => NpcActivity.Walking,
             WorkerAction.Harvesting => NpcActivity.Harvesting,
+            WorkerAction.Producing or WorkerAction.Attacking => NpcActivity.Working,
             WorkerAction.Sitting => NpcActivity.Resting,
             _ => waitingActivity
         };
         internal bool IsSeated => character.OccupiedSeat != null;
         internal bool StartingFoodIssued { get; private set; }
         internal bool ShoppingGoldIssued { get; private set; }
+        internal bool StartingGoodsIssued { get; private set; }
+        private float nextListingCheck;
         internal int LastPaidDay { get; private set; }
         private bool IsAvailableResident => isActiveAndEnabled && character != null && character.isActiveAndEnabled &&
             !character.IsLocallyControlled && !character.CharacterState.NeedsRest;
@@ -75,6 +78,24 @@ namespace Workerborn
             ShoppingGoldIssued |= saved?.npcShoppingGoldIssued == true;
             if (!ShoppingGoldIssued && npc.Definition.ShoppingGold > 0)
                 ShoppingGoldIssued = inventory.TryAdd(ItemIds.Gold, npc.Definition.ShoppingGold);
+            StartingGoodsIssued |= saved?.npcStartingGoodsIssued == true;
+            if (!StartingGoodsIssued)
+            {
+                var state = character.CharacterState;
+                foreach (var good in npc.Definition.StartingGoods)
+                    if (good?.item != null && good.quantity > 0 && ItemCatalog.Contains(good.item.Id))
+                    {
+                        string id = good.item.Id;
+                        if (good.equipped)
+                        {
+                            if (inventory.TryAdd(id, 1))
+                                state.TryEquip(inventory.Entries[inventory.Entries.Count - 1].Id);
+                        }
+                        else
+                            inventory.TryAdd(id, good.quantity, default, listed: good.listed && state.CanListPersonalShopItem(id));
+                    }
+                StartingGoodsIssued = true;
+            }
             LastPaidDay = Mathf.Clamp(saved?.npcLastPaidDay ?? LastPaidDay, 0, game.State.Day);
         }
 
@@ -92,6 +113,14 @@ namespace Workerborn
             }
             if (game.IsWorldTransitioning || character.IsResting)
                 return;
+            if (Time.time >= nextListingCheck && character.Action == WorkerAction.Idle && !character.IsStandingUp &&
+                character.CharacterState.CursorItem == null && character.ShoppingConversation == null && !PlayerEngaged)
+            {
+                nextListingCheck = Time.time + 1f;
+                foreach (var sale in npc.Definition.SalePolicies)
+                    if (sale?.item != null)
+                        character.CharacterState.ListSurplus(sale.item.Id, sale.keep);
+            }
 
             if (game.ActiveWalkCheckpoint(character) is { } checkpoint)
             {
@@ -104,6 +133,7 @@ namespace Workerborn
             var assignment = game.NpcQuestState(character.CharacterId);
             var schedule = assignment == null
                 ? NpcScheduleEntry.Resolve(npc.Definition.DailySchedule, game.State, npc.Definition.Job) : null;
+            activeSchedule = schedule;
             var scheduledMeal = schedule?.Activity == NpcActivity.Eating ? schedule : null;
             var desiredActivity = assignment?.Activity ?? schedule?.Activity;
             restPeriod = desiredActivity is NpcActivity.Resting or NpcActivity.Eating;
@@ -126,6 +156,14 @@ namespace Workerborn
                 // must not replace the remainder of it.
                 if (state is RoutineState.Serving or RoutineState.Browsing)
                     ChangeState(RoutineState.Scheduled, NpcActivity.Resting, facility, keepSeat: true);
+                if (assignedMeal && !finishedAssignedMeal && state != RoutineState.Meal && facility != null &&
+                    character.OccupiedSeat?.GetComponentInParent<VillageFacility>()?.FacilityType != facility)
+                {
+                    ChangeState(RoutineState.Scheduled, NpcActivity.Resting, facility, keepSeat: true);
+                    if (canNavigate)
+                        UpdateFacility();
+                    return;
+                }
                 if (ContinueConversation() || character.IsEating ||
                     (assignedMeal ? !finishedAssignedMeal && UpdateMeals(canNavigate, assigned: true) :
                         questState == null && UpdateMeals(canNavigate)))
@@ -169,7 +207,8 @@ namespace Workerborn
 
         private bool ContinueRecovery(NpcActivity? activity, bool canNavigate)
         {
-            if (state != RoutineState.Recovering || activity != NpcActivity.Harvesting)
+            if (state != RoutineState.Recovering || activity != NpcActivity.Harvesting &&
+                activeSchedule?.Production is null or NpcProductionMode.None)
                 return false;
             var resident = character.CharacterState;
             if (character.Action == WorkerAction.Sitting)
@@ -241,6 +280,18 @@ namespace Workerborn
                 if (!entry.IsListed && entry.Spec.IsFood && resident.CanEatFood(entry, out _, avoidOvereating: true) &&
                     PrefersMeal(entry.Spec, best?.Spec))
                     best = entry;
+            if (best == null)
+                foreach (var entry in resident.Inventory.Entries)
+                    if (entry.IsListed && entry.Spec.IsFood && resident.CanFinishServing(entry.Spec) &&
+                        PrefersMeal(entry.Spec, best?.Spec))
+                        best = entry;
+            if (best?.IsListed == true)
+            {
+                int id = best.Id;
+                if (!resident.TryCancelPersonalShopListing(id))
+                    return null;
+                best = resident.Inventory.Find(id);
+            }
             return best;
         }
 
@@ -270,6 +321,8 @@ namespace Workerborn
             if (Time.time < retryAt)
                 return;
             retryAt = Time.time + RetryDelay;
+            if (UpdateProduction())
+                return;
             if (scheduledActivity == NpcActivity.Resting && scheduledFacility == null && state != RoutineState.Recovering)
             {
                 character.ToggleSit();

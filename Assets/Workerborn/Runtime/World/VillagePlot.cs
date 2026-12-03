@@ -16,6 +16,9 @@ namespace Workerborn
         [SerializeField, Min(1)] private int width = 1;
         [SerializeField, Min(1)] private int depth = 1;
         [SerializeField] private PlotGround ground;
+        [SerializeField, Tooltip("Facility already installed when this plot first appears in the world.")]
+        private PlotFacilityDefinition initialFacility;
+        internal PlotFacilityDefinition InitialFacility => initialFacility;
         [SerializeField, Tooltip("The sign is positioned at the front (+Z) edge when the village starts.")]
         private VillagePlotSign sign;
         [SerializeField] private Transform frontMarker;

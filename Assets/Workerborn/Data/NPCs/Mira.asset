@@ -25,6 +25,9 @@ MonoBehaviour:
   startingFoodCount: 1
   shoppingGold: 50
   interactionDistance: 1.8
+  stockTargets:
+  - item: {fileID: 11400000, guid: 0b6aea990be9511cb653eaa17255d689, type: 2}
+    count: 1
   dailySchedule:
   - activity: 3
     facility: {fileID: 11400000, guid: f8a35e1c4c9e5158bf4be41e55403525, type: 2}

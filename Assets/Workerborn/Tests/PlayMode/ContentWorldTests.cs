@@ -56,6 +56,54 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator RefugeeCampStartsWithTwoInstalledFacilitiesAndRunsItsActualSupplyChain()
+        {
+            yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);
+            scene = SceneManager.GetActiveScene();
+            yield return null;
+            var game = Object.FindFirstObjectByType<VillagePrototype>();
+            Assert.That(game, Is.Not.Null);
+            Assert.That(game.State.Rules.MapId, Is.EqualTo("refugee_camp"));
+            Assert.That(game.Interactables.Count, Is.EqualTo(3));
+            Assert.That(game.BuildPlots.Count(), Is.EqualTo(2));
+            Assert.That(game.State.FacilityAt("refugee-shelter"), Is.EqualTo("refugee_tent"));
+            Assert.That(game.State.FacilityAt("camp-kitchen"), Is.EqualTo("camp_dining"));
+            var cook = game.Interactables.Single(npc => npc.Definition.DailySchedule.Any(entry =>
+                entry.Production == NpcProductionMode.OperateFacility)).GetComponent<HarvestWorker>();
+            var woodcutter = game.Interactables.Single(npc => npc.Definition.DailySchedule.Any(entry =>
+                entry.Production == NpcProductionMode.HarvestInput)).GetComponent<HarvestWorker>();
+            Assert.That(woodcutter.CharacterState.HasTool(ItemIds.Axe), Is.True);
+            var station = Object.FindObjectsByType<VillageFacilityStock>(FindObjectsSortMode.None).Single(stock => stock.HasProduction);
+            Assert.That(station.Capacity("firewood"), Is.Positive);
+            Assert.That(station.Capacity("rabbit_meat"), Is.Positive);
+
+            float previousScale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 4f;
+                bool sawFuel = false, sawMeat = false, sawProduction = false;
+                float deadline = Time.realtimeSinceStartup + 40f;
+                while (Time.realtimeSinceStartup < deadline && !(sawFuel && sawMeat && sawProduction))
+                {
+                    sawFuel |= station.Count("firewood") > 0;
+                    sawMeat |= station.Count("rabbit_meat") > 0;
+                    sawProduction |= cook.Action == WorkerAction.Producing;
+                    yield return null;
+                }
+                Assert.That(sawFuel, Is.True, "The woodcutter must deliver real harvested fuel.");
+                Assert.That(sawMeat, Is.True, "The hunter must deliver actual combat loot.");
+                Assert.That(sawProduction, Is.True, "The cook must operate the stocked station.");
+                yield return Until(() => cook.Action != WorkerAction.Producing, 10f);
+                Assert.That(game.CaptureSave().characters.Length, Is.GreaterThanOrEqualTo(3));
+                Assert.That(game.CaptureSave().facilityStocks.Any(stock => stock.id.Contains("cooking-pot")), Is.True);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EmptyWorldStartsAndRestoresThePlayerWithoutDemoResidentsJobsOrFacilities()
         {
             var game = CreateWorld(withContent: false);

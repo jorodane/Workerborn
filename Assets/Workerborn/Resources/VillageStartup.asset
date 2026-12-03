@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: VillageStartup
   m_EditorClassIdentifier:
   scenePath:
-  entryMap: {fileID: 11400000, guid: f1fd5fd510414bcf9da7e4cac3256bc8, type: 2}
+  entryMap: {fileID: 11400000, guid: d6bce039b61a51a6a4c0e39d473de64f, type: 2}
+  legacyMap: {fileID: 11400000, guid: f1fd5fd510414bcf9da7e4cac3256bc8, type: 2}
   maps:
+  - {fileID: 11400000, guid: d6bce039b61a51a6a4c0e39d473de64f, type: 2}
   - {fileID: 11400000, guid: f1fd5fd510414bcf9da7e4cac3256bc8, type: 2}

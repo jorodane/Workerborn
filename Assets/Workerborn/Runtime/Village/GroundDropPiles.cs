@@ -33,6 +33,13 @@ namespace Workerborn
             return true;
         }
 
+        internal void Clear()
+        {
+            drops.Clear();
+            protectedDrops.Clear();
+            cells.Clear();
+        }
+
         internal void Remove(string id)
         {
             if (!drops.Remove(id, out var drop) || protectedDrops.Remove((drop.reservedUntilUtc, id)))

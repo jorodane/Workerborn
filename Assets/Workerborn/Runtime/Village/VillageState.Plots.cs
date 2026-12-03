@@ -57,7 +57,31 @@ namespace Workerborn
             foreach (var placement in plotPlacements)
                 if (placement.plotId == plotId)
                     return placement.facilityId;
-            return null;
+            return Rules.InitialPlotFacilities.TryGetValue(plotId, out var initial) && Rules.FindFacility(initial) != null
+                ? initial : null;
+        }
+
+        private PlotPlacement[] CapturePlotPlacements()
+        {
+            if (Rules.InitialPlotFacilities.Count == 0)
+                return plotPlacements;
+            List<PlotPlacement> captured = null;
+            foreach (var initial in Rules.InitialPlotFacilities)
+            {
+                bool recorded = false;
+                foreach (var row in plotPlacements)
+                    if (row.plotId == initial.Key)
+                    {
+                        recorded = true;
+                        break;
+                    }
+                if (!recorded && FacilityAt(initial.Key) == initial.Value)
+                {
+                    captured ??= new List<PlotPlacement>(plotPlacements);
+                    captured.Add(new PlotPlacement { plotId = initial.Key, facilityId = initial.Value });
+                }
+            }
+            return captured?.ToArray() ?? plotPlacements;
         }
 
         internal bool CanInstallFacility(string plotId, int choice, out string reason)

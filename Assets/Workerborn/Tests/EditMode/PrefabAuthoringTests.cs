@@ -27,6 +27,41 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void RefugeeCampHasItsOwnRegisteredTerrainResidentsAndInitialPlotFacilities()
+        {
+            const string root = "Assets/Workerborn/";
+            var startup = VillageStartup.Load();
+            Assert.That(startup.EntryMap.Id, Is.EqualTo("refugee_camp"));
+            Assert.That(startup.TryResolve("solbaram_village", out _, out var previous), Is.True);
+            Assert.That(previous, Is.EqualTo(root + "Scenes/VillagePrototype.unity"));
+            Assert.That(startup.TryResolve("refugee_camp", out _, out var current), Is.True);
+            Assert.That(current, Is.EqualTo(root + "Scenes/RefugeeCamp.unity"));
+            var terrain = AssetDatabase.LoadAssetAtPath<TerrainData>(root + "Terrains/RefugeeHighlands.asset");
+            Assert.That(terrain, Is.Not.Null);
+            Assert.That(terrain, Is.Not.SameAs(AssetDatabase.LoadAssetAtPath<TerrainData>(root + "Terrains/TerrainMeadows.asset")));
+            Assert.That(terrain.GetInterpolatedHeight(.60f, .60f), Is.LessThan(.1f));
+
+            var tent = AssetDatabase.LoadAssetAtPath<PlotFacilityDefinition>(root + "Data/Plots/RefugeeTent.asset");
+            var dining = AssetDatabase.LoadAssetAtPath<PlotFacilityDefinition>(root + "Data/Plots/CampDining.asset");
+            Assert.That(tent.IsConfigured && dining.IsConfigured, Is.True);
+            Assert.That((tent.Footprint.Width, tent.Footprint.Depth), Is.EqualTo((3, 5)));
+            Assert.That((dining.Footprint.Width, dining.Footprint.Depth), Is.EqualTo((2, 3)));
+            Assert.That(tent.Prefab.GetComponentInChildren<VillageBuildingDoor>().InteriorPrefab.Bed, Is.Not.Null);
+            var station = dining.Prefab.GetComponentInChildren<VillageFacilityStock>();
+            Assert.That(station, Is.Not.Null);
+            Assert.That(station.OutputItem, Is.EqualTo("camp_rabbit_stew"));
+            Assert.That(dining.Prefab.GetComponentsInChildren<SeatSlot>(true).Length, Is.GreaterThanOrEqualTo(3));
+
+            foreach (var (name, mode) in new[] { ("CampHunter", NpcProductionMode.HuntInput),
+                ("CampWoodcutter", NpcProductionMode.HarvestInput), ("CampCook", NpcProductionMode.OperateFacility) })
+            {
+                var npc = AssetDatabase.LoadAssetAtPath<NpcDefinition>(root + "Data/NPCs/" + name + ".asset");
+                Assert.That(npc.DailySchedule.Any(entry => entry.Production == mode), Is.True, name);
+                Assert.That(npc.DailySchedule.Count(entry => entry.Activity == NpcActivity.Eating), Is.EqualTo(3), name);
+            }
+        }
+
+        [Test]
         public void StockPrefabDefinesIndependentMaterialCapacitiesAndQuestMarksUseSpriteAssets()
         {
             var crate = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Workerborn/Prefabs/World/Farmcrate.prefab");

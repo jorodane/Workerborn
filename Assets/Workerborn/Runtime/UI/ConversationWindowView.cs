@@ -499,14 +499,26 @@ namespace Workerborn
 
         private void AddTopicChoices()
         {
+            bool shopOffered = false;
             foreach (var entry in Game.DialogueTopicsFor(npc))
             {
                 var next = entry.Topic;
                 if (next.action == DialogueAction.Greeting || next.SmallTalk != SmallTalkTopic.None || string.IsNullOrWhiteSpace(next.keyword) ||
                     (next == topic && next.action != DialogueAction.Shop))
                     continue;
+                if (next.action == DialogueAction.Shop)
+                {
+                    shopOffered = true;
+                    if (interaction.Partner == null || interaction.Partner.IsReplica ||
+                        interaction.Partner.CharacterState.PersonalShopCatalog.Entries.Count == 0 &&
+                        npc.Definition?.AcceptsPlayerSales != true)
+                        continue;
+                }
                 Reply(next.keyword, () => SelectTopic(next));
             }
+            if (!shopOffered && interaction.Partner != null && !interaction.Partner.IsReplica &&
+                interaction.Partner.CharacterState.PersonalShopCatalog.Entries.Count > 0)
+                Reply("물건 보기", () => Hud.OpenShop(npc));
             if (HasSmallTalk(SmallTalkTopic.Wellbeing) || HasSmallTalk(SmallTalkTopic.Rumors))
                 Reply("잡담 나누기", () =>
                 {

@@ -43,7 +43,7 @@ namespace Workerborn
                     var location = campaign ? JsonUtility.FromJson<CampaignMapHeader>(json)?.world : JsonUtility.FromJson<MapHeader>(json);
                     if (location == null || campaign && location.era < 1)
                         continue;
-                    mapId = location.mapId;
+                    mapId = string.IsNullOrWhiteSpace(location.mapId) ? VillageStartup.Load()?.LegacyMapId : location.mapId;
                     return true;
                 }
                 catch (Exception error) when (error is IOException || error is ArgumentException || error is UnauthorizedAccessException)
@@ -70,7 +70,7 @@ namespace Workerborn
             string mapId = null;
             var saved = pendingSoloReload ?? InitialCharacter;
             if (saved != null)
-                mapId = saved.mapId;
+                mapId = string.IsNullOrWhiteSpace(saved.mapId) ? VillageStartup.Load()?.LegacyMapId : saved.mapId;
             else if (IsDedicated)
                 TryReadMapHeader(DedicatedWorldPath(), true, out mapId);
             else if (selectedWorld != null &&
