@@ -1,11 +1,14 @@
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using TMPro;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace Workerborn.Tests
 {
@@ -37,6 +40,70 @@ namespace Workerborn.Tests
             Assert.That(portrait.width, Is.EqualTo(640));
             Assert.That(portrait.height, Is.EqualTo(800));
             Assert.That(portrait, Is.Not.SameAs(AssetDatabase.LoadAssetAtPath<RenderTexture>(root + "UI/Portrait.rendertexture")));
+        }
+
+        [Test]
+        public void CharacterCreationImportsEveryNativeBindingBeforePlayIncludingInactiveConfirmation()
+        {
+            // Opening the actual Unity scene tests the native importer, not
+            // merely whether a general-purpose YAML parser can read the file.
+            var scene = EditorSceneManager.OpenPreviewScene(CharacterCreationFlow.ScenePath);
+            try
+            {
+                var roots = scene.GetRootGameObjects();
+                var view = roots.SelectMany(root => root.GetComponentsInChildren<CharacterCreationView>(true)).Single();
+                Assert.That(roots.SelectMany(root => root.GetComponentsInChildren<Component>(true)).All(component => component != null),
+                    Is.True, "A scene component failed to import.");
+                const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+
+                void AssertLocalReference(Object value, string name)
+                {
+                    Assert.That(value != null, Is.True, $"Missing native reference: {name}");
+                    var owner = value as GameObject ?? ((Component)value).gameObject;
+                    Assert.That(owner.scene, Is.EqualTo(scene), name);
+                }
+
+                foreach (var field in typeof(CharacterCreationView).GetFields(fields)
+                    .Where(field => field.IsDefined(typeof(SerializeField), false) &&
+                        typeof(Object).IsAssignableFrom(field.FieldType)))
+                    AssertLocalReference((Object)field.GetValue(view), field.Name);
+
+                var selectors = (System.Array)typeof(CharacterCreationView).GetField("selectors", fields).GetValue(view);
+                Assert.That(selectors, Is.Not.Null);
+                Assert.That(selectors.Length, Is.EqualTo(4));
+                foreach (var row in selectors)
+                {
+                    Assert.That(row, Is.Not.Null);
+                    foreach (string name in new[] { "value", "previous", "next" })
+                        AssertLocalReference((Object)row.GetType().GetField(name).GetValue(row), "selector." + name);
+                }
+
+                foreach (var button in view.GetComponentsInChildren<Button>(true))
+                {
+                    Assert.That(button.onClick, Is.Not.Null, button.name + ".onClick");
+                    Assert.That(button.targetGraphic != null, Is.True, button.name + ".targetGraphic");
+                }
+                var modal = (GameObject)typeof(CharacterCreationView).GetField("arrivalConfirmation", fields).GetValue(view);
+                Assert.That(modal.activeSelf, Is.False);
+                foreach (string name in new[] { "confirmArrival", "keepEditing" })
+                {
+                    var button = (Button)typeof(CharacterCreationView).GetField(name, fields).GetValue(view);
+                    Assert.That(button.transform.IsChildOf(modal.transform), Is.True, name);
+                    Assert.That(button.onClick, Is.Not.Null, name + ".onClick");
+                }
+
+                var input = view.GetComponentInChildren<TMP_InputField>(true);
+                Assert.That(input.textComponent != null && input.textViewport != null && input.targetGraphic != null, Is.True);
+                var preview = (LaunchCharacterPreview)typeof(CharacterCreationView).GetField("preview", fields).GetValue(view);
+                foreach (string name in new[] { "previewCamera", "previewLight", "animationDriver" })
+                    AssertLocalReference((Object)typeof(LaunchCharacterPreview).GetField(name, fields).GetValue(preview), name);
+                Assert.That(preview.Appearance != null && preview.Appearance.BasePrefab != null, Is.True);
+                Assert.That(preview.Texture, Is.SameAs(AssetDatabase.LoadAssetAtPath<RenderTexture>("Assets/Workerborn/UI/CharacterCreationPortrait.rendertexture")));
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
         }
 
         [Test]

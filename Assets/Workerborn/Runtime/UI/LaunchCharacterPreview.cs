@@ -20,11 +20,11 @@ namespace Workerborn
         {
             get
             {
-                if (previewCamera == null)
+                if (previewCamera == null || !previewCamera.transform.IsChildOf(transform))
                     previewCamera = GetComponentInChildren<Camera>(true);
-                if (animationDriver == null)
+                if (animationDriver == null || animationDriver.gameObject != gameObject)
                     animationDriver = GetComponent<WorkerAnimation>();
-                if (previewLight == null)
+                if (previewLight == null || !previewLight.transform.IsChildOf(transform))
                     previewLight = GetComponentInChildren<Light>(true);
                 return previewCamera != null && previewCamera.targetTexture != null && animationDriver != null;
             }

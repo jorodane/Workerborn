@@ -8,6 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'Tools'))
 from unity_asset_geometry import documents,GUIDS
 from resolve_owned_prefabs import body, expand
+from unity_yaml import dump, color
 CONTENT=ROOT/'Assets/Workerborn'
 UI_GUIDS=json.loads((ROOT/'Tools/unity_ui_guids.json').read_text())
 CLASSES={}
@@ -108,6 +109,12 @@ for prefab in sorted((CONTENT / 'Prefabs').rglob('*.prefab')):
 check_nested_file_ids(CONTENT / 'Scenes/RefugeeCamp.unity')
 creation_scene = CONTENT / 'Scenes/CharacterCreation.unity'
 check_nested_file_ids(creation_scene)
+# A generic YAML parser accepts property aliases that aren't native Unity
+# object references. Reject them before treating the parsed dictionaries as
+# valid scene bindings.
+assert not re.search(r':\s*[&*][A-Za-z][\w]*', creation_scene.read_text()), 'CharacterCreation: non-native YAML property alias'
+shared_color = color(.2, .3, .4, 1)
+assert not re.search(r':\s*[&*][A-Za-z][\w]*', dump({'m_Color': shared_color, 'm_fontColor': shared_color}))
 
 hud_guid = next(guid for guid, path in GUIDS.items() if path == hud)
 scene = CONTENT / 'Scenes/VillagePrototype.unity'
@@ -158,6 +165,16 @@ for row in creator_rows.values():
     elif kind(row) in ('Transform','RectTransform'):
         for child in value['m_Children']:
             assert body(creator_rows[child['fileID']])['m_Father']['fileID']==row['_id']
+    elif kind(row)=='MonoBehaviour':
+        keys = list(value)
+        assert keys.index('m_Enabled') < keys.index('m_EditorHideFlags') < keys.index('m_Script'), (
+            f'CharacterCreation: non-native MonoBehaviour header {row["_id"]}')
+        if value['m_Script']['guid']==UI_GUIDS['Button']:
+            assert isinstance(value['m_OnClick']['m_PersistentCalls']['m_Calls'], list), (
+                f'CharacterCreation: missing Button event {row["_id"]}')
+            graphic=body(creator_rows[value['m_TargetGraphic']['fileID']])
+            assert graphic['m_GameObject']==value['m_GameObject'], (
+                f'CharacterCreation: incorrect Button graphic {row["_id"]}')
 assert 'Assets/Workerborn/Scenes/CharacterCreation.unity' in (ROOT/'ProjectSettings/EditorBuildSettings.asset').read_text()
 
 def local_refs(value):

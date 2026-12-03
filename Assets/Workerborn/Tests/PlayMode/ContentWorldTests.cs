@@ -92,17 +92,9 @@ namespace Workerborn.Tests
             yield return Until(() => !CharacterCreationFlow.IsOpen, 5f);
             Assert.That(ButtonForLabel(setup, "이 캐릭터로 시작").interactable, Is.True);
             Assert.That(setup.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "에이든"), Is.True);
-            // Exercise the reported missing preview reference as well as the
-            // authored binding. The menu preview is still loaded, so a global
-            // search would select the wrong rig.
-            void ForgetPreview(Scene loaded, LoadSceneMode _)
-            {
-                if (loaded.path != CharacterCreationFlow.ScenePath)
-                    return;
-                var view = loaded.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<CharacterCreationView>()).Single();
-                previewField.SetValue(view, null);
-            }
-            SceneManager.sceneLoaded += ForgetPreview;
+            // Lose the complete set of view references, not just the first
+            // one that previously threw. The menu preview is still loaded.
+            SceneManager.sceneLoaded += ForgetCreatorBindings;
             try
             {
                 ButtonForLabel(setup, "선택한 캐릭터 편집").onClick.Invoke();
@@ -110,7 +102,7 @@ namespace Workerborn.Tests
             }
             finally
             {
-                SceneManager.sceneLoaded -= ForgetPreview;
+                SceneManager.sceneLoaded -= ForgetCreatorBindings;
             }
             editor = Object.FindFirstObjectByType<CharacterCreationView>();
             preview = (LaunchCharacterPreview)previewField.GetValue(editor);
@@ -123,6 +115,76 @@ namespace Workerborn.Tests
             ButtonForLabel(editor, "돌아가기").onClick.Invoke();
             yield return Until(() => !CharacterCreationFlow.IsOpen, 5f);
             Assert.That(setup.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "에이든"), Is.True);
+        }
+
+        private static void ForgetCreatorBindings(Scene loaded, LoadSceneMode _)
+        {
+            if (loaded.path != CharacterCreationFlow.ScenePath)
+                return;
+            var roots = loaded.GetRootGameObjects();
+            var view = roots.SelectMany(root => root.GetComponentsInChildren<CharacterCreationView>(true)).Single();
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            foreach (var field in typeof(CharacterCreationView).GetFields(fields)
+                .Where(field => field.IsDefined(typeof(SerializeField), false)))
+                field.SetValue(view, null);
+            // Also simulate an empty UnityEvent on an otherwise present
+            // Button, including the two buttons on the inactive modal.
+            foreach (var button in view.GetComponentsInChildren<Button>(true))
+            {
+                button.onClick = null;
+                button.targetGraphic = null;
+            }
+            var rig = roots.SelectMany(root => root.GetComponentsInChildren<LaunchCharacterPreview>(true)).Single();
+            foreach (string field in new[] { "previewCamera", "previewLight", "animationDriver" })
+                typeof(LaunchCharacterPreview).GetField(field, fields).SetValue(rig, null);
+        }
+
+        [UnityTest]
+        public IEnumerator RebirthConfirmationStillWorksAfterLosingInactiveUiBindings()
+        {
+            yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/MainMenu.unity", LoadSceneMode.Single);
+            scene = SceneManager.GetActiveScene();
+            yield return null;
+            var owner = Object.FindFirstObjectByType<FrontEndMenu>();
+            var original = new CharacterLook { body = 1, hair = 6, face = 2, outfit = 5 };
+            CharacterCreationResult? result = null;
+            bool completed = false;
+            SceneManager.sceneLoaded += ForgetCreatorBindings;
+            try
+            {
+                Assert.That(CharacterCreationFlow.Open(owner, null, CharacterCreationMode.Rebirth, "일꾼", original, 2,
+                    choice => { completed = true; result = choice; }), Is.True);
+                yield return Until(() => Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
+                var editor = Object.FindFirstObjectByType<CharacterCreationView>();
+                Button NamedButton(string name) => editor.GetComponentsInChildren<Button>(true).Single(button => button.name == name);
+                var question = editor.GetComponentsInChildren<TMP_Text>(true).Single(text => text.name == "Arrival question");
+                Assert.That(question.gameObject.activeInHierarchy, Is.False);
+
+                NamedButton("Next Hair").onClick.Invoke();
+                var edited = editor.DraftLook;
+                Assert.That(edited, Is.Not.EqualTo(original));
+                NamedButton("Cancel").onClick.Invoke();
+                Assert.That(question.gameObject.activeInHierarchy, Is.True);
+                Assert.That(question.text, Is.EqualTo("원래 모습으로 환생할까요?"));
+                NamedButton("Keep editing").onClick.Invoke();
+                Assert.That(question.gameObject.activeInHierarchy, Is.False);
+                Assert.That(editor.DraftLook, Is.EqualTo(edited));
+                Assert.That(completed, Is.False);
+
+                NamedButton("Confirm").onClick.Invoke();
+                Assert.That(question.gameObject.activeInHierarchy, Is.True);
+                Assert.That(question.text, Is.EqualTo("이 모습으로 환생할까요?"));
+                Assert.That(completed, Is.False);
+                NamedButton("Confirm arrival").onClick.Invoke();
+                yield return Until(() => !CharacterCreationFlow.IsOpen, 5f);
+                Assert.That(completed, Is.True);
+                Assert.That(result.HasValue, Is.True);
+                Assert.That(result.Value.Look, Is.EqualTo(edited));
+            }
+            finally
+            {
+                SceneManager.sceneLoaded -= ForgetCreatorBindings;
+            }
         }
 
         [UnityTest]

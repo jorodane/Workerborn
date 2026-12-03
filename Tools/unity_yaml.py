@@ -10,7 +10,11 @@ BASE=Path('Assets/Workerborn')
 HEADER='%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n'
 class Flow(dict): pass
 
-class Dumper(yaml.SafeDumper): pass
+class Dumper(yaml.SafeDumper):
+    # Unity's object headers use numeric anchors, but serialized property
+    # values must not rely on general YAML anchors/aliases.
+    def ignore_aliases(self, data):
+        return True
 
 Dumper.add_representer(type(None), lambda d,v:d.represent_scalar('tag:yaml.org,2002:null',''))
 Dumper.add_representer(Flow, lambda d,v:d.represent_mapping('tag:yaml.org,2002:map',v,flow_style=True))
