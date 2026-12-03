@@ -103,7 +103,9 @@ def validate(path):
 ui = CONTENT / 'Prefabs/UI'
 hud = ui / 'VillageHUD.prefab'
 hud_ids = check_nested_file_ids(hud)
-check_nested_file_ids(ui / 'InventoryWindow.prefab')
+for prefab in sorted((CONTENT / 'Prefabs').rglob('*.prefab')):
+    check_nested_file_ids(prefab)
+check_nested_file_ids(CONTENT / 'Scenes/RefugeeCamp.unity')
 
 hud_guid = next(guid for guid, path in GUIDS.items() if path == hud)
 scene = CONTENT / 'Scenes/VillagePrototype.unity'
@@ -127,7 +129,7 @@ wardrobe={'field_cap','field_coat','field_trousers','field_boots','field_gloves'
 primers={'woodcutting_primer','carving_primer','unarmed_combat_primer','egg_gathering_primer','fishing_primer',
          'harvest_acquisition_primer','lucky_bonus_primer','soul_growth_primer','critical_hit_primer','lifting_primer','throwing_primer',
          'rest_master_primer'}
-assert {p.stem for p in (CONTENT/'Prefabs/Items').glob('*.prefab')}=={'GroundPickup','potato','bread','health_potion','hoe','bag','gold','egg','timber','woodcutting_axe','legend_axe','rabbit_meat','branch','fishing_rod','pond_fish','scrap_wood','pine_cone','pine_sapling'} | wardrobe | primers
+assert {p.stem for p in (CONTENT/'Prefabs/Items').glob('*.prefab')}=={'GroundPickup','potato','bread','health_potion','hoe','bag','gold','egg','timber','woodcutting_axe','legend_axe','rabbit_meat','branch','fishing_rod','pond_fish','scrap_wood','pine_cone','pine_sapling','firewood','camp_rabbit_stew'} | wardrobe | primers
 manifest=json.loads((ROOT/'Tools/ui-prefab-manifest.json').read_text())
 for name in ['InventoryWindow','SkillsWindow','QuestWindow','QuestScrollWindow','CharacterWindow','MapWindow','PartTimeScheduleRow','ShopWindow','QuantityWindow','ConversationWindow','ConversationThought','ConversationPreview','ItemDetailWindow','MainMenu','EraWindow','SystemWindow','SettingsWindow','ServerAdminWindow','ServerAdminRosterRow','VillageChat','PlayerOverhead','PlotWindow']:
     assert name in manifest and (ROOT/manifest[name]['path']).is_file()

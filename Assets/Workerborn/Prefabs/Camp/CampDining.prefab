@@ -700,7 +700,7 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 100101, guid: c468f94cc96056d6a1579f71c25d225a, type: 3}
   m_PrefabInstance: {fileID: 100029}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &100031
+--- !u!1001 &1021611341622794557
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -764,7 +764,7 @@ PrefabInstance:
 --- !u!4 &100032 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 100101, guid: c468f94cc96056d6a1579f71c25d225a, type: 3}
-  m_PrefabInstance: {fileID: 100031}
+  m_PrefabInstance: {fileID: 1021611341622794557}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &100033
 PrefabInstance:
@@ -877,7 +877,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   carvesAtRuntime: 0
---- !u!1001 &100039
+--- !u!1001 &4225115679151275575
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -941,9 +941,9 @@ PrefabInstance:
 --- !u!4 &100040 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 100101, guid: c468f94cc96056d6a1579f71c25d225a, type: 3}
-  m_PrefabInstance: {fileID: 100039}
+  m_PrefabInstance: {fileID: 4225115679151275575}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &100041
+--- !u!1001 &3220626220900533740
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -1007,5 +1007,5 @@ PrefabInstance:
 --- !u!4 &100042 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 100101, guid: c468f94cc96056d6a1579f71c25d225a, type: 3}
-  m_PrefabInstance: {fileID: 100041}
+  m_PrefabInstance: {fileID: 3220626220900533740}
   m_PrefabAsset: {fileID: 0}

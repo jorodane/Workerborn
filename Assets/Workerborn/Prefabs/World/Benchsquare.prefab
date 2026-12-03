@@ -527,7 +527,7 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 100002, guid: c0f58bf726195be38df2c153b971b53c, type: 3}
   m_PrefabInstance: {fileID: 801179001}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &801179003
+--- !u!1001 &6278459783346103999
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -603,7 +603,7 @@ PrefabInstance:
 --- !u!4 &801179004 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 100002, guid: c0f58bf726195be38df2c153b971b53c, type: 3}
-  m_PrefabInstance: {fileID: 801179003}
+  m_PrefabInstance: {fileID: 6278459783346103999}
   m_PrefabAsset: {fileID: 0}
 --- !u!114 &809481011
 MonoBehaviour:
