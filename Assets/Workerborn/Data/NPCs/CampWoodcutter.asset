@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: CampWoodcutter
   m_EditorClassIdentifier:
   id: campwoodcutter
-  displayName: 도윤
+  displayName: 키어런
   occupation: 장작꾼
   role: 6
   appearance: {fileID: 11400000, guid: b2e360a79e9f59948308c09115d979c0, type: 2}

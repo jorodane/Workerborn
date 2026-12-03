@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: CampHunter
   m_EditorClassIdentifier:
   id: camphunter
-  displayName: 서린
+  displayName: 니브
   occupation: 사냥꾼
   role: 6
   appearance: {fileID: 11400000, guid: d195591d827a5f5d85db44c05d58632d, type: 2}

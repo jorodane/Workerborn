@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: CampCook
   m_EditorClassIdentifier:
   id: campcook
-  displayName: 나래
+  displayName: 모이라
   occupation: 조리와 시설 관리
   role: 6
   appearance: {fileID: 11400000, guid: d9ca2b88fd4f50febd7e846d65f10e43, type: 2}

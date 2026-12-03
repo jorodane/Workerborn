@@ -15985,7 +15985,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 100277, guid: 0af8d3771853558c948d5bc8be2d681a, type: 3}
       propertyPath: m_Name
-      value: 서린
+      value: 니브
       objectReference: {fileID: 0}
     - target: {fileID: 100278, guid: 0af8d3771853558c948d5bc8be2d681a, type: 3}
       propertyPath: m_LocalPosition.x
@@ -16047,7 +16047,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 100291, guid: 05f3291b3f465fb09ab3561a3d1489e2, type: 3}
       propertyPath: m_Name
-      value: 도윤
+      value: 키어런
       objectReference: {fileID: 0}
     - target: {fileID: 100292, guid: 05f3291b3f465fb09ab3561a3d1489e2, type: 3}
       propertyPath: m_LocalPosition.x
@@ -16109,7 +16109,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 100305, guid: d98dc92123955112aea55e6c5e713f16, type: 3}
       propertyPath: m_Name
-      value: 나래
+      value: 모이라
       objectReference: {fileID: 0}
     - target: {fileID: 100306, guid: d98dc92123955112aea55e6c5e713f16, type: 3}
       propertyPath: m_LocalPosition.x
