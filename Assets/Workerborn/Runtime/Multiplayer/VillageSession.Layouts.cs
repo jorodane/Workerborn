@@ -79,26 +79,22 @@ namespace Workerborn
             return TryResolveMap(mapId, out path, out index);
         }
 
-        // Only a different saved MAP selects another scene. An era never does.
-        internal bool RedirectDirectPlay(string currentScene)
+        // Direct scene play is for testing the authored map, not selecting a
+        // campaign. Keep the old single-player record usable in its own map,
+        // while giving other maps independent test records.
+        internal static string DirectPlaySavePath(string mapId)
         {
-            if (Online || HasLocalWorld)
-                return false;
-            var startup = VillageStartup.Load();
-            if (startup == null || !startup.TryFindScene(currentScene, out var currentMap))
-                return false;
-            if (!TryReadMapHeader(VillageSaveStore.SavePath, false, out string mapId))
-                mapId = currentMap.Id;
-            if (!TryResolveMap(mapId, out string path, out int index))
-            {
-                QueueExit("저장한 지역의 씬을 찾을 수 없어요.");
-                return true;
-            }
-            if (path == currentScene)
-                return false;
-            Busy = true;
-            SceneManager.LoadScene(index);
-            return true;
+            string shared = VillageSaveStore.SavePath;
+            if (string.IsNullOrWhiteSpace(mapId))
+                return shared;
+            string scoped = Path.Combine(Path.GetDirectoryName(shared), "direct-play",
+                "map-" + Uri.EscapeDataString(mapId) + ".json");
+            if (VillageSaveStore.HasSaveAt(scoped))
+                return scoped;
+            if (TryReadMapHeader(shared, false, out string savedMapId))
+                return savedMapId == mapId ? shared : scoped;
+            return !VillageSaveStore.HasSaveAt(shared) && VillageStartup.Load()?.LegacyMapId == mapId
+                ? shared : scoped;
         }
     }
 }

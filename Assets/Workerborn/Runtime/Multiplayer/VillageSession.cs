@@ -492,7 +492,8 @@ namespace Workerborn
             return SaveWorld();
         }
 
-        internal bool TryReloadSolo(VillageRules rules, IReadOnlyDictionary<string, string> sites, Vector3 spawn, bool usesSelectedWorld)
+        internal bool TryReloadSolo(VillageRules rules, IReadOnlyDictionary<string, string> sites, Vector3 spawn, bool usesSelectedWorld,
+            string directSavePath)
         {
             if (Busy || Online || exitRequested)
                 return false;
@@ -531,10 +532,14 @@ namespace Workerborn
             }
             else
             {
-                if (!VillageSaveStore.TryLoad(out _, out var save, out string notice, rules))
+                int index = SceneUtility.GetBuildIndexByScenePath(SceneManager.GetActiveScene().path);
+                if (index < 0 || !VillageSaveStore.TryLoadAt(directSavePath, out _, out var save, out string notice, rules))
                     return false;
                 pendingSoloReload = save;
                 reloadNotice = notice;
+                Busy = true;
+                SceneManager.LoadScene(index);
+                return true;
             }
             OpenVillage();
             return true;

@@ -56,6 +56,53 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator DirectCampPlayIgnoresTheLegacyVillageAndReloadsItsOwnRecord()
+        {
+            // Simulate a player who previously tested the old village before
+            // map IDs were included in the single-player record.
+            var previousVillage = new VillageState(new VillageRules { MapId = "solbaram_village" });
+            Assert.That(previousVillage.Inventory.TryAdd(ItemIds.Gold, 140), Is.True);
+            var legacy = previousVillage.Export();
+            legacy.mapId = null;
+            Assert.That(VillageSaveStore.TrySave(legacy, out _), Is.True);
+            string legacyPath = VillageSaveStore.SavePath;
+            byte[] legacyBytes = File.ReadAllBytes(legacyPath);
+
+            string campPath = AssetRoot + "Scenes/RefugeeCamp.unity";
+            yield return SceneManager.LoadSceneAsync(campPath, LoadSceneMode.Single);
+            scene = SceneManager.GetActiveScene();
+            yield return null;
+            Assert.That(scene.path, Is.EqualTo(campPath));
+            var game = Object.FindFirstObjectByType<VillagePrototype>();
+            Assert.That(game, Is.Not.Null);
+            Assert.That(game.State.Rules.MapId, Is.EqualTo("refugee_camp"));
+            Assert.That(game.State.Gold, Is.Zero);
+            Assert.That(game.State.FacilityAt("refugee-shelter"), Is.EqualTo("refugee_tent"));
+            if (game.State.AwaitingIncarnation)
+            {
+                game.Hud.OpenDialogue(game.RebirthArea.Guide);
+                game.ConfirmIncarnation();
+                yield return Until(() => !game.IsWorldTransitioning && !game.InRebirthZone && !game.State.AwaitingIncarnation, 6f);
+            }
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Gold, 31), Is.True);
+            Assert.That(game.SaveGame(false), Is.True);
+            Assert.That(game.CanReloadSavedGame, Is.True);
+            Assert.That(File.ReadAllBytes(legacyPath), Is.EqualTo(legacyBytes));
+            Assert.That(VillageSaveStore.HasSaveAt(VillageSession.DirectPlaySavePath("refugee_camp")), Is.True);
+
+            game.ReloadSavedGame();
+            yield return Until(() => game == null, 10f);
+            yield return null;
+            scene = SceneManager.GetActiveScene();
+            var reloaded = Object.FindFirstObjectByType<VillagePrototype>();
+            Assert.That(scene.path, Is.EqualTo(campPath));
+            Assert.That(reloaded, Is.Not.Null);
+            Assert.That(reloaded.State.Rules.MapId, Is.EqualTo("refugee_camp"));
+            Assert.That(reloaded.State.Gold, Is.EqualTo(31));
+            Assert.That(File.ReadAllBytes(legacyPath), Is.EqualTo(legacyBytes));
+        }
+
+        [UnityTest]
         public IEnumerator RefugeeCampStartsWithTwoInstalledFacilitiesAndRunsItsActualSupplyChain()
         {
             yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);

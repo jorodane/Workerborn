@@ -87,6 +87,7 @@ namespace Workerborn
         private bool IsLayoutPreview => layoutPreviewEra > 0;
         private bool IsEditorTrial => IsAppearanceTrial || IsLayoutPreview;
         private bool usesSelectedWorld;
+        private string directSavePath;
         public VillageState State { get; private set; }
         public VillageSettings Settings => settings;
         public CharacterActor PlayerActor => player;
@@ -161,11 +162,6 @@ namespace Workerborn
                 ApplyEditorLayoutPreview();
             }
 #endif
-            if (!IsEditorTrial && loadSavedGame && Session?.RedirectDirectPlay(gameObject.scene.path) == true)
-            {
-                enabled = false;
-                return;
-            }
             if (Session?.SelectedCharacter != null && !IsEditorTrial)
                 player.ApplyProfileLook(Session.SelectedCharacter.look);
 
@@ -189,6 +185,8 @@ namespace Workerborn
                 State.SetPreviewEra(layoutPreviewEra);
             string notice = null;
             usesSelectedWorld = !IsEditorTrial && Session?.HasLocalWorld == true;
+            if (!IsOnline && !usesSelectedWorld && loadSavedGame && !IsLayoutPreview)
+                directSavePath = VillageSession.DirectPlaySavePath(rules.MapId);
             bool reloading = !IsLayoutPreview && Session != null && Session.TakeSoloReload(out restoredWorld, out notice);
             if (reloading)
                 State = VillageState.RestorePlayer(restoredWorld, rules, out _);
@@ -201,7 +199,7 @@ namespace Workerborn
                 if (restoredWorld != null)
                     State = VillageState.RestorePlayer(restoredWorld, rules, out _);
             }
-            else if (!IsLayoutPreview && loadSavedGame && VillageSaveStore.TryLoad(out var savedState, out var savedWorld, out notice, rules, repairBackup: !IsAppearanceTrial))
+            else if (directSavePath != null && VillageSaveStore.TryLoadAt(directSavePath, out var savedState, out var savedWorld, out notice, rules, repairBackup: !IsAppearanceTrial))
             {
                 State = savedState;
                 restoredWorld = savedWorld;
@@ -1124,7 +1122,7 @@ namespace Workerborn
                     hud.ShowToast(IsEditorTrial ? "편집 시험 중의 진행은 저장하지 않아요." : "이 세션은 저장을 사용하지 않습니다.");
                 return false;
             }
-            bool success = VillageSaveStore.TrySave(CaptureSave(), out _);
+            bool success = VillageSaveStore.TrySaveAt(directSavePath, CaptureSave(), out _);
             if (notify || !success)
                 hud.ShowToast(success ? "저장했습니다." : "저장에 실패했습니다.");
             nextSave = Time.unscaledTime + 15f;
@@ -1132,7 +1130,7 @@ namespace Workerborn
         }
 
         public bool CanReloadSavedGame => initialized && !State.AwaitingIncarnation && !IsOnline && !IsEditorTrial && Session != null &&
-            (usesSelectedWorld ? Session.HasLocalSave : loadSavedGame && VillageSaveStore.HasSave);
+            (usesSelectedWorld ? Session.HasLocalSave : loadSavedGame && VillageSaveStore.HasSaveAt(directSavePath));
 
         public void ReloadSavedGame()
         {
@@ -1143,7 +1141,7 @@ namespace Workerborn
             }
             TryWorldTransition(() =>
             {
-                if (Session.TryReloadSolo(State.Rules, AuthoredSites(), spawnPoint.position, usesSelectedWorld))
+                if (Session.TryReloadSolo(State.Rules, AuthoredSites(), spawnPoint.position, usesSelectedWorld, directSavePath))
                     initialized = false;
                 else
                     hud.ShowToast("불러올 저장 기록을 열지 못했어요.");

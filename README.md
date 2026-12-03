@@ -2,7 +2,9 @@
 
 직접 일하며 생활 스킬과 경력을 쌓고, 환생을 거쳐 발전한 마을로 돌아오는 Unity 프로토타입입니다.
 
-Unity **6000.3.9f1**, URP **17.3.0**, Input System **1.17.0**을 사용합니다. 빌드와 접속 흐름은 `Assets/Workerborn/Scenes/MainMenu.unity`에서 시작합니다. 새 월드의 시작 지역은 `RefugeeCamp.unity`(산길 피난민 캠프)입니다. **Workerborn → Village Prototype → Play Village**는 등록된 시작 지역을 엽니다. 이전 솔바람 시험 마을은 `VillagePrototype.unity`에 그대로 두었고, 해당 지역의 기존 저장 역시 그 씬으로 열립니다.
+Unity **6000.3.9f1**, URP **17.3.0**, Input System **1.17.0**을 사용합니다. 빌드와 접속 흐름은 `Assets/Workerborn/Scenes/MainMenu.unity`에서 시작합니다. 새 월드의 시작 지역은 `RefugeeCamp.unity`(산길 피난민 캠프)입니다. **Workerborn → Village Prototype → Play Village**는 등록된 시작 지역을 엽니다. 이전 솔바람 시험 마을은 `VillagePrototype.unity`에 그대로 두었고, 시작 화면에서 기존 월드를 선택하면 그 월드의 저장된 지역으로 이동합니다.
+
+씬을 직접 열고 Play를 누르면 열어둔 지역에서 시작합니다. 기존 공용 싱글플레이 기록은 일치하는 지역에서만 사용하고, 다른 지역의 직접 실행 기록은 `persistentDataPath/direct-play/map-<지역 ID>.json`에 따로 저장합니다. 직접 실행 중 불러오기도 해당 지역의 기록을 사용합니다.
 
 ## 싱글플레이와 멀티플레이
 
