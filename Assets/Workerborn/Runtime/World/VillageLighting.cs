@@ -18,6 +18,7 @@ namespace Workerborn
         [SerializeField] private Color nightSkyTint = new Color(.31f, .43f, .58f);
         [SerializeField] private Color dayAmbient = new Color(.79f, .84f, .77f);
         [SerializeField] private Color nightAmbient = new Color(.56f, .68f, .83f);
+        [SerializeField] private Color cloudBackground = new Color(.72f, .80f, .91f, 1f);
 
         private static readonly int Tint = Shader.PropertyToID("_Tint");
         private Material sourceSky, sceneSky;
@@ -30,6 +31,7 @@ namespace Workerborn
         private int outdoorCullingMask;
         private Color outdoorBackground;
         private bool indoors;
+        private bool timeless;
 
         private void Awake()
         {
@@ -60,27 +62,36 @@ namespace Workerborn
 
         public string WeatherName(int day) => weather != null ? weather.NameForDay(day) : "";
 
-        internal void SetInteriorBackground(bool inside)
+        internal void SetAreaBackground(bool inside, bool clouds)
         {
-            if (indoors == inside)
+            if (indoors == inside && timeless == clouds)
                 return;
             indoors = inside;
-            weather?.SetIndoors(inside);
+            timeless = clouds;
+            bool hideWeather = inside || clouds;
+            weather?.SetPresentation(hideWeather, clouds);
+            previousNight = -1f;
+            if (clouds)
+                SetTime(720f);
             if (worldCamera == null)
                 return;
-            worldCamera.clearFlags = inside ? CameraClearFlags.SolidColor : outdoorClearFlags;
-            worldCamera.backgroundColor = inside ? Color.black : outdoorBackground;
-            worldCamera.cullingMask = inside ? outdoorCullingMask & ~(1 << VillageWeather.SkyLayer) : outdoorCullingMask;
+            worldCamera.clearFlags = hideWeather ? CameraClearFlags.SolidColor : outdoorClearFlags;
+            worldCamera.backgroundColor = clouds ? cloudBackground : inside ? Color.black : outdoorBackground;
+            worldCamera.cullingMask = hideWeather ? outdoorCullingMask & ~(1 << VillageWeather.SkyLayer) : outdoorCullingMask;
         }
 
         public void SetDate(int day, float minute)
         {
+            if (timeless)
+                return;
             weather?.SetDate(day, minute);
             SetTime(minute);
         }
 
         public void SetTime(float minute)
         {
+            if (timeless)
+                minute = 720f;
             float hour = Mathf.Repeat(minute / 60f, 24f);
             float daylight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(dawnHour, dawnHour + transitionHours, hour))
                 * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(duskHour, duskHour + transitionHours, hour));
@@ -98,7 +109,7 @@ namespace Workerborn
             if (sceneSky != null)
                 sceneSky.SetColor(Tint, Color.Lerp(daySkyTint, nightSkyTint, night));
             outdoorBackground = Color.Lerp(dayAmbient, nightAmbient, night);
-            if (worldCamera != null && !indoors)
+            if (worldCamera != null && !indoors && !timeless)
                 worldCamera.backgroundColor = outdoorBackground;
 
             RenderSettings.ambientMode = AmbientMode.Trilight;

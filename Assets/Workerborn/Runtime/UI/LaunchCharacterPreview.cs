@@ -16,6 +16,20 @@ namespace Workerborn
         internal CharacterDefinition Appearance => appearance;
         private void Awake() => Hide();
 
+        internal bool HasPreviewRig
+        {
+            get
+            {
+                if (previewCamera == null)
+                    previewCamera = GetComponentInChildren<Camera>(true);
+                if (animationDriver == null)
+                    animationDriver = GetComponent<WorkerAnimation>();
+                if (previewLight == null)
+                    previewLight = GetComponentInChildren<Light>(true);
+                return previewCamera != null && previewCamera.targetTexture != null && animationDriver != null;
+            }
+        }
+
         internal void UseAppearance(CharacterDefinition definition)
         {
             if (definition == null || appearance == definition)

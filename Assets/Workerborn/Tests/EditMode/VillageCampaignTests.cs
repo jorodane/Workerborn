@@ -500,6 +500,7 @@ namespace Workerborn.Tests
             var first = new VillageCampaign(rules, Sites, 10, 22);
             Assert.That(first.Connect(identity, "첫 이름", out var profile, look), Is.True);
             Assert.That(first.Avatars()[0].look.hair, Is.EqualTo(7));
+            Depart(first, identity, IncarnationDeparture.EditAppearance);
             Assert.That(first.Perform(identity, CampaignAction.Incarnate, null, look.ToSelection(), false, out _), Is.True);
             var player = VillageState.Restore(profile.character, rules);
             player.Inventory.TryAdd(ItemIds.Bread, 3);
@@ -1141,6 +1142,9 @@ namespace Workerborn.Tests
             Assert.That(profile.character.lifeDay, Is.EqualTo(1));
             Assert.That(campaign.Avatars()[0].x, Is.EqualTo(100));
             var look = new CharacterLook { body = 1, hair = 13, outfit = 12, face = 3 };
+            Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, look.ToSelection(), false, out _), Is.False);
+            Depart(campaign, "a", IncarnationDeparture.EditAppearance);
+            Assert.That(campaign.Avatars(), Is.Empty);
             Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, -1, false, out _), Is.False);
             Assert.That(VillageState.Restore(profile.character, rules).IsSkillLearned(SkillId.SoulGrowth), Is.False);
             Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, look.ToSelection(), false, out var message), Is.True);
@@ -1160,30 +1164,45 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void CampaignOwnsTheConfirmedAppearanceHistoryAcrossRebirthAndCheckpoints()
+        public void CampaignHidesDepartedCharactersAndOwnsTheLatestAppearanceComparison()
         {
             var rules = Rules();
             var campaign = new VillageCampaign(rules, Sites, 10, 22);
             Assert.That(campaign.Connect("a", "일꾼", out var profile), Is.True);
             var look = new CharacterLook { body = 1, hair = 3, outfit = 7, face = 2 };
+            Depart(campaign, "a", IncarnationDeparture.EditAppearance);
             Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, look.ToSelection(), false, out _), Is.True);
             campaign.Tick((rules.RebirthDays + 1) * 1440f / rules.MinutesPerSecond);
             Assert.That(campaign.Perform("a", CampaignAction.Rebirth, null, 0, false, out _), Is.True);
             Assert.That(profile.character.awaitingIncarnation, Is.True);
-            Assert.That(profile.character.appearanceHistory.Single().lastLife, Is.EqualTo(1));
+            Assert.That(campaign.Connect("b", "친구", out var other), Is.True);
+            string characterId = profile.id;
+            Depart(campaign, "a", IncarnationDeparture.EditAppearance);
+            Assert.That(campaign.Avatars().Select(avatar => avatar.id), Is.EqualTo(new[] { other.id }));
+            Assert.That(campaign.ChangeConversation("b", ConversationCommand.Start, characterId, null, false), Is.False);
+            Assert.That(campaign.Perform("a", CampaignAction.DepartIncarnation, null, (int)IncarnationDeparture.KeepAppearance, false, out _), Is.False);
+            var pending = VillageState.Restore(profile.character, rules).Export();
+            pending.incarnationDeparture = IncarnationDeparture.None;
+            Assert.That(campaign.Checkpoint("a", pending), Is.True);
+            Assert.That(profile.character.incarnationDeparture, Is.EqualTo(IncarnationDeparture.EditAppearance));
+            campaign = new VillageCampaign(rules, Sites, 10, 22, campaign.Export());
+            Assert.That(campaign.Connect("a", "일꾼", out profile), Is.True);
+            Assert.That(campaign.Avatars(), Is.Empty, "A departing character does not reappear on reconnect.");
             Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, look.ToSelection(), false, out _), Is.True);
+            Assert.That(campaign.Avatars().Single().id, Is.EqualTo(characterId));
             var state = VillageState.Restore(profile.character, rules);
             Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
             var checkpoint = state.Export();
             checkpoint.lifeLook = new CharacterLook { hair = 13 };
-            checkpoint.appearanceHistory = Array.Empty<LifeAppearanceSpan>();
+            checkpoint.appearanceChange = LifeAppearanceChange.Different;
             Assert.That(campaign.Checkpoint("a", checkpoint), Is.True);
             Assert.That(profile.character.lifeLook, Is.EqualTo(look));
-            Assert.That(profile.character.appearanceHistory.Single().lastLife, Is.EqualTo(2));
+            Assert.That(profile.character.appearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
+            Assert.That(profile.character.appearanceHistory, Is.Null);
             campaign = new VillageCampaign(rules, Sites, 10, 22, campaign.Export());
             Assert.That(campaign.Connect("a", "일꾼", out profile), Is.True);
             state = VillageState.Restore(profile.character, rules);
-            Assert.That(state.AppearanceInLife(1), Is.EqualTo(look));
+            Assert.That(state.LifeLook, Is.EqualTo(look));
             Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
         }
 
@@ -1214,8 +1233,14 @@ namespace Workerborn.Tests
             Assert.That(VillageState.Restore(profile.character, rules).IsSkillLearned(SkillId.SoulGrowth), Is.True);
         }
 
-        private static void Incarnate(VillageCampaign campaign, string identity) =>
+        private static void Depart(VillageCampaign campaign, string identity, IncarnationDeparture route) =>
+            Assert.That(campaign.Perform(identity, CampaignAction.DepartIncarnation, null, (int)route, false, out _), Is.True);
+
+        private static void Incarnate(VillageCampaign campaign, string identity)
+        {
+            Depart(campaign, identity, IncarnationDeparture.KeepAppearance);
             Assert.That(campaign.Perform(identity, CampaignAction.Incarnate, null, 0, false, out _), Is.True);
+        }
 
         private static void StockResources(VillageCampaign campaign, VillageRules rules, string item, int amount)
         {

@@ -20,13 +20,29 @@ namespace Workerborn
         [SerializeField] private CozyWeather sphere;
         [SerializeField] private int seed = 125;
         [SerializeField] private WeatherChoice[] forecast;
+        [SerializeField] private WeatherProfile timelessWeather;
 
         private int appliedDay;
         private bool indoors;
+        private bool timeless;
 
-        internal void SetIndoors(bool inside)
+        internal void SetPresentation(bool inside, bool outsideTime)
         {
             indoors = inside;
+            if (timeless != outsideTime)
+            {
+                timeless = outsideTime;
+                // Reapply the real forecast when leaving, even on the same day.
+                appliedDay = 0;
+                if (timeless && sphere != null && sphere.isActiveAndEnabled && sphere.timeModule != null)
+                {
+                    SetClock(720f);
+                    // COZY's weather profiles also drive ambient audio and
+                    // other FX; a fixed clear profile avoids freezing rain
+                    // sounds or storms while just hiding the weather meshes.
+                    ApplyWeather(timelessWeather);
+                }
+            }
             ClassifyWeatherEffects();
         }
 
@@ -39,6 +55,7 @@ namespace Workerborn
             // COZY can instantiate new effects when the forecast changes indoors.
             SetSkyLayer(sphere.particleFXParent);
             SetSkyLayer(sphere.thunderFXParent);
+            SetSkyLayer(sphere.visualFXParent);
         }
 
         private static void SetSkyLayer(Transform effect)
@@ -105,27 +122,36 @@ namespace Workerborn
 
         public void SetDate(int day, float minute)
         {
-            if (sphere == null || !sphere.isActiveAndEnabled || sphere.timeModule == null)
+            if (timeless || sphere == null || !sphere.isActiveAndEnabled || sphere.timeModule == null)
                 return;
 
-            var time = sphere.timeModule;
-            var clock = time.currentTime ??= new MeridiemTime();
-            int seconds = Mathf.FloorToInt(Mathf.Repeat(minute, 1440) * 60f);
-            clock.hours = seconds / 3600;
-            clock.minutes = seconds / 60 % 60;
-            clock.seconds = seconds % 60;
-            clock.milliseconds = 0;
+            SetClock(minute);
 
             if (appliedDay == day)
                 return;
 
             appliedDay = day;
+            var time = sphere.timeModule;
             int yearLength = Mathf.Max(1, time.DaysPerYear);
             time.currentDay = (day - 1) % yearLength;
             time.currentYear = (day - 1) / yearLength;
 
+            ApplyWeather(ProfileForDay(day));
+        }
+
+        private void SetClock(float minute)
+        {
+            var clock = sphere.timeModule.currentTime ??= new MeridiemTime();
+            int seconds = Mathf.FloorToInt(Mathf.Repeat(minute, 1440) * 60f);
+            clock.hours = seconds / 3600;
+            clock.minutes = seconds / 60 % 60;
+            clock.seconds = seconds % 60;
+            clock.milliseconds = 0;
+        }
+
+        private void ApplyWeather(WeatherProfile selected)
+        {
             var ecosystem = sphere.weatherModule?.ecosystem;
-            var selected = ProfileForDay(day);
             if (ecosystem != null && selected != null && ecosystem.currentWeather != selected)
                 ecosystem.SetWeather(selected, 0f);
         }

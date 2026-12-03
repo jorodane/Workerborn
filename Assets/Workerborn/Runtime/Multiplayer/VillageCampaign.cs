@@ -17,7 +17,7 @@ namespace Workerborn
     {
         AcceptFoundation, DeliverTimber, SelectFarmSite, DonateGold, DonateItems,
         Rebirth, VoteForEra, AnnounceEra, ParticipateInEra, CancelAnnouncement,
-        RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate
+        RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation
     }
 
     [Serializable]
@@ -150,10 +150,14 @@ namespace Workerborn
                         profile.character.ClearAbandonedResources();
                     ApplyWorld(profile.character);
                     var state = VillageState.RestorePlayer(profile.character, rules, out bool learnedSoulGrowth);
-                    if (learnedSoulGrowth)
+                    if (learnedSoulGrowth || profile.character.schema == VillageState.LegacyAppearanceHistorySaveSchema)
                         SaveCharacter(profile, state, teleport: false);
                     else
-                        profile.character.appearanceHistory = state.AppearanceHistory.ToArray();
+                    {
+                        profile.character.appearanceChange = state.AppearanceChange;
+                        profile.character.incarnationDeparture = state.Departure;
+                        profile.character.appearanceHistory = null;
+                    }
                     profiles.Add(profile.identity, profile);
                 }
                 RestoreGroundDrops(saved.groundDrops);
@@ -262,7 +266,9 @@ namespace Workerborn
             !string.IsNullOrEmpty(portableId) && profiles.Values.Any(other =>
                 other.banned && string.Equals(other.portableId, portableId, StringComparison.OrdinalIgnoreCase));
         public CampaignProfile Profile(string identity) => profiles[identity];
-        public SessionAvatar[] Avatars() => avatars.Values.ToArray();
+        public SessionAvatar[] Avatars() => avatars
+            .Where(pair => !profiles[pair.Key].character.HasDepartedForIncarnation)
+            .Select(pair => pair.Value).ToArray();
         public bool CanAdvance => World.foundationStage == (int)FarmFoundationStage.ReadyToRebirth || World.expansionReady;
 
         public bool TrySetBan(string id, bool banned, Func<bool> save, out string identity)
@@ -369,7 +375,9 @@ namespace Workerborn
             save.lifeStartedAt = profile.character.lifeStartedAt;
             save.hasLifeLook = profile.character.hasLifeLook;
             save.lifeLook = profile.character.lifeLook;
-            save.appearanceHistory = profile.character.appearanceHistory;
+            save.appearanceChange = profile.character.appearanceChange;
+            save.incarnationDeparture = profile.character.incarnationDeparture;
+            save.appearanceHistory = null;
             ApplyWorld(save);
             try
             {
@@ -390,6 +398,8 @@ namespace Workerborn
             if (!string.IsNullOrEmpty(rules.MapId) && (pose.mapId != rules.MapId || pose.era != World.era))
                 return;
             var character = profiles[identity].character;
+            if (character.HasDepartedForIncarnation)
+                return;
             if (isCloudPosition != null && isCloudPosition(pose.x, pose.z) != character.awaitingIncarnation)
                 return;
             var target = avatars[identity];
@@ -478,9 +488,14 @@ namespace Workerborn
 
             ApplyWorld(profile.character);
             var state = VillageState.Restore(profile.character, rules);
-            if (state.AwaitingIncarnation && action != CampaignAction.Incarnate)
+            if (state.AwaitingIncarnation && action is not (CampaignAction.Incarnate or CampaignAction.DepartIncarnation))
             {
                 message = "운명의 인도자에게서 환생을 마쳐 주세요.";
+                return false;
+            }
+            if (action == CampaignAction.Incarnate && !state.HasDepartedForIncarnation)
+            {
+                message = "먼저 새 생으로 떠나 주세요.";
                 return false;
             }
             bool success = action switch
@@ -491,6 +506,7 @@ namespace Workerborn
                 CampaignAction.DonateGold => state.TryDonateGold(),
                 CampaignAction.DonateItems => state.TryDonatePotatoes(),
                 CampaignAction.Rebirth => state.TryRebirth(),
+                CampaignAction.DepartIncarnation => state.TryDepartIncarnation((IncarnationDeparture)value),
                 CampaignAction.Incarnate => state.TryIncarnate(value),
                 CampaignAction.RecordLegend => state.TryRecordLegend(profile.id, profile.name),
                 CampaignAction.ProveLegend => state.TryProveLegend(profile.id),
@@ -502,6 +518,8 @@ namespace Workerborn
                 return false;
             if (action == CampaignAction.Rebirth)
                 DropCarriedTimber(profile);
+            if (action == CampaignAction.DepartIncarnation)
+                EndConversationsFor(profile.id);
             World = state.ExportWorld();
             SaveCharacter(profile, state, action is CampaignAction.Rebirth or CampaignAction.Incarnate);
             return true;

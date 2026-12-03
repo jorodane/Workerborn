@@ -159,11 +159,12 @@ namespace Workerborn
             if (CharacterCreationFlow.IsOpen || IsWorldTransitioning)
                 return false;
             bool incarnate = action == CampaignAction.Incarnate;
+            bool departing = action == CampaignAction.DepartIncarnation;
             bool eraChoice = IsOnline && action is (CampaignAction.VoteForEra or CampaignAction.AnnounceEra or
                 CampaignAction.ParticipateInEra or CampaignAction.CancelAnnouncement);
-            if (incarnate && (!InRebirthZone || !hud.IsSpeakingWith(rebirthZone.Guide)))
+            if (departing && !CanChooseIncarnation || incarnate && !State.HasDepartedForIncarnation)
                 return false;
-            if (State.AwaitingIncarnation && !incarnate && !eraChoice)
+            if (State.AwaitingIncarnation && !incarnate && !departing && !eraChoice)
                 return false;
             if (IsOnline)
             {
@@ -171,6 +172,14 @@ namespace Workerborn
                 if (submitted && Session.Submitting)
                     worker.Cancel();
                 return submitted;
+            }
+            if (departing)
+            {
+                if (!State.TryDepartIncarnation((IncarnationDeparture)value))
+                    return false;
+                ResumeIncarnationDeparture();
+                SaveGame(false);
+                return true;
             }
             if (incarnate || action == CampaignAction.Rebirth)
             {
@@ -258,7 +267,7 @@ namespace Workerborn
         }
 
         private bool ChangesDateOrEra(VillageWorldRecord world) =>
-            world.era >= State.Era && (world.era != State.Era || world.day != State.Day);
+            !InRebirthZone && world.era >= State.Era && (world.era != State.Era || world.day != State.Day);
 
         private void ApplySharedWorldNow(VillageWorldRecord world, SessionAvatar[] avatars, ConversationSnapshot[] conversations)
         {
@@ -298,9 +307,11 @@ namespace Workerborn
             int era = State.Era;
             int life = State.Life;
             bool wasAwaitingIncarnation = State.AwaitingIncarnation;
+            var previousDeparture = State.Departure;
             int level = State.Level;
             int day = State.Day;
-            if (save != null && (!transition || save.life != life || save.awaitingIncarnation != wasAwaitingIncarnation))
+            if (save != null && (!transition || save.life != life || save.awaitingIncarnation != wasAwaitingIncarnation ||
+                save.incarnationDeparture != previousDeparture))
             {
                 if (handoff && save.life == life && save.awaitingIncarnation == wasAwaitingIncarnation)
                     State.ApplyHandoffInventory(VillageState.RestorePlayer(save, State.Rules, out _));
@@ -332,6 +343,7 @@ namespace Workerborn
             }
             if (harvests is { Length: > 0 } && save?.life == State.Life && !State.AwaitingIncarnation)
                 FinishAutomaticHarvestPickup(harvests);
+            ResumeIncarnationDeparture();
             hud.ShowToast(message);
         }
 

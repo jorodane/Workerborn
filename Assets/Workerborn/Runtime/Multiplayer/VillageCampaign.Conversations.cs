@@ -80,6 +80,7 @@ namespace Workerborn
         {
             var recipient = FindCharacter(target);
             if (recipient == null || recipient == source || !IsConnected(recipient.identity) ||
+                source.character.HasDepartedForIncarnation || recipient.character.HasDepartedForIncarnation ||
                 source.character.awaitingIncarnation != recipient.character.awaitingIncarnation ||
                 source.character.health <= 0 || recipient.character.health <= 0 ||
                 HasPlayerConversation(source.id) || HasPlayerConversation(recipient.id))
@@ -111,7 +112,8 @@ namespace Workerborn
         internal void PublishNpcConversations(string identity, ConversationSnapshot[] states)
         {
             var player = profiles[identity];
-            if (states is not { Length: > 0 and <= ConversationSnapshot.MaximumNpcConversations } || HasPlayerConversation(player.id))
+            if (player.character.HasDepartedForIncarnation ||
+                states is not { Length: > 0 and <= ConversationSnapshot.MaximumNpcConversations } || HasPlayerConversation(player.id))
             {
                 npcConversations.Remove(player.id);
                 return;

@@ -10,6 +10,8 @@ namespace Workerborn
 
         internal CharacterLook IncarnationLook { get; private set; }
         internal bool HasPreparedInitialLook => Session?.SelectedCharacter != null;
+        private Coroutine incarnationDepartureRoutine;
+        private bool incarnationCovered;
 
         public bool InRebirthZone { get; private set; }
         internal RebirthZone RebirthArea => rebirthZone;
@@ -23,6 +25,7 @@ namespace Workerborn
             if (rebirthZone != null && rebirthZone.Spawn != null && Travel(rebirthZone.Spawn.position, toClouds: true))
             {
                 SaveGame(false);
+                ResumeIncarnationDeparture();
                 return;
             }
             Debug.LogError("The rebirth area needs a walkable cloud surface and an arrival point.", this);
@@ -37,43 +40,74 @@ namespace Workerborn
                 Debug.LogError("The village arrival point must be on walkable ground.", this);
         }
 
-        private bool CanChooseIncarnation => InRebirthZone && State.AwaitingIncarnation &&
+        private bool CanChooseIncarnation => InRebirthZone && State.AwaitingIncarnation && !State.HasDepartedForIncarnation &&
             !IsWorldTransitioning && !AwaitingWorldCommand && hud.IsSpeakingWith(rebirthZone.Guide);
 
-        internal void OpenIncarnationEditor()
-        {
-            if (!CanChooseIncarnation)
-                return;
-            int life = State.Life;
-            var look = (State.LifeLook ?? IncarnationLook).Validated();
-            if (!CharacterCreationFlow.Open(this, player.Appearance,
-                life > 1 ? CharacterCreationMode.Rebirth : CharacterCreationMode.FirstLife,
-                LegendPlayerName, look, life, result =>
-                {
-                    if (!result.HasValue)
-                        return;
-                    StartCoroutine(CompleteEditedIncarnation(life, result.Value.Look));
-                }))
-                hud.ShowToast("캐릭터 편집 화면을 열지 못했어요.");
-        }
-
-        private IEnumerator CompleteEditedIncarnation(int life, CharacterLook look)
-        {
-            // A day or network update may have started a world fade while
-            // the separate editor was open. Do not lose a confirmed draft
-            // merely because that transition has not finished.
-            while (State.AwaitingIncarnation && State.Life == life && (IsWorldTransitioning || AwaitingWorldCommand))
-                yield return null;
-            if (!State.AwaitingIncarnation || State.Life != life)
-                yield break;
-            if (CanChooseIncarnation)
-                PerformWorld(CampaignAction.Incarnate, value: look.ToSelection());
-            else
-                hud.ShowToast("운명의 인도자와 다시 이야기해 주세요.");
-        }
+        internal void OpenIncarnationEditor() =>
+            PerformWorld(CampaignAction.DepartIncarnation, value: (int)IncarnationDeparture.EditAppearance);
 
         internal void ConfirmIncarnation() =>
-            PerformWorld(CampaignAction.Incarnate, value: (State.LifeLook ?? IncarnationLook).ToSelection());
+            PerformWorld(CampaignAction.DepartIncarnation, value: (int)IncarnationDeparture.KeepAppearance);
+
+        private void ResumeIncarnationDeparture()
+        {
+            if (!State.HasDepartedForIncarnation || incarnationDepartureRoutine != null)
+                return;
+            worker.Cancel();
+            hud.CloseDialogue();
+            hud.CloseWorldContext();
+            incarnationDepartureRoutine = StartCoroutine(CompleteIncarnationDeparture());
+        }
+
+        private bool StillDeparting(int life) => State.HasDepartedForIncarnation && State.Life == life;
+
+        private IEnumerator CompleteIncarnationDeparture()
+        {
+            int life = State.Life;
+            var look = (State.LifeLook ?? IncarnationLook).Validated();
+            // Let the departure response and invisible roster be published
+            // before completing even the immediate keep-look route.
+            yield return null;
+            while (StillDeparting(life) && (IsWorldTransitioning || AwaitingWorldCommand))
+                yield return null;
+
+            if (StillDeparting(life) && !incarnationCovered)
+            {
+                yield return FadeWorld(0f, 1f, CoverDuration);
+                incarnationCovered = StillDeparting(life);
+                if (!incarnationCovered)
+                    hud.SetWorldFade(0f, false);
+            }
+
+            if (StillDeparting(life) && State.Departure == IncarnationDeparture.EditAppearance)
+            {
+                if (CharacterCreationFlow.Open(this, player.Appearance,
+                    life > 1 ? CharacterCreationMode.Rebirth : CharacterCreationMode.FirstLife,
+                    LegendPlayerName, look, life, result =>
+                    {
+                        if (result.HasValue)
+                            look = result.Value.Look;
+                    }))
+                {
+                    while (StillDeparting(life) && CharacterCreationFlow.IsOpen)
+                        yield return null;
+                }
+                else
+                    hud.ShowToast("편집 화면을 열지 못해 기존 모습으로 진행해요.");
+            }
+
+            // Both routes finish through the same command. The guide was
+            // consulted when departing; it is not a condition for arrival.
+            while (StillDeparting(life))
+            {
+                if (!IsWorldTransitioning && !AwaitingWorldCommand && !CharacterCreationFlow.IsOpen)
+                    PerformWorld(CampaignAction.Incarnate, value: look.ToSelection());
+                yield return null;
+                if (StillDeparting(life) && !IsWorldTransitioning && !AwaitingWorldCommand)
+                    yield return new WaitForSecondsRealtime(.25f);
+            }
+            incarnationDepartureRoutine = null;
+        }
 
         private bool Travel(Vector3 destination, bool toClouds)
         {

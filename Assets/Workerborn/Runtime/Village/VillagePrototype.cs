@@ -95,13 +95,13 @@ namespace Workerborn
         public HarvestWorker Worker => worker;
         public Camera WorldCamera => worldCamera;
         public VillageCameraRig CameraRig => cameraRig;
-        public string WeatherName => lighting != null ? lighting.WeatherName(State.Day) : "";
+        public string WeatherName => !InRebirthZone && lighting != null ? lighting.WeatherName(State.Day) : "";
         internal VillageMapRegion MapRegion => mapRegion;
         internal Transform FarmMapAnchor => farm;
         public IReadOnlyList<HarvestableCrop> Crops => crops;
         public IReadOnlyList<VillageInteractable> Interactables => npcs;
         internal int PrewarmGroundPickups => prewarmGroundPickups;
-        internal bool MovementBlocked => CharacterCreationFlow.IsOpen || IsWorldTransitioning || (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
+        internal bool MovementBlocked => State?.HasDepartedForIncarnation == true || CharacterCreationFlow.IsOpen || IsWorldTransitioning || (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
             hud != null && (hud.WorldActionsLocked || hud.IsHoldingItem || hud.IsChatTyping);
         public bool ControlsBlocked => MovementBlocked || AwaitingWorldCommand;
 
@@ -257,7 +257,12 @@ namespace Workerborn
             SettleLegacyNpcDrops();
             lighting?.SetDate(State.Day, State.Minute);
             initialized = true;
-            if (reloading)
+            if (State.HasDepartedForIncarnation)
+            {
+                incarnationCovered = true;
+                hud.SetWorldFade(1f, true);
+            }
+            else if (reloading)
                 TryWorldTransition(null);
             Session?.Attach(this);
             nextSave = Time.unscaledTime + 15f;
@@ -843,6 +848,8 @@ namespace Workerborn
 
         private void FinishTransition(bool reborn, bool eraChanged, bool dayChanged = false)
         {
+            if (!State.HasDepartedForIncarnation)
+                incarnationCovered = false;
             EndQuestWalk();
             hud.CancelItemDrag();
             worker.Cancel();
@@ -1211,7 +1218,7 @@ namespace Workerborn
             if (AwaitingWorldCommand)
                 return;
             float elapsed = Time.deltaTime;
-            if (IsOnline ? State.NeedsRest : State.WillAdvanceDay(elapsed, paused: false))
+            if (!InRebirthZone && (IsOnline ? State.NeedsRest : State.WillAdvanceDay(elapsed, paused: false)))
             {
                 float delay = State.AwaitingIncarnation ? 0f : worker.BeginCollapse();
                 TryWorldTransition(() => TickClock(elapsed), coverDelay: delay);

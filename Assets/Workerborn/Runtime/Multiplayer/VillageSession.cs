@@ -61,7 +61,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 36;
+        public const int ProtocolVersion = 37;
         public const string MenuScene = "MainMenu";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;
@@ -1151,6 +1151,10 @@ namespace Workerborn
                 if (packet.action == CampaignAction.AnnounceEra || packet.action == CampaignAction.CancelAnnouncement)
                     RecordAdminOperation(message);
                 SaveWorld();
+                // Publish the departure before a quick keep-look arrival can
+                // put the same character back in the visible roster.
+                if (connection != null && packet.action == CampaignAction.DepartIncarnation)
+                    PublishWorld();
             }
         }
 

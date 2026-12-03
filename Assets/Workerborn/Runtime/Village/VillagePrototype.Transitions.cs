@@ -21,8 +21,11 @@ namespace Workerborn
             IsWorldTransitioning = true;
             if (commit != null)
                 worker.Cancel();
-            hud.SetWorldFade(commit == null ? 1f : 0f, true);
-            StartCoroutine(PlayWorldTransition(commit, coverDelay));
+            // The departing character is already behind a black screen.
+            // Keep that cover when returning from the separate editor.
+            bool alreadyCovered = incarnationCovered;
+            hud.SetWorldFade(commit == null || alreadyCovered ? 1f : 0f, true);
+            StartCoroutine(PlayWorldTransition(commit, coverDelay, alreadyCovered));
             return true;
         }
 
@@ -36,15 +39,18 @@ namespace Workerborn
                 apply();
         }
 
-        private IEnumerator PlayWorldTransition(Action commit, float coverDelay)
+        private IEnumerator PlayWorldTransition(Action commit, float coverDelay, bool alreadyCovered)
         {
             try
             {
                 if (commit != null)
                 {
-                    if (coverDelay > 0f)
-                        yield return new WaitForSecondsRealtime(coverDelay);
-                    yield return FadeWorld(0f, 1f, CoverDuration);
+                    if (!alreadyCovered)
+                    {
+                        if (coverDelay > 0f)
+                            yield return new WaitForSecondsRealtime(coverDelay);
+                        yield return FadeWorld(0f, 1f, CoverDuration);
+                    }
                     commit();
                 }
 
@@ -55,11 +61,12 @@ namespace Workerborn
                     pendingWorldUpdates.Dequeue().Apply();
                 lighting?.SetDate(State.Day, State.Minute);
                 yield return null;
-                yield return FadeWorld(1f, 0f, RevealDuration);
+                if (!incarnationCovered)
+                    yield return FadeWorld(1f, 0f, RevealDuration);
             }
             finally
             {
-                if (hud != null)
+                if (hud != null && !incarnationCovered)
                     hud.SetWorldFade(0f, false);
                 IsWorldTransitioning = false;
             }

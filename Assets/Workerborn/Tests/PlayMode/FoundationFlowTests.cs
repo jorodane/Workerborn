@@ -114,7 +114,7 @@ namespace Workerborn.Tests
             Assert.That(game.InRebirthZone, Is.True);
             game.Hud.OpenDialogue(game.RebirthArea.Guide);
             game.ConfirmIncarnation();
-            yield return Until(() => !game.IsWorldTransitioning);
+            yield return Until(() => !game.InRebirthZone && !game.IsWorldTransitioning);
             Assert.That(game.InRebirthZone, Is.False);
         }
 

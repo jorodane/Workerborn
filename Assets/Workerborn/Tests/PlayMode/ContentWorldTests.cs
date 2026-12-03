@@ -80,6 +80,11 @@ namespace Workerborn.Tests
             var editor = Object.FindFirstObjectByType<CharacterCreationView>();
             Assert.That(scene.path, Is.EqualTo(menuPath));
             Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(scene));
+            var previewField = typeof(CharacterCreationView).GetField("preview", BindingFlags.Instance | BindingFlags.NonPublic);
+            var preview = (LaunchCharacterPreview)previewField.GetValue(editor);
+            Assert.That(preview, Is.Not.Null);
+            Assert.That(preview.gameObject.scene, Is.EqualTo(editor.gameObject.scene));
+            Assert.That(editor.GetComponentInChildren<RawImage>().texture, Is.SameAs(preview.Texture));
             editor.GetComponentInChildren<TMP_InputField>().SetTextWithoutNotify("에이든");
             editor.GetComponentsInChildren<Button>().Single(button => button.name == "Next Hair").onClick.Invoke();
             var chosen = editor.DraftLook;
@@ -87,9 +92,31 @@ namespace Workerborn.Tests
             yield return Until(() => !CharacterCreationFlow.IsOpen, 5f);
             Assert.That(ButtonForLabel(setup, "이 캐릭터로 시작").interactable, Is.True);
             Assert.That(setup.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "에이든"), Is.True);
-            ButtonForLabel(setup, "선택한 캐릭터 편집").onClick.Invoke();
-            yield return Until(() => Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
+            // Exercise the reported missing preview reference as well as the
+            // authored binding. The menu preview is still loaded, so a global
+            // search would select the wrong rig.
+            void ForgetPreview(Scene loaded, LoadSceneMode _)
+            {
+                if (loaded.path != CharacterCreationFlow.ScenePath)
+                    return;
+                var view = loaded.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<CharacterCreationView>()).Single();
+                previewField.SetValue(view, null);
+            }
+            SceneManager.sceneLoaded += ForgetPreview;
+            try
+            {
+                ButtonForLabel(setup, "선택한 캐릭터 편집").onClick.Invoke();
+                yield return Until(() => Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
+            }
+            finally
+            {
+                SceneManager.sceneLoaded -= ForgetPreview;
+            }
             editor = Object.FindFirstObjectByType<CharacterCreationView>();
+            preview = (LaunchCharacterPreview)previewField.GetValue(editor);
+            Assert.That(preview, Is.Not.Null);
+            Assert.That(preview.gameObject.scene, Is.EqualTo(editor.gameObject.scene));
+            Assert.That(editor.GetComponentInChildren<RawImage>().texture, Is.SameAs(preview.Texture));
             Assert.That(editor.DraftLook, Is.EqualTo(chosen));
             editor.GetComponentInChildren<TMP_InputField>().SetTextWithoutNotify("취소되는 이름");
             editor.GetComponentsInChildren<Button>().Single(button => button.name == "Next Hair").onClick.Invoke();

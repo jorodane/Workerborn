@@ -247,3 +247,4 @@ MonoBehaviour:
     weight: 15
   - profile: {fileID: 11400000, guid: f2d3f1cb4e3d78a4fb7f9853c2ec899a, type: 2}
     weight: 5
+  timelessWeather: {fileID: 11400000, guid: 48908a08bbd076e4182bc3ca961b9c34, type: 2}

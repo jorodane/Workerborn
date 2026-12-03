@@ -419,6 +419,7 @@ namespace Workerborn.Tests
             foreach (string id in new[] { "first", "second" })
             {
                 Assert.That(campaign.Connect(id, id, out var profile), Is.True);
+                Assert.That(campaign.Perform(id, CampaignAction.DepartIncarnation, null, (int)IncarnationDeparture.KeepAppearance, false, out _), Is.True);
                 Assert.That(campaign.Perform(id, CampaignAction.Incarnate, null, 0, false, out _), Is.True);
                 var worker = Worker();
                 worker.LearnSkill(SkillId.Lifting);

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace Workerborn
 {
@@ -47,81 +46,60 @@ namespace Workerborn
         private const int TenColumnInventorySchema = 23;
         private const int JobRecordsSaveSchema = 24;
         private const int MapLayoutSaveSchema = 25;
-        private const int AppearanceHistorySaveSchema = MapLayoutSaveSchema + 1;
-        public const int CurrentSaveSchema = AppearanceHistorySaveSchema;
+        internal const int LegacyAppearanceHistorySaveSchema = MapLayoutSaveSchema + 1;
+        private const int IncarnationDepartureSaveSchema = LegacyAppearanceHistorySaveSchema + 1;
+        public const int CurrentSaveSchema = IncarnationDepartureSaveSchema;
         public const int LevelLimit = 200;
         private double lifeStartedAt;
         public bool AwaitingIncarnation { get; private set; }
         public CharacterLook? LifeLook { get; private set; }
-        private readonly List<LifeAppearanceSpan> appearanceHistory = new List<LifeAppearanceSpan>();
-        public IReadOnlyList<LifeAppearanceSpan> AppearanceHistory => appearanceHistory;
-        public LifeAppearanceChange AppearanceChange
-        {
-            get
-            {
-                if (AwaitingIncarnation || Life <= 1 || !LifeLook.HasValue)
-                    return LifeAppearanceChange.Unknown;
-                var previous = AppearanceInLife(Life - 1);
-                if (!previous.HasValue)
-                    return LifeAppearanceChange.Unknown;
-                return LifeLook.Value.SameAppearance(previous.Value)
-                    ? LifeAppearanceChange.Same : LifeAppearanceChange.Different;
-            }
-        }
+        public LifeAppearanceChange AppearanceChange { get; private set; }
+        public IncarnationDeparture Departure { get; private set; }
+        public bool HasDepartedForIncarnation => AwaitingIncarnation && Departure != IncarnationDeparture.None;
 
-        // Dialogue and future NPC memories can compare a known earlier life
-        // without guessing the appearance of lives absent from legacy saves.
-        public CharacterLook? AppearanceInLife(int life)
-        {
-            for (int i = appearanceHistory.Count - 1; i >= 0; i--)
-            {
-                var span = appearanceHistory[i];
-                if (life >= span.firstLife && life <= span.lastLife)
-                    return span.look;
-            }
-            return null;
-        }
+        private static LifeAppearanceChange CompareLooks(CharacterLook previous, CharacterLook next) =>
+            previous.SameAppearance(next) ? LifeAppearanceChange.Same : LifeAppearanceChange.Different;
 
-        private void RecordLifeAppearance(int life, CharacterLook look)
+        private void RestoreIncarnationState(CharacterSave save)
         {
-            look = look.Validated();
-            int lastIndex = appearanceHistory.Count - 1;
-            if (lastIndex >= 0)
+            if (save.schema >= IncarnationDepartureSaveSchema)
             {
-                var previous = appearanceHistory[lastIndex];
-                if (previous.lastLife == life - 1 && previous.look.SameAppearance(look))
-                {
-                    previous.lastLife = life;
-                    appearanceHistory[lastIndex] = previous;
-                    return;
-                }
-            }
-            appearanceHistory.Add(new LifeAppearanceSpan { firstLife = life, lastLife = life, look = look });
-        }
-
-        private void RestoreAppearanceHistory(CharacterSave save)
-        {
-            int lastConfirmedLife = Life - (AwaitingIncarnation ? 1 : 0);
-            if (save.schema >= AppearanceHistorySaveSchema && save.appearanceHistory != null)
-            {
-                int last = 0;
-                foreach (var entry in save.appearanceHistory)
-                {
-                    if (entry.firstLife <= last || entry.lastLife < entry.firstLife || entry.lastLife > lastConfirmedLife)
-                        throw new ArgumentException("Invalid life appearance history.");
-                    var span = entry;
-                    span.look = span.look.Validated();
-                    appearanceHistory.Add(span);
-                    last = span.lastLife;
-                }
-            }
-            if (lastConfirmedLife < 1)
+                if (AwaitingIncarnation)
+                    Departure = save.incarnationDeparture is IncarnationDeparture.KeepAppearance or IncarnationDeparture.EditAppearance
+                        ? save.incarnationDeparture : IncarnationDeparture.None;
+                else if (Life > 1 && LifeLook.HasValue)
+                    AppearanceChange = save.appearanceChange is LifeAppearanceChange.Same or LifeAppearanceChange.Different
+                        ? save.appearanceChange : LifeAppearanceChange.Unknown;
                 return;
-            var recorded = AppearanceInLife(lastConfirmedLife);
-            if (recorded.HasValue && (!LifeLook.HasValue || !recorded.Value.SameAppearance(LifeLook.Value)))
-                throw new ArgumentException("The confirmed appearance differs from its history.");
-            if (!recorded.HasValue && LifeLook.HasValue)
-                RecordLifeAppearance(lastConfirmedLife, LifeLook.Value);
+            }
+            // Older saves without a known preceding look stay Unknown.
+            // A version-26 save can briefly supply that look during migration.
+            if (save.schema != LegacyAppearanceHistorySaveSchema || AwaitingIncarnation ||
+                Life <= 1 || !LifeLook.HasValue || save.appearanceHistory == null)
+                return;
+            CharacterLook? previous = null;
+            int last = 0;
+            foreach (var span in save.appearanceHistory)
+            {
+                if (span.firstLife <= last || span.lastLife < span.firstLife || span.lastLife > Life)
+                    return;
+                if (span.firstLife <= Life - 1 && span.lastLife >= Life - 1)
+                    previous = span.look;
+                if (span.lastLife == Life && !span.look.SameAppearance(LifeLook.Value))
+                    return;
+                last = span.lastLife;
+            }
+            if (previous.HasValue)
+                AppearanceChange = CompareLooks(previous.Value, LifeLook.Value);
+        }
+
+        internal bool TryDepartIncarnation(IncarnationDeparture route)
+        {
+            if (!AwaitingIncarnation || HasDepartedForIncarnation || HasVillageProgress ||
+                route is not (IncarnationDeparture.KeepAppearance or IncarnationDeparture.EditAppearance))
+                return Result(false, "지금은 새 생으로 떠날 수 없어요.");
+            Departure = route;
+            return Result(true, "");
         }
 
         public int Era { get; private set; } = 1;
@@ -192,6 +170,8 @@ namespace Workerborn
                 return;
             Life++;
             AwaitingIncarnation = true;
+            Departure = IncarnationDeparture.None;
+            AppearanceChange = LifeAppearanceChange.Unknown;
             lifeStartedAt = WorldMinute;
             LifeDay = 1;
             Level = 1;
@@ -254,11 +234,11 @@ namespace Workerborn
         {
             if (!CanIncarnate(selection, out var look))
                 return Result(false, "운명의 인도자에게서 다시 환생을 준비해 주세요.");
-            if (Life > 1 && LifeLook.HasValue && !AppearanceInLife(Life - 1).HasValue)
-                RecordLifeAppearance(Life - 1, LifeLook.Value);
-            RecordLifeAppearance(Life, look);
+            AppearanceChange = Life > 1 && LifeLook.HasValue
+                ? CompareLooks(LifeLook.Value, look) : LifeAppearanceChange.Unknown;
             LifeLook = look;
             AwaitingIncarnation = false;
+            Departure = IncarnationDeparture.None;
             lifeStartedAt = WorldMinute;
             LifeDay = 1;
             Health = HealthLimit;

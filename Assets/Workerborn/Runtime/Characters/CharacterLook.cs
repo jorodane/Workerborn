@@ -46,10 +46,12 @@ namespace Workerborn
 
     public enum LifeAppearanceChange { Unknown, Same, Different }
 
-    // Consecutive lives with exactly the same base appearance share a record.
-    // Equipment worn during a life is independent of the incarnation's look.
+    public enum IncarnationDeparture { None, KeepAppearance, EditAppearance }
+
+    // Read-only compatibility with schema 26. New records never accumulate
+    // these spans; only their most recent comparison is migrated.
     [Serializable]
-    public struct LifeAppearanceSpan
+    public struct LegacyLifeAppearanceSpan
     {
         public int firstLife;
         public int lastLife;

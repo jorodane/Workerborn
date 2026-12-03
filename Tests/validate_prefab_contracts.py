@@ -125,8 +125,9 @@ for path in [*(CONTENT/'Prefabs').rglob('*.prefab'),*(CONTENT/'Data').rglob('*.a
 count+=validate(creation_scene)
 count+=validate(CONTENT/'Scenes/MainMenu.unity')
 creator_rows={row['_id']:row for row in documents(creation_scene)}
-creator=next(body(row) for row in creator_rows.values()
-             if GUIDS.get(body(row).get('m_Script',{}).get('guid'))==CONTENT/'Runtime/UI/CharacterCreationView.cs')
+creator_doc=next(row for row in creator_rows.values()
+                 if GUIDS.get(body(row).get('m_Script',{}).get('guid'))==CONTENT/'Runtime/UI/CharacterCreationView.cs')
+creator=body(creator_doc)
 for selector in creator['selectors']:
     assert body(creator_rows[selector['value']['fileID']])['m_Script']['guid']==UI_GUIDS['TMP_Text']
     for direction in ('previous','next'):
@@ -134,6 +135,29 @@ for selector in creator['selectors']:
 assert sorted(row['part'] for row in creator['selectors'])==[0,1,2,3]
 for field in ('standaloneInput','standaloneCamera'):
     assert body(creator_rows[creator[field]['fileID']])['m_IsActive']==0, 'Additive editing must reuse the existing input and camera.'
+preview = body(creator_rows[creator['preview']['fileID']])
+assert GUIDS[preview['m_Script']['guid']] == CONTENT/'Runtime/UI/LaunchCharacterPreview.cs'
+assert body(creator_rows[preview['m_GameObject']['fileID']])['m_IsActive'] == 1
+camera = body(creator_rows[preview['previewCamera']['fileID']])
+assert kind(creator_rows[preview['previewCamera']['fileID']]) == 'Camera'
+assert GUIDS[camera['m_TargetTexture']['guid']] == CONTENT/'UI/CharacterCreationPortrait.rendertexture'
+assert GUIDS[preview['appearance']['guid']].is_relative_to(CONTENT/'Data')
+driver = body(creator_rows[preview['animationDriver']['fileID']])
+assert GUIDS[driver['m_Script']['guid']] == CONTENT/'Runtime/WorkerAnimation.cs'
+assert driver['m_GameObject'] == preview['m_GameObject']
+assert body(creator_rows[creator['arrivalConfirmation']['fileID']])['m_IsActive'] == 0
+fade = body(creator_rows[creator['sceneFade']['fileID']])
+assert fade['m_Alpha'] == 1 and fade['m_BlocksRaycasts'] == 1
+assert body(creator_rows[fade['m_GameObject']['fileID']])['m_IsActive'] == 1
+assert {'component': {'fileID': creator_doc['_id']}} in body(creator_rows[creator['m_GameObject']['fileID']])['m_Component']
+for row in creator_rows.values():
+    value=body(row)
+    if kind(row)=='GameObject':
+        for component in value['m_Component']:
+            assert body(creator_rows[component['component']['fileID']])['m_GameObject']['fileID']==row['_id']
+    elif kind(row) in ('Transform','RectTransform'):
+        for child in value['m_Children']:
+            assert body(creator_rows[child['fileID']])['m_Father']['fileID']==row['_id']
 assert 'Assets/Workerborn/Scenes/CharacterCreation.unity' in (ROOT/'ProjectSettings/EditorBuildSettings.asset').read_text()
 
 def local_refs(value):

@@ -26320,6 +26320,7 @@ MonoBehaviour:
   nightSkyTint: {r: 0.31, g: 0.43, b: 0.58, a: 1}
   dayAmbient: {r: 0.79, g: 0.84, b: 0.77, a: 1}
   nightAmbient: {r: 0.56, g: 0.68, b: 0.83, a: 1}
+  cloudBackground: {r: 0.72, g: 0.8, b: 0.91, a: 1}
 --- !u!1 &920000019
 GameObject:
   m_ObjectHideFlags: 0

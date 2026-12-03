@@ -66,7 +66,7 @@ namespace Workerborn
 
         internal void OpenDialogueTopic(VillageInteractable target, DialogueTopicDefinition topic, QuestDefinition offeredWalk = null)
         {
-            if (target == null)
+            if (target == null || game.State.HasDepartedForIncarnation)
                 return;
             if (target.IsRemotePlayer)
             {

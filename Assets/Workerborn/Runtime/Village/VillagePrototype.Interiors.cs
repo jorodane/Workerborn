@@ -286,7 +286,8 @@ namespace Workerborn
                     effects?.Clear();
                 CurrentInterior = room;
                 InRebirthZone = toClouds;
-                lighting?.SetInteriorBackground(room != null);
+                lighting?.SetAreaBackground(room != null, toClouds);
+                lighting?.SetDate(State.Day, State.Minute);
             }
             return true;
         }

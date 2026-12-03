@@ -991,7 +991,34 @@ namespace Workerborn.Tests
             Assert.That(game.State.Level, Is.EqualTo(1));
             Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.False);
             Assert.That(game.State.Inventory.Entries, Is.Empty);
-            yield return Until(() => game.State.Day > waiting.Day && !game.IsWorldTransitioning, 3f);
+            Assert.That(game.WorldCamera.clearFlags, Is.EqualTo(CameraClearFlags.SolidColor));
+            Assert.That(game.WorldCamera.cullingMask & (1 << VillageWeather.SkyLayer), Is.Zero);
+            Assert.That(game.WeatherName, Is.Empty);
+            var sky = UnityEngine.Object.FindFirstObjectByType<CozyWeather>();
+            var fixedWeather = sky.weatherModule.ecosystem.currentWeather;
+            Assert.That(fixedWeather.name, Is.EqualTo("Clear"));
+            Assert.That((float)sky.timeModule.currentTime * 1440f, Is.EqualTo(720f).Within(.1f));
+            var cloudRain = new GameObject("Cloud particle render test", typeof(ParticleSystem));
+            cloudRain.transform.SetParent(sky.particleFXParent, worldPositionStays: false);
+            yield return null;
+            Assert.That(game.WorldCamera.cullingMask & (1 << cloudRain.layer), Is.Zero);
+            var cloudBackground = game.WorldCamera.backgroundColor;
+            var fade = game.Hud.transform.Find("World transition").GetComponent<CanvasGroup>();
+            game.State.AdvanceTime(Mathf.Max(0f, (1439.5f - game.State.Minute) / game.State.Rules.MinutesPerSecond));
+            int cloudDay = game.State.Day;
+            float rolloverDeadline = Time.realtimeSinceStartup + 4f;
+            while (game.State.Day == cloudDay && Time.realtimeSinceStartup < rolloverDeadline)
+            {
+                Assert.That(game.IsWorldTransitioning, Is.False);
+                Assert.That(fade.gameObject.activeSelf, Is.False);
+                Assert.That(game.WorldCamera.backgroundColor, Is.EqualTo(cloudBackground));
+                yield return null;
+            }
+            Assert.That(game.State.Day, Is.GreaterThan(cloudDay));
+            Assert.That(game.IsWorldTransitioning, Is.False);
+            Assert.That(game.WorldCamera.backgroundColor, Is.EqualTo(cloudBackground));
+            Assert.That(sky.weatherModule.ecosystem.currentWeather, Is.SameAs(fixedWeather));
+            Assert.That((float)sky.timeModule.currentTime * 1440f, Is.EqualTo(720f).Within(.1f));
             Assert.That(game.InRebirthZone, Is.True);
             Assert.That(game.Hud.transform.Find("Normal HUD").gameObject.activeInHierarchy, Is.True);
             Assert.That(game.Hud.OpenWindow("inventory"), Is.Not.Null);
@@ -1033,26 +1060,38 @@ namespace Workerborn.Tests
             Assert.That(editor.gameObject.scene.path, Is.EqualTo(CharacterCreationFlow.ScenePath));
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(Scene));
             Assert.That(game.ControlsBlocked, Is.True);
+            Assert.That(game.State.Departure, Is.EqualTo(IncarnationDeparture.EditAppearance));
+            Assert.That(game.Hud.IsSpeakingWith(guide), Is.False);
+            Assert.That(fade.alpha, Is.EqualTo(1f), "The old world stays covered until arrival.");
             editor.GetComponentsInChildren<Button>().Single(button => button.name == "Next Hair").onClick.Invoke();
             Assert.That(editor.DraftLook.hair, Is.Not.EqualTo(original.hair));
             Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(original));
-            Assert.That(game.State.AppearanceHistory, Is.Empty);
-            FindButton(editor, "돌아가기").onClick.Invoke();
-            yield return Until(() => !CharacterCreationFlow.IsOpen, 5f);
+            Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
+            var draft = editor.DraftLook;
+            FindButton(editor, "취소").onClick.Invoke();
+            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "원래 모습으로 첫 생을 시작할까요?"), Is.True);
+            FindButton(editor, "계속 편집").onClick.Invoke();
+            Assert.That(editor.DraftLook, Is.EqualTo(draft));
+            Assert.That(CharacterCreationFlow.IsOpen, Is.True);
             Assert.That(game.State.AwaitingIncarnation, Is.True);
-            Assert.That(game.Hud.IsSpeakingWith(guide), Is.True);
+            Assert.That(game.Hud.IsSpeakingWith(guide), Is.False);
             Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(original));
-            FindButton(dialogue, "캐릭터 생성").onClick.Invoke();
-            yield return Until(() => UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
-            editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
             var look = new CharacterLook { body = 1, hair = 7, face = 2, outfit = 4 };
             SelectCreatorLook(editor, look);
-            FindButton(editor, "첫 생 시작하기").onClick.Invoke();
+            FindButton(editor, "외형 확정").onClick.Invoke();
+            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 첫 생을 시작할까요?"), Is.True);
+            Assert.That(game.State.AwaitingIncarnation, Is.True);
+            FindButton(editor, "예, 진행").onClick.Invoke();
             yield return Until(() => !game.InRebirthZone, 8f);
             Assert.That(game.InRebirthZone, Is.False);
             Assert.That(game.State.LifeMinutes, Is.EqualTo(0).Within(.02));
             Assert.That(game.State.LifeLook, Is.EqualTo(look));
-            Assert.That(game.State.AppearanceInLife(1), Is.EqualTo(look));
+            Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
+            Assert.That(game.State.Departure, Is.EqualTo(IncarnationDeparture.None));
+            Assert.That(game.WorldCamera.cullingMask & (1 << VillageWeather.SkyLayer), Is.Not.Zero);
+            var forecast = UnityEngine.Object.FindFirstObjectByType<VillageWeather>();
+            Assert.That(sky.weatherModule.ecosystem.currentWeather, Is.SameAs(forecast.ProfileForDay(game.State.Day)));
+            Assert.That((float)sky.timeModule.currentTime * 1440f, Is.EqualTo(game.State.Minute).Within(.1f));
             Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.True);
             Assert.That(game.State.Inventory.Entries, Is.Empty);
             Assert.That(game.State.RankOf(SkillId.Harvesting), Is.EqualTo(1));
@@ -1096,7 +1135,7 @@ namespace Workerborn.Tests
             yield return Until(() => !game.InRebirthZone && !game.IsWorldTransitioning, 5f);
             Assert.That(CharacterCreationFlow.IsOpen, Is.False);
             Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
-            Assert.That(game.State.AppearanceHistory.Single().lastLife, Is.EqualTo(2));
+            Assert.That(game.State.LifeLook, Is.EqualTo(oldLook));
 
             waiting = VillageState.Restore(game.CaptureSave(), rules);
             waiting.RebirthPersonalLife();
@@ -1116,12 +1155,35 @@ namespace Workerborn.Tests
             var changed = oldLook;
             changed.face = 3;
             SelectCreatorLook(editor, changed);
-            FindButton(editor, "환생하기").onClick.Invoke();
+            FindButton(editor, "취소").onClick.Invoke();
+            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "원래 모습으로 환생할까요?"), Is.True);
+            FindButton(editor, "예, 진행").onClick.Invoke();
+            yield return Until(() => !game.InRebirthZone && !game.IsWorldTransitioning, 8f);
+            Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
+            Assert.That(game.State.LifeLook, Is.EqualTo(oldLook));
+            Assert.That(game.State.Life, Is.EqualTo(3));
+
+            waiting = VillageState.Restore(game.CaptureSave(), rules);
+            waiting.RebirthPersonalLife();
+            // The persisted departure should resume editing without a
+            // second conversation with the guide.
+            Assert.That(waiting.TryDepartIncarnation(IncarnationDeparture.EditAppearance), Is.True);
+            Assert.That(VillageSaveStore.TrySave(waiting.Export(), out _), Is.True);
+            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
+            yield return null;
+            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return Until(() => UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
+            editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
+            Assert.That(game.State.Life, Is.EqualTo(4));
+            Assert.That(editor.DraftLook, Is.EqualTo(oldLook));
+            SelectCreatorLook(editor, changed);
+            FindButton(editor, "외형 확정").onClick.Invoke();
+            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 환생할까요?"), Is.True);
+            FindButton(editor, "예, 진행").onClick.Invoke();
             yield return Until(() => !game.InRebirthZone && !game.IsWorldTransitioning, 8f);
             Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Different));
-            Assert.That(game.State.AppearanceInLife(1), Is.EqualTo(oldLook));
-            Assert.That(game.State.AppearanceInLife(2), Is.EqualTo(oldLook));
-            Assert.That(game.State.AppearanceInLife(3), Is.EqualTo(changed));
+            Assert.That(game.State.LifeLook, Is.EqualTo(changed));
+            Assert.That(game.CaptureSave().appearanceHistory, Is.Null);
         }
 
         [UnityTest]
