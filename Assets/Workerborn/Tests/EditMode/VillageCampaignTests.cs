@@ -1175,11 +1175,16 @@ namespace Workerborn.Tests
             campaign.Move("a", new SessionAvatar { x = 102, y = 0, z = 103, yaw = 41, mapId = rules.MapId, era = campaign.World.era });
             Depart(campaign, "a", IncarnationDeparture.EditAppearance);
             Assert.That(campaign.Avatars(), Is.Empty);
+            campaign.Move("a", new SessionAvatar { x = 104, y = 0, z = 106, yaw = 70, mapId = rules.MapId, era = campaign.World.era });
+            // A hidden editor can move only in its current cloud map.
+            campaign.Move("a", new SessionAvatar { x = 10, y = 0, z = 20, mapId = rules.MapId, era = campaign.World.era });
+            Assert.That(campaign.Avatars(), Is.Empty);
             Assert.That(campaign.Perform("a", CampaignAction.CancelIncarnationDeparture, null, 0, false, out _), Is.True);
             var returned = campaign.Avatars().Single();
             Assert.That(returned.id, Is.EqualTo(before.id));
-            Assert.That(returned.x, Is.EqualTo(102));
-            Assert.That(returned.z, Is.EqualTo(103));
+            Assert.That(returned.x, Is.EqualTo(104));
+            Assert.That(returned.z, Is.EqualTo(106));
+            Assert.That(returned.yaw, Is.EqualTo(70));
             Assert.That(profile.character.awaitingIncarnation, Is.True);
             Assert.That(profile.character.life, Is.EqualTo(1));
             Assert.That(profile.character.incarnationDeparture, Is.EqualTo(IncarnationDeparture.None));

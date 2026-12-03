@@ -9,7 +9,6 @@ namespace Workerborn
         [SerializeField] private RebirthZone rebirthZone;
 
         internal CharacterLook IncarnationLook { get; private set; }
-        internal bool HasPreparedInitialLook => Session?.SelectedCharacter != null;
         private Coroutine incarnationDepartureRoutine;
         private bool incarnationCovered;
 
@@ -71,19 +70,13 @@ namespace Workerborn
             while (StillDeparting(life) && (IsWorldTransitioning || AwaitingWorldCommand))
                 yield return null;
 
-            if (StillDeparting(life) && !incarnationCovered)
-            {
-                yield return FadeWorld(0f, 1f, CoverDuration);
-                incarnationCovered = StillDeparting(life);
-                if (!incarnationCovered)
-                    hud.SetWorldFade(0f, false);
-            }
-
             bool returnToClouds = false;
             if (StillDeparting(life) && State.Departure == IncarnationDeparture.EditAppearance)
             {
+                var original = look;
+                yield return EnterAppearancePresentation();
                 CharacterCreationResult? choice = null;
-                if (CharacterCreationFlow.Open(this, player.Appearance,
+                if (StillDeparting(life) && CharacterCreationFlow.Open(this,
                     life > 1 ? CharacterCreationMode.Rebirth : CharacterCreationMode.FirstLife,
                     LegendPlayerName, look, life, result => choice = result))
                 {
@@ -92,12 +85,40 @@ namespace Workerborn
                 }
                 else
                     hud.ShowToast("편집 화면을 열지 못했어요.");
-                // No confirmed look means no incarnation. Discard the draft,
-                // restore the visible cloud character and reveal the same map.
+                worker.Cancel();
+                if (!StillDeparting(life))
+                {
+                    if (player != null && InRebirthZone)
+                        player.ApplyProfileLook(State.LifeLook ?? original);
+                    EndAppearancePresentation();
+                    incarnationDepartureRoutine = null;
+                    yield break;
+                }
                 returnToClouds = !choice.HasValue;
-                if (choice.HasValue)
+                if (returnToClouds)
+                {
+                    // The real player was edited in place. Undo only the draft
+                    // and reverse the presentation; keep the current position.
+                    player.ApplyProfileLook(original);
+                    yield return LeaveAppearancePresentation();
+                }
+                else
+                {
                     look = choice.Value.Look;
+                    // Restore the ordinary camera/HUD behind the arrival
+                    // fade, so the cloud map never flashes between lives.
+                    yield return FadeWorld(0f, 1f, CoverDuration);
+                    incarnationCovered = StillDeparting(life);
+                    EndAppearancePresentation();
+                }
             }
+            else if (StillDeparting(life) && !incarnationCovered)
+            {
+                yield return FadeWorld(0f, 1f, CoverDuration);
+                incarnationCovered = StillDeparting(life);
+            }
+            if (!StillDeparting(life) && !incarnationCovered)
+                hud.SetWorldFade(0f, false);
 
             // Confirmed looks share the same arrival command. A cancelled
             // editor only clears the departure, leaving this life pending.
@@ -115,8 +136,7 @@ namespace Workerborn
 
         private void FinishIncarnationReturn()
         {
-            // Keep the existing cloud position and look. The common world
-            // transition reveals the view again after clearing the cover.
+            // The in-place editor already restored the scenery and camera.
             incarnationCovered = false;
             hud.SetIncarnationPresentation();
             hud.RefreshWindows();

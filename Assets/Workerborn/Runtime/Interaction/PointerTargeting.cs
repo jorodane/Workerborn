@@ -264,6 +264,20 @@ namespace Workerborn
             }
 
             var ui = HoveredUi = UiAt(cursor);
+            if (game.IsAppearanceEditing)
+            {
+                // Hidden scenery is still a real world with its NavMesh.
+                // Only floor clicks may move the character; no hidden
+                // interactable, item, nameplate or context menu can be hit.
+                currentTarget = pressTarget = rightTarget = default;
+                ShowCursor(game.CameraRig.IsOrbiting ? InteractionCursor.Orbit : InteractionCursor.Default);
+                var floor = game.RebirthArea?.Floor;
+                if (game.AppearanceNavigationAllowed && ui == null && floor != null &&
+                    WorkerbornInput.Pressed("Gameplay/Interact") && game.Worker.AcceptsDirectMovement &&
+                    floor.Raycast(game.WorldCamera.ScreenPointToRay(cursor), out var destination, PointerDistance))
+                    game.Worker.CommandMove(destination.point, WorkerbornInput.Held("Gameplay/Walk"));
+                return;
+            }
             var plate = InteractiveNameplate(ui);
             hoveredPlate = plate;
             bool overUi = ui != null && plate == null;
@@ -489,7 +503,7 @@ namespace Workerborn
 
         private void RenderForWorldCamera(ScriptableRenderContext context, Camera camera)
         {
-            if (CharacterCreationFlow.IsOpen || game == null || camera != game.WorldCamera || maskMaterial == null ||
+            if (CharacterCreationFlow.IsOpen || game == null || game.IsAppearanceEditing || camera != game.WorldCamera || maskMaterial == null ||
                 Screen.width < 1 || Screen.height < 1 || !game.Hud.AllowsGroundItems)
                 return;
 

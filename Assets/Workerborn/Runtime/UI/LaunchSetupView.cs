@@ -25,14 +25,12 @@ namespace Workerborn
         [SerializeField] private Button newCharacter;
         [SerializeField] private Button editCharacter;
         [SerializeField] private Button launch;
-        [SerializeField] private RawImage portrait;
 
         private LaunchDirectory directory;
         private List<LocalWorld> worlds;
         private LocalWorld world;
         private PortableCharacter character;
         private Action<LocalWorld, PortableCharacter> start;
-        private LaunchCharacterPreview preview;
         private int worldIndex, characterIndex;
         private bool selectingWorld;
         private bool hosting;
@@ -56,9 +54,6 @@ namespace Workerborn
             worlds = choices;
             start = begin;
             this.hosting = hosting;
-            preview = FindFirstObjectByType<LaunchCharacterPreview>();
-            if (preview != null)
-                portrait.texture = preview.Texture;
             status.text = "";
             world = null;
             character = null;
@@ -98,7 +93,6 @@ namespace Workerborn
             selectingWorld = true;
             worldPanel.SetActive(true);
             characterPanel.SetActive(false);
-            preview?.Hide();
             UpdateWorldChoice();
         }
 
@@ -185,8 +179,6 @@ namespace Workerborn
         private void CreateCharacter()
         {
             var draft = PortableCharacter.New();
-            if (preview != null)
-                draft.look = preview.DefaultLook;
             OpenCharacterEditor(draft, -1, CharacterCreationMode.NewProfile);
         }
 
@@ -198,7 +190,7 @@ namespace Workerborn
 
         private void OpenCharacterEditor(PortableCharacter draft, int index, CharacterCreationMode mode)
         {
-            if (!CharacterCreationFlow.Open(this, preview != null ? preview.Appearance : null, mode,
+            if (!CharacterCreationFlow.Open(this, mode,
                 draft.name, draft.look, 1, result =>
                 {
                     if (result.HasValue)
@@ -209,9 +201,7 @@ namespace Workerborn
                     }
                     UpdateCharacterChoice();
                 }))
-                status.text = "캐릭터 편집 화면을 열지 못했어요.";
-            else
-                preview?.Hide();
+                status.text = "캐릭터 이름 편집을 열지 못했어요.";
         }
 
         private void UpdateCharacterChoice()
@@ -220,13 +210,11 @@ namespace Workerborn
             {
                 characterIndex = -1;
                 characterChoice.text = "캐릭터를 만들어 주세요.";
-                preview?.Hide();
             }
             else
             {
                 characterChoice.text = characterIndex < 0 ? character.name :
                     $"{characterIndex + 1}/{directory.characters.Count}  {character.name}";
-                preview?.Show(character.look);
             }
             SetBusy(false);
         }
@@ -245,7 +233,5 @@ namespace Workerborn
             status.text = "";
             start(world, character);
         }
-
-        private void OnDisable() => preview?.Hide();
     }
 }

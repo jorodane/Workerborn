@@ -22,6 +22,7 @@ namespace Workerborn
         public CharacterDefinition Appearance => trialAppearance != null ? trialAppearance :
             npc != null ? npc.Appearance : playerSettings != null ? playerSettings.Player : appearance;
         public Transform VisualRoot => visualRoot;
+        internal int RenderLayer => renderLayer;
         public Vector3 NamePosition
         {
             get

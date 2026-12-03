@@ -136,52 +136,35 @@ creator_doc=next(row for row in creator_rows.values()
                  if GUIDS.get(body(row).get('m_Script',{}).get('guid'))==CONTENT/'Runtime/UI/CharacterCreationView.cs')
 creator=body(creator_doc)
 for selector in creator['selectors']:
+    assert kind(creator_rows[selector['bubble']['fileID']]) == 'RectTransform'
     assert body(creator_rows[selector['value']['fileID']])['m_Script']['guid']==UI_GUIDS['TMP_Text']
+    bubble = body(creator_rows[body(creator_rows[selector['bubble']['fileID']])['m_GameObject']['fileID']])
+    image = next(body(creator_rows[ref['component']['fileID']]) for ref in bubble['m_Component']
+                 if body(creator_rows[ref['component']['fileID']]).get('m_Script', {}).get('guid') == UI_GUIDS['Image'])
+    assert GUIDS[image['m_Sprite']['guid']] == CONTENT/'UI/Icons/ReplyBubble.png'
     for direction in ('previous','next'):
         assert body(creator_rows[selector[direction]['fileID']])['m_Script']['guid']==UI_GUIDS['Button']
-assert sorted(row['part'] for row in creator['selectors'])==[0,1,2,3]
+assert sorted(row['part'] for row in creator['selectors'])==[0,1,2]
 for field in ('standaloneInput','standaloneCamera'):
     assert body(creator_rows[creator[field]['fileID']])['m_IsActive']==0, 'Additive editing must reuse the existing input and camera.'
-preview = body(creator_rows[creator['preview']['fileID']])
-assert GUIDS[preview['m_Script']['guid']] == CONTENT/'Runtime/UI/LaunchCharacterPreview.cs'
-assert body(creator_rows[preview['m_GameObject']['fileID']])['m_IsActive'] == 1
-camera = body(creator_rows[preview['previewCamera']['fileID']])
-assert kind(creator_rows[preview['previewCamera']['fileID']]) == 'Camera'
-assert GUIDS[camera['m_TargetTexture']['guid']] == CONTENT/'UI/CharacterCreationPortrait.rendertexture'
-assert GUIDS[preview['appearance']['guid']].is_relative_to(CONTENT/'Data')
-driver = body(creator_rows[preview['animationDriver']['fileID']])
-assert GUIDS[driver['m_Script']['guid']] == CONTENT/'Runtime/WorkerAnimation.cs'
-assert driver['m_GameObject'] == preview['m_GameObject']
-# Preview rendering is a private camera/layer, not the active village's
-# renderer effects, NPC portrait layer or lighting camera.
-assert documents(ROOT/'ProjectSettings/TagManager.asset')[0]['TagManager']['layers'][14] == 'CharacterPreview'
+assert body(creator_rows[creator['profilePanel']['fileID']])['m_IsActive'] == 1
+cloud = body(creator_rows[creator['cloudPanel']['fileID']])
+cloud_owner = body(creator_rows[cloud['m_GameObject']['fileID']])
+assert cloud_owner['m_IsActive'] == 0
+assert all(body(creator_rows[ref['component']['fileID']]).get('m_Script', {}).get('guid')
+           not in (UI_GUIDS['Image'], UI_GUIDS['RawImage']) for ref in cloud_owner['m_Component'])
 for path in (creation_scene, CONTENT/'Scenes/MainMenu.unity'):
-    preview_rows = {row['_id']: row for row in documents(path)}
-    rig = next(body(row) for row in preview_rows.values()
-               if GUIDS.get(body(row).get('m_Script', {}).get('guid')) == CONTENT/'Runtime/UI/LaunchCharacterPreview.cs')
-    preview_camera = body(preview_rows[rig['previewCamera']['fileID']])
-    preview_light = body(preview_rows[rig['previewLight']['fileID']])
-    assert preview_camera['m_CullingMask']['m_Bits'] == 1 << 14
-    assert preview_light['m_CullingMask']['m_Bits'] == 1 << 14
-    owner = body(preview_rows[preview_camera['m_GameObject']['fileID']])
-    data = next(body(preview_rows[ref['component']['fileID']]) for ref in owner['m_Component']
-                if body(preview_rows[ref['component']['fileID']]).get('m_Script', {}).get('guid')
-                == 'a79441f348de89743a2939f4d699eac1')
-    assert data['m_RendererIndex'] == 1 and data['m_RenderShadows'] == 0 and data['m_RenderPostProcessing'] == 0
-    assert owner['m_Layer'] == 14 and preview_camera['orthographic'] == 1
-for platform in ('PC', 'Mobile'):
-    pipeline = body(documents(CONTENT/'Rendering'/f'{platform}_Pipeline.asset')[0])
-    assert GUIDS[pipeline['m_RendererDataList'][1]['guid']] == CONTENT/'Rendering/Map_Renderer.asset'
-map_renderer = body(documents(CONTENT/'Rendering/Map_Renderer.asset')[0])
-assert map_renderer['m_RendererFeatures'] == [] and map_renderer['m_RenderingMode'] == 0
-for path in (scene, CONTENT/'Scenes/RefugeeCamp.unity'):
-    world_camera = next(row['Camera'] for row in documents(path)
-                        if 'Camera' in row and row['Camera']['m_TargetTexture']['fileID'] == 0)
-    assert not world_camera['m_CullingMask']['m_Bits'] & (1 << 14)
+    for row in documents(path):
+        if kind(row) == 'Camera':
+            assert body(row)['m_TargetTexture']['fileID'] == 0, 'No offscreen appearance camera.'
+assert not (CONTENT/'UI/CharacterCreationPortrait.rendertexture').exists()
 assert body(creator_rows[creator['arrivalConfirmation']['fileID']])['m_IsActive'] == 0
-fade = body(creator_rows[creator['sceneFade']['fileID']])
-assert fade['m_Alpha'] == 1 and fade['m_BlocksRaycasts'] == 1
-assert body(creator_rows[fade['m_GameObject']['fileID']])['m_IsActive'] == 1
+transition = body(creator_rows[creator['transition']['fileID']])
+assert transition['m_Alpha'] == 0 and transition['m_BlocksRaycasts'] == 0
+actions = body(creator_rows[creator['actionButtons']['fileID']])
+action_rect = next(body(creator_rows[ref['component']['fileID']]) for ref in actions['m_Component']
+                   if kind(creator_rows[ref['component']['fileID']]) == 'RectTransform')
+assert action_rect['m_AnchorMin'] == action_rect['m_AnchorMax'] == {'x': .5, 'y': 0}
 assert {'component': {'fileID': creator_doc['_id']}} in body(creator_rows[creator['m_GameObject']['fileID']])['m_Component']
 for row in creator_rows.values():
     value=body(row)

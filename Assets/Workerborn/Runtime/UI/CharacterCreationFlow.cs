@@ -30,7 +30,6 @@ namespace Workerborn
         internal sealed class Request
         {
             internal MonoBehaviour Owner;
-            internal CharacterDefinition Appearance;
             internal CharacterCreationMode Mode;
             internal CharacterLook Look;
             internal string Name;
@@ -45,6 +44,11 @@ namespace Workerborn
         private static int resumeAfterFrame = -1;
         internal static bool IsOpen => current != null;
         internal static bool BlocksGameplay => IsOpen || Time.frameCount <= resumeAfterFrame;
+        internal static bool AllowsWorldNavigation => current?.View?.AllowsWorldNavigation == true && !current.Closing;
+        internal static bool AllowsNavigationFor(VillagePrototype game) => AllowsWorldNavigation && current.Owner == game;
+        internal static bool AllowsInput(string action) => !BlocksGameplay || AllowsWorldNavigation &&
+            (action.StartsWith("Camera/", StringComparison.Ordinal) ||
+                action is "Gameplay/Move" or "Gameplay/Walk" or "Gameplay/Point" or "Gameplay/Interact");
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()
@@ -53,7 +57,7 @@ namespace Workerborn
             resumeAfterFrame = -1;
         }
 
-        internal static bool Open(MonoBehaviour owner, CharacterDefinition appearance, CharacterCreationMode mode,
+        internal static bool Open(MonoBehaviour owner, CharacterCreationMode mode,
             string name, CharacterLook look, int life, Action<CharacterCreationResult?> completed)
         {
             int index = SceneUtility.GetBuildIndexByScenePath(ScenePath);
@@ -61,7 +65,7 @@ namespace Workerborn
                 return false;
             var request = new Request
             {
-                Owner = owner, Appearance = appearance, Mode = mode, Name = name, Look = look.Validated(),
+                Owner = owner, Mode = mode, Name = name, Look = look.Validated(),
                 Life = life, Completed = completed
             };
             current = request;

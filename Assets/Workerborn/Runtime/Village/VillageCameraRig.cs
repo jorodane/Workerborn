@@ -43,6 +43,32 @@ namespace Workerborn
         internal bool IsOrbiting { get; private set; }
         public float Distance => distance;
 
+        internal readonly struct OrbitPose
+        {
+            internal readonly float Yaw, Pitch, Distance;
+            internal OrbitPose(float yaw, float pitch, float distance)
+            {
+                Yaw = yaw;
+                Pitch = pitch;
+                Distance = distance;
+            }
+        }
+
+        internal OrbitPose CaptureOrbit() => new OrbitPose(yaw, pitch, distance);
+        internal OrbitPose AppearanceFrontOrbit => new OrbitPose(
+            target != null ? target.eulerAngles.y + 180f : yaw, Mathf.Clamp(8f, pitchLimits.x, pitchLimits.y),
+            Mathf.Clamp(3.4f, minimumDistance, maximumDistance));
+
+        internal void BlendOrbit(OrbitPose from, OrbitPose to, float progress)
+        {
+            ResetOrbit();
+            yaw = Mathf.LerpAngle(from.Yaw, to.Yaw, progress);
+            pitch = Mathf.Lerp(from.Pitch, to.Pitch, progress);
+            distance = Mathf.Lerp(from.Distance, to.Distance, progress);
+            if (target != null)
+                UpdatePose();
+        }
+
         internal void SnapToTarget()
         {
             if (game?.IsWorldTransitioning != true)
@@ -71,6 +97,11 @@ namespace Workerborn
         {
             RightClickThisFrame = false;
             IsOrbiting = false;
+            if (game?.IsAppearanceEditing == true && !game.AppearanceNavigationAllowed)
+            {
+                ResetOrbit();
+                return;
+            }
             if (target == null || !WorkerbornInput.TryGetPointerPosition(out var position))
             {
                 ResetOrbit();

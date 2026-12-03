@@ -469,15 +469,7 @@ namespace Workerborn
                         Reply("새로운 모습으로 환생", Game.OpenIncarnationEditor);
                     }
                     else
-                    {
-                        if (Game.HasPreparedInitialLook)
-                        {
-                            Reply("정한 모습으로 시작", Game.ConfirmIncarnation);
-                            Reply("외형 다시 편집", Game.OpenIncarnationEditor);
-                        }
-                        else
-                            Reply("캐릭터 생성", Game.OpenIncarnationEditor);
-                    }
+                        Reply("캐릭터 생성", Game.OpenIncarnationEditor);
                 }
                 if (atOpening)
                     AddTopicChoices();

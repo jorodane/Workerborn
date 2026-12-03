@@ -89,8 +89,9 @@ namespace Workerborn
         internal bool IsLocallyControlled => worldCamera != null;
         internal bool AcceptsMovementCommands => !IsReplica && !IsResting && characterState?.NeedsRest != true &&
             (village == null || !IsLocallyControlled || !village.ControlsBlocked);
-        public bool AcceptsInteractionCommands => CurrentMount == null && AcceptsMovementCommands;
-        internal bool CanPerformWorldActions => !IsLocallyControlled || village?.Hud.IsDialogueOpen != true;
+        public bool AcceptsInteractionCommands => CurrentMount == null && AcceptsMovementCommands &&
+            (!IsLocallyControlled || village?.IsAppearanceEditing != true);
+        internal bool CanPerformWorldActions => !IsLocallyControlled || village?.IsAppearanceEditing != true && village?.Hud.IsDialogueOpen != true;
         public bool AcceptsGroundItemCommands => !IsReplica && !IsResting && (village == null || !CharacterState.AwaitingIncarnation &&
             (!IsLocallyControlled || !village.AwaitingWorldCommand && village.Hud.AllowsGroundItems &&
                 (CanPerformWorldActions || village.Hud.IsShopOpen)));
@@ -329,7 +330,7 @@ namespace Workerborn
         private void ReadLocalControls()
         {
             ReadInput();
-            if (village != null && village.Hud.WorldActionsLocked && !followingDialogue && dialogueDoor == null &&
+            if (village != null && !village.IsAppearanceEditing && village.Hud.WorldActionsLocked && !followingDialogue && dialogueDoor == null &&
                 (Action is not (WorkerAction.Idle or WorkerAction.Sitting) || IsEating))
                 Cancel();
             if (WorkerbornInput.Pressed("Gameplay/Sit") && village?.Hud?.ConsumesSitInput != true)

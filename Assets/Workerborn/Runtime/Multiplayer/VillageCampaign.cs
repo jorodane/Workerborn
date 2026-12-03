@@ -398,7 +398,9 @@ namespace Workerborn
             if (!string.IsNullOrEmpty(rules.MapId) && (pose.mapId != rules.MapId || pose.era != World.era))
                 return;
             var character = profiles[identity].character;
-            if (character.HasDepartedForIncarnation)
+            // Keep-look departures cannot move. Appearance editors remain
+            // absent from Avatars(), but retain movement on the cloud map.
+            if (character.incarnationDeparture == IncarnationDeparture.KeepAppearance)
                 return;
             if (isCloudPosition != null && isCloudPosition(pose.x, pose.z) != character.awaitingIncarnation)
                 return;

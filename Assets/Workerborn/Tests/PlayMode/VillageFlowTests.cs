@@ -1053,21 +1053,88 @@ namespace Workerborn.Tests
                 button.GetComponentInChildren<TMP_Text>()?.text == "다음"), 3f);
             FindButton(dialogue, "다음").onClick.Invoke();
             Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.False);
-            var original = game.PlayerActor.CurrentLook;
+            var actor = game.PlayerActor;
+            var original = actor.CurrentLook;
+            var committedLook = game.State.LifeLook;
+            var visual = actor.VisualRoot;
+            var camera = game.WorldCamera;
+            int homeMask = camera.cullingMask;
+            var homeOrbit = game.CameraRig.CaptureOrbit();
+            var hudPanel = (RectTransform)game.Hud.transform.Find("Normal HUD").GetChild(0);
+            Vector2 homeHud = hudPanel.anchoredPosition;
             FindButton(dialogue, "캐릭터 생성").onClick.Invoke();
             yield return Until(() => UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
             var editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
             Assert.That(editor.gameObject.scene.path, Is.EqualTo(CharacterCreationFlow.ScenePath));
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(Scene));
-            Assert.That(game.ControlsBlocked, Is.True);
+            Assert.That(game.ControlsBlocked, Is.False);
+            Assert.That(game.IsAppearanceEditing && game.AppearanceNavigationAllowed, Is.True);
             Assert.That(game.State.Departure, Is.EqualTo(IncarnationDeparture.EditAppearance));
             Assert.That(game.Hud.IsSpeakingWith(guide), Is.False);
-            Assert.That(fade.alpha, Is.EqualTo(1f), "The old world stays covered until arrival.");
-            AssertPreviewRenders(editor);
+            Assert.That(fade.gameObject.activeSelf, Is.False, "The actual cloud character remains visible.");
+            Assert.That(game.Hud.AppearanceUiConcealed, Is.True);
+            Assert.That(game.Hud.GetComponent<CanvasGroup>().alpha, Is.Zero);
+            Assert.That(hudPanel.anchoredPosition, Is.Not.EqualTo(homeHud));
+            Assert.That(game.WorldCamera, Is.SameAs(camera));
+            Assert.That(game.PlayerActor, Is.SameAs(actor));
+            Assert.That(actor.VisualRoot, Is.SameAs(visual));
+            Assert.That(camera.cullingMask, Is.EqualTo((1 << actor.RenderLayer) | (homeMask & (1 << VillageWeather.SkyLayer))));
+            Assert.That(camera.backgroundColor, Is.EqualTo(cloudBackground));
+            Assert.That(game.CameraRig.Distance, Is.EqualTo(3.4f).Within(.1f));
+            Assert.That(Vector3.Dot(Vector3.ProjectOnPlane(camera.transform.position - actor.transform.position, Vector3.up).normalized,
+                Vector3.ProjectOnPlane(actor.transform.forward, Vector3.up).normalized), Is.GreaterThan(.98f));
+            AssertWorldAppearance(editor);
+            Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
+            Assert.That(game.Worker.AcceptsInteractionCommands, Is.False);
+            Assert.That(CharacterCreationFlow.AllowsInput("Gameplay/Inventory"), Is.False);
+            Assert.That(CharacterCreationFlow.AllowsInput("Gameplay/Sit"), Is.False);
+            Assert.That(CharacterCreationFlow.AllowsInput("Gameplay/Move"), Is.True);
+            Assert.That(CharacterCreationFlow.AllowsInput("Camera/OrbitRight"), Is.True);
             editor.GetComponentsInChildren<Button>().Single(button => button.name == "Next Hair").onClick.Invoke();
             Assert.That(editor.DraftLook.hair, Is.Not.EqualTo(original.hair));
-            Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(original));
+            Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(editor.DraftLook));
+            Assert.That(actor.VisualRoot, Is.SameAs(visual));
+            Assert.That(game.State.LifeLook, Is.EqualTo(committedLook));
+            Assert.That(game.CaptureSave().lifeLook, Is.EqualTo(committedLook));
             Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
+
+            // The real character moves on the original cloud NavMesh, including
+            // with the keyboard. The same world camera still accepts orbit/zoom.
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                Vector3 start = agent.nextPosition;
+                Vector3 right = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
+                Vector3 forward = Vector3.Cross(right, Vector3.up);
+                var (key, direction) = new[] { (Key.W, forward), (Key.S, -forward), (Key.A, -right), (Key.D, right) }
+                    .First(move => !agent.Raycast(start + move.Item2 * 1.2f, out _));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+                yield return Until(() => Vector3.Dot(agent.nextPosition - start, direction) > .25f, 2f);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+
+                Vector2 cursor = new Vector2(Screen.width * .5f, Screen.height * .5f);
+                float zoom = game.CameraRig.Distance;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor, scroll = new Vector2(0, 120f) });
+                yield return null;
+                Assert.That(game.CameraRig.Distance, Is.LessThan(zoom));
+
+                float yaw = game.CameraRig.CaptureOrbit().Yaw;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor, buttons = 2 });
+                yield return null;
+                cursor += Vector2.right * 40f;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor, delta = Vector2.right * 40f, buttons = 2 });
+                yield return null;
+                Assert.That(Mathf.Abs(Mathf.DeltaAngle(game.CameraRig.CaptureOrbit().Yaw, yaw)), Is.GreaterThan(1f));
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor });
+                yield return null;
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+            }
             var cloudPosition = game.Worker.transform.position;
             FindButton(editor, "취소").onClick.Invoke();
             yield return Until(() => !CharacterCreationFlow.IsOpen && !game.State.HasDepartedForIncarnation && !game.IsWorldTransitioning, 8f);
@@ -1080,14 +1147,21 @@ namespace Workerborn.Tests
             Assert.That(fade.gameObject.activeSelf, Is.False);
             Assert.That(game.Hud.IsSpeakingWith(guide), Is.False);
             Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(original));
+            Assert.That(game.IsAppearanceEditing || game.Hud.AppearanceUiConcealed, Is.False);
+            Assert.That(camera.cullingMask, Is.EqualTo(homeMask));
+            Assert.That(game.CameraRig.Distance, Is.EqualTo(homeOrbit.Distance));
+            Assert.That(game.CameraRig.CaptureOrbit().Yaw, Is.EqualTo(homeOrbit.Yaw));
+            Assert.That(game.Hud.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
+            Assert.That(hudPanel.anchoredPosition, Is.EqualTo(homeHud));
             game.Hud.OpenDialogue(guide);
             game.OpenIncarnationEditor();
             yield return Until(() => UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
             editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
             Assert.That(editor.DraftLook, Is.EqualTo(original), "A cancelled draft is not applied to the cloud character.");
-            var look = new CharacterLook { body = 1, hair = 7, face = 2, outfit = 4 };
+            var look = new CharacterLook { body = 1, hair = 7, face = 2, outfit = original.outfit };
             SelectCreatorLook(editor, look);
             FindButton(editor, "외형 확정").onClick.Invoke();
+            Assert.That(game.AppearanceNavigationAllowed, Is.False);
             Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 첫 생을 시작할까요?"), Is.True);
             FindButton(editor, "계속 편집").onClick.Invoke();
             Assert.That(editor.DraftLook, Is.EqualTo(look));
@@ -1110,42 +1184,35 @@ namespace Workerborn.Tests
             yield return Until(() => areaName.text == "솔바람 마을" && announcement.gameObject.activeSelf, 3f);
         }
 
-        internal static void AssertPreviewRenders(CharacterCreationView editor)
+        private void AssertWorldAppearance(CharacterCreationView editor)
         {
-            var preview = editor.gameObject.scene.GetRootGameObjects()
-                .SelectMany(root => root.GetComponentsInChildren<LaunchCharacterPreview>(true)).Single();
-            var model = preview.transform.Find("Appearance");
-            Assert.That(model != null && model.gameObject.scene == editor.gameObject.scene, Is.True);
-            var camera = preview.GetComponentInChildren<Camera>(true);
-            Assert.That(camera.enabled && camera.gameObject.activeInHierarchy, Is.True);
-            Assert.That(camera.cullingMask, Is.EqualTo(1 << LaunchCharacterPreview.PreviewLayer));
-            var renderers = model.GetComponentsInChildren<Renderer>().Where(renderer => renderer.enabled).ToArray();
+            Assert.That(editor.GetComponentsInChildren<RawImage>(true), Is.Empty);
+            Assert.That(editor.gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Camera>()), Is.Empty);
+            var camera = game.WorldCamera;
+            Assert.That(camera.isActiveAndEnabled && camera.targetTexture == null, Is.True);
+            var visual = game.PlayerActor.VisualRoot;
+            Assert.That(visual.gameObject.scene, Is.EqualTo(game.gameObject.scene));
+            var renderers = visual.GetComponentsInChildren<Renderer>().Where(renderer => renderer.enabled).ToArray();
             Assert.That(renderers.Length, Is.GreaterThan(0));
-            Assert.That(renderers.All(renderer => renderer.gameObject.layer == LaunchCharacterPreview.PreviewLayer), Is.True);
+            Assert.That(renderers.All(renderer => (camera.cullingMask & (1 << renderer.gameObject.layer)) != 0), Is.True);
             var planes = GeometryUtility.CalculateFrustumPlanes(camera);
-            Assert.That(renderers.Any(renderer => GeometryUtility.TestPlanesAABB(planes, renderer.bounds)), Is.True,
-                "At least one visible mesh must be inside the preview camera frustum.");
-            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            Assert.That(renderers.Any(renderer => !renderer.forceRenderingOff && GeometryUtility.TestPlanesAABB(planes, renderer.bounds)),
+                Is.True, "The editable world character must be visible to the existing camera.");
+        }
+
+        internal static void ForgetCreatorBindings(UnityEngine.SceneManagement.Scene loaded, LoadSceneMode _)
+        {
+            if (loaded.path != CharacterCreationFlow.ScenePath)
                 return;
-            var target = preview.Texture;
-            Assert.That(target.IsCreated(), Is.True);
-            var previous = RenderTexture.active;
-            var pixels = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
-            try
+            var view = loaded.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<CharacterCreationView>(true)).Single();
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            foreach (var field in typeof(CharacterCreationView).GetFields(fields)
+                .Where(field => field.IsDefined(typeof(SerializeField), false)))
+                field.SetValue(view, null);
+            foreach (var button in view.GetComponentsInChildren<Button>(true))
             {
-                RenderTexture.active = target;
-                pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
-                var colors = pixels.GetPixels32();
-                Color32 background = colors[0];
-                int foreground = colors.Count(color => Mathf.Abs(color.r - background.r) +
-                    Mathf.Abs(color.g - background.g) + Mathf.Abs(color.b - background.b) > 24);
-                Assert.That(foreground, Is.GreaterThan(colors.Length / 100),
-                    "The preview render texture must contain the character, not just its clear color.");
-            }
-            finally
-            {
-                RenderTexture.active = previous;
-                UnityEngine.Object.Destroy(pixels);
+                button.onClick = null;
+                button.targetGraphic = null;
             }
         }
 
@@ -1162,7 +1229,7 @@ namespace Workerborn.Tests
             Choose("Body", value => value.body, 2);
             Choose("Hair", value => value.hair, CharacterLook.HairCount);
             Choose("Face", value => value.face, CharacterLook.FaceCount);
-            Choose("Outfit", value => value.outfit, CharacterLook.OutfitCount);
+            Assert.That(editor.DraftLook.outfit, Is.EqualTo(look.outfit));
         }
 
         [UnityTest]
@@ -1199,19 +1266,35 @@ namespace Workerborn.Tests
             dialogue = UnityEngine.Object.FindFirstObjectByType<ConversationWindowView>();
             yield return Until(() => dialogue.GetComponentsInChildren<Button>().Any(button =>
                 button.GetComponentInChildren<TMP_Text>()?.text == "새로운 모습으로 환생"), 3f);
-            FindButton(dialogue, "새로운 모습으로 환생").onClick.Invoke();
-            yield return Until(() => UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
+            SceneManager.sceneLoaded += ForgetCreatorBindings;
+            try
+            {
+                FindButton(dialogue, "새로운 모습으로 환생").onClick.Invoke();
+                yield return Until(() => UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
+            }
+            finally
+            {
+                SceneManager.sceneLoaded -= ForgetCreatorBindings;
+            }
             var editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
             Assert.That(editor.DraftLook, Is.EqualTo(oldLook));
             var changed = oldLook;
             changed.face = 3;
             SelectCreatorLook(editor, changed);
+            Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(changed));
+            Assert.That(game.State.LifeLook, Is.EqualTo(oldLook));
+            FindButton(editor, "외형 확정").onClick.Invoke();
+            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 환생할까요?"), Is.True);
+            FindButton(editor, "계속 편집").onClick.Invoke();
+            Assert.That(game.AppearanceNavigationAllowed, Is.True);
+            Assert.That(editor.DraftLook, Is.EqualTo(changed));
             FindButton(editor, "취소").onClick.Invoke();
             yield return Until(() => !CharacterCreationFlow.IsOpen && !game.State.HasDepartedForIncarnation && !game.IsWorldTransitioning, 8f);
             Assert.That(game.InRebirthZone, Is.True);
             Assert.That(game.State.AwaitingIncarnation, Is.True);
             Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
             Assert.That(game.State.LifeLook, Is.EqualTo(oldLook));
+            Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(oldLook));
             Assert.That(game.State.Life, Is.EqualTo(3));
             Assert.That(game.CaptureSave().incarnationDeparture, Is.EqualTo(IncarnationDeparture.None));
 

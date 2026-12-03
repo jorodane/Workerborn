@@ -101,8 +101,9 @@ namespace Workerborn
         public IReadOnlyList<HarvestableCrop> Crops => crops;
         public IReadOnlyList<VillageInteractable> Interactables => npcs;
         internal int PrewarmGroundPickups => prewarmGroundPickups;
-        internal bool MovementBlocked => State?.HasDepartedForIncarnation == true || CharacterCreationFlow.IsOpen || IsWorldTransitioning || (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
-            hud != null && (hud.WorldActionsLocked || hud.IsHoldingItem || hud.IsChatTyping);
+        internal bool MovementBlocked => IsWorldTransitioning || (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
+            (!AppearanceNavigationAllowed && (State?.HasDepartedForIncarnation == true || CharacterCreationFlow.IsOpen ||
+                hud != null && (hud.WorldActionsLocked || hud.IsHoldingItem || hud.IsChatTyping)));
         public bool ControlsBlocked => MovementBlocked || AwaitingWorldCommand;
 
         public int RemainingHarvests
@@ -257,12 +258,12 @@ namespace Workerborn
             SettleLegacyNpcDrops();
             lighting?.SetDate(State.Day, State.Minute);
             initialized = true;
-            if (State.HasDepartedForIncarnation)
+            if (State.Departure == IncarnationDeparture.KeepAppearance)
             {
                 incarnationCovered = true;
                 hud.SetWorldFade(1f, true);
             }
-            else if (reloading)
+            else if (reloading && !State.HasDepartedForIncarnation)
                 TryWorldTransition(null);
             Session?.Attach(this);
             nextSave = Time.unscaledTime + 15f;
@@ -1251,6 +1252,7 @@ namespace Workerborn
 
         private void OnDestroy()
         {
+            EndAppearancePresentation();
             Session?.Detach(this);
             if (worker != null)
             {

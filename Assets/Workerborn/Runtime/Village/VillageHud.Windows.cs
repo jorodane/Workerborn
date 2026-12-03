@@ -16,6 +16,8 @@ namespace Workerborn
 
         public void RefreshWindows()
         {
+            if (AppearanceUiConcealed)
+                return;
             if (game?.State?.CarriedItem(selectedEntry) == null)
                 CloseItemContext();
             foreach (var view in views.Values)

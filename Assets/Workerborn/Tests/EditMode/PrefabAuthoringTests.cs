@@ -30,16 +30,11 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void CharacterCreationHasAnIndependentRegisteredSceneAndPortraitTarget()
+        public void CharacterCreationHasARegisteredUiOnlyScene()
         {
-            const string root = "Assets/Workerborn/";
             Assert.That(AssetDatabase.LoadAssetAtPath<SceneAsset>(CharacterCreationFlow.ScenePath), Is.Not.Null);
             Assert.That(UnityEngine.SceneManagement.SceneUtility.GetBuildIndexByScenePath(CharacterCreationFlow.ScenePath), Is.GreaterThanOrEqualTo(0));
-            var portrait = AssetDatabase.LoadAssetAtPath<RenderTexture>(root + "UI/CharacterCreationPortrait.rendertexture");
-            Assert.That(portrait, Is.Not.Null);
-            Assert.That(portrait.width, Is.EqualTo(640));
-            Assert.That(portrait.height, Is.EqualTo(800));
-            Assert.That(portrait, Is.Not.SameAs(AssetDatabase.LoadAssetAtPath<RenderTexture>(root + "UI/Portrait.rendertexture")));
+            Assert.That(AssetDatabase.LoadAssetAtPath<RenderTexture>("Assets/Workerborn/UI/CharacterCreationPortrait.rendertexture"), Is.Null);
         }
 
         [Test]
@@ -70,11 +65,11 @@ namespace Workerborn.Tests
 
                 var selectors = (System.Array)typeof(CharacterCreationView).GetField("selectors", fields).GetValue(view);
                 Assert.That(selectors, Is.Not.Null);
-                Assert.That(selectors.Length, Is.EqualTo(4));
+                Assert.That(selectors.Length, Is.EqualTo(3));
                 foreach (var row in selectors)
                 {
                     Assert.That(row, Is.Not.Null);
-                    foreach (string name in new[] { "value", "previous", "next" })
+                    foreach (string name in new[] { "bubble", "value", "previous", "next" })
                         AssertLocalReference((Object)row.GetType().GetField(name).GetValue(row), "selector." + name);
                 }
 
@@ -94,18 +89,13 @@ namespace Workerborn.Tests
 
                 var input = view.GetComponentInChildren<TMP_InputField>(true);
                 Assert.That(input.textComponent != null && input.textViewport != null && input.targetGraphic != null, Is.True);
-                var preview = (LaunchCharacterPreview)typeof(CharacterCreationView).GetField("preview", fields).GetValue(view);
-                foreach (string name in new[] { "previewCamera", "previewLight", "animationDriver" })
-                    AssertLocalReference((Object)typeof(LaunchCharacterPreview).GetField(name, fields).GetValue(preview), name);
-                var camera = preview.GetComponentInChildren<Camera>(true);
-                var light = preview.GetComponentInChildren<Light>(true);
-                Assert.That(camera.cullingMask, Is.EqualTo(1 << LaunchCharacterPreview.PreviewLayer));
-                Assert.That(light.cullingMask, Is.EqualTo(camera.cullingMask));
-                var cameraData = camera.GetComponents<Component>().Single(component => component.GetType().Name == "UniversalAdditionalCameraData");
-                using (var serializedCamera = new SerializedObject(cameraData))
-                    Assert.That(serializedCamera.FindProperty("m_RendererIndex").intValue, Is.EqualTo(1));
-                Assert.That(preview.Appearance != null && preview.Appearance.BasePrefab != null, Is.True);
-                Assert.That(preview.Texture, Is.SameAs(AssetDatabase.LoadAssetAtPath<RenderTexture>("Assets/Workerborn/UI/CharacterCreationPortrait.rendertexture")));
+                var cloud = (RectTransform)typeof(CharacterCreationView).GetField("cloudPanel", fields).GetValue(view);
+                Assert.That(cloud.gameObject.activeSelf, Is.False);
+                Assert.That(cloud.GetComponent<Graphic>(), Is.Null);
+                Assert.That(view.GetComponentsInChildren<RawImage>(true), Is.Empty);
+                var camera = roots.SelectMany(root => root.GetComponentsInChildren<Camera>(true)).Single();
+                Assert.That(camera.gameObject.activeSelf, Is.False);
+                Assert.That(camera.targetTexture, Is.Null);
             }
             finally
             {

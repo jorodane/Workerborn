@@ -184,12 +184,20 @@ namespace Workerborn
                 return true;
             }
             if (returning)
-                return TryWorldTransition(() =>
-                {
-                    if (State.TryCancelIncarnationDeparture())
-                        FinishIncarnationReturn();
-                    hud.ShowToast(State.LastMessage);
-                });
+            {
+                if (incarnationCovered)
+                    return TryWorldTransition(() =>
+                    {
+                        if (State.TryCancelIncarnationDeparture())
+                            FinishIncarnationReturn();
+                        hud.ShowToast(State.LastMessage);
+                    });
+                if (!State.TryCancelIncarnationDeparture())
+                    return false;
+                FinishIncarnationReturn();
+                hud.ShowToast(State.LastMessage);
+                return true;
+            }
             if (incarnate || action == CampaignAction.Rebirth)
             {
                 Func<bool> changeLife = incarnate ? () => State.TryIncarnate(value) : State.TryRebirth;
@@ -305,7 +313,7 @@ namespace Workerborn
                 return;
             PresentWorldUpdate(() => ChangesDateOrEra(world) || save != null &&
                 (save.life != State.Life || save.awaitingIncarnation != State.AwaitingIncarnation ||
-                    State.HasDepartedForIncarnation && save.awaitingIncarnation &&
+                    incarnationCovered && State.HasDepartedForIncarnation && save.awaitingIncarnation &&
                     save.incarnationDeparture == IncarnationDeparture.None),
                 () => ApplySessionProfileNow(save, world, message, transition, harvests, handoff));
         }

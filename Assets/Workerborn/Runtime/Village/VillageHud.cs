@@ -226,7 +226,7 @@ namespace Workerborn
 
         private void Update()
         {
-            if (CharacterCreationFlow.BlocksGameplay || WorkerbornInput.Current == null || game == null ||
+            if (AppearanceUiConcealed || CharacterCreationFlow.BlocksGameplay || WorkerbornInput.Current == null || game == null ||
                 game.State.HasDepartedForIncarnation || game.IsWorldTransitioning)
                 return;
             bool hasPointer = WorkerbornInput.TryGetPointerPosition(out var cursor);
@@ -276,7 +276,7 @@ namespace Workerborn
 
         private void LateUpdate()
         {
-            if (game == null || game.Worker == null)
+            if (game == null || game.Worker == null || AppearanceUiConcealed)
                 return;
             RefreshHeldStack();
             if (!game.IsWorldTransitioning && !game.AwaitingWorldCommand)
