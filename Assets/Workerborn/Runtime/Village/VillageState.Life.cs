@@ -102,6 +102,14 @@ namespace Workerborn
             return Result(true, "");
         }
 
+        internal bool TryCancelIncarnationDeparture()
+        {
+            if (!AwaitingIncarnation || Departure != IncarnationDeparture.EditAppearance)
+                return Result(false, "취소할 외형 편집이 없어요.");
+            Departure = IncarnationDeparture.None;
+            return Result(true, "구름 위로 돌아왔어요.");
+        }
+
         public int Era { get; private set; } = 1;
         public int CharacterLimit { get; private set; }
         public int RequirementCharacters { get; private set; } = 1;

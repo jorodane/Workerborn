@@ -1164,6 +1164,39 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void CancellingIncarnationRestoresTheCloudAvatarWithoutStartingALife()
+        {
+            var rules = Rules();
+            var campaign = new VillageCampaign(rules, Sites, 10, 22);
+            campaign.ConfigureCloudArea((x, z) => x >= 100, new SessionAvatar { x = 100, z = 100 });
+            var look = new CharacterLook { body = 1, hair = 3, face = 2, outfit = 7 };
+            Assert.That(campaign.Connect("a", "일꾼", out var profile, look), Is.True);
+            var before = campaign.Avatars().Single();
+            campaign.Move("a", new SessionAvatar { x = 102, y = 0, z = 103, yaw = 41, mapId = rules.MapId, era = campaign.World.era });
+            Depart(campaign, "a", IncarnationDeparture.EditAppearance);
+            Assert.That(campaign.Avatars(), Is.Empty);
+            Assert.That(campaign.Perform("a", CampaignAction.CancelIncarnationDeparture, null, 0, false, out _), Is.True);
+            var returned = campaign.Avatars().Single();
+            Assert.That(returned.id, Is.EqualTo(before.id));
+            Assert.That(returned.x, Is.EqualTo(102));
+            Assert.That(returned.z, Is.EqualTo(103));
+            Assert.That(profile.character.awaitingIncarnation, Is.True);
+            Assert.That(profile.character.life, Is.EqualTo(1));
+            Assert.That(profile.character.incarnationDeparture, Is.EqualTo(IncarnationDeparture.None));
+            Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, look.ToSelection(), false, out _), Is.False);
+            Assert.That(campaign.Perform("a", CampaignAction.CancelIncarnationDeparture, null, 0, false, out _), Is.False);
+
+            campaign = new VillageCampaign(rules, Sites, 10, 22, campaign.Export());
+            campaign.ConfigureCloudArea((x, z) => x >= 100, new SessionAvatar { x = 100, z = 100 });
+            Assert.That(campaign.Connect("a", "일꾼", out profile, look), Is.True);
+            Assert.That(campaign.Avatars().Single().id, Is.EqualTo(before.id));
+            Depart(campaign, "a", IncarnationDeparture.EditAppearance);
+            Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, look.ToSelection(), false, out _), Is.True);
+            Assert.That(profile.character.awaitingIncarnation, Is.False);
+            Assert.That(profile.character.lifeLook, Is.EqualTo(look));
+        }
+
+        [Test]
         public void CampaignHidesDepartedCharactersAndOwnsTheLatestAppearanceComparison()
         {
             var rules = Rules();

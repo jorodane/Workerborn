@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Workerborn
 {
@@ -12,6 +13,11 @@ namespace Workerborn
             if (definition == null || definition.BasePrefab == null)
                 throw new ArgumentException("Choose a character base prefab.");
             var root = new GameObject("Appearance");
+            // The creator is loaded additively while the village/menu remains
+            // active. Own the new visual in its parent's scene explicitly.
+            if (Application.isPlaying && parent != null && root.scene != parent.gameObject.scene &&
+                parent.gameObject.scene.isLoaded)
+                SceneManager.MoveGameObjectToScene(root, parent.gameObject.scene);
             root.transform.SetParent(parent, false);
             var rig = InstantiateSource(definition.BasePrefab, root.transform);
             rig.name = "Rig";

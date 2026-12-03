@@ -354,7 +354,7 @@ namespace Workerborn
             }
             string name = characterName.interactable ? PortableCharacter.CleanName(characterName.text, "일꾼") : request.Name;
             if (IsLifeEditor)
-                AskArrival(draft, originalLook: false);
+                AskArrival(draft);
             else
                 Finish(new CharacterCreationResult(name, draft));
         }
@@ -365,17 +365,15 @@ namespace Workerborn
                 return;
             if (arrivalConfirmation.activeSelf)
                 DismissArrivalConfirmation();
-            else if (IsLifeEditor)
-                AskArrival(original, originalLook: true);
             else
                 Finish(null);
         }
 
-        private void AskArrival(CharacterLook look, bool originalLook)
+        private void AskArrival(CharacterLook look)
         {
             arrivalChoice = new CharacterCreationResult(request.Name, look);
             string action = request.Mode == CharacterCreationMode.Rebirth ? "환생할까요?" : "첫 생을 시작할까요?";
-            arrivalQuestion.text = (originalLook ? "원래 모습으로 " : "이 모습으로 ") + action;
+            arrivalQuestion.text = "이 모습으로 " + action;
             arrivalConfirmation.SetActive(true);
             EventSystem.current?.SetSelectedGameObject(null);
         }

@@ -1359,6 +1359,44 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void CancellingTheAppearanceEditorPreservesThePendingLife()
+        {
+            var rules = PrototypeTestContent.Rules();
+            var original = new CharacterLook { body = 1, hair = 7, outfit = 4, face = 2 };
+            var state = VillageState.BeforeFirstLife(rules);
+            Assert.That(state.TryCancelIncarnationDeparture(), Is.False);
+            Assert.That(state.TryDepartIncarnation(IncarnationDeparture.EditAppearance), Is.True);
+            Assert.That(state.TryCancelIncarnationDeparture(), Is.True);
+            state = VillageState.Restore(state.Export(), rules);
+            Assert.That(state.AwaitingIncarnation, Is.True);
+            Assert.That(state.Life, Is.EqualTo(1));
+            Assert.That(state.LifeLook.HasValue, Is.False);
+            Assert.That(state.Departure, Is.EqualTo(IncarnationDeparture.None));
+            Assert.That(state.IsSkillLearned(SkillId.SoulGrowth), Is.False);
+            Assert.That(state.TryDepartIncarnation(IncarnationDeparture.KeepAppearance), Is.True);
+            Assert.That(state.TryCancelIncarnationDeparture(), Is.False);
+            Assert.That(state.TryIncarnate(original.ToSelection()), Is.True);
+
+            state.RebirthPersonalLife();
+            int ap = state.AP;
+            Assert.That(state.TryDepartIncarnation(IncarnationDeparture.EditAppearance), Is.True);
+            Assert.That(state.TryCancelIncarnationDeparture(), Is.True);
+            state = VillageState.Restore(state.Export(), rules);
+            Assert.That(state.Life, Is.EqualTo(2));
+            Assert.That(state.AwaitingIncarnation, Is.True);
+            Assert.That(state.LifeMinutes, Is.Zero);
+            Assert.That(state.LifeLook, Is.EqualTo(original));
+            Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
+            Assert.That(state.AP, Is.EqualTo(ap));
+            Assert.That(state.Departure, Is.EqualTo(IncarnationDeparture.None));
+            Assert.That(state.TryDepartIncarnation(IncarnationDeparture.EditAppearance), Is.True);
+            var edited = original;
+            edited.hair++;
+            Assert.That(state.TryIncarnate(edited.ToSelection()), Is.True);
+            Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Different));
+        }
+
+        [Test]
         public void OnlyTheLatestAppearanceComparisonIsSaved()
         {
             var rules = PrototypeTestContent.Rules();

@@ -79,34 +79,48 @@ namespace Workerborn
                     hud.SetWorldFade(0f, false);
             }
 
+            bool returnToClouds = false;
             if (StillDeparting(life) && State.Departure == IncarnationDeparture.EditAppearance)
             {
+                CharacterCreationResult? choice = null;
                 if (CharacterCreationFlow.Open(this, player.Appearance,
                     life > 1 ? CharacterCreationMode.Rebirth : CharacterCreationMode.FirstLife,
-                    LegendPlayerName, look, life, result =>
-                    {
-                        if (result.HasValue)
-                            look = result.Value.Look;
-                    }))
+                    LegendPlayerName, look, life, result => choice = result))
                 {
                     while (StillDeparting(life) && CharacterCreationFlow.IsOpen)
                         yield return null;
                 }
                 else
-                    hud.ShowToast("편집 화면을 열지 못해 기존 모습으로 진행해요.");
+                    hud.ShowToast("편집 화면을 열지 못했어요.");
+                // No confirmed look means no incarnation. Discard the draft,
+                // restore the visible cloud character and reveal the same map.
+                returnToClouds = !choice.HasValue;
+                if (choice.HasValue)
+                    look = choice.Value.Look;
             }
 
-            // Both routes finish through the same command. The guide was
-            // consulted when departing; it is not a condition for arrival.
+            // Confirmed looks share the same arrival command. A cancelled
+            // editor only clears the departure, leaving this life pending.
+            var completion = returnToClouds ? CampaignAction.CancelIncarnationDeparture : CampaignAction.Incarnate;
             while (StillDeparting(life))
             {
                 if (!IsWorldTransitioning && !AwaitingWorldCommand && !CharacterCreationFlow.IsOpen)
-                    PerformWorld(CampaignAction.Incarnate, value: look.ToSelection());
+                    PerformWorld(completion, value: look.ToSelection());
                 yield return null;
                 if (StillDeparting(life) && !IsWorldTransitioning && !AwaitingWorldCommand)
                     yield return new WaitForSecondsRealtime(.25f);
             }
             incarnationDepartureRoutine = null;
+        }
+
+        private void FinishIncarnationReturn()
+        {
+            // Keep the existing cloud position and look. The common world
+            // transition reveals the view again after clearing the cover.
+            incarnationCovered = false;
+            hud.SetIncarnationPresentation();
+            hud.RefreshWindows();
+            SaveGame(false);
         }
 
         private bool Travel(Vector3 destination, bool toClouds)

@@ -160,11 +160,13 @@ namespace Workerborn
                 return false;
             bool incarnate = action == CampaignAction.Incarnate;
             bool departing = action == CampaignAction.DepartIncarnation;
+            bool returning = action == CampaignAction.CancelIncarnationDeparture;
             bool eraChoice = IsOnline && action is (CampaignAction.VoteForEra or CampaignAction.AnnounceEra or
                 CampaignAction.ParticipateInEra or CampaignAction.CancelAnnouncement);
-            if (departing && !CanChooseIncarnation || incarnate && !State.HasDepartedForIncarnation)
+            if (departing && !CanChooseIncarnation || incarnate && !State.HasDepartedForIncarnation ||
+                returning && (!InRebirthZone || State.Departure != IncarnationDeparture.EditAppearance))
                 return false;
-            if (State.AwaitingIncarnation && !incarnate && !departing && !eraChoice)
+            if (State.AwaitingIncarnation && !incarnate && !departing && !returning && !eraChoice)
                 return false;
             if (IsOnline)
             {
@@ -181,6 +183,13 @@ namespace Workerborn
                 SaveGame(false);
                 return true;
             }
+            if (returning)
+                return TryWorldTransition(() =>
+                {
+                    if (State.TryCancelIncarnationDeparture())
+                        FinishIncarnationReturn();
+                    hud.ShowToast(State.LastMessage);
+                });
             if (incarnate || action == CampaignAction.Rebirth)
             {
                 Func<bool> changeLife = incarnate ? () => State.TryIncarnate(value) : State.TryRebirth;
@@ -295,7 +304,9 @@ namespace Workerborn
             if (!initialized || world?.legend == null)
                 return;
             PresentWorldUpdate(() => ChangesDateOrEra(world) || save != null &&
-                (save.life != State.Life || save.awaitingIncarnation != State.AwaitingIncarnation),
+                (save.life != State.Life || save.awaitingIncarnation != State.AwaitingIncarnation ||
+                    State.HasDepartedForIncarnation && save.awaitingIncarnation &&
+                    save.incarnationDeparture == IncarnationDeparture.None),
                 () => ApplySessionProfileNow(save, world, message, transition, harvests, handoff));
         }
 
@@ -326,6 +337,8 @@ namespace Workerborn
             State.ApplyWorld(world);
             bool reborn = life != State.Life;
             bool eraChanged = era != State.Era;
+            bool returnedToClouds = !reborn && previousDeparture != IncarnationDeparture.None &&
+                State.AwaitingIncarnation && !State.HasDepartedForIncarnation;
             if (reborn || eraChanged || State.AwaitingIncarnation != wasAwaitingIncarnation)
             {
                 FinishTransition(reborn, eraChanged, dayChanged: day != State.Day);
@@ -340,6 +353,8 @@ namespace Workerborn
                     ResetDailyResources();
                 ShowLevelUp(level);
                 hud.RefreshWindows();
+                if (returnedToClouds)
+                    FinishIncarnationReturn();
             }
             if (harvests is { Length: > 0 } && save?.life == State.Life && !State.AwaitingIncarnation)
                 FinishAutomaticHarvestPickup(harvests);

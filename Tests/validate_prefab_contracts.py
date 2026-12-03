@@ -152,6 +152,32 @@ assert GUIDS[preview['appearance']['guid']].is_relative_to(CONTENT/'Data')
 driver = body(creator_rows[preview['animationDriver']['fileID']])
 assert GUIDS[driver['m_Script']['guid']] == CONTENT/'Runtime/WorkerAnimation.cs'
 assert driver['m_GameObject'] == preview['m_GameObject']
+# Preview rendering is a private camera/layer, not the active village's
+# renderer effects, NPC portrait layer or lighting camera.
+assert documents(ROOT/'ProjectSettings/TagManager.asset')[0]['TagManager']['layers'][14] == 'CharacterPreview'
+for path in (creation_scene, CONTENT/'Scenes/MainMenu.unity'):
+    preview_rows = {row['_id']: row for row in documents(path)}
+    rig = next(body(row) for row in preview_rows.values()
+               if GUIDS.get(body(row).get('m_Script', {}).get('guid')) == CONTENT/'Runtime/UI/LaunchCharacterPreview.cs')
+    preview_camera = body(preview_rows[rig['previewCamera']['fileID']])
+    preview_light = body(preview_rows[rig['previewLight']['fileID']])
+    assert preview_camera['m_CullingMask']['m_Bits'] == 1 << 14
+    assert preview_light['m_CullingMask']['m_Bits'] == 1 << 14
+    owner = body(preview_rows[preview_camera['m_GameObject']['fileID']])
+    data = next(body(preview_rows[ref['component']['fileID']]) for ref in owner['m_Component']
+                if body(preview_rows[ref['component']['fileID']]).get('m_Script', {}).get('guid')
+                == 'a79441f348de89743a2939f4d699eac1')
+    assert data['m_RendererIndex'] == 1 and data['m_RenderShadows'] == 0 and data['m_RenderPostProcessing'] == 0
+    assert owner['m_Layer'] == 14 and preview_camera['orthographic'] == 1
+for platform in ('PC', 'Mobile'):
+    pipeline = body(documents(CONTENT/'Rendering'/f'{platform}_Pipeline.asset')[0])
+    assert GUIDS[pipeline['m_RendererDataList'][1]['guid']] == CONTENT/'Rendering/Map_Renderer.asset'
+map_renderer = body(documents(CONTENT/'Rendering/Map_Renderer.asset')[0])
+assert map_renderer['m_RendererFeatures'] == [] and map_renderer['m_RenderingMode'] == 0
+for path in (scene, CONTENT/'Scenes/RefugeeCamp.unity'):
+    world_camera = next(row['Camera'] for row in documents(path)
+                        if 'Camera' in row and row['Camera']['m_TargetTexture']['fileID'] == 0)
+    assert not world_camera['m_CullingMask']['m_Bits'] & (1 << 14)
 assert body(creator_rows[creator['arrivalConfirmation']['fileID']])['m_IsActive'] == 0
 fade = body(creator_rows[creator['sceneFade']['fileID']])
 assert fade['m_Alpha'] == 1 and fade['m_BlocksRaycasts'] == 1

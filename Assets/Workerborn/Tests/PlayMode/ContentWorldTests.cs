@@ -85,6 +85,7 @@ namespace Workerborn.Tests
             Assert.That(preview, Is.Not.Null);
             Assert.That(preview.gameObject.scene, Is.EqualTo(editor.gameObject.scene));
             Assert.That(editor.GetComponentInChildren<RawImage>().texture, Is.SameAs(preview.Texture));
+            VillageFlowTests.AssertPreviewRenders(editor);
             editor.GetComponentInChildren<TMP_InputField>().SetTextWithoutNotify("에이든");
             editor.GetComponentsInChildren<Button>().Single(button => button.name == "Next Hair").onClick.Invoke();
             var chosen = editor.DraftLook;
@@ -163,9 +164,9 @@ namespace Workerborn.Tests
                 NamedButton("Next Hair").onClick.Invoke();
                 var edited = editor.DraftLook;
                 Assert.That(edited, Is.Not.EqualTo(original));
-                NamedButton("Cancel").onClick.Invoke();
+                NamedButton("Confirm").onClick.Invoke();
                 Assert.That(question.gameObject.activeInHierarchy, Is.True);
-                Assert.That(question.text, Is.EqualTo("원래 모습으로 환생할까요?"));
+                Assert.That(question.text, Is.EqualTo("이 모습으로 환생할까요?"));
                 NamedButton("Keep editing").onClick.Invoke();
                 Assert.That(question.gameObject.activeInHierarchy, Is.False);
                 Assert.That(editor.DraftLook, Is.EqualTo(edited));

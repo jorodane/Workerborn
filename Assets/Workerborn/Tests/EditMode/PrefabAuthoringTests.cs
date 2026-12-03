@@ -97,6 +97,13 @@ namespace Workerborn.Tests
                 var preview = (LaunchCharacterPreview)typeof(CharacterCreationView).GetField("preview", fields).GetValue(view);
                 foreach (string name in new[] { "previewCamera", "previewLight", "animationDriver" })
                     AssertLocalReference((Object)typeof(LaunchCharacterPreview).GetField(name, fields).GetValue(preview), name);
+                var camera = preview.GetComponentInChildren<Camera>(true);
+                var light = preview.GetComponentInChildren<Light>(true);
+                Assert.That(camera.cullingMask, Is.EqualTo(1 << LaunchCharacterPreview.PreviewLayer));
+                Assert.That(light.cullingMask, Is.EqualTo(camera.cullingMask));
+                var cameraData = camera.GetComponents<Component>().Single(component => component.GetType().Name == "UniversalAdditionalCameraData");
+                using (var serializedCamera = new SerializedObject(cameraData))
+                    Assert.That(serializedCamera.FindProperty("m_RendererIndex").intValue, Is.EqualTo(1));
                 Assert.That(preview.Appearance != null && preview.Appearance.BasePrefab != null, Is.True);
                 Assert.That(preview.Texture, Is.SameAs(AssetDatabase.LoadAssetAtPath<RenderTexture>("Assets/Workerborn/UI/CharacterCreationPortrait.rendertexture")));
             }

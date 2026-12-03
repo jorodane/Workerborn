@@ -17,7 +17,7 @@ namespace Workerborn
     {
         AcceptFoundation, DeliverTimber, SelectFarmSite, DonateGold, DonateItems,
         Rebirth, VoteForEra, AnnounceEra, ParticipateInEra, CancelAnnouncement,
-        RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation
+        RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation, CancelIncarnationDeparture
     }
 
     [Serializable]
@@ -488,7 +488,7 @@ namespace Workerborn
 
             ApplyWorld(profile.character);
             var state = VillageState.Restore(profile.character, rules);
-            if (state.AwaitingIncarnation && action is not (CampaignAction.Incarnate or CampaignAction.DepartIncarnation))
+            if (state.AwaitingIncarnation && action is not (CampaignAction.Incarnate or CampaignAction.DepartIncarnation or CampaignAction.CancelIncarnationDeparture))
             {
                 message = "운명의 인도자에게서 환생을 마쳐 주세요.";
                 return false;
@@ -507,6 +507,7 @@ namespace Workerborn
                 CampaignAction.DonateItems => state.TryDonatePotatoes(),
                 CampaignAction.Rebirth => state.TryRebirth(),
                 CampaignAction.DepartIncarnation => state.TryDepartIncarnation((IncarnationDeparture)value),
+                CampaignAction.CancelIncarnationDeparture => state.TryCancelIncarnationDeparture(),
                 CampaignAction.Incarnate => state.TryIncarnate(value),
                 CampaignAction.RecordLegend => state.TryRecordLegend(profile.id, profile.name),
                 CampaignAction.ProveLegend => state.TryProveLegend(profile.id),
