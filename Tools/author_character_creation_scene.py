@@ -112,7 +112,7 @@ text('Controls hint', cloud, '좌클릭 · 우클릭 드래그로 회전   |   �
 choices, sliders, pages = [], [], []
 face_left = [('EyeSize','눈 크기',8), ('EyeSpacing','눈 간격',9), ('EyeHeight','눈 높이',10), ('NoseHeight','코 높이',11)]
 face_right = [('NoseWidth','코 너비',12), ('MouthSize','입 크기',13), ('JawWidth','턱 너비',14), ('ChinLength','턱 길이',15)]
-body_left = [('Height','키',16), ('Shoulders','어깨 너비',17), ('Arms','팔 비율',18), ('Legs','다리 비율',19)]
+body_left = [('Height','키',16), ('Shoulders','어깨 너비',17), ('Arms','팔 비율',18)]
 body_right = [('Waist','허리 너비',21), ('Hips','골반 너비',22), ('Abdomen','배 볼륨',23), ('Bust','가슴 크기',24)]
 art = BASE/'Resources/P09Previews'
 
@@ -181,8 +181,9 @@ for category,title,idx in [('Basic','기본',0),('Face','얼굴',1),('Body','신
     tab,_=button(category+' tab',tabs_root,title,(138,38),((idx-1.5)*148,0),accent if idx==0 else paper)
     page=full(category+' page',cloud,active=int(idx==0))
     left=centered(category+' left',page,(320,460),(174,-17),anchor=(0,.5))
-    right=centered(category+' right',page,(320,460),(-174,-17),anchor=(1,.5))
-    tab_reset,_=button('Reset '+category,right,'이 탭 초기화',(138,32),(89,211),paper,15)
+    width=380 if category=='Color' else 320
+    right=centered(category+' right',page,(width,460),(-width/2-14,-17),anchor=(1,.5))
+    tab_reset,_=button('Reset '+category,right,'이 탭 초기화',(138,32),(width/2-71,211),paper,15)
     pages.append(dict(category=idx,page=ref(page['go']),button=ref(tab),reset=ref(tab_reset),left=ref(left['t']),right=ref(right['t'])))
     if category=='Basic':
         text('Body type title',left,'체형',(200,24),(0,204),18,bold=True)
@@ -210,29 +211,39 @@ for category,title,idx in [('Basic','기본',0),('Face','얼굴',1),('Body','신
             for i,(part,label,index) in enumerate(entries):
                 slider_row(parent,part,label,index,(0,142-i*90))
     else:
-        text('Color parts title',left,'색상 부위',(270,25),(0,202),18,bold=True)
+        # Keep the entire color workflow on the right: part buttons, hue
+        # wheel and preset chips are within reach of one another.
+        text('Color parts title',right,'색상 부위',(172,25),(-100,211),18,bold=True)
         channels=[]
-        for i,(part,label,index) in enumerate([('Hair','머리',3),('Brow','눈썹',26),('Eye','눈동자',4),('Skin','피부',5)]):
-            n,btn,_=button('Color '+part,left,label,(300,44),(0,158-i*52),paper,18,node=True)
-            swatch=centered('Swatch',n,(32,29),(121,0),bg=accent)
+        for part,label,index,size,pos in [
+            ('Hair','머리 1',3,(176,36),(-92,168)),
+            ('HairAccent','머리 2',27,(176,36),(92,168)),
+            ('Brow','눈썹',26,(118,36),(-124,126)),
+            ('Eye','눈동자',4,(118,36),(0,126)),
+            ('Skin','피부',5,(118,36),(124,126))]:
+            n,btn,caption=button('Color '+part,right,label,size,pos,paper,16,node=True)
+            label_node=next(v for c,i,k,v,st in b.docs if k=='RectTransform' and
+                v.get('m_GameObject',{}).get('fileID')==data(caption)['m_GameObject']['fileID'])
+            label_node.update(m_AnchoredPosition=vec(-13,0),m_SizeDelta=vec(-37,-4))
+            swatch=centered('Swatch',n,(24,24),(size[0]/2-17,0),bg=accent)
             bubble_image(swatch,accent,False)
             channels.append(dict(part=index,button=ref(btn),swatch=ref(b.image_component(swatch))))
-        text('Presets title',left,'색상 프리셋',(260,26),(0,-40),18,bold=True)
+        text('Presets title',right,'색상 프리셋',(160,26),(104,86),17,bold=True)
         presets=[]
         for i in range(12):
-            n,btn,_=button(f'Color preset {i+1:02}',left,'',(46,45),((i%6-2.5)*50,-79-(i//6)*50),paper,node=True)
-            swatch=centered('Swatch',n,(36,35),bg=accent)
+            n,btn,_=button(f'Color preset {i+1:02}',right,'',(40,40),(104+(i%3-1)*46,51-(i//3)*43),paper,node=True)
+            swatch=centered('Swatch',n,(32,32),bg=accent)
             bubble_image(swatch,accent,False)
             presets.append(dict(button=ref(btn),swatch=ref(b.image_component(swatch))))
-        default_color,_=button('Default color',left,'기본 색상',(146,38),(0,-194),paper,16)
-        channel_title=text('Color channel title',right,'머리색',(194,30),(0,166),20,bold=True)
-        wheel_node,wheel_raw=raw('Color wheel',right,(238,238),(0,24),'ColorWheel',True)
-        marker_node,_=raw('Wheel marker',wheel_node,(20,20),(0,0),'WheelMarker')
+        default_color,_=button('Default color',right,'기본 색상',(138,30),(104,-126),paper,15)
+        channel_title=text('Color channel title',right,'머리 1 · 기본색',(198,26),(-84,86),16,bold=True)
+        wheel_node,wheel_raw=raw('Color wheel',right,(190,190),(-84,-21),'ColorWheel',True)
+        marker_node,_=raw('Wheel marker',wheel_node,(17,17),(0,0),'WheelMarker')
         wheel=b.script(wheel_node,'UI/AppearanceHueWheel.cs',wheel=ref(wheel_raw),marker=ref(marker_node['t']))
-        brightness=slider_row(right,'Brightness','밝기',None,(0,-145),0,100)
-        sample=centered('Current color',right,(36,30),(-96,-207),bg=accent)
+        brightness=slider_row(right,'Brightness','밝기',None,(0,-183),0,100)
+        sample=centered('Current color',right,(24,24),(-160,-132),bg=accent)
         bubble_image(sample,accent,False)
-        color_value=text('Color value',right,'기본 색상',(190,29),(30,-207),18,bold=True)
+        color_value=text('Color value',right,'기본 색상',(148,24),(-69,-132),15,bold=True)
         color_picker=b.script(page,'UI/AppearanceColorPickerView.cs',channels=channels,presets=presets,wheel=ref(wheel),
             brightness=ref(brightness),currentColor=ref(b.image_component(sample)),colorValue=ref(color_value),
             defaultColor=ref(default_color),channelTitle=ref(channel_title))

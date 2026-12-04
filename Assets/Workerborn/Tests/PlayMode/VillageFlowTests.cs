@@ -1297,7 +1297,7 @@ namespace Workerborn.Tests
             yield return Until(() => game.CameraRig.Distance > 3f, 2f);
             CreatorSlider("Abdomen slider").value = 30f;
             Assert.That(editor.GetComponentsInChildren<Slider>(true).Any(slider =>
-                slider.name is "Build slider" or "FullnessPreview slider"), Is.False);
+                slider.name is "Build slider" or "Legs slider" or "FullnessPreview slider"), Is.False);
             var heightNumber = editor.GetComponentsInChildren<TMP_InputField>(true).Single(field => field.name == "Height number");
             heightNumber.onEndEdit.Invoke("999");
             Assert.That(editor.DraftLook.bodyShape.height, Is.EqualTo(100));
@@ -1322,6 +1322,10 @@ namespace Workerborn.Tests
             Assert.That(editor.DraftLook.faceShape.noseHeight, Is.EqualTo(65));
 
             CreatorButton("Color tab").onClick.Invoke();
+            var colorRight = editor.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "Color right");
+            foreach (string part in new[] { "Hair", "HairAccent", "Brow", "Eye", "Skin" })
+                Assert.That(CreatorButton("Color " + part).transform.IsChildOf(colorRight), Is.True);
+            Assert.That(CreatorButton("Color preset 01").transform.IsChildOf(colorRight), Is.True);
             CreatorButton("Color Brow").onClick.Invoke();
             CreatorButton("Color preset 03").onClick.Invoke();
             Assert.That(editor.DraftLook.browTint, Is.Not.Zero);
@@ -1332,6 +1336,19 @@ namespace Workerborn.Tests
                 wheelRect.TransformPoint(new Vector3(wheelRect.rect.width * .3f, 0f, 0f)));
             wheel.OnPointerDown(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, position = wheelPoint });
             Assert.That(editor.DraftLook.browTint, Is.Not.EqualTo(CharacterLook.PackTint(0x73, 0x49, 0x36)));
+            Assert.That(wheel.transform.IsChildOf(colorRight), Is.True);
+            CreatorButton("Color Hair").onClick.Invoke();
+            CreatorSlider("Brightness slider").value = 0f;
+            Assert.That(editor.DraftLook.hairTint, Is.EqualTo(CharacterLook.PackTint(0, 0, 0)));
+            Assert.That(wheel.GetComponent<RawImage>().color, Is.EqualTo(Color.white));
+            Assert.That(editor.DraftLook.EffectiveHairAccentTint, Is.EqualTo(editor.DraftLook.hairTint));
+            CreatorButton("Color HairAccent").onClick.Invoke();
+            CreatorButton("Color preset 07").onClick.Invoke();
+            Assert.That(editor.DraftLook.hairAccentTint, Is.EqualTo(CharacterLook.PackTint(0x9C, 0x39, 0x42)));
+            Assert.That(editor.DraftLook.hairTint, Is.EqualTo(CharacterLook.PackTint(0, 0, 0)));
+            CreatorButton("Default color").onClick.Invoke();
+            Assert.That(editor.DraftLook.hairAccentTint, Is.Zero);
+            Assert.That(editor.DraftLook.EffectiveHairAccentTint, Is.EqualTo(editor.DraftLook.hairTint));
             CreatorButton("Reset Color").onClick.Invoke();
             Assert.That(editor.DraftLook.SameColors(original), Is.True);
             Assert.That(editor.DraftLook.faceShape.noseHeight, Is.EqualTo(65));
@@ -1362,6 +1379,7 @@ namespace Workerborn.Tests
             Assert.That(editor.DraftLook, Is.EqualTo(original), "A cancelled draft is not applied to the cloud character.");
             var look = new CharacterLook { body = 1, hair = 7, face = 2, outfit = original.outfit,
                 hairTint = CharacterLook.PackTint(0x73, 0x49, 0x36), eyeTint = CharacterLook.PackTint(0x3E, 0x9F, 0x99),
+                hairAccentTint = CharacterLook.PackTint(0x9C, 0x39, 0x42),
                 skinTint = CharacterLook.PackTint(0xF4, 0xD9, 0xC1), beard = 2, expression = 1,
                 faceShape = new CharacterFaceShape { eyeSize = 45, noseHeight = -35 },
                 bodyShape = new CharacterBodyShape { height = 20, abdomen = 40, shoulders = 15 } };
@@ -1454,6 +1472,11 @@ namespace Workerborn.Tests
                 Button("Color tab").onClick.Invoke();
                 // The full-life scenario selects actual visible preset chips.
                 Button("Color Hair").onClick.Invoke(); Button("Color preset 03").onClick.Invoke();
+                Button("Color HairAccent").onClick.Invoke();
+                if (look.hairAccentTint == 0)
+                    Button("Default color").onClick.Invoke();
+                else
+                    Button("Color preset 07").onClick.Invoke();
                 Button("Color Eye").onClick.Invoke(); Button("Color preset 06").onClick.Invoke();
                 Button("Color Skin").onClick.Invoke(); Button("Color preset 02").onClick.Invoke();
             }
@@ -1529,14 +1552,29 @@ namespace Workerborn.Tests
             Assert.That(game.State.Life, Is.EqualTo(3));
             Assert.That(game.CaptureSave().incarnationDeparture, Is.EqualTo(IncarnationDeparture.None));
 
-            waiting = VillageState.Restore(game.CaptureSave(), rules);
-            // The persisted departure should resume editing without a
-            // second conversation with the guide.
-            Assert.That(waiting.TryDepartIncarnation(IncarnationDeparture.EditAppearance), Is.True);
-            Assert.That(VillageSaveStore.TrySave(waiting.Export(), out _), Is.True);
+            // Simulate closing the game while an actual draft is open.
+            game.Hud.OpenDialogue(game.RebirthArea.Guide);
+            game.OpenIncarnationEditor();
+            yield return Until(() => UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
+            editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
+            SelectCreatorLook(editor, changed);
+            Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(changed));
+            Assert.That(game.CaptureSave().incarnationDeparture, Is.EqualTo(IncarnationDeparture.EditAppearance));
+            Assert.That(game.SaveGame(false), Is.True);
             yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
             yield return null;
             game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            Assert.That(game.InRebirthZone, Is.True);
+            Assert.That(game.State.AwaitingIncarnation, Is.True);
+            Assert.That(game.State.Departure, Is.EqualTo(IncarnationDeparture.None));
+            Assert.That(game.State.Life, Is.EqualTo(3));
+            Assert.That(game.State.LifeLook, Is.EqualTo(oldLook));
+            Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(oldLook));
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.That(CharacterCreationFlow.IsOpen, Is.False);
+            Assert.That(game.Hud.AppearanceUiConcealed, Is.False);
+            game.Hud.OpenDialogue(game.RebirthArea.Guide);
+            game.OpenIncarnationEditor();
             yield return Until(() => UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
             editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
             Assert.That(game.State.Life, Is.EqualTo(3));

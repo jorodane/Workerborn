@@ -1257,9 +1257,20 @@ namespace Workerborn.Tests
             pending.incarnationDeparture = IncarnationDeparture.None;
             Assert.That(campaign.Checkpoint("a", pending), Is.True);
             Assert.That(profile.character.incarnationDeparture, Is.EqualTo(IncarnationDeparture.EditAppearance));
-            campaign = new VillageCampaign(rules, Sites, 10, 22, campaign.Export());
+            var stored = campaign.Export();
+            Assert.That(stored.profiles.Single(p => p.id == characterId).character.incarnationDeparture,
+                Is.EqualTo(IncarnationDeparture.None), "A disk snapshot discards only the unfinished appearance edit.");
+            Assert.That(profile.character.incarnationDeparture, Is.EqualTo(IncarnationDeparture.EditAppearance));
+            Assert.That(campaign.Avatars().Select(avatar => avatar.id), Is.EqualTo(new[] { other.id }));
+            campaign = new VillageCampaign(rules, Sites, 10, 22, stored);
             Assert.That(campaign.Connect("a", "일꾼", out profile), Is.True);
-            Assert.That(campaign.Avatars(), Is.Empty, "A departing character does not reappear on reconnect.");
+            Assert.That(campaign.Avatars().Single().id, Is.EqualTo(characterId));
+            Assert.That(profile.character.awaitingIncarnation, Is.True);
+            Assert.That(profile.character.incarnationDeparture, Is.EqualTo(IncarnationDeparture.None));
+            Assert.That(profile.character.lifeLook, Is.EqualTo(look));
+            Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, look.ToSelection(), false, out _), Is.False);
+            Depart(campaign, "a", IncarnationDeparture.EditAppearance);
+            Assert.That(campaign.Avatars(), Is.Empty);
             Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, look.ToSelection(), false, out _), Is.True);
             Assert.That(campaign.Avatars().Single().id, Is.EqualTo(characterId));
             var state = VillageState.Restore(profile.character, rules);
@@ -1276,6 +1287,57 @@ namespace Workerborn.Tests
             state = VillageState.Restore(profile.character, rules);
             Assert.That(state.LifeLook, Is.EqualTo(look));
             Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void DisconnectingFromAnAppearanceEditReturnsThePendingLifeToTheClouds(bool restartServer)
+        {
+            var rules = Rules();
+            var campaign = new VillageCampaign(rules, Sites, 10, 22);
+            var cloud = new SessionAvatar { x = 100, z = 100 };
+            campaign.ConfigureCloudArea((x, z) => x >= 100, cloud);
+            Assert.That(campaign.Connect("a", "일꾼", out var profile), Is.True);
+            var original = new CharacterLook { body = 1, hair = 3, outfit = 7, face = 2,
+                hairTint = CharacterLook.PackTint(15, 40, 60), hairAccentTint = CharacterLook.PackTint(180, 40, 20) };
+            Depart(campaign, "a", IncarnationDeparture.EditAppearance);
+            Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, 0, false, out _, original), Is.True);
+            campaign.Tick((rules.RebirthDays + 1) * 1440f / rules.MinutesPerSecond);
+            Assert.That(campaign.Perform("a", CampaignAction.Rebirth, null, 0, false, out _), Is.True);
+            int life = profile.character.life;
+            Depart(campaign, "a", IncarnationDeparture.EditAppearance);
+            if (restartServer)
+            {
+                // Import an older campaign record that persisted the pending
+                // edit, rather than the sanitized record written today.
+                var legacy = campaign.Export();
+                legacy.profiles.Single().character.incarnationDeparture = IncarnationDeparture.EditAppearance;
+                campaign = new VillageCampaign(rules, Sites, 10, 22, legacy);
+                campaign.ConfigureCloudArea((x, z) => x >= 100, cloud);
+            }
+            else
+            {
+                campaign.Disconnect("a");
+                Assert.That(profile.character.incarnationDeparture, Is.EqualTo(IncarnationDeparture.None));
+            }
+            Assert.That(campaign.Connect("a", "일꾼", out profile), Is.True);
+            Assert.That(profile.character.awaitingIncarnation, Is.True);
+            Assert.That(profile.character.life, Is.EqualTo(life));
+            Assert.That(profile.character.lifeLook, Is.EqualTo(original));
+            Assert.That(profile.character.incarnationDeparture, Is.EqualTo(IncarnationDeparture.None));
+            Assert.That(campaign.Avatars().Single().look, Is.EqualTo(original));
+            Assert.That(campaign.Avatars().Single().x, Is.EqualTo(cloud.x));
+            // A choice to keep the look is already confirmed and must
+            // continue across a disconnect or a server restart.
+            Depart(campaign, "a", IncarnationDeparture.KeepAppearance);
+            campaign.Disconnect("a");
+            campaign = new VillageCampaign(rules, Sites, 10, 22, campaign.Export());
+            Assert.That(campaign.Connect("a", "일꾼", out profile), Is.True);
+            Assert.That(profile.character.incarnationDeparture, Is.EqualTo(IncarnationDeparture.KeepAppearance));
+            Assert.That(campaign.Avatars(), Is.Empty);
+            Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, 0, false, out _, default(CharacterLook)), Is.True);
+            Assert.That(profile.character.awaitingIncarnation, Is.False);
+            Assert.That(profile.character.lifeLook, Is.EqualTo(original));
         }
 
         [Test]

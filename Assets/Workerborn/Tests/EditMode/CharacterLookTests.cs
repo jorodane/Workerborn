@@ -26,7 +26,8 @@ namespace Workerborn.Tests
             Assert.That(CharacterLook.UnpackTint(black), Is.EqualTo((0, 0, 0)));
             Assert.That(CharacterLook.UnpackTint(CharacterLook.PackTint(255, 0, 137)), Is.EqualTo((255, 0, 137)));
             var edited = original.With(AppearanceControl.Hair, 7).With(AppearanceControl.NoseWidth, -25)
-                .With(AppearanceControl.Legs, 50).WithTint(AppearanceControl.HairColor, black)
+                .With(AppearanceControl.Height, 50).WithTint(AppearanceControl.HairColor, black)
+                .WithTint(AppearanceControl.HairAccentColor, CharacterLook.PackTint(80, 160, 210))
                 .WithTint(AppearanceControl.BrowColor, CharacterLook.PackTint(210, 34, 80));
             Assert.That(edited.hairColor, Is.Zero);
             Assert.That(edited.hairTint, Is.EqualTo(black));
@@ -35,7 +36,8 @@ namespace Workerborn.Tests
             Assert.That(colorReset.SameColors(original), Is.True);
             Assert.That(colorReset.hair, Is.EqualTo(7));
             Assert.That(colorReset.faceShape.noseWidth, Is.EqualTo(-25));
-            Assert.That(colorReset.bodyShape.legs, Is.EqualTo(50));
+            Assert.That(colorReset.bodyShape.height, Is.EqualTo(50));
+            Assert.That(colorReset.hairAccentTint, Is.EqualTo(original.hairAccentTint));
             var bodyReset = edited.RestoreCategory(AppearanceCategory.Body, original);
             Assert.That(bodyReset.bodyShape, Is.EqualTo(original.bodyShape));
             Assert.That(bodyReset.browTint, Is.EqualTo(edited.browTint));
@@ -46,19 +48,54 @@ namespace Workerborn.Tests
             Assert.That(VillageState.Restore(state.Export(), state.Rules).LifeLook, Is.EqualTo(edited));
         }
 
+        [Test]
+        public void HairGradientFollowsTheBaseUntilAnIndependentColorIsChosen()
+        {
+            var original = new CharacterLook { hair = 4, face = 1, outfit = 3, hairColor = 9 };
+            int black = CharacterLook.PackTint(0, 0, 0);
+            int blue = CharacterLook.PackTint(24, 72, 212);
+            Assert.That(original.EffectiveHairAccentTint, Is.Zero, "Legacy materials keep their authored gradient.");
+            var singleColor = original.WithTint(AppearanceControl.HairColor, black);
+            Assert.That(singleColor.hairAccentTint, Is.Zero);
+            Assert.That(singleColor.EffectiveHairAccentTint, Is.EqualTo(black));
+            Assert.That(singleColor.SameAppearance(singleColor.WithTint(AppearanceControl.HairAccentColor, black)), Is.True);
+            var twoColors = singleColor.WithTint(AppearanceControl.HairAccentColor, blue);
+            Assert.That(twoColors.hairTint, Is.EqualTo(black));
+            Assert.That(twoColors.EffectiveHairAccentTint, Is.EqualTo(blue));
+            Assert.That(twoColors.SameAppearance(singleColor), Is.False);
+            Assert.That(twoColors.WithTint(AppearanceControl.HairColor, 0).hairAccentTint, Is.EqualTo(blue));
+            Assert.That(twoColors.WithTint(AppearanceControl.HairAccentColor, 0), Is.EqualTo(singleColor));
+            Assert.That(twoColors.RestoreCategory(AppearanceCategory.Color, original), Is.EqualTo(original));
+            Assert.That(twoColors.WithTint(AppearanceControl.HairAccentColor, int.MaxValue).hairAccentTint,
+                Is.EqualTo(CharacterLook.MaxTint));
+        }
+
         [TestCase(-100)]
         [TestCase(-50)]
         [TestCase(0)]
         [TestCase(50)]
         [TestCase(100)]
-        public void LegRatioKeepsNeutralTotalSpanAndHeightChangesWidthLess(int legs)
+        public void StatureScalesUniformlyWithASlightAutomaticLegBias(int height)
         {
             const float leg = .793f, torso = .421f;
-            var ratios = new CharacterProportions(new CharacterBodyShape { height = 100, arms = 50, legs = legs }, leg, torso);
+            var ratios = new CharacterProportions(new CharacterBodyShape { height = height, arms = 50 }, leg, torso);
             Assert.That(ratios.Legs * leg + ratios.Torso * torso, Is.EqualTo(leg + torso).Within(.0001f));
-            Assert.That(ratios.Height, Is.EqualTo(1.1f).Within(.0001f));
-            Assert.That(ratios.Breadth, Is.EqualTo(1.025f).Within(.0001f));
+            Assert.That(ratios.Height, Is.EqualTo(1f + height * .001f).Within(.0001f));
+            Assert.That(ratios.Legs, Is.EqualTo(1f + height * .0002f).Within(.0001f));
+            Assert.That(Math.Sign(ratios.Legs - ratios.Torso), Is.EqualTo(Math.Sign(height)));
+            Assert.That(ratios.Legs / ratios.Torso, Is.InRange(.94f, 1.07f));
             Assert.That(ratios.Arms, Is.EqualTo(1.04f).Within(.0001f));
+            var fallback = new CharacterProportions(new CharacterBodyShape { height = height }, 0f, 0f);
+            Assert.That(fallback.Legs, Is.EqualTo(1f));
+            Assert.That(fallback.Torso, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void RemovedLegControlCannotMakeIndependentChanges()
+        {
+            var look = new CharacterLook { hair = 4, outfit = 3, face = 1, bodyShape = new CharacterBodyShape { height = 50 } };
+            Assert.That(CharacterLook.Available(AppearanceControl.Legs, look), Is.False);
+            Assert.That(look.With(AppearanceControl.Legs, 100), Is.EqualTo(look));
         }
 
         [Test]
@@ -132,7 +169,8 @@ namespace Workerborn.Tests
             {
                 body = 1, hair = 10, face = 2, outfit = 3, hairColor = 6, eyeColor = 3, skinColor = 2, beard = 4, expression = 2,
                 faceShape = new CharacterFaceShape { eyeSize = -40, noseHeight = 75, mouthSize = 30 },
-                bodyShape = new CharacterBodyShape { height = 35, shoulders = 19, arms = 20, legs = -27, abdomen = 42 }
+                hairAccentTint = CharacterLook.PackTint(60, 90, 170),
+                bodyShape = new CharacterBodyShape { height = 35, shoulders = 19, arms = 20, abdomen = 42 }
             };
             var state = VillageState.BeforeFirstLife(rules);
             Assert.That(state.TryDepartIncarnation(IncarnationDeparture.EditAppearance), Is.True);

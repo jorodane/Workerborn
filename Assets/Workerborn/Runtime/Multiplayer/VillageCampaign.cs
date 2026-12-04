@@ -58,6 +58,15 @@ namespace Workerborn
         public int enteredEra;
         public bool optedIn;
         internal long NextHarvestPickupAt { get; set; }
+
+        internal CampaignProfile ForStorage()
+        {
+            if (!character.EditingAppearance)
+                return this;
+            var copy = (CampaignProfile)MemberwiseClone();
+            copy.character = character.ForStorage();
+            return copy;
+        }
     }
 
     [Serializable]
@@ -148,6 +157,8 @@ namespace Workerborn
                         throw new ArgumentException("Invalid campaign profile.");
                     if (profile.character.era < World.era)
                         profile.character.ClearAbandonedResources();
+                    // No editor is connected when a saved campaign opens.
+                    profile.character.DiscardAppearanceEdit();
                     ApplyWorld(profile.character);
                     var state = VillageState.RestorePlayer(profile.character, rules, out bool learnedSoulGrowth);
                     if (learnedSoulGrowth || profile.character.schema == VillageState.LegacyAppearanceHistorySaveSchema)
@@ -192,6 +203,7 @@ namespace Workerborn
             }
             if (profile.enteredEra != World.era)
                 SpawnAtStart(profile);
+            profile.character.DiscardAppearanceEdit();
             profile.name = name;
             profile.lastConnectedUtc = now;
             if (string.IsNullOrEmpty(profile.portableId))
@@ -242,6 +254,7 @@ namespace Workerborn
                 EndConversationsFor(avatar.id);
             if (connected.Remove(identity) && profiles.TryGetValue(identity, out var profile))
             {
+                profile.character.DiscardAppearanceEdit();
                 DropCarriedTimber(profile);
                 ReleaseMount(profile.id);
                 profile.lastDisconnectedUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -686,7 +699,7 @@ namespace Workerborn
                 ApplyWorld(profile.character);
             return new CampaignRecord
             {
-                worldId = WorldId, world = World, deadline = deadline, profiles = profiles.Values.ToArray(),
+                worldId = WorldId, world = World, deadline = deadline, profiles = profiles.Values.Select(profile => profile.ForStorage()).ToArray(),
                 groundDrops = SharedGroundDrops.ToArray(), woodland = CaptureWoodlandForSave(), mounts = CaptureParkedMounts()
             };
         }

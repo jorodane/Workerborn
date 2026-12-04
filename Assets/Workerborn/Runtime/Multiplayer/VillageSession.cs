@@ -63,7 +63,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 39;
+        public const int ProtocolVersion = 40;
         public const string MenuScene = "MainMenu";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;

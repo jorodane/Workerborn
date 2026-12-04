@@ -19,12 +19,15 @@ namespace Workerborn
             return wheel != null && marker != null && wheel.texture != null;
         }
 
-        internal void Show(float hue, float saturation, float brightness, bool enabled)
+        internal void Show(float hue, float saturation, bool enabled)
         {
             available = enabled;
             Vector2 direction = new Vector2(Mathf.Cos(hue * Mathf.PI * 2f), Mathf.Sin(hue * Mathf.PI * 2f));
             marker.anchoredPosition = direction * (Mathf.Clamp01(saturation) * wheel.rectTransform.rect.width * .5f);
-            wheel.color = new Color(brightness, brightness, brightness, 1f);
+            // The wheel selects hue/saturation, while the adjacent brightness
+            // control and current swatch show the final value. Even when the
+            // current color is black, the wheel must remain readable.
+            wheel.color = Color.white;
         }
 
         public void OnPointerDown(PointerEventData data)

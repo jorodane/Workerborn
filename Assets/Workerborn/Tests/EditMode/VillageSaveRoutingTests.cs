@@ -67,6 +67,45 @@ namespace Workerborn.Tests
             Assert.That(VillageSession.DirectPlaySavePath("solbaram_village"), Is.Not.EqualTo(VillageSaveStore.SavePath));
         }
 
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void ReopeningASaveCancelsUnconfirmedAppearanceEdits(bool legacy, bool rebirth)
+        {
+            var rules = PrototypeTestContent.Rules();
+            var state = VillageState.BeforeFirstLife(rules);
+            var original = new CharacterLook { body = 1, hair = 3, face = 2, outfit = 7 };
+            if (rebirth)
+            {
+                Assert.That(state.TryIncarnate(original), Is.True);
+                state.RebirthPersonalLife();
+            }
+            Assert.That(state.TryDepartIncarnation(IncarnationDeparture.EditAppearance), Is.True);
+            var live = state.Export();
+            if (legacy)
+            {
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(VillageSaveStore.SavePath, JsonUtility.ToJson(live));
+            }
+            else
+            {
+                Assert.That(VillageSaveStore.TrySave(live, out _), Is.True);
+                var disk = JsonUtility.FromJson<VillageSave>(File.ReadAllText(VillageSaveStore.SavePath));
+                Assert.That(disk.incarnationDeparture, Is.EqualTo(IncarnationDeparture.None));
+            }
+            Assert.That(live.incarnationDeparture, Is.EqualTo(IncarnationDeparture.EditAppearance));
+            Assert.That(state.Departure, Is.EqualTo(IncarnationDeparture.EditAppearance));
+            Assert.That(VillageSaveStore.TryLoad(out var restored, out var record, out _, rules), Is.True);
+            Assert.That(record.incarnationDeparture, Is.EqualTo(IncarnationDeparture.None));
+            Assert.That(restored.Departure, Is.EqualTo(IncarnationDeparture.None));
+            Assert.That(restored.AwaitingIncarnation, Is.True);
+            Assert.That(restored.Life, Is.EqualTo(rebirth ? 2 : 1));
+            Assert.That(restored.LifeLook, Is.EqualTo(state.LifeLook));
+            Assert.That(restored.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
+            Assert.That(restored.TryDepartIncarnation(IncarnationDeparture.EditAppearance), Is.True);
+        }
+
         [Test]
         public void ABackupWithoutAMapIdCannotBeRestoredIntoTheNewCamp()
         {

@@ -187,12 +187,21 @@ namespace Workerborn
         // Schema-26 import only. Never filled by a current character export.
         public LegacyLifeAppearanceSpan[] appearanceHistory;
         internal bool HasDepartedForIncarnation => awaitingIncarnation && incarnationDeparture != IncarnationDeparture.None;
+        internal bool EditingAppearance => awaitingIncarnation && incarnationDeparture == IncarnationDeparture.EditAppearance;
         public EquipmentEntrySave[] equipment = Array.Empty<EquipmentEntrySave>();
         public EquipmentEntrySave[] otherEquipment = Array.Empty<EquipmentEntrySave>();
         public int equipmentSet, blockedEquipment, otherBlockedEquipment;
         // The previous schema stored only the other set's hand slots.
         public EquipmentEntrySave[] otherHandEquipment = Array.Empty<EquipmentEntrySave>();
         public int handSet;
+
+        // An unconfirmed appearance edit belongs to the live connection.
+        // Ending that connection has the same effect as Cancel in the editor.
+        internal void DiscardAppearanceEdit()
+        {
+            if (EditingAppearance)
+                incarnationDeparture = IncarnationDeparture.None;
+        }
 
         internal void CopyPoseAndAction(CharacterSave source, bool teleport = false)
         {
@@ -231,6 +240,17 @@ namespace Workerborn
     [Serializable]
     public sealed class VillageSave : CharacterSave
     {
+        // Live snapshots still carry the departure so peers can hide the
+        // editor's avatar. Disk saves must never reopen that editor.
+        internal VillageSave ForStorage()
+        {
+            if (!EditingAppearance)
+                return this;
+            var copy = (VillageSave)MemberwiseClone();
+            copy.DiscardAppearanceEdit();
+            return copy;
+        }
+
         public WoodlandSave woodland;
         public MountSave[] mounts = Array.Empty<MountSave>();
         public int[] cropRemaining = Array.Empty<int>();

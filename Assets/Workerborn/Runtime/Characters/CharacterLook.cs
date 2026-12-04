@@ -21,12 +21,12 @@ namespace Workerborn
     [Serializable]
     public struct CharacterBodyShape
     {
-        public int height, shoulders, arms, legs, build, waist, hips, abdomen, bust;
+        public int height, shoulders, arms, build, waist, hips, abdomen, bust;
 
         internal CharacterBodyShape Validated(bool male) => new CharacterBodyShape
         {
             height = CharacterLook.ClampShape(height), shoulders = CharacterLook.ClampShape(shoulders),
-            arms = CharacterLook.ClampShape(arms), legs = CharacterLook.ClampShape(legs),
+            arms = CharacterLook.ClampShape(arms),
             build = CharacterLook.ClampShape(build), waist = CharacterLook.ClampShape(waist),
             hips = CharacterLook.ClampShape(hips), abdomen = CharacterLook.ClampShape(abdomen),
             bust = male ? 0 : CharacterLook.ClampShape(bust)
@@ -43,24 +43,30 @@ namespace Workerborn
     {
         Body, Hair, Face, HairColor, EyeColor, SkinColor, Expression, Beard,
         EyeSize, EyeSpacing, EyeHeight, NoseHeight, NoseWidth, MouthSize, JawWidth, ChinLength,
+        // Legs is a retired control. Keep its serialized enum slot so
+        // existing assets keep their original control IDs.
         Height, Shoulders, Arms, Legs, Build, Waist, Hips, Abdomen, Bust, FullnessPreview,
-        BrowColor
+        BrowColor, HairAccentColor
     }
 
     public enum AppearanceCategory { Basic, Face, Body, Color }
 
-    // Pure anatomical ratios. A leg extension trades exactly the same
-    // neutral vertical span from the torso, leaving stature independent.
+    // Stature is a uniform scale of the body and head, with a small relative
+    // shift of the torso's neutral span into the legs as height increases.
+    // The discarded legacy leg slider no longer affects the skeleton.
     public readonly struct CharacterProportions
     {
-        public readonly float Height, Breadth, Arms, Legs, Torso;
+        public readonly float Height, Arms, Legs, Torso;
+        internal static float HeightScale(int height) => 1f + CharacterLook.ClampShape(height) * .001f;
+
         public CharacterProportions(CharacterBodyShape shape, float legSpan, float torsoSpan)
         {
-            Height = 1f + CharacterLook.ClampShape(shape.height) * .001f;
-            Breadth = 1f + CharacterLook.ClampShape(shape.height) * .00025f;
+            Height = HeightScale(shape.height);
             Arms = 1f + CharacterLook.ClampShape(shape.arms) * .0008f;
-            Legs = 1f + CharacterLook.ClampShape(shape.legs) * .0008f;
-            Torso = torsoSpan > .01f ? Math.Clamp(1f - (Legs - 1f) * legSpan / torsoSpan, .7f, 1.3f) : 1f;
+            bool measured = legSpan > .01f && torsoSpan > .01f;
+            float legBias = measured ? CharacterLook.ClampShape(shape.height) * .00020f : 0f;
+            Legs = 1f + legBias;
+            Torso = measured ? Math.Clamp(1f - legBias * legSpan / torsoSpan, .7f, 1.3f) : 1f;
         }
     }
 
@@ -85,7 +91,10 @@ namespace Workerborn
         // Zero retains the original/indexed palette. All other values encode
         // RGB24 + 1, including pure black. This is portable through existing
         // JSON saves and multiplayer appearance packets without Unity types.
-        public int hairTint, browTint, eyeTint, skinTint;
+        public int hairTint, hairAccentTint, browTint, eyeTint, skinTint;
+        // Until a separate accent is chosen, the gradient follows the
+        // custom base hair color. Old authored/indexed colors stay intact.
+        internal int EffectiveHairAccentTint => hairAccentTint != 0 ? hairAccentTint : hairTint;
         public CharacterFaceShape faceShape;
         public CharacterBodyShape bodyShape;
 
@@ -112,7 +121,8 @@ namespace Workerborn
             skinColor = Math.Clamp(skinColor, 0, SkinColorCount),
             expression = Math.Clamp(expression, 0, ExpressionCount - 1),
             beard = Male ? Math.Clamp(beard, 0, BeardCount) : 0,
-            hairTint = Math.Clamp(hairTint, 0, MaxTint), browTint = Math.Clamp(browTint, 0, MaxTint),
+            hairTint = Math.Clamp(hairTint, 0, MaxTint), hairAccentTint = Math.Clamp(hairAccentTint, 0, MaxTint),
+            browTint = Math.Clamp(browTint, 0, MaxTint),
             eyeTint = Math.Clamp(eyeTint, 0, MaxTint), skinTint = Math.Clamp(skinTint, 0, MaxTint),
             faceShape = faceShape.Validated(),
             bodyShape = bodyShape.Validated(Male)
@@ -123,13 +133,14 @@ namespace Workerborn
             AppearanceControl.Body => body, AppearanceControl.Hair => hair, AppearanceControl.Face => face,
             AppearanceControl.HairColor => hairColor, AppearanceControl.EyeColor => eyeColor,
             AppearanceControl.SkinColor => skinColor, AppearanceControl.BrowColor => browTint,
+            AppearanceControl.HairAccentColor => hairAccentTint,
             AppearanceControl.Expression => expression, AppearanceControl.Beard => beard,
             AppearanceControl.EyeSize => faceShape.eyeSize, AppearanceControl.EyeSpacing => faceShape.eyeSpacing,
             AppearanceControl.EyeHeight => faceShape.eyeHeight, AppearanceControl.NoseHeight => faceShape.noseHeight,
             AppearanceControl.NoseWidth => faceShape.noseWidth, AppearanceControl.MouthSize => faceShape.mouthSize,
             AppearanceControl.JawWidth => faceShape.jawWidth, AppearanceControl.ChinLength => faceShape.chinLength,
             AppearanceControl.Height => bodyShape.height, AppearanceControl.Shoulders => bodyShape.shoulders,
-            AppearanceControl.Arms => bodyShape.arms, AppearanceControl.Legs => bodyShape.legs,
+            AppearanceControl.Arms => bodyShape.arms,
             AppearanceControl.Build => bodyShape.build, AppearanceControl.Waist => bodyShape.waist,
             AppearanceControl.Hips => bodyShape.hips, AppearanceControl.Abdomen => bodyShape.abdomen,
             AppearanceControl.Bust => bodyShape.bust, _ => 0
@@ -144,6 +155,7 @@ namespace Workerborn
                 case AppearanceControl.Hair: next.hair = value; break;
                 case AppearanceControl.Face: next.face = value; break;
                 case AppearanceControl.HairColor: next.hairColor = value; next.hairTint = 0; break;
+                case AppearanceControl.HairAccentColor: next.hairAccentTint = value; break;
                 case AppearanceControl.EyeColor: next.eyeColor = value; next.eyeTint = 0; break;
                 case AppearanceControl.SkinColor: next.skinColor = value; next.skinTint = 0; break;
                 case AppearanceControl.BrowColor: next.browTint = value; break;
@@ -160,7 +172,6 @@ namespace Workerborn
                 case AppearanceControl.Height: next.bodyShape.height = value; break;
                 case AppearanceControl.Shoulders: next.bodyShape.shoulders = value; break;
                 case AppearanceControl.Arms: next.bodyShape.arms = value; break;
-                case AppearanceControl.Legs: next.bodyShape.legs = value; break;
                 case AppearanceControl.Build: next.bodyShape.build = value; break;
                 case AppearanceControl.Waist: next.bodyShape.waist = value; break;
                 case AppearanceControl.Hips: next.bodyShape.hips = value; break;
@@ -172,7 +183,8 @@ namespace Workerborn
 
         public int TintOf(AppearanceControl part) => part switch
         {
-            AppearanceControl.HairColor => hairTint, AppearanceControl.BrowColor => browTint,
+            AppearanceControl.HairColor => hairTint, AppearanceControl.HairAccentColor => hairAccentTint,
+            AppearanceControl.BrowColor => browTint,
             AppearanceControl.EyeColor => eyeTint, AppearanceControl.SkinColor => skinTint, _ => 0
         };
 
@@ -182,6 +194,7 @@ namespace Workerborn
             switch (part)
             {
                 case AppearanceControl.HairColor: next.hairColor = 0; next.hairTint = tint; break;
+                case AppearanceControl.HairAccentColor: next.hairAccentTint = tint; break;
                 case AppearanceControl.BrowColor: next.browTint = tint; break;
                 case AppearanceControl.EyeColor: next.eyeColor = 0; next.eyeTint = tint; break;
                 case AppearanceControl.SkinColor: next.skinColor = 0; next.skinTint = tint; break;
@@ -201,15 +214,20 @@ namespace Workerborn
                 case AppearanceCategory.Body: next.bodyShape = original.bodyShape; break;
                 case AppearanceCategory.Color:
                     next.hairColor = original.hairColor; next.eyeColor = original.eyeColor; next.skinColor = original.skinColor;
-                    next.hairTint = original.hairTint; next.browTint = original.browTint;
+                    next.hairTint = original.hairTint; next.hairAccentTint = original.hairAccentTint;
+                    next.browTint = original.browTint;
                     next.eyeTint = original.eyeTint; next.skinTint = original.skinTint; break;
             }
             return next.Validated();
         }
 
-        public static bool Available(AppearanceControl control, CharacterLook look) =>
-            control != AppearanceControl.Beard && control != AppearanceControl.Bust ||
-            (control == AppearanceControl.Beard ? look.Male : !look.Male);
+        public static bool Available(AppearanceControl control, CharacterLook look) => control switch
+        {
+            AppearanceControl.Legs => false,
+            AppearanceControl.Beard => look.Male,
+            AppearanceControl.Bust => !look.Male,
+            _ => true
+        };
 
         public static (int Minimum, int Maximum) RangeOf(AppearanceControl control) => control switch
         {
@@ -219,7 +237,7 @@ namespace Workerborn
             AppearanceControl.HairColor => (0, HairColorCount),
             AppearanceControl.EyeColor => (0, EyeColorCount),
             AppearanceControl.SkinColor => (0, SkinColorCount),
-            AppearanceControl.BrowColor => (0, MaxTint),
+            AppearanceControl.BrowColor or AppearanceControl.HairAccentColor => (0, MaxTint),
             AppearanceControl.Expression => (0, ExpressionCount - 1),
             AppearanceControl.Beard => (0, BeardCount),
             AppearanceControl.FullnessPreview => (0, 100),
@@ -229,7 +247,8 @@ namespace Workerborn
         public static string LabelOf(AppearanceControl control) => control switch
         {
             AppearanceControl.Body => "체형", AppearanceControl.Hair => "머리", AppearanceControl.Face => "얼굴",
-            AppearanceControl.HairColor => "머리색", AppearanceControl.EyeColor => "눈동자색",
+            AppearanceControl.HairColor => "머리 1 · 기본색",
+            AppearanceControl.HairAccentColor => "머리 2 · 그라데이션", AppearanceControl.EyeColor => "눈동자색",
             AppearanceControl.SkinColor => "피부색", AppearanceControl.BrowColor => "눈썹색",
             AppearanceControl.Expression => "평소 표정", AppearanceControl.Beard => "수염",
             AppearanceControl.EyeSize => "눈 크기", AppearanceControl.EyeSpacing => "눈 간격", AppearanceControl.EyeHeight => "눈 높이",
@@ -259,7 +278,7 @@ namespace Workerborn
                 AppearanceControl.HairColor => HairNames[value],
                 AppearanceControl.EyeColor => EyeNames[value],
                 AppearanceControl.SkinColor => SkinNames[value],
-                AppearanceControl.BrowColor => value == 0 ? "기본" : $"#{value - 1:X6}",
+                AppearanceControl.BrowColor or AppearanceControl.HairAccentColor => value == 0 ? "기본" : $"#{value - 1:X6}",
                 AppearanceControl.Expression => Expressions[value],
                 AppearanceControl.Beard => value == 0 ? "없음" : $"{value:00} / {BeardCount:00}",
                 AppearanceControl.FullnessPreview => $"{value}%",
@@ -280,7 +299,8 @@ namespace Workerborn
 
         internal bool SameColors(CharacterLook other) =>
             hairColor == other.hairColor && eyeColor == other.eyeColor && skinColor == other.skinColor &&
-            hairTint == other.hairTint && browTint == other.browTint && eyeTint == other.eyeTint && skinTint == other.skinTint;
+            hairTint == other.hairTint && EffectiveHairAccentTint == other.EffectiveHairAccentTint &&
+            browTint == other.browTint && eyeTint == other.eyeTint && skinTint == other.skinTint;
 
         public bool SameAppearance(CharacterLook other)
         {

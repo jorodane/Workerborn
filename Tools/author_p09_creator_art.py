@@ -4,9 +4,9 @@ Run with Python + Pillow, numpy, PyYAML, Blender on PATH. All vendor assets are 
 The portraits are *actual* mesh/expression renders, not a runtime RenderTexture or a second character.
 """
 from pathlib import Path
-import math, os, subprocess, tempfile, uuid
+import math, os, subprocess, sys, tempfile, uuid
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 import yaml
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -116,14 +116,40 @@ for group,stem,suffix in [('Hair','P09_Hair_',''),('Hair10','P09_Hair_10_','_Dif
     read=lambda c:pixels(folder/(stem+c+suffix+'.png'),1024)
     neutral,red,blue=read('Ivory'),read('Red'),read('Blue')
     mask=region_mask(neutral,red,blue)
-    grey=np.clip(np.mean(neutral[:,:,:3],axis=2)/.92,0,1)
+    value=np.mean(neutral[:,:,:3],axis=2)
+    grey=np.clip(value/.92,0,1)
     layer(group,np.repeat(grey[:,:,None],3,axis=2),mask)
+    # The vendor's lighter painted bands form the second color's gradient.
+    # The original diffuse palette is covered by the first layer, then the
+    # second layer blends in on those actual strand highlights. Both layers
+    # exclude the same non-hair UV islands, including Hair_10's accessories.
+    # Isolate the broad bands from the fine strand/braid grain. In
+    # particular Hair_10 would otherwise look like scattered dyed dots,
+    # rather than a gradual color transition down the individual locks.
+    radius=20 if group=='Hair10' else 6
+    def blurred(data):
+        image=Image.fromarray(np.rint(data*255).astype(np.uint8),'L')
+        return np.asarray(image.filter(ImageFilter.GaussianBlur(radius)),dtype=np.float32)/255
+    bands=blurred(value*mask)/np.maximum(blurred(mask),.005)
+    low,high=np.percentile(bands[mask>.99],[20,90])
+    gradient=np.clip((bands-low)/max(high-low,.01),0,1)
+    gradient=gradient*gradient*(3-2*gradient)
+    layer(group+'Gradient',np.repeat(grey[:,:,None],3,axis=2),mask*gradient)
+    if group=='Hair10':
+        # Its metal/accessory atlas uses a separate specular pattern. Reuse
+        # the original shape of that map with a hair-only reflection alpha.
+        reflection=pixels(folder/'P09_Hair_10_Ref.png',1024)
+        layer('Hair10Reflection',reflection[:,:,:3],mask*reflection[:,:,3])
 folder=TEX/'Common'/'Eye'
 read=lambda c:pixels(folder/f'P09_Eye_Pupile_{c}.png',512)
 neutral,red,cyan=read('Bright'),read('Red'),read('Cyan')
 mask=region_mask(neutral,red,cyan)*neutral[:,:,3]
 grey=np.clip(np.mean(neutral[:,:,:3],axis=2)/.86,0,1)
 layer('Eye',np.repeat(grey[:,:,None],3,axis=2),mask)
+
+if '--tints-only' in sys.argv:
+    print('Authored P09 tint and hair-gradient layers.')
+    sys.exit(0)
 
 # A hue/saturation wheel with a transparent outside, authored once.
 size=256

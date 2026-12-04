@@ -41,6 +41,24 @@ for sex in ('Female','Male'):
     assert not np.any((skin[:,:,3]>0)&(brow[:,:,3]>0)), 'Brow and skin masks must not overlap'
 hair10=rgba('P09Tints','Hair10')
 assert hair10[100,900,3]<20 and np.mean(hair10[:,:,3]>128)>.4, 'Hair-10 accessory areas are not recolored'
+for name in ('Hair','Hair10'):
+    base=rgba('P09Tints',name)
+    gradient=rgba('P09Tints',name+'Gradient')
+    assert base.shape==gradient.shape==(1024,1024,4)
+    assert np.array_equal(base[:,:,:3],gradient[:,:,:3])
+    assert np.all(np.ptp(gradient[:,:,:3],axis=2)==0), 'Hair gradient must not bake in a vendor hue.'
+    coverage=base[:,:,3]
+    blend=gradient[:,:,3]
+    assert np.all(blend<=coverage), 'Both colors must exclude the non-hair atlas regions.'
+    # Verify these are actual soft bands with visible regions for BOTH
+    # chosen colors, rather than recoloring the entire head a second time.
+    hair_pixels=blend[coverage==255]
+    assert np.mean(hair_pixels<16)>.15
+    assert np.mean(hair_pixels>239)>.08
+    assert np.mean((hair_pixels>=16)&(hair_pixels<=239))>.3
+reflection=rgba('P09Tints','Hair10Reflection')
+assert np.all(reflection[:,:,3]<=hair10[:,:,3])
+assert np.all(np.ptp(reflection[:,:,:3],axis=2)==0)
 eye=rgba('P09Tints','Eye')
 assert eye.shape==(512,512,4) and np.mean(eye[:,:,3]>128)>.05
-print('Validated 26 hairstyle previews, 60 distinct face/expression previews, HSV wheel and independent UV tint layers.')
+print('Validated 26 hairstyle previews, 60 distinct face/expression previews, HSV wheel and independent UV tint/gradient layers.')

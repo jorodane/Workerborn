@@ -35,6 +35,9 @@ namespace Workerborn
                     if (saved != null && string.IsNullOrWhiteSpace(saved.mapId) && !string.IsNullOrWhiteSpace(rules?.MapId) &&
                         VillageStartup.Load()?.LegacyMapId is string legacyMap && legacyMap != rules.MapId)
                         throw new InvalidDataException("The save belongs to the legacy map.");
+                    // Older saves may still contain a departed appearance
+                    // editor, including after an interrupted application.
+                    saved?.DiscardAppearanceEdit();
                     var loaded = VillageState.RestorePlayer(saved, rules, out _);
                     state = loaded; world = saved;
                     message = path == savePath ? "이전 삶의 기록을 불러왔어요." : "백업에서 삶의 기록을 복구했어요.";
@@ -65,7 +68,7 @@ namespace Workerborn
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 string temporary = path + ".tmp";
-                File.WriteAllText(temporary, JsonUtility.ToJson(save, true));
+                File.WriteAllText(temporary, JsonUtility.ToJson(save.ForStorage(), true));
                 if (File.Exists(path)) File.Replace(temporary, path, path + ".bak");
                 else File.Move(temporary, path);
                 return true;

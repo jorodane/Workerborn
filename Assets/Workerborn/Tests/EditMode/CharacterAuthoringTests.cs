@@ -40,9 +40,10 @@ namespace Workerborn.Tests
             var look = new CharacterLook { body = 1, hair = 12, face = 3, outfit = 5, expression = 6, beard = 4,
                 skinColor = 3, hairColor = 8, eyeColor = 5,
                 hairTint = CharacterLook.PackTint(12, 34, 56), browTint = CharacterLook.PackTint(0, 0, 0),
+                hairAccentTint = CharacterLook.PackTint(150, 65, 20),
                 eyeTint = CharacterLook.PackTint(78, 90, 123), skinTint = CharacterLook.PackTint(200, 180, 160),
                 faceShape = new CharacterFaceShape { eyeSize = 90, eyeSpacing = -21, chinLength = 50 },
-                bodyShape = new CharacterBodyShape { abdomen = -40, legs = 65, height = 32 } };
+                bodyShape = new CharacterBodyShape { abdomen = -40, height = 32 } };
             var packet = new SessionPacket { type = SessionMessage.Command, action = CampaignAction.Incarnate,
                 hasIncarnationLook = true, incarnationLook = look };
             var decoded = JsonUtility.FromJson<SessionPacket>(JsonUtility.ToJson(packet));
@@ -52,6 +53,9 @@ namespace Workerborn.Tests
             Assert.That(legacy.faceShape, Is.EqualTo(default(CharacterFaceShape)));
             Assert.That(legacy.bodyShape, Is.EqualTo(default(CharacterBodyShape)));
             Assert.That(legacy.hairColor, Is.Zero);
+            Assert.That(legacy.hairAccentTint, Is.Zero);
+            var retired = JsonUtility.FromJson<CharacterLook>("{\"bodyShape\":{\"height\":20,\"legs\":100}}").Validated();
+            Assert.That(retired.bodyShape, Is.EqualTo(new CharacterBodyShape { height = 20 }));
         }
 
         [TestCase(0, 1)]
@@ -146,7 +150,8 @@ namespace Workerborn.Tests
                 Vector3 originalScale = model.transform.localScale;
                 var driver = CharacterDeformation.Attach(model.transform, definition, look);
                 Assert.That(model.transform.localScale.y, Is.EqualTo(originalScale.y * 1.05f).Within(.001f));
-                Assert.That(model.transform.localScale.x, Is.EqualTo(originalScale.x * 1.0125f).Within(.001f));
+                Assert.That(model.transform.localScale.x, Is.EqualTo(originalScale.x * 1.05f).Within(.001f));
+                Assert.That(model.transform.localScale.z, Is.EqualTo(originalScale.z * 1.05f).Within(.001f));
                 var arm = model.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.LeftUpperArm);
                 Vector3 scaledArm = arm.localScale;
                 var chest = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == $"{armor}_Armor_004_Chest");
@@ -179,7 +184,7 @@ namespace Workerborn.Tests
 
         [TestCase(0, 4)]
         [TestCase(1, 10)]
-        public void LegProportionsTradeTorsoLengthAndHairFollowsTheFinalHead(int body, int hairIndex)
+        public void HeightScalesHeadUniformlyAndLengthensLegsRelativelyWhileHairFollows(int body, int hairIndex)
         {
             var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
             var look = new CharacterLook { body = body, hair = hairIndex, face = 1, outfit = 3 };
@@ -198,19 +203,27 @@ namespace Workerborn.Tests
                 float armSpan = ArmSpan();
                 float height = head.position.y - foot.position.y;
                 float hipHeight = hips.position.y - foot.position.y;
+                Vector3 headScale = head.lossyScale;
+                Vector3 rootScale = model.transform.localScale;
                 var hair = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == $"Hair_{hairIndex:00}");
                 var attachment = model.GetComponentsInChildren<ParentConstraint>().Single(c => c.sourceCount == 1 &&
                     c.GetSource(0).sourceTransform == head && hair.bones.Any(b => b == c.transform || b.IsChildOf(c.transform)));
                 for (int direction = -100; direction <= 100; direction += 200)
                 {
-                    driver.ApplyLook(look.With(AppearanceControl.Legs, direction));
+                    float heightScale = CharacterProportions.HeightScale(direction);
+                    driver.ApplyLook(look.With(AppearanceControl.Height, direction));
                     driver.Advance(.1f);
-                    Assert.That(head.position.y - foot.position.y, Is.EqualTo(height).Within(.025f));
-                    Assert.That((hips.position.y - foot.position.y - hipHeight) * direction, Is.Positive);
-                    Assert.That(ArmSpan(), Is.EqualTo(armSpan).Within(.002f));
+                    float currentHeight = head.position.y - foot.position.y;
+                    Assert.That(currentHeight, Is.EqualTo(height * heightScale).Within(.025f));
+                    Assert.That(((hips.position.y - foot.position.y) / currentHeight - hipHeight / height) * direction, Is.Positive);
+                    Assert.That(ArmSpan(), Is.EqualTo(armSpan * heightScale).Within(.003f));
+                    Assert.That(Vector3.Distance(model.transform.localScale, rootScale * heightScale), Is.LessThan(.001f));
+                    Assert.That(head.lossyScale.x / headScale.x, Is.EqualTo(heightScale).Within(.002f));
+                    Assert.That(head.lossyScale.y / headScale.y, Is.EqualTo(heightScale).Within(.002f));
+                    Assert.That(head.lossyScale.z / headScale.z, Is.EqualTo(heightScale).Within(.002f));
                     Assert.That(Vector3.Distance(attachment.transform.position, head.position), Is.LessThan(.003f));
                     for (int frame = 0; frame < 20; frame++) driver.Advance(.01f);
-                    Assert.That(head.position.y - foot.position.y, Is.EqualTo(height).Within(.025f));
+                    Assert.That(head.position.y - foot.position.y, Is.EqualTo(height * heightScale).Within(.025f));
                     Assert.That(Vector3.Distance(attachment.transform.position, head.position), Is.LessThan(.003f));
                 }
                 driver.ApplyLook(look);
@@ -233,6 +246,8 @@ namespace Workerborn.Tests
                 var hair = renderers.Single(r => r.name == $"Hair_{hairIndex:00}");
                 var originals = face.sharedMaterials;
                 var hairOriginal = hair.sharedMaterials[0];
+                var originalReflection = hairOriginal.GetTexture("_ReflectionColorTex");
+                var originalRim = hairOriginal.GetColor("_RimColor");
                 var driver = CharacterDeformation.Attach(model.transform, definition, look);
                 var custom = look.WithTint(AppearanceControl.HairColor, CharacterLook.PackTint(30, 120, 225))
                     .WithTint(AppearanceControl.BrowColor, CharacterLook.PackTint(0, 0, 0))
@@ -247,8 +262,42 @@ namespace Workerborn.Tests
                 Assert.That(skin.GetTexture("_Main3rdTex").name, Is.EqualTo(body == 0 ? "BrowFemale" : "BrowMale"));
                 Assert.That(eyes.GetTexture("_Main2ndTex").name, Is.EqualTo("Eye"));
                 Assert.That(tintedHair.GetTexture("_Main2ndTex").name, Is.EqualTo(hairIndex == 10 ? "Hair10" : "Hair"));
+                Assert.That(tintedHair.GetTexture("_Main3rdTex").name,
+                    Is.EqualTo(hairIndex == 10 ? "Hair10Gradient" : "HairGradient"));
+                Assert.That(tintedHair.GetFloat("_UseMain3rdTex"), Is.EqualTo(1));
+                Assert.That(tintedHair.GetColor("_Color3rd"), Is.EqualTo(tintedHair.GetColor("_Color2nd")));
+                Assert.That(tintedHair.GetTexture("_ReflectionColorTex").name,
+                    Is.EqualTo(hairIndex == 10 ? "Hair10Reflection" : "Hair"));
+                if (hairIndex == 10)
+                    Assert.That(tintedHair.GetTexture("_RimColorTex").name, Is.EqualTo("Hair10"));
+                Assert.That(tintedHair.GetTexture("_MatCapBlendMask"), Is.SameAs(hairOriginal.GetTexture("_MatCapBlendMask")));
+                Assert.That(tintedHair.GetColor("_ReflectionColor").b, Is.GreaterThan(tintedHair.GetColor("_ReflectionColor").r));
                 Assert.That(originals.All(m => m.GetFloat("_UseMain2ndTex") == 0), Is.True);
                 Assert.That(hairOriginal.GetFloat("_UseMain2ndTex"), Is.Zero);
+                var twoColors = custom.WithTint(AppearanceControl.HairAccentColor, CharacterLook.PackTint(220, 65, 30));
+                driver.ApplyLook(twoColors);
+                Assert.That(tintedHair.GetColor("_Color2nd"), Is.EqualTo(P09TintMaterials.TintColor(custom.hairTint)));
+                Assert.That(tintedHair.GetColor("_Color3rd"), Is.EqualTo(P09TintMaterials.TintColor(twoColors.hairAccentTint)));
+                Assert.That(tintedHair.GetColor("_ReflectionColor").r, Is.GreaterThan(tintedHair.GetColor("_ReflectionColor").b));
+                Assert.That(tintedHair.GetColor("_RimColor").r, Is.GreaterThan(tintedHair.GetColor("_RimColor").b));
+                driver.ApplyLook(custom.WithTint(AppearanceControl.HairColor, CharacterLook.PackTint(0, 0, 0)));
+                foreach (string property in new[] { "_Color2nd", "_Color3rd" })
+                {
+                    Color black = tintedHair.GetColor(property);
+                    Assert.That(black.r + black.g + black.b, Is.EqualTo(0f).Within(.0001f), property);
+                }
+                foreach (string property in new[] { "_ReflectionColor", "_RimColor", "_RimIndirColor" })
+                {
+                    Color shine = tintedHair.GetColor(property);
+                    Assert.That(shine.r, Is.EqualTo(shine.g).Within(.0001f), property);
+                    Assert.That(shine.b, Is.EqualTo(shine.g).Within(.0001f), property);
+                    Assert.That(shine.maxColorComponent, Is.LessThanOrEqualTo(.161f), property);
+                }
+                Assert.That(hairOriginal.GetTexture("_ReflectionColorTex"), Is.SameAs(originalReflection));
+                Assert.That(hairOriginal.GetColor("_RimColor"), Is.EqualTo(originalRim));
+                driver.ApplyLook(look.WithTint(AppearanceControl.HairAccentColor, twoColors.hairAccentTint));
+                Assert.That(tintedHair.GetFloat("_UseMain2ndTex"), Is.Zero);
+                Assert.That(tintedHair.GetFloat("_UseMain3rdTex"), Is.EqualTo(1));
                 driver.ApplyLook(custom.WithTint(AppearanceControl.BrowColor, CharacterLook.PackTint(210, 60, 80)));
                 Assert.That(face.sharedMaterials.Single(m => m.name.Contains("_Skin")), Is.SameAs(skin));
                 Assert.That(hair.sharedMaterials[0], Is.SameAs(tintedHair));

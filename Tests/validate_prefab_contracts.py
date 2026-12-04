@@ -174,7 +174,7 @@ for cell in cells:
         assert preview['m_Script']['guid']==UI_GUIDS['RawImage'] and preview['m_RaycastTarget']==0
         expected='Hair' if cell['part']==1 else 'Faces'
         assert GUIDS[preview['m_Texture']['guid']]==CONTENT/f'Resources/P09Previews/{expected}.png'
-assert sorted(row['part'] for row in creator['morphSelectors'])==list(range(8,20))+[21,22,23,24]
+assert sorted(row['part'] for row in creator['morphSelectors'])==list(range(8,19))+[21,22,23,24]
 def check_integer_slider(pointer,minimum):
     control=creator_ref(pointer)
     creator_script(control,'UI/AppearanceSliderView.cs')
@@ -200,7 +200,7 @@ for selector in creator['morphSelectors']:
     check_integer_slider(selector['control'],-100)
 picker=creator_ref(creator['colorPicker'])
 creator_script(picker,'UI/AppearanceColorPickerView.cs')
-assert sorted(c['part'] for c in picker['channels'])==[3,4,5,26] and len(picker['presets'])==12
+assert sorted(c['part'] for c in picker['channels'])==[3,4,5,26,27] and len(picker['presets'])==12
 for entry in picker['channels']+picker['presets']:
     assert creator_ref(entry['button'])['m_Script']['guid']==UI_GUIDS['Button']
     assert creator_ref(entry['swatch'])['m_Script']['guid']==UI_GUIDS['Image']
@@ -216,9 +216,24 @@ for page in creator['pages']:
     for side,x in [('left',0),('right',1)]:
         panel=creator_ref(page[side])
         assert panel['m_AnchorMin']==panel['m_AnchorMax']=={'x':x,'y':.5}, 'Side panels must be screen-anchored'
+color_page=next(page for page in creator['pages'] if page['category']==3)
+assert not creator_ref(color_page['left'])['m_Children'], 'The color tab should leave the left side empty.'
+def in_color_panel(component):
+    owner=creator_ref(creator_ref(component)['m_GameObject'])
+    transform=next(ref['component'] for ref in owner['m_Component']
+                   if kind(creator_rows[ref['component']['fileID']])=='RectTransform')
+    while transform['fileID']:
+        if transform==color_page['right']:
+            return True
+        transform=creator_ref(transform)['m_Father']
+    return False
+for entry in picker['channels']+picker['presets']:
+    assert in_color_panel(entry['button']) and in_color_panel(entry['swatch'])
+for field in ('wheel','brightness','currentColor','colorValue','defaultColor','channelTitle'):
+    assert in_color_panel(picker[field]), f'{field} belongs in the consolidated right-hand color panel.'
 # Preview and tint images are independently authored, not renderer assets
 # mutated by a colour edit or an offscreen camera.
-for name in ('Hair','Hair10','Eye','SkinFemale','SkinMale','BrowFemale','BrowMale'):
+for name in ('Hair','Hair10','HairGradient','Hair10Gradient','Hair10Reflection','Eye','SkinFemale','SkinMale','BrowFemale','BrowMale'):
     assert (CONTENT/f'Resources/P09Tints/{name}.png').is_file()
 libpath=CONTENT/'Resources/P09AppearanceLibrary.asset'
 library=body(documents(libpath)[0])

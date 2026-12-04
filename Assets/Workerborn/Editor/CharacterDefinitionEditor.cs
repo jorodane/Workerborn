@@ -124,7 +124,8 @@ namespace Workerborn.Editor
             showP09Body = EditorGUILayout.Foldout(showP09Body, "신체 비율", true);
             if (showP09Body)
                 foreach (AppearanceControl control in Enum.GetValues(typeof(AppearanceControl)))
-                    if (control >= AppearanceControl.Height && control < AppearanceControl.FullnessPreview && control != AppearanceControl.Build)
+                    if (control >= AppearanceControl.Height && control < AppearanceControl.FullnessPreview &&
+                        control is not (AppearanceControl.Build or AppearanceControl.Legs))
                         Control(control);
             showP09Color = EditorGUILayout.Foldout(showP09Color, "색상", true);
             if (showP09Color)
@@ -153,6 +154,7 @@ namespace Workerborn.Editor
                         property.FindPropertyRelative(preset).intValue = 0;
                 }
                 Tint(AppearanceControl.HairColor, "hairTint", "hairColor");
+                Tint(AppearanceControl.HairAccentColor, "hairAccentTint", null);
                 Tint(AppearanceControl.BrowColor, "browTint", null);
                 Tint(AppearanceControl.EyeColor, "eyeTint", "eyeColor");
                 Tint(AppearanceControl.SkinColor, "skinTint", "skinColor");

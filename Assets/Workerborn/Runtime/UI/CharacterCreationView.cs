@@ -37,7 +37,7 @@ namespace Workerborn
             AppearanceControl.EyeSize, AppearanceControl.EyeSpacing, AppearanceControl.EyeHeight,
             AppearanceControl.NoseHeight, AppearanceControl.NoseWidth, AppearanceControl.MouthSize,
             AppearanceControl.JawWidth, AppearanceControl.ChinLength,
-            AppearanceControl.Height, AppearanceControl.Shoulders, AppearanceControl.Arms, AppearanceControl.Legs,
+            AppearanceControl.Height, AppearanceControl.Shoulders, AppearanceControl.Arms,
             AppearanceControl.Waist, AppearanceControl.Hips, AppearanceControl.Abdomen, AppearanceControl.Bust
         };
 

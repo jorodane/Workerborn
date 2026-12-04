@@ -51,7 +51,7 @@ namespace Workerborn
         internal bool Bind(Action<AppearanceControl, int> change)
         {
             apply = change;
-            if (channels == null || channels.Length != 4 || presets == null || presets.Length != 12 ||
+            if (channels == null || channels.Length != 5 || presets == null || presets.Length != 12 ||
                 wheel == null || brightness == null || currentColor == null || colorValue == null || channelTitle == null)
                 return false;
             bool BindButton(Button button, Action action)
@@ -95,12 +95,12 @@ namespace Workerborn
 
         private static int DisplayTint(CharacterLook look, AppearanceControl channel)
         {
-            int custom = look.TintOf(channel);
+            int custom = channel == AppearanceControl.HairAccentColor ? look.EffectiveHairAccentTint : look.TintOf(channel);
             if (custom != 0)
                 return custom;
             return channel switch
             {
-                AppearanceControl.HairColor => legacyHair[look.hairColor] + 1,
+                AppearanceControl.HairColor or AppearanceControl.HairAccentColor => legacyHair[look.hairColor] + 1,
                 AppearanceControl.EyeColor => legacyEye[look.eyeColor] + 1,
                 AppearanceControl.SkinColor => legacySkin[look.skinColor] + 1,
                 _ => 0x4A2939 + 1
@@ -150,11 +150,14 @@ namespace Workerborn
 
             int current = DisplayTint(look, active);
             currentColor.color = P09TintMaterials.TintColor(current);
-            colorValue.text = tint == 0
-                ? (active == AppearanceControl.BrowColor || look.ValueOf(active) == 0 ? "기본 색상" : CharacterLook.DisplayValue(active, look.ValueOf(active)))
-                : "#" + (tint - 1).ToString("X6", CultureInfo.InvariantCulture);
+            colorValue.text = tint != 0
+                ? "#" + (tint - 1).ToString("X6", CultureInfo.InvariantCulture)
+                : active == AppearanceControl.HairAccentColor && look.hairTint != 0
+                    ? "머리 1과 동일"
+                    : (active == AppearanceControl.BrowColor || look.ValueOf(active) == 0
+                        ? "기본 색상" : CharacterLook.DisplayValue(active, look.ValueOf(active)));
             defaultColor.interactable = supported;
-            wheel.Show(hue, saturation, value, supported);
+            wheel.Show(hue, saturation, supported);
             brightness.Refresh(Mathf.RoundToInt(value * 100f), supported);
         }
     }

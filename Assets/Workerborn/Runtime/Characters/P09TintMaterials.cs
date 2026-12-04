@@ -72,7 +72,9 @@ namespace Workerborn
                 return selected;
 
             bool useBrow = brow != null && look.browTint != 0;
-            if (tint == 0 && !useBrow || !selected.HasProperty("_UseMain2ndTex"))
+            bool hair = surface is Surface.Hair or Surface.Hair10;
+            int accent = hair ? look.EffectiveHairAccentTint : 0;
+            if (tint == 0 && accent == 0 && !useBrow || !selected.HasProperty("_UseMain2ndTex"))
                 return selected;
             var key = (selected, surface);
             if (!instances.TryGetValue(key, out var material) || material == null)
@@ -81,8 +83,57 @@ namespace Workerborn
                 instances[key] = material;
             }
             SetLayer(material, 2, tint == 0 ? null : Layer(primary), tint);
-            SetLayer(material, 3, useBrow ? Layer(brow) : null, look.browTint);
+            if (hair)
+            {
+                SetLayer(material, 3, Layer(primary + "Gradient"), accent);
+                ApplyHairLighting(material, selected, primary, accent);
+            }
+            else
+                SetLayer(material, 3, useBrow ? Layer(brow) : null, look.browTint);
             return material;
+        }
+
+        private static void ApplyHairLighting(Material material, Material original, string primary, int accent)
+        {
+            // P09 also samples its old colored diffuse in the specular
+            // channel (and in the Hair_10 rim channel). Changing the albedo
+            // alone leaves the original red/blue band visible in reflections.
+            // Keep the authored lighting/masks, but replace their color inputs
+            // on the actor's private copy. The metal MatCap stays as authored.
+            Color color = TintColor(accent);
+            // Even pitch-black pigment reflects a little light. Keep that
+            // minimum achromatic rather than resurrecting the vendor hue.
+            float neutralLight = Mathf.Max(0f, .16f - color.maxColorComponent);
+            Color light = new Color(color.r + neutralLight, color.g + neutralLight, color.b + neutralLight, 1f);
+            bool special = primary == "Hair10";
+            SetLightingTexture(material, "_ReflectionColorTex", Layer(special ? "Hair10Reflection" : primary));
+            if (special)
+                SetLightingTexture(material, "_RimColorTex", Layer(primary));
+            SetLightingColor(material, original, "_ReflectionColor", light);
+            SetLightingColor(material, original, "_RimColor", light);
+            SetLightingColor(material, original, "_RimIndirColor", light);
+            // Neutralize the old palette's multiplicative shadow colors; a
+            // gray or black hairstyle should have no residual colored shade.
+            SetLightingColor(material, original, "_ShadowColor", Color.white);
+            SetLightingColor(material, original, "_Shadow2ndColor", Color.white);
+            SetLightingColor(material, original, "_Shadow3rdColor", Color.white);
+            SetLightingColor(material, original, "_RimShadeColor", Color.white);
+            SetLightingColor(material, original, "_ShadowBorderColor", Color.white);
+        }
+
+        private static void SetLightingTexture(Material material, string property, Texture2D texture)
+        {
+            if (material.HasProperty(property) && texture != null)
+                material.SetTexture(property, texture);
+        }
+
+        private static void SetLightingColor(Material material, Material original, string property, Color tint)
+        {
+            if (!material.HasProperty(property))
+                return;
+            var authored = original.GetColor(property);
+            float strength = authored.grayscale;
+            material.SetColor(property, new Color(tint.r * strength, tint.g * strength, tint.b * strength, authored.a));
         }
 
         private static void SetLayer(Material material, int index, Texture2D layer, int packed)

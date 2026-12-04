@@ -143,7 +143,7 @@ namespace Workerborn
         internal float DisplayedFullness => displayedFullness;
         internal float EffectiveAbdomen => look.bodyShape.AbdomenWithFullness(displayedFullness);
         internal bool UsesMeshShapes => library != null;
-        internal float HeightFactor => 1f + look.bodyShape.height * .001f;
+        internal float HeightFactor => CharacterProportions.HeightScale(look.bodyShape.height);
 
         public static CharacterDeformation Attach(Transform visual, CharacterDefinition definition, CharacterLook look)
         {
@@ -234,7 +234,7 @@ namespace Workerborn
             RestorePose();
             look = validated;
             proportions = MeasureProportions(look.bodyShape);
-            transform.localScale = Vector3.Scale(baseVisualScale, new Vector3(proportions.Breadth, proportions.Height, proportions.Breadth));
+            transform.localScale = baseVisualScale * proportions.Height;
             if (library != null)
             {
                 if (refreshWardrobe || visibilityChanged || visible.Count == 0)
@@ -391,9 +391,9 @@ namespace Workerborn
             CorrectEyePivot("eye_L");
             CorrectEyePivot("eye_R");
             var body = look.bodyShape;
-            // The rest-pose vertical span transferred to the legs is
-            // subtracted from the upper body. Counter-scale the independent
-            // head and shoulder chains so their sizes are not tied to legs.
+            // Taller characters allocate slightly more of their stature
+            // to the legs. Counter-scale the independent head and shoulder
+            // chains so their sizes follow only uniform height (and arms).
             float torso = proportions.Torso;
             if (waist != null && waist.parent == hips && head != null && head.IsChildOf(waist) &&
                 !Mathf.Approximately(torso, 1f))
@@ -412,7 +412,7 @@ namespace Workerborn
             ScaleChain("Arm_L", "hand_L", arm);
             ScaleChain("Arm_R", "hand_R", arm);
             float leg = proportions.Legs;
-            bool anchorFeet = keepFeetGrounded && hips != null && leftFoot != null && rightFoot != null && body.legs != 0;
+            bool anchorFeet = keepFeetGrounded && hips != null && leftFoot != null && rightFoot != null && !Mathf.Approximately(leg, 1f);
             float footHeight = anchorFeet ? Mathf.Min(leftFoot.position.y, rightFoot.position.y) : 0f;
             ScaleChain("Upper_Leg_L", "Foot_L", leg);
             ScaleChain("Upper_Leg_R", "Foot_R", leg);

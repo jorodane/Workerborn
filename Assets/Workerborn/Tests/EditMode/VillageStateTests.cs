@@ -1408,11 +1408,16 @@ namespace Workerborn.Tests
             state.RebirthPersonalLife();
             Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
             Assert.That(state.TryDepartIncarnation(IncarnationDeparture.EditAppearance), Is.True);
-            // A pending departure survives saving, but changing the look is
-            // not recorded until the next incarnation is confirmed.
+            // A live authority/network snapshot retains the departure,
+            // but disk persistence drops unconfirmed appearance edits.
             state = VillageState.Restore(state.Export(), rules);
             Assert.That(state.Departure, Is.EqualTo(IncarnationDeparture.EditAppearance));
             Assert.That(state.LifeLook, Is.EqualTo(first));
+            var stored = VillageState.Restore(state.Export().ForStorage(), rules);
+            Assert.That(stored.Departure, Is.EqualTo(IncarnationDeparture.None));
+            Assert.That(stored.AwaitingIncarnation, Is.True);
+            Assert.That(stored.LifeLook, Is.EqualTo(first));
+            Assert.That(state.Departure, Is.EqualTo(IncarnationDeparture.EditAppearance));
             Assert.That(state.TryIncarnate(first.ToSelection()), Is.True);
             Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
             Assert.That(state.Departure, Is.EqualTo(IncarnationDeparture.None));
