@@ -15,35 +15,31 @@ namespace Workerborn
     // character; the launch menu only establishes the portable identity.
     public sealed class CharacterCreationView : MonoBehaviour
     {
-        private enum Category { Basic, Face, Body }
-
-        [Serializable]
-        private sealed class LookSelector
-        {
-            public AppearanceControl part;
-            public RectTransform bubble;
-            public TMP_Text value;
-            public Button previous;
-            public Button next;
-        }
-
         [Serializable]
         private sealed class MorphSelector
         {
             public AppearanceControl part;
-            public RectTransform bubble;
-            public TMP_Text value;
-            public Slider slider;
+            public AppearanceSliderView control;
         }
 
         [Serializable]
         private sealed class AppearancePage
         {
-            public Category category;
+            public AppearanceCategory category;
             public GameObject page;
             public Button button;
+            public Button reset;
             public RectTransform left, right;
         }
+
+        private static readonly AppearanceControl[] MorphParts =
+        {
+            AppearanceControl.EyeSize, AppearanceControl.EyeSpacing, AppearanceControl.EyeHeight,
+            AppearanceControl.NoseHeight, AppearanceControl.NoseWidth, AppearanceControl.MouthSize,
+            AppearanceControl.JawWidth, AppearanceControl.ChinLength,
+            AppearanceControl.Height, AppearanceControl.Shoulders, AppearanceControl.Arms, AppearanceControl.Legs,
+            AppearanceControl.Waist, AppearanceControl.Hips, AppearanceControl.Abdomen, AppearanceControl.Bust
+        };
 
         [SerializeField] private GameObject profilePanel;
         [SerializeField] private TMP_Text profileHeading;
@@ -55,7 +51,11 @@ namespace Workerborn
         [SerializeField] private RectTransform cloudPanel;
         [SerializeField] private TMP_Text heading;
         [SerializeField] private TMP_Text continuity;
-        [SerializeField] private LookSelector[] selectors;
+        [SerializeField] private AppearanceChoiceCell[] choices;
+        [SerializeField] private TMP_Text beardValue;
+        [SerializeField] private Button previousBeard;
+        [SerializeField] private Button nextBeard;
+        [SerializeField] private AppearanceColorPickerView colorPicker;
         [SerializeField] private MorphSelector[] morphSelectors;
         [SerializeField] private AppearancePage[] pages;
         [SerializeField] private GameObject tabBar;
@@ -74,13 +74,12 @@ namespace Workerborn
         private CharacterCreationFlow.Request request;
         private VillagePrototype world;
         private CharacterLook original, draft;
-        private Category category;
-        private int fullnessPreview;
-        private bool finishing, bindingsReady, refreshingControls;
+        private AppearanceCategory category;
+        private bool finishing, bindingsReady;
         private bool IsLifeEditor => request?.Mode is CharacterCreationMode.FirstLife or CharacterCreationMode.Rebirth;
         internal CharacterLook DraftLook => draft;
         internal bool IsReady { get; private set; }
-        internal bool AllowsWorldNavigation => IsLifeEditor && world != null && IsReady && !finishing &&
+        internal bool AllowsEditorInput => IsLifeEditor && world != null && IsReady && !finishing &&
             arrivalConfirmation != null && !arrivalConfirmation.activeSelf;
 
         private void Awake() => request = CharacterCreationFlow.Attach(this);
@@ -123,22 +122,11 @@ namespace Workerborn
                     return;
                 }
                 heading.text = request.Life == 1 ? "첫 생의 모습" : $"{request.Life}번째 생의 모습";
-                foreach (var selector in selectors)
+                if (!BindAppearanceControls())
                 {
-                    var row = selector;
-                    row.previous.onClick.AddListener(() => Cycle(row.part, -1));
-                    row.next.onClick.AddListener(() => Cycle(row.part, 1));
-                    row.previous.interactable = row.next.interactable = world.PlayerActor.Appearance.UsesP09;
-                }
-                foreach (var selector in morphSelectors)
-                {
-                    var row = selector;
-                    row.slider.onValueChanged.AddListener(value => ChangeMorph(row.part, Mathf.RoundToInt(value)));
-                }
-                foreach (var tab in pages)
-                {
-                    var page = tab;
-                    page.button.onClick.AddListener(() => SelectCategory(page.category));
+                    Debug.LogError("CharacterCreation scene has incomplete choice, color or slider bindings.", this);
+                    FinishScene(null);
+                    return;
                 }
                 ShowCategory();
                 confirm.onClick.AddListener(AskArrival);
@@ -147,7 +135,6 @@ namespace Workerborn
                 confirmArrival.onClick.AddListener(ConfirmLife);
                 keepEditing.onClick.AddListener(DismissArrivalConfirmation);
                 RefreshLook();
-                PositionBubbles();
             }
             else
             {
@@ -235,58 +222,30 @@ namespace Workerborn
             confirm = RequireButton(confirm, "Confirm");
             cancel = RequireButton(cancel, "Cancel");
             reset = RequireButton(reset, "Reset look");
-            var authored = selectors ?? Array.Empty<LookSelector>();
-            selectors = Enum.GetValues(typeof(AppearanceControl)).Cast<AppearanceControl>()
-                .Where(part => part < AppearanceControl.EyeSize).Select(part =>
+            choices = cloudPanel != null ? cloudPanel.GetComponentsInChildren<AppearanceChoiceCell>(true) :
+                Array.Empty<AppearanceChoiceCell>();
+            foreach (var part in new[] { AppearanceControl.Body, AppearanceControl.Hair, AppearanceControl.Face, AppearanceControl.Expression })
             {
-                var row = authored.FirstOrDefault(entry => entry != null && entry.part == part) ??
-                    new LookSelector { part = part };
-                row.bubble = Require(row.bubble, part + " bubble");
-                if (row.bubble != null)
-                {
-                    row.value = Require(row.value, part + " value", row.bubble);
-                    row.previous = RequireButton(row.previous, "Previous " + part, row.bubble);
-                    row.next = RequireButton(row.next, "Next " + part, row.bubble);
-                }
-                return row;
-            }).ToArray();
+                var range = CharacterLook.RangeOf(part);
+                if (!choices.Where(cell => cell.Part == part).Select(cell => cell.Value).OrderBy(n => n)
+                    .SequenceEqual(Enumerable.Range(range.Minimum, range.Maximum - range.Minimum + 1)))
+                    missing.Add(part + " choice grid");
+            }
+            beardValue = Require(beardValue, "Beard value");
+            previousBeard = RequireButton(previousBeard, "Previous Beard");
+            nextBeard = RequireButton(nextBeard, "Next Beard");
+            colorPicker = Require(colorPicker, "Color page");
             var authoredMorphs = morphSelectors ?? Array.Empty<MorphSelector>();
-            morphSelectors = Enum.GetValues(typeof(AppearanceControl)).Cast<AppearanceControl>()
-                .Where(part => part >= AppearanceControl.EyeSize).Select(part =>
+            morphSelectors = MorphParts.Select(part =>
             {
                 var row = authoredMorphs.FirstOrDefault(entry => entry != null && entry.part == part) ??
                     new MorphSelector { part = part };
-                row.bubble = Require(row.bubble, part + " bubble");
-                if (row.bubble != null)
-                {
-                    row.value = Require(row.value, part + " value", row.bubble);
-                    row.slider = Require(row.slider, part + " slider", row.bubble);
-                    if (row.slider != null)
-                    {
-                        if (row.slider.onValueChanged == null)
-                            row.slider.onValueChanged = new Slider.SliderEvent();
-                        var handle = Require(row.slider.handleRect, "Handle", row.slider.transform);
-                        var fill = Require(row.slider.fillRect, "Fill", row.slider.transform);
-                        if (handle != null && fill != null)
-                        {
-                            row.slider.handleRect = handle;
-                            row.slider.fillRect = fill;
-                            if (row.slider.targetGraphic == null)
-                                row.slider.targetGraphic = handle.GetComponent<Graphic>();
-                        }
-                        if (row.slider.targetGraphic == null)
-                            missing.Add(part + " slider target graphic");
-                        var range = CharacterLook.RangeOf(part);
-                        row.slider.minValue = range.Minimum;
-                        row.slider.maxValue = range.Maximum;
-                        row.slider.wholeNumbers = true;
-                    }
-                }
+                row.control = Require(row.control, part + " bubble");
                 return row;
             }).ToArray();
             tabBar = RequireObject(tabBar, "Appearance tabs");
             var authoredPages = pages ?? Array.Empty<AppearancePage>();
-            pages = Enum.GetValues(typeof(Category)).Cast<Category>().Select(tab =>
+            pages = Enum.GetValues(typeof(AppearanceCategory)).Cast<AppearanceCategory>().Select(tab =>
             {
                 var page = authoredPages.FirstOrDefault(entry => entry != null && entry.category == tab) ??
                     new AppearancePage { category = tab };
@@ -296,6 +255,7 @@ namespace Workerborn
                 {
                     page.left = Require(page.left, tab + " left", page.page.transform);
                     page.right = Require(page.right, tab + " right", page.page.transform);
+                    page.reset = RequireButton(page.reset, "Reset " + tab, page.page.transform);
                 }
                 return page;
             }).ToArray();
@@ -315,6 +275,29 @@ namespace Workerborn
             return missing.Count == 0;
         }
 
+        private bool BindAppearanceControls()
+        {
+            foreach (var cell in choices)
+                if (!cell.Bind(ChangePart))
+                    return false;
+            foreach (var selector in morphSelectors)
+            {
+                var row = selector;
+                var (low, high) = CharacterLook.RangeOf(row.part);
+                if (!row.control.Bind(low, high, value => ChangePart(row.part, value)))
+                    return false;
+            }
+            previousBeard.onClick.AddListener(() => CycleBeard(-1));
+            nextBeard.onClick.AddListener(() => CycleBeard(1));
+            foreach (var entry in pages)
+            {
+                var page = entry;
+                page.button.onClick.AddListener(() => SelectCategory(page.category));
+                page.reset.onClick.AddListener(() => ResetCategory(page.category));
+            }
+            return colorPicker.Bind(ChangeColor);
+        }
+
         private void Update()
         {
             if (finishing || !IsReady)
@@ -325,61 +308,20 @@ namespace Workerborn
                 Finish(null);
                 return;
             }
-            if ((IsLifeEditor || !characterName.isFocused) && EventSystem.current?.currentInputModule is InputSystemUIInputModule input &&
+            var selected = EventSystem.current?.currentSelectedGameObject;
+            bool typing = selected != null && selected.GetComponent<TMP_InputField>()?.isFocused == true;
+            if (!typing && EventSystem.current?.currentInputModule is InputSystemUIInputModule input &&
                 input.cancel?.action?.WasPressedThisFrame() == true)
                 Cancel();
         }
 
-        private void LateUpdate()
+        private void SelectCategory(AppearanceCategory next)
         {
-            if (world != null && !finishing)
-                PositionBubbles();
-        }
-
-        private void PositionBubbles()
-        {
-            var camera = world.WorldCamera;
-            var actor = world.PlayerActor;
-            Vector3 feet = actor.transform.position;
-            float height = actor.VisualHeight;
-            Vector3 target = category == Category.Face ? world.CameraRig.AppearanceHeadFocus :
-                feet + Vector3.up * height * .55f;
-            Vector2 Project(Vector3 position)
-            {
-                RectTransformUtility.ScreenPointToLocalPointInRectangle(cloudPanel,
-                    camera.WorldToScreenPoint(position), null, out var point);
-                return point;
-            }
-
-            var page = pages.First(entry => entry.category == category);
-            Vector2 center = Project(target);
-            float radius = category == Category.Face ? height * .100f : height * .235f;
-            float halfWidth = Mathf.Max(38f, Mathf.Abs(Project(target + camera.transform.right * radius).x - center.x));
-            Rect viewport = cloudPanel.rect;
-            void Place(RectTransform stack, float side)
-            {
-                Vector2 size = stack.rect.size;
-                float lower = viewport.yMin + size.y * .5f + 110f;
-                float upper = viewport.yMax - size.y * .5f - 136f;
-                float y = lower <= upper ? Mathf.Clamp(center.y, lower, upper) : (lower + upper) * .5f;
-                float x = center.x + side * (halfWidth + size.x * .5f + 16f);
-                stack.anchoredPosition = new Vector2(
-                    Mathf.Clamp(x, viewport.xMin + size.x * .5f + 12f, viewport.xMax - size.x * .5f - 12f), y);
-            }
-            Place(page.left, -1f);
-            Place(page.right, 1f);
-        }
-
-        private void SelectCategory(Category next)
-        {
-            if (!AllowsWorldNavigation || category == next)
+            if (!AllowsEditorInput || category == next)
                 return;
-            if (category == Category.Body)
-                ClearFullnessPreview();
             category = next;
             ShowCategory();
-            world.CameraRig.FocusAppearance(category == Category.Face);
-            PositionBubbles();
+            world.CameraRig.FocusAppearance(category is AppearanceCategory.Face or AppearanceCategory.Color);
         }
 
         private void ShowCategory()
@@ -395,59 +337,40 @@ namespace Workerborn
             tabBar.SetActive(true);
         }
 
-        private void ClearFullnessPreview()
-        {
-            fullnessPreview = 0;
-            world?.PreviewAppearanceFullness(null);
-            foreach (var selector in morphSelectors)
-                if (selector.part == AppearanceControl.FullnessPreview)
-                {
-                    SetSliderValue(selector.slider, 0);
-                    selector.value.text = "0%";
-                }
-        }
+        private bool CanEdit(AppearanceControl part) => AllowsEditorInput &&
+            world.PlayerActor.Appearance.UsesP09 && CharacterLook.Available(part, draft);
 
-        private void Cycle(AppearanceControl part, int step)
+        private void ChangePart(AppearanceControl part, int value)
         {
-            if (!AllowsWorldNavigation || !world.PlayerActor.Appearance.UsesP09 || !CharacterLook.Available(part, draft))
+            if (!CanEdit(part))
                 return;
-            var range = CharacterLook.RangeOf(part);
-            int count = range.Maximum - range.Minimum + 1;
-            int next = range.Minimum + (draft.ValueOf(part) - range.Minimum + step + count) % count;
-            draft = draft.With(part, next);
+            draft = draft.With(part, value);
             RefreshLook();
         }
 
-        private void SetSliderValue(Slider slider, int value)
+        private void ChangeColor(AppearanceControl part, int tint)
         {
-            bool wasRefreshing = refreshingControls;
-            refreshingControls = true;
-            slider.value = value;
-            refreshingControls = wasRefreshing;
+            if (!CanEdit(part))
+                return;
+            draft = draft.WithTint(part, tint);
+            RefreshLook();
         }
 
-        private void ChangeMorph(AppearanceControl part, int value)
+        private void CycleBeard(int direction) =>
+            ChangePart(AppearanceControl.Beard, (draft.beard + direction + CharacterLook.BeardCount + 1) % (CharacterLook.BeardCount + 1));
+
+        private void ResetCategory(AppearanceCategory tab)
         {
-            if (refreshingControls || !AllowsWorldNavigation || !world.PlayerActor.Appearance.UsesP09 || !CharacterLook.Available(part, draft))
+            if (!AllowsEditorInput)
                 return;
-            if (part == AppearanceControl.FullnessPreview)
-            {
-                fullnessPreview = Mathf.Clamp(value, 0, 100);
-                world.PreviewAppearanceFullness(fullnessPreview / 100f);
-                foreach (var selector in morphSelectors)
-                    if (selector.part == part)
-                        selector.value.text = CharacterLook.DisplayValue(part, fullnessPreview);
-                return;
-            }
-            draft = draft.With(part, value);
+            draft = draft.RestoreCategory(tab, original);
             RefreshLook();
         }
 
         private void ResetLook()
         {
-            if (!AllowsWorldNavigation)
+            if (!AllowsEditorInput)
                 return;
-            ClearFullnessPreview();
             draft = original;
             RefreshLook();
         }
@@ -455,20 +378,14 @@ namespace Workerborn
         private void RefreshLook()
         {
             bool supported = world.PlayerActor.Appearance.UsesP09;
-            foreach (var selector in selectors)
-            {
-                bool available = supported && CharacterLook.Available(selector.part, draft);
-                selector.previous.interactable = selector.next.interactable = available;
-                selector.value.text = available ? CharacterLook.DisplayValue(selector.part, draft.ValueOf(selector.part)) : "해당 없음";
-            }
+            foreach (var cell in choices)
+                cell.Refresh(draft, supported);
             foreach (var selector in morphSelectors)
-            {
-                bool available = supported && CharacterLook.Available(selector.part, draft);
-                int value = selector.part == AppearanceControl.FullnessPreview ? fullnessPreview : draft.ValueOf(selector.part);
-                selector.slider.interactable = available;
-                SetSliderValue(selector.slider, value);
-                selector.value.text = available ? CharacterLook.DisplayValue(selector.part, value) : "해당 없음";
-            }
+                selector.control.Refresh(draft.ValueOf(selector.part), supported && CharacterLook.Available(selector.part, draft));
+            bool beard = supported && CharacterLook.Available(AppearanceControl.Beard, draft);
+            previousBeard.interactable = nextBeard.interactable = beard;
+            beardValue.text = beard ? CharacterLook.DisplayValue(AppearanceControl.Beard, draft.beard) : "해당 없음";
+            colorPicker.Refresh(draft, supported);
             continuity.text = request.Life > 1
                 ? draft.SameAppearance(original) ? "이전 생과 같은 모습이에요." : "이전 생과 달라진 모습이에요."
                 : "실제 모습을 보며 원하는 외형을 선택하세요.";
@@ -489,10 +406,9 @@ namespace Workerborn
 
         private void AskArrival()
         {
-            if (!AllowsWorldNavigation)
+            if (!AllowsEditorInput)
                 return;
             world.Worker.Cancel();
-            ClearFullnessPreview();
             foreach (var page in pages) page.page.SetActive(false);
             tabBar.SetActive(false);
             arrivalQuestion.text = request.Mode == CharacterCreationMode.Rebirth ? "이 모습으로 환생할까요?" : "이 모습으로 첫 생을 시작할까요?";
@@ -534,8 +450,6 @@ namespace Workerborn
             finishing = true;
             IsReady = false;
             world?.Worker.Cancel();
-            if (world != null)
-                ClearFullnessPreview();
             StartCoroutine(CloseWithFade(result));
         }
 
@@ -583,8 +497,6 @@ namespace Workerborn
 
         private void OnDestroy()
         {
-            if (world != null)
-                world.PreviewAppearanceFullness(null);
             CharacterCreationFlow.ViewDestroyed(this);
         }
     }

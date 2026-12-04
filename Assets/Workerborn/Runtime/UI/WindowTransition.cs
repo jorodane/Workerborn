@@ -8,6 +8,8 @@ namespace Workerborn
     {
         [SerializeField, Tooltip("For movable windows, use a child containing the artwork and controls.")]
         private RectTransform motion;
+        [SerializeField, Tooltip("Let a layout/flow controller own the position while this transition animates only scale.")]
+        private bool scaleOnly;
         [SerializeField] private CanvasGroup opacity;
         [Header("Opening")]
         [SerializeField, Min(0f)] private float duration = .28f;
@@ -155,7 +157,8 @@ namespace Workerborn
         {
             if (motion != null)
             {
-                motion.anchoredPosition = pose.Position;
+                if (!scaleOnly)
+                    motion.anchoredPosition = pose.Position;
                 motion.localScale = pose.Scale;
             }
             if (opacity != null)

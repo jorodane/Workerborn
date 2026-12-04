@@ -389,6 +389,7 @@ namespace Workerborn.Tests
                 "Gameplay/Sit",
                 "Camera/OrbitMiddle",
                 "Camera/OrbitRight",
+                "Camera/OrbitLeft",
                 "Camera/Zoom",
                 "UI/Click",
                 "UI/Point"

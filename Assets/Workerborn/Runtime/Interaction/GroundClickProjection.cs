@@ -5,8 +5,8 @@ namespace Workerborn
     internal static class GroundClickProjection
     {
         // Rectangular maps have a walkable top, not four walkable box walls.
-        // In the clouds the visual cloud bank is wider than its NavMesh, and
-        // the editor deliberately renders no floor at all. Let such a click
+        // In the clouds the visual cloud bank is wider than its NavMesh.
+        // Let such a click
         // lead to the boundary *in the clicked direction*, never to a random
         // nearest side or an unreachable point outside that area.
         internal static bool TryFlatPoint(Ray ray, Bounds floor, Vector3 standing, bool clampToEdge,

@@ -271,15 +271,10 @@ namespace Workerborn
             var ui = HoveredUi = UiAt(cursor);
             if (game.IsAppearanceEditing)
             {
-                // Hidden scenery is still a real world with its NavMesh.
-                // Only floor clicks may move the character; no hidden
-                // interactable, item, nameplate or context menu can be hit.
+                // Editing is stationary. A left drag belongs to the camera,
+                // never to the hidden floor or any world interaction.
                 currentTarget = pressTarget = rightTarget = default;
                 ShowCursor(game.CameraRig.IsOrbiting ? InteractionCursor.Orbit : InteractionCursor.Default);
-                if (game.AppearanceNavigationAllowed && ui == null &&
-                    WorkerbornInput.Pressed("Gameplay/Interact") && game.Worker.AcceptsDirectMovement &&
-                    TryMovementPoint(cursor, out var destination))
-                    game.Worker.CommandMove(destination, WorkerbornInput.Held("Gameplay/Walk"));
                 return;
             }
             var plate = InteractiveNameplate(ui);
@@ -463,7 +458,7 @@ namespace Workerborn
         internal bool TryMovementPoint(Vector2 cursor, out Vector3 point)
         {
             point = default;
-            if (game == null || !WorkerbornInput.IsInView(game.WorldCamera, cursor))
+            if (game == null || game.IsAppearanceEditing || !WorkerbornInput.IsInView(game.WorldCamera, cursor))
                 return false;
             var ground = game.CurrentGroundCollider;
             if (ground == null || !ground.enabled || !ground.gameObject.activeInHierarchy)
@@ -486,8 +481,6 @@ namespace Workerborn
                 distance = hit.distance;
             }
 
-            if (game.IsAppearanceEditing)
-                return true;
             // The actual current map floor is independent of GPU picking.
             // Keep real meshes in front of it as blockers, as for item drops.
             if (TryWorldHit(ray, out var blocker) && blocker.collider != ground && blocker.distance <= distance)

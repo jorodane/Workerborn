@@ -3,6 +3,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Animations;
 
 namespace Workerborn.Tests
 {
@@ -38,6 +39,8 @@ namespace Workerborn.Tests
         {
             var look = new CharacterLook { body = 1, hair = 12, face = 3, outfit = 5, expression = 6, beard = 4,
                 skinColor = 3, hairColor = 8, eyeColor = 5,
+                hairTint = CharacterLook.PackTint(12, 34, 56), browTint = CharacterLook.PackTint(0, 0, 0),
+                eyeTint = CharacterLook.PackTint(78, 90, 123), skinTint = CharacterLook.PackTint(200, 180, 160),
                 faceShape = new CharacterFaceShape { eyeSize = 90, eyeSpacing = -21, chinLength = 50 },
                 bodyShape = new CharacterBodyShape { abdomen = -40, legs = 65, height = 32 } };
             var packet = new SessionPacket { type = SessionMessage.Command, action = CampaignAction.Incarnate,
@@ -132,7 +135,7 @@ namespace Workerborn.Tests
 
         [TestCase(0, "Fem")]
         [TestCase(1, "Male")]
-        public void AbdomenPreviewAndActualFullnessDriveTheSameOutfitBlendShape(int body, string armor)
+        public void ActualFullnessKeepsTheSavedAbdomenAndOutfitBlendShape(int body, string armor)
         {
             var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
             var look = new CharacterLook { body = body, hair = 3, face = 1, outfit = 4,
@@ -142,7 +145,8 @@ namespace Workerborn.Tests
             {
                 Vector3 originalScale = model.transform.localScale;
                 var driver = CharacterDeformation.Attach(model.transform, definition, look);
-                Assert.That(model.transform.localScale.x, Is.EqualTo(originalScale.x * 1.05f).Within(.001f));
+                Assert.That(model.transform.localScale.y, Is.EqualTo(originalScale.y * 1.05f).Within(.001f));
+                Assert.That(model.transform.localScale.x, Is.EqualTo(originalScale.x * 1.0125f).Within(.001f));
                 var arm = model.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.LeftUpperArm);
                 Vector3 scaledArm = arm.localScale;
                 var chest = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == $"{armor}_Armor_004_Chest");
@@ -151,16 +155,11 @@ namespace Workerborn.Tests
                 float baseline = chest.GetBlendShapeWeight(shape);
                 Assert.That(baseline, Is.EqualTo(22f).Within(.01f));
 
-                driver.SetPreviewFullness(.8f);
-                driver.Advance(1f);
-                float preview = chest.GetBlendShapeWeight(shape);
-                Assert.That(preview, Is.EqualTo(58f).Within(.01f));
-                Assert.That(driver.Look, Is.EqualTo(look));
-                driver.SetPreviewFullness(null);
-                Assert.That(chest.GetBlendShapeWeight(shape), Is.EqualTo(baseline).Within(.01f));
                 driver.SetFullness(.8f);
                 driver.Advance(1f);
-                Assert.That(chest.GetBlendShapeWeight(shape), Is.EqualTo(preview).Within(.01f));
+                float fed = chest.GetBlendShapeWeight(shape);
+                Assert.That(fed, Is.EqualTo(58f).Within(.01f));
+                Assert.That(driver.Look, Is.EqualTo(look));
 
                 // Equipment changes do not silently switch the actor back
                 // to the neutral shape or make a second unique mesh.
@@ -169,11 +168,93 @@ namespace Workerborn.Tests
                 driver.ApplyLook(next, true);
                 chest = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == $"{armor}_Armor_003_Chest");
                 shape = chest.sharedMesh.GetBlendShapeIndex(P09MorphMesh.ShapeName(AppearanceControl.Abdomen, true));
-                Assert.That(chest.GetBlendShapeWeight(shape), Is.EqualTo(preview).Within(.01f));
+                Assert.That(chest.GetBlendShapeWeight(shape), Is.EqualTo(fed).Within(.01f));
                 driver.SetFullness(0);
                 for (int i = 0; i < 30; i++) driver.Advance(.1f);
                 Assert.That(chest.GetBlendShapeWeight(shape), Is.EqualTo(baseline).Within(.01f));
                 Assert.That(arm.localScale.x, Is.EqualTo(scaledArm.x).Within(.0001f), "Skeletal shape must not accumulate each frame.");
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+
+        [TestCase(0, 4)]
+        [TestCase(1, 10)]
+        public void LegProportionsTradeTorsoLengthAndHairFollowsTheFinalHead(int body, int hairIndex)
+        {
+            var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
+            var look = new CharacterLook { body = body, hair = hairIndex, face = 1, outfit = 3 };
+            var model = CharacterAssembler.Build(definition, null, look);
+            try
+            {
+                var driver = CharacterDeformation.Attach(model.transform, definition, look);
+                var animator = model.GetComponentInChildren<Animator>();
+                var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+                var head = animator.GetBoneTransform(HumanBodyBones.Head);
+                var foot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                var arm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+                var elbow = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+                var hand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                float ArmSpan() => Vector3.Distance(arm.position, elbow.position) + Vector3.Distance(elbow.position, hand.position);
+                float armSpan = ArmSpan();
+                float height = head.position.y - foot.position.y;
+                float hipHeight = hips.position.y - foot.position.y;
+                var hair = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == $"Hair_{hairIndex:00}");
+                var attachment = model.GetComponentsInChildren<ParentConstraint>().Single(c => c.sourceCount == 1 &&
+                    c.GetSource(0).sourceTransform == head && hair.bones.Any(b => b == c.transform || b.IsChildOf(c.transform)));
+                for (int direction = -100; direction <= 100; direction += 200)
+                {
+                    driver.ApplyLook(look.With(AppearanceControl.Legs, direction));
+                    driver.Advance(.1f);
+                    Assert.That(head.position.y - foot.position.y, Is.EqualTo(height).Within(.025f));
+                    Assert.That((hips.position.y - foot.position.y - hipHeight) * direction, Is.Positive);
+                    Assert.That(ArmSpan(), Is.EqualTo(armSpan).Within(.002f));
+                    Assert.That(Vector3.Distance(attachment.transform.position, head.position), Is.LessThan(.003f));
+                    for (int frame = 0; frame < 20; frame++) driver.Advance(.01f);
+                    Assert.That(head.position.y - foot.position.y, Is.EqualTo(height).Within(.025f));
+                    Assert.That(Vector3.Distance(attachment.transform.position, head.position), Is.LessThan(.003f));
+                }
+                driver.ApplyLook(look);
+                Assert.That(head.position.y - foot.position.y, Is.EqualTo(height).Within(.003f));
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+
+        [TestCase(0, 4)]
+        [TestCase(1, 10)]
+        public void CustomTintsUseIndependentLayersAndReuseOnlyTheActorsOwnMaterials(int body, int hairIndex)
+        {
+            var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
+            var look = new CharacterLook { body = body, hair = hairIndex, face = 1, outfit = 3 };
+            var model = CharacterAssembler.Build(definition, null, look);
+            try
+            {
+                var renderers = model.GetComponentsInChildren<SkinnedMeshRenderer>();
+                var face = renderers.Single(r => r.name.Contains("_Face_"));
+                var hair = renderers.Single(r => r.name == $"Hair_{hairIndex:00}");
+                var originals = face.sharedMaterials;
+                var hairOriginal = hair.sharedMaterials[0];
+                var driver = CharacterDeformation.Attach(model.transform, definition, look);
+                var custom = look.WithTint(AppearanceControl.HairColor, CharacterLook.PackTint(30, 120, 225))
+                    .WithTint(AppearanceControl.BrowColor, CharacterLook.PackTint(0, 0, 0))
+                    .WithTint(AppearanceControl.SkinColor, CharacterLook.PackTint(170, 110, 78))
+                    .WithTint(AppearanceControl.EyeColor, CharacterLook.PackTint(84, 205, 120));
+                driver.ApplyLook(custom);
+                var skin = face.sharedMaterials.Single(m => m.name.Contains("_Skin"));
+                var eyes = face.sharedMaterials.Single(m => m.name.StartsWith("P09_Eye"));
+                var tintedHair = hair.sharedMaterials[0];
+                Assert.That(skin.GetFloat("_UseMain2ndTex"), Is.EqualTo(1));
+                Assert.That(skin.GetFloat("_UseMain3rdTex"), Is.EqualTo(1));
+                Assert.That(skin.GetTexture("_Main3rdTex").name, Is.EqualTo(body == 0 ? "BrowFemale" : "BrowMale"));
+                Assert.That(eyes.GetTexture("_Main2ndTex").name, Is.EqualTo("Eye"));
+                Assert.That(tintedHair.GetTexture("_Main2ndTex").name, Is.EqualTo(hairIndex == 10 ? "Hair10" : "Hair"));
+                Assert.That(originals.All(m => m.GetFloat("_UseMain2ndTex") == 0), Is.True);
+                Assert.That(hairOriginal.GetFloat("_UseMain2ndTex"), Is.Zero);
+                driver.ApplyLook(custom.WithTint(AppearanceControl.BrowColor, CharacterLook.PackTint(210, 60, 80)));
+                Assert.That(face.sharedMaterials.Single(m => m.name.Contains("_Skin")), Is.SameAs(skin));
+                Assert.That(hair.sharedMaterials[0], Is.SameAs(tintedHair));
+                driver.ApplyLook(look);
+                Assert.That(face.sharedMaterials, Is.EqualTo(originals));
+                Assert.That(hair.sharedMaterials[0], Is.SameAs(hairOriginal));
             }
             finally { Object.DestroyImmediate(model); }
         }

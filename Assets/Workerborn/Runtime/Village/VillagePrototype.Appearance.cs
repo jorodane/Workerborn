@@ -11,22 +11,16 @@ namespace Workerborn
         private AppearancePresentation appearancePresentation;
 
         // The character is the real player, not an offscreen clone. While
-        // this is active, only movement and orbit input can reach the world.
+        // this is active, only orbit input can reach the world camera.
         internal bool IsAppearanceEditing => appearancePresentation != null;
-        internal bool AppearanceNavigationAllowed => IsAppearanceEditing && InRebirthZone &&
+        internal bool AppearanceCameraAllowed => IsAppearanceEditing && InRebirthZone &&
             State?.Departure == IncarnationDeparture.EditAppearance &&
-            CharacterCreationFlow.AllowsNavigationFor(this);
+            CharacterCreationFlow.AllowsCameraFor(this);
 
         internal void ApplyAppearanceDraft(CharacterLook look)
         {
             if (IsAppearanceEditing && InRebirthZone)
                 player.ApplyProfileLook(look);
-        }
-
-        internal void PreviewAppearanceFullness(float? fullness)
-        {
-            if (IsAppearanceEditing && player != null)
-                player.Deformation?.SetPreviewFullness(fullness);
         }
 
         private IEnumerator EnterAppearancePresentation()
@@ -81,8 +75,6 @@ namespace Workerborn
 
         private void EndAppearancePresentation()
         {
-            if (appearancePresentation != null)
-                PreviewAppearanceFullness(null);
             appearancePresentation?.Dispose();
             appearancePresentation = null;
         }

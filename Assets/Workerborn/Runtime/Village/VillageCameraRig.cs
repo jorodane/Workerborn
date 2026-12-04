@@ -38,7 +38,9 @@ namespace Workerborn
         private bool rightViewMoved;
         private bool rightClickAllowed;
         private bool middlePressed;
+        private bool leftPressed, leftDragged;
         private Vector2 pressPoint;
+        private Vector2 leftPressPoint;
         private bool faceFocus, appearanceFocusZoom;
         private float faceBlend, focusStarted, focusDistanceFrom, focusPitchFrom;
         internal Vector3 AppearanceHeadFocus
@@ -129,7 +131,8 @@ namespace Workerborn
         {
             RightClickThisFrame = false;
             IsOrbiting = false;
-            if (game?.IsAppearanceEditing == true && !game.AppearanceNavigationAllowed)
+            bool editing = game?.IsAppearanceEditing == true;
+            if (editing && !game.AppearanceCameraAllowed)
             {
                 ResetOrbit();
                 return;
@@ -141,7 +144,7 @@ namespace Workerborn
             }
             bool transitioning = game?.IsWorldTransitioning == true;
             bool blocked = game != null && game.ControlsBlocked;
-            bool canAdjustView = !blocked || game.Hud?.IsDialogueOpen == true && !game.AwaitingWorldCommand;
+            bool canAdjustView = editing || !blocked || game.Hud?.IsDialogueOpen == true && !game.AwaitingWorldCommand;
             bool canOrbit = transitioning || canAdjustView;
             if (transitioning)
                 rightClickAllowed = false;
@@ -152,7 +155,7 @@ namespace Workerborn
                 rightPressed = true;
                 rightDragged = false;
                 rightViewMoved = false;
-                rightClickAllowed = !transitioning;
+                rightClickAllowed = !transitioning && !editing;
                 pressPoint = position;
             }
 
@@ -160,12 +163,24 @@ namespace Workerborn
                 middlePressed = true;
             if (WorkerbornInput.Released("Camera/OrbitMiddle"))
                 middlePressed = false;
+            if (editing && canOrbit && !overUi && WorkerbornInput.Pressed("Camera/OrbitLeft"))
+            {
+                leftPressed = true;
+                leftDragged = false;
+                leftPressPoint = position;
+            }
+            if (!editing || WorkerbornInput.Released("Camera/OrbitLeft"))
+                leftPressed = leftDragged = false;
+            if (leftPressed && (position - leftPressPoint).sqrMagnitude > 25f)
+                leftDragged = true;
             float previousYaw = yaw, previousPitch = pitch, previousDistance = distance;
-            if ((rightPressed && WorkerbornInput.Held("Camera/OrbitRight")) || (middlePressed && WorkerbornInput.Held("Camera/OrbitMiddle")))
+            if ((rightPressed && WorkerbornInput.Held("Camera/OrbitRight")) ||
+                (middlePressed && WorkerbornInput.Held("Camera/OrbitMiddle")) ||
+                (leftPressed && WorkerbornInput.Held("Camera/OrbitLeft")))
             {
                 if (rightPressed && (position - pressPoint).sqrMagnitude > 25f)
                     rightDragged = true;
-                if ((rightDragged || middlePressed) && canOrbit)
+                if ((rightPressed && rightDragged || middlePressed || leftPressed && leftDragged) && canOrbit)
                 {
                     IsOrbiting = true;
                     appearanceFocusZoom = false;
@@ -203,7 +218,7 @@ namespace Workerborn
 
         private void OnDisable() => ResetOrbit();
 
-        private void ResetOrbit() => rightPressed = middlePressed = rightClickAllowed = IsOrbiting = false;
+        private void ResetOrbit() => rightPressed = rightDragged = middlePressed = leftPressed = leftDragged = rightClickAllowed = IsOrbiting = false;
 
         private void LateUpdate()
         {

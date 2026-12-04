@@ -349,8 +349,8 @@ assert set(maps)=={'Gameplay','Camera','UI'}
 allids=[a['id']for m in maps.values()for a in m['actions']]+[b['id']for m in maps.values()for b in m['bindings']]
 assert len(allids)==len(set(allids))
 required={'Gameplay':{'Interact':'<Mouse>/leftButton','Target':'<Keyboard>/leftCtrl','Names':'<Keyboard>/leftAlt','Walk':'<Keyboard>/leftShift',
-                      'Sit':'<Keyboard>/c','Character':'<Keyboard>/o'},
-          'Camera':{'OrbitMiddle':'<Mouse>/middleButton','OrbitRight':'<Mouse>/rightButton','Zoom':'<Mouse>/scroll/y'}}
+                      'Sit':'<Keyboard>/space','Character':'<Keyboard>/o'},
+          'Camera':{'OrbitLeft':'<Mouse>/leftButton','OrbitMiddle':'<Mouse>/middleButton','OrbitRight':'<Mouse>/rightButton','Zoom':'<Mouse>/scroll/y'}}
 required['Gameplay'].update({f'Shortcut{digit}': f'<Keyboard>/{digit}' for digit in '1234567890'})
 for mapname,bindings in required.items():
     for name,binding in bindings.items():assert any(b['action']==name and b['path']==binding for b in maps[mapname]['bindings'])

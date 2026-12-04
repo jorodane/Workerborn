@@ -18,6 +18,50 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void ColorWheelValuesAndIndividualTabResetsArePortableAndIndependent()
+        {
+            var original = new CharacterLook { hair = 4, face = 1, outfit = 3, hairColor = 2 }.Validated();
+            int black = CharacterLook.PackTint(0, 0, 0);
+            Assert.That(black, Is.EqualTo(1));
+            Assert.That(CharacterLook.UnpackTint(black), Is.EqualTo((0, 0, 0)));
+            Assert.That(CharacterLook.UnpackTint(CharacterLook.PackTint(255, 0, 137)), Is.EqualTo((255, 0, 137)));
+            var edited = original.With(AppearanceControl.Hair, 7).With(AppearanceControl.NoseWidth, -25)
+                .With(AppearanceControl.Legs, 50).WithTint(AppearanceControl.HairColor, black)
+                .WithTint(AppearanceControl.BrowColor, CharacterLook.PackTint(210, 34, 80));
+            Assert.That(edited.hairColor, Is.Zero);
+            Assert.That(edited.hairTint, Is.EqualTo(black));
+            Assert.That(edited.SameAppearance(original), Is.False);
+            var colorReset = edited.RestoreCategory(AppearanceCategory.Color, original);
+            Assert.That(colorReset.SameColors(original), Is.True);
+            Assert.That(colorReset.hair, Is.EqualTo(7));
+            Assert.That(colorReset.faceShape.noseWidth, Is.EqualTo(-25));
+            Assert.That(colorReset.bodyShape.legs, Is.EqualTo(50));
+            var bodyReset = edited.RestoreCategory(AppearanceCategory.Body, original);
+            Assert.That(bodyReset.bodyShape, Is.EqualTo(original.bodyShape));
+            Assert.That(bodyReset.browTint, Is.EqualTo(edited.browTint));
+            Assert.That(edited.RestoreCategory(AppearanceCategory.Face, original).faceShape, Is.EqualTo(original.faceShape));
+            Assert.That(edited.RestoreCategory(AppearanceCategory.Basic, original).hair, Is.EqualTo(original.hair));
+            var state = VillageState.BeforeFirstLife(PrototypeTestContent.Rules());
+            Assert.That(state.TryIncarnate(edited), Is.True);
+            Assert.That(VillageState.Restore(state.Export(), state.Rules).LifeLook, Is.EqualTo(edited));
+        }
+
+        [TestCase(-100)]
+        [TestCase(-50)]
+        [TestCase(0)]
+        [TestCase(50)]
+        [TestCase(100)]
+        public void LegRatioKeepsNeutralTotalSpanAndHeightChangesWidthLess(int legs)
+        {
+            const float leg = .793f, torso = .421f;
+            var ratios = new CharacterProportions(new CharacterBodyShape { height = 100, arms = 50, legs = legs }, leg, torso);
+            Assert.That(ratios.Legs * leg + ratios.Torso * torso, Is.EqualTo(leg + torso).Within(.0001f));
+            Assert.That(ratios.Height, Is.EqualTo(1.1f).Within(.0001f));
+            Assert.That(ratios.Breadth, Is.EqualTo(1.025f).Within(.0001f));
+            Assert.That(ratios.Arms, Is.EqualTo(1.04f).Within(.0001f));
+        }
+
+        [Test]
         public void AllVisibleControlsParticipateInTheAppearanceComparison()
         {
             var neutral = new CharacterLook { body = 1, hair = 1, face = 1, outfit = 3 };

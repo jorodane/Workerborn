@@ -53,7 +53,11 @@ namespace Workerborn
             if (upcomingRows > 0)
             {
                 rowViewport = rows.GetComponent<LayoutElement>();
-                compactPool = new PrefabPool<PartTimeScheduleRowView>(rowPrefab, rows, row => row.Bind(map, schedule));
+                compactPool = new PrefabPool<PartTimeScheduleRowView>(rowPrefab, rows, row =>
+                {
+                    row.Bind(map, schedule);
+                    row.SetCompact();
+                });
             }
             if (previousDay != null)
                 previousDay.onClick.AddListener(() => TurnPage(-1));
@@ -157,10 +161,12 @@ namespace Workerborn
                     var rect = view.Rect;
                     rect.anchorMin = new Vector2(0f, 1f);
                     rect.anchorMax = Vector2.one;
+                    rect.pivot = new Vector2(.5f, 1f);
                     rect.sizeDelta = new Vector2(0f, RowHeight);
                     next = new SlidingRow { Job = job, View = view, From = targetY - Stride };
                     view.SetFlow(1f, false);
                     view.gameObject.SetActive(true);
+                    view.PlayArrival();
                 }
                 next.To = targetY;
                 next.View.Rect.anchoredPosition = Vector2.up * (animate ? next.From : targetY);

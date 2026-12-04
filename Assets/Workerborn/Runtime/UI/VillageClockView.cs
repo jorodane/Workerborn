@@ -33,8 +33,8 @@ namespace Workerborn
                 if (!showingTimeless)
                 {
                     showingTimeless = true;
-                    timeText.text = "—";
-                    dateText.text = "시간 밖";
+                    timeText.text = "00:00";
+                    dateText.text = "알 수 없음";
                     weatherText.text = "";
                 }
                 return;

@@ -14,7 +14,7 @@ namespace Workerborn.Editor
         private bool dirty = true;
         private int seenRevision = -1;
         private CharacterPartDefinition[] partLibrary;
-        private bool showP09Basic = true, showP09Face, showP09Body;
+        private bool showP09Basic = true, showP09Face, showP09Body, showP09Color;
         private void OnEnable()
         {
             EditorApplication.projectChanged += InvalidateLibrary;
@@ -106,11 +106,12 @@ namespace Workerborn.Editor
                 else
                     value.intValue = EditorGUILayout.IntSlider(CharacterLook.LabelOf(control), current, range.Minimum, range.Maximum);
             }
-            showP09Basic = EditorGUILayout.Foldout(showP09Basic, "기본 외형과 색상", true);
+            showP09Basic = EditorGUILayout.Foldout(showP09Basic, "기본 외형", true);
             if (showP09Basic)
             {
                 foreach (AppearanceControl control in Enum.GetValues(typeof(AppearanceControl)))
-                    if (control < AppearanceControl.EyeSize)
+                    if (control is AppearanceControl.Body or AppearanceControl.Hair or AppearanceControl.Face or
+                        AppearanceControl.Expression or AppearanceControl.Beard)
                         Control(control);
                 var outfit = property.FindPropertyRelative("outfit");
                 outfit.intValue = EditorGUILayout.IntSlider("NPC 기본 의상", Math.Clamp(outfit.intValue, 1, CharacterLook.OutfitCount), 1, CharacterLook.OutfitCount);
@@ -123,8 +124,39 @@ namespace Workerborn.Editor
             showP09Body = EditorGUILayout.Foldout(showP09Body, "신체 비율", true);
             if (showP09Body)
                 foreach (AppearanceControl control in Enum.GetValues(typeof(AppearanceControl)))
-                    if (control >= AppearanceControl.Height && control < AppearanceControl.FullnessPreview)
+                    if (control >= AppearanceControl.Height && control < AppearanceControl.FullnessPreview && control != AppearanceControl.Build)
                         Control(control);
+            showP09Color = EditorGUILayout.Foldout(showP09Color, "색상", true);
+            if (showP09Color)
+            {
+                void Tint(AppearanceControl part, string field, string preset)
+                {
+                    var tint = property.FindPropertyRelative(field);
+                    bool custom = tint.intValue != 0;
+                    bool enabled = EditorGUILayout.Toggle(CharacterLook.LabelOf(part) + " 직접 선택", custom);
+                    if (!enabled)
+                    {
+                        tint.intValue = 0;
+                        if (preset != null)
+                            Control(part);
+                        return;
+                    }
+                    Color current = Color.white;
+                    if (custom)
+                    {
+                        var (r, g, b) = CharacterLook.UnpackTint(tint.intValue);
+                        current = new Color32((byte)r, (byte)g, (byte)b, 255);
+                    }
+                    Color32 chosen = EditorGUILayout.ColorField(CharacterLook.LabelOf(part), current);
+                    tint.intValue = CharacterLook.PackTint(chosen.r, chosen.g, chosen.b);
+                    if (preset != null)
+                        property.FindPropertyRelative(preset).intValue = 0;
+                }
+                Tint(AppearanceControl.HairColor, "hairTint", "hairColor");
+                Tint(AppearanceControl.BrowColor, "browTint", null);
+                Tint(AppearanceControl.EyeColor, "eyeTint", "eyeColor");
+                Tint(AppearanceControl.SkinColor, "skinTint", "skinColor");
+            }
         }
 
         private void DrawPart(string propertyName, string label, CharacterPartSlot slot)

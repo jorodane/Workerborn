@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Animations;
 
 namespace Workerborn
 {
@@ -56,7 +57,7 @@ namespace Workerborn
                 }
             }
 
-            internal void ApplyMaterials(P09AppearanceLibrary library, CharacterLook look)
+            internal void ApplyMaterials(P09AppearanceLibrary library, P09TintMaterials tints, CharacterLook look)
             {
                 var next = Renderer.sharedMaterials;
                 if (next.Length != OriginalMaterials.Length)
@@ -64,7 +65,8 @@ namespace Workerborn
                 bool changed = false;
                 for (int i = 0; i < next.Length; i++)
                 {
-                    var selected = library.ColorMaterial(OriginalMaterials[i], Renderer.name, look);
+                    var original = OriginalMaterials[i];
+                    var selected = tints.Resolve(original, library.ColorMaterial(original, Renderer.name, look), Renderer.name, look);
                     if (selected != next[i])
                     {
                         next[i] = selected;
@@ -118,21 +120,24 @@ namespace Workerborn
         {
             internal Transform Bone;
             internal Vector3 Position, Scale, AppliedPosition, AppliedScale;
+            internal Quaternion Rotation, AppliedRotation;
         }
 
         private readonly Dictionary<SkinnedMeshRenderer, RenderBinding> known = new Dictionary<SkinnedMeshRenderer, RenderBinding>();
         private readonly List<RenderBinding> visible = new List<RenderBinding>();
         private readonly List<PoseChange> poseChanges = new List<PoseChange>();
         private readonly Dictionary<string, Transform> bones = new Dictionary<string, Transform>(StringComparer.Ordinal);
+        private readonly List<ParentConstraint> headAttachments = new List<ParentConstraint>();
+        private readonly P09TintMaterials tints = new P09TintMaterials();
         private Animator animator;
         private P09AppearanceLibrary library;
         private CharacterLook look;
         private Vector3 baseVisualScale;
-        private Transform hips, waist, chest, leftFoot, rightFoot;
+        private Transform hips, waist, chest, head, leftFoot, rightFoot;
         private bool configured, keepFeetGrounded = true;
         private float liveFullness, displayedFullness;
-        private float? previewFullness;
         private float appliedAbdomen = float.NaN;
+        private CharacterProportions proportions;
 
         internal CharacterLook Look => look;
         internal float DisplayedFullness => displayedFullness;
@@ -192,6 +197,7 @@ namespace Workerborn
             hips = HumanBone(HumanBodyBones.Hips);
             waist = HumanBone(HumanBodyBones.Spine);
             chest = HumanBone(HumanBodyBones.Chest);
+            head = HumanBone(HumanBodyBones.Head);
             leftFoot = HumanBone(HumanBodyBones.LeftFoot);
             rightFoot = HumanBone(HumanBodyBones.RightFoot);
             bones.Clear();
@@ -205,6 +211,12 @@ namespace Workerborn
             foreach (Transform bone in GetComponentsInChildren<Transform>(true))
                 if (!bones.ContainsKey(bone.name))
                     bones.Add(bone.name, bone);
+            headAttachments.Clear();
+            if (head != null)
+                foreach (var attachment in GetComponentsInChildren<ParentConstraint>(true))
+                    if (attachment.sourceCount == 1 && attachment.GetSource(0).sourceTransform == head &&
+                        !attachment.transform.IsChildOf(head))
+                        headAttachments.Add(attachment);
         }
 
         private Transform HumanBone(HumanBodyBones bone) => animator != null && animator.isHuman && animator.avatar != null && animator.avatar.isValid
@@ -215,14 +227,14 @@ namespace Workerborn
         internal void ApplyLook(CharacterLook next, bool refreshWardrobe = false)
         {
             var validated = next.Validated();
-            bool recolor = !configured || refreshWardrobe || look.hairColor != validated.hairColor ||
-                look.skinColor != validated.skinColor || look.eyeColor != validated.eyeColor;
+            bool recolor = !configured || refreshWardrobe || !look.SameColors(validated);
             bool expressionChanged = look.expression != validated.expression;
             bool visibilityChanged = look.body != validated.body || look.hair != validated.hair ||
                 look.face != validated.face || look.beard != validated.beard || look.outfit != validated.outfit;
             RestorePose();
             look = validated;
-            transform.localScale = baseVisualScale * HeightFactor;
+            proportions = MeasureProportions(look.bodyShape);
+            transform.localScale = Vector3.Scale(baseVisualScale, new Vector3(proportions.Breadth, proportions.Height, proportions.Breadth));
             if (library != null)
             {
                 if (refreshWardrobe || visibilityChanged || visible.Count == 0)
@@ -236,7 +248,7 @@ namespace Workerborn
                     if (binding.Face && needFace || binding.Body && needBody)
                         binding.BindShapes(library);
                     if (recolor || visibilityChanged)
-                        binding.ApplyMaterials(library, look);
+                        binding.ApplyMaterials(library, tints, look);
                     if (expressionChanged || refreshWardrobe || visibilityChanged || !hadShapes && binding.Shapes != null)
                         binding.SetExpression(library.Expression(look.expression));
                     if (binding.Shapes == null)
@@ -281,18 +293,6 @@ namespace Workerborn
 
         internal void SetFullness(float value) => liveFullness = CharacterLook.UnitInterval(value);
 
-        internal void SetPreviewFullness(float? value)
-        {
-            previewFullness = value.HasValue ? CharacterLook.UnitInterval(value.Value) : (float?)null;
-            if (!value.HasValue)
-            {
-                // Finish/cancel never retains a test value, even briefly in
-                // a subsequent life or save.
-                displayedFullness = liveFullness;
-                UpdateAbdomen();
-            }
-        }
-
         internal void SetMotionContext(bool grounded) => keepFeetGrounded = grounded;
 
         private void Update()
@@ -308,7 +308,7 @@ namespace Workerborn
         {
             if (!configured)
                 return;
-            displayedFullness = Mathf.MoveTowards(displayedFullness, previewFullness ?? liveFullness,
+            displayedFullness = Mathf.MoveTowards(displayedFullness, liveFullness,
                 Mathf.Max(0f, elapsed) * 2.5f);
             UpdateAbdomen();
             ApplyPose();
@@ -344,19 +344,24 @@ namespace Workerborn
                     change.Bone.localPosition = change.Position;
                 if (change.Bone.localScale == change.AppliedScale)
                     change.Bone.localScale = change.Scale;
+                if (change.Bone.localRotation == change.AppliedRotation)
+                    change.Bone.localRotation = change.Rotation;
             }
             poseChanges.Clear();
         }
 
-        private void Change(Transform bone, Vector3 positionOffset, Vector3 scaleFactor)
+        private void Change(Transform bone, Vector3 positionOffset, Vector3 scaleFactor, Quaternion? rotation = null)
         {
-            if (bone == null || positionOffset.sqrMagnitude < .0000000001f && scaleFactor == Vector3.one)
+            if (bone == null || positionOffset.sqrMagnitude < .0000000001f && scaleFactor == Vector3.one && !rotation.HasValue)
                 return;
-            var change = new PoseChange { Bone = bone, Position = bone.localPosition, Scale = bone.localScale };
+            var change = new PoseChange { Bone = bone, Position = bone.localPosition, Scale = bone.localScale, Rotation = bone.localRotation };
             change.AppliedPosition = change.Position + positionOffset;
             change.AppliedScale = Vector3.Scale(change.Scale, scaleFactor);
+            change.AppliedRotation = rotation ?? change.Rotation;
             bone.localPosition = change.AppliedPosition;
             bone.localScale = change.AppliedScale;
+            if (rotation.HasValue)
+                bone.localRotation = change.AppliedRotation;
             poseChanges.Add(change);
         }
 
@@ -386,15 +391,27 @@ namespace Workerborn
             CorrectEyePivot("eye_L");
             CorrectEyePivot("eye_R");
             var body = look.bodyShape;
+            // The rest-pose vertical span transferred to the legs is
+            // subtracted from the upper body. Counter-scale the independent
+            // head and shoulder chains so their sizes are not tied to legs.
+            float torso = proportions.Torso;
+            if (waist != null && waist.parent == hips && head != null && head.IsChildOf(waist) &&
+                !Mathf.Approximately(torso, 1f))
+            {
+                Change(waist, waist.localPosition * (torso - 1f), Vector3.one * torso);
+                Scale(head, Vector3.one / torso);
+                Scale(Bone("shoulder_L"), Vector3.one / torso);
+                Scale(Bone("shoulder_R"), Vector3.one / torso);
+            }
             float shoulder = body.shoulders * .00020f; // +/- 2 cm per shoulder
-            ShiftShoulder("shoulder_L", -shoulder);
-            ShiftShoulder("shoulder_R", shoulder);
-            float arm = 1f + body.arms * .0008f;
+            ShiftShoulder("shoulder_L", -shoulder / torso);
+            ShiftShoulder("shoulder_R", shoulder / torso);
+            float arm = proportions.Arms;
             // Uniform chain scaling prevents shear in bent limbs, and the
             // end joint counter-scales so tools and hands keep their size.
             ScaleChain("Arm_L", "hand_L", arm);
             ScaleChain("Arm_R", "hand_R", arm);
-            float leg = 1f + body.legs * .0008f;
+            float leg = proportions.Legs;
             bool anchorFeet = keepFeetGrounded && hips != null && leftFoot != null && rightFoot != null && body.legs != 0;
             float footHeight = anchorFeet ? Mathf.Min(leftFoot.position.y, rightFoot.position.y) : 0f;
             ScaleChain("Upper_Leg_L", "Foot_L", leg);
@@ -413,6 +430,44 @@ namespace Workerborn
                     : Vector3.Lerp(Vector3.one, Vector3.one * 1.2f, amount);
                 Scale(Bone("bust_01_L"), scale);
                 Scale(Bone("bust_01_R"), scale);
+            }
+            FollowDeformedHead();
+        }
+
+        private CharacterProportions MeasureProportions(CharacterBodyShape shape)
+        {
+            float leg = 0f, torso = 0f;
+            if (library != null &&
+                library.TryRestBone("Upper_Leg_L", out var upper) && library.TryRestBone("Foot_L", out var foot) &&
+                library.TryRestBone("Hips", out var pelvis) && library.TryRestBone("Head", out var skull))
+            {
+                leg = upper.MultiplyPoint3x4(Vector3.zero).y - foot.MultiplyPoint3x4(Vector3.zero).y;
+                torso = skull.MultiplyPoint3x4(Vector3.zero).y - pelvis.MultiplyPoint3x4(Vector3.zero).y;
+            }
+            return new CharacterProportions(shape, leg, torso);
+        }
+
+        private void FollowDeformedHead()
+        {
+            if (head == null)
+                return;
+            // P09's thirteen separate hair rigs use single-source
+            // ParentConstraints evaluated before our LateUpdate pose edit.
+            // Carry those attachments to the FINAL head pose, preserving
+            // their authored offsets and all secondary hair-bone animation.
+            foreach (var attachment in headAttachments)
+            {
+                if (attachment == null || !attachment.isActiveAndEnabled || !attachment.constraintActive ||
+                    attachment.weight < .999f || attachment.GetSource(0).weight < .999f)
+                    continue;
+                var bone = attachment.transform;
+                var parent = bone.parent;
+                if (parent == null)
+                    continue;
+                Vector3 local = parent.InverseTransformPoint(head.position + head.rotation * attachment.GetTranslationOffset(0));
+                Quaternion rotation = Quaternion.Inverse(parent.rotation) * head.rotation * Quaternion.Euler(attachment.GetRotationOffset(0));
+                if ((local - bone.localPosition).sqrMagnitude > .0000000001f || Quaternion.Angle(rotation, bone.localRotation) > .001f)
+                    Change(bone, local - bone.localPosition, Vector3.one, rotation);
             }
         }
 
@@ -462,6 +517,14 @@ namespace Workerborn
             RestorePose();
             foreach (var binding in visible)
                 binding.RestoreExpression();
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var binding in known.Values)
+                if (binding.Renderer != null)
+                    binding.Renderer.sharedMaterials = binding.OriginalMaterials;
+            tints.Dispose();
         }
     }
 }

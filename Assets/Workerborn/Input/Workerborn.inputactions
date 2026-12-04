@@ -729,6 +729,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "OrbitLeft",
+                    "type": "Button",
+                    "id": "336a3294-f544-505d-8ef5-a1ed567a58ee",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -773,6 +782,17 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "OrbitMiddle",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "43b5ca2d-4fb8-50ea-96c9-7514a5967f04",
+                    "path": "<Mouse>/leftButton",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "OrbitLeft",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

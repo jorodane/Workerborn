@@ -144,37 +144,82 @@ count=0
 for path in [*(CONTENT/'Prefabs').rglob('*.prefab'),*(CONTENT/'Data').rglob('*.asset')]:count+=validate(path)
 count+=validate(creation_scene)
 count+=validate(CONTENT/'Scenes/MainMenu.unity')
+hud_rows={row['_id']:body(row) for row in documents(hud)}
+for image_id in (801040004,801040009):
+    assert hud_rows[image_id]['m_Color']['a']==0 and hud_rows[image_id]['m_RaycastTarget']==0
+job_rows={row['_id']:body(row) for row in documents(ui/'PartTimeScheduleRow.prefab')}
+job_view=next(row for row in job_rows.values() if GUIDS.get(row.get('m_Script',{}).get('guid'))==
+              CONTENT/'Runtime/UI/PartTimeScheduleRowView.cs')
+pop=job_rows[job_view['entrance']['fileID']]
+assert pop['scaleOnly']==1 and pop['opacity']['fileID']==0 and pop['popScaleEasing']['m_Curve'][1]['value']>1
 creator_rows={row['_id']:row for row in documents(creation_scene)}
 creator_doc=next(row for row in creator_rows.values()
                  if GUIDS.get(body(row).get('m_Script',{}).get('guid'))==CONTENT/'Runtime/UI/CharacterCreationView.cs')
 creator=body(creator_doc)
-for selector in creator['selectors']:
-    assert kind(creator_rows[selector['bubble']['fileID']]) == 'RectTransform'
-    assert body(creator_rows[selector['value']['fileID']])['m_Script']['guid']==UI_GUIDS['TMP_Text']
-    bubble = body(creator_rows[body(creator_rows[selector['bubble']['fileID']])['m_GameObject']['fileID']])
-    image = next(body(creator_rows[ref['component']['fileID']]) for ref in bubble['m_Component']
-                 if body(creator_rows[ref['component']['fileID']]).get('m_Script', {}).get('guid') == UI_GUIDS['Image'])
-    assert GUIDS[image['m_Sprite']['guid']] == CONTENT/'UI/Icons/ReplyBubble.png'
-    for direction in ('previous','next'):
-        assert body(creator_rows[selector[direction]['fileID']])['m_Script']['guid']==UI_GUIDS['Button']
-assert sorted(row['part'] for row in creator['selectors'])==list(range(8))
-assert sorted(row['part'] for row in creator['morphSelectors'])==list(range(8,26))
-for selector in creator['morphSelectors']:
-    assert kind(creator_rows[selector['bubble']['fileID']])=='RectTransform'
-    assert body(creator_rows[selector['value']['fileID']])['m_Script']['guid']==UI_GUIDS['TMP_Text']
-    slider=body(creator_rows[selector['slider']['fileID']])
+def creator_ref(pointer):
+    return body(creator_rows[pointer['fileID']])
+def creator_script(value,path):
+    assert GUIDS[value['m_Script']['guid']]==CONTENT/'Runtime'/path
+cells=[creator_ref(ref) for ref in creator['choices']]
+assert len(cells)==28
+for part,values in [(0,range(2)),(1,range(1,14)),(2,range(1,4)),(6,range(10))]:
+    assert sorted(c['value'] for c in cells if c['part']==part)==list(values)
+for cell in cells:
+    creator_script(cell,'UI/AppearanceChoiceCell.cs')
+    assert creator_ref(cell['button'])['m_Script']['guid']==UI_GUIDS['Button']
+    if cell['part']==0:
+        assert cell['preview']['fileID']==0
+    else:
+        preview=creator_ref(cell['preview'])
+        assert preview['m_Script']['guid']==UI_GUIDS['RawImage'] and preview['m_RaycastTarget']==0
+        expected='Hair' if cell['part']==1 else 'Faces'
+        assert GUIDS[preview['m_Texture']['guid']]==CONTENT/f'Resources/P09Previews/{expected}.png'
+assert sorted(row['part'] for row in creator['morphSelectors'])==list(range(8,20))+[21,22,23,24]
+def check_integer_slider(pointer,minimum):
+    control=creator_ref(pointer)
+    creator_script(control,'UI/AppearanceSliderView.cs')
+    slider=creator_ref(control['slider'])
     assert slider['m_Script']['guid']==UI_GUIDS['Slider']
-    assert slider['m_WholeNumbers']==1 and slider['m_MaxValue']==100
-    assert slider['m_MinValue']==(0 if selector['part']==25 else -100)
+    assert slider['m_WholeNumbers']==1 and slider['m_MaxValue']==100 and slider['m_MinValue']==minimum
     for field in ('m_HandleRect','m_FillRect'):
         assert kind(creator_rows[slider[field]['fileID']])=='RectTransform'
     assert isinstance(slider['m_OnValueChanged']['m_PersistentCalls']['m_Calls'],list)
     assert slider['m_TargetGraphic']['fileID'] in creator_rows
-assert sorted(page['category'] for page in creator['pages'])==[0,1,2]
+    number=creator_ref(control['number'])
+    assert number['m_Script']['guid']==UI_GUIDS['TMP_InputField'] and number['m_ContentType']==2
+    assert number['m_CharacterLimit']==4 and number['m_TextComponent']['fileID'] in creator_rows
+    assert isinstance(number['m_OnEndEdit']['m_PersistentCalls']['m_Calls'],list)
+    assert creator_ref(control['reset'])['m_Script']['guid']==UI_GUIDS['Button']
+    for field in ('decrease','increase'):
+        arrow=creator_ref(control[field])
+        assert arrow['m_Script']['guid']==UI_GUIDS['Button']
+        owner=creator_ref(arrow['m_GameObject'])
+        assert any(GUIDS.get(creator_ref(c['component']).get('m_Script',{}).get('guid'))==
+                   CONTENT/'Runtime/UI/AppearanceStepButton.cs' for c in owner['m_Component'])
+for selector in creator['morphSelectors']:
+    check_integer_slider(selector['control'],-100)
+picker=creator_ref(creator['colorPicker'])
+creator_script(picker,'UI/AppearanceColorPickerView.cs')
+assert sorted(c['part'] for c in picker['channels'])==[3,4,5,26] and len(picker['presets'])==12
+for entry in picker['channels']+picker['presets']:
+    assert creator_ref(entry['button'])['m_Script']['guid']==UI_GUIDS['Button']
+    assert creator_ref(entry['swatch'])['m_Script']['guid']==UI_GUIDS['Image']
+wheel=creator_ref(picker['wheel'])
+creator_script(wheel,'UI/AppearanceHueWheel.cs')
+assert GUIDS[creator_ref(wheel['wheel'])['m_Texture']['guid']]==CONTENT/'Resources/P09Previews/ColorWheel.png'
+check_integer_slider(picker['brightness'],0)
+assert sorted(page['category'] for page in creator['pages'])==[0,1,2,3]
 for page in creator['pages']:
-    assert body(creator_rows[page['page']['fileID']])['m_IsActive']==int(page['category']==0)
-    assert body(creator_rows[page['button']['fileID']])['m_Script']['guid']==UI_GUIDS['Button']
-    assert all(kind(creator_rows[page[side]['fileID']])=='RectTransform' for side in ('left','right'))
+    assert creator_ref(page['page'])['m_IsActive']==int(page['category']==0)
+    for key in ('button','reset'):
+        assert creator_ref(page[key])['m_Script']['guid']==UI_GUIDS['Button']
+    for side,x in [('left',0),('right',1)]:
+        panel=creator_ref(page[side])
+        assert panel['m_AnchorMin']==panel['m_AnchorMax']=={'x':x,'y':.5}, 'Side panels must be screen-anchored'
+# Preview and tint images are independently authored, not renderer assets
+# mutated by a colour edit or an offscreen camera.
+for name in ('Hair','Hair10','Eye','SkinFemale','SkinMale','BrowFemale','BrowMale'):
+    assert (CONTENT/f'Resources/P09Tints/{name}.png').is_file()
 libpath=CONTENT/'Resources/P09AppearanceLibrary.asset'
 library=body(documents(libpath)[0])
 assert GUIDS[library['m_Script']['guid']]==CONTENT/'Runtime/Characters/P09AppearanceLibrary.cs'

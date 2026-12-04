@@ -1127,6 +1127,9 @@ namespace Workerborn.Tests
             Assert.That(game.WorldCamera.clearFlags, Is.EqualTo(CameraClearFlags.SolidColor));
             Assert.That(game.WorldCamera.cullingMask & (1 << VillageWeather.SkyLayer), Is.Zero);
             Assert.That(game.WeatherName, Is.Empty);
+            var clock = game.Hud.GetComponentInChildren<VillageClockView>();
+            Assert.That(clock.GetComponentsInChildren<TMP_Text>().Any(label => label.text == "00:00"), Is.True);
+            Assert.That(clock.GetComponentsInChildren<TMP_Text>().Any(label => label.text == "알 수 없음"), Is.True);
             var sky = UnityEngine.Object.FindFirstObjectByType<CozyWeather>();
             var fixedWeather = sky.weatherModule.ecosystem.currentWeather;
             Assert.That(fixedWeather.name, Is.EqualTo("Clear"));
@@ -1200,8 +1203,8 @@ namespace Workerborn.Tests
             var editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
             Assert.That(editor.gameObject.scene.path, Is.EqualTo(CharacterCreationFlow.ScenePath));
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(Scene));
-            Assert.That(game.ControlsBlocked, Is.False);
-            Assert.That(game.IsAppearanceEditing && game.AppearanceNavigationAllowed, Is.True);
+            Assert.That(game.ControlsBlocked, Is.True);
+            Assert.That(game.IsAppearanceEditing && game.AppearanceCameraAllowed, Is.True);
             Assert.That(game.State.Departure, Is.EqualTo(IncarnationDeparture.EditAppearance));
             Assert.That(game.Hud.IsSpeakingWith(guide), Is.False);
             Assert.That(fade.gameObject.activeSelf, Is.False, "The actual cloud character remains visible.");
@@ -1219,13 +1222,16 @@ namespace Workerborn.Tests
             Assert.That(Vector3.Dot(Vector3.ProjectOnPlane(camera.transform.position - actor.transform.position, Vector3.up).normalized,
                 Vector3.ProjectOnPlane(actor.transform.forward, Vector3.up).normalized), Is.GreaterThan(.98f));
             AssertWorldAppearance(editor);
-            Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
+            Assert.That(game.Worker.AcceptsDirectMovement, Is.False);
             Assert.That(game.Worker.AcceptsInteractionCommands, Is.False);
             Assert.That(CharacterCreationFlow.AllowsInput("Gameplay/Inventory"), Is.False);
             Assert.That(CharacterCreationFlow.AllowsInput("Gameplay/Sit"), Is.False);
-            Assert.That(CharacterCreationFlow.AllowsInput("Gameplay/Move"), Is.True);
+            Assert.That(CharacterCreationFlow.AllowsInput("Gameplay/Move"), Is.False);
+            Assert.That(CharacterCreationFlow.AllowsInput("Gameplay/Interact"), Is.False);
+            Assert.That(CharacterCreationFlow.AllowsInput("Camera/OrbitLeft"), Is.True);
             Assert.That(CharacterCreationFlow.AllowsInput("Camera/OrbitRight"), Is.True);
-            editor.GetComponentsInChildren<Button>().Single(button => button.name == "Next Hair").onClick.Invoke();
+            int hairChoice = original.hair == 13 ? 1 : original.hair + 1;
+            editor.GetComponentsInChildren<Button>().Single(button => button.name == "Hair " + hairChoice).onClick.Invoke();
             Assert.That(editor.DraftLook.hair, Is.Not.EqualTo(original.hair));
             Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(editor.DraftLook));
             Assert.That(actor.VisualRoot, Is.SameAs(visual));
@@ -1233,53 +1239,42 @@ namespace Workerborn.Tests
             Assert.That(game.CaptureSave().lifeLook, Is.EqualTo(committedLook));
             Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
 
-            // The real character moves on the original cloud NavMesh, including
-            // with the keyboard. The same world camera still accepts orbit/zoom.
+            // Both mouse buttons orbit the existing camera, but neither
+            // the keyboard nor a click moves the actor in the editor.
             var keyboard = InputSystem.AddDevice<Keyboard>();
             var mouse = InputSystem.AddDevice<Mouse>();
             try
             {
                 Vector3 start = agent.nextPosition;
-                Vector3 right = Vector3.ProjectOnPlane(camera.transform.right, Vector3.up).normalized;
-                Vector3 forward = Vector3.Cross(right, Vector3.up);
-                var (key, direction) = new[] { (Key.W, forward), (Key.S, -forward), (Key.A, -right), (Key.D, right) }
-                    .First(move => !agent.Raycast(start + move.Item2 * 1.2f, out _));
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
-                yield return Until(() => Vector3.Dot(agent.nextPosition - start, direction) > .25f, 2f);
+                var left = editor.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Basic left");
+                var right = editor.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Basic right");
+                Vector2 leftHome = left.anchoredPosition, rightHome = right.anchoredPosition;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                yield return new WaitForSecondsRealtime(.35f);
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return null;
-
-                // The editor has no rendered floor. A click on the camera
-                // side still resolves on the same walkable cloud surface.
-                var cloudArea = game.RebirthArea.Area;
-                Vector3 cloudCenter = new Vector3(cloudArea.center.x, cloudArea.max.y, cloudArea.center.z);
-                Assert.That(game.Worker.WarpTo(cloudCenter), Is.True);
-                var movementOrbit = new VillageCameraRig.OrbitPose(0f, 35f, 6f);
-                game.CameraRig.BlendOrbit(movementOrbit, movementOrbit, 1f);
-                Vector3 clicked = cloudCenter + Vector3.back * 1.5f;
-                Vector2 walkingClick = camera.WorldToScreenPoint(clicked);
-                Assert.That(WorkerbornInput.IsInView(camera, walkingClick), Is.True);
-                Assert.That(game.Targeting.OverUi(walkingClick), Is.False);
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = walkingClick, buttons = 1 });
-                yield return null;
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = walkingClick });
-                yield return Until(() => game.Worker.InReach(clicked, .22f), 3f);
+                Assert.That(Vector3.Distance(agent.nextPosition, start), Is.LessThan(.02f));
 
                 Vector2 cursor = new Vector2(Screen.width * .5f, Screen.height * .5f);
                 float zoom = game.CameraRig.Distance;
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor, scroll = new Vector2(0, 120f) });
                 yield return null;
                 Assert.That(game.CameraRig.Distance, Is.LessThan(zoom));
-
-                float yaw = game.CameraRig.CaptureOrbit().Yaw;
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor, buttons = 2 });
-                yield return null;
-                cursor += Vector2.right * 40f;
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor, delta = Vector2.right * 40f, buttons = 2 });
-                yield return null;
-                Assert.That(Mathf.Abs(Mathf.DeltaAngle(game.CameraRig.CaptureOrbit().Yaw, yaw)), Is.GreaterThan(1f));
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor });
-                yield return null;
+                foreach (ushort buttons in new ushort[] { 1, 2 })
+                {
+                    float yaw = game.CameraRig.CaptureOrbit().Yaw;
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor, buttons = buttons });
+                    yield return null;
+                    cursor += Vector2.right * 40f;
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor, delta = Vector2.right * 40f, buttons = buttons });
+                    yield return null;
+                    Assert.That(Mathf.Abs(Mathf.DeltaAngle(game.CameraRig.CaptureOrbit().Yaw, yaw)), Is.GreaterThan(1f));
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor });
+                    yield return null;
+                }
+                Assert.That(Vector3.Distance(agent.nextPosition, start), Is.LessThan(.02f));
+                Assert.That(left.anchoredPosition, Is.EqualTo(leftHome));
+                Assert.That(right.anchoredPosition, Is.EqualTo(rightHome));
             }
             finally
             {
@@ -1301,13 +1296,45 @@ namespace Workerborn.Tests
             CreatorButton("Body tab").onClick.Invoke();
             yield return Until(() => game.CameraRig.Distance > 3f, 2f);
             CreatorSlider("Abdomen slider").value = 30f;
-            float fullnessBefore = game.State.Overeating;
-            var draftBeforePreview = editor.DraftLook;
-            CreatorSlider("FullnessPreview slider").value = 100f;
-            yield return Until(() => actor.Deformation.DisplayedFullness > .99f, 2f);
-            Assert.That(actor.Deformation.EffectiveAbdomen, Is.EqualTo(.615f).Within(.01f));
-            Assert.That(game.State.Overeating, Is.EqualTo(fullnessBefore));
-            Assert.That(editor.DraftLook, Is.EqualTo(draftBeforePreview));
+            Assert.That(editor.GetComponentsInChildren<Slider>(true).Any(slider =>
+                slider.name is "Build slider" or "FullnessPreview slider"), Is.False);
+            var heightNumber = editor.GetComponentsInChildren<TMP_InputField>(true).Single(field => field.name == "Height number");
+            heightNumber.onEndEdit.Invoke("999");
+            Assert.That(editor.DraftLook.bodyShape.height, Is.EqualTo(100));
+            Assert.That(heightNumber.text, Is.EqualTo("100"));
+            CreatorButton("Decrease Height").onClick.Invoke();
+            Assert.That(editor.DraftLook.bodyShape.height, Is.EqualTo(99));
+            var arrow = CreatorButton("Decrease Height").GetComponent<AppearanceStepButton>();
+            var press = new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left };
+            arrow.OnPointerDown(press);
+            Assert.That(editor.DraftLook.bodyShape.height, Is.EqualTo(98));
+            yield return Until(() => editor.DraftLook.bodyShape.height < 96, 1.5f);
+            arrow.OnPointerUp(press);
+            int afterHold = editor.DraftLook.bodyShape.height;
+            Assert.That(afterHold, Is.LessThan(96));
+            CreatorButton("Decrease Height").onClick.Invoke(); // release click is consumed
+            Assert.That(editor.DraftLook.bodyShape.height, Is.EqualTo(afterHold));
+            CreatorButton("Reset Height value").onClick.Invoke();
+            Assert.That(editor.DraftLook.bodyShape.height, Is.Zero);
+            Assert.That(editor.DraftLook.bodyShape.abdomen, Is.EqualTo(30));
+            CreatorButton("Reset Body").onClick.Invoke();
+            Assert.That(editor.DraftLook.bodyShape, Is.EqualTo(original.bodyShape));
+            Assert.That(editor.DraftLook.faceShape.noseHeight, Is.EqualTo(65));
+
+            CreatorButton("Color tab").onClick.Invoke();
+            CreatorButton("Color Brow").onClick.Invoke();
+            CreatorButton("Color preset 03").onClick.Invoke();
+            Assert.That(editor.DraftLook.browTint, Is.Not.Zero);
+            Assert.That(editor.DraftLook.hairTint, Is.EqualTo(original.hairTint));
+            var wheel = editor.GetComponentInChildren<AppearanceHueWheel>();
+            var wheelRect = wheel.GetComponent<RectTransform>();
+            Vector2 wheelPoint = RectTransformUtility.WorldToScreenPoint(null,
+                wheelRect.TransformPoint(new Vector3(wheelRect.rect.width * .3f, 0f, 0f)));
+            wheel.OnPointerDown(new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Left, position = wheelPoint });
+            Assert.That(editor.DraftLook.browTint, Is.Not.EqualTo(CharacterLook.PackTint(0x73, 0x49, 0x36)));
+            CreatorButton("Reset Color").onClick.Invoke();
+            Assert.That(editor.DraftLook.SameColors(original), Is.True);
+            Assert.That(editor.DraftLook.faceShape.noseHeight, Is.EqualTo(65));
             Assert.That(game.State.LifeLook, Is.EqualTo(committedLook));
             var cloudPosition = game.Worker.transform.position;
             FindButton(editor, "취소").onClick.Invoke();
@@ -1334,12 +1361,13 @@ namespace Workerborn.Tests
             editor = UnityEngine.Object.FindFirstObjectByType<CharacterCreationView>();
             Assert.That(editor.DraftLook, Is.EqualTo(original), "A cancelled draft is not applied to the cloud character.");
             var look = new CharacterLook { body = 1, hair = 7, face = 2, outfit = original.outfit,
-                hairColor = 3, eyeColor = 4, skinColor = 2, beard = 2, expression = 1,
+                hairTint = CharacterLook.PackTint(0x73, 0x49, 0x36), eyeTint = CharacterLook.PackTint(0x3E, 0x9F, 0x99),
+                skinTint = CharacterLook.PackTint(0xF4, 0xD9, 0xC1), beard = 2, expression = 1,
                 faceShape = new CharacterFaceShape { eyeSize = 45, noseHeight = -35 },
                 bodyShape = new CharacterBodyShape { height = 20, abdomen = 40, shoulders = 15 } };
             SelectCreatorLook(editor, look);
             FindButton(editor, "외형 확정").onClick.Invoke();
-            Assert.That(game.AppearanceNavigationAllowed, Is.False);
+            Assert.That(game.AppearanceCameraAllowed, Is.False);
             Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 첫 생을 시작할까요?"), Is.True);
             FindButton(editor, "계속 편집").onClick.Invoke();
             Assert.That(editor.DraftLook, Is.EqualTo(look));
@@ -1364,7 +1392,10 @@ namespace Workerborn.Tests
 
         private void AssertWorldAppearance(CharacterCreationView editor)
         {
-            Assert.That(editor.GetComponentsInChildren<RawImage>(true), Is.Empty);
+            var previews = editor.GetComponentsInChildren<RawImage>(true);
+            Assert.That(previews.Length, Is.GreaterThanOrEqualTo(26));
+            Assert.That(previews.All(preview => preview.texture is Texture2D), Is.True,
+                "Choice cells use static authored images, never a preview RenderTexture.");
             Assert.That(editor.gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Camera>()), Is.Empty);
             var camera = game.WorldCamera;
             Assert.That(camera.isActiveAndEnabled && camera.targetTexture == null, Is.True);
@@ -1405,25 +1436,27 @@ namespace Workerborn.Tests
         {
             Button Button(string name) => editor.GetComponentsInChildren<Button>(true).Single(button => button.name == name);
             Button("Basic tab").onClick.Invoke();
-            foreach (AppearanceControl control in System.Enum.GetValues(typeof(AppearanceControl)))
-            {
-                if (control >= AppearanceControl.EyeSize || !CharacterLook.Available(control, look))
-                    continue;
-                var range = CharacterLook.RangeOf(control);
-                var next = Button("Next " + control);
-                for (int i = range.Minimum; i <= range.Maximum && editor.DraftLook.ValueOf(control) != look.ValueOf(control); i++)
-                    next.onClick.Invoke();
-                Assert.That(editor.DraftLook.ValueOf(control), Is.EqualTo(look.ValueOf(control)), control.ToString());
-            }
+            foreach (var control in new[] { AppearanceControl.Body, AppearanceControl.Hair, AppearanceControl.Face, AppearanceControl.Expression })
+                Button(control + " " + look.ValueOf(control)).onClick.Invoke();
+            if (look.Male)
+                for (int i = 0; i <= CharacterLook.BeardCount && editor.DraftLook.beard != look.beard; i++)
+                    Button("Next Beard").onClick.Invoke();
             Button("Face tab").onClick.Invoke();
             foreach (var slider in editor.GetComponentsInChildren<Slider>())
                 if (System.Enum.TryParse(slider.name.Replace(" slider", ""), out AppearanceControl control))
                     slider.value = look.ValueOf(control);
             Button("Body tab").onClick.Invoke();
             foreach (var slider in editor.GetComponentsInChildren<Slider>())
-                if (System.Enum.TryParse(slider.name.Replace(" slider", ""), out AppearanceControl control) &&
-                    control != AppearanceControl.FullnessPreview && CharacterLook.Available(control, look))
+                if (System.Enum.TryParse(slider.name.Replace(" slider", ""), out AppearanceControl control) && CharacterLook.Available(control, look))
                     slider.value = look.ValueOf(control);
+            if (!editor.DraftLook.SameColors(look))
+            {
+                Button("Color tab").onClick.Invoke();
+                // The full-life scenario selects actual visible preset chips.
+                Button("Color Hair").onClick.Invoke(); Button("Color preset 03").onClick.Invoke();
+                Button("Color Eye").onClick.Invoke(); Button("Color preset 06").onClick.Invoke();
+                Button("Color Skin").onClick.Invoke(); Button("Color preset 02").onClick.Invoke();
+            }
             Button("Basic tab").onClick.Invoke();
             Assert.That(editor.DraftLook, Is.EqualTo(look.Validated()));
         }
@@ -1484,7 +1517,7 @@ namespace Workerborn.Tests
             FindButton(editor, "외형 확정").onClick.Invoke();
             Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 환생할까요?"), Is.True);
             FindButton(editor, "계속 편집").onClick.Invoke();
-            Assert.That(game.AppearanceNavigationAllowed, Is.True);
+            Assert.That(game.AppearanceCameraAllowed, Is.True);
             Assert.That(editor.DraftLook, Is.EqualTo(changed));
             FindButton(editor, "취소").onClick.Invoke();
             yield return Until(() => !CharacterCreationFlow.IsOpen && !game.State.HasDepartedForIncarnation && !game.IsWorldTransitioning, 8f);
@@ -4563,7 +4596,13 @@ namespace Workerborn.Tests
             var current = view.GetComponentsInChildren<PartTimeScheduleRowView>().Single(row => row != upcoming);
             Assert.That(current.Rect.anchoredPosition.y, Is.LessThan(0f));
             Assert.That(current.GetComponent<CanvasGroup>().alpha, Is.EqualTo(1f));
-            yield return Until(() => !upcoming.gameObject.activeSelf && current.Rect.anchoredPosition.y == 0f, 1f);
+            Assert.That(current.GetComponent<WindowTransition>().IsPlaying, Is.True);
+            yield return Until(() => !upcoming.gameObject.activeSelf && current.Rect.anchoredPosition.y == 0f &&
+                !current.GetComponent<WindowTransition>().IsPlaying, 1f);
+            Assert.That(current.Rect.localScale, Is.EqualTo(Vector3.one));
+            state.AdvanceTime(1f / state.Rules.MinutesPerSecond);
+            yield return null;
+            Assert.That(current.GetComponent<WindowTransition>().IsPlaying, Is.False);
 
             state.AdvanceTime((state.Rules.JobEnd - state.Minute + 1f) / state.Rules.MinutesPerSecond);
             yield return Until(() => current.Rect.anchoredPosition.y > 0f, 1f);

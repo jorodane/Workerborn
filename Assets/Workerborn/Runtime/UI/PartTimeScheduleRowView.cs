@@ -21,10 +21,12 @@ namespace Workerborn
         [SerializeField] private Sprite reminderOff;
         [SerializeField] private Button tracking;
         [SerializeField] private Image trackingIcon;
+        [SerializeField] private WindowTransition entrance;
         private VillageMapView map;
         private VillageJobSchedule schedule;
         private VillageJobSchedule.Entry job;
         private bool isCurrent, pointerOver;
+        private bool compact;
         private float flowAlpha = 1f;
         internal RectTransform Rect => (RectTransform)transform;
         private Transform Workplace => job?.Workplace != null ? job.Workplace.transform : null;
@@ -40,6 +42,14 @@ namespace Workerborn
             });
             tracking.onClick.AddListener(ToggleTracking);
         }
+
+        internal void SetCompact()
+        {
+            compact = true;
+            UpdateColor();
+        }
+
+        internal void PlayArrival() => entrance?.PlayOpening();
 
         internal void Show(VillageJobSchedule.Entry entry, string hours, string state, bool current)
         {
@@ -119,7 +129,11 @@ namespace Workerborn
 
         private void UpdateColor()
         {
-            background.color = pointerOver || schedule?.IsPinned(job) == true ? hovered : isCurrent ? active : idle;
+            bool highlighted = pointerOver || schedule?.IsPinned(job) == true;
+            Color tint = highlighted ? hovered : isCurrent ? active : idle;
+            if (compact)
+                tint.a = highlighted ? .22f : 0f;
+            background.color = tint;
             opacity.alpha = (isCurrent ? 1f : .57f) * flowAlpha;
         }
     }
