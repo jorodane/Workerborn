@@ -6,7 +6,8 @@
     "Unity.InputSystem",
     "Unity.TextMeshPro",
     "UnityEngine.UI",
-    "DistantLands.Cozy.Runtime"
+    "DistantLands.Cozy.Runtime",
+    "MagicaClothV2"
   ],
   "optionalUnityReferences": [
     "TestAssemblies"

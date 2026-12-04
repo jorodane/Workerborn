@@ -17,6 +17,9 @@ using UnityEngine.TestTools;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.UI;
+#if !UNITY_SERVER
+using MagicaCloth2;
+#endif
 
 namespace Workerborn.Tests
 {
@@ -1483,6 +1486,46 @@ namespace Workerborn.Tests
             Button("Basic tab").onClick.Invoke();
             Assert.That(editor.DraftLook, Is.EqualTo(look.Validated()));
         }
+
+#if !UNITY_SERVER
+        [UnityTest]
+        public IEnumerator P09UsesMagicaClothForTheActiveHairAndEquippedClothMeshes()
+        {
+            var look = new CharacterLook { body = 0, hair = 9, face = 1 };
+            var model = CharacterAssembler.Build(game.Settings.Player, null, look);
+            try
+            {
+                var deformation = model.GetComponent<CharacterDeformation>();
+                Assert.That(deformation, Is.Not.Null);
+                int hitboxes = model.GetComponentsInChildren<Collider>(true).Length;
+                MagicaCloth FindCloth(string renderer) => model.GetComponentsInChildren<MagicaCloth>()
+                    .SingleOrDefault(c => c.name == "Cloth - " + renderer);
+                yield return Until(() => FindCloth("Hair_09") is { } hair && hair.IsValid(), 15f);
+                var oldHair = FindCloth("Hair_09");
+                Assert.That(oldHair.SerializeData.clothType, Is.EqualTo(ClothProcess.ClothType.BoneCloth));
+                Assert.That(oldHair.SerializeData.rootBones, Is.Not.Empty);
+                Assert.That(model.GetComponentsInChildren<MagicaCloth>().Length, Is.EqualTo(1));
+                Assert.That(model.GetComponentsInChildren<SkinnedMeshRenderer>().Any(r => r.name.Contains("_Armor_")), Is.False);
+                var dressed = look.With(AppearanceControl.Hair, 4);
+                dressed.outfit = 12;
+                // An authored resident or test appearance may choose a
+                // full outfit directly; the actual player uses equipment.
+                P09Wardrobe.Apply(model.transform, dressed);
+                deformation.ApplyLook(dressed, true);
+                yield return Until(() => FindCloth("Hair_04") is { } hair && hair.IsValid() &&
+                    FindCloth("Fem_Armor_012_Chest_Cloak") is { } cape && cape.IsValid(), 15f);
+                Assert.That(oldHair == null || !oldHair.isActiveAndEnabled, Is.True);
+                var cloak = FindCloth("Fem_Armor_012_Chest_Cloak");
+                Assert.That(cloak.SerializeData.clothType, Is.EqualTo(ClothProcess.ClothType.MeshCloth));
+                Assert.That(cloak.SerializeData.sourceRenderers.Count, Is.EqualTo(1));
+                Assert.That(model.GetComponentsInChildren<Collider>(true).Length, Is.EqualTo(hitboxes));
+                deformation.ApplyLook(dressed.With(AppearanceControl.Height, 80));
+                yield return null;
+                Assert.That(cloak.IsValid(), Is.True);
+            }
+            finally { UnityEngine.Object.Destroy(model); }
+        }
+#endif
 
         [UnityTest]
         public IEnumerator RebirthCanKeepItsLookOrChooseAnotherInTheSharedScene()

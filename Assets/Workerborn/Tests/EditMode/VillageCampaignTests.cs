@@ -1202,6 +1202,35 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void AvatarClothingComesFromEquippedItemsNotTheOldAppearanceOrMovementPose()
+        {
+            const string coat = "field_coat";
+            ItemCatalog.Configure(new[] { new ItemSpec(coat, "작업복", "", 1, 2, 1, 20, EquipmentSlot.Body) });
+            try
+            {
+                var rules = Rules();
+                var campaign = new VillageCampaign(rules, Sites, 10, 22);
+                Assert.That(campaign.Connect("a", "일꾼", out var profile), Is.True);
+                Depart(campaign, "a", IncarnationDeparture.EditAppearance);
+                var oldLook = new CharacterLook { hair = 1, face = 1, outfit = 12 };
+                Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, 0, false, out _, oldLook), Is.True);
+                Assert.That(campaign.Avatars().Single().clothing, Is.Empty);
+                var state = VillageState.Restore(profile.character, rules);
+                Assert.That(state.Inventory.TryAdd(coat, 1), Is.True);
+                Assert.That(state.TryEquip(state.Inventory.Entries.Single(item => item.ItemId == coat).Id), Is.True);
+                Assert.That(campaign.Checkpoint("a", state.Export()), Is.True);
+                Assert.That(campaign.Avatars().Single().clothing.Single().itemId, Is.EqualTo(coat));
+                campaign.Move("a", new SessionAvatar { x = 10, z = 22, mapId = rules.MapId, era = campaign.World.era,
+                    clothing = Array.Empty<EquipmentEntrySave>() });
+                Assert.That(campaign.Avatars().Single().clothing.Single().itemId, Is.EqualTo(coat));
+                Assert.That(state.TryUnequip(EquipmentSlot.Body), Is.True);
+                Assert.That(campaign.Checkpoint("a", state.Export()), Is.True);
+                Assert.That(campaign.Avatars().Single().clothing, Is.Empty);
+            }
+            finally { ItemCatalog.ResetDefaults(); }
+        }
+
+        [Test]
         public void CampaignCommitsAndReplicatesTheWholeAppearanceNotTheLegacyPartIndex()
         {
             var rules = Rules();

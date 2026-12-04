@@ -138,6 +138,7 @@ namespace Workerborn
         private float liveFullness, displayedFullness;
         private float appliedAbdomen = float.NaN;
         private CharacterProportions proportions;
+        private P09ClothRig clothRig;
 
         internal CharacterLook Look => look;
         internal float DisplayedFullness => displayedFullness;
@@ -229,6 +230,7 @@ namespace Workerborn
             var validated = next.Validated();
             bool recolor = !configured || refreshWardrobe || !look.SameColors(validated);
             bool expressionChanged = look.expression != validated.expression;
+            bool shapeChanged = !look.bodyShape.Equals(validated.bodyShape);
             bool visibilityChanged = look.body != validated.body || look.hair != validated.hair ||
                 look.face != validated.face || look.beard != validated.beard || look.outfit != validated.outfit;
             RestorePose();
@@ -245,7 +247,12 @@ namespace Workerborn
                 foreach (var binding in visible)
                 {
                     bool hadShapes = binding.Shapes != null;
-                    if (binding.Face && needFace || binding.Body && needBody)
+                    // MeshCloth uses the source mesh at initialization.
+                    // Prepare loose garment morphs even at the neutral
+                    // look so a later fullness edit cannot swap out the
+                    // mesh underneath a live solver.
+                    if (binding.Face && needFace || binding.Body &&
+                        (needBody || P09ClothRig.IsLooseGarment(binding.Renderer.name)))
                         binding.BindShapes(library);
                     if (recolor || visibilityChanged)
                         binding.ApplyMaterials(library, tints, look);
@@ -262,6 +269,8 @@ namespace Workerborn
             // In the creator and inspector a change is immediately visible.
             // Gameplay also reapplies the pose after each animation evaluation.
             ApplyPose();
+            if (library != null)
+                clothRig = P09ClothRig.Refresh(this, clothRig, refreshWardrobe || visibilityChanged, shapeChanged);
             if (!Application.isPlaying)
                 foreach (var binding in visible)
                     binding.ApplyExpression();
@@ -271,6 +280,19 @@ namespace Workerborn
         {
             if (configured)
                 ApplyLook(look, true);
+        }
+
+        internal void ReapplyClothMorphs(Renderer renderer)
+        {
+            // Magica Cloth's renderer mesh is an instance of our prepared
+            // source with the same BlendShape indices. Restore the active
+            // weights after it swaps render meshes, without replacing them.
+            if (renderer is not SkinnedMeshRenderer skin || !known.TryGetValue(skin, out var binding) ||
+                binding.Shapes == null || !binding.Body)
+                return;
+            foreach (var control in BodyChannels)
+                binding.Shapes.Set(skin, control, control == AppearanceControl.Abdomen
+                    ? EffectiveAbdomen : look.ValueOf(control) / 100f);
         }
 
         private void CollectVisible()

@@ -45,24 +45,12 @@ def so(path,script,**fields):
     write(BASE/'Data'/path,[(114,11400000,'MonoBehaviour',mono('Content/'+script,name=Path(path).stem,**fields),False)])
     return assetref(BASE/'Data'/path)
 
-# Part library uses the supplied modular meshes, materials and bone names.
-partrefs={}
-for folder,prefix,slot,bone in [('hair','hair_',0,'head_dummy'),('face','eye_',2,'head_dummy'),('face','eyebrow_',3,'head_dummy'),('face','mouth_',4,'head_dummy'),('warrior','warrior_',1,''),('thief','thief_',1,''),('weapon','sword_',6,'weapon_R'),('weapon','knife_',6,'weapon_R'),('weapon','shuriken_',6,'weapon_R'),('weapon','shield_',7,'weapon_L'),('weapon','bow_',7,'weapon_L')]:
-    for mesh in sorted((ROOT/'Assets/stylizedLittleHero/Meshes'/folder).glob(prefix+'*.fbx')):
-        name=mesh.stem;rel=BASE/'Data/Characters/Parts'/(name+'.asset')
-        write(rel,[(114,11400000,'MonoBehaviour',mono('Characters/CharacterPartDefinition.cs',name=name,slot=slot,prefab=assetref(mesh.relative_to(ROOT)),attachmentBone=bone,localPosition=vec(0,0,0),localEulerAngles=vec(0,0,0),localScale=vec(1,1,1),materials=[],tint=color(1,1,1,1)),False)])
-        partrefs[name]=assetref(rel)
+# Character definitions and their modular equipment are maintained by the
+# current P09 content. This old scene bootstrap must not recreate the retired
+# character packs or overwrite the current tool/socket definitions.
 hoe='Assets/CozyCabin/Upgradeable Tools Pack/Prefabs/Hoe_Tier_1.prefab'
-write(BASE/'Data/Characters/Parts/Hoe.asset',[(114,11400000,'MonoBehaviour',mono('Characters/CharacterPartDefinition.cs',name='Hoe',slot=6,prefab=assetref(hoe),attachmentBone='weapon_R',localPosition=vec(0,-0.3,0),localEulerAngles=vec(0,0,90),localScale=vec(0.8,0.8,0.8),materials=[],tint=color(1,1,1,1)),False)])
-characters={}
-templates={'Player_Default':'Thief_M','Mira':'Warrior_M','Noah':'Archer_M','Lena':'Thief_F'}
-for name,template in templates.items():
-    rel=BASE/'Data/Characters'/(name+'.asset')
-    fields=dict(basePrefab=assetref('Assets/stylizedLittleHero/Prefabs/'+template+'.prefab'),height=1.7,
-        **{k:ref() for k in ['hair','outfit','eyes','eyebrows','mouth','headwear','rightHand','leftHand']},hideBaseWeapons=1,hideBaseHair=0,skinTint=color(1,1,1,1),clothingTint=color(1,1,1,1),
-        idle=assetref('Assets/stylizedLittleHero/Animation/Idle_ani.anim'),walk=assetref('Assets/stylizedLittleHero/Animation/Walk_ani.anim'),work=assetref('Assets/stylizedLittleHero/Animation/Attack_sword_ani.anim'))
-    write(rel,[(114,11400000,'MonoBehaviour',mono('Characters/CharacterDefinition.cs',name=name,**fields),False)])
-    characters[name]=assetref(rel)
+characters={name:assetref(BASE/'Data/Characters'/(name+'.asset'))
+            for name in ('Player_Default','Mira','Noah','Lena')}
 
 # Small authored UI icons. ItemDefinition.icon remains replaceable in the Inspector.
 icons={}
@@ -225,7 +213,7 @@ for index,pos in enumerate([(-5,0,-2),(6,0,2),(-3,0,11),(12,0,-1)]):
     lamps.append(ref(s.component(light,108,'Light',template)))
 for name,pos,angle in [('Mira',(-6.7,0,2.4),180),('Noah',(2.8,0,8.2),180),('Lena',(9.2,0,1.8),210)]:
     n=s.node(name,npcs,pos=pos,rot=yaw(angle));visual=s.node('Appearance',n)
-    s.model(visual,'Assets/stylizedLittleHero/Prefabs/'+templates[name]+'.prefab',1.7,True)
+    s.model(visual,BASE/'Prefabs/Characters/Looks'/(name+'Look.prefab'),1.7,True)
     s.script(n,'Characters/CharacterActor.cs',appearance=ref(),npc=npcrefs[name],playerSettings=ref(),visualRoot=ref(visual['t']),renderLayer=2)
     s.script(n,'WorkerAnimation.cs');s.script(n,'Village/VillageInteractable.cs',definition=npcrefs[name]);s.box(n,(.8,1.8,.8),(0,.9,0),1);blocker(n,(.45,2,.45))
 for name,path,pos,height in [('Board',F+'props/P_PROP_signpost_01.prefab',(-2.6,0,2),1.8),('Shrine',F+'props/P_PROP_well.prefab',(-1,0,18),1.4)]:
@@ -241,7 +229,7 @@ for row in range(6):
         s.box(n,(1.5,1,1.4),(0,.45,0),1)
         s.script(n,'HarvestableCrop.cs',definition=assetref(BASE/'Data/Potato.asset'),visual=ref(visual['t']),charges=[],persistentId='farm-'+str(num).zfill(2))
 player=s.node('Player',pos=(0,0,-4.4));visual=s.node('Appearance',player)
-s.model(visual,'Assets/stylizedLittleHero/Prefabs/Thief_M.prefab',1.7,True)
+s.model(visual,BASE/'Prefabs/Characters/Looks/PlayerLook.prefab',1.7,True)
 actor=s.script(player,'Characters/CharacterActor.cs',appearance=ref(),npc=ref(),playerSettings=settings,visualRoot=ref(visual['t']),renderLayer=9)
 s.script(player,'WorkerAnimation.cs');worker=s.script(player,'HarvestWorker.cs')
 s.component(player,195,'NavMeshAgent',dict(m_Enabled=0,m_AgentTypeID=0,m_Radius=.32,m_Speed=3.7,m_Acceleration=20,avoidancePriority=50,m_AngularSpeed=540,m_StoppingDistance=.08,m_AutoTraverseOffMeshLink=1,m_AutoBraking=1,m_AutoRepath=1,m_Height=1.8,m_BaseOffset=0,m_WalkableMask=4294967295,m_ObstacleAvoidanceType=4))

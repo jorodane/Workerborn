@@ -1,0 +1,329 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+#if !UNITY_SERVER
+using MagicaCloth2;
+#endif
+
+namespace Workerborn
+{
+    // P09's optional vendor setup archive is not part of the repository.
+    // Build a small Magica Cloth 2 setup against the imported hair strands
+    // and the dedicated loose garment meshes. Nothing is baked into the
+    // vendor FBX/prefab, and no gameplay collider or Rigidbody is created.
+    [DefaultExecutionOrder(150)]
+    [DisallowMultipleComponent]
+    public sealed class P09ClothRig : MonoBehaviour
+    {
+        internal static bool IsLooseGarment(string name) =>
+            name.Contains("_Armor_", StringComparison.Ordinal) &&
+            (name.EndsWith("_Chest_Cloak", StringComparison.Ordinal) ||
+             name.EndsWith("_Chest_Cloth", StringComparison.Ordinal));
+
+        internal static P09ClothRig Refresh(CharacterDeformation owner, P09ClothRig rig, bool wardrobe, bool shape)
+        {
+#if !UNITY_SERVER
+            if (Application.isPlaying && owner != null)
+            {
+                if (rig == null)
+                {
+                    rig = owner.GetComponent<P09ClothRig>() ?? owner.gameObject.AddComponent<P09ClothRig>();
+                    rig.owner = owner;
+                    rig.dirty = true;
+                }
+                rig.dirty |= wardrobe;
+                rig.reset |= shape;
+            }
+#endif
+            return rig;
+        }
+
+#if !UNITY_SERVER
+        private CharacterDeformation owner;
+        private readonly Dictionary<SkinnedMeshRenderer, MagicaCloth> active = new Dictionary<SkinnedMeshRenderer, MagicaCloth>();
+        private readonly List<ColliderComponent> colliders = new List<ColliderComponent>();
+        private bool dirty = true, reset, inspectedAuthored, useAuthored;
+
+        internal static bool IsHair(string name) =>
+            name.Length == 7 && name.StartsWith("Hair_", StringComparison.Ordinal) &&
+            int.TryParse(name.Substring(5), out int index) && index >= 1 && index <= CharacterLook.HairCount;
+
+        private static bool StrandGroup(string name) =>
+            name.StartsWith("Hair_", StringComparison.OrdinalIgnoreCase) && name.EndsWith("_Root", StringComparison.OrdinalIgnoreCase);
+
+        // Each of the 13 imported styles has independent front/side/back
+        // strand groups under Constraint_Head. Pin the first actual joint
+        // of every strand, not the head or an entire humanoid skeleton.
+        internal static Transform[] StrandRoots(SkinnedMeshRenderer renderer)
+        {
+            var roots = new HashSet<Transform>();
+            foreach (var bone in renderer.bones)
+                for (var joint = bone; joint != null && joint.parent != null; joint = joint.parent)
+                    if (StrandGroup(joint.parent.name))
+                    {
+                        if (joint.childCount > 0)
+                            roots.Add(joint);
+                        break;
+                    }
+            var result = new Transform[roots.Count];
+            roots.CopyTo(result);
+            return result;
+        }
+
+        // Pin the collar/shoulder region in the same neutral anatomical
+        // frame used by the morphology system. The long cape 012 begins
+        // below the other collars. Use real imported vertex indices, so
+        // UV seams and differently sized mesh variants need no paint-map
+        // guesses. Any skin faces in a garment are always pinned.
+        internal static VertexAttribute[] GarmentSelection(SkinnedMeshRenderer renderer, P09AppearanceLibrary library)
+        {
+            var mesh = renderer.sharedMesh;
+            if (mesh == null || !mesh.isReadable || library == null || !library.TryMeshFrame(renderer, false, out var frame))
+                return null;
+            string name = renderer.name;
+            float pinHeight = name.Contains("_012_", StringComparison.Ordinal) ? 1.19f :
+                name.Contains("_009_", StringComparison.Ordinal) ? 1.24f :
+                name.Contains("_010_", StringComparison.Ordinal) ? 1.26f : 1.25f;
+            var vertices = mesh.vertices;
+            var selection = new VertexAttribute[vertices.Length];
+            for (int i = 0; i < vertices.Length; i++)
+                selection[i] = frame.MultiplyPoint3x4(vertices[i]).y >= pinHeight
+                    ? VertexAttribute.Fixed : VertexAttribute.Move;
+            var materials = renderer.sharedMaterials;
+            for (int sub = 0; sub < mesh.subMeshCount && sub < materials.Length; sub++)
+                if (materials[sub] != null && (materials[sub].name.StartsWith("P09_Female_Skin", StringComparison.Ordinal) ||
+                    materials[sub].name.StartsWith("P09_Male_Skin", StringComparison.Ordinal)))
+                    foreach (int vertex in mesh.GetIndices(sub))
+                        selection[vertex] = VertexAttribute.Fixed;
+            bool fixedVertex = false, movingVertex = false;
+            foreach (var attribute in selection)
+            {
+                fixedVertex |= attribute.Equals(VertexAttribute.Fixed);
+                movingVertex |= attribute.Equals(VertexAttribute.Move);
+            }
+            return fixedVertex && movingVertex ? selection : null;
+        }
+
+        private void LateUpdate()
+        {
+            if (owner == null || !MagicaManager.IsPlaying())
+                return;
+            if (!inspectedAuthored)
+            {
+                inspectedAuthored = true;
+                // If the optional official P09 setup is imported later,
+                // leave its authored cloths in charge rather than run two
+                // solvers on the same strand or renderer.
+                useAuthored = GetComponentsInChildren<MagicaCloth>(true).Length > 0;
+            }
+            if (useAuthored)
+                return;
+            if (dirty)
+            {
+                dirty = false;
+                Reconcile();
+            }
+            if (reset)
+            {
+                reset = false;
+                foreach (var cloth in active.Values)
+                    if (cloth != null)
+                        cloth.ResetCloth();
+            }
+        }
+
+        private void Reconcile()
+        {
+            var wanted = new HashSet<SkinnedMeshRenderer>();
+            foreach (var renderer in GetComponentsInChildren<SkinnedMeshRenderer>())
+                if (renderer.enabled && (IsHair(renderer.name) || IsLooseGarment(renderer.name)))
+                    wanted.Add(renderer);
+
+            var removed = new List<SkinnedMeshRenderer>();
+            foreach (var entry in active)
+                if (!wanted.Contains(entry.Key))
+                {
+                    Retire(entry.Value);
+                    removed.Add(entry.Key);
+                }
+            foreach (var renderer in removed)
+                active.Remove(renderer);
+
+            if (wanted.Count == 0)
+                return;
+            if (colliders.Count == 0)
+                CreateBodyColliders();
+            foreach (var renderer in wanted)
+            {
+                if (active.ContainsKey(renderer))
+                    continue;
+                var cloth = Build(renderer);
+                if (cloth != null)
+                    active.Add(renderer, cloth);
+            }
+        }
+
+        private MagicaCloth Build(SkinnedMeshRenderer renderer)
+        {
+            bool hair = IsHair(renderer.name);
+            var roots = hair ? StrandRoots(renderer) : null;
+            var selection = hair ? null : GarmentSelection(renderer, P09AppearanceLibrary.Shared);
+            if (hair ? roots.Length == 0 : selection == null)
+                return null;
+
+            // Construct in the same normalized character space as the
+            // skeleton, after the current animator/proportion pose. Only
+            // visible equipped pieces allocate a simulation.
+            var node = new GameObject("Cloth - " + renderer.name) { layer = gameObject.layer };
+            node.transform.SetParent(transform, false);
+            node.SetActive(false);
+            var cloth = node.AddComponent<MagicaCloth>();
+            var data = cloth.SerializeData;
+            data.clothType = hair ? ClothProcess.ClothType.BoneCloth : ClothProcess.ClothType.MeshCloth;
+            if (hair)
+            {
+                data.rootBones.AddRange(roots);
+                data.connectionMode = RenderSetupData.BoneConnectionMode.Line;
+                data.rootRotation = 0f;
+            }
+            else
+            {
+                data.sourceRenderers.Add(renderer);
+                cloth.GetSerializeData2().vertexAttributeList.Add(selection);
+                data.reductionSetting.simpleDistance = .012f;
+                data.reductionSetting.shapeDistance = .018f;
+                cloth.OnRendererMeshChange += (_, changed, _) =>
+                {
+                    if (owner != null && changed != null)
+                        owner.ReapplyClothMorphs(changed);
+                };
+            }
+            data.gravity = hair ? 2.2f : 3.5f;
+            data.damping.SetValue(hair ? .12f : .08f);
+            data.radius.SetValue(hair ? .008f : .012f);
+            data.angleRestorationConstraint.stiffness.SetValue(hair ? .35f : .24f, 1f, .35f);
+            data.angleRestorationConstraint.velocityAttenuation = .8f;
+            data.angleLimitConstraint.useAngleLimit = true;
+            data.angleLimitConstraint.limitAngle.SetValue(hair ? 32f : 55f);
+            data.distanceConstraint.stiffness.SetValue(.9f);
+            data.motionConstraint.useMaxDistance = true;
+            data.motionConstraint.maxDistance.SetValue(hair ? .12f : .26f);
+            data.colliderCollisionConstraint.mode = ColliderCollisionConstraint.Mode.Point;
+            data.colliderCollisionConstraint.colliderList.AddRange(colliders);
+            data.inertiaConstraint.particleSpeedLimit.SetValue(true, 3f);
+            data.inertiaConstraint.teleportMode = InertiaConstraint.TeleportMode.Reset;
+            data.inertiaConstraint.teleportDistance = 1.5f;
+            data.cullingSettings.cameraCullingMode = CullingSettings.CameraCullingMode.Reset;
+            data.cullingSettings.cameraCullingMethod = CullingSettings.CameraCullingMethod.ManualRenderer;
+            data.cullingSettings.cameraCullingRenderers.Add(renderer);
+            data.cullingSettings.distanceCullingLength.SetValue(true, 35f);
+            cloth.OnBuildComplete += (built, success) =>
+            {
+                if (!success && built != null && built.isActiveAndEnabled && renderer != null)
+                    Debug.LogWarning("Workerborn: Magica Cloth could not build " + renderer.name, renderer);
+            };
+            node.SetActive(true);
+            if (cloth.BuildAndRun())
+                return cloth;
+            Retire(cloth);
+            return null;
+        }
+
+        private void CreateBodyColliders()
+        {
+            var animator = GetComponentInChildren<Animator>();
+            var library = P09AppearanceLibrary.Shared;
+            if (animator == null || !animator.isHuman || library == null)
+                return;
+            // Proxy volumes live entirely in Magica Cloth's simulation.
+            // They follow the same deformed bones, never the gameplay
+            // capsule or NavMeshAgent.
+            Sphere(animator, library, HumanBodyBones.Head, new Vector3(0f, 1.455f, -.007f), .074f);
+            Sphere(animator, library, HumanBodyBones.Neck, new Vector3(0f, 1.30f, -.028f), .052f);
+            Sphere(animator, library, HumanBodyBones.Chest, new Vector3(0f, 1.18f, -.015f), .105f);
+            Sphere(animator, library, HumanBodyBones.Hips, new Vector3(0f, .94f, -.008f), .125f);
+            Capsule(animator, library, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, .044f);
+            Capsule(animator, library, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, .044f);
+            Capsule(animator, library, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, .068f);
+            Capsule(animator, library, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, .068f);
+            Capsule(animator, library, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, .045f);
+            Capsule(animator, library, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, .045f);
+        }
+
+        private void Sphere(Animator animator, P09AppearanceLibrary library, HumanBodyBones joint, Vector3 center, float radius)
+        {
+            var bone = animator.GetBoneTransform(joint);
+            if (bone == null || !library.TryRestBone(bone.name, out var rest))
+                return;
+            var node = ColliderNode(bone, rest.inverse.MultiplyPoint3x4(center));
+            var sphere = node.AddComponent<MagicaSphereCollider>();
+            sphere.SetSize(radius);
+            sphere.UpdateParameters();
+            colliders.Add(sphere);
+        }
+
+        private void Capsule(Animator animator, P09AppearanceLibrary library, HumanBodyBones first, HumanBodyBones last, float radius)
+        {
+            var bone = animator.GetBoneTransform(first);
+            var end = animator.GetBoneTransform(last);
+            if (bone == null || end == null || !library.TryRestBone(bone.name, out var rest) ||
+                !library.TryRestBone(end.name, out var distal))
+                return;
+            var vector = rest.inverse.MultiplyPoint3x4(distal.MultiplyPoint3x4(Vector3.zero));
+            if (vector.sqrMagnitude < .0001f)
+                return;
+            var node = ColliderNode(bone, vector * .5f);
+            node.transform.localRotation = Quaternion.FromToRotation(Vector3.up, vector);
+            var capsule = node.AddComponent<MagicaCapsuleCollider>();
+            capsule.direction = MagicaCapsuleCollider.Direction.Y;
+            capsule.SetSize(radius, radius, vector.magnitude + 2f * radius);
+            capsule.UpdateParameters();
+            colliders.Add(capsule);
+        }
+
+        private GameObject ColliderNode(Transform parent, Vector3 local)
+        {
+            var node = new GameObject("Magica cloth body proxy") { layer = gameObject.layer };
+            node.transform.SetParent(parent, false);
+            node.transform.localPosition = local;
+            return node;
+        }
+
+        private static void Retire(MagicaCloth cloth)
+        {
+            if (cloth == null)
+                return;
+            cloth.gameObject.SetActive(false);
+            Destroy(cloth.gameObject);
+        }
+
+        private void OnEnable()
+        {
+            dirty = true;
+            foreach (var cloth in active.Values)
+                if (cloth != null)
+                    cloth.enabled = true;
+        }
+
+        private void OnDisable()
+        {
+            // Region/actor visibility changes are frequent. Let Magica
+            // suspend the same teams; rebuild only when a garment changes.
+            foreach (var cloth in active.Values)
+                if (cloth != null)
+                    cloth.enabled = false;
+        }
+
+        private void OnDestroy()
+        {
+            foreach (var cloth in active.Values)
+                Retire(cloth);
+            active.Clear();
+            foreach (var collider in colliders)
+                if (collider != null)
+                    Destroy(collider.gameObject);
+            colliders.Clear();
+        }
+#endif
+    }
+}

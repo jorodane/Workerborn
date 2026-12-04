@@ -60,7 +60,7 @@ namespace Workerborn
                 return;
             bool wardrobeChanged = !previous.SameWardrobe(CurrentLook);
             if (Appearance?.UsesP09 == true && wardrobeChanged)
-                P09Wardrobe.Apply(visualRoot, CurrentLook, lastEquipment, equipmentSettings);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, lastEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
             if (Application.isPlaying)
             {
                 bool existed = deformation != null && deformation.transform == visualRoot;
@@ -79,7 +79,7 @@ namespace Workerborn
             if (deformation != null && deformation.transform == visualRoot)
                 return deformation;
             if (Appearance.UsesP09)
-                P09Wardrobe.Apply(visualRoot, CurrentLook, lastEquipment, equipmentSettings);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, lastEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
             Appearance.ToonPalette?.Apply(visualRoot);
             deformation = CharacterDeformation.Attach(visualRoot, Appearance, CurrentLook);
             return deformation;
@@ -186,7 +186,7 @@ namespace Workerborn
             if (changedAppearance)
             {
                 if (p09)
-                    P09Wardrobe.Apply(rig, CurrentLook, equipment, settings);
+                    P09Wardrobe.Apply(rig, CurrentLook, equipment, settings, Appearance.EquipmentOnlyClothing);
                 CharacterGarment.RefreshSkin(rig);
                 deformation?.RefreshWardrobe();
             }
@@ -204,7 +204,7 @@ namespace Workerborn
             if (Application.isPlaying)
                 SuppressBodyCollision(gameObject);
             if (Appearance?.UsesP09 == true && visualRoot != null)
-                P09Wardrobe.Apply(visualRoot, CurrentLook, lastEquipment, equipmentSettings);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, lastEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
             Appearance?.ToonPalette?.Apply(visualRoot);
             CharacterAssembler.ApplyTints(visualRoot, Appearance);
             if (visualRoot != null)

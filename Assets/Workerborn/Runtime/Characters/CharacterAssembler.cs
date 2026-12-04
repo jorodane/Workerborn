@@ -22,7 +22,7 @@ namespace Workerborn
             var rig = InstantiateSource(definition.BasePrefab, root.transform);
             rig.name = "Rig";
             if (definition.UsesP09)
-                P09Wardrobe.Apply(rig.transform, look ?? definition.DefaultLook);
+                P09Wardrobe.Apply(rig.transform, look ?? definition.DefaultLook, equipmentOnly: definition.EquipmentOnlyClothing);
             var bones = new Dictionary<string, Transform>(StringComparer.Ordinal);
             foreach (var bone in rig.GetComponentsInChildren<Transform>(true))
                 if (!bones.ContainsKey(bone.name))

@@ -12,13 +12,7 @@ namespace Workerborn
         [SerializeField]
         protected CropDefinition potato;
         [SerializeField]
-        protected GameObject heroPrefab;
-        [SerializeField]
-        protected AnimationClip idleClip;
-        [SerializeField]
-        protected AnimationClip walkClip;
-        [SerializeField]
-        protected AnimationClip workClip;
+        private CharacterDefinition heroAppearance;
         [SerializeField]
         protected GameObject cratePrefab;
         [SerializeField]
@@ -82,7 +76,9 @@ namespace Workerborn
         {
             if (potato == null || potato.PlantPrefab == null || potato.PickupPrefab == null || groundPickupTemplate == null ||
                 groundPickupTemplate.Visual == null || groundPickupTemplate.GetComponent<CapsuleCollider>() == null ||
-                heroPrefab == null || surfaceMaterial == null || interfaceFont == null || skillBalloonPrefab == null || idleClip == null || walkClip == null || workClip == null)
+                heroAppearance == null || heroAppearance.BasePrefab == null || heroAppearance.Idle == null ||
+                heroAppearance.Walk == null || heroAppearance.Work == null ||
+                surfaceMaterial == null || interfaceFont == null || skillBalloonPrefab == null)
             {
                 Debug.LogError("Workerborn: the harvest scene is missing a configured asset reference.", this);
                 enabled = false;
@@ -237,13 +233,12 @@ namespace Workerborn
             var root = new GameObject("Worker");
             root.transform.SetParent(transform, false);
             root.transform.position = spawn;
-            var model = Instantiate(heroPrefab, root.transform);
-            PrepareVisual(model, 1.7f);
+            var model = CharacterAssembler.Build(heroAppearance, root.transform);
             var animator = model.GetComponentInChildren<Animator>();
             if (animator == null)
                 animator = model.AddComponent<Animator>();
             var driver = root.AddComponent<WorkerAnimation>();
-            driver.Initialize(animator, idleClip, walkClip, workClip);
+            driver.Initialize(animator, heroAppearance.Idle, heroAppearance.Run, heroAppearance.Work, heroAppearance.Walk);
             root.AddComponent<NavMeshAgent>();
             Worker = root.AddComponent<HarvestWorker>();
             Worker.Initialize(worldCamera, driver);

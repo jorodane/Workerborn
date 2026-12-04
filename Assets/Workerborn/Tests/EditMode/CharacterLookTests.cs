@@ -18,6 +18,20 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void UnderwearOnlyLookRoundTripsWithoutChangingLegacyOutfitIds()
+        {
+            var underwearLook = new CharacterLook { body = 1, hair = 13, face = 3, outfit = 0 }.Validated();
+            Assert.That(underwearLook.outfit, Is.Zero);
+            Assert.That(CharacterLook.TryFromSelection(underwearLook.ToSelection(), out var restored), Is.True);
+            Assert.That(restored, Is.EqualTo(underwearLook));
+            var armored = new CharacterLook { body = 1, hair = 13, face = 3, outfit = 12 };
+            Assert.That(armored.ToSelection(), Is.EqualTo(2 * CharacterLook.HairCount * CharacterLook.OutfitCount * CharacterLook.FaceCount - 1));
+            Assert.That(CharacterLook.TryFromSelection(armored.ToSelection(), out restored), Is.True);
+            Assert.That(restored, Is.EqualTo(armored));
+            Assert.That(CharacterLook.TryFromSelection(underwearLook.ToSelection() + 1, out _), Is.False);
+        }
+
+        [Test]
         public void ColorWheelValuesAndIndividualTabResetsArePortableAndIndependent()
         {
             var original = new CharacterLook { hair = 4, face = 1, outfit = 3, hairColor = 2 }.Validated();

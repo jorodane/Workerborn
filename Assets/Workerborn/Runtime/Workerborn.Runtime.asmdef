@@ -6,7 +6,8 @@
     "UnityEngine.UI",
     "Unity.TextMeshPro",
     "DistantLands.Cozy.Runtime",
-    "com.rlabrecque.steamworks.net"
+    "com.rlabrecque.steamworks.net",
+    "MagicaClothV2"
   ],
   "autoReferenced": true
 }

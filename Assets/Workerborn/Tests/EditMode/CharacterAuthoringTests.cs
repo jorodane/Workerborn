@@ -1,9 +1,13 @@
 using System.Linq;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Animations;
+#if !UNITY_SERVER
+using MagicaCloth2;
+#endif
 
 namespace Workerborn.Tests
 {
@@ -13,7 +17,7 @@ namespace Workerborn.Tests
         [TestCase(1, "Male", "Male")]
         public void P09OutfitPiecesKeepTheirNativeBones(int body, string armor, string face)
         {
-            var original = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
+            var original = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Mira.asset");
             Assert.That(original != null && original.UsesP09, Is.True);
             var model = CharacterAssembler.Build(original, null, new CharacterLook { body = body, hair = 7, outfit = 4, face = 2 });
             try
@@ -29,10 +33,86 @@ namespace Workerborn.Tests
                     Assert.That(skin.bones.Length, Is.GreaterThan(0));
                     Assert.That(skin.bones.All(b => b != null && b.IsChildOf(rig)), Is.True);
                 }
-                Assert.That(original.DefaultLook.outfit, Is.EqualTo(3));
+                Assert.That(original.DefaultLook.outfit, Is.EqualTo(2));
+                Assert.That(original.EquipmentOnlyClothing, Is.False);
             }
             finally { Object.DestroyImmediate(model); }
         }
+
+        [TestCase(0, "Female", "Fem")]
+        [TestCase(1, "Male", "Male")]
+        public void PlayersStartWithAuthoredUnderwearAndOnlyShowEquipmentTheyWear(int body, string prefix, string armor)
+        {
+            var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/VillageSettings.asset");
+            Assert.That(definition.EquipmentOnlyClothing, Is.True);
+            Assert.That(definition.DefaultLook.outfit, Is.Zero);
+            var oldProfile = new CharacterLook { body = body, hair = 7, face = 1, outfit = 12 };
+            var model = CharacterAssembler.Build(definition, null, oldProfile);
+            try
+            {
+                SkinnedMeshRenderer[] Visible() => model.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r => r.enabled).ToArray();
+                void VerifyUnderwear()
+                {
+                    var visible = Visible();
+                    Assert.That(visible.Any(r => r.name.Contains("_Armor_") || r.name.Contains("_Nakid_")), Is.False);
+                    foreach (string piece in new[] { "Chest", "Arm", "Leg" })
+                        Assert.That(visible.Any(r => r.name == prefix + "_Body_" + piece), Is.True);
+                    Assert.That(visible.SelectMany(r => r.sharedMaterials).Any(m => m != null && m.name == "P09_" + prefix + "_UnderWear"), Is.True);
+                    Assert.That(model.GetComponentsInChildren<Transform>(true).Single(t => t.name == "Nakid_Body").gameObject.activeSelf, Is.False);
+                }
+                VerifyUnderwear();
+                var coat = settings.FindItem("field_coat")?.EquipmentPart;
+                Assert.That(coat, Is.Not.Null);
+                Assert.That(coat.P09ArmorSet, Is.EqualTo(4));
+                Assert.That(coat.Prefab, Is.Null, "Native P09 armor does not instantiate an old character rig.");
+                var equipped = new Dictionary<EquipmentSlot, string> { [EquipmentSlot.Body] = "field_coat" };
+                P09Wardrobe.Apply(model.transform, oldProfile, equipped, settings, equipmentOnly: true);
+                Assert.That(Visible().Any(r => r.name == armor + "_Armor_004_Chest"), Is.True);
+                Assert.That(Visible().Any(r => r.name == prefix + "_Body_Chest"), Is.False);
+                Assert.That(Visible().Any(r => r.name == prefix + "_Body_Leg"), Is.True);
+                equipped.Clear();
+                P09Wardrobe.Apply(model.transform, oldProfile, equipped, settings, equipmentOnly: true);
+                VerifyUnderwear();
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+
+#if !UNITY_SERVER
+        [Test]
+        public void AllP09HairStylesAndLooseGarmentsHaveValidMagicaClothAnchors()
+        {
+            var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Mira.asset");
+            var model = CharacterAssembler.Build(definition, null);
+            try
+            {
+                var renderers = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                var hairs = renderers.Where(r => P09ClothRig.IsHair(r.name)).ToArray();
+                Assert.That(hairs.Select(r => r.name).Distinct().Count(), Is.EqualTo(CharacterLook.HairCount));
+                foreach (var renderer in hairs)
+                {
+                    var roots = P09ClothRig.StrandRoots(renderer);
+                    Assert.That(roots, Is.Not.Empty, renderer.name);
+                    Assert.That(roots.All(b => b.parent.name.StartsWith("Hair_", System.StringComparison.OrdinalIgnoreCase) &&
+                        b.parent.name.EndsWith("_Root", System.StringComparison.OrdinalIgnoreCase)), Is.True, renderer.name);
+                }
+                var garments = renderers.Where(r => P09ClothRig.IsLooseGarment(r.name)).ToArray();
+                Assert.That(garments.Length, Is.EqualTo(12));
+                foreach (var garment in garments)
+                {
+                    var selection = P09ClothRig.GarmentSelection(garment, P09AppearanceLibrary.Shared);
+                    Assert.That(selection, Is.Not.Null, garment.name);
+                    Assert.That(selection.Length, Is.EqualTo(garment.sharedMesh.vertexCount));
+                    Assert.That(selection.Contains(VertexAttribute.Fixed), Is.True, garment.name);
+                    Assert.That(selection.Contains(VertexAttribute.Move), Is.True, garment.name);
+                }
+                var cape = new CharacterLook { body = 0, hair = 12, face = 1, outfit = 12 };
+                P09Wardrobe.Apply(model.transform, cape);
+                Assert.That(model.GetComponentsInChildren<SkinnedMeshRenderer>().Any(r => r.name == "Fem_Armor_012_Chest_Cloak"), Is.True);
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+#endif
 
         [Test]
         public void JsonSavesAndIncarnationPacketsKeepEveryNewAppearanceParameter()
@@ -141,7 +221,7 @@ namespace Workerborn.Tests
         [TestCase(1, "Male")]
         public void ActualFullnessKeepsTheSavedAbdomenAndOutfitBlendShape(int body, string armor)
         {
-            var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
+            var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Mira.asset");
             var look = new CharacterLook { body = body, hair = 3, face = 1, outfit = 4,
                 bodyShape = new CharacterBodyShape { abdomen = 40, build = 20, waist = 25, height = 50, arms = 50 } };
             var model = CharacterAssembler.Build(definition, null, look);

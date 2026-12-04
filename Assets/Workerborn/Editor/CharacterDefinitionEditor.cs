@@ -48,6 +48,7 @@ namespace Workerborn.Editor
                 "skinTint",
                 "clothingTint",
                 "useP09",
+                "equipmentOnlyClothing",
                 "rightHandSocket",
                 "leftHandSocket",
                 "idle",
@@ -114,7 +115,10 @@ namespace Workerborn.Editor
                         AppearanceControl.Expression or AppearanceControl.Beard)
                         Control(control);
                 var outfit = property.FindPropertyRelative("outfit");
-                outfit.intValue = EditorGUILayout.IntSlider("NPC 기본 의상", Math.Clamp(outfit.intValue, 1, CharacterLook.OutfitCount), 1, CharacterLook.OutfitCount);
+                if (serializedObject.FindProperty("equipmentOnlyClothing").boolValue)
+                    outfit.intValue = 0;
+                else
+                    outfit.intValue = EditorGUILayout.IntSlider("기본 의상 (0: 속옷)", Math.Clamp(outfit.intValue, 0, CharacterLook.OutfitCount), 0, CharacterLook.OutfitCount);
             }
             showP09Face = EditorGUILayout.Foldout(showP09Face, "얼굴 형태", true);
             if (showP09Face)

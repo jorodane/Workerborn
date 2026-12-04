@@ -7,17 +7,21 @@ namespace Workerborn
     // The P09 prefab already has every garment bound to its Humanoid bones.
     internal static class P09Wardrobe
     {
-        public static void Apply(Transform root, CharacterLook source, IReadOnlyDictionary<EquipmentSlot, string> gear = null, VillageSettings settings = null)
+        public static void Apply(Transform root, CharacterLook source, IReadOnlyDictionary<EquipmentSlot, string> gear = null,
+            VillageSettings settings = null, bool equipmentOnly = false)
         {
             var look = source.Validated();
             bool male = look.body == 1;
             string body = male ? "Male" : "Female";
             var parts = root.GetComponentsInChildren<Transform>(true);
+            // Players earn their outer clothing through their inventory.
+            // NPC definitions may still specify a fixed authored outfit.
+            int fallback = equipmentOnly ? 0 : look.outfit;
             int cap = Armor(EquipmentSlot.Head, 0, gear, settings);
-            int torso = Armor(EquipmentSlot.Body, look.outfit, gear, settings);
-            int arms = Armor(EquipmentSlot.Hands, look.outfit, gear, settings);
+            int torso = Armor(EquipmentSlot.Body, fallback, gear, settings);
+            int arms = Armor(EquipmentSlot.Hands, fallback, gear, settings);
             // The kit supplies trousers and footwear in a single Leg mesh.
-            int legs = Armor(EquipmentSlot.Legs, Armor(EquipmentSlot.Feet, look.outfit, gear, settings), gear, settings);
+            int legs = Armor(EquipmentSlot.Legs, Armor(EquipmentSlot.Feet, fallback, gear, settings), gear, settings);
             int waist = torso;
             string chestMesh = ResolvePart(parts, body, torso, "Chest");
             string armMesh = ResolvePart(parts, body, arms, "Arm");
@@ -46,7 +50,8 @@ namespace Workerborn
                 else if (Numbered(name, "Armor_", 3, out int set))
                     Set(part, set == torso || set == arms || set == legs || set == waist || set == cap);
                 else if (name.Contains("_Armor_") && part.TryGetComponent<SkinnedMeshRenderer>(out _))
-                    Set(part, name == chestMesh || name == armMesh || name == legMesh || name == waistMesh || name == headMesh);
+                    Set(part, name == chestMesh || name == armMesh || name == legMesh || name == waistMesh || name == headMesh ||
+                        chestMesh != null && (name == chestMesh + "_Cloak" || name == chestMesh + "_Cloth"));
                 else if (name == body + "_Body_Chest")
                     Set(part, chestMesh == null);
                 else if (name == body + "_Body_Arm")

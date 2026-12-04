@@ -321,7 +321,9 @@ for item in itemdefs:
     if item['id'] in wardrobe:
         assert item['equipmentSlot']==wardrobe[item['id']]
         part=docs(resolve(item['equipmentPart']))[0]['MonoBehaviour']
-        assert part['prefab']['fileID'] and part['femalePrefab']['fileID'] and item['groundPrefab']['fileID']
+        assert resolve(item['equipmentPart']).parent.name=='P09'
+        assert part['p09ArmorSet'] == 4 and item['groundPrefab']['fileID']
+        assert not part['prefab']['fileID'] and not part['femalePrefab']['fileID']
 for actor in actors:
     definition=docs(resolve(actor['npc']))[0]['MonoBehaviour']['appearance'] if actor['npc']['fileID'] else settings['player']
     appearance=docs(resolve(definition))[0]['MonoBehaviour']
@@ -330,10 +332,14 @@ for actor in actors:
     assert sources == ['P09_Human'] and appearance['useP09'] == 1
     assert appearance['rightHandSocket'] == 'Weapon_Target_Hand_R'
     assert appearance['leftHandSocket'] == 'Weapon_Target_Hand_L'
-    assert 1 <= appearance['p09Look']['outfit'] <= 12
+    assert 0 <= appearance['p09Look']['outfit'] <= 12
+    if not actor['npc']['fileID']:
+        assert appearance['equipmentOnlyClothing'] == 1 and appearance['p09Look']['outfit'] == 0
     assert all(appearance[k]['fileID'] for k in ['idle','walk','run','work'])
-parts=list((CONTENT/'Data/Characters/Parts').glob('*.asset'));assert len(parts)>=30
-assert {docs(p)[0]['MonoBehaviour']['slot'] for p in parts}>={0,1,2,3,4,6}
+parts=list((CONTENT/'Data/Characters/Parts').rglob('*.asset'))
+assert {docs(p)[0]['MonoBehaviour']['slot'] for p in parts}>={5,6,8,9,10,11}
+assert all(not (ROOT/'Assets'/name).exists() for name in ('stylizedLittleHero','Rukha93'))
+assert not (CONTENT/'Data/Characters/Parts/ModularAnime2').exists()
 
 build=(ROOT/'ProjectSettings/EditorBuildSettings.asset').read_text()
 assert re.search(r'path: (.+)',build)[1]==str((CONTENT/'Scenes/MainMenu.unity').relative_to(ROOT))

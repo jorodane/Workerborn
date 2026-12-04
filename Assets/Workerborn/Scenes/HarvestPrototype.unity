@@ -690,22 +690,7 @@ MonoBehaviour:
     fileID: 11400000
     guid: 0d1178ea5a6458b882a6e049865d0fc3
     type: 2
-  heroPrefab:
-    fileID: 919132149155446097
-    guid: 3eecabbe01143694b8602161a902615f
-    type: 3
-  idleClip:
-    fileID: 7400000
-    guid: 13d34448388872c409f472a83b2416e6
-    type: 2
-  walkClip:
-    fileID: 7400000
-    guid: b81dc44704c10524faa27e053f94279e
-    type: 2
-  workClip:
-    fileID: 7400000
-    guid: c2b393beeb97fcc42840ddf845ae7efb
-    type: 2
+  heroAppearance: {fileID: 11400000, guid: 1ba8002aba425f66a1f39dff4e92351b, type: 2}
   cratePrefab:
     fileID: 919132149155446097
     guid: c6352f61e44fcae499200568c80adeab

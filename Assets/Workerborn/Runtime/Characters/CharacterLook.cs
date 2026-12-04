@@ -114,7 +114,8 @@ namespace Workerborn
         {
             body = Male ? 1 : 0,
             hair = hair >= 1 && hair <= HairCount ? hair : 1,
-            outfit = outfit >= 1 && outfit <= OutfitCount ? outfit : 3,
+            // Zero means the P09 body with its authored underwear.
+            outfit = outfit >= 0 && outfit <= OutfitCount ? outfit : 3,
             face = face >= 1 && face <= FaceCount ? face : 1,
             hairColor = Math.Clamp(hairColor, 0, HairColorCount),
             eyeColor = Math.Clamp(eyeColor, 0, EyeColorCount),
@@ -291,6 +292,11 @@ namespace Workerborn
         internal int ToSelection()
         {
             var look = Validated();
+            // Append underwear-only selections after the existing legacy
+            // four-part IDs so older armored character IDs never change.
+            if (look.outfit == 0)
+                return 2 * HairCount * OutfitCount * FaceCount +
+                    (look.body * HairCount + look.hair - 1) * FaceCount + look.face - 1;
             return ((look.body * HairCount + look.hair - 1) * OutfitCount + look.outfit - 1) * FaceCount + look.face - 1;
         }
 
@@ -314,8 +320,18 @@ namespace Workerborn
         internal static bool TryFromSelection(int selection, out CharacterLook look)
         {
             look = default;
-            if (selection < 0 || selection >= 2 * HairCount * OutfitCount * FaceCount)
+            const int legacyCount = 2 * HairCount * OutfitCount * FaceCount;
+            if (selection < 0 || selection >= legacyCount + 2 * HairCount * FaceCount)
                 return false;
+            if (selection >= legacyCount)
+            {
+                selection -= legacyCount;
+                look.face = selection % FaceCount + 1;
+                selection /= FaceCount;
+                look.hair = selection % HairCount + 1;
+                look.body = selection / HairCount;
+                return true;
+            }
             look.face = selection % FaceCount + 1;
             selection /= FaceCount;
             look.outfit = selection % OutfitCount + 1;

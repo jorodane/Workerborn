@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Workerborn
@@ -21,6 +22,7 @@ namespace Workerborn
         private SessionAvatar afterStanding;
         private Transform modularModel;
         private CharacterLook presentedLook;
+        private readonly Dictionary<EquipmentSlot, string> clothing = new Dictionary<EquipmentSlot, string>();
         private CharacterDeformation deformation;
         private Vector3 visualBase;
         private Quaternion visualRotation;
@@ -89,13 +91,15 @@ namespace Workerborn
 
         internal void SetPose(SessionAvatar avatar, float surfaceY)
         {
-            if (modularModel != null && !presentedLook.SameAppearance(avatar.look))
+            if (modularModel != null)
             {
                 var next = avatar.look.Validated();
-                bool wardrobeChanged = !presentedLook.SameWardrobe(next);
+                bool clothingChanged = RefreshClothing(avatar.clothing);
+                bool wardrobeChanged = clothingChanged || !presentedLook.SameWardrobe(next);
                 if (wardrobeChanged)
-                    P09Wardrobe.Apply(modularModel, next);
-                deformation?.ApplyLook(next, wardrobeChanged);
+                    P09Wardrobe.Apply(modularModel, next, clothing, settings, settings.Player.EquipmentOnlyClothing);
+                if (wardrobeChanged || !presentedLook.SameAppearance(next))
+                    deformation?.ApplyLook(next, wardrobeChanged);
                 presentedLook = next;
             }
             float height = Mathf.Abs(avatar.y - surfaceY) < 3f ? avatar.y : surfaceY;
@@ -126,6 +130,29 @@ namespace Workerborn
             }
             afterStanding = null;
             PresentMotion(avatar);
+        }
+
+        private bool RefreshClothing(EquipmentEntrySave[] entries)
+        {
+            int count = 0;
+            bool changed = false;
+            if (entries != null)
+                foreach (var entry in entries)
+                {
+                    if (entry == null || !SessionAvatar.IsClothingSlot(entry.slot))
+                        continue;
+                    count++;
+                    if (!clothing.TryGetValue(entry.slot, out string id) || id != entry.itemId)
+                        changed = true;
+                }
+            if (!changed && count == clothing.Count)
+                return false;
+            clothing.Clear();
+            if (entries != null)
+                foreach (var entry in entries)
+                    if (entry != null && SessionAvatar.IsClothingSlot(entry.slot))
+                        clothing[entry.slot] = entry.itemId;
+            return true;
         }
 
         private void PresentMotion(SessionAvatar avatar)

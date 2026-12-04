@@ -10,6 +10,19 @@ from unity_asset_geometry import documents,GUIDS
 from resolve_owned_prefabs import body, expand
 from unity_yaml import dump, color
 CONTENT=ROOT/'Assets/Workerborn'
+# The two retired character families must not be required to assemble a
+# player, resident, or an existing equipment item.
+assert not (ROOT/'Assets/stylizedLittleHero').exists()
+assert not (ROOT/'Assets/Rukha93').exists()
+assert not (CONTENT/'Data/Characters/Parts/ModularAnime2').exists()
+for name in ('Player_Default','Player_P09_Trial'):
+    appearance=body(documents(CONTENT/f'Data/Characters/{name}.asset')[0])
+    assert appearance['useP09']==appearance['equipmentOnlyClothing']==1 and appearance['p09Look']['outfit']==0
+for name in ('FieldBoots','FieldCap','FieldCoat','FieldGloves','FieldTrousers'):
+    part=body(documents(CONTENT/f'Data/Characters/Parts/P09/{name}.asset')[0])
+    assert part['p09ArmorSet']==4 and part['prefab']['fileID']==part['femalePrefab']['fileID']==0
+assert 'MagicaClothV2' in json.loads((CONTENT/'Runtime/Workerborn.Runtime.asmdef').read_text())['references']
+assert json.loads((ROOT/'Assets/MagicaCloth2/MagicaCloth2.asmdef').read_text())['name']=='MagicaClothV2'
 # Unity's native TagManager writes an empty string with a space after the
 # list marker. A generic YAML parser still accepts a bare dash as null, but
 # the Unity serializer can fail later on m_SortingLayers (not the bad slot).

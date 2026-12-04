@@ -38,8 +38,11 @@ namespace Workerborn
         [Header("P09 appearance")]
         [SerializeField] private bool useP09;
         [SerializeField] private CharacterLook p09Look;
+        [SerializeField, Tooltip("Use the underwear body until clothes are actually equipped; ignore an old saved base outfit.")]
+        private bool equipmentOnlyClothing;
         public bool UsesP09 => useP09;
         public CharacterLook DefaultLook => p09Look.Validated();
+        public bool EquipmentOnlyClothing => equipmentOnlyClothing;
 
         [Header("Tool sockets")]
         [SerializeField, Tooltip("Transform to use in place of the default weapon_R socket.")]
