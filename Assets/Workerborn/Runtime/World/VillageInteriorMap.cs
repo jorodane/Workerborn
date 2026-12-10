@@ -27,6 +27,7 @@ namespace Workerborn
         internal VillageBuildingDoor GuestRoomDoor => guestRoomDoor;
         internal Transform ResidentSpawnPoint => residentSpawnPoint != null ? residentSpawnPoint : arrival;
         internal VillageBed Bed => bed;
+        internal VillageBed[] Beds => GetComponentsInChildren<VillageBed>(true);
         internal string Id { get; private set; }
         internal string MapName => !string.IsNullOrWhiteSpace(mapName) ? mapName :
             Lobby != null ? "내 여관방" : GuestRoom != null ? "여관 로비" : $"{Entrance.DisplayName} 내부";

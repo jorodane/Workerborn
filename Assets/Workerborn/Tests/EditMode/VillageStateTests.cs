@@ -358,9 +358,9 @@ namespace Workerborn.Tests
         {
             var state = new VillageState(new VillageRules { InitialMinute = 480 });
             state.AdvanceTime(10f);
-            Assert.That(state.Minute, Is.EqualTo(510f));
+            Assert.That(state.Minute, Is.EqualTo(500f));
             state.AdvanceTime(10f, true);
-            Assert.That(state.Minute, Is.EqualTo(510f));
+            Assert.That(state.Minute, Is.EqualTo(500f));
         }
 
         [Test]
@@ -383,7 +383,7 @@ namespace Workerborn.Tests
             var state = new VillageState(PrototypeTestContent.Rules());
             state.TryAcceptJob();
             state.Inventory.TryAdd(ItemIds.Potato, 6);
-            state.AdvanceTime(200f);
+            state.AdvanceTime(300f);
             Assert.That(state.Job, Is.EqualTo(JobStatus.Failed));
             Assert.That(state.TryDeliverJob(), Is.False);
             Assert.That(state.Inventory.Count(ItemIds.Potato), Is.EqualTo(6));
@@ -469,7 +469,7 @@ namespace Workerborn.Tests
 
             Assert.That(state.Inventory.TryAdd(item, 2), Is.True);
             delivery = Read(VillageQuestPage.FarmJob);
-            Assert.That(delivery.Objectives.Single().Text, Is.EqualTo($"{name} ({state.JobRequirement}/{state.JobRequirement})"));
+            Assert.That(delivery.Objectives.Single().Text, Is.EqualTo($"{name} ({state.JobRequirement + 1}/{state.JobRequirement})"));
             Assert.That(delivery.ObjectivesComplete, Is.True);
             Assert.That(delivery.Status, Is.EqualTo(QuestProgressStatus.Active));
             Assert.That(delivery.DisplayTitle, Is.EqualTo(state.Rules.JobTitle + " (완료)"));
@@ -813,6 +813,25 @@ namespace Workerborn.Tests
             state.LearnSkill(skill, 91);
             Assert.That(state.NextSkillGradeRankFor(skill), Is.Zero);
             Assert.That(state.NextSkillCostFor(skill), Is.EqualTo(10));
+        }
+
+        [Test]
+        public void AllAffordableSkillRanksUseExactlyThePreviewedApBudget()
+        {
+            const SkillId skill = SkillId.HarvestAcquisition;
+            var state = new VillageState();
+            state.LearnSkill(skill, 8);
+            var save = state.Export();
+            save.ap = 5;
+            state = VillageState.Restore(save);
+            int target = state.AffordableSkillRankFor(skill);
+            int cost = state.Rules.Skill(skill).UpgradeCost(8, target);
+            Assert.That(target, Is.EqualTo(11));
+            Assert.That(cost, Is.EqualTo(4));
+            Assert.That(state.TryUpgradeSkillToMaximum(skill), Is.True);
+            Assert.That(state.RankOf(skill), Is.EqualTo(target));
+            Assert.That(state.AP, Is.EqualTo(5 - cost));
+            Assert.That(state.TryUpgradeSkillToMaximum(skill), Is.False);
         }
 
         [Test]

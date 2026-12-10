@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   rules:
     campLeaderId: campcook
+    campArrivalQuestId: find-camp-clearing
     relicId: wish-relic
     introduction: |-
-      겨우 바람을 피할 만한 공터를 찾았네. 우리 넷이라면 작은 캠프를 세울 수 있을 거야.
+      여기가 우리가 찾던 공터야. 우리 넷이라면 작은 캠프를 세울 수 있을 거야.
       <page>
       키어런은 장작을, 니브는 먹을 것을 찾을 거야. 난 천막과 식사 자리를 살펴볼게. 너도 재료를 마련해 부지에 천막과 식당을 세워 주겠니? 도끼와 약간의 식량을 챙겨 가.
     survival: |-

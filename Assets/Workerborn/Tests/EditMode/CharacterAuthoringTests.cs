@@ -168,6 +168,39 @@ namespace Workerborn.Tests
 
 #if !UNITY_SERVER
         [Test]
+        public void P09BaseGarmentAddsRearFabricWithoutChangingSkinningOrOriginalGeometry()
+        {
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/P09_Modular_Humanoid/Model_DATA/Prefab/P09_Human.prefab");
+            var model = Object.Instantiate(source);
+            Mesh coverage = null;
+            try
+            {
+                var renderer = model.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                    .Single(r => r.name == "Female_Body_Leg");
+                var mesh = renderer.sharedMesh;
+                var library = P09AppearanceLibrary.Shared;
+                Assert.That(library.TryMeshFrame(renderer, false, out var frame), Is.True);
+                int fabric = System.Array.FindIndex(renderer.sharedMaterials, mat => mat != null &&
+                    mat.name.StartsWith("P09_Female_UnderWear", System.StringComparison.Ordinal));
+                int before = mesh.GetIndices(fabric).Length;
+                coverage = P09ModestyMesh.ExtendRearCoverage(renderer, frame);
+                Assert.That(coverage, Is.Not.SameAs(mesh));
+                Assert.That(coverage.GetIndices(fabric).Length, Is.GreaterThan(before));
+                Assert.That(mesh.GetIndices(fabric).Length, Is.EqualTo(before));
+                Assert.That(coverage.triangles.Length, Is.EqualTo(mesh.triangles.Length));
+                Assert.That(coverage.vertices.Take(mesh.vertexCount), Is.EqualTo(mesh.vertices));
+                Assert.That(coverage.boneWeights.Take(mesh.vertexCount), Is.EqualTo(mesh.boneWeights));
+                Assert.That(coverage.bindposes, Is.EqualTo(mesh.bindposes));
+            }
+            finally
+            {
+                if (coverage != null && (coverage.hideFlags & HideFlags.DontSave) != 0)
+                    Object.DestroyImmediate(coverage);
+                Object.DestroyImmediate(model);
+            }
+        }
+
+        [Test]
         public void AllP09HairStylesAndLooseGarmentsHaveValidMagicaClothAnchors()
         {
             var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Mira.asset");

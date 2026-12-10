@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Animations;
 #if !UNITY_SERVER
 using MagicaCloth2;
 #endif
@@ -50,6 +51,36 @@ namespace Workerborn
 
         private static bool StrandGroup(string name) =>
             name.StartsWith("Hair_", StringComparison.OrdinalIgnoreCase) && name.EndsWith("_Root", StringComparison.OrdinalIgnoreCase);
+
+        // P09's manual recommends parenting the entire hair group to the
+        // humanoid head instead of driving its root with ParentConstraint
+        // if the secondary motion becomes unstable. A direct hierarchy
+        // follows the final animated/deformed pose in the same frame.
+        internal static void StabilizeHairRoots(Transform visual, Transform head)
+        {
+            if (visual == null || head == null || visual.GetComponentsInChildren<MagicaCloth>(true).Length > 0)
+                return;
+            foreach (var constraint in visual.GetComponentsInChildren<ParentConstraint>(true))
+            {
+                var root = constraint.transform;
+                if (root.name != "Constraint_Head" || root.IsChildOf(head) ||
+                    constraint.sourceCount != 1 || constraint.GetSource(0).sourceTransform != head)
+                    continue;
+                bool hair = false;
+                foreach (Transform child in root)
+                    hair |= StrandGroup(child.name);
+                if (!hair)
+                    continue;
+                Vector3 offset = constraint.GetTranslationOffset(0);
+                Quaternion rotation = Quaternion.Euler(constraint.GetRotationOffset(0));
+                constraint.constraintActive = false;
+                constraint.enabled = false;
+                root.SetParent(head, true);
+                // Keep the authored constraint offset in head space.
+                root.localPosition = offset;
+                root.localRotation = rotation;
+            }
+        }
 
         // Each of the 13 imported styles has independent front/side/back
         // strand groups under Constraint_Head. Pin the first actual joint
@@ -198,17 +229,17 @@ namespace Workerborn
                         owner.ReapplyClothMorphs(changed);
                 };
             }
-            data.gravity = hair ? 2.2f : 3.5f;
-            data.damping.SetValue(hair ? .12f : .08f);
-            data.radius.SetValue(hair ? .008f : .012f);
-            data.angleRestorationConstraint.stiffness.SetValue(hair ? .35f : .24f, 1f, .35f);
+            data.gravity = hair ? 1.4f : 3.5f;
+            data.damping.SetValue(hair ? .20f : .08f);
+            data.radius.SetValue(hair ? .010f : .012f);
+            data.angleRestorationConstraint.stiffness.SetValue(hair ? .62f : .24f, 1f, .35f);
             data.angleRestorationConstraint.velocityAttenuation = .8f;
             data.angleLimitConstraint.useAngleLimit = true;
-            data.angleLimitConstraint.limitAngle.SetValue(hair ? 32f : 55f);
+            data.angleLimitConstraint.limitAngle.SetValue(hair ? 20f : 55f);
             data.distanceConstraint.stiffness.SetValue(.9f);
             data.motionConstraint.useMaxDistance = true;
-            data.motionConstraint.maxDistance.SetValue(hair ? .12f : .26f);
-            data.colliderCollisionConstraint.mode = ColliderCollisionConstraint.Mode.Point;
+            data.motionConstraint.maxDistance.SetValue(hair ? .065f : .26f);
+            data.colliderCollisionConstraint.mode = hair ? ColliderCollisionConstraint.Mode.Edge : ColliderCollisionConstraint.Mode.Point;
             data.colliderCollisionConstraint.colliderList.AddRange(colliders);
             data.inertiaConstraint.particleSpeedLimit.SetValue(true, 3f);
             data.inertiaConstraint.teleportMode = InertiaConstraint.TeleportMode.Reset;
@@ -238,7 +269,12 @@ namespace Workerborn
             // Proxy volumes live entirely in Magica Cloth's simulation.
             // They follow the same deformed bones, never the gameplay
             // capsule or NavMeshAgent.
-            Sphere(animator, library, HumanBodyBones.Head, new Vector3(0f, 1.455f, -.007f), .074f);
+            // The imported skull is wider and taller than the old one-sphere
+            // proxy. Overlap crown, skull and brow so a moving strand
+            // cannot pass through the gap between individual nodes.
+            Sphere(animator, library, HumanBodyBones.Head, new Vector3(0f, 1.455f, -.012f), .085f);
+            Sphere(animator, library, HumanBodyBones.Head, new Vector3(0f, 1.49f, -.026f), .077f);
+            Sphere(animator, library, HumanBodyBones.Head, new Vector3(0f, 1.465f, .028f), .067f);
             Sphere(animator, library, HumanBodyBones.Neck, new Vector3(0f, 1.30f, -.028f), .052f);
             Sphere(animator, library, HumanBodyBones.Chest, new Vector3(0f, 1.18f, -.015f), .105f);
             Sphere(animator, library, HumanBodyBones.Hips, new Vector3(0f, .94f, -.008f), .125f);

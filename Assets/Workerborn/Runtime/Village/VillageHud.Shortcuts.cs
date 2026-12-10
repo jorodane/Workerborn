@@ -83,7 +83,7 @@ namespace Workerborn
             float barWidth = itemShortcuts.Rect.rect.width;
             float width = barWidth + controlsWidth;
             float left = status.xMax + RowGap;
-            float right = time.xMin - RowGap;
+            float right = (mapSchedule != null ? Mathf.Min(time.xMin, BoundsOnCanvas((RectTransform)mapSchedule.transform).xMin) : time.xMin) - RowGap;
             float space = right - left;
             float top = -DockMargin;
             if (space < width * .6f)

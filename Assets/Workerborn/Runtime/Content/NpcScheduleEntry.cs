@@ -4,7 +4,7 @@ using UnityEngine.Serialization;
 
 namespace Workerborn
 {
-    public enum NpcActivity { Idle, Walking, Working, Harvesting, Resting, Event, Eating, Shopping, Talking }
+    public enum NpcActivity { Idle, Walking, Working, Harvesting, Resting, Event, Eating, Shopping, Talking, Sleeping }
 
     public enum NpcProductionMode { None, HarvestInput, HuntInput, OperateFacility }
 

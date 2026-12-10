@@ -23,12 +23,41 @@ namespace Workerborn
         private Vector2 startSize, targetSize;
         private float resizeStartedAt;
         private float layoutTopPadding;
-        private bool resizing;
+        private bool resizing, detachedName;
+        private float nameOffset;
         private RectTransform Rect => (RectTransform)transform;
         private float SpeechTopPadding => playerName.Rect.rect.height * .5f + playerName.VisibleHealthHeight + bubblePadding.y * .5f;
 
         internal WorldNameplateView Nameplate => playerName;
+        internal bool HasSpeech => bubble.gameObject.activeSelf && bubble.rect.height > 0f;
+        internal float SpeechHeight => HasSpeech ? Mathf.Max(0f, bubble.rect.height - WorldNameplateView.SpeechRimInset(bubble.rect.height)) : 0f;
         internal void SetName(string name) => playerName.SetText(name);
+
+        // Keep all ordinary names in the nameplate layer, even on a
+        // player who is speaking. Otherwise a nearby speaking player's
+        // name could still cover a more distant NPC's speech bubble.
+        internal bool HasDetachedName => detachedName;
+        internal void SeparateNameplate()
+        {
+            if (detachedName)
+                return;
+            var label = playerName.Rect;
+            label.SetParent(transform.parent, false);
+            label.anchorMin = label.anchorMax = new Vector2(.5f, .5f);
+            detachedName = true;
+        }
+
+        private void OnDisable()
+        {
+            if (detachedName && playerName != null)
+                playerName.gameObject.SetActive(false);
+        }
+
+        private void OnDestroy()
+        {
+            if (detachedName && playerName != null)
+                Destroy(playerName.gameObject);
+        }
 
         internal void Say(string message)
         {
@@ -120,9 +149,9 @@ namespace Workerborn
         {
             bubble.sizeDelta = size;
             float rim = size.y - WorldNameplateView.SpeechRimInset(size.y);
-            playerName.Rect.anchoredPosition = size.y > 0f
-                ? Vector2.up * Mathf.Max(0f, rim - playerName.Rect.rect.center.y)
-                : Vector2.zero;
+            nameOffset = size.y > 0f ? Mathf.Max(0f, rim - playerName.Rect.rect.center.y) : 0f;
+            if (!detachedName)
+                playerName.Rect.anchoredPosition = Vector2.up * nameOffset;
         }
 
         private void TrimEarlierText(int offset)
@@ -149,11 +178,15 @@ namespace Workerborn
 
             AnimateSize(now);
             Rect.gameObject.SetActive(visible);
+            if (detachedName)
+                playerName.gameObject.SetActive(visible);
             if (!visible)
                 return;
             if (speechChanged || spoken.Count > 0 && !Mathf.Approximately(layoutTopPadding, SpeechTopPadding))
                 LayoutSpeech(now);
             Rect.localPosition = new Vector3(local.x, local.y, 0f);
+            if (detachedName)
+                playerName.Rect.localPosition = new Vector3(local.x, local.y + nameOffset, 0f);
         }
     }
 }

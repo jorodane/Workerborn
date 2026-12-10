@@ -6,13 +6,13 @@ namespace Workerborn.Tests
     public sealed class VillageCalendarTests
     {
         [Test]
-        public void AllMonthsHaveTwoFortnightsAndTheYearHas354Days()
+        public void AllMonthsHaveTwoFortnightsAndTheYearHas60Days()
         {
             var calendar = new SeasonalCalendarRules();
             int day = 1;
-            for (int month = 1; month <= 12; month++)
+            for (int month = 1; month <= 2; month++)
             {
-                int length = month % 2 == 1 ? 30 : 29;
+                int length = 30;
                 Assert.That(SeasonalCalendarRules.DaysInMonth(month), Is.EqualTo(length));
                 Assert.That(calendar.MonthStart(1, month), Is.EqualTo(day));
                 for (int local = 1; local <= length; local++, day++)
@@ -25,42 +25,44 @@ namespace Workerborn.Tests
                     Assert.That(date.DayOfFortnight, Is.EqualTo(local <= 15 ? local : local - 15));
                     Assert.That(date.Fortnight, Is.EqualTo(local <= 15 ? VillageFortnight.Bright : VillageFortnight.Dark));
                     Assert.That(date.FortnightLength, Is.EqualTo(local <= 15 ? 15 : length - 15));
-                    Assert.That(date.HalfYear, Is.EqualTo(day <= 177 ? VillageHalfYear.Winter : VillageHalfYear.Summer));
+                    Assert.That(date.HalfYear, Is.EqualTo(day <= 30 ? VillageHalfYear.Winter : VillageHalfYear.Summer));
                 }
             }
-            Assert.That(day, Is.EqualTo(355));
-            Assert.That(calendar.DaysPerYear, Is.EqualTo(354));
-            Assert.That(calendar.DateAt(day).Title, Is.EqualTo("2년 1월 밝은 보름 1일"));
+            Assert.That(day, Is.EqualTo(61));
+            Assert.That(calendar.DaysPerYear, Is.EqualTo(60));
+            Assert.That(calendar.DateAt(day).Title, Is.EqualTo("2년 사윈 1일"));
         }
 
         [TestCase(VillageSeason.Samhain, 1)]
-        [TestCase(VillageSeason.Imbolc, 90)]
-        [TestCase(VillageSeason.Beltane, 178)]
-        [TestCase(VillageSeason.Lughnasadh, 267)]
-        public void FestivalsStartEachQuarterAndLastOneBrightFortnight(VillageSeason season, int start)
+        [TestCase(VillageSeason.Imbolc, 16)]
+        [TestCase(VillageSeason.Beltane, 31)]
+        [TestCase(VillageSeason.Lughnasadh, 46)]
+        public void FestivalsStartEachQuarterAndLastThreeDays(VillageSeason season, int start)
         {
             var calendar = new SeasonalCalendarRules();
             Assert.That(calendar.SeasonStart(1, season), Is.EqualTo(start));
-            Assert.That(calendar.SeasonStart(2, season), Is.EqualTo(start + 354));
+            Assert.That(calendar.SeasonStart(2, season), Is.EqualTo(start + 60));
             for (int i = 0; i < SeasonalCalendarRules.DaysInSeason(season); i++)
             {
                 var date = calendar.DateAt(start + i);
                 Assert.That(date.Season, Is.EqualTo(season));
                 Assert.That(date.DayOfSeason, Is.EqualTo(i + 1));
-                Assert.That(date.IsFestival, Is.EqualTo(i < 15));
+                Assert.That(date.IsFestival, Is.EqualTo(i < 3));
+                Assert.That(date.Festival, Is.EqualTo(i < 3 ? (FestivalPhase)(i + 1) : FestivalPhase.None));
+                Assert.That(calendar.StockTarget(start + i, 5), Is.EqualTo(i < 3 || i >= 12 ? 10 : 5));
             }
         }
 
         [Test]
         public void AuthoredStartingSeasonAndDaySetAStableCalendarOffset()
         {
-            var calendar = new SeasonalCalendarRules { startingSeason = VillageSeason.Imbolc, startingDayOfSeason = 17 };
+            var calendar = new SeasonalCalendarRules { startingSeason = VillageSeason.Imbolc, startingDayOfSeason = 2 };
             var date = calendar.DateAt(1);
-            Assert.That(date.Month, Is.EqualTo(4));
+            Assert.That(date.Month, Is.EqualTo(1));
             Assert.That(date.DayOfMonth, Is.EqualTo(17));
             Assert.That(date.DayOfFortnight, Is.EqualTo(2));
-            Assert.That(calendar.MonthStart(1, 4), Is.EqualTo(-15));
-            Assert.That(calendar.DateAt(calendar.MonthStart(2, 1)).Title, Is.EqualTo("2년 1월 밝은 보름 1일"));
+            Assert.That(calendar.MonthStart(1, 1), Is.EqualTo(-15));
+            Assert.That(calendar.DateAt(calendar.MonthStart(2, 1)).Title, Is.EqualTo("2년 사윈 1일"));
         }
 
         [Test]

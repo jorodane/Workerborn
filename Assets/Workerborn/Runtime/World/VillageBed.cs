@@ -16,7 +16,8 @@ namespace Workerborn
         internal Transform SeatEdge => seatEdge;
         internal Transform Pose => pose;
         public override bool CanInteract => base.CanInteract && approach != null && seatEdge != null && pose != null;
-        public override string DisplayName => "내 침대";
+        [SerializeField] private bool sharedBed;
+        public override string DisplayName => sharedBed ? "공용 침상" : "내 침대";
         public override string InteractionVerb => "잠자기";
         internal override InteractionCursor CursorFor(HarvestWorker worker) => InteractionCursor.Rest;
 
@@ -29,6 +30,8 @@ namespace Workerborn
         public override void AddContextActions(VillagePrototype village, List<WorldContextAction> actions)
         {
             base.AddContextActions(village, actions);
+            if (sharedBed)
+                return;
             actions.Add(new WorldContextAction($"푹 쉬기 ({village.State.Rules.RoomPrice} Gold)", () =>
             {
                 var worker = village.Worker;

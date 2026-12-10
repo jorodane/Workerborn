@@ -92,6 +92,10 @@ namespace Workerborn
 
         internal VillageInteractable QuestProvider(VillageQuestPage page)
         {
+            if (page == VillageQuestPage.EraGoal)
+                return State.CanSubmitEraGoal ? EraManager : null;
+            if (page == VillageQuestPage.CampWork)
+                return CampLeader;
             if (page == VillageQuestPage.FarmJob)
                 return JobProvider(State.CurrentJobRule?.Id);
             page = QuestProgress.DisplayPage(page);

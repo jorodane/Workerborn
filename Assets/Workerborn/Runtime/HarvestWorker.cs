@@ -123,7 +123,7 @@ namespace Workerborn
         internal bool IsApproachingInteraction => Action == WorkerAction.Moving &&
             (pendingDrop != null || pickupTarget.IsAssigned || interactionTarget != null);
         private SkillId? ActiveWorkSkill => luckyHarvest?.Skill ?? ActiveCrop?.Definition.Skill ??
-            (CurrentTimberSwing != TimberSwing.None ? SkillId.Woodcutting : (SkillId?)null);
+            (CurrentTimberSwing is TimberSwing.Fell or TimberSwing.Split ? SkillId.Woodcutting : (SkillId?)null);
         internal SkillId? DisplayedWorkSkill => ActiveWorkSkill ??
             (Time.unscaledTime < workFeedbackUntil ? completedWorkSkill : null);
         internal float DisplayedWorkProgress => luckyHarvest?.Progress ?? ActiveCrop?.Progress ?? 1f;
@@ -136,8 +136,6 @@ namespace Workerborn
                         Mathf.Min(luckyHarvest.Completed + 1, luckyHarvest.Steps.Count) / (float)luckyHarvest.Steps.Count);
                 if (axeCut != null)
                     return (confirmedCut / (float)TimberWork.FullCut, plannedCut / (float)TimberWork.FullCut);
-                if (CurrentTimberSwing == TimberSwing.Strike)
-                    return (struck ? 1f : 0f, 1f);
                 var crop = ActiveCrop;
                 return crop != null && crop.Definition.WorkAnimation?.LoopImpact > 0f
                     ? animationDriver?.WorkSteps(crop.Progress) : null;
@@ -154,6 +152,14 @@ namespace Workerborn
         internal float HarvestProgress => ActiveCrop != null ? ActiveCrop.Progress : savedHarvestProgress;
         public HarvestableCrop FocusCrop => HoveredCrop != null ? HoveredCrop : cropTarget != null ? cropTarget : LastCrop;
         public int TotalCollected => characterState?.Inventory.Count(ItemIds.Potato) ?? collectedCount;
+        private WorldTargetReference combatThreat;
+        internal MonsterInteractable CombatThreat => combatThreat.Target is MonsterInteractable enemy && enemy.Threatens(this) &&
+            SharesMap(enemy.transform.position) ? enemy : null;
+        internal void RegisterCombatThreat(MonsterInteractable enemy)
+        {
+            if (enemy != null && enemy.Threatens(this))
+                combatThreat = new WorldTargetReference(enemy);
+        }
         internal bool IsFighting => strikeTarget is MonsterInteractable { Combat: not null } ||
             interactionTarget is MonsterInteractable { Combat: not null } || MountedWorkTarget is MonsterInteractable { Combat: not null };
         internal bool IsInteractingWith(WorldInteractable target) =>
@@ -402,6 +408,26 @@ namespace Workerborn
             }
             Action = WorkerAction.Sitting;
             animationDriver?.SetAction((int)(onSeat ? WorkerMotion.SeatSit : WorkerMotion.GroundSit));
+            return true;
+        }
+
+        internal bool CommandSitAt(WorldInteractable furniture, SeatSlot seat)
+        {
+            if (furniture == null || seat == null || !seat.isActiveAndEnabled ||
+                !CanRequestInteraction(furniture) || village == null || !SharesMap(seat.Position) ||
+                village.SeatInUse(seat.Position) && OccupiedSeat != seat)
+                return false;
+            if (OccupiedSeat == seat)
+                return true;
+            if (!TrySeatFooting(seat, seat.ApproachPosition, out var footing, out _))
+                return false;
+            if (seat.Covers(StandingPosition) && CurrentMount == null && Action != WorkerAction.Sitting && ToggleSit(seat))
+                return true;
+            CommandApproachAt(furniture, footing, () =>
+            {
+                if (seat != null && seat.isActiveAndEnabled && !village.SeatInUse(seat.Position))
+                    ToggleSit(seat);
+            });
             return true;
         }
 
@@ -1561,6 +1587,7 @@ namespace Workerborn
         }
 
         internal bool IsResting => animationDriver != null && animationDriver.RestPose != WorkerRestPose.None;
+        internal bool OccupiesBed(VillageBed bed) => animationDriver != null && animationDriver.CurrentBed == bed;
 
         internal float BeginCollapse()
         {

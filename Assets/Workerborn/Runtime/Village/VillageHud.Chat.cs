@@ -35,6 +35,8 @@ namespace Workerborn
         {
             var overhead = Instantiate(library.PlayerOverhead, pickupNames != null ? pickupNames.transform : transform);
             overhead.SetName(playerName);
+            if (!string.IsNullOrEmpty(playerName))
+                overhead.SeparateNameplate();
             return overhead;
         }
 
@@ -45,7 +47,11 @@ namespace Workerborn
             overhead.Position(point, visible);
             overhead.Nameplate.SetBox(WorkerbornInput.Held("Gameplay/Names"));
             if (visible && pickupNames != null && pickupNames.isActiveAndEnabled && canvas == pickupNames.transform)
-                pickupNames.IncludeDepth(overhead.transform, depth);
+            {
+                pickupNames.IncludeDepth(overhead.transform, depth, overhead.HasSpeech);
+                if (overhead.HasDetachedName)
+                    pickupNames.IncludeDepth(overhead.Nameplate.transform, depth);
+            }
         }
 
         internal void ShowPlayerHealthUntil(float until) => playerHealthVisibleUntil = until;
@@ -88,16 +94,41 @@ namespace Workerborn
                 walkSpeech = speech;
                 walkSpeechRevision = speech.SequenceLineRevision;
                 walkOverhead.SetScriptedSpeech(speech.Line);
+                LogCharacterSpeech(speech.LineActor, speech.Line);
             }
             var actor = speech.LineActor;
             PositionPlayerOverhead(walkOverhead, actor.StandingPosition, actor.ConversationNamePosition + Vector3.up * .25f);
         }
 
-        internal void ShowChat(string speaker, string message, bool local)
+        internal void ShowChat(string speakerId, string speaker, string message, bool local)
         {
-            chat?.Append(speaker, message);
+            chat?.Append(speaker, message, speakerId);
             if (local)
                 localOverhead?.Say(message);
+        }
+
+        private void LogCharacterSpeech(HarvestWorker speaker, string message)
+        {
+            if (speaker == null || string.IsNullOrWhiteSpace(message))
+                return;
+            string id = speaker == game.Worker ? game.LegendPlayerId :
+                speaker.HasPlayerOwner ? speaker.PlayerId : ConversationSnapshot.NpcPrefix + speaker.CharacterId;
+            string name = speaker == game.Worker ? game.LegendPlayerName :
+                speaker.TryGetComponent<VillageInteractable>(out var npc) ? npc.DisplayName : "일꾼";
+            chat?.Append(name, message, id);
+        }
+
+        internal WorldInteractable ChatHoverTarget()
+        {
+            var hit = game.Targeting?.HoveredUi;
+            if (hit != null && (chat == null || !hit.transform.IsChildOf(chat.transform)))
+                return null;
+            var speaker = game.ResolveConversationActor(chat != null ? chat.HoveredSpeaker() : null);
+            if (speaker == null || speaker == game.Worker || !speaker.isActiveAndEnabled ||
+                !game.SharesMap(speaker.StandingPosition) ||
+                (speaker.StandingPosition - game.Worker.StandingPosition).sqrMagnitude > 30f * 30f)
+                return null;
+            return speaker.GetComponent<WorldInteractable>();
         }
 
         private bool HandleChatInput()

@@ -37,11 +37,7 @@ namespace Workerborn
                 return;
             var state = game.State;
             legendPlaces = state.LegendPlacesAvailable;
-            string well = game.FindInteraction(VillageRole.Shrine)?.DisplayName ?? "시대 전환 장소";
-            QuestProgress.Read(state, game.LegendPlayerId, ProviderName(VillageQuestPage.FirstWork), well, progress,
-                ProviderName(VillageQuestPage.FarmJob), ProviderName(VillageQuestPage.FarmFoundation),
-                ProviderName(VillageQuestPage.Expansion));
-            game.AppendQuestWalkObjectives(progress);
+            game.ReadQuestProgress(progress);
 
             visible.Clear();
             float now = Time.unscaledTime;

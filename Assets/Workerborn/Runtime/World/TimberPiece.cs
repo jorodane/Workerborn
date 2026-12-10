@@ -50,8 +50,10 @@ namespace Workerborn
         protected override float DefaultDistance => TimberWork.PieceReach;
         public override string InteractionVerb => "내려찍기";
         public override string InteractionVerbFor(HarvestWorker worker) =>
+            seat != null && !worker.CharacterState.HasTool(ItemIds.Axe) ? "앉기" :
             part == TimberPart.Log && worker.CanSelectLog ? "들어 올리기" : InteractionVerb;
         internal override InteractionCursor CursorFor(HarvestWorker worker) =>
+            seat != null && !worker.CharacterState.HasTool(ItemIds.Axe) ? InteractionCursor.Rest :
             part == TimberPart.Log && worker.CanSelectLog ? InteractionCursor.PickUp : InteractionCursor.Chop;
         public override bool CanInteract => base.CanInteract && carrier == null && motion == null;
         internal override bool CanReceiveStrike => CanInteract;
@@ -175,13 +177,19 @@ namespace Workerborn
                 Place(point, rotation);
         }
 
-        protected override void Interact(HarvestWorker worker) => RequestSplit(worker);
+        protected override void Interact(HarvestWorker worker)
+        {
+            if (seat != null && !worker.CharacterState.HasTool(ItemIds.Axe))
+                worker.CommandSitAt(this, seat);
+            else
+                RequestSplit(worker);
+        }
 
         public override void AddContextActions(VillagePrototype owner, List<WorldContextAction> actions)
         {
             actions.Add(new WorldContextAction(InteractionVerb, () => RequestSplit(owner.Worker)));
             if (seat != null)
-                actions.Add(new WorldContextAction("앉기", () => owner.Worker.CommandApproach(this, () => owner.Worker.ToggleSit(seat))));
+                actions.Add(new WorldContextAction("앉기", () => owner.Worker.CommandSitAt(this, seat)));
             if (part == TimberPart.Log && owner.State.IsSkillLearned(SkillId.Lifting))
                 actions.Add(new WorldContextAction("들어 올리기", () => owner.Worker.LiftLog(this)));
         }

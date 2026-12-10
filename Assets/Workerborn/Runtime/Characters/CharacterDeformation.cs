@@ -199,6 +199,10 @@ namespace Workerborn
             waist = HumanBone(HumanBodyBones.Spine);
             chest = HumanBone(HumanBodyBones.Chest);
             head = HumanBone(HumanBodyBones.Head);
+#if !UNITY_SERVER
+            if (Application.isPlaying)
+                P09ClothRig.StabilizeHairRoots(transform, head);
+#endif
             leftFoot = HumanBone(HumanBodyBones.LeftFoot);
             rightFoot = HumanBone(HumanBodyBones.RightFoot);
             bones.Clear();

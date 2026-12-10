@@ -30,7 +30,7 @@ namespace Workerborn
     [Serializable]
     public sealed class CampaignStoryRules
     {
-        public string campLeaderId, relicId;
+        public string campLeaderId, relicId, campArrivalQuestId;
         public string introduction, survival, search, wish, guide;
         public MaterialRequirement[] startingGoods;
         public PlotPlacement[] campFacilities;
@@ -78,10 +78,17 @@ namespace Workerborn
         internal bool IsPrologue => HasJourneyStory && Journey is SoulJourney.Refugee or SoulJourney.CampHelper;
         internal bool IsCampSearch => CampStage is CampPhase.Searching or CampPhase.Journey;
         internal bool NeedsEraGoalFromGuide => HasJourneyStory && AwaitingIncarnation &&
-            (Journey == SoulJourney.AwaitingGuide || EraGoal != null && acceptedEraGoal != EraGoal.id);
+            (Journey == SoulJourney.AwaitingGuide || acceptedEraGoal != EraGoal?.id);
         public bool EraGoalProposed => EraGoal != null && eraProject?.goalId == EraGoal.id && eraProject.proposed && EraMaterialsDelivered;
         public bool EraMaterialsDelivered => EraGoal != null && EraGoal.materials.All(row => DeliveredFor(row.itemId) >= RequiredFor(row));
-        internal bool CanBeginCampWork => IsPrologue && Journey == SoulJourney.Refugee;
+        internal bool CampArrivalComplete => Journey != SoulJourney.Refugee || string.IsNullOrEmpty(Rules.Story?.campArrivalQuestId) ||
+            TryGetQuestWalk(Rules.Story.campArrivalQuestId, out var arrival) && arrival.checkpoint > 0;
+        internal bool CanBeginCampWork => IsPrologue && Journey == SoulJourney.Refugee && CampArrivalComplete;
+        internal bool ReturningFromEra => HasStartedJourney && AwaitingIncarnation && acceptedEraGoal != null && acceptedEraGoal != EraGoal?.id;
+        internal bool HasEraQuest => HasStartedJourney && EraGoal != null && acceptedEraGoal == EraGoal.id;
+        internal int EraRemainingFor(MaterialRequirement row) => Math.Max(0, RequiredFor(row) - DeliveredFor(row.itemId));
+        internal bool CanSubmitEraGoal => HasEraQuest && !AwaitingIncarnation && !EraGoalProposed &&
+            EraGoal.materials.All(row => Inventory.AvailableCount(row.itemId) >= EraRemainingFor(row));
         internal bool CanMakeWish => Journey == SoulJourney.CampHelper && IsCampSearch && !AwaitingIncarnation && Rules.GuidedIncarnation;
         internal bool IsCampEstablished => Rules.Story != null && Rules.Story.campFacilities.All(row => FacilityAt(row.plotId) == row.facilityId);
 
@@ -161,44 +168,33 @@ namespace Workerborn
         internal int DeliveredFor(string item) => eraProject?.goalId == EraGoal?.id ?
             eraProject?.delivered?.FirstOrDefault(row => row != null && row.itemId == item)?.quantity ?? 0 : 0;
 
-        internal bool CanContributeEraGoal => HasStartedJourney && !AwaitingIncarnation && EraGoal != null &&
-            EraGoal.materials.Any(row => DeliveredFor(row.itemId) < RequiredFor(row) && Inventory.AvailableCount(row.itemId) > 0);
-
-        internal bool TryContributeEraGoal(string manager)
-        {
-            var goal = EraGoal;
-            if (!CanContributeEraGoal || goal.managerId != manager)
-                return Result(false, "지금 전달할 시대 목표 재료가 없어요.");
-            var inventory = Inventory.Copy();
-            var delivered = new List<MaterialRequirement>();
-            foreach (var row in goal.materials)
-            {
-                int previous = DeliveredFor(row.itemId);
-                int quantity = Math.Min(Math.Max(0, RequiredFor(row) - previous), inventory.AvailableCount(row.itemId));
-                if (quantity > 0 && !inventory.TryRemove(row.itemId, quantity))
-                    return Result(false, "준비한 물품을 확인해 주세요.");
-                delivered.Add(new MaterialRequirement { itemId = row.itemId, quantity = previous + quantity });
-            }
-            Inventory.ReplaceWith(inventory);
-            eraProject = new EraProjectSave { goalId = goal.id, delivered = delivered.ToArray() };
-            return Result(true, EraMaterialsDelivered ? "필요한 물품을 모두 마련했어요. 다음 시대를 건의할 수 있습니다." : "준비한 물품을 전달했어요.");
-        }
+        // The old contribution action is kept as an alias for saved/legacy UI
+        // callers, but it no longer commits a partial payment.
+        internal bool CanContributeEraGoal => CanSubmitEraGoal;
+        internal bool TryContributeEraGoal(string manager) => TryProposeEraGoal(manager);
 
         internal bool TryProposeEraGoal(string manager)
         {
-            if (!HasStartedJourney || AwaitingIncarnation || EraGoal == null || EraGoal.managerId != manager || EraGoalProposed)
-                return Result(false, "지금은 시대 건의를 할 수 없어요.");
-            if (!CanApplyEraFacilities(EraGoal))
+            var goal = EraGoal;
+            if (!CanSubmitEraGoal || goal.managerId != manager)
+                return Result(false, "시대 목표에 필요한 물품을 모두 마련해 주세요.");
+            if (!CanApplyEraFacilities(goal))
                 return Result(false, "다음 시대의 시설 배치 설정을 확인해 주세요.");
-            if (!EraMaterialsDelivered)
+            var inventory = Inventory.Copy();
+            foreach (var row in goal.materials)
             {
-                bool enough = EraGoal.materials.All(row => Inventory.AvailableCount(row.itemId) >=
-                    Math.Max(0, RequiredFor(row) - DeliveredFor(row.itemId)));
-                if (!enough || !TryContributeEraGoal(manager))
-                    return Result(false, "시대 목표에 필요한 물품을 먼저 마련해 주세요.");
+                int remaining = EraRemainingFor(row);
+                if (remaining > 0 && !inventory.TryRemove(row.itemId, remaining))
+                    return Result(false, "준비한 물품을 확인해 주세요.");
             }
-            eraProject = new EraProjectSave { goalId = eraProject.goalId, delivered = eraProject.delivered, proposed = true };
-            return Result(true, "건의가 받아들여졌어요. 시대 환생으로 다음 시대를 시작할 수 있습니다.");
+            Inventory.ReplaceWith(inventory);
+            eraProject = new EraProjectSave
+            {
+                goalId = goal.id, proposed = true,
+                delivered = goal.materials.Select(row => new MaterialRequirement
+                { itemId = row.itemId, quantity = Math.Max(RequiredFor(row), DeliveredFor(row.itemId)) }).ToArray()
+            };
+            return Result(true, "준비한 물품을 모두 전달하고 시대 목표를 완료했어요.");
         }
 
         private bool CanApplyEraFacilities(EraGoalRule goal)

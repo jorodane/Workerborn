@@ -59,6 +59,14 @@ namespace Workerborn
         [SerializeField, Tooltip("Foods in preference order, from most to least preferred.")]
         private ItemDefinition[] preferredFoods;
 
+        [Header("Combat remarks")]
+        [SerializeField] private string combatStart = "아직 끝난 게 아니야!";
+        [SerializeField] private string combatRetreat = "잠깐 물러서야겠어.";
+        [SerializeField] private string combatEnd = "이제 괜찮은 것 같아.";
+        internal string CombatStart => combatStart;
+        internal string CombatRetreat => combatRetreat;
+        internal string CombatEnd => combatEnd;
+
         public string Id => id;
         public string DisplayName => displayName;
         public string Occupation => occupation;
@@ -95,7 +103,7 @@ namespace Workerborn
                 return 0;
             if (stockTargets == null || stockTargets.Length == 0)
                 return int.MaxValue;
-            return StockTargetFor(itemId) is int target ? Mathf.Max(0, target - buyer.Inventory.AvailableCount(itemId)) : 0;
+            return StockTargetFor(itemId) is int target ? Mathf.Max(0, buyer.Rules.Calendar.StockTarget(buyer.Day, target) - buyer.Inventory.AvailableCount(itemId)) : 0;
         }
 
         internal int? StockTargetFor(string itemId)

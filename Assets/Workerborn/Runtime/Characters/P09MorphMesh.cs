@@ -48,6 +48,12 @@ namespace Workerborn
                 return result;
             }
 
+            var original = source;
+            if (!face)
+            {
+                source = P09ModestyMesh.ExtendRearCoverage(renderer, frame);
+                result.Mesh = source;
+            }
             var vertices = source.vertices;
             var normals = source.normals;
             var tangents = source.tangents;
@@ -68,7 +74,7 @@ namespace Workerborn
                 }
                 if (!affected)
                     continue;
-                if (result.Mesh == source)
+                if (result.Mesh == original)
                 {
                     result.Mesh = Object.Instantiate(source);
                     result.Mesh.name = source.name + " (Workerborn shapes)";
@@ -82,7 +88,7 @@ namespace Workerborn
                 AddFrame(result.Mesh, channel, false, points, deltas, normals, tangents, frame, inverse);
                 result.channels.Add(channel.control, (positive, negative));
             }
-            if (result.Mesh != source)
+            if (result.Mesh != original)
                 cache[result.Mesh] = result;
             return result;
         }

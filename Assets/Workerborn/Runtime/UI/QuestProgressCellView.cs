@@ -12,10 +12,15 @@ namespace Workerborn
         [SerializeField] private QuestTrackingButton tracking;
         private readonly StringBuilder lines = new StringBuilder();
         private VillageHud hud;
+        private QuestMaterialIcons materials;
         VillageQuestPage? IQuestMapSource.QuestPage => Page;
         internal VillageQuestPage Page { get; private set; }
 
-        internal void Bind(VillageHud owner) => hud = owner;
+        internal void Bind(VillageHud owner)
+        {
+            hud = owner;
+            materials ??= new QuestMaterialIcons(transform, objectives);
+        }
 
         public void OnPointerClick(PointerEventData eventData)
         {
@@ -31,11 +36,12 @@ namespace Workerborn
             tracking.gameObject.SetActive(active);
             if (active)
                 tracking.Bind(hud, Page);
-            title.text = quest.DisplayTitle;
+            title.text = quest.Page == VillageQuestPage.EraGoal ? "시대 목표\n" + quest.DisplayTitle : quest.DisplayTitle;
             lines.Clear();
             if (quest.Finish != QuestFinish.Report)
                 foreach (var objective in quest.Objectives)
-                    Append(objective.Text, objective.Complete);
+                    if (string.IsNullOrEmpty(objective.ItemId))
+                        Append(objective.Text, objective.Complete);
             if (quest.FinishText != null)
                 Append(quest.FinishText, false);
 
@@ -46,12 +52,14 @@ namespace Workerborn
             float titleHeight = Mathf.Ceil(title.GetPreferredValues(title.text, titleWidth, Mathf.Infinity).y);
             title.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, titleHeight);
             float bodyTop = 10f + titleHeight + 4f;
-            objectives.rectTransform.anchoredPosition = Vector2.down * bodyTop;
             float bodyWidth = Mathf.Max(1f, objectives.rectTransform.rect.width);
+            float iconHeight = materials.Show(hud.Owner, quest.Objectives, bodyWidth);
+            VillageUiElements.Place(materials.Rect, 10f, bodyTop, bodyWidth, iconHeight);
+            objectives.rectTransform.anchoredPosition = Vector2.down * (bodyTop + iconHeight);
             float bodyHeight = lines.Length == 0 ? 0f :
                 Mathf.Ceil(objectives.GetPreferredValues(objectives.text, bodyWidth, Mathf.Infinity).y);
             objectives.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, bodyHeight);
-            rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, bodyTop + bodyHeight + 8f);
+            rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, bodyTop + iconHeight + bodyHeight + 8f);
         }
 
         private void Append(string text, bool complete)

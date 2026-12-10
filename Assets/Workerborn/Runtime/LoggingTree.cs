@@ -35,6 +35,7 @@ namespace Workerborn
         internal override int StrikeStaminaCost(VillageState state, int baseCost) =>
             state.WorkEnergyCost(SkillId.Woodcutting, ItemIds.Timber, 2);
         internal bool Felled => felled;
+        internal bool Produces(string item) => Array.Exists(products ?? Array.Empty<Product>(), row => row.item != null && row.item.Id == item);
         internal BoxCollider StandingCollision => standingNavigation != null ? standingNavigation.GetComponent<BoxCollider>() : null;
 
         internal TimberSite Site()
@@ -45,7 +46,9 @@ namespace Workerborn
             var levels = lod != null ? lod.GetLODs() : Array.Empty<LOD>();
             cutSource = levels.Length > 0 && levels[0].renderers.Length > 0 && levels[0].renderers[0] != null
                 ? levels[0].renderers[0].GetComponent<MeshFilter>() : Visual?.GetComponentInChildren<MeshFilter>(true);
-            float top = cutHeight + 6f;
+            float cut = cutHeight * Mathf.Abs(transform.lossyScale.y);
+            float radius = barkRadius * Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.z));
+            float top = cut + 6f;
             if (cutSource != null && cutSource.sharedMesh != null)
             {
                 Bounds bounds = cutSource.sharedMesh.bounds;
@@ -56,7 +59,7 @@ namespace Workerborn
             }
             return site = new TimberSite(PersistentId, TimberLocation.Planar(transform.position),
                 Definition.RequiredTool.Id, Definition.HarvestsPerPlant, InteractionDistance, strikeChance,
-                transform.position.y, cutHeight, Mathf.Max(cutHeight + .4f, top), barkRadius,
+                transform.position.y, cut, Mathf.Max(cut + .4f, top), radius,
                 Array.ConvertAll(products ?? Array.Empty<Product>(),
                     product => new TreeProduct(product.item != null ? product.item.Id : "", product.weight, product.quantity)));
         }
@@ -69,7 +72,7 @@ namespace Workerborn
         }
 
         public override string InteractionVerbFor(HarvestWorker worker) =>
-            HasAxe(worker) ? "나무 베기" : "나무 때리기";
+            HasAxe(worker) ? "나무 베기" : "공격하기";
         internal override InteractionCursor CursorFor(HarvestWorker worker) =>
             HasAxe(worker) ? InteractionCursor.Chop : InteractionCursor.Attack;
 
@@ -85,7 +88,7 @@ namespace Workerborn
         {
             if (!CanInteract)
                 return;
-            actions.Add(new WorldContextAction("나무 때리기", () =>
+            actions.Add(new WorldContextAction("공격하기", () =>
             {
                 if (BeginInteraction(village.Worker))
                     village.Worker.CommandAttack(this);

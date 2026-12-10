@@ -17,5 +17,5 @@ MonoBehaviour:
   season: 3
   firstSeasonDay: 1
   firstDay: 1
-  durationDays: 15
+  durationDays: 3
   repeatEveryDays: 0

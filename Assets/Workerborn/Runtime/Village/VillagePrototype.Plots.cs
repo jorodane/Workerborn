@@ -21,7 +21,12 @@ namespace Workerborn
                         if (npc.Definition != null && !residents.Contains(npc.Definition))
                             residents.Add(npc.Definition);
             var (intro, expansion, foundation) = settings.GetQuestsFor(residents);
-            villageQuests = new[] { intro, expansion, foundation };
+            var quests = new List<QuestDefinition> { intro, expansion, foundation };
+            foreach (var resident in residents)
+                foreach (var quest in resident.Quests ?? System.Array.Empty<QuestDefinition>())
+                    if (quest != null && !quests.Contains(quest))
+                        quests.Add(quest);
+            villageQuests = quests.ToArray();
             var rules = settings.CreateRulesFor(residents);
             var startup = VillageStartup.Load();
             if (startup != null && startup.TryFindScene(gameObject.scene.path, out var map))

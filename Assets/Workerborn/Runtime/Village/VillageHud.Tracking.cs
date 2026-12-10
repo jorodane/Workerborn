@@ -110,6 +110,12 @@ namespace Workerborn
                             AddQuestLabel(route, quest.Key, quest.Title);
                     }
                 }
+                if (hoveredQuestTarget == null && ChatHoverTarget() is { } speaker && speaker != null)
+                {
+                    hoveredQuestTarget = speaker;
+                    questMapCues.TryGetValue(speaker, out var cue);
+                    questMapCues[speaker] = new QuestMapCue(true, cue.Tracked, false);
+                }
             }
             bool aiming = game.Worker.AimingTimberThrow && !game.ControlsBlocked && skillShortcutGhost == null &&
                 game.Targeting != null && game.IsTimberGround(TimberLocation.Planar(game.Worker.StandingPosition));

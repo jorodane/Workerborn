@@ -140,7 +140,7 @@ namespace Workerborn
                     NeedSource.Rest => (float)(Stamina / Math.Max(1, StaminaLimit)),
                     NeedSource.ThermalComfort => thermalComfort,
                     NeedSource.Meal => lastMealAt >= start ? 1f : (float)Math.Clamp(1d - (WorldMinute - start) / 60d, 0d, .8d),
-                    NeedSource.ItemReserve when ItemCatalog.Contains(rule.itemId) => Inventory.Count(rule.itemId) / (float)Math.Max(1, rule.targetStock),
+                    NeedSource.ItemReserve when ItemCatalog.Contains(rule.itemId) => Inventory.Count(rule.itemId) / (float)Math.Max(1, Rules.Calendar.StockTarget(Day, rule.targetStock)),
                     _ => 1f
                 };
                 results.Add(new CharacterNeed(rule, value));

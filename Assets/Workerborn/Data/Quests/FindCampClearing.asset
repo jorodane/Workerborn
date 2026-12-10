@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0fcadf71819f58bbad658391e7ab15c0, type: 3}
+  m_Name: FindCampClearing
+  m_EditorClassIdentifier: ''
+  id: find-camp-clearing
+  title: 공용 캠프 마련
+  kind: 3
+  importance: 190
+  description: 모이라와 함께 바람을 피할 공터를 찾아 공용 천막과 식사 자리를 마련하세요.
+  rewardGold: 0
+  rewardAP: 0
+  rewardExperience: 0
+  dialogueOffers: []
+  npcStates:
+  - characterId: campcook
+    stages: 2
+    activity: 5
+    facility: {fileID: 11400000, guid: 351c0a8a71fd591e980ec51bc8a63788, type: 2}
+  - characterId: campcook
+    stages: 4
+    activity: 5
+    facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
+  - characterId: camphunter
+    stages: 2
+    activity: 5
+    facility: {fileID: 11400000, guid: 351c0a8a71fd591e980ec51bc8a63788, type: 2}
+  - characterId: camphunter
+    stages: 4
+    activity: 5
+    facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
+  - characterId: campwoodcutter
+    stages: 2
+    activity: 5
+    facility: {fileID: 11400000, guid: 351c0a8a71fd591e980ec51bc8a63788, type: 2}
+  - characterId: campwoodcutter
+    stages: 4
+    activity: 5
+    facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
+  walkAndTalk:
+    characterId: campcook
+    stages: 6
+    privateConversation: 0
+    companions:
+    - camphunter
+    - campwoodcutter
+    checkpoints:
+    - destination: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
+      requirements: []
+      requireDialogueCompletion: 0
+      lines:
+      - partnerSpeaks: 1
+        text: 저 산길 너머에 바람을 피할 수 있는 곳이 있을 것 같아. 모두 따라와.
+        gesture: 0
+      - partnerSpeaks: 1
+        text: 여기라면 넷이서 작은 캠프를 마련할 수 있겠어. 먼저 천막과 식사 자리를 만들자.
+        gesture: 0

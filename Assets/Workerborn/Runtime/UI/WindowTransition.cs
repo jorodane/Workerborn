@@ -45,6 +45,19 @@ namespace Workerborn
         internal bool IsClosing { get; private set; }
         internal bool IsPlaying { get; private set; }
 
+        internal void ConfigurePopup(RectTransform artwork, CanvasGroup group)
+        {
+            motion = artwork;
+            opacity = group;
+            duration = .24f;
+            closeDuration = .17f;
+            startScale = new Vector2(.82f, .82f);
+            endScale = new Vector2(.82f, .82f);
+            startOpacity = endOpacity = 0f;
+            easing = AnimationCurve.EaseInOut(0f,0f,1f,1f);
+            closeEasing = easing;
+        }
+
         internal void PlayOpening()
         {
             if (!isActiveAndEnabled)

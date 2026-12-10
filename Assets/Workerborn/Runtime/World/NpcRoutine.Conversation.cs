@@ -190,6 +190,8 @@ namespace Workerborn
                     float seconds = Passing ? Mathf.Min(reading, 3.2f) : reading + .5f;
                     lineEndsAt = Time.time + seconds;
                     interaction.PlayLineGesture(speaker, line, seconds);
+                    if (Passing && interaction.Shared)
+                        Initiator.game.Hud.SayNearbyCharacter(speaker, line.Text);
                     return;
                 }
                 End();

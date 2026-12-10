@@ -1162,7 +1162,9 @@ namespace Workerborn.Tests
             Assert.That(game.InRebirthZone, Is.True);
             Assert.That(game.Hud.transform.Find("Normal HUD").gameObject.activeInHierarchy, Is.True);
             Assert.That(game.Hud.OpenWindow("inventory"), Is.Not.Null);
-            var skills = game.Hud.OpenWindow("skills");
+            var skills = (JournalWindowView)game.Hud.OpenWindow("skills");
+            Assert.That(skills.Selected, Is.EqualTo(JournalWindowView.Tab.Character));
+            Assert.That(skills.GetComponentsInChildren<CharacterWindowView>(), Has.Length.EqualTo(1));
             var advance = skills.GetComponentsInChildren<Button>().Single(button => button.name == "Advance");
             Assert.That(advance.interactable, Is.True);
             var advanceGrade = skills.GetComponentsInChildren<Button>().Single(button => button.name == "Advance grade");
@@ -1505,6 +1507,9 @@ namespace Workerborn.Tests
                 var oldHair = FindCloth("Hair_09");
                 Assert.That(oldHair.SerializeData.clothType, Is.EqualTo(ClothProcess.ClothType.BoneCloth));
                 Assert.That(oldHair.SerializeData.rootBones, Is.Not.Empty);
+                var head = model.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Head);
+                Assert.That(oldHair.SerializeData.rootBones.All(root => root.IsChildOf(head)), Is.True);
+                Assert.That(oldHair.SerializeData.colliderCollisionConstraint.mode, Is.EqualTo(ColliderCollisionConstraint.Mode.Edge));
                 Assert.That(model.GetComponentsInChildren<MagicaCloth>().Length, Is.EqualTo(1));
                 Assert.That(model.GetComponentsInChildren<SkinnedMeshRenderer>().Any(r => r.name.Contains("_Armor_")), Is.False);
                 var dressed = look.With(AppearanceControl.Hair, 4);
@@ -1839,7 +1844,9 @@ namespace Workerborn.Tests
             var calendar = game.Hud.OpenWindow("calendar");
             yield return null;
             var labels = calendar.GetComponentsInChildren<TMP_Text>();
-            Assert.That(labels.Any(label => label.text.Contains("밝은 보름") && label.text.Contains("어두운 보름")), Is.True);
+            Assert.That(labels.Any(label => label.text.Contains("밝은 보름")), Is.True);
+            Assert.That(labels.Any(label => label.text.Contains("어두운 보름")), Is.True);
+            Assert.That(calendar.GetComponentsInChildren<CalendarGlyph>(true).Length, Is.EqualTo(30));
             Assert.That(FindButton(calendar, "다음 달"), Is.Not.Null);
         }
 
@@ -4409,7 +4416,9 @@ namespace Workerborn.Tests
                 Assert.That(game.Hud.GetComponentInChildren<SystemWindowView>(), Is.Null);
 
                 yield return TapEscape();
-                var menu = game.Hud.GetComponentInChildren<SystemWindowView>();
+                var menu = game.Hud.GetComponentInChildren<JournalWindowView>();
+                Assert.That(menu, Is.SameAs(map));
+                Assert.That(menu.Selected, Is.EqualTo(JournalWindowView.Tab.System));
                 Assert.That(menu.IsOpen, Is.True);
                 Assert.That(player.Action, Is.EqualTo(WorkerAction.Moving));
                 Assert.That(agent.destination, Is.EqualTo(destination));
@@ -4846,8 +4855,7 @@ namespace Workerborn.Tests
 
             var quests = game.Hud.OpenWindow("quests");
             quests.Refresh();
-            var introRow = quests.GetComponentsInChildren<UiListRow>().Single(row =>
-                row.GetComponentsInChildren<TMP_Text>().Any(label => label.text == state.Rules.IntroTitle));
+            var introRow = quests.GetComponentsInChildren<QuestProgressCellView>().Single(row => row.Page == VillageQuestPage.FirstWork);
             FindButton(introRow.transform.parent, "진행 숨기기").onClick.Invoke();
             Assert.That(VisibleTitles(), Is.EqualTo(new[] { state.Rules.ExpansionTitle, state.Rules.JobTitle, "전설의 나무꾼 이야기" }));
             FindButton(introRow.transform.parent, "진행 표시").onClick.Invoke();
@@ -4857,8 +4865,9 @@ namespace Workerborn.Tests
             yield return null;
             string readyTitle = state.Rules.JobTitle + " (완료)";
             var delivery = Objectives(readyTitle);
-            string goods = ItemCatalog.Get(state.Rules.JobItemId).Name;
-            Assert.That(delivery.text, Does.Contain($"<color=#8ACBFF><s>{goods} ({state.JobRequirement}/{state.JobRequirement})</s></color>"));
+            var count = delivery.transform.parent.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Owned / required");
+            Assert.That(count.text, Is.EqualTo($"({state.JobRequirement}/{state.JobRequirement})"));
+            Assert.That(count.color.g, Is.GreaterThan(count.color.r));
             Assert.That(delivery.text, Does.EndWith("미라에게 납품"));
 
             Assert.That(state.TryDeliverJob(), Is.True);
@@ -4899,7 +4908,7 @@ namespace Workerborn.Tests
             bool wasEnabled = agent.enabled;
             try
             {
-                var tracker = game.Hud.GetComponentsInChildren<QuestProgressCellView>().Single(cell => cell.Page == VillageQuestPage.FarmJob);
+                var tracker = game.Hud.GetComponentInChildren<QuestProgressView>().GetComponentsInChildren<QuestProgressCellView>().Single(cell => cell.Page == VillageQuestPage.FarmJob);
                 yield return Hover(tracker.transform);
                 Assert.That(game.Hud.IsTrackingQuest(VillageQuestPage.FarmJob), Is.False);
                 Assert.That(game.Hud.TrackedTarget, Is.Null);
@@ -4921,8 +4930,8 @@ namespace Workerborn.Tests
 
                 var quests = game.Hud.OpenWindow("quests");
                 quests.Refresh();
-                var row = quests.GetComponentsInChildren<UiListRow>()
-                    .Single(cell => ((IQuestMapSource)cell).QuestPage == VillageQuestPage.FarmJob);
+                var row = quests.GetComponentsInChildren<QuestProgressCellView>()
+                    .Single(cell => cell.Page == VillageQuestPage.FarmJob);
                 yield return new WaitForSecondsRealtime(.3f);
                 yield return Hover(row.transform);
                 var questButton = row.transform.parent.GetComponentInChildren<QuestTrackingButton>();
@@ -5257,7 +5266,7 @@ namespace Workerborn.Tests
             var texts = overhead.GetComponentsInChildren<TMP_Text>(true);
             var bubble = texts.Single(text => text.name == "Speech");
             var speechFrame = (RectTransform)overhead.transform.Find("Speech bubble");
-            var label = texts.Single(text => text.text == game.LegendPlayerName);
+            var label = overhead.Nameplate.GetComponentsInChildren<TMP_Text>(true).Single(text => text.text == game.LegendPlayerName);
             Assert.That(inputFrame.alpha, Is.Zero);
             Assert.That(historyFrame.enabled, Is.False);
             Assert.That(recent.alignment, Is.EqualTo(TextAlignmentOptions.BottomLeft));

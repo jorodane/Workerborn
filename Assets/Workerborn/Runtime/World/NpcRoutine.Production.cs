@@ -5,6 +5,7 @@ namespace Workerborn
     internal sealed partial class NpcRoutine
     {
         private NpcScheduleEntry activeSchedule;
+        private int FestivalStockTarget(int count) => game.State.Rules.Calendar.StockTarget(game.State.Day, count);
 
         // The schedule selects a work order and facility type, never a named resident
         // or fixed position. Every operation goes through the same worker command.
@@ -31,7 +32,7 @@ namespace Workerborn
                                 character.CommandDepositItem(entry.Id, station);
                             return true;
                         }
-                    if (station.CanUse && character.CharacterState.Inventory.Count(station.OutputItem) < work.OutputStockTarget)
+                    if (station.CanUse && character.CharacterState.Inventory.Count(station.OutputItem) < FestivalStockTarget(work.OutputStockTarget))
                     {
                         if (character.CharacterState.Stamina < station.StaminaCost)
                             RestForProduction();
@@ -157,7 +158,7 @@ namespace Workerborn
             InventoryEntry food = held;
             if (food == null)
                 foreach (var entry in inventory.Entries)
-                    if (!entry.IsListed && entry.Spec.IsFood && inventory.AvailableCount(entry.ItemId) > work.PersonalFoodReserve)
+                    if (!entry.IsListed && entry.Spec.IsFood && inventory.AvailableCount(entry.ItemId) > FestivalStockTarget(work.PersonalFoodReserve))
                     {
                         food = entry;
                         break;
@@ -165,7 +166,7 @@ namespace Workerborn
             if (food == null)
                 foreach (var entry in inventory.Entries)
                     if (entry.IsListed && entry.Spec.IsFood &&
-                        inventory.Count(entry.ItemId) > work.PersonalFoodReserve)
+                        inventory.Count(entry.ItemId) > FestivalStockTarget(work.PersonalFoodReserve))
                     {
                         food = entry;
                         break;
@@ -184,7 +185,7 @@ namespace Workerborn
                     !game.TryMeasureRoute(character, other.StandingPosition, ItemTransfer.HandoffReach * .6f,
                         out var door, out float distance) || door != null)
                     continue;
-                int missing = subject.Definition.MealStockTarget;
+                int missing = FestivalStockTarget(subject.Definition.MealStockTarget);
                 foreach (var entry in other.CharacterState.Inventory.Entries)
                     if (!entry.IsListed && entry.Spec.IsFood)
                         missing -= entry.Quantity;
@@ -212,7 +213,7 @@ namespace Workerborn
                 if (food == null)
                     return false;
             }
-            int available = held != null ? held.Quantity : inventory.AvailableCount(food.ItemId) - work.PersonalFoodReserve;
+            int available = held != null ? held.Quantity : inventory.AvailableCount(food.ItemId) - FestivalStockTarget(work.PersonalFoodReserve);
             int quantity = Mathf.Min(Mathf.Min(available, food.Quantity), needed);
             if (quantity <= 0)
                 return false;

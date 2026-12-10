@@ -14,6 +14,8 @@ namespace Workerborn
         [SerializeField] private UiActionView tracking;
         [SerializeField] private UiActionView progressDisplay;
         private VillageQuestPage page;
+        private QuestMaterialIcons materials;
+        private readonly System.Collections.Generic.List<QuestProgress> progress = new System.Collections.Generic.List<QuestProgress>();
         VillageQuestPage? IQuestMapSource.QuestPage => page;
 
         public void Select(VillageQuestPage selected)
@@ -27,6 +29,14 @@ namespace Workerborn
             RefreshTracking();
             Hud.BindQuestProgressToggle(progressDisplay, page);
             RefreshQuestDetails();
+            materials ??= new QuestMaterialIcons(objectives.transform.parent, objectives, 64f);
+            Game.ReadQuestProgress(progress);
+            var entry = progress.Find(row => row.Page == QuestProgress.DisplayPage(page));
+            var items = entry.Objectives ?? (page == VillageQuestPage.EraGoal ? QuestProgress.EraObjectives(Game.State) : System.Array.Empty<QuestObjective>());
+            float iconHeight = materials.Show(Game, items, 298f);
+            VillageUiElements.Place(materials.Rect, 10f, 8f, 298f, iconHeight);
+            objectives.rectTransform.anchoredPosition = new Vector2(10f, -8f-iconHeight);
+            objectives.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(40f,278f-iconHeight));
             if (Game.TryGetQuestWalkObjective(page, out var walk, out _))
                 objectives.text = walk.Complete ? $"{objectives.text}\n\n<color=#8ACBFF><s>{walk.Text}</s></color>" :
                     $"{walk.Text}\n\n{objectives.text}";
@@ -36,6 +46,24 @@ namespace Workerborn
         {
             var s = Game.State;
             var r = s.Rules;
+            if (page == VillageQuestPage.EraGoal && s.EraGoal != null)
+            {
+                description.text = "시대 목표\n" + s.EraGoal.title + "\n\n" + s.EraGoal.description;
+                objectives.text = s.EraGoalProposed ? "완료" : s.CanSubmitEraGoal
+                    ? $"{Game.EraManager?.DisplayName ?? "관리자"}에게 전달" : "";
+                rewards.text = "다음 시대";
+                return;
+            }
+            if (page == VillageQuestPage.CampWork && s.HasJourneyStory)
+            {
+                description.text = "공용 캠프 마련\n\n모이라와 함께 공터를 찾아 모두가 쉴 천막과 식사 자리를 마련하세요.";
+                Game.ReadQuestProgress(progress);
+                var camp = progress.Find(row => row.Page == page);
+                objectives.text = camp.Objectives == null ? "" : string.Join("\n", System.Array.ConvertAll(
+                    System.Array.FindAll(camp.Objectives, row => string.IsNullOrEmpty(row.ItemId)), row => row.Text));
+                rewards.text = "공용 천막과 식당";
+                return;
+            }
             bool configured = page switch
             {
                 VillageQuestPage.FirstWork => r.HasIntroQuest,

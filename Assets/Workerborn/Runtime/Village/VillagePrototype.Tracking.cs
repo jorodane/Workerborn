@@ -37,6 +37,8 @@ namespace Workerborn
                 return leader != null && leader.CanInteract;
             return page switch
             {
+                VillageQuestPage.EraGoal => s.HasEraQuest && !s.EraGoalProposed,
+                VillageQuestPage.CampWork => s.IsPrologue && s.CampStage == CampPhase.Establish,
                 VillageQuestPage.FirstWork => s.Rules.HasIntroQuest && s.FarmAvailable && s.IntroAccepted && !s.IntroClaimed,
                 VillageQuestPage.Expansion => s.ExpansionQuestActive || s.FarmUpgradePending,
                 VillageQuestPage.FarmFoundation => !s.FarmAvailable,
@@ -58,6 +60,25 @@ namespace Workerborn
             var provider = QuestProvider(page);
             switch (page)
             {
+                case VillageQuestPage.EraGoal:
+                    if (!s.HasEraQuest || s.EraGoalProposed || s.AwaitingIncarnation)
+                        return null;
+                    if (s.CanSubmitEraGoal)
+                        return EraManager;
+                    foreach (var row in s.EraGoal.materials)
+                        if (s.Inventory.AvailableCount(row.itemId) < s.EraRemainingFor(row) &&
+                            HarvestTrackingTarget(row.itemId) is { } resource)
+                            return resource;
+                    return null;
+                case VillageQuestPage.CampWork:
+                    if (!s.HasJourneyStory || !s.IsPrologue)
+                        return null;
+                    if (s.Journey == SoulJourney.Refugee)
+                        return CampLeader;
+                    foreach (var plot in s.Rules.Story.campFacilities)
+                        if (s.FacilityAt(plot.plotId) != plot.facilityId && buildPlots.TryGetValue(plot.plotId, out var site))
+                            return site.GetComponentInChildren<VillagePlotSign>(true);
+                    return null;
                 case VillageQuestPage.FarmFoundation when s.FoundationStage == FarmFoundationStage.SelectingSite:
                     return NearestTrackingTarget(farmSites);
                 case VillageQuestPage.FarmFoundation when s.FoundationStage == FarmFoundationStage.ReadyToRebirth:
@@ -122,14 +143,11 @@ namespace Workerborn
             if (npc == null || npc.Definition == null || !npc.CanInteract || npc.IsRemotePlayer || State.AwaitingIncarnation)
                 yield break;
 
-            if (State.IsPrologue && npc == CampLeader)
-                yield return ("story-camp", "캠프 마련", State.CanBeginCampWork ? QuestNpcMark.Available : QuestNpcMark.None);
-            if (State.HasStartedJourney && npc == EraManager && State.EraGoal is EraGoalRule goal)
-            {
-                bool ready = State.EraGoalProposed || goal.materials.All(row => State.DeliveredFor(row.itemId) +
-                    State.Inventory.AvailableCount(row.itemId) >= State.RequiredFor(row));
-                yield return ("story-era/" + goal.id, goal.title, ready ? QuestNpcMark.TurnIn : QuestNpcMark.None);
-            }
+            if (State.IsPrologue && npc == CampLeader && State.Journey == SoulJourney.Refugee)
+                yield return (QuestProgress.KeyFor(VillageQuestPage.CampWork), "공용 캠프 마련",
+                    QuestProgress.MarkFor(State, VillageQuestPage.CampWork, LegendPlayerId));
+            if (State.CanSubmitEraGoal && npc == EraManager)
+                yield return (QuestProgress.KeyFor(VillageQuestPage.EraGoal), State.EraGoal.title, QuestNpcMark.TurnIn);
 
             var walkOffer = AvailableQuestWalk(npc);
             foreach (var quest in villageQuests)
@@ -192,10 +210,14 @@ namespace Workerborn
             foreach (var crop in allCrops)
             {
                 if (crop == null || !crop.isActiveAndEnabled || !crop.CanInteract || crop.Definition == null ||
-                    crop.Definition.ItemId != item || requireReady && !CanHarvest(worker, crop, showNotice: false, requireSameMap: false))
+                    crop.Definition.ItemId != item && !(crop is LoggingTree tree && tree.Produces(item)) || requireReady && !(crop is LoggingTree branchTree && branchTree.Produces(item)) &&
+                        !CanHarvest(worker, crop, showNotice: false, requireSameMap: false))
                     continue;
                 PreferCloser(crop, origin, ref closest, ref bestDistance);
             }
+            foreach (var target in WorldInteractable.Active)
+                if (target is MonsterInteractable animal && animal.Combat?.Loot?.Id == item)
+                    PreferCloser(animal, origin, ref closest, ref bestDistance);
             return closest;
         }
 

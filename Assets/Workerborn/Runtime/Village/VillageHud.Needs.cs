@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -5,39 +6,62 @@ namespace Workerborn
 {
     public sealed partial class VillageHud
     {
-        private HarvestWorker remarkSpeaker;
-        private PlayerOverheadView remarkBubble;
-        private float remarkUntil;
-
-        internal void BeginNeedRemark(HarvestWorker speaker, string remark)
+        private sealed class CharacterSpeech
         {
-            if (speaker == null || string.IsNullOrWhiteSpace(remark))
+            internal PlayerOverheadView View;
+            internal float Until;
+        }
+        private readonly Dictionary<HarvestWorker, CharacterSpeech> characterSpeech = new Dictionary<HarvestWorker, CharacterSpeech>();
+        private readonly List<HarvestWorker> expiredSpeech = new List<HarvestWorker>();
+        private readonly Stack<PlayerOverheadView> speechPool = new Stack<PlayerOverheadView>();
+
+        internal void BeginNeedRemark(HarvestWorker speaker, string remark) => SayNearbyCharacter(speaker, remark);
+
+        internal void SayNearbyCharacter(HarvestWorker speaker, string remark)
+        {
+            if (speaker == null || string.IsNullOrWhiteSpace(remark) || game == null || game.Worker == null ||
+                !speaker.SharesMap(game.Worker.StandingPosition) ||
+                (speaker.StandingPosition - game.Worker.StandingPosition).sqrMagnitude > 30f * 30f)
                 return;
-            if (remarkBubble == null)
+            if (!characterSpeech.TryGetValue(speaker, out var current))
             {
-                remarkBubble = CreatePlayerOverhead("");
-                remarkBubble.Nameplate.gameObject.SetActive(false);
+                var view = speechPool.Count > 0 ? speechPool.Pop() : CreatePlayerOverhead("");
+                view.Nameplate.gameObject.SetActive(false);
+                characterSpeech.Add(speaker, current = new CharacterSpeech { View = view });
             }
-            remarkSpeaker = speaker;
-            remarkUntil = Time.unscaledTime + ConversationInteraction.ReadingSeconds(remark);
-            remarkBubble.SetScriptedSpeech(remark);
+            current.Until = Time.unscaledTime + ConversationInteraction.ReadingSeconds(remark);
+            current.View.SetScriptedSpeech(remark);
+            LogCharacterSpeech(speaker, remark);
         }
 
         private void UpdateNeedRemark()
         {
-            if (remarkBubble == null)
-                return;
-            bool show = remarkSpeaker != null && remarkSpeaker.isActiveAndEnabled &&
-                Time.unscaledTime < remarkUntil && game.SharesMap(remarkSpeaker.StandingPosition) &&
-                !DialogueDisplaysSpeaker(remarkSpeaker);
-            if (show)
-                PositionPlayerOverhead(remarkBubble, remarkSpeaker.StandingPosition, remarkSpeaker.ConversationNamePosition);
-            else
+            expiredSpeech.Clear();
+            foreach (var (speaker, current) in characterSpeech)
             {
-                remarkSpeaker = null;
-                remarkBubble.SetScriptedSpeech(null);
-                remarkBubble.Position(default, false);
+                if (speaker == null || !speaker.isActiveAndEnabled || !game.SharesMap(speaker.StandingPosition) ||
+                    DialogueDisplaysSpeaker(speaker) || Time.unscaledTime >= current.Until)
+                {
+                    current.View.SetScriptedSpeech(null);
+                    current.View.Position(default, false);
+                    speechPool.Push(current.View);
+                    expiredSpeech.Add(speaker);
+                    continue;
+                }
+                PositionPlayerOverhead(current.View, speaker.StandingPosition, speaker.ConversationNamePosition);
             }
+            foreach (var speaker in expiredSpeech)
+                characterSpeech.Remove(speaker);
+        }
+
+        internal float SpeechNameOffset(WorldInteractable target)
+        {
+            if (target == null || !target.TryGetComponent<HarvestWorker>(out var speaker))
+                return 0f;
+            if (walkSpeech != null && walkSpeech.LineActor == speaker && walkOverhead != null && walkOverhead.gameObject.activeSelf)
+                return walkOverhead.SpeechHeight + 6f;
+            return characterSpeech.TryGetValue(speaker, out var speech) && speech.View.gameObject.activeSelf
+                ? speech.View.SpeechHeight : 0f;
         }
 
         internal void SetWorldFadeTint(Color color)

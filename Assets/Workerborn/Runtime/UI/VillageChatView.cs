@@ -23,7 +23,9 @@ namespace Workerborn
         private const int HistoryLimit = 80;
         private const int RecentLimit = 3;
         private const float VerticalPadding = 8f;
-        private readonly List<(string Text, float Expires)> lines = new List<(string, float)>(HistoryLimit);
+        private readonly List<(string Text, float Expires, string Speaker)> lines = new List<(string, float, string)>(HistoryLimit);
+        private readonly List<(int Start, int End, string Speaker)> historyRanges = new List<(int, int, string)>();
+        private readonly List<(int Start, int End, string Speaker)> recentRanges = new List<(int, int, string)>();
         private readonly StringBuilder text = new StringBuilder();
         private Graphic scrollHitArea;
         private Vector2 historySize;
@@ -167,11 +169,11 @@ namespace Workerborn
             inputBackground.color = showHistory ? Color.clear : historyFrame.color;
         }
 
-        internal void Append(string speaker, string message)
+        internal void Append(string speaker, string message, string speakerId = null)
         {
             if (lines.Count == HistoryLimit)
                 lines.RemoveAt(0);
-            lines.Add(($"{speaker} : {message}", Time.unscaledTime + secondsVisible));
+            lines.Add(($"{speaker} : {message}", Time.unscaledTime + secondsVisible, speakerId));
             if (showingHistory)
                 UpdateHistory(follow: history.verticalNormalizedPosition <= .01f);
             else
@@ -181,8 +183,9 @@ namespace Workerborn
         private void UpdateHistory(bool follow)
         {
             text.Clear();
+            historyRanges.Clear();
             foreach (var line in lines)
-                AppendLine(line.Text);
+                AppendLine(line.Text, line.Speaker, historyRanges);
             messages.text = text.ToString();
             historySize = history.viewport.rect.size;
             float height = messages.GetPreferredValues(messages.text, Mathf.Max(1f, messages.rectTransform.rect.width), Mathf.Infinity).y;
@@ -197,6 +200,7 @@ namespace Workerborn
         private void UpdateRecentMessages()
         {
             text.Clear();
+            recentRanges.Clear();
             float now = Time.unscaledTime;
             nextExpiry = float.PositiveInfinity;
             for (int index = Mathf.Max(0, lines.Count - RecentLimit); index < lines.Count; index++)
@@ -204,17 +208,36 @@ namespace Workerborn
                 var line = lines[index];
                 if (now >= line.Expires)
                     continue;
-                AppendLine(line.Text);
+                AppendLine(line.Text, line.Speaker, recentRanges);
                 nextExpiry = Mathf.Min(nextExpiry, line.Expires);
             }
             recentMessages.text = text.ToString();
         }
 
-        private void AppendLine(string line)
+        internal string HoveredSpeaker()
+        {
+            var label = showingHistory ? messages : recentMessages;
+            if (!label.isActiveAndEnabled || !WorkerbornInput.TryGetPointerPosition(out var point) ||
+                showingHistory && !RectTransformUtility.RectangleContainsScreenPoint(history.viewport, point) ||
+                !RectTransformUtility.RectangleContainsScreenPoint(label.rectTransform, point))
+                return null;
+            int index = TMP_TextUtilities.FindIntersectingCharacter(label, point, null, false);
+            if (index < 0 || index >= label.textInfo.characterCount)
+                return null;
+            int offset = label.textInfo.characterInfo[index].index;
+            foreach (var range in showingHistory ? historyRanges : recentRanges)
+                if (offset >= range.Start && offset < range.End)
+                    return range.Speaker;
+            return null;
+        }
+
+        private void AppendLine(string line, string speaker, List<(int Start, int End, string Speaker)> ranges)
         {
             if (text.Length > 0)
                 text.Append('\n');
+            int start = text.Length;
             text.Append(line);
+            ranges.Add((start, text.Length, speaker));
         }
     }
 }

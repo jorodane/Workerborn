@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Workerborn
 {
-    public enum QuestKind { FirstJob, WorldContribution, FarmFoundation }
+    public enum QuestKind { FirstJob, WorldContribution, FarmFoundation, CampArrival }
 
     [CreateAssetMenu(menuName = "Workerborn/Content/Quest", fileName = "Quest")]
     public sealed class QuestDefinition : ScriptableObject
@@ -55,6 +55,7 @@ namespace Workerborn
         {
             QuestKind.WorldContribution => VillageQuestPage.Expansion,
             QuestKind.FarmFoundation => VillageQuestPage.FarmFoundation,
+            QuestKind.CampArrival => VillageQuestPage.CampWork,
             _ => VillageQuestPage.FirstWork
         };
 
@@ -71,6 +72,9 @@ namespace Workerborn
 
         internal DialogueQuestStage DialogueStage(VillageState state) => kind switch
         {
+            QuestKind.CampArrival when !state.IsPrologue || state.CampArrivalComplete => DialogueQuestStage.Completed,
+            QuestKind.CampArrival when state.TryGetQuestWalk(id, out _) => DialogueQuestStage.InProgress,
+            QuestKind.CampArrival => DialogueQuestStage.Available,
             QuestKind.FirstJob when state.IntroClaimed => DialogueQuestStage.Completed,
             QuestKind.FirstJob when !state.FarmAvailable => DialogueQuestStage.Unavailable,
             QuestKind.FirstJob when state.CanClaimIntroQuest => DialogueQuestStage.ReadyToReport,
@@ -98,10 +102,13 @@ namespace Workerborn
         [SerializeField, Tooltip("Quest stages in which talking to this resident starts the walk.")]
         private DialogueQuestStage stages = DialogueQuestStage.InProgress;
         [SerializeField] private bool privateConversation;
+        [SerializeField, Tooltip("Other residents who must also arrive at the checkpoint. Their actual movement is driven by quest NPC states.")]
+        private string[] companions;
         [SerializeField] private QuestWalkCheckpoint[] checkpoints;
 
         internal string CharacterId => characterId;
         internal bool Locked => privateConversation;
+        internal string[] Companions => companions ?? Array.Empty<string>();
         internal int Count => checkpoints?.Length ?? 0;
         internal bool IsConfigured => !string.IsNullOrWhiteSpace(characterId) && Count > 0 &&
             Array.TrueForAll(checkpoints, checkpoint => checkpoint != null);

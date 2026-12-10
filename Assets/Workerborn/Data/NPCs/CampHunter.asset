@@ -78,8 +78,8 @@ MonoBehaviour:
     outputStockTarget: 12
     shareFood: 0
     personalFoodReserve: 2
-  - activity: 4
-    facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
+  - activity: 9
+    facility: {fileID: 11400000, guid: 14e1763596bf58529fa1a68e48d052c0, type: 2}
     fortnightDays: 32767
     fortnights: 3
     startMinute: 1200

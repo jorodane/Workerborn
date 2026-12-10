@@ -108,6 +108,8 @@ MonoBehaviour:
     lughnasadhTemperature: 13
     samhainTemperature: -4
     dailyTemperatureSwing: 5
+    festivalDemandLeadDays: 3
+    festivalDemandMultiplier: 2
   needs:
     comfortLow: 15
     comfortHigh: 25
@@ -229,7 +231,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 824564b39a9a5eea8586f92c4822e877, type: 2}
   - {fileID: 11400000, guid: 802a2f8587db50938d455bf7d88ad658, type: 2}
   startHour: 18
-  minutesPerSecond: 3
+  minutesPerSecond: 2
   wakeHour: 6
   roomPrice: 10
   freeRestEnergy: 70

@@ -35,6 +35,29 @@ namespace Workerborn
         public WorldInteractable Target => Subject is { CanInteract: true } current ? current : null;
     }
 
+    // One acquisition for the whole held key. Losing or recycling that
+    // target does not turn the hold into a brand new search.
+    internal struct HeldWorldTarget
+    {
+        private WorldTargetReference target;
+        internal bool Acquired { get; private set; }
+        internal WorldInteractable Target => target.Target;
+
+        internal void TryAcquire(WorldInteractable found)
+        {
+            if (Acquired || found == null || !found.CanInteract)
+                return;
+            target = new WorldTargetReference(found);
+            Acquired = true;
+        }
+
+        internal void Release()
+        {
+            target = default;
+            Acquired = false;
+        }
+    }
+
     // Shared click/selection contract. Subclasses own their gameplay behavior.
     public abstract class WorldInteractable : MonoBehaviour
     {

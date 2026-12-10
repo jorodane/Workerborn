@@ -16,6 +16,7 @@ GameObject:
   - component:
       fileID: 100106
   - component: {fileID: 809481011}
+  - component: {fileID: 802990001}
   m_Layer: 0
   m_Name: Bench square
   m_TagString: Untagged
@@ -619,3 +620,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   facilityType: {fileID: 11400000, guid: f9380f8cd0b05679ab16556319340c51, type: 2}
   standingPoint: {fileID: 0}
+--- !u!114 &802990001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100100}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4aa930478587510286ddb402e4d55fb5, type: 3}
+  m_Name: ''
+  m_EditorClassIdentifier: ''
+  nameOffset: {x: 0, y: 0.8, z: 0}
+  interactionDistance: 0.5

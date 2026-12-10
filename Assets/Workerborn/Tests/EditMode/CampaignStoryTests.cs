@@ -128,6 +128,28 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void CampConstructionIsGatedByFindingTheClearingWithTheParty()
+        {
+            var rules = Rules();
+            rules.Story.campArrivalQuestId = "find-clearing";
+            var state = VillageState.CreatePlayer(rules, default);
+            Assert.That(state.CampArrivalComplete, Is.False);
+            Assert.That(state.TryAcceptCampWork("leader"), Is.False);
+            var arrival = state.BeginQuestWalk(rules.Story.campArrivalQuestId);
+            Assert.That(state.PassQuestWalkCheckpoint(arrival, 2, partyArrived: false, requirementsMet: true), Is.False);
+            Assert.That(state.TryAcceptCampWork("leader"), Is.False);
+            Assert.That(state.PassQuestWalkCheckpoint(arrival, 0, partyArrived: true, requirementsMet: true), Is.True);
+            Assert.That(state.CampArrivalComplete, Is.True);
+            Assert.That(state.TryAcceptCampWork("leader"), Is.True);
+            state = VillageState.RestorePlayer(state.Export(), rules, out _);
+            Assert.That(state.CampArrivalComplete, Is.True);
+            var progress = new List<QuestProgress>();
+            QuestProgress.Read(state, "player", "leader", "well", progress);
+            Assert.That(progress.Single(quest => quest.Page == VillageQuestPage.CampWork).Objectives
+                .Single(objective => objective.ItemId == ItemIds.Branch).Required, Is.EqualTo(5));
+        }
+
+        [Test]
         public void EraProposalConsumesOnlyRealMaterialsAndPreservesInstalledFacilities()
         {
             var rules = Rules();
@@ -136,17 +158,27 @@ namespace Workerborn.Tests
             Assert.That(state.TryAdvanceEra(), Is.False);
             Assert.That(state.Inventory.TryAdd(ItemIds.Branch, 3), Is.True);
             Assert.That(state.TryContributeEraGoal("stranger"), Is.False);
-            Assert.That(state.TryContributeEraGoal("leader"), Is.True);
-            Assert.That(state.DeliveredFor(ItemIds.Branch), Is.EqualTo(3));
-            Assert.That(state.Inventory.Count(ItemIds.Branch), Is.Zero);
+            Assert.That(state.TryContributeEraGoal("leader"), Is.False);
+            Assert.That(state.DeliveredFor(ItemIds.Branch), Is.Zero);
+            Assert.That(state.Inventory.Count(ItemIds.Branch), Is.EqualTo(3));
             Assert.That(state.TryProposeEraGoal("leader"), Is.False);
+            Assert.That(QuestProgress.MarkFor(state, VillageQuestPage.EraGoal, "player"), Is.EqualTo(QuestNpcMark.None));
             state = VillageState.RestorePlayer(state.Export(), rules, out _);
-            Assert.That(state.DeliveredFor(ItemIds.Branch), Is.EqualTo(3));
+            Assert.That(state.DeliveredFor(ItemIds.Branch), Is.Zero);
             state.Inventory.TryAdd(ItemIds.Branch, 8);
             state.Inventory.TryAdd(ItemIds.Potato, 2);
+            Assert.That(QuestProgress.MarkFor(state, VillageQuestPage.EraGoal, "player"), Is.EqualTo(QuestNpcMark.TurnIn));
+            var progress = new List<QuestProgress>();
+            QuestProgress.Read(state, "player", "farmer", "well", progress, eraManager: "leader");
+            var ready = progress.Single(quest => quest.Page == VillageQuestPage.EraGoal);
+            Assert.That(ready.Objectives[0].Owned, Is.EqualTo(11));
+            Assert.That(ready.Objectives[0].Required, Is.EqualTo(5));
+            Assert.That(ready.FinishText, Is.EqualTo("leader에게 전달"));
             Assert.That(state.TryProposeEraGoal("leader"), Is.True);
             Assert.That(state.Inventory.Count(ItemIds.Branch), Is.EqualTo(6));
             Assert.That(state.EraGoalProposed, Is.True);
+            Assert.That(state.TryProposeEraGoal("leader"), Is.False);
+            Assert.That(QuestProgress.MarkFor(state, VillageQuestPage.EraGoal, "player"), Is.EqualTo(QuestNpcMark.None));
             int oldDay = state.Day;
             Assert.That(state.TryAdvanceEra(), Is.True);
             Assert.That(state.Era, Is.EqualTo(2));
@@ -183,20 +215,21 @@ namespace Workerborn.Tests
         public void CalendarCrossesSeasonsAndKeepsDeterministicTemperature()
         {
             var calendar = new SeasonalCalendarRules { startingSeason = VillageSeason.Samhain };
-            Assert.That(calendar.DateAt(1).Title, Is.EqualTo("1년 1월 밝은 보름 1일"));
-            Assert.That(calendar.DateAt(89).DayOfSeason, Is.EqualTo(89));
-            Assert.That(calendar.DateAt(90).Title, Is.EqualTo("1년 4월 밝은 보름 1일"));
-            Assert.That(calendar.DateAt(355).Title, Is.EqualTo("2년 1월 밝은 보름 1일"));
-            Assert.That(calendar.SeasonStart(1, VillageSeason.Beltane), Is.EqualTo(178));
+            Assert.That(calendar.DateAt(1).Title, Is.EqualTo("1년 사윈 1일"));
+            Assert.That(calendar.DateAt(15).DayOfSeason, Is.EqualTo(15));
+            Assert.That(calendar.DateAt(16).Title, Is.EqualTo("1년 이몰륵 1일"));
+            Assert.That(calendar.DateAt(61).Title, Is.EqualTo("2년 사윈 1일"));
+            Assert.That(calendar.SeasonStart(1, VillageSeason.Beltane), Is.EqualTo(31));
             Assert.That(calendar.Temperature(1, 840f), Is.GreaterThan(calendar.Temperature(1, 120f)));
-            Assert.That(calendar.Temperature(178, 840f), Is.GreaterThan(calendar.Temperature(1, 840f)));
-            Assert.That(calendar.Temperature(178, 840f), Is.EqualTo(calendar.Temperature(178, 840f)));
+            Assert.That(calendar.Temperature(31, 840f), Is.GreaterThan(calendar.Temperature(1, 840f)));
+            Assert.That(calendar.Temperature(31, 840f), Is.EqualTo(calendar.Temperature(31, 840f)));
         }
 
         [Test]
         public void BasicAndPeriodicNeedsFollowActualActionsAndSeason()
         {
             var rules = Rules();
+            rules.Calendar.festivalDemandMultiplier = 1f;
             rules.Needs.needs = new[]
             {
                 new CharacterNeedRule { id = "hunger", source = NeedSource.Food },
@@ -220,7 +253,7 @@ namespace Workerborn.Tests
             Assert.That(state.NeedSatisfaction("breakfast"), Is.EqualTo(1f));
             var restored = VillageState.RestorePlayer(state.Export(), rules, out _);
             Assert.That(restored.ThermalComfort, Is.EqualTo(state.ThermalComfort));
-            world.day = 90;
+            world.day = 16;
             world.minute = 700f;
             restored.ApplyWorld(world);
             restored.UpdateThermalComfort(12f, indoors: true, fire: false);

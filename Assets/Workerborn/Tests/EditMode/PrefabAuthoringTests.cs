@@ -47,8 +47,8 @@ namespace Workerborn.Tests
                     var festival = settings.CalendarEvents.Single(entry => entry.Title == title);
                     int start = calendar.SeasonStart(1, season);
                     Assert.That(festival.OccursOn(start, calendar), Is.True);
-                    Assert.That(festival.OccursOn(start + 14, calendar), Is.True);
-                    Assert.That(festival.OccursOn(start + 15, calendar), Is.False);
+                    Assert.That(festival.OccursOn(start + 2, calendar), Is.True);
+                    Assert.That(festival.OccursOn(start + 3, calendar), Is.False);
                     Assert.That(festival.OccursOn(start + calendar.DaysPerYear, calendar), Is.True);
                 }
                 Assert.That(new SerializedObject(settings).FindProperty("startHour").intValue * 60,
@@ -64,6 +64,82 @@ namespace Workerborn.Tests
                 state.ApplyWorld(world);
                 var entry = NpcScheduleEntry.Resolve(npc.DailySchedule, state, npc.Job);
                 Assert.That(entry.Activity, Is.EqualTo(state.Date.DayOfFortnight <= 10 ? NpcActivity.Resting : NpcActivity.Working));
+            }
+        }
+
+        [Test]
+        public void CampForestAndFurnitureUseTheSharedInteractionContracts()
+        {
+            foreach (string terrain in new[] { "RefugeeHighlands", "TerrainMeadows" })
+            {
+                var data = AssetDatabase.LoadAssetAtPath<TerrainData>($"Assets/Workerborn/Terrains/{terrain}.asset");
+                Assert.That(data.treeInstanceCount, Is.Zero, "Visible trees need individual harvestable actors.");
+            }
+            foreach (string name in new[] { "ForestPine", "ForestBirch" })
+            {
+                var tree = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Workerborn/Prefabs/World/{name}.prefab");
+                Assert.That(tree.GetComponent<LoggingTree>(), Is.Not.Null);
+            }
+            foreach (string name in new[] { "Benchsquare", "Benchnorth" })
+            {
+                var bench = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Workerborn/Prefabs/World/{name}.prefab");
+                Assert.That(bench.GetComponent<SeatInteractable>(), Is.Not.Null);
+                Assert.That(bench.GetComponentsInChildren<SeatSlot>(true), Is.Not.Empty);
+            }
+            var tent = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Workerborn/Prefabs/Camp/RefugeeTentInterior.prefab");
+            Assert.That(tent.GetComponentsInChildren<VillageBed>(true).Length, Is.EqualTo(4));
+            Assert.That(tent.GetComponentsInChildren<VillageBed>(true).All(bed =>
+                bed.DisplayName == "공용 침상" && bed.Approach != null && bed.Pose != null && bed.SeatEdge != null), Is.True);
+        }
+
+        [Test]
+        public void HeldTargetDoesNotSearchAgainEvenWhenTheOriginalTargetDisappears()
+        {
+            var first = new GameObject("Initial target");
+            var second = new GameObject("Closer target");
+            try
+            {
+                var a = first.AddComponent<SeatInteractable>();
+                var b = second.AddComponent<SeatInteractable>();
+                var held = new HeldWorldTarget();
+                held.TryAcquire(null);
+                Assert.That(held.Acquired, Is.False);
+                held.TryAcquire(a);
+                held.TryAcquire(b);
+                Assert.That(held.Target, Is.SameAs(a));
+                first.SetActive(false);
+                Assert.That(held.Target, Is.Null);
+                held.TryAcquire(b);
+                Assert.That(held.Acquired, Is.True);
+                Assert.That(held.Target, Is.Null);
+                held.Release();
+                held.TryAcquire(b);
+                Assert.That(held.Target, Is.SameAs(b));
+            }
+            finally
+            {
+                Object.DestroyImmediate(first);
+                Object.DestroyImmediate(second);
+            }
+        }
+
+        [Test]
+        public void DestroyedHoveredUiBecomesARealNullBeforeAnyFurtherComponentLookup()
+        {
+            var root = new GameObject("Picking");
+            var target = new GameObject("Temporary UI");
+            try
+            {
+                var picking = root.AddComponent<PointerTargeting>();
+                typeof(PointerTargeting).GetField("hoveredUi", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(picking, target);
+                Object.DestroyImmediate(target);
+                Assert.That(ReferenceEquals(picking.HoveredUi, null), Is.True);
+            }
+            finally
+            {
+                if (target != null) Object.DestroyImmediate(target);
+                Object.DestroyImmediate(root);
             }
         }
 

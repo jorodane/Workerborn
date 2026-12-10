@@ -8,6 +8,7 @@ namespace Workerborn
     {
         private AnimationScriptPlayable bedRestPlayable;
         private VillageBed restBed;
+        internal VillageBed CurrentBed => RestPose is WorkerRestPose.LieDown or WorkerRestPose.Wake ? restBed : null;
         private bool hadBedContacts;
 
         private Playable BindBedRest(Playable source)

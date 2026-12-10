@@ -114,6 +114,16 @@ namespace Workerborn
             return true;
         }
 
+        internal void ReadQuestProgress(List<QuestProgress> progress)
+        {
+            string Provider(VillageQuestPage page) => QuestProvider(page)?.DisplayName ?? "의뢰인";
+            string well = FindInteraction(VillageRole.Shrine)?.DisplayName ?? "시대 전환 장소";
+            QuestProgress.Read(State, LegendPlayerId, Provider(VillageQuestPage.FirstWork), well, progress,
+                Provider(VillageQuestPage.FarmJob), Provider(VillageQuestPage.FarmFoundation), Provider(VillageQuestPage.Expansion),
+                EraManager?.DisplayName ?? "관리자", CampLeader?.DisplayName ?? "캠프 대표");
+            AppendQuestWalkObjectives(progress);
+        }
+
         internal QuestProgressStatus QuestStatus(VillageQuestPage page) =>
             TryGetQuestWalkObjective(page, out var objective, out _) && !objective.Complete
                 ? QuestProgressStatus.Active : QuestProgress.StatusFor(State, page, LegendPlayerId);
@@ -141,6 +151,18 @@ namespace Workerborn
             return quest.WalkAndTalk.CheckpointAt(progress.checkpoint);
         }
 
+        private bool WalkCompanionsArrived(QuestWalkDefinition walk, HarvestWorker leader)
+        {
+            foreach (string id in walk.Companions)
+            {
+                var companion = FindCharacter(id);
+                if (companion == null || !companion.isActiveAndEnabled || companion.CharacterState.Health <= 0 ||
+                    !companion.SharesMap(leader.StandingPosition) || !companion.InReach(leader.StandingPosition, 3.5f))
+                    return false;
+            }
+            return true;
+        }
+
         private void UpdateQuestWalk()
         {
             if (activeQuestWalk == null || IsWorldTransitioning)
@@ -156,7 +178,8 @@ namespace Workerborn
             var checkpoint = walk.CheckpointAt(progress.checkpoint);
             if (checkpoint == null || progress.nextLine < checkpoint.RequiredLineCount ||
                 !State.PassQuestWalkCheckpoint(progress, checkpoint.RequiredLineCount,
-                    target.Routine != null && target.Routine.WalkPartyArrived(checkpoint, worker),
+                    target.Routine != null && target.Routine.WalkPartyArrived(checkpoint, worker) &&
+                    WalkCompanionsArrived(walk, interaction.Partner),
                     checkpoint.RequirementsMet(State, target.CurrentActivity, quest.DialogueStage(State))))
             {
                 if (NearbyWalkSpeech == interaction)

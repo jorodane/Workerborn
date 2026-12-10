@@ -173,6 +173,9 @@ namespace Workerborn.Tests
             Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.False);
             Assert.That(game.State.FacilityAt("refugee-shelter"), Is.Null);
             Assert.That(game.State.FacilityAt("camp-kitchen"), Is.Null);
+            Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.False);
+            var arrival = game.State.BeginQuestWalk(game.State.Rules.Story.campArrivalQuestId);
+            Assert.That(game.State.PassQuestWalkCheckpoint(arrival, 0, partyArrived: true, requirementsMet: true), Is.True);
             Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.True);
             Assert.That(game.State.Inventory.TryAdd("firewood", 16), Is.True);
             Assert.That(game.BuildFacility(game.BuildPlots.Single(plot => plot.Id == "refugee-shelter"), 0), Is.True);
@@ -181,7 +184,9 @@ namespace Workerborn.Tests
             Assert.That(game.State.FacilityAt("refugee-shelter"), Is.EqualTo("refugee_tent"));
             Assert.That(game.State.FacilityAt("camp-kitchen"), Is.EqualTo("camp_dining"));
             Assert.That(game.State.CampStage, Is.EqualTo(CampPhase.Survival));
-            Assert.That(game.Hud.GetComponentInChildren<EraObjectiveView>().isActiveAndEnabled, Is.True);
+            Assert.That(game.Hud.GetComponentInChildren<EraObjectiveView>(true).isActiveAndEnabled, Is.False);
+            var campBeds = Object.FindObjectsByType<VillageBed>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Assert.That(campBeds.Count(bed => bed.DisplayName == "공용 침상" && bed.Approach != null), Is.EqualTo(4));
             var cook = game.Interactables.Single(npc => npc.Definition.DailySchedule.Any(entry =>
                 entry.Production == NpcProductionMode.OperateFacility)).GetComponent<HarvestWorker>();
             var woodcutter = game.Interactables.Single(npc => npc.Definition.DailySchedule.Any(entry =>
@@ -228,6 +233,9 @@ namespace Workerborn.Tests
             yield return null;
             var game = Object.FindFirstObjectByType<VillagePrototype>();
             Assert.That(game.State.HasJourneyStory && game.State.IsPrologue, Is.True);
+            Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.False);
+            var arrival = game.State.BeginQuestWalk(game.State.Rules.Story.campArrivalQuestId);
+            Assert.That(game.State.PassQuestWalkCheckpoint(arrival, 0, partyArrived: true, requirementsMet: true), Is.True);
             Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.True);
             game.State.Inventory.TryAdd("firewood", 16);
             Assert.That(game.BuildFacility(game.BuildPlots.Single(plot => plot.Id == "refugee-shelter"), 0), Is.True);

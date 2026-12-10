@@ -24,7 +24,7 @@ namespace Workerborn
             base.Bind(game, hud);
             save.onClick.AddListener(() => game.SaveGame(true));
             load.onClick.AddListener(() => loadConfirmation.SetActive(true));
-            settings.onClick.AddListener(() => hud.ToggleWindow("settings"));
+            settings.onClick.AddListener(() => hud.OpenWindow("settings")?.Refresh());
             era.onClick.AddListener(() => hud.ToggleWindow("era"));
             administration.onClick.AddListener(() => hud.ToggleWindow("server-admin"));
             invite.onClick.AddListener(game.InviteFriends);

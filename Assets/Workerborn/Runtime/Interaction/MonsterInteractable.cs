@@ -47,6 +47,7 @@ namespace Workerborn
         internal float HealthVisibleUntil { get; private set; }
         internal bool WasRecentlyHit => Time.unscaledTime < HealthVisibleUntil;
         internal override bool CanReceiveStrike => combat != null && CanInteract;
+        internal bool Threatens(HarvestWorker worker) => worker != null && opponent == worker && CanReceiveStrike;
 
         private void Awake()
         {
@@ -174,6 +175,7 @@ namespace Workerborn
             else if (opponent != worker)
             {
                 opponent = worker;
+                worker.RegisterCombatThreat(this);
                 returning = false;
                 wander?.SetSuspended(true);
                 nextCounterAt = Time.time + combat.CounterDelay;
@@ -242,7 +244,7 @@ namespace Workerborn
             if (facing.sqrMagnitude > .001f)
                 transform.rotation = Quaternion.LookRotation(facing);
             counterAnimation = Play(attackState);
-            village.ReceiveAnimalHit(opponent, combat.CounterDamage);
+            village.ReceiveAnimalHit(opponent, combat.CounterDamage, this);
         }
 
         private bool WithinHome(Vector3 point, float radius)

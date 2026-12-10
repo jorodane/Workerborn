@@ -139,7 +139,7 @@ namespace Workerborn
 
         private int MealStockNeeded()
         {
-            int needed = npc.Definition.MealStockTarget;
+            int needed = FestivalStockTarget(npc.Definition.MealStockTarget);
             foreach (var entry in character.CharacterState.Inventory.Entries)
             {
                 if (entry.IsListed || !entry.Spec.IsFood)
@@ -156,7 +156,7 @@ namespace Workerborn
             int remaining = item.IsFood ? MealStockNeeded() : 0;
             if (npc.Definition.StockTargetFor(item.Id) is not int target)
                 return remaining;
-            int needed = Mathf.Max(0, target - character.CharacterState.Inventory.AvailableCount(item.Id));
+            int needed = Mathf.Max(0, FestivalStockTarget(target) - character.CharacterState.Inventory.AvailableCount(item.Id));
             return item.IsFood ? Mathf.Min(remaining, needed) : needed;
         }
 

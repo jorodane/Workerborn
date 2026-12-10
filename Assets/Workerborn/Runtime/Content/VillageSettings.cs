@@ -63,7 +63,7 @@ namespace Workerborn
         internal VillageCalendarEvent[] CalendarEvents => calendarEvents ?? System.Array.Empty<VillageCalendarEvent>();
         [Header("Time and rest")]
         [SerializeField, Min(0.1f)]
-        private float minutesPerSecond = 3f;
+        private float minutesPerSecond = 2f;
         [SerializeField, Range(0, 23)]
         private int startHour = 18;
         [SerializeField, Range(0, 23)]

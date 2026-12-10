@@ -559,11 +559,12 @@ namespace Workerborn
             }
         }
 
-        internal void ReceiveAnimalHit(HarvestWorker target, int damage)
+        internal void ReceiveAnimalHit(HarvestWorker target, int damage, MonsterInteractable attacker = null)
         {
             int applied = target.CharacterState.TakeHit(damage);
             if (applied <= 0)
                 return;
+            target.RegisterCombatThreat(attacker);
             ShowCombatHit(target.Actor.VisualRoot, target.transform.position + Vector3.up * 1.1f);
             hud.ShowFloatingText(target.transform.position + Vector3.up * 1.8f, "-" + applied, new Color(1f, .52f, .42f));
             if (target.CharacterState.Health <= 0)
@@ -663,6 +664,7 @@ namespace Workerborn
 
         internal bool UpgradeSkill(SkillId skill) => ApplyLocalAction(() => State.TryUpgradeSkill(skill));
         internal bool UpgradeSkillToNextGrade(SkillId skill) => ApplyLocalAction(() => State.TryUpgradeSkillToNextGrade(skill));
+        internal bool UpgradeSkillToMaximum(SkillId skill) => ApplyLocalAction(() => State.TryUpgradeSkillToMaximum(skill));
 
         internal bool BuyFrom(HarvestWorker buyer, VillageInteractable seller, string id, int quantity, bool placeOnCursor = false)
         {
@@ -736,7 +738,7 @@ namespace Workerborn
         internal void SleepInBed(HarvestWorker sleeper, VillageBed bed, bool paidRoom)
         {
             var state = sleeper.CharacterState;
-            if (!sleeper.AcceptsInteractionCommands || state.AwaitingIncarnation || bed == null || !bed.CanInteract ||
+            if (!sleeper.AcceptsInteractionCommands || state.AwaitingIncarnation || bed == null || !bed.CanInteract || BedInUse(bed, sleeper) ||
                 !sleeper.SharesMap(bed.transform.position) || !sleeper.InReach(bed.Approach.position, .9f))
                 return;
             if (paidRoom && state.Gold < state.Rules.RoomPrice)
@@ -758,10 +760,12 @@ namespace Workerborn
             {
                 int dayBeforeSleep = state.Day;
                 bool rested = state.TrySleep(paidRoom, IsOnline);
-                if (rested)
-                    BeginDay(resetResources: !IsOnline && dayBeforeSleep != state.Day);
-                else
-                    sleeper.BeginBedRest(bed, WorkerRestPose.Wake);
+                if (rested && !IsOnline && dayBeforeSleep != state.Day)
+                    ResetDailyResources();
+                // A shared room can contain several beds. Keep the exact
+                // clicked bed through the fade instead of warping to bed 1.
+                sleeper.BeginBedRest(bed, WorkerRestPose.Wake);
+                lighting?.SetDate(State.Day, State.Minute);
                 hud.ShowToast(state.LastMessage);
                 if (rested)
                     SaveGame(false);
@@ -796,7 +800,17 @@ namespace Workerborn
         private void WakeAtLodging(HarvestWorker sleeper)
         {
             var room = GuestRoomForRecovery(sleeper);
-            var arrival = room != null ? room.Bed.Approach : restPoint;
+            VillageBed bed = null;
+            if (room != null)
+                foreach (var candidate in room.Beds)
+                    if (candidate != null && candidate.CanInteract && !BedInUse(candidate, sleeper))
+                    {
+                        bed = candidate;
+                        break;
+                    }
+            if (bed == null)
+                room = null;
+            var arrival = bed != null ? bed.Approach : restPoint;
             bool arrived = TryWarpCharacter(sleeper, arrival.position, room);
             if (!arrived && room != null)
             {
@@ -815,7 +829,7 @@ namespace Workerborn
                 if (sleeper.IsLocallyControlled)
                     RefreshAfterTravel();
                 if (room != null)
-                    sleeper.BeginBedRest(room.Bed, WorkerRestPose.Wake);
+                    sleeper.BeginBedRest(bed, WorkerRestPose.Wake);
             }
         }
 

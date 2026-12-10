@@ -83,10 +83,23 @@ namespace Workerborn
 
         public bool TryUpgradeSkill() => TryUpgradeSkill(SkillId.Harvesting);
 
-        public bool TryUpgradeSkill(SkillId skill) => TryUpgradeSkill(skill, toNextGrade: false);
-        public bool TryUpgradeSkillToNextGrade(SkillId skill) => TryUpgradeSkill(skill, toNextGrade: true);
+        public bool TryUpgradeSkill(SkillId skill) => TryUpgradeSkillToRank(skill, RankOf(skill) + 1);
+        public bool TryUpgradeSkillToNextGrade(SkillId skill) => TryUpgradeSkillToRank(skill, NextSkillGradeRankFor(skill));
+        public bool TryUpgradeSkillToMaximum(SkillId skill) => TryUpgradeSkillToRank(skill, AffordableSkillRankFor(skill));
 
-        private bool TryUpgradeSkill(SkillId skill, bool toNextGrade)
+        internal int AffordableSkillRankFor(SkillId skill)
+        {
+            int rank = RankOf(skill);
+            if (!IsSkillLearned(skill))
+                return rank;
+            int target = rank;
+            var profile = Rules.Skill(skill);
+            while (target < SkillProgression.MaxRank && profile.UpgradeCost(rank, target + 1) <= AP)
+                target++;
+            return target;
+        }
+
+        private bool TryUpgradeSkillToRank(SkillId skill, int targetRank)
         {
             if (HasHeldWorkBudget)
                 return Result(false, "연속 작업이 끝난 뒤에 승급해 주세요.");
@@ -98,9 +111,8 @@ namespace Workerborn
             int rank = RankOf(skill);
             if (rank >= SkillProgression.MaxRank)
                 return Result(false, $"{profile.Name} 최고 랭크에 도달했어요.");
-            int targetRank = toNextGrade ? SkillProgression.RankForNextGrade(rank) : rank + 1;
-            if (targetRank == 0)
-                return Result(false, $"{profile.Name} 최고 급수에 도달했어요.");
+            if (targetRank <= rank || targetRank > SkillProgression.MaxRank)
+                return Result(false, "승급할 수 있는 랭크가 없어요.");
             int cost = profile.UpgradeCost(rank, targetRank);
             if (AP < cost)
                 return Result(false, $"승급하려면 AP {cost}가 필요해요.");

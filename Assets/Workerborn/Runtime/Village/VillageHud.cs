@@ -42,6 +42,8 @@ namespace Workerborn
         [SerializeField] private TMP_Text areaDescription;
         private readonly List<VillageWindowView> windowFocus = new List<VillageWindowView>();
         private Vector2 lastCanvasSize;
+        internal VillagePrototype Owner => game;
+        internal QuestProgressCellView QuestCellTemplate => library.QuestCell;
         internal VillageJobSchedule Jobs { get; private set; }
 
 
@@ -122,7 +124,8 @@ namespace Workerborn
             clock.Bind(game);
             minimap?.Bind(game);
             questProgress?.Bind(game);
-            eraObjective?.Bind(game);
+            if (eraObjective != null)
+                eraObjective.gameObject.SetActive(false);
             mapSchedule?.Bind(game);
             itemActivity?.Bind(game);
             BuildWorldFeedback();
@@ -298,7 +301,6 @@ namespace Workerborn
             UpdateWalkOverhead();
             UpdateConversationThoughts();
             characterStatus?.Refresh(game.LegendPlayerName, state);
-            eraObjective?.Refresh();
             if (state.NoticeSerial != seenNotice)
             {
                 if (state.NoticeSerial > 0)
@@ -385,15 +387,15 @@ namespace Workerborn
                 TimberThrowAim.NoGround => "바닥을 선택하세요",
                 _ => target != null && target.CanInteract && worker.CanRequestInteraction(target) ? target.InteractionVerbFor(worker) : null
             };
-            var questTrackingButton = game.Targeting?.HoveredUi?.GetComponentInParent<QuestTrackingButton>();
-            var hoveredUi = game.Targeting?.HoveredUi;
+            var hoveredUi = game.Targeting != null ? game.Targeting.HoveredUi : null;
+            var questTrackingButton = hoveredUi != null ? hoveredUi.GetComponentInParent<QuestTrackingButton>() : null;
             var hoveredNameplate = hoveredUi != null ? hoveredUi.GetComponentInParent<WorldNameplateView>() : null;
             string questList = null;
             if (hoveredNameplate != null && hoveredNameplate.IsQuestLabel(hoveredUi) &&
                 QuestLabelFor(hoveredNameplate.Subject) is { } questCue)
                 questList = hoveredNameplate.IsJobLabel(hoveredUi) ? $"아르바이트: {questCue.JobTitle}" : questCue.Details;
             if (WorkerbornInput.TryGetPointerPosition(out var pointer) &&
-                (questList ?? questTrackingButton?.Hint ?? NavigationHintAt(pointer) ?? ConversationSharingHint(pointer)) is { } hint)
+                (questList ?? (hoveredUi != null ? hoveredUi.GetComponentInParent<UiHoverHint>()?.Text : null) ?? questTrackingButton?.Hint ?? NavigationHintAt(pointer) ?? ConversationSharingHint(pointer)) is { } hint)
             {
                 verb = hint;
                 if (hoverTip.GetSiblingIndex() != CanvasRect.childCount - 1)
@@ -458,19 +460,22 @@ namespace Workerborn
 
         public VillageWindowView OpenWindow(string id)
         {
+            bool journal = JournalWindowView.TryTab(id, out var tab);
+            if (journal)
+                id = "journal";
             if (!CanShowInCurrentLife(id))
                 return null;
             bool opening;
             if (!views.TryGetValue(id, out var view))
             {
                 var prefab = library != null ? library.Find(id) : null;
-                if (prefab == null)
+                if (prefab == null && !journal)
                 {
                     Debug.LogError("Assign the UI prefab for " + id, this);
                     return null;
                 }
 
-                view = Instantiate(prefab, transform);
+                view = journal ? JournalWindowView.Create(this) : Instantiate(prefab, transform);
                 views.Add(id, view);
                 windows.Add(id, view.Rect);
                 view.Bind(game, this);
@@ -480,6 +485,8 @@ namespace Workerborn
                 opening = !view.IsOpen;
 
             view.gameObject.SetActive(true);
+            if (view is JournalWindowView menu)
+                menu.Select(tab);
             if (opening && view is InventoryWindowView inventory)
                 PlaceInventory(inventory);
             if (view.IsFloating)
@@ -493,7 +500,7 @@ namespace Workerborn
         }
 
         private bool CanShowInCurrentLife(string id) => game == null || !game.State.AwaitingIncarnation ||
-            id is "system" or "settings" or "character" or "inventory" or "skills" or "quests" or "questdetail" or
+            id is "journal" or "system" or "settings" or "character" or "inventory" or "skills" or "quests" or "questdetail" or
                 "map" or "conversation" or "worldcontext" or "serveradmin" ||
             (id == "era" && game.IsOnline);
 
@@ -507,6 +514,8 @@ namespace Workerborn
 
         private void FocusWindow(VillageWindowView view)
         {
+            if (view != null && view.GetComponentInParent<JournalWindowView>() is { } parent)
+                view = parent;
             if (view == null || view.Id == "tooltip" || !view.IsOpen)
                 return;
             windowFocus.Remove(view);
@@ -544,6 +553,8 @@ namespace Workerborn
 
         public void CloseWindow(string id)
         {
+            if (JournalWindowView.TryTab(id, out _))
+                id = "journal";
             if (id == "conversation" || (id == "shop" && IsDialogueOpen))
             {
                 TryLeaveDialogue();
@@ -572,6 +583,14 @@ namespace Workerborn
 
         public void ToggleWindow(string id)
         {
+            if (JournalWindowView.TryTab(id, out var tab))
+            {
+                if (views.TryGetValue("journal", out var existing) && existing is JournalWindowView menu && menu.IsOpen && menu.Selected == tab)
+                    CloseWindow("journal");
+                else
+                    OpenWindow(id)?.Refresh();
+                return;
+            }
             if (views.TryGetValue(id, out var view) && view.IsOpen)
                 CloseWindow(id);
             else

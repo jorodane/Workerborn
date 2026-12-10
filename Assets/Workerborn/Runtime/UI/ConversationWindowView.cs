@@ -276,24 +276,31 @@ namespace Workerborn
         {
             Rect canvas = Hud.CanvasRect.rect;
             Rect space = canvas;
-            if (laidOutText != presentedText)
+            string pageText = presentedText ?? string.Empty;
+            var manualPages = pageText.Split(new[] { "<page>" }, StringSplitOptions.None);
+            if (manualPages.Length > 1 && pageCount == manualPages.Length)
+                pageText = manualPages[Mathf.Clamp(page - 1, 0, manualPages.Length - 1)].Trim();
+            if (laidOutText != pageText)
             {
-                laidOutText = presentedText;
-                preferredTextWidth = body.GetPreferredValues(presentedText).x;
+                laidOutText = pageText;
+                preferredTextWidth = body.GetPreferredValues(pageText).x;
                 textWidth = 0f;
             }
             int desiredColumns = Mathf.Min(replyCount, MaximumChoiceColumns);
-            float choiceWidth = desiredColumns * (MinimumChoiceWidth + ChoiceGap) - ChoiceGap;
+            float choiceWidth = 0f;
+            for (int i = 0; i < desiredColumns; i++)
+                choiceWidth += PreferredChoiceWidth(replies[i].GetComponent<RectTransform>(), MaximumWidth) + (i == 0 ? 0f : ChoiceGap);
+            for (int i = desiredColumns; i < replyCount; i++)
+                choiceWidth = Mathf.Max(choiceWidth, PreferredChoiceWidth(replies[i].GetComponent<RectTransform>(), MaximumWidth));
             float bubbleWidth = Mathf.Clamp(Mathf.Max(preferredTextWidth + HorizontalPadding * 2f, choiceWidth), 320f, MaximumWidth);
             float width = Mathf.Clamp(space.width - 24f, 1f, bubbleWidth);
             float availableTextWidth = Mathf.Max(1f, width - HorizontalPadding * 2f);
             if (textWidth != availableTextWidth)
             {
                 textWidth = availableTextWidth;
-                textHeight = Mathf.Clamp(body.GetPreferredValues(presentedText, textWidth, Mathf.Infinity).y, 24f, 112f);
+                textHeight = Mathf.Clamp(body.GetPreferredValues(pageText, textWidth, Mathf.Infinity).y, 24f, 112f);
             }
-            int rows = Mathf.CeilToInt(visibleChoices.Count / (float)ChoiceColumns(width));
-            float replyHeight = ChoiceStackHeight(rows);
+            float replyHeight = ArrangeChoices(width, layout: false);
             float jobHeight = jobInfo.activeSelf ? ((RectTransform)jobInfo.transform).rect.height + JobCardGap : 0f;
             float below = visibleNavigation.Count > 0 ? ChoiceHeight * .5f : 0f;
             float proseHeight = VerticalPadding * 2f + textHeight;
@@ -317,37 +324,69 @@ namespace Workerborn
             SetMotionOrigin(tracked, speakerPoint);
         }
 
-        private static int ChoiceColumns(float width) =>
-            Mathf.Clamp(Mathf.FloorToInt((width + ChoiceGap) / (MinimumChoiceWidth + ChoiceGap)), 1, MaximumChoiceColumns);
+        private static float PreferredChoiceWidth(RectTransform button, float maximum)
+        {
+            var label = button.GetComponentInChildren<TMP_Text>(true);
+            return Mathf.Min(maximum, Mathf.Max(MinimumChoiceWidth, (label != null ? label.GetPreferredValues(label.text).x : 0f) + 30f));
+        }
 
-        private static float ChoiceStackHeight(int rows) => rows > 0 ? ChoiceOffset + rows * (ChoiceHeight + ChoiceGap) - ChoiceGap : 0f;
+        // Rows grow from the bubble upward. Each response keeps its natural
+        // one-line width; only an explicitly authored newline makes two lines.
+        private float ArrangeChoices(float width, bool layout)
+        {
+            float limit = Mathf.Max(1f, width);
+            int first = 0;
+            float y = ChoiceOffset;
+            while (first < visibleChoices.Count)
+            {
+                int end = first;
+                float rowWidth = 0f, rowHeight = ChoiceHeight;
+                while (end < visibleChoices.Count && end - first < MaximumChoiceColumns)
+                {
+                    var button = visibleChoices[end];
+                    float nextWidth = PreferredChoiceWidth(button, limit);
+                    float added = nextWidth + (end > first ? ChoiceGap : 0f);
+                    if (end > first && rowWidth + added > limit)
+                        break;
+                    rowWidth += added;
+                    var label = button.GetComponentInChildren<TMP_Text>(true);
+                    if (label != null && label.text.Contains("\n"))
+                        rowHeight = Mathf.Max(rowHeight, label.GetPreferredValues(label.text).y + 10f);
+                    end++;
+                }
+                if (layout)
+                {
+                    float x = -rowWidth * .5f;
+                    for (int i = first; i < end; i++)
+                    {
+                        var button = visibleChoices[i];
+                        float w = PreferredChoiceWidth(button, limit);
+                        AnimateChoice(button, i, w, Vector2.down * ChoiceOffset,
+                            new Vector2(x + w * .5f, y + rowHeight * .5f), rowHeight);
+                        x += w + ChoiceGap;
+                    }
+                }
+                y += rowHeight + ChoiceGap;
+                first = end;
+            }
+            return visibleChoices.Count == 0 ? 0f : y - ChoiceGap;
+        }
 
         private void LayoutChoices()
         {
-            int columns = ChoiceColumns(Rect.rect.width);
-            int rows = Mathf.CeilToInt(visibleChoices.Count / (float)columns);
-            float width = Mathf.Min(164f, Mathf.Max(1f, (Rect.rect.width - ChoiceGap * (columns - 1)) / columns));
-            for (int i = 0; i < visibleChoices.Count; i++)
-            {
-                int row = i / columns;
-                int countInRow = Mathf.Min(columns, visibleChoices.Count - columns * row);
-                var button = visibleChoices[i];
-                Vector2 destination = new Vector2((i % columns - (countInRow - 1) * .5f) * (width + ChoiceGap),
-                    ChoiceOffset + ChoiceHeight * .5f + row * (ChoiceHeight + ChoiceGap));
-                AnimateChoice(button, i, width, Vector2.down * ChoiceOffset, destination);
-            }
+            float stack = ArrangeChoices(Rect.rect.width, layout: true);
             float navWidth = Mathf.Min(164f, Mathf.Max(1f,
                 (Rect.rect.width - ChoiceGap * (visibleNavigation.Count - 1)) / Mathf.Max(1, visibleNavigation.Count)));
             for (int i = 0; i < visibleNavigation.Count; i++)
                 AnimateChoice(visibleNavigation[i], i, navWidth, Vector2.up * ChoiceOffset,
                     Vector2.right * ((i - (visibleNavigation.Count - 1) * .5f) * (navWidth + ChoiceGap)));
             if (jobInfo.activeSelf)
-                ((RectTransform)jobInfo.transform).anchoredPosition = Vector2.up * (ChoiceStackHeight(rows) + JobCardGap);
+                ((RectTransform)jobInfo.transform).anchoredPosition = Vector2.up * (stack + JobCardGap);
         }
 
-        private void AnimateChoice(RectTransform button, int index, float width, Vector2 start, Vector2 destination)
+        private void AnimateChoice(RectTransform button, int index, float width, Vector2 start, Vector2 destination, float height = ChoiceHeight)
         {
-            button.sizeDelta = new Vector2(width, ChoiceHeight);
+            button.sizeDelta = new Vector2(width, height);
             float t = Mathf.Clamp01((Time.unscaledTime - choicesOpenedAt - index * .035f) / .25f);
             float remaining = t - 1f;
             float pop = 1f + remaining * remaining * (2.45f * remaining + 1.45f);
@@ -390,7 +429,16 @@ namespace Workerborn
                 view.gameObject.SetActive(false);
                 replies.Add(view);
             }
-            replies[replyCount++].Bind(text, callback, enabled);
+            var reply = replies[replyCount++];
+            var label = reply.GetComponentInChildren<TMP_Text>(true);
+            if (label != null)
+            {
+                label.enableWordWrapping = false;
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 10f;
+                label.fontSizeMax = 18f;
+            }
+            reply.Bind(text, callback, enabled);
         }
 
         public override void Refresh()
@@ -583,24 +631,9 @@ namespace Workerborn
                         () => RespondToWorld(CampaignAction.ReceiveEraGoal, resumeGuide: true));
                     return prose + (s.EraGoal != null ? $"\n<page>\n{s.EraGoal.title}\n{s.EraGoal.description}" : "");
                 case DialogueAction.EraProposal:
-                    if (confirmingEra)
-                        return RebirthResponse(s, prose);
-                    var goal = s.EraGoal;
-                    if (goal == null)
-                        return prose;
-                    if (s.EraGoalProposed)
-                        Reply("시대 환생", () => { confirmingEra = true; Refresh(); });
-                    else
-                    {
-                        if (s.CanContributeEraGoal)
-                            Reply("준비한 물품을 건넨다", () => RespondToWorld(CampaignAction.ContributeEraGoal, VillagePrototype.SubjectId(npc)));
-                        Reply("다음 시대를 건의한다", () => RespondToWorld(CampaignAction.ProposeEraGoal, VillagePrototype.SubjectId(npc)),
-                            s.EraMaterialsDelivered || System.Linq.Enumerable.All(goal.materials,
-                                row => s.Inventory.AvailableCount(row.itemId) + s.DeliveredFor(row.itemId) >= s.RequiredFor(row)));
-                    }
-                    return prose + $"\n\n{goal.title}\n" + string.Join("\n", Array.ConvertAll(goal.materials,
-                        row => $"{ItemCatalog.Get(row.itemId).Name} {s.DeliveredFor(row.itemId):N0}/{s.RequiredFor(row):N0}")) +
-                        (s.EraGoalProposed ? "\n건의 완료 · 시대 환생 가능" : "");
+                    if (s.CanSubmitEraGoal || s.EraGoalProposed)
+                        Reply("시대 목표를 완료하고 다음 시대로", () => Game.CompleteEraGoal(npc));
+                    return prose;
                 case DialogueAction.Foundation:
                     var quest = r.Foundation;
                     if (quest == null)

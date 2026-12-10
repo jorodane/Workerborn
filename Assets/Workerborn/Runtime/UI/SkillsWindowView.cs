@@ -43,6 +43,7 @@ namespace Workerborn
                 var skill = pair.Key;
                 int rank = state.RankOf(skill);
                 bool available = state.IsSkillLearned(skill);
+                pair.Value.gameObject.SetActive(available);
                 if (shortcuts.TryGetValue(skill, out var shortcut))
                     shortcut.enabled = available && !state.AwaitingIncarnation;
                 var icon = Game.Settings.FindSkill(skill)?.Icon;
@@ -83,7 +84,7 @@ namespace Workerborn
         private static string LuckyDescription(VillageState state, SkillId skill) =>
             $"성공 시 럭키 보너스 {state.LuckyChainChance(skill):P2} · 최대 {state.LuckyChainActions(skill)}회 연속 작업";
 
-        private static string Describe(VillageState state, SkillId skill)
+        internal static string Describe(VillageState state, SkillId skill)
         {
             if (skill == SkillId.HarvestAcquisition)
             {

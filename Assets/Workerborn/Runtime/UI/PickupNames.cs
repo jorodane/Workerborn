@@ -8,7 +8,7 @@ namespace Workerborn
     {
         private readonly Dictionary<WorldInteractable, WorldNameplateView> names = new Dictionary<WorldInteractable, WorldNameplateView>();
         private readonly List<WorldInteractable> removed = new List<WorldInteractable>();
-        private readonly List<(Transform View, float Depth)> visible = new List<(Transform, float)>();
+        private readonly List<(Transform View, float Depth, bool Speech)> visible = new List<(Transform, float, bool)>();
         private PrefabPool<WorldNameplateView> nameplates;
         private VillagePrototype game;
 
@@ -71,7 +71,7 @@ namespace Workerborn
                 view.SetTracked(target == tracked);
                 view.SetQuestCue(quest);
                 view.SetBox(alt);
-                view.PlaceAt(point);
+                view.PlaceAt(point + Vector2.up * game.Hud.SpeechNameOffset(target));
                 IncludeDepth(view.transform, depth);
             }
 
@@ -82,12 +82,15 @@ namespace Workerborn
             visible.Clear();
         }
 
-        internal void IncludeDepth(Transform view, float depth) => visible.Add((view, depth));
+        internal void IncludeDepth(Transform view, float depth, bool speech = false) => visible.Add((view, depth, speech));
 
         private void OnDisable() => visible.Clear();
 
-        private static int CompareDepth((Transform View, float Depth) a, (Transform View, float Depth) b)
+        private static int CompareDepth((Transform View, float Depth, bool Speech) a, (Transform View, float Depth, bool Speech) b)
         {
+            int layer = a.Speech.CompareTo(b.Speech);
+            if (layer != 0)
+                return layer;
             int depth = b.Depth.CompareTo(a.Depth);
             return depth != 0 ? depth : a.View.GetInstanceID().CompareTo(b.View.GetInstanceID());
         }

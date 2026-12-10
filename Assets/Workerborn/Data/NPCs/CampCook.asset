@@ -19,7 +19,8 @@ MonoBehaviour:
   appearance: {fileID: 11400000, guid: d9ca2b88fd4f50febd7e846d65f10e43, type: 2}
   dialogue: {fileID: 11400000, guid: 1736f447a5bf5224b8e1adfedb142906, type: 2}
   job: {fileID: 0}
-  quests: []
+  quests:
+  - {fileID: 11400000, guid: 155aa58755165a63888752536e3e371b, type: 2}
   shopItems: []
   acceptsPlayerSales: 1
   startingFood: {fileID: 11400000, guid: c4f8e31f38b352b8a65b30d4a2bf847d, type: 2}
@@ -86,8 +87,8 @@ MonoBehaviour:
     outputStockTarget: 12
     shareFood: 1
     personalFoodReserve: 2
-  - activity: 4
-    facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
+  - activity: 9
+    facility: {fileID: 11400000, guid: 14e1763596bf58529fa1a68e48d052c0, type: 2}
     fortnightDays: 32767
     fortnights: 3
     startMinute: 1200

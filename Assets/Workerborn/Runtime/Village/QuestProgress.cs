@@ -53,11 +53,15 @@ namespace Workerborn
     {
         internal readonly string Text;
         internal readonly bool Complete;
+        internal readonly string ItemId;
+        internal readonly int Owned, Required;
 
         internal QuestObjective(string text, bool complete = false)
         {
             Text = text;
             Complete = complete;
+            ItemId = null;
+            Owned = Required = 0;
         }
 
         internal QuestObjective(string name, int amount, int required)
@@ -65,6 +69,21 @@ namespace Workerborn
             required = Math.Max(0, required);
             Text = $"{name} ({Math.Clamp(amount, 0, required):N0}/{required:N0})";
             Complete = amount >= required;
+            ItemId = null;
+            Owned = amount;
+            Required = required;
+        }
+
+        internal static QuestObjective Item(string itemId, int owned, int required) =>
+            new QuestObjective(itemId, owned, required, true);
+
+        private QuestObjective(string itemId, int owned, int required, bool item)
+        {
+            ItemId = itemId;
+            Owned = Math.Max(0, owned);
+            Required = Math.Max(0, required);
+            Complete = Owned >= Required;
+            Text = $"{ItemCatalog.Get(itemId).Name} ({Owned:N0}/{Required:N0})";
         }
     }
 
@@ -90,8 +109,9 @@ namespace Workerborn
             }
         }
 
-        internal string DisplayTitle => Status == QuestProgressStatus.Completed || ObjectivesComplete
-            ? $"{Title} (완료)" : Title;
+        internal string DisplayTitle => Status == QuestProgressStatus.Completed
+            ? $"{Title} (완료)" : ObjectivesComplete
+                ? $"{Title} ({(Page == VillageQuestPage.EraGoal ? "달성" : "완료")})" : Title;
 
         internal QuestProgress(VillageQuestPage page, string title, int importance, QuestProgressStatus status,
             QuestObjective[] objectives, QuestFinish finish = QuestFinish.None, string finishText = null)
@@ -134,6 +154,8 @@ namespace Workerborn
             VillageQuestPage.Expansion => state.Rules.ExpansionTitle,
             VillageQuestPage.FarmJob => state.CurrentJobRule?.Title,
             VillageQuestPage.LegendFounding => "전설의 나무꾼 이야기",
+            VillageQuestPage.EraGoal => state.EraGoal?.title,
+            VillageQuestPage.CampWork => "공용 캠프 마련",
             VillageQuestPage.LegendTrial => state.HasLegendGuidance(player) ? "나무꾼에게 돌아온 기회" : "전설의 나무꾼 시련",
             _ => null
         };
@@ -162,6 +184,12 @@ namespace Workerborn
                     return state.CanConfirmExpansion ? QuestNpcMark.TurnIn : QuestNpcMark.None;
                 case VillageQuestPage.FarmJob:
                     return QuestNpcMark.None;
+                case VillageQuestPage.EraGoal:
+                    return state.CanSubmitEraGoal ? QuestNpcMark.TurnIn : QuestNpcMark.None;
+                case VillageQuestPage.CampWork:
+                    return state.IsPrologue && state.Journey == SoulJourney.Refugee &&
+                        (state.CampArrivalComplete || !state.TryGetQuestWalk(state.Rules.Story.campArrivalQuestId, out _))
+                        ? QuestNpcMark.Available : QuestNpcMark.None;
                 case VillageQuestPage.LegendFounding:
                     return state.CanRecordLegend(player) ? QuestNpcMark.TurnIn : QuestNpcMark.None;
                 case VillageQuestPage.LegendTrial:
@@ -177,6 +205,11 @@ namespace Workerborn
 
         internal static QuestProgressStatus StatusFor(VillageState state, VillageQuestPage page, string player) => DisplayPage(page) switch
         {
+            VillageQuestPage.EraGoal when state.HasEraQuest =>
+                state.EraGoalProposed ? QuestProgressStatus.Completed : state.AwaitingIncarnation ? QuestProgressStatus.Inactive : QuestProgressStatus.Active,
+            VillageQuestPage.CampWork when state.HasJourneyStory =>
+                state.CampStage != CampPhase.Establish ? QuestProgressStatus.Completed :
+                state.IsPrologue ? QuestProgressStatus.Active : QuestProgressStatus.Inactive,
             VillageQuestPage.FarmFoundation when state.Rules.Foundation != null =>
                 state.FarmAvailable ? QuestProgressStatus.Completed : QuestProgressStatus.Active,
             VillageQuestPage.FirstWork when state.Rules.HasIntroQuest && state.IntroClaimed => QuestProgressStatus.Completed,
@@ -192,19 +225,59 @@ namespace Workerborn
             _ => QuestProgressStatus.Inactive
         };
 
+        internal static QuestObjective[] EraObjectives(VillageState state)
+        {
+            if (state.EraGoal == null)
+                return Array.Empty<QuestObjective>();
+            return Array.ConvertAll(state.EraGoal.materials, row => state.EraGoalProposed
+                ? QuestObjective.Item(row.itemId, state.RequiredFor(row), state.RequiredFor(row))
+                : QuestObjective.Item(row.itemId, state.Inventory.AvailableCount(row.itemId), state.EraRemainingFor(row)));
+        }
+
         internal static void Read(VillageState state, string player, string farmer, string well, List<QuestProgress> result,
-            string jobProvider = null, string foundationProvider = null, string expansionProvider = null)
+            string jobProvider = null, string foundationProvider = null, string expansionProvider = null, string eraManager = "관리자", string campLeader = "캠프 대표")
         {
             var rules = state.Rules;
             foundationProvider ??= farmer;
             expansionProvider ??= farmer;
             result.Clear();
+            if (state.EraGoal is { } goal && Begin(VillageQuestPage.EraGoal, goal.title, 200, out var eraStatus))
+            {
+                var materials = EraObjectives(state);
+                Add(eraStatus, materials, state.CanSubmitEraGoal ? QuestFinish.Delivery : QuestFinish.None,
+                    $"{eraManager}에게 전달");
+            }
+            if (Begin(VillageQuestPage.CampWork, "공용 캠프 마련", 190, out var campStatus))
+            {
+                var tasks = new List<QuestObjective>();
+                if (state.Journey == SoulJourney.Refugee)
+                    tasks.Add(new QuestObjective(state.CampArrivalComplete ? $"{campLeader}에게 캠프 마련 요청 받기" : "바람을 피할 공터 찾기"));
+                else
+                {
+                    var costs = new Dictionary<string, int>(StringComparer.Ordinal);
+                    foreach (var placement in rules.Story.campFacilities)
+                    {
+                        var facility = rules.FindFacility(placement.facilityId);
+                        bool built = state.FacilityAt(placement.plotId) == placement.facilityId;
+                        if (!built && facility != null)
+                            foreach (var material in facility.ConstructionMaterials)
+                            {
+                                costs.TryGetValue(material.itemId, out int count);
+                                costs[material.itemId] = count + material.quantity;
+                            }
+                        tasks.Add(new QuestObjective($"{facility?.Name ?? placement.facilityId} 설치", built));
+                    }
+                    foreach (var cost in costs)
+                        tasks.Add(QuestObjective.Item(cost.Key, state.Inventory.AvailableCount(cost.Key), cost.Value));
+                }
+                Add(campStatus, tasks.ToArray());
+            }
             if (rules.Foundation is { } foundation &&
                 Begin(VillageQuestPage.FarmFoundation, foundation.Title, foundation.Importance, out var farmStatus))
             {
                 int timber = (int)Math.Min(state.TimberRequired,
                     (long)state.TimberDelivered + state.Inventory.Count(foundation.TimberItemId));
-                var delivery = new QuestObjective(ItemCatalog.Get(foundation.TimberItemId).Name, timber, state.TimberRequired);
+                var delivery = QuestObjective.Item(foundation.TimberItemId, timber, state.TimberRequired);
                 switch (state.FoundationStage)
                 {
                     case FarmFoundationStage.WaitingForContract:
@@ -231,14 +304,14 @@ namespace Workerborn
             if (Begin(VillageQuestPage.Expansion, rules.ExpansionTitle, rules.ExpansionQuestImportance, out var expansionStatus))
                 Add(expansionStatus, new[] {
                     new QuestObjective("기부금", state.DonatedGold, state.ExpansionGoldRequired),
-                    new QuestObjective(ItemCatalog.Get(rules.DonationItemId).Name, state.DonatedPotatoes, state.ExpansionItemsRequired)
+                    QuestObjective.Item(rules.DonationItemId, state.DonatedPotatoes, state.ExpansionItemsRequired)
                 }, state.FarmUpgradePending || state.CanConfirmExpansion ? QuestFinish.Report : QuestFinish.None,
                 state.FarmUpgradePending ? $"{well}에서 시대 전환" : $"{expansionProvider}에게 보고");
 
             var job = state.CurrentJobRule;
             if (job != null && Begin(VillageQuestPage.FarmJob, job.Title, job.Importance, out var jobStatus))
             {
-                var goods = new QuestObjective(ItemCatalog.Get(job.ItemId).Name, state.Inventory.Count(job.ItemId), state.JobRequirement);
+                var goods = QuestObjective.Item(job.ItemId, state.Inventory.AvailableCount(job.ItemId), state.JobRequirement);
                 Add(jobStatus, new[] { goods }, goods.Complete ? QuestFinish.Delivery : QuestFinish.None, $"{jobProvider ?? farmer}에게 납품");
             }
 
@@ -249,7 +322,7 @@ namespace Workerborn
             string trial = TitleFor(state, VillageQuestPage.LegendTrial, player);
             if (Begin(VillageQuestPage.LegendTrial, trial, rules.LegendTrialImportance, out var trialStatus))
             {
-                var timber = new QuestObjective(ItemCatalog.Get(ItemIds.Timber).Name, state.Inventory.AvailableCount(ItemIds.Timber), rules.LegendTrialTimber);
+                var timber = QuestObjective.Item(ItemIds.Timber, state.Inventory.AvailableCount(ItemIds.Timber), rules.LegendTrialTimber);
                 if (state.LegendPlacesAvailable > 0)
                     Add(trialStatus, new[] { timber }, timber.Complete ? QuestFinish.Delivery : QuestFinish.None, $"{well}에 목재 제출");
                 else

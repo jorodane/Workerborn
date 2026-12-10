@@ -88,6 +88,12 @@ namespace Workerborn
 
         internal bool CanInstallFacility(string plotId, int choice, out string reason, bool checkMaterials = true)
         {
+            if (HasJourneyStory && Journey == SoulJourney.Refugee && Array.Exists(Rules.Story.campFacilities, row => row.plotId == plotId))
+            {
+                reason = "공터를 찾고 캠프 마련 요청을 먼저 받아 주세요.";
+                return false;
+            }
+
             if (plotId == null || !Rules.BuildPlots.TryGetValue(plotId, out var available) || Era < available.FirstEra ||
                 (uint)choice >= Rules.PlotFacilities.Length || Rules.PlotFacilities[choice] is not PlotFacilityRule facility ||
                 !available.Contains(facility.Footprint))

@@ -200,25 +200,45 @@ Transform:
 --- !u!114 &100007
 MonoBehaviour:
   m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject:
-    fileID: 0
-  m_PrefabInstance:
-    fileID: 0
-  m_PrefabAsset:
-    fileID: 0
-  m_GameObject:
-    fileID: 100001
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100001}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script:
-    fileID: 11500000
-    guid: dfaa4756e15355ab9887ad10f62cda91
-    type: 3
+  m_Script: {fileID: 11500000, guid: 42cf6bfb72675ceeaf3e5c4a4e8d0ac6, type: 3}
   m_Name: ''
   m_EditorClassIdentifier: ''
-  visual:
-    fileID: 100004
-  useImportedMeshColliders: 0
+  nameOffset: {x: 0, y: 1.8, z: 0}
+  onInteractionRequested:
+    m_PersistentCalls:
+      m_Calls: []
+  persistentId: ''
+  onInteractionCompleted:
+    m_PersistentCalls:
+      m_Calls: []
+  interactionDistance: 2.2
+  definition: {fileID: 11400000, guid: ef506ebca5fa5cdca2fd7517887fcc6f, type: 2}
+  visual: {fileID: 100004}
+  charges: []
+  keepVisualWhenDepleted: 0
+  depletedVisual: {fileID: 0}
+  interactionColliders:
+  - {fileID: 100120}
+  strikeChance: 0.6
+  cutHeight: 0.44
+  barkRadius: 0.19
+  standingNavigation: {fileID: 100008}
+  products:
+  - item: {fileID: 11400000, guid: 0b6aea990be9511cb653eaa17255d689, type: 2}
+    weight: 70
+    quantity: 1
+  - item: {fileID: 11400000, guid: feee03b5bca45bcfae68b29fde87657b, type: 2}
+    weight: 24
+    quantity: 1
+  - item: {fileID: 11400000, guid: 08b4780e253a506183f8f3851d6db3f8, type: 2}
+    weight: 6
+    quantity: 1
 --- !u!1 &100008
 GameObject:
   m_ObjectHideFlags: 0
@@ -328,6 +348,7 @@ MonoBehaviour:
     type: 3
   m_Name: ''
   m_EditorClassIdentifier: ''
+  carvesAtRuntime: 1
 --- !u!1 &100112
 GameObject:
   m_ObjectHideFlags: 0

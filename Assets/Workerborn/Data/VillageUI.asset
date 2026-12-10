@@ -101,3 +101,4 @@ MonoBehaviour:
   conversationPreview: {fileID: 100016, guid: 699180265f755099be7866461f94584b, type: 3}
   chat: {fileID: 100042, guid: a4bb8cc84386579eb5f774ff910de67b, type: 3}
   questMapMarker: {fileID: 100003, guid: 1292efe372f741e8b53d49e4305b3811, type: 3}
+  questCell: {fileID: 100013, guid: 30e3a2d09d6c58fdbdb083c117d4fc71, type: 3}

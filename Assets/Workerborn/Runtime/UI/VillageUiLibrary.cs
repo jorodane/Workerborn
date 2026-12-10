@@ -29,6 +29,8 @@ namespace Workerborn
         [SerializeField] private ConversationPreviewView conversationPreview;
         [SerializeField] private VillageChatView chat;
         [SerializeField] private QuestMapMarkerView questMapMarker;
+        [SerializeField] private QuestProgressCellView questCell;
+        internal QuestProgressCellView QuestCell => questCell;
         public SkillBalloonView SkillBalloon => skillBalloon;
         public WorldTooltipView WorldTooltip => worldTooltip;
         public WorldNameplateView Nameplate => nameplate;

@@ -63,6 +63,8 @@ namespace Workerborn
         private int capturedWidth, capturedHeight;
         private int generation;
         private WorldTargetReference currentTarget;
+        private HeldWorldTarget controlTarget;
+        private GameObject hoveredUi;
         public WorldInteractable CurrentTarget
         {
             get
@@ -72,7 +74,7 @@ namespace Workerborn
             }
         }
         internal InteractionCursor CursorKind { get; private set; }
-        internal GameObject HoveredUi { get; private set; }
+        internal GameObject HoveredUi => hoveredUi != null ? hoveredUi : null;
         internal TimberThrowAim ThrowAim { get; private set; }
         internal Vector3 ThrowDestination { get; private set; }
 
@@ -184,7 +186,10 @@ namespace Workerborn
                 return null;
             uiHits.Clear();
             EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = position }, uiHits);
-            return uiHits.Count > 0 ? uiHits[0].gameObject : null;
+            foreach (var hit in uiHits)
+                if (hit.gameObject != null)
+                    return hit.gameObject;
+            return null;
         }
 
         public bool TryDropPoint(Vector2 screen, out Vector3 point)
@@ -257,8 +262,12 @@ namespace Workerborn
         {
             pointerOnWorld = IsHoveringPlayer = false;
             hoveredPlate = null;
-            HoveredUi = null;
+            hoveredUi = null;
             ThrowAim = TimberThrowAim.None;
+            if (!WorkerbornInput.Held("Gameplay/Target"))
+            {
+                controlTarget.Release();
+            }
             if (game == null)
                 return;
             if (!WorkerbornInput.TryGetPointerPosition(out var cursor) || !WorkerbornInput.IsInView(game.WorldCamera, cursor))
@@ -268,7 +277,7 @@ namespace Workerborn
                 return;
             }
 
-            var ui = HoveredUi = UiAt(cursor);
+            var ui = hoveredUi = UiAt(cursor);
             if (game.IsAppearanceEditing)
             {
                 // Editing is stationary. A left drag belongs to the camera,
@@ -295,10 +304,27 @@ namespace Workerborn
             {
                 if (holding)
                     target = HeldItemTarget(cursor);
+                else if (control && !game.ControlsBlocked)
+                {
+                    // A Ctrl acquisition belongs to this held key, not to each
+                    // GPU mask readback. A dead/recycled target stays lost
+                    // until the player releases Ctrl and searches again.
+                    if (!controlTarget.Acquired && !overUi)
+                    {
+                        var found = plate != null && plate.Target != null && plate.Target.CanTarget
+                            ? plate.Target : PickTarget(cursor, control: true);
+                        if (found != null && found.CanInteract && game.SharesMap(found.transform.position))
+                        {
+                            controlTarget.TryAcquire(found);
+                        }
+                    }
+                    if (!overUi)
+                        target = controlTarget.Target;
+                }
                 else if (plate != null)
                     target = plate.Target;
                 else if (!overUi)
-                    target = PickTarget(cursor, control && !game.ControlsBlocked, confirmCurrentBounds: pressed);
+                    target = PickTarget(cursor, control: false, confirmCurrentBounds: pressed);
             }
 
             if (target != null && (!target.CanInteract || !game.SharesMap(target.transform.position) ||
@@ -409,7 +435,7 @@ namespace Workerborn
         private bool IsLivingTarget(int id)
         {
             var target = SnapshotTarget(id);
-            return target != null && target.CanTarget && target.CanInteract;
+            return target != null && target.CanTarget && target.CanInteract && game.SharesMap(target.transform.position);
         }
 
         private WorldInteractable PickHoverAssist(Vector2 cursor, bool fallbackOnly = false)
@@ -580,7 +606,7 @@ namespace Workerborn
             if (selected != null && selected.CanInteract && silhouette != null && flatKitOutline != null &&
                 silhouette.width == camera.pixelWidth && silhouette.height == camera.pixelHeight)
             {
-                if (selected is VillageMount mount && (hoveredPlate == null || hoveredPlate.Target != selected) &&
+                if (selected is VillageMount mount && !(controlTarget.Acquired && controlTarget.Target == selected) && (hoveredPlate == null || hoveredPlate.Target != selected) &&
                     !mount.CoversPointer(camera.ScreenPointToRay(worldPointer)))
                     game.Hud.SetSelectionOutline(null);
                 else

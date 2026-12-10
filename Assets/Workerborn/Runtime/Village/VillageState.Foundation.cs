@@ -20,7 +20,9 @@ namespace Workerborn
         FarmJob,
         LegendFounding,
         LegendTrial,
-        LegendGuidance
+        LegendGuidance,
+        EraGoal,
+        CampWork
     }
 
     public sealed partial class VillageState

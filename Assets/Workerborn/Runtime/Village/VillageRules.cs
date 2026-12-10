@@ -77,7 +77,7 @@ namespace Workerborn
         public SkillProgression Skill(SkillId id) => skills[(int)id] ?? SkillProgression.Default(id);
         public void SetSkill(SkillProgression skill) => skills[(int)skill.Id] = skill;
 
-        public float MinutesPerSecond = 3f;
+        public float MinutesPerSecond = 2f;
         internal string MapId;
         public int InitialMinute = VillageCalendar.DayStartMinute;
         public bool GuidedIncarnation;

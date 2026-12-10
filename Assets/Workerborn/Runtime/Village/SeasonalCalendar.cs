@@ -14,6 +14,7 @@ namespace Workerborn
     }
     public enum VillageHalfYear { Winter, Summer }
     public enum VillageFortnight { Bright, Dark }
+    public enum FestivalPhase { None, Preparation, Celebration, Cleanup }
 
     [Flags]
     public enum VillageFortnights { Bright = 1, Dark = 2, All = Bright | Dark }
@@ -27,16 +28,24 @@ namespace Workerborn
         {
             Year = year; Month = month; DayOfMonth = dayOfMonth;
             DayOfYear = SeasonalCalendarRules.MonthOffset(month) + dayOfMonth;
-            int quarter = (month - 1) / 3;
+            int quarter = (DayOfYear - 1) / SeasonalCalendarRules.BrightDays;
             Season = SeasonalCalendarRules.SeasonAtQuarter(quarter);
-            DayOfSeason = DayOfYear - SeasonalCalendarRules.MonthOffset(quarter * 3 + 1);
+            DayOfSeason = (DayOfYear - 1) % SeasonalCalendarRules.BrightDays + 1;
         }
 
-        public VillageHalfYear HalfYear => Month <= 6 ? VillageHalfYear.Winter : VillageHalfYear.Summer;
+        public VillageHalfYear HalfYear => Month == 1 ? VillageHalfYear.Winter : VillageHalfYear.Summer;
         public VillageFortnight Fortnight => DayOfMonth <= SeasonalCalendarRules.BrightDays ? VillageFortnight.Bright : VillageFortnight.Dark;
         public int DayOfFortnight => Fortnight == VillageFortnight.Bright ? DayOfMonth : DayOfMonth - SeasonalCalendarRules.BrightDays;
         public int FortnightLength => Fortnight == VillageFortnight.Bright ? SeasonalCalendarRules.BrightDays : SeasonalCalendarRules.DaysInMonth(Month) - SeasonalCalendarRules.BrightDays;
-        public bool IsFestival => (Month - 1) % 3 == 0 && Fortnight == VillageFortnight.Bright;
+        public bool IsFestival => Festival != FestivalPhase.None;
+        public FestivalPhase Festival => DayOfSeason <= 3 ? (FestivalPhase)DayOfSeason : FestivalPhase.None;
+        public string FestivalName => Festival switch
+        {
+            FestivalPhase.Preparation => $"{SeasonName} 축제 준비",
+            FestivalPhase.Celebration => $"{SeasonName} 축제",
+            FestivalPhase.Cleanup => $"{SeasonName} 축제 정리",
+            _ => null
+        };
         public string SeasonName => Season switch
         {
             VillageSeason.Samhain => "사윈",
@@ -46,54 +55,56 @@ namespace Workerborn
         };
         public string HalfYearName => HalfYear == VillageHalfYear.Winter ? "겨울" : "여름";
         public string FortnightName => Fortnight == VillageFortnight.Bright ? "밝은 보름" : "어두운 보름";
-        public string Title => $"{Year}년 {Month}월 {FortnightName} {DayOfFortnight}일";
+        public string Title => $"{Year}년 {SeasonName} {DayOfSeason}일";
     }
 
     // A game calendar inspired by the Coligny lunar months and the four
-    // Gaelic festivals. This is a fixed 354-day ordinary year; there is
-    // deliberately no intercalary-month/solar correction.
+    // Gaelic festivals, compressed to four equal 15-day seasons for play.
     [Serializable]
     public sealed class SeasonalCalendarRules
     {
         public const int BrightDays = 15;
-        public const int MonthsPerYear = 12;
-        public const int YearLength = 354;
+        public const int MonthsPerYear = 2;
+        public const int MonthLength = BrightDays * 2;
+        public const int YearLength = MonthLength * MonthsPerYear;
         public int DaysPerYear => YearLength;
-        private const int MonthPairDays = 59;
 
         public VillageSeason startingSeason = VillageSeason.Samhain;
         public int startingDayOfSeason = 1;
         public float imbolcTemperature = 11, beltaneTemperature = 25, lughnasadhTemperature = 13, samhainTemperature = -4;
         public float dailyTemperatureSwing = 5f;
+        public int festivalDemandLeadDays = 3;
+        public float festivalDemandMultiplier = 2f;
 
-        public static int DaysInMonth(int month) => (Math.Clamp(month, 1, MonthsPerYear) & 1) != 0 ? 30 : 29;
-
-        internal static int MonthOffset(int month)
+        public bool IsFestivalDemandDay(int day)
         {
-            int zero = Math.Clamp(month, 1, MonthsPerYear + 1) - 1;
-            return zero / 2 * MonthPairDays + (zero % 2 == 1 ? 30 : 0);
+            int local = DateAt(day).DayOfSeason;
+            return local <= 3 || local > BrightDays - Math.Clamp(festivalDemandLeadDays, 0, BrightDays - 3);
         }
+
+        public int StockTarget(int day, int normal)
+        {
+            if (normal <= 0 || !IsFestivalDemandDay(day))
+                return Math.Max(0, normal);
+            return (int)Math.Min(int.MaxValue, Math.Ceiling(normal * (double)Math.Clamp(festivalDemandMultiplier, 1f, 10f)));
+        }
+
+        public static int DaysInMonth(int month) => MonthLength;
+
+        internal static int MonthOffset(int month) => (Math.Clamp(month, 1, MonthsPerYear + 1) - 1) * MonthLength;
 
         internal static int QuarterOf(VillageSeason season) => (Math.Clamp((int)season, 0, 3) + 1) % 4;
         internal static VillageSeason SeasonAtQuarter(int quarter) => (VillageSeason)((Math.Clamp(quarter, 0, 3) + 3) % 4);
-        public static int DaysInSeason(VillageSeason season)
-        {
-            int first = QuarterOf(season) * 3 + 1;
-            return MonthOffset(first + 3) - MonthOffset(first);
-        }
+        public static int DaysInSeason(VillageSeason season) => BrightDays;
 
-        private int Offset => MonthOffset(QuarterOf(startingSeason) * 3 + 1) +
-            Math.Clamp(startingDayOfSeason - 1, 0, DaysInSeason(startingSeason) - 1);
+        private int Offset => QuarterOf(startingSeason) * BrightDays +
+            Math.Clamp(startingDayOfSeason - 1, 0, BrightDays - 1);
 
         public VillageDate DateAt(int worldDay)
         {
             long absolute = Math.Max(0L, (long)worldDay - 1) + Offset;
             int day = (int)(absolute % DaysPerYear);
-            int pair = day / MonthPairDays;
-            int inPair = day % MonthPairDays;
-            int month = pair * 2 + (inPair < 30 ? 1 : 2);
-            int monthDay = (inPair < 30 ? inPair : inPair - 30) + 1;
-            return new VillageDate((int)(absolute / DaysPerYear + 1), month, monthDay);
+            return new VillageDate((int)(absolute / DaysPerYear + 1), day / MonthLength + 1, day % MonthLength + 1);
         }
 
         public int MonthStart(int year, int month)
@@ -102,7 +113,7 @@ namespace Workerborn
             return (int)Math.Clamp(day, int.MinValue, int.MaxValue);
         }
 
-        public int SeasonStart(int year, VillageSeason season) => MonthStart(year, QuarterOf(season) * 3 + 1);
+        public int SeasonStart(int year, VillageSeason season) => MonthStart(year, 1) + QuarterOf(season) * BrightDays;
 
         public float MeanTemperature(VillageSeason season) => season switch
         {

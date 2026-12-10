@@ -10,7 +10,7 @@ namespace Workerborn
         private const float MaximumHarvestPause = 4.5f;
         private const float RecoverySeatRange = 8f;
         private const float MinimumSeatedRest = 1f;
-        private enum RoutineState { Inactive, Scheduled, Meal, Browsing, Serving, WalkAndTalk, Recovering }
+        private enum RoutineState { Inactive, Scheduled, Meal, Browsing, Serving, WalkAndTalk, Recovering, Defending, Sleeping }
         private VillagePrototype game;
         private VillageInteractable npc;
         private HarvestWorker character;
@@ -112,7 +112,11 @@ namespace Workerborn
                 ChangeState(RoutineState.Inactive, cancelAction: character != null && !character.IsLocallyControlled && !character.IsResting);
                 return;
             }
-            if (game.IsWorldTransitioning || character.IsResting || character.IsLuckyHarvesting)
+            if (game.IsWorldTransitioning || character.IsLuckyHarvesting)
+                return;
+            if (UpdateBedSchedule() || character.IsResting)
+                return;
+            if (UpdateCombatReaction())
                 return;
             if (Time.time >= nextListingCheck && character.Action == WorkerAction.Idle && !character.IsStandingUp &&
                 character.CharacterState.CursorItem == null && character.ShoppingConversation == null && !PlayerEngaged)
@@ -120,7 +124,7 @@ namespace Workerborn
                 nextListingCheck = Time.time + 1f;
                 foreach (var sale in npc.Definition.SalePolicies)
                     if (sale?.item != null)
-                        character.CharacterState.ListSurplus(sale.item.Id, sale.keep);
+                        character.CharacterState.ListSurplus(sale.item.Id, FestivalStockTarget(sale.keep));
             }
 
             if (game.ActiveWalkCheckpoint(character) is { } checkpoint)

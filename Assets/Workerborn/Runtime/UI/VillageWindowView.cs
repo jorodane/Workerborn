@@ -18,14 +18,30 @@ namespace Workerborn
         private float expandedHeight;
         private CanvasGroup bodyInput;
         private WindowTransition transition;
+        private bool embedded;
         protected VillagePrototype Game;
         protected VillageHud Hud;
         public string Id => windowId;
         public RectTransform Rect => (RectTransform)transform;
         internal bool HasSavedPosition => dragHandle != null && dragHandle.HasSavedPosition;
-        internal bool IsFloating => dragHandle != null && Id != "tooltip";
+        internal bool IsFloating => !embedded && dragHandle != null && Id != "tooltip";
         internal bool IsClosing => transition != null && transition.IsClosing;
-        internal bool IsOpen => gameObject.activeSelf && !IsClosing;
+        internal bool IsOpen => gameObject.activeInHierarchy && !IsClosing;
+
+        protected void ConfigureWindow(string id, Button close)
+        {
+            windowId = id;
+            closeButton = close;
+        }
+
+        internal void EmbedPanel()
+        {
+            embedded = true;
+            if (closeButton != null) closeButton.gameObject.SetActive(false);
+            if (minimizeButton != null) minimizeButton.gameObject.SetActive(false);
+            if (dragHandle != null) dragHandle.enabled = false;
+            if (windowBody != null) windowBody.SetActive(true);
+        }
 
         public virtual void Bind(VillagePrototype game, VillageHud hud)
         {

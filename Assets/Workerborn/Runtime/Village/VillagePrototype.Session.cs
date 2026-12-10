@@ -89,7 +89,16 @@ namespace Workerborn
             hud.ReceivePeerDialogue(peerDialogue);
         }
 
-        private HarvestWorker ResolveConversationActor(string id)
+        internal string[] PresentPlayerNames()
+        {
+            var names = new List<string> { LegendPlayerName };
+            foreach (var peer in peers.Values)
+                if (peer != null && peer.Character != null && peer.Character.TryGetComponent<VillageInteractable>(out var npc))
+                    names.Add(npc.DisplayName);
+            return names.ToArray();
+        }
+
+        internal HarvestWorker ResolveConversationActor(string id)
         {
             if (string.IsNullOrEmpty(id))
                 return null;
@@ -116,7 +125,7 @@ namespace Workerborn
         internal void ReceiveChat(string playerId, string sender, string text)
         {
             bool local = playerId == LegendPlayerId;
-            hud.ShowChat(sender, text, local);
+            hud.ShowChat(playerId, sender, text, local);
             if (local)
                 return;
             if (peers.TryGetValue(playerId, out var peer))
@@ -281,6 +290,24 @@ namespace Workerborn
                 overeating = worker.CharacterState.Overeating };
         }
 
+        internal bool BedInUse(VillageBed bed, HarvestWorker excluding = null)
+        {
+            if (bed == null)
+                return false;
+            if (worker != null && worker != excluding && worker.OccupiesBed(bed))
+                return true;
+            foreach (var resident in villageCharacters.Values)
+                if (resident != null && resident != excluding && resident.isActiveAndEnabled &&
+                    (resident.OccupiesBed(bed) || excluding != null && !excluding.IsLocallyControlled &&
+                     resident.TryGetComponent<NpcRoutine>(out var routine) && routine.ReservesBed(bed)))
+                    return true;
+            foreach (var peer in peers.Values)
+                if (peer != null && peer.Character != null && peer.Character != excluding && peer.Character.IsResting &&
+                    peer.Character.InReach(bed.Approach.position, .2f))
+                    return true;
+            return false;
+        }
+
         internal bool SeatInUse(Vector3 position, NpcRoutine searchingNpc = null)
         {
             if (worker != null && worker.OccupiesSeat(position))
@@ -340,7 +367,8 @@ namespace Workerborn
         {
             if (!initialized || world?.legend == null)
                 return;
-            if (save != null && State.IsPrologue && save.journey == SoulJourney.AwaitingGuide && save.awaitingIncarnation)
+            if (save != null && save.awaitingIncarnation &&
+                (State.IsPrologue && save.journey == SoulJourney.AwaitingGuide || State.HasJourneyStory && save.era > State.Era))
                 hud.SetWorldFadeTint(Color.white);
             PresentWorldUpdate(() => ChangesEra(world) || save != null &&
                 (save.life != State.Life || save.awaitingIncarnation != State.AwaitingIncarnation ||

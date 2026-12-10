@@ -66,7 +66,7 @@ namespace Workerborn
             foreach (var person in villageCharacters.Values)
             {
                 if (person == null || !person.isActiveAndEnabled || person.CharacterState.AwaitingIncarnation ||
-                    person.Action is not (WorkerAction.Idle or WorkerAction.Moving) || person.IsEating ||
+                    person.Action is not (WorkerAction.Idle or WorkerAction.Moving) || person.IsEating || person.CombatThreat != null ||
                     !person.SharesMap(worker.StandingPosition) || (person.StandingPosition - worker.StandingPosition).sqrMagnitude > 144f ||
                     person.TryGetComponent<VillageInteractable>(out var npc) && hud.IsSpeakingWith(npc) ||
                     nextNeedRemark.TryGetValue(person, out float until) && Time.unscaledTime < until)
@@ -106,6 +106,32 @@ namespace Workerborn
             state.UpdateThermalComfort(state.OutdoorTemperature, indoors, warming);
         }
 
+        internal void CompleteEraGoal(VillageInteractable manager)
+        {
+            if (manager == null || manager != EraManager || !hud.IsSpeakingWith(manager) ||
+                (!State.EraGoalProposed && !State.CanSubmitEraGoal) || AwaitingWorldCommand || IsWorldTransitioning)
+                return;
+            string id = SubjectId(manager);
+            if (IsOnline)
+            {
+                if (State.EraGoalProposed || PerformWorld(CampaignAction.ProposeEraGoal, id))
+                    AdvanceEra();
+                return;
+            }
+            effects?.PlayLevelUp(worker.StandingPosition + Vector3.up);
+            hud.SetWorldFadeTint(Color.white);
+            TryWorldTransition(() =>
+            {
+                int day = State.Day;
+                if ((State.EraGoalProposed || State.TryProposeEraGoal(id)) && State.TryAdvanceEra())
+                {
+                    FinishTransition(reborn: true, eraChanged: true, dayChanged: day != State.Day);
+                    SaveGame(false);
+                }
+                hud.ShowToast(State.LastMessage);
+            }, coverDelay: .35f);
+        }
+
         private IEnumerable<(DialogueTopicDefinition Topic, bool OpenOnTalk)> StoryTopics(VillageInteractable npc, VillageState state)
         {
             var story = state.Rules.Story;
@@ -114,6 +140,8 @@ namespace Workerborn
             string subject = SubjectId(npc);
             if (subject == story.campLeaderId && state.IsPrologue)
             {
+                if (!state.CampArrivalComplete)
+                    yield break;
                 if (state.CanBeginCampWork)
                     yield return (new DialogueTopicDefinition { action = DialogueAction.CampWork, text = story.introduction }, true);
                 else
@@ -132,13 +160,14 @@ namespace Workerborn
                 }, true);
 
             if (npc.Role == VillageRole.Guide && state.NeedsEraGoalFromGuide)
-                yield return (new DialogueTopicDefinition { action = DialogueAction.EraGuidance, text = story.guide }, true);
+                yield return (new DialogueTopicDefinition { action = DialogueAction.EraGuidance, text = state.ReturningFromEra ? "훌륭하구나. 그대가 마련한 것은 다음 세대를 살아갈 이들의 힘이 되었단다.\n<page>\n" + story.guide : story.guide }, true);
 
             var goal = state.EraGoal;
-            if (state.HasStartedJourney && !state.AwaitingIncarnation && goal != null && subject == goal.managerId)
+            if (state.HasEraQuest && !state.AwaitingIncarnation && goal != null && subject == goal.managerId &&
+                (state.CanSubmitEraGoal || state.EraGoalProposed))
                 yield return (new DialogueTopicDefinition
                 {
-                    keyword = "시대 목표 건의", action = DialogueAction.EraProposal, text = goal.proposal
+                    keyword = "시대 목표 완료", action = DialogueAction.EraProposal, text = state.EraGoalProposed ? "필요한 물품은 잘 받았어. 잘 해냈구나." : "필요한 물품을 모두 가져왔구나. 준비한 계획을 다음 세대로 이어가자."
                 }, false);
         }
     }
