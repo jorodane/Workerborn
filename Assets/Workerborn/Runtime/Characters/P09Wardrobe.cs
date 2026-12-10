@@ -22,12 +22,16 @@ namespace Workerborn
             int arms = Armor(EquipmentSlot.Hands, fallback, gear, settings);
             // The kit supplies trousers and footwear in a single Leg mesh.
             int legs = Armor(EquipmentSlot.Legs, Armor(EquipmentSlot.Feet, fallback, gear, settings), gear, settings);
-            int waist = torso;
+            int waist = Armor(EquipmentSlot.Waist, fallback, gear, settings);
+            int outer = Armor(EquipmentSlot.Outerwear, fallback, gear, settings);
             string chestMesh = ResolvePart(parts, body, torso, "Chest");
             string armMesh = ResolvePart(parts, body, arms, "Arm");
             string legMesh = ResolvePart(parts, body, legs, "Leg");
             string waistMesh = ResolvePart(parts, body, waist, "Waist");
             string headMesh = cap == 0 ? null : ResolvePart(parts, body, cap, "Head");
+            string cloakMesh = ResolvePart(parts, body, outer, "Chest_Cloak");
+            string clothMesh = ResolvePart(parts, body, outer, "Chest_Cloth");
+            string outerChest = cloakMesh != null || clothMesh != null ? ResolvePart(parts, body, outer, "Chest") : null;
 
             foreach (var part in parts)
             {
@@ -48,16 +52,48 @@ namespace Workerborn
                 else if (Numbered(name, "Male_FacialHair_", 2, out int beard))
                     Set(part, male && look.beard == beard);
                 else if (Numbered(name, "Armor_", 3, out int set))
-                    Set(part, set == torso || set == arms || set == legs || set == waist || set == cap);
-                else if (name.Contains("_Armor_") && part.TryGetComponent<SkinnedMeshRenderer>(out _))
-                    Set(part, name == chestMesh || name == armMesh || name == legMesh || name == waistMesh || name == headMesh ||
-                        chestMesh != null && (name == chestMesh + "_Cloak" || name == chestMesh + "_Cloth"));
+                    Set(part, set == torso || set == arms || set == legs || set == waist || set == cap || set == outer);
+                else if (name.Contains("_Armor_") && part.TryGetComponent<SkinnedMeshRenderer>(out var renderer))
+                {
+                    bool visible = name == chestMesh || name == armMesh || name == legMesh || name == waistMesh ||
+                        name == headMesh || name == cloakMesh || name == clothMesh;
+                    // The vendor cape/loose cloth is parented to its own
+                    // set's chest. Keep that parent alive without drawing
+                    // a second top underneath an independently equipped cape.
+                    renderer.enabled = visible;
+                    Set(part, visible || name == outerChest);
+                }
                 else if (name == body + "_Body_Chest")
                     Set(part, chestMesh == null);
                 else if (name == body + "_Body_Arm")
                     Set(part, armMesh == null);
                 else if (name == body + "_Body_Leg")
                     Set(part, legMesh == null);
+            }
+        }
+
+        internal static IEnumerable<Renderer> RenderersFor(Transform root, CharacterLook look, EquipmentSlot slot, int set)
+        {
+            if (set <= 0)
+                yield break;
+            string prefix = look.body == 1 ? $"Male_Armor_{set:000}_" : $"Fem_Armor_{set:000}_";
+            foreach (var renderer in root.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (!renderer.enabled || !renderer.name.StartsWith(prefix, StringComparison.Ordinal))
+                    continue;
+                string piece = renderer.name.Substring(prefix.Length);
+                bool matches = slot switch
+                {
+                    EquipmentSlot.Head => piece == "Head",
+                    EquipmentSlot.Body => piece == "Chest",
+                    EquipmentSlot.Hands => piece == "Arm",
+                    EquipmentSlot.Legs or EquipmentSlot.Feet => piece == "Leg",
+                    EquipmentSlot.Waist => piece == "Waist",
+                    EquipmentSlot.Outerwear => piece is "Chest_Cloak" or "Chest_Cloth",
+                    _ => false
+                };
+                if (matches)
+                    yield return renderer;
             }
         }
 
@@ -82,8 +118,11 @@ namespace Workerborn
         {
             if (settings == null || gear == null || !gear.TryGetValue(slot, out var id))
                 return fallback;
-            int set = settings.FindItem(id)?.EquipmentPart?.P09ArmorSet ?? 0;
-            return set > 0 ? set : fallback;
+            var part = settings.FindItem(id)?.EquipmentPart;
+            // An explicitly equipped external mesh replaces that native
+            // slot too. In particular an authored robe must not inherit an
+            // NPC's default cape underneath it.
+            return part != null ? part.P09ArmorSet : fallback;
         }
 
         private static void Set(Transform part, bool visible)

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Workerborn
@@ -19,8 +18,10 @@ namespace Workerborn
         private CharacterDefinition trialAppearance = null;
         private CharacterLook? customLook;
         private CharacterDeformation deformation;
-        private IReadOnlyDictionary<EquipmentSlot, string> lastEquipment;
+        private VillageState equipmentState;
         private VillageSettings equipmentSettings;
+        private CharacterEquipmentVisuals equipmentVisuals;
+        private bool mealInHand;
         private Transform headBone;
         public CharacterDefinition Appearance => trialAppearance != null ? trialAppearance :
             npc != null ? npc.Appearance : playerSettings != null ? playerSettings.Player : appearance;
@@ -59,15 +60,20 @@ namespace Workerborn
             if (visualRoot == null)
                 return;
             bool wardrobeChanged = !previous.SameWardrobe(CurrentLook);
+            bool appearanceChanged = !previous.SameAppearance(CurrentLook);
+            if (appearanceChanged)
+                equipmentVisuals?.ClearDyes();
             if (Appearance?.UsesP09 == true && wardrobeChanged)
-                P09Wardrobe.Apply(visualRoot, CurrentLook, lastEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, equipmentState?.Equipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
             if (Application.isPlaying)
             {
                 bool existed = deformation != null && deformation.transform == visualRoot;
                 EnsureDeformation();
-                if (existed && !previous.SameAppearance(CurrentLook))
+                if (existed && appearanceChanged)
                     deformation.ApplyLook(CurrentLook, wardrobeChanged);
             }
+            if (appearanceChanged)
+                equipmentVisuals?.ApplyDyes(CurrentLook);
         }
         // The village's Awake can bind the animation graph before an
         // individual resident's OnEnable. Always give it the ACTUAL actor's
@@ -79,7 +85,7 @@ namespace Workerborn
             if (deformation != null && deformation.transform == visualRoot)
                 return deformation;
             if (Appearance.UsesP09)
-                P09Wardrobe.Apply(visualRoot, CurrentLook, lastEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, equipmentState?.Equipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
             Appearance.ToonPalette?.Apply(visualRoot);
             deformation = CharacterDeformation.Attach(visualRoot, Appearance, CurrentLook);
             return deformation;
@@ -91,105 +97,26 @@ namespace Workerborn
         private string appliedAppearanceHash;
         public string AppliedAppearanceHash => appliedAppearanceHash;
 
-        private sealed class WornPart
-        {
-            public string Id;
-            public GameObject Visual;
-            public readonly List<CharacterGarment> HiddenGarments = new List<CharacterGarment>();
-            public readonly List<Renderer> HiddenHair = new List<Renderer>();
-        }
-        private readonly Dictionary<EquipmentSlot, WornPart> worn = new Dictionary<EquipmentSlot, WornPart>();
-        private readonly List<EquipmentSlot> changed = new List<EquipmentSlot>();
-        private bool mealInHand;
-
         internal void SetMealInHand(bool active)
         {
             mealInHand = active;
-            if (worn.TryGetValue(EquipmentSlot.MainHand, out var held) && held.Visual != null)
-                held.Visual.SetActive(!active);
+            equipmentVisuals?.SetMealInHand(active);
         }
 
-        public void ShowEquipment(IReadOnlyDictionary<EquipmentSlot, string> equipment, VillageSettings settings)
+        public void ShowEquipment(VillageState state, VillageSettings settings)
         {
-            lastEquipment = equipment;
+            equipmentState = state;
             equipmentSettings = settings;
-            if (visualRoot == null || visualRoot.childCount == 0)
+            if (state == null || visualRoot == null || visualRoot.childCount == 0 || Appearance == null)
                 return;
-            var rig = visualRoot.GetChild(0);
-            bool changedAppearance = false;
-            bool p09 = Appearance?.UsesP09 == true;
-            changed.Clear();
-            foreach (var entry in worn)
+            if (Application.isPlaying)
+                EnsureDeformation();
+            if (equipmentVisuals == null)
             {
-                if (equipment.TryGetValue(entry.Key, out var id) && entry.Value.Id == id)
-                    continue;
-                var from = entry.Value;
-                if (from.Visual != null)
-                {
-                    from.Visual.SetActive(false);
-                    Destroy(from.Visual);
-                }
-                foreach (var garment in from.HiddenGarments)
-                    if (garment != null)
-                        garment.gameObject.SetActive(true);
-                foreach (var hair in from.HiddenHair)
-                    if (hair != null)
-                        hair.enabled = true;
-                changed.Add(entry.Key);
-                changedAppearance = true;
+                equipmentVisuals = new CharacterEquipmentVisuals(visualRoot.GetChild(0), Appearance, settings, renderLayer);
+                equipmentVisuals.SetMealInHand(mealInHand);
             }
-            foreach (var slot in changed)
-                worn.Remove(slot);
-
-            foreach (var entry in equipment)
-            {
-                if (worn.ContainsKey(entry.Key))
-                    continue;
-                var part = settings.FindItem(entry.Value)?.EquipmentPart;
-                if (part == null)
-                    continue;
-                if (p09 && part.P09ArmorSet > 0)
-                {
-                    worn.Add(entry.Key, new WornPart { Id = entry.Value });
-                    changedAppearance = true;
-                    continue;
-                }
-                var defaults = rig.GetComponentsInChildren<CharacterGarment>();
-                var partVisual = CharacterAssembler.AttachPart(part, rig, appearance: Appearance, optional: p09 || trialAppearance != null);
-                if (partVisual == null)
-                {
-                    if (p09 || trialAppearance != null)
-                        worn.Add(entry.Key, new WornPart { Id = entry.Value });
-                    continue;
-                }
-                var applied = new WornPart { Id = entry.Value, Visual = partVisual };
-                foreach (var garment in defaults)
-                    if (garment.Slot == entry.Key)
-                    {
-                        applied.HiddenGarments.Add(garment);
-                        garment.gameObject.SetActive(false);
-                    }
-                if (part.HideHair)
-                    foreach (var renderer in rig.GetComponentsInChildren<Renderer>())
-                        if (renderer.enabled && CharacterAssembler.IsHair(renderer.name))
-                        {
-                            applied.HiddenHair.Add(renderer);
-                            renderer.enabled = false;
-                        }
-                foreach (var child in partVisual.GetComponentsInChildren<Transform>(true))
-                    child.gameObject.layer = renderLayer;
-                if (mealInHand && entry.Key == EquipmentSlot.MainHand)
-                    partVisual.SetActive(false);
-                worn.Add(entry.Key, applied);
-                changedAppearance = true;
-            }
-            if (changedAppearance)
-            {
-                if (p09)
-                    P09Wardrobe.Apply(rig, CurrentLook, equipment, settings, Appearance.EquipmentOnlyClothing);
-                CharacterGarment.RefreshSkin(rig);
-                deformation?.RefreshWardrobe();
-            }
+            equipmentVisuals.Show(state.Equipment, state.EquippedCondition, CurrentLook, deformation);
         }
 
         public void SetPortraitLayer(bool portrait)
@@ -201,10 +128,11 @@ namespace Workerborn
 
         private void OnEnable()
         {
+            equipmentVisuals?.ClearDyes();
             if (Application.isPlaying)
                 SuppressBodyCollision(gameObject);
             if (Appearance?.UsesP09 == true && visualRoot != null)
-                P09Wardrobe.Apply(visualRoot, CurrentLook, lastEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, equipmentState?.Equipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
             Appearance?.ToonPalette?.Apply(visualRoot);
             CharacterAssembler.ApplyTints(visualRoot, Appearance);
             if (visualRoot != null)
@@ -213,7 +141,10 @@ namespace Workerborn
             CharacterGarment.RefreshSkin(visualRoot);
             if (Application.isPlaying && visualRoot != null && Appearance != null)
                 EnsureDeformation()?.ApplyLook(CurrentLook, true);
+            equipmentVisuals?.ApplyDyes(CurrentLook);
         }
+
+        private void OnDestroy() => equipmentVisuals?.Dispose();
 
         internal static void SuppressBodyCollision(GameObject actor)
         {
@@ -250,6 +181,8 @@ namespace Workerborn
             if (Appearance == null || Appearance.BasePrefab == null)
                 return;
             var previous = visualRoot;
+            equipmentVisuals?.Dispose();
+            equipmentVisuals = null;
             var next = CharacterAssembler.Build(Appearance, transform, customLook);
 #if UNITY_EDITOR
             if (!Application.isPlaying)
@@ -262,6 +195,8 @@ namespace Workerborn
             visualRoot = next.transform;
             headBone = null;
             OnEnable();
+            if (Application.isPlaying && equipmentState != null && equipmentSettings != null)
+                ShowEquipment(equipmentState, equipmentSettings);
 #if UNITY_EDITOR
             if (!Application.isPlaying)
             {

@@ -78,6 +78,94 @@ namespace Workerborn.Tests
             finally { Object.DestroyImmediate(model); }
         }
 
+        [TestCase(0, "Female", "Fem")]
+        [TestCase(1, "Male", "Male")]
+        public void WaistAndOuterwearAreIndependentOfTheTopAndTrousers(int body, string skin, string prefix)
+        {
+            var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/VillageSettings.asset");
+            var look = new CharacterLook { body = body, hair = 1, face = 1 };
+            var model = CharacterAssembler.Build(definition, null, look);
+            try
+            {
+                bool Visible(string name) => model.GetComponentsInChildren<SkinnedMeshRenderer>().Any(r => r.enabled && r.name == name);
+                var gear = new Dictionary<EquipmentSlot, string>
+                {
+                    [EquipmentSlot.Body] = "field_coat",
+                    [EquipmentSlot.Legs] = "field_trousers",
+                    [EquipmentSlot.Waist] = "field_belt",
+                    [EquipmentSlot.Outerwear] = "travel_cloak"
+                };
+                void Apply() => P09Wardrobe.Apply(model.transform, look, gear, settings, equipmentOnly: true);
+                string coat = prefix + "_Armor_004_Chest", belt = prefix + "_Armor_004_Waist";
+                string pants = prefix + "_Armor_004_Leg", cape = prefix + "_Armor_012_Chest_Cloak";
+                Apply();
+                Assert.That(Visible(coat) && Visible(belt) && Visible(pants) && Visible(cape), Is.True);
+                Assert.That(Visible(prefix + "_Armor_012_Chest"), Is.False, "Do not draw the cape's original chest piece.");
+                gear.Remove(EquipmentSlot.Waist);
+                Apply();
+                Assert.That(Visible(coat) && Visible(pants) && Visible(cape), Is.True);
+                Assert.That(Visible(belt), Is.False);
+                gear.Remove(EquipmentSlot.Body);
+                Apply();
+                Assert.That(Visible(cape) && Visible(skin + "_Body_Chest") && Visible(pants), Is.True);
+                gear.Remove(EquipmentSlot.Outerwear);
+                Apply();
+                Assert.That(Visible(cape), Is.False);
+                Assert.That(Visible(skin + "_Body_Chest") && Visible(pants), Is.True);
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+
+        [Test]
+        public void DyeVariantsChangeOnlyTheEquippedSurfaceAndRestoreItsSharedMaterial()
+        {
+            var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/VillageSettings.asset");
+            var look = new CharacterLook { body = 1, hair = 1, face = 1 };
+            var gear = new Dictionary<EquipmentSlot, string>
+            {
+                [EquipmentSlot.Body] = "field_coat", [EquipmentSlot.Waist] = "field_belt"
+            };
+            var model = CharacterAssembler.Build(definition, null, look);
+            var other = CharacterAssembler.Build(definition, null, look);
+            using var dyes = new ItemDyeVisuals();
+            try
+            {
+                P09Wardrobe.Apply(model.transform, look, gear, settings, equipmentOnly: true);
+                P09Wardrobe.Apply(other.transform, look, gear, settings, equipmentOnly: true);
+                var item = settings.FindItem("field_coat");
+                var spec = item.ToSpec();
+                var condition = new EquipmentCondition(41, 8);
+                Assert.That(condition.TryWithDye(spec, "fabric", "cloth_dye", "indigo", out var dyed), Is.True);
+                var coat = P09Wardrobe.RenderersFor(model.transform, look, EquipmentSlot.Body, 4).Single();
+                var belt = P09Wardrobe.RenderersFor(model.transform, look, EquipmentSlot.Waist, 4).Single();
+                var otherCoat = P09Wardrobe.RenderersFor(other.transform, look, EquipmentSlot.Body, 4).Single();
+                var originals = coat.sharedMaterials;
+                var beltOriginal = belt.sharedMaterials[0];
+                var baseTexture = originals[0].GetTexture("_MainTex");
+                dyes.Add(new[] { coat }, item, dyed);
+                dyes.Apply();
+                Assert.That(coat.sharedMaterials[0], Is.Not.SameAs(originals[0]));
+                Assert.That(coat.sharedMaterials[0].GetTexture("_MainTex"), Is.Not.SameAs(baseTexture));
+                Assert.That(coat.sharedMaterials[1], Is.SameAs(originals[1]), "Never dye the skin submesh.");
+                Assert.That(belt.sharedMaterials[0], Is.SameAs(beltOriginal));
+                Assert.That(otherCoat.sharedMaterials[0], Is.SameAs(originals[0]));
+                Assert.That(originals[0].GetTexture("_MainTex"), Is.SameAs(baseTexture));
+                dyes.Clear();
+                Assert.That(coat.sharedMaterials, Is.EqualTo(originals));
+                var saved = new EquipmentEntrySave { slot = EquipmentSlot.Body, itemId = spec.Id, condition = dyed };
+                var reloaded = JsonUtility.FromJson<EquipmentEntrySave>(JsonUtility.ToJson(saved));
+                Assert.That(reloaded.condition, Is.EqualTo(dyed));
+            }
+            finally
+            {
+                dyes.Clear();
+                Object.DestroyImmediate(model);
+                Object.DestroyImmediate(other);
+            }
+        }
+
 #if !UNITY_SERVER
         [Test]
         public void AllP09HairStylesAndLooseGarmentsHaveValidMagicaClothAnchors()

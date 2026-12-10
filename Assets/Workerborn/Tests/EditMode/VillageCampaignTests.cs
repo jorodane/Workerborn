@@ -1202,10 +1202,11 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void AvatarClothingComesFromEquippedItemsNotTheOldAppearanceOrMovementPose()
+        public void AvatarEquipmentAndDyesComeFromEquippedItemsNotTheOldAppearanceOrMovementPose()
         {
             const string coat = "field_coat";
-            ItemCatalog.Configure(new[] { new ItemSpec(coat, "작업복", "", 1, 2, 1, 20, EquipmentSlot.Body) });
+            ItemCatalog.Configure(new[] { new ItemSpec(coat, "작업복", "", 1, 2, 1, 20, EquipmentSlot.Body,
+                dyeRegions: new[] { new DyeRegion { id = "fabric", label = "천", material = DyeMaterial.Cloth } }) });
             try
             {
                 var rules = Rules();
@@ -1214,18 +1215,21 @@ namespace Workerborn.Tests
                 Depart(campaign, "a", IncarnationDeparture.EditAppearance);
                 var oldLook = new CharacterLook { hair = 1, face = 1, outfit = 12 };
                 Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, 0, false, out _, oldLook), Is.True);
-                Assert.That(campaign.Avatars().Single().clothing, Is.Empty);
+                Assert.That(campaign.Avatars().Single().equipment, Is.Empty);
                 var state = VillageState.Restore(profile.character, rules);
                 Assert.That(state.Inventory.TryAdd(coat, 1), Is.True);
                 Assert.That(state.TryEquip(state.Inventory.Entries.Single(item => item.ItemId == coat).Id), Is.True);
+                Assert.That(state.TryDyeEquipment(EquipmentSlot.Body, "fabric", "cloth_dye", "indigo"), Is.True);
                 Assert.That(campaign.Checkpoint("a", state.Export()), Is.True);
-                Assert.That(campaign.Avatars().Single().clothing.Single().itemId, Is.EqualTo(coat));
+                Assert.That(campaign.Avatars().Single().equipment.Single().itemId, Is.EqualTo(coat));
+                Assert.That(campaign.Avatars().Single().equipment.Single().condition.DyeFor("fabric")?.color, Is.EqualTo("indigo"));
                 campaign.Move("a", new SessionAvatar { x = 10, z = 22, mapId = rules.MapId, era = campaign.World.era,
-                    clothing = Array.Empty<EquipmentEntrySave>() });
-                Assert.That(campaign.Avatars().Single().clothing.Single().itemId, Is.EqualTo(coat));
+                    equipment = new[] { new EquipmentEntrySave { slot = EquipmentSlot.Body, itemId = coat } } });
+                Assert.That(campaign.Avatars().Single().equipment.Single().itemId, Is.EqualTo(coat));
+                Assert.That(campaign.Avatars().Single().equipment.Single().condition.DyeFor("fabric")?.color, Is.EqualTo("indigo"));
                 Assert.That(state.TryUnequip(EquipmentSlot.Body), Is.True);
                 Assert.That(campaign.Checkpoint("a", state.Export()), Is.True);
-                Assert.That(campaign.Avatars().Single().clothing, Is.Empty);
+                Assert.That(campaign.Avatars().Single().equipment, Is.Empty);
             }
             finally { ItemCatalog.ResetDefaults(); }
         }

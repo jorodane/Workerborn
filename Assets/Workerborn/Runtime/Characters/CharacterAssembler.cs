@@ -44,7 +44,8 @@ namespace Workerborn
                     ApplyMaterialPart(part, baseRenderers);
                     continue;
                 }
-                GameObject module = AttachPart(part, rig.transform, bones, definition);
+                GameObject module = AttachPart(part, rig.transform, bones, definition,
+                    femaleRig: definition.UsesP09 ? (look ?? definition.DefaultLook).body == 0 : (bool?)null);
                 if (module == null)
                     continue;
                 var slots = module.GetComponentsInChildren<CharacterGarment>();
@@ -111,9 +112,9 @@ namespace Workerborn
         }
 
         public static GameObject AttachPart(CharacterPartDefinition part, Transform rig, Dictionary<string, Transform> bones = null,
-            CharacterDefinition appearance = null, bool optional = false)
+            CharacterDefinition appearance = null, bool optional = false, bool? femaleRig = null)
         {
-            if (part == null || part.Prefab == null || rig == null)
+            if (part == null || rig == null)
                 return null;
             if (bones == null)
             {
@@ -132,7 +133,10 @@ namespace Workerborn
                 return null;
             }
 
-            var module = InstantiateSource(part.PrefabForRig(bones.ContainsKey("F02_body_torso")), attachment);
+            var sourcePrefab = part.PrefabForRig(femaleRig ?? bones.ContainsKey("F02_body_torso"));
+            if (sourcePrefab == null)
+                return null;
+            var module = InstantiateSource(sourcePrefab, attachment);
             var instance = module.GetComponent<CharacterPartInstance>();
             if (instance == null)
                 instance = module.AddComponent<CharacterPartInstance>();
@@ -184,7 +188,10 @@ namespace Workerborn
             {
                 if (part.Materials != null && part.Materials.Length > 0)
                     renderer.sharedMaterials = part.Materials;
-                Tint(renderer, part.Tint);
+                // A default white tint must not override the authored color
+                // property of an independently dyeable solid material.
+                if (part.Tint != Color.white)
+                    Tint(renderer, part.Tint);
             }
 
             foreach (var collider in module.GetComponentsInChildren<Collider>(true))

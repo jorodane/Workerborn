@@ -18,7 +18,7 @@ namespace Workerborn
         {
             if (AppearanceUiConcealed)
                 return;
-            if (game?.State?.CarriedItem(selectedEntry) == null)
+            if (views.TryGetValue("worldcontext", out var context) && context is WorldContextView { IsItemMenu: true, ItemMenuValid: false })
                 CloseItemContext();
             foreach (var view in views.Values)
                 if (view != null && view.IsOpen)
@@ -190,13 +190,15 @@ namespace Workerborn
                     actions.Add(new WorldContextAction(use, UseSelectedInventoryItem));
                 if (document || item.Quantity > 1)
                     actions.Add(new WorldContextAction(document ? "옮기기" : "아이템 나누기", SplitSelectedInventoryItem));
+                AddDyeAction(actions, new DyeSelection(item.Id, EquipmentSlot.None, spec.Id, item.Condition), screen);
             }
             if (game.State.CanListPersonalShopItem(item.ItemId))
                 actions.Add(new WorldContextAction(item.IsListed ? "판매 등록 취소" : "판매 등록", ToggleSelectedItemSale));
             if (actions.Count == 0)
                 actions.Add(new WorldContextAction("닫기", null));
-            if (OpenWindow("worldcontext") is WorldContextView view && view.Show(item.Spec.Name, actions))
-                PlaceContextMenu(view, screen);
+            int menuEntry = selectedEntry;
+            string menuItem = item.ItemId;
+            ShowItemMenu(item.Spec.Name, actions, screen, () => game.State.CarriedItem(menuEntry)?.ItemId == menuItem);
         }
 
         private bool CanShowHeldItemContext(Vector2 screen)
@@ -324,7 +326,7 @@ namespace Workerborn
             dragGhost.anchorMin = dragGhost.anchorMax = new Vector2(.5f, .5f);
             dragGhost.pivot = new Vector2(0, 1);
             dragGhost.sizeDelta = new Vector2(item.Spec.Width * CellX, item.Spec.Height * CellY);
-            visual.Display(game.Settings.FindItem(item.ItemId), item.ItemId, item.Quantity);
+            visual.Display(game.Settings.FindItem(item.ItemId), item.ItemId, item.Quantity, item.Condition);
             shownHeldQuantity = item.Quantity;
             visual.ShowIconOnly(showQuantity: true);
             MoveItemDrag(screen);

@@ -25,3 +25,30 @@ MonoBehaviour:
   maxDurability: 100
   equipmentPart: {fileID: 11400000, guid: a7262cef74845a7e97a0d8d607314bac, type: 2}
   groundPrefab: {fileID: 100008, guid: ea203ec83c89536db282c1b4e9caeac1, type: 3}
+  dyeRegions:
+  - region:
+      id: handle
+      label: 나무 손잡이
+      material: 2
+    surfaces:
+    - source: {fileID: 2800000, guid: 3fc3c11290504854c9e76317f3f97045, type: 3}
+      readableAlbedo: {fileID: 0}
+      readableAlbedoResource: ItemDyes/woodcutting_axe_Albedo
+      renderer: ''
+      mask: {fileID: 0}
+      maskResource: ItemDyes/woodcutting_axe_Regions
+      maskChannel: 0
+      referenceBrightness: 0.3377
+  - region:
+      id: iron
+      label: 철제 부분
+      material: 3
+    surfaces:
+    - source: {fileID: 2800000, guid: 3fc3c11290504854c9e76317f3f97045, type: 3}
+      readableAlbedo: {fileID: 0}
+      readableAlbedoResource: ItemDyes/woodcutting_axe_Albedo
+      renderer: ''
+      mask: {fileID: 0}
+      maskResource: ItemDyes/woodcutting_axe_Regions
+      maskChannel: 1
+      referenceBrightness: 0.3502

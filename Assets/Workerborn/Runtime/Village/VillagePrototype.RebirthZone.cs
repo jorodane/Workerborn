@@ -19,7 +19,7 @@ namespace Workerborn
         {
             if (!State.AwaitingIncarnation)
                 return;
-            player.ShowEquipment(State.Equipment, settings);
+            player.ShowEquipment(State, settings);
             IncarnationLook = (State.LifeLook ?? player.CurrentLook).Validated();
             if (rebirthZone != null && rebirthZone.Spawn != null && Travel(rebirthZone.Spawn.position, toClouds: true))
             {

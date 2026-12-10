@@ -30,7 +30,7 @@ namespace Workerborn
         public string mountId, parkedMountId;
         public string foodItem;
         public CharacterLook look;
-        public EquipmentEntrySave[] clothing = Array.Empty<EquipmentEntrySave>();
+        public EquipmentEntrySave[] equipment = Array.Empty<EquipmentEntrySave>();
         public CharacterGaze gaze;
         public CharacterEmote emote;
         public float x, y, z, yaw, jumpOffset, gestureProgress;
@@ -44,8 +44,6 @@ namespace Workerborn
         public int restPose;
         public float restProgress;
 
-        internal static bool IsClothingSlot(EquipmentSlot slot) =>
-            slot is EquipmentSlot.Head or EquipmentSlot.Body or EquipmentSlot.Hands or EquipmentSlot.Legs or EquipmentSlot.Feet;
     }
 
     [Serializable]
@@ -290,10 +288,9 @@ namespace Workerborn
                 var character = profiles[pair.Key].character;
                 // Cosmetic inventory presentation is sourced from the
                 // authoritative character, never from a client movement pose.
-                pair.Value.clothing = character.awaitingIncarnation
+                pair.Value.equipment = character.awaitingIncarnation
                     ? Array.Empty<EquipmentEntrySave>()
-                    : (character.equipment ?? Array.Empty<EquipmentEntrySave>())
-                        .Where(entry => entry != null && SessionAvatar.IsClothingSlot(entry.slot)).ToArray();
+                    : (character.equipment ?? Array.Empty<EquipmentEntrySave>());
                 return pair.Value;
             }).ToArray();
         public bool CanAdvance => World.foundationStage == (int)FarmFoundationStage.ReadyToRebirth || World.expansionReady;

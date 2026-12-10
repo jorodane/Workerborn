@@ -394,6 +394,29 @@ namespace Workerborn
             return true;
         }
 
+        // Same item-instance operation for a player, a resident, or a future
+        // dyeing facility. Dyeing does not unequip or reset the item's wear.
+        public bool TryDyeItem(int entryId, string region, string method, string color)
+        {
+            var item = Inventory.Find(entryId);
+            if (item == null || item.IsListed || item.Quantity != 1 ||
+                !item.Condition.TryWithDye(item.Spec, region, method, color, out var condition))
+                return false;
+            Inventory.SetCondition(item, condition);
+            Version++;
+            return true;
+        }
+
+        public bool TryDyeEquipment(EquipmentSlot slot, string region, string method, string color)
+        {
+            if (!wornEquipment.Items.TryGetValue(slot, out var item) ||
+                !item.Condition.TryWithDye(ItemCatalog.Get(item.ItemId), region, method, color, out var condition))
+                return false;
+            wornEquipment.Items[slot] = (item.ItemId, condition);
+            Version++;
+            return true;
+        }
+
         private void SetEquippedItem(EquipmentSlot slot, ItemSpec item, EquipmentCondition condition = default)
         {
             wornEquipment.Items[slot] = (item.Id, condition.ForItem(item));
@@ -445,8 +468,8 @@ namespace Workerborn
         private bool OwnsEquippedItem(string id, EquipmentSlot slot) =>
             equipment.TryGetValue(slot, out var equipped) && equipped == id;
 
-        private const int EquipmentSlotMask = (1 << ((int)EquipmentSlot.Bag + 1)) - 2;
-        private static bool ValidEquipmentSlot(EquipmentSlot slot) => slot is > EquipmentSlot.None and <= EquipmentSlot.Bag;
+        private const int EquipmentSlotMask = (1 << ((int)EquipmentSlot.Outerwear + 1)) - 2;
+        private static bool ValidEquipmentSlot(EquipmentSlot slot) => slot is > EquipmentSlot.None and <= EquipmentSlot.Outerwear;
 
         private sealed class EquipmentLoadout
         {

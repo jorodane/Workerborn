@@ -22,7 +22,9 @@ namespace Workerborn
         private SessionAvatar afterStanding;
         private Transform modularModel;
         private CharacterLook presentedLook;
-        private readonly Dictionary<EquipmentSlot, string> clothing = new Dictionary<EquipmentSlot, string>();
+        private readonly Dictionary<EquipmentSlot, string> equipment = new Dictionary<EquipmentSlot, string>();
+        private readonly Dictionary<EquipmentSlot, EquipmentCondition> conditions = new Dictionary<EquipmentSlot, EquipmentCondition>();
+        private CharacterEquipmentVisuals equipmentVisuals;
         private CharacterDeformation deformation;
         private Vector3 visualBase;
         private Quaternion visualRotation;
@@ -59,6 +61,7 @@ namespace Workerborn
                     modularModel = model.transform;
                     presentedLook = look.Validated();
                     deformation = model.GetComponent<CharacterDeformation>();
+                    equipmentVisuals = new CharacterEquipmentVisuals(model.transform.GetChild(0), appearance, settings, 2);
                 }
                 var animator = model.GetComponentInChildren<Animator>();
                 animationDriver?.Initialize(animator, appearance.Idle, appearance.Run, appearance.Work, appearance.Walk);
@@ -94,12 +97,17 @@ namespace Workerborn
             if (modularModel != null)
             {
                 var next = avatar.look.Validated();
-                bool clothingChanged = RefreshClothing(avatar.clothing);
-                bool wardrobeChanged = clothingChanged || !presentedLook.SameWardrobe(next);
-                if (wardrobeChanged)
-                    P09Wardrobe.Apply(modularModel, next, clothing, settings, settings.Player.EquipmentOnlyClothing);
-                if (wardrobeChanged || !presentedLook.SameAppearance(next))
+                ReadEquipment(avatar.equipment);
+                bool wardrobeChanged = !presentedLook.SameWardrobe(next);
+                if (!presentedLook.SameAppearance(next))
+                {
+                    equipmentVisuals.ClearDyes();
+                    if (wardrobeChanged)
+                        P09Wardrobe.Apply(modularModel, next, equipment, settings, settings.Player.EquipmentOnlyClothing);
                     deformation?.ApplyLook(next, wardrobeChanged);
+                    equipmentVisuals.ApplyDyes(next);
+                }
+                equipmentVisuals.Show(equipment, ConditionFor, next, deformation);
                 presentedLook = next;
             }
             float height = Mathf.Abs(avatar.y - surfaceY) < 3f ? avatar.y : surfaceY;
@@ -132,28 +140,23 @@ namespace Workerborn
             PresentMotion(avatar);
         }
 
-        private bool RefreshClothing(EquipmentEntrySave[] entries)
+        private void ReadEquipment(EquipmentEntrySave[] entries)
         {
-            int count = 0;
-            bool changed = false;
-            if (entries != null)
-                foreach (var entry in entries)
+            equipment.Clear();
+            conditions.Clear();
+            if (entries == null)
+                return;
+            foreach (var entry in entries)
+                if (entry != null && ItemCatalog.Contains(entry.itemId) &&
+                    ItemCatalog.Get(entry.itemId).EquipmentSlot == entry.slot && entry.slot != EquipmentSlot.None)
                 {
-                    if (entry == null || !SessionAvatar.IsClothingSlot(entry.slot))
-                        continue;
-                    count++;
-                    if (!clothing.TryGetValue(entry.slot, out string id) || id != entry.itemId)
-                        changed = true;
+                    equipment[entry.slot] = entry.itemId;
+                    conditions[entry.slot] = entry.condition;
                 }
-            if (!changed && count == clothing.Count)
-                return false;
-            clothing.Clear();
-            if (entries != null)
-                foreach (var entry in entries)
-                    if (entry != null && SessionAvatar.IsClothingSlot(entry.slot))
-                        clothing[entry.slot] = entry.itemId;
-            return true;
         }
+
+        private EquipmentCondition ConditionFor(EquipmentSlot slot) =>
+            conditions.TryGetValue(slot, out var condition) ? condition : default;
 
         private void PresentMotion(SessionAvatar avatar)
         {
@@ -174,6 +177,7 @@ namespace Workerborn
                 animationDriver.SetGesture((WorkerGesture)avatar.gesture, avatar.gestureProgress);
                 if (animationDriver.Gesture == WorkerGesture.Eat)
                     animationDriver.ShowMeal(settings.FindItem(avatar.foodItem), visual, settings.Player);
+                equipmentVisuals?.SetMealInHand(animationDriver.Gesture == WorkerGesture.Eat);
             }
             animationDriver?.PresentEmote(avatar.emote, settings.ConversationClip((ConversationGesture)avatar.emote.gesture));
             jumpOffset = animationDriver?.Gesture != WorkerGesture.Jump && float.IsFinite(avatar.jumpOffset)
@@ -245,6 +249,7 @@ namespace Workerborn
 
         private void OnDestroy()
         {
+            equipmentVisuals?.Dispose();
             if (label != null)
                 Destroy(label.gameObject);
         }

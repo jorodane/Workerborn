@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: travel_cloak
+  m_EditorClassIdentifier: ''
+  id: travel_cloak
+  displayName: 여행용 망토
+  description: 상하의와 별도로 외투 슬롯에 덧입는 망토.
+  icon: {fileID: 21300000, guid: 80c2ce04cb965814865ee56b619db274, type: 3}
+  worldPrefab: {fileID: 100001, guid: cc6cc3d0c7185c0badc6318c2b710e69, type: 3}
+  width: 2
+  height: 3
+  maxStack: 1
+  price: 30
+  equipmentSlot: 11
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: 942f78938f7453079eb3d0775b504e79, type: 2}
+  groundPrefab: {fileID: 100008, guid: cc6cc3d0c7185c0badc6318c2b710e69, type: 3}
+  dyeRegions:
+  - region:
+      id: fabric
+      label: 겉감
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 1c299de52ab3eed4791859a708430dc1, type: 3}
+      readableAlbedo: {fileID: 0}
+      readableAlbedoResource: ItemDyes/Fem_Armor_012_Albedo
+      renderer: ''
+      mask: {fileID: 0}
+      maskResource: ItemDyes/Fem_Armor_012_Regions
+      maskChannel: 0
+      referenceBrightness: 0.2058
+    - source: {fileID: 2800000, guid: e41c544b1e5c9084e9c72cc53b453919, type: 3}
+      readableAlbedo: {fileID: 0}
+      readableAlbedoResource: ItemDyes/Male_Armor_012_Albedo
+      renderer: ''
+      mask: {fileID: 0}
+      maskResource: ItemDyes/Male_Armor_012_Regions
+      maskChannel: 0
+      referenceBrightness: 0.1995
+  - region:
+      id: trim
+      label: 테두리
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 1c299de52ab3eed4791859a708430dc1, type: 3}
+      readableAlbedo: {fileID: 0}
+      readableAlbedoResource: ItemDyes/Fem_Armor_012_Albedo
+      renderer: ''
+      mask: {fileID: 0}
+      maskResource: ItemDyes/Fem_Armor_012_Regions
+      maskChannel: 1
+      referenceBrightness: 0.3042
+    - source: {fileID: 2800000, guid: e41c544b1e5c9084e9c72cc53b453919, type: 3}
+      readableAlbedo: {fileID: 0}
+      readableAlbedoResource: ItemDyes/Male_Armor_012_Albedo
+      renderer: ''
+      mask: {fileID: 0}
+      maskResource: ItemDyes/Male_Armor_012_Regions
+      maskChannel: 1
+      referenceBrightness: 0.2955

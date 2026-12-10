@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: VillageSettings
   m_EditorClassIdentifier: ''
   items:
+  - {fileID: 11400000, guid: 497667e08d365efaa02fcfb2a24ddfa3, type: 2}
+  - {fileID: 11400000, guid: a3c5b0f9cb275299af02450e00d5b3b7, type: 2}
   - {fileID: 11400000, guid: 74aa858d8448591fb97f2aef6f2527f3, type: 2}
   - {fileID: 11400000, guid: 7b471b1e3b6d5bdd8451d9df97649c0a, type: 2}
   - {fileID: 11400000, guid: effa54f9e030447b9354f4ba9ae7c833, type: 2}

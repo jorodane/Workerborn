@@ -8,11 +8,13 @@ namespace Workerborn
     {
         public readonly string Label;
         public readonly System.Action Select;
+        public readonly Color? Swatch;
 
-        public WorldContextAction(string label, System.Action select)
+        public WorldContextAction(string label, System.Action select, Color? swatch = null)
         {
             Label = label;
             Select = select;
+            Swatch = swatch;
         }
     }
 

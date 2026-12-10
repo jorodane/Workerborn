@@ -1,5 +1,6 @@
 using TMPro;
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -28,6 +29,7 @@ namespace Workerborn
         private EquipmentCondition tooltipCondition;
         private QuantityAction? tradeTooltip;
         private bool personalListing;
+        private readonly List<Image> dyeSwatches = new List<Image>();
         public RectTransform Rect => (RectTransform)transform;
         internal string DisplayedItemId => tooltipItem;
 
@@ -40,11 +42,47 @@ namespace Workerborn
             icon.enabled = icon.sprite != null;
             fallback.text = icon.enabled ? "" : ItemCatalog.Get(itemId).Name;
             count.text = quantity > 1 ? quantity.ToString() : "";
+            ShowDyeSwatches(condition.dyes is { Length: > 0 } && ItemCatalog.Contains(itemId) ? ItemCatalog.Get(itemId) : null, condition);
+        }
+
+        private void ShowDyeSwatches(ItemSpec item, EquipmentCondition condition)
+        {
+            int shown = 0;
+            if (item != null && condition.dyes != null)
+                foreach (var region in item.DyeRegions)
+                {
+                    if (condition.DyeFor(region.id) is not ItemDyeChoice choice ||
+                        !ItemDyeCatalog.TryResolve(region.material, choice.method, choice.color, out _, out var color))
+                        continue;
+                    // A tiny pigment strip distinguishes individual dyed
+                    // items without misleadingly tinting the entire icon.
+                    if (shown >= 4)
+                        break;
+                    if (shown == dyeSwatches.Count)
+                    {
+                        var node = new GameObject("Dye swatch", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                        var rect = (RectTransform)node.transform;
+                        rect.SetParent(transform, false);
+                        rect.anchorMin = rect.anchorMax = Vector2.zero;
+                        rect.pivot = Vector2.zero;
+                        rect.sizeDelta = new Vector2(6, 6);
+                        rect.anchoredPosition = new Vector2(2 + 7 * shown, 2);
+                        var swatch = node.GetComponent<Image>();
+                        swatch.raycastTarget = false;
+                        dyeSwatches.Add(swatch);
+                    }
+                    var image = dyeSwatches[shown++];
+                    image.color = new Color32((byte)(color.RGB >> 16), (byte)(color.RGB >> 8), (byte)color.RGB, 255);
+                    image.gameObject.SetActive(true);
+                }
+            for (int i = shown; i < dyeSwatches.Count; i++)
+                dyeSwatches[i].gameObject.SetActive(false);
         }
 
         internal void DisplayIcon(Sprite sprite, string name)
         {
             tooltipItem = null;
+            ShowDyeSwatches(null, default);
             icon.sprite = sprite;
             icon.enabled = sprite != null;
             fallback.text = icon.enabled ? "" : name;

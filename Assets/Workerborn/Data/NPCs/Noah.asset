@@ -21,6 +21,8 @@ MonoBehaviour:
   job: {fileID: 0}
   quests: []
   shopItems:
+  - {fileID: 11400000, guid: 497667e08d365efaa02fcfb2a24ddfa3, type: 2}
+  - {fileID: 11400000, guid: a3c5b0f9cb275299af02450e00d5b3b7, type: 2}
   - {fileID: 11400000, guid: fb89a1163c7f57bf89f3be42a30ab97c, type: 2}
   - {fileID: 11400000, guid: 7b471b1e3b6d5bdd8451d9df97649c0a, type: 2}
   - {fileID: 11400000, guid: effa54f9e030447b9354f4ba9ae7c833, type: 2}
@@ -49,6 +51,14 @@ MonoBehaviour:
     quantity: 1
     equipped: 1
     listed: 0
+  - item: {fileID: 11400000, guid: 497667e08d365efaa02fcfb2a24ddfa3, type: 2}
+    quantity: 1
+    equipped: 0
+    listed: 1
+  - item: {fileID: 11400000, guid: a3c5b0f9cb275299af02450e00d5b3b7, type: 2}
+    quantity: 1
+    equipped: 0
+    listed: 1
   - item: {fileID: 11400000, guid: fb89a1163c7f57bf89f3be42a30ab97c, type: 2}
     quantity: 2
     equipped: 0

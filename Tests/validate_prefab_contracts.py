@@ -325,7 +325,7 @@ assert subclass('FishingWater','HarvestableCrop')
 for name in ['Mira','Noah','Lena','Player']:assert (CONTENT/'Prefabs/Characters'/(name+'.prefab')).is_file()
 for name in ['Board','Shrine','Monster','ForestRabbit']:assert (CONTENT/'Prefabs/Interaction'/(name+'.prefab')).is_file()
 assert (CONTENT/'Prefabs/Crops/Potato.prefab').is_file()
-wardrobe={'field_cap','field_coat','field_trousers','field_boots','field_gloves'}
+wardrobe={'field_cap','field_coat','field_trousers','field_boots','field_gloves','field_belt','travel_cloak'}
 primers={'woodcutting_primer','carving_primer','unarmed_combat_primer','egg_gathering_primer','fishing_primer',
          'harvest_acquisition_primer','lucky_bonus_primer','soul_growth_primer','critical_hit_primer','lifting_primer','throwing_primer',
          'rest_master_primer'}

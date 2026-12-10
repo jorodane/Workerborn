@@ -1,3 +1,6 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Workerborn
@@ -37,6 +40,10 @@ namespace Workerborn
         private CharacterPartDefinition equipmentPart;
         [SerializeField, Tooltip("Prefab for scene placement and the source of meshes, materials and pose for pooled drops.")]
         private GroundPickup groundPrefab;
+        [Header("Dye regions")]
+        [SerializeField, Tooltip("An item's named dyeable regions and UV bindings. Each region selects its material's permitted techniques/palette.")]
+        private ItemDyeRegion[] dyeRegions;
+        public IReadOnlyList<ItemDyeRegion> DyeRegions => dyeRegions ?? Array.Empty<ItemDyeRegion>();
         [Header("Food")]
         [SerializeField, Min(0), Tooltip("Fullness restored per serving. A zero value on bread uses the village nutrition settings.")]
         private int foodFullness;
@@ -56,6 +63,6 @@ namespace Workerborn
 
         public ItemSpec ToSpec() => new ItemSpec(id, displayName, description, Mathf.Min(width, VillageState.InventoryColumns),
             height, maxStack, price, equipmentSlot, healthRestore, teachesSkill ? taughtSkill : (SkillId?)null, maxDurability,
-            foodFullness, foodNourishment);
+            foodFullness, foodNourishment, DyeRegions.Select(definition => definition?.region));
     }
 }

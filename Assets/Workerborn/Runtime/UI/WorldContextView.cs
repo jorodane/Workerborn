@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -17,6 +18,8 @@ namespace Workerborn
         private int shownDay;
         private bool shownJobHours;
         private bool emoteMenu;
+        private Func<bool> itemMenuValid;
+        internal bool ItemMenuValid => itemMenuValid?.Invoke() ?? true;
         internal WorldInteractable Target => target.Target;
         internal bool IsItemMenu => IsOpen && !emoteMenu && !target.IsAssigned;
         internal bool IsEmoteMenu => IsOpen && emoteMenu;
@@ -25,6 +28,7 @@ namespace Workerborn
         {
             target = new WorldTargetReference(subject);
             emoteMenu = false;
+            itemMenuValid = null;
             this.pointerRay = pointerRay;
             if (subject is VillageInteractable npc)
             {
@@ -37,10 +41,11 @@ namespace Workerborn
             return ShowChoices(subject.DisplayName, choices);
         }
 
-        internal bool Show(string itemName, IReadOnlyList<WorldContextAction> itemActions)
+        internal bool Show(string itemName, IReadOnlyList<WorldContextAction> itemActions, Func<bool> valid = null)
         {
             target = default;
             emoteMenu = false;
+            itemMenuValid = valid;
             return ShowChoices(itemName, itemActions);
         }
 
@@ -48,12 +53,14 @@ namespace Workerborn
         {
             target = default;
             emoteMenu = true;
+            itemMenuValid = null;
             ShowChoices("이모션", options);
         }
 
         private bool ShowChoices(string title, IReadOnlyList<WorldContextAction> options)
         {
             var shownTarget = target;
+            var valid = itemMenuValid;
             targetName.text = title;
             InventoryWindowView.Clear(actions);
             if (options.Count == 0)
@@ -61,12 +68,16 @@ namespace Workerborn
             foreach (var choice in options)
             {
                 var selected = choice;
-                Instantiate(Hud.Library.ActionButton, actions).Bind(selected.Label, () =>
+                var button = Instantiate(Hud.Library.ActionButton, actions);
+                button.Bind(selected.Label, () =>
                 {
+                    bool allowed = (valid?.Invoke() ?? true) && (!shownTarget.IsAssigned || shownTarget.Target != null);
                     Hud.CloseWorldContext();
-                    if (!shownTarget.IsAssigned || shownTarget.Target != null)
+                    if (allowed)
                         selected.Select?.Invoke();
                 });
+                if (selected.Swatch.HasValue)
+                    button.ShowSwatch(selected.Swatch.Value);
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate(actions);
             Rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, headerHeight + LayoutUtility.GetPreferredHeight(actions));
@@ -80,7 +91,13 @@ namespace Workerborn
                 Hud.CloseWorldContext();
                 return;
             }
-            if (IsItemMenu || IsEmoteMenu)
+            if (IsItemMenu)
+            {
+                if (!ItemMenuValid)
+                    Hud.CloseWorldContext();
+                return;
+            }
+            if (IsEmoteMenu)
                 return;
             var subject = target.Target;
             if (subject == null || Game.ControlsBlocked)

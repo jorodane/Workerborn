@@ -9,6 +9,8 @@
   <ItemGroup>
     <PackageReference Include="NUnitLite" Version="3.14.0" />
     <Compile Include="../../Assets/Workerborn/Runtime/HarvestCycle.cs" Link="HarvestCycle.cs" />
+    <Compile Include="../../Assets/Workerborn/Tests/EditMode/ItemDyeTests.cs" Link="ItemDyeTests.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/ItemDye.cs" Link="ItemDye.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/ItemCatalog.cs" Link="ItemCatalog.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/GridInventory.cs" Link="GridInventory.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/GroundDropPiles.cs" Link="GroundDropPiles.cs" />

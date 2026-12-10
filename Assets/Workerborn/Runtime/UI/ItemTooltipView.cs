@@ -31,6 +31,14 @@ namespace Workerborn
                 condition = condition.ForItem(item);
                 info += $"\n내구도  {condition.durability:N0}/{item.MaxDurability:N0}   ·   오염도  {condition.contamination}%";
             }
+            foreach (var region in item.DyeRegions)
+            {
+                string finish = "기본색";
+                if (condition.DyeFor(region.id) is ItemDyeChoice choice &&
+                    ItemDyeCatalog.TryResolve(region.material, choice.method, choice.color, out var method, out var color))
+                    finish = method.Label + " · " + color.Label;
+                info += $"\n{region.label} ({ItemDyeCatalog.MaterialName(region.material)})  {finish}";
+            }
             if (quantity > 0)
                 info += $"\n\n수량 {quantity:N0}   ·   개당 {item.Price:N0} Gold";
             if (!string.IsNullOrEmpty(trade))

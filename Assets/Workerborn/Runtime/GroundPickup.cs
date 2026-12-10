@@ -24,6 +24,8 @@ namespace Workerborn
         private int authoredQuantity;
         private Action<GroundPickup> returnToPool;
         private Vector3? pooledNameOffset;
+        private ItemDyeVisuals dyeVisuals;
+        private EquipmentCondition shownDyes;
         public override bool ShowNameByDefault => true;
         public CropDefinition Definition => definition;
         internal Transform Visual => visual;
@@ -88,6 +90,16 @@ namespace Workerborn
         {
             DropRecord = record;
             SharedDropId = shared ? record.id : null;
+            if (shownDyes.SameDyes(record.condition))
+                return;
+            dyeVisuals?.Clear();
+            shownDyes = record.condition;
+            if (item != null && visual != null && record.condition.dyes is { Length: > 0 })
+            {
+                dyeVisuals ??= new ItemDyeVisuals();
+                dyeVisuals.Add(visual.GetComponentsInChildren<Renderer>(), item, record.condition);
+                dyeVisuals.Apply();
+            }
         }
 
         internal bool CanCollectFor(HarvestWorker worker) => CanCollect &&
@@ -97,6 +109,8 @@ namespace Workerborn
         public void Initialize(CropDefinition crop, Vector3 start, Vector3 end, bool settled = false) => Initialize(crop, visual, start, end, settled);
         public void Initialize(CropDefinition crop, Transform model, Vector3 start, Vector3 end, bool settled = false)
         {
+            dyeVisuals?.Clear();
+            shownDyes = default;
             DropRecord = null;
             SharedDropId = null;
             initialized = true;
@@ -109,6 +123,8 @@ namespace Workerborn
             landedFrame = -1;
             transform.position = settled ? end : start;
         }
+
+        private void OnDestroy() => dyeVisuals?.Dispose();
 
         private void Update()
         {
@@ -164,6 +180,8 @@ namespace Workerborn
             if (!gameObject.activeSelf)
                 return;
             Landed = null;
+            dyeVisuals?.Clear();
+            shownDyes = default;
             if (returnToPool != null)
             {
                 initialized = false;

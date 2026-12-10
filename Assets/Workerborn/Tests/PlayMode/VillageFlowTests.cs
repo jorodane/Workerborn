@@ -2117,7 +2117,7 @@ namespace Workerborn.Tests
             yield return new WaitForSecondsRealtime(.35f);
             Canvas.ForceUpdateCanvases();
             Assert.That(bar.Rect.position.y, Is.EqualTo(top).Within(.1f));
-            Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(9));
+            Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(11));
             Assert.That(inventory.GetComponentsInChildren<Button>(true).Any(button => button.name == "Minimize"), Is.False);
             Assert.That(inventory.GetComponentsInChildren<ItemShortcutSlotView>(true), Is.Empty);
             var speechBackdrop = game.Hud.Library.PlayerOverhead.transform.Find("Speech bubble").GetComponent<Image>();
@@ -2167,7 +2167,7 @@ namespace Workerborn.Tests
                 Assert.That(state.ItemShortcutAt(VillageState.ItemShortcutCount), Is.EqualTo(ItemIds.Bread));
                 Assert.That(state.ItemShortcutAt(0), Is.EqualTo(ItemIds.Axe));
                 Assert.That(shiftRow.activeInHierarchy, Is.True);
-                Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(9));
+                Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(11));
                 var equipmentBubble = (RectTransform)inventory.transform.Find("Dock content/Body/Equipment bubble");
                 var bagBubble = (RectTransform)inventory.transform.Find("Dock content/Inventory bubble");
                 Assert.That(equipmentBubble.TransformPoint(equipmentBubble.rect.min).x,
@@ -2816,6 +2816,31 @@ namespace Workerborn.Tests
             game.Worker.ToggleSit();
             yield return Until(() => farmer.Routine.IsSeated, 32f);
             Assert.That(farmer.Routine.ReservesSeat(firstSeat.Position), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator EquipmentDyeMenuUsesRegionTechniqueAndColorWithoutRemovingTheGarment()
+        {
+            Assert.That(game.State.Inventory.TryAdd("travel_cloak", 1), Is.True);
+            var entry = game.State.Inventory.Entries.Single(item => item.ItemId == "travel_cloak");
+            Assert.That(game.State.TryEquip(entry.Id), Is.True);
+            var inventory = (InventoryWindowView)game.Hud.OpenWindow("inventory");
+            inventory.Refresh();
+            yield return null;
+            var slot = inventory.GetComponentsInChildren<EquipmentSlotPointer>().Single(pointer => pointer.Slot == EquipmentSlot.Outerwear);
+            Vector2 screen = RectTransformUtility.WorldToScreenPoint(null, slot.transform.position);
+            game.Hud.OpenEquipmentContext(EquipmentSlot.Outerwear, screen);
+            var menu = game.Hud.GetComponentsInChildren<WorldContextView>(true).Single();
+            FindButton(menu, "염색").onClick.Invoke();
+            FindButton(menu, "겉감 (천)").onClick.Invoke();
+            FindButton(menu, "천 염색").onClick.Invoke();
+            FindButton(menu, "쪽빛").onClick.Invoke();
+            yield return null;
+            Assert.That(game.State.Equipment[EquipmentSlot.Outerwear], Is.EqualTo("travel_cloak"));
+            Assert.That(game.State.EquippedCondition(EquipmentSlot.Outerwear).DyeFor("fabric")?.color, Is.EqualTo("indigo"));
+            FindButton(menu, "겉감 (천)").onClick.Invoke();
+            FindButton(menu, "기본색 복구").onClick.Invoke();
+            Assert.That(game.State.EquippedCondition(EquipmentSlot.Outerwear).dyes, Is.Null);
         }
 
         [UnityTest]
@@ -3707,6 +3732,8 @@ namespace Workerborn.Tests
             VerifySlot(EquipmentSlot.Hands, 2, 2);
             VerifySlot(EquipmentSlot.Bag, 1, 1);
             VerifySlot(EquipmentSlot.Accessory, 1, 1);
+            VerifySlot(EquipmentSlot.Waist, 2, 2);
+            VerifySlot(EquipmentSlot.Outerwear, 2, 3);
             Assert.That(((RectTransform)slots[EquipmentSlot.Hands].transform).anchoredPosition.y,
                 Is.EqualTo(((RectTransform)slots[EquipmentSlot.Legs].transform).anchoredPosition.y));
             var slot = slots[EquipmentSlot.MainHand];
@@ -3824,7 +3851,7 @@ namespace Workerborn.Tests
             Assert.That(sellerLine.font, Is.SameAs(chatLine.font));
             Assert.That(shop.GetComponentsInChildren<TMP_Text>().Any(text => text.text.StartsWith("소지금")), Is.False);
             Assert.That(inventory.GetComponentsInChildren<TMP_Text>().Any(text => text.text.StartsWith("소지금")), Is.True);
-            Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(9));
+            Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(11));
             Assert.That(inventory.GetComponentsInChildren<Button>().Any(button =>
                 button.GetComponentInChildren<TMP_Text>()?.text is "장비" or "거래"), Is.False);
             yield return Until(() => ((RectTransform)shop.transform.Find("Body")).localScale == Vector3.one, 1f);
@@ -3947,7 +3974,7 @@ namespace Workerborn.Tests
                 Assert.That(state.PersonalShopCatalog.Count(ItemIds.Branch), Is.EqualTo(5));
                 Assert.That(state.FindPersonalShopListing(bundle).Quantity, Is.EqualTo(3));
                 Assert.That(inventory.GetComponentsInChildren<TMP_Text>().Count(text => text.text == "판매 중"), Is.EqualTo(2));
-                Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(9));
+                Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(11));
                 Assert.That(game.Hud.HasQuantityPrompt, Is.False);
                 game.Hud.OpenItemContext(bundle, Vector2.zero);
                 FindButton(context, "판매 등록 취소").onClick.Invoke();

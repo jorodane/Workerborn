@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Workerborn
 {
-    public enum EquipmentSlot { None, Head, Body, Hands, Feet, MainHand, OffHand, Accessory, Legs, Bag }
+    public enum EquipmentSlot { None, Head, Body, Hands, Feet, MainHand, OffHand, Accessory, Legs, Bag, Waist, Outerwear }
 
     [Serializable]
     public struct EquipmentCondition : IEquatable<EquipmentCondition>
@@ -11,12 +11,14 @@ namespace Workerborn
         public bool initialized;
         public int durability;
         public int contamination;
+        public ItemDyeChoice[] dyes;
 
         public EquipmentCondition(int durability, int contamination = 0)
         {
             initialized = true;
             this.durability = durability;
             this.contamination = contamination;
+            dyes = null;
         }
 
         internal EquipmentCondition ForItem(ItemSpec item)
@@ -24,16 +26,64 @@ namespace Workerborn
             if (item.EquipmentSlot == EquipmentSlot.None)
                 return default;
             // Legacy saves omit this value, while zero durability is a valid equipment state.
-            return initialized
+            var condition = initialized
                 ? new EquipmentCondition(Math.Clamp(durability, 0, item.MaxDurability), Math.Clamp(contamination, 0, 100))
                 : new EquipmentCondition(item.MaxDurability);
+            condition.dyes = ItemDyeCatalog.Normalize(item, dyes);
+            return condition;
+        }
+
+        public ItemDyeChoice? DyeFor(string region)
+        {
+            if (dyes != null)
+                foreach (var choice in dyes)
+                    if (choice.region == region)
+                        return choice;
+            return null;
+        }
+
+        internal bool TryWithDye(ItemSpec item, string regionId, string method, string color, out EquipmentCondition next)
+        {
+            next = this;
+            var region = item.DyeRegionFor(regionId);
+            bool reset = method == null && color == null;
+            if (region == null || !reset && !ItemDyeCatalog.TryResolve(region.material, method, color, out _, out _))
+                return false;
+            // Inventory copies, equipped items and saved packets may share the
+            // old array. Replace it instead of mutating another item's finish.
+            var choices = new List<ItemDyeChoice>(dyes ?? Array.Empty<ItemDyeChoice>());
+            choices.RemoveAll(choice => choice.region == regionId);
+            if (!reset)
+                choices.Add(new ItemDyeChoice(regionId, method, color));
+            next = ForItem(item);
+            next.dyes = ItemDyeCatalog.Normalize(item, choices.ToArray());
+            return !Equals(next);
+        }
+
+        public bool SameDyes(EquipmentCondition other)
+        {
+            int count = dyes?.Length ?? 0;
+            if (count != (other.dyes?.Length ?? 0))
+                return false;
+            for (int i = 0; i < count; i++)
+                if (!dyes[i].Equals(other.dyes[i]))
+                    return false;
+            return true;
         }
 
         public bool Equals(EquipmentCondition other) =>
-            initialized == other.initialized && durability == other.durability && contamination == other.contamination;
+            initialized == other.initialized && durability == other.durability && contamination == other.contamination &&
+            SameDyes(other);
 
         public override bool Equals(object obj) => obj is EquipmentCondition other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(initialized, durability, contamination);
+        public override int GetHashCode()
+        {
+            int hash = HashCode.Combine(initialized, durability, contamination);
+            if (dyes != null)
+                foreach (var choice in dyes)
+                    hash = HashCode.Combine(hash, choice);
+            return hash;
+        }
     }
 
     [Serializable]
@@ -94,9 +144,19 @@ namespace Workerborn
         public int FoodFullness { get; }
         public float FoodNourishment { get; }
         public bool IsFood => FoodFullness > 0 || Id == ItemIds.Bread;
+        public IReadOnlyList<DyeRegion> DyeRegions { get; }
+
+        public DyeRegion DyeRegionFor(string id)
+        {
+            foreach (var region in DyeRegions)
+                if (region.id == id)
+                    return region;
+            return null;
+        }
+
         public ItemSpec(string id, string name, string description, int width, int height, int maxStack, int price,
             EquipmentSlot equipmentSlot = EquipmentSlot.None, int healthRestore = 0, SkillId? taughtSkill = null, int maxDurability = 100,
-            int foodFullness = 0, float foodNourishment = 0f)
+            int foodFullness = 0, float foodNourishment = 0f, IEnumerable<DyeRegion> dyeRegions = null)
         {
             Id = id; Name = name; Description = description;
             Width = width; Height = height; MaxStack = maxStack; Price = price;
@@ -106,6 +166,19 @@ namespace Workerborn
             FoodFullness = Math.Max(0, foodFullness);
             FoodNourishment = float.IsFinite(foodNourishment) ? Math.Max(0f, foodNourishment) : 0f;
             MaxDurability = equipmentSlot == EquipmentSlot.None ? 0 : Math.Max(1, maxDurability);
+            var regions = new List<DyeRegion>();
+            if (dyeRegions != null && equipmentSlot != EquipmentSlot.None && maxStack == 1)
+            {
+                var ids = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var region in dyeRegions)
+                {
+                    if (region == null || string.IsNullOrWhiteSpace(region.id) || string.IsNullOrWhiteSpace(region.label) ||
+                        ItemDyeCatalog.Methods(region.material).Count == 0 || !ids.Add(region.id))
+                        throw new ArgumentException("Invalid dye region in item " + id);
+                    regions.Add(new DyeRegion { id = region.id, label = region.label, material = region.material });
+                }
+            }
+            DyeRegions = regions.AsReadOnly();
         }
     }
 

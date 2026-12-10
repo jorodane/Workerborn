@@ -36,8 +36,8 @@ namespace Workerborn
         {
             if (data.button == PointerEventData.InputButton.Left)
                 hud?.ClickEquipment(Slot, data.position);
-            else
-                hud?.CancelItemDrag();
+            else if (data.button == PointerEventData.InputButton.Right)
+                hud?.OpenEquipmentContext(Slot, data.position);
         }
     }
 }

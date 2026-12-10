@@ -263,7 +263,7 @@ skills=[docs(resolve(pointer))[0]['MonoBehaviour'] for pointer in settings['skil
 assert {skill['skill'] for skill in skills}==set(range(13))
 assert all(0<=row['fromRank']<=row['throughRank']<=100 for skill in skills for row in skill['rankEffects'])
 itemdefs=[docs(resolve(p))[0]['MonoBehaviour'] for p in settings['items']]
-wardrobe={'field_cap':1,'field_coat':2,'field_trousers':8,'field_boots':4,'field_gloves':3}
+wardrobe={'field_cap':1,'field_coat':2,'field_trousers':8,'field_boots':4,'field_gloves':3,'field_belt':10,'travel_cloak':11}
 primers={'woodcutting_primer':1,'carving_primer':2,'unarmed_combat_primer':3,'egg_gathering_primer':4,
          'fishing_primer':5,'harvest_acquisition_primer':6,'lucky_bonus_primer':7,'soul_growth_primer':8,'critical_hit_primer':9,
          'lifting_primer':10,'throwing_primer':11,'rest_master_primer':12}
@@ -322,7 +322,7 @@ for item in itemdefs:
         assert item['equipmentSlot']==wardrobe[item['id']]
         part=docs(resolve(item['equipmentPart']))[0]['MonoBehaviour']
         assert resolve(item['equipmentPart']).parent.name=='P09'
-        assert part['p09ArmorSet'] == 4 and item['groundPrefab']['fileID']
+        assert part['p09ArmorSet'] == (12 if item['id']=='travel_cloak' else 4) and item['groundPrefab']['fileID']
         assert not part['prefab']['fileID'] and not part['femalePrefab']['fileID']
 for actor in actors:
     definition=docs(resolve(actor['npc']))[0]['MonoBehaviour']['appearance'] if actor['npc']['fileID'] else settings['player']
@@ -337,7 +337,7 @@ for actor in actors:
         assert appearance['equipmentOnlyClothing'] == 1 and appearance['p09Look']['outfit'] == 0
     assert all(appearance[k]['fileID'] for k in ['idle','walk','run','work'])
 parts=list((CONTENT/'Data/Characters/Parts').rglob('*.asset'))
-assert {docs(p)[0]['MonoBehaviour']['slot'] for p in parts}>={5,6,8,9,10,11}
+assert {docs(p)[0]['MonoBehaviour']['slot'] for p in parts}>={5,6,8,9,10,11,12,13}
 assert all(not (ROOT/'Assets'/name).exists() for name in ('stylizedLittleHero','Rukha93'))
 assert not (CONTENT/'Data/Characters/Parts/ModularAnime2').exists()
 

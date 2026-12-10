@@ -14,6 +14,21 @@ namespace Workerborn
         VillageQuestPage? IQuestMapSource.QuestPage => questPage;
         private VillageQuestPage? questPage;
 
+        internal void ShowSwatch(Color color)
+        {
+            var patch = new GameObject("Pigment", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            var rect = (RectTransform)patch.transform;
+            rect.SetParent(transform, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(0, .5f);
+            rect.sizeDelta = new Vector2(16, 16);
+            rect.anchoredPosition = new Vector2(13, 0);
+            var image = patch.GetComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            var left = label.rectTransform.offsetMin;
+            label.rectTransform.offsetMin = new Vector2(left.x + 25f, left.y);
+        }
+
         public void Bind(string title, Action action, bool enabled = true, VillageQuestPage? page = null)
         {
             questPage = page;

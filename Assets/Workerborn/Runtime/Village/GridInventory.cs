@@ -36,7 +36,7 @@ namespace Workerborn
         // Reflow can add up to two rows per row of a legacy 8×16 inventory.
         internal const int MaxRowsBeforeEquipmentMigration = 48;
         // Even a full legacy inventory can receive one eight-cell-high item from every spare equipment slot.
-        internal const int MaxRowsBeforeListingMigration = MaxRowsBeforeEquipmentMigration + 8 * (int)EquipmentSlot.Bag;
+        internal const int MaxRowsBeforeListingMigration = MaxRowsBeforeEquipmentMigration + 8 * (int)EquipmentSlot.Outerwear;
         internal const int MaxRows = MaxRowsBeforeListingMigration + VillageState.LegacyPersonalShopRows;
 
         private List<InventoryEntry> entries = new List<InventoryEntry>();
@@ -66,6 +66,12 @@ namespace Workerborn
         }
 
         public InventoryEntry Find(int id) => entries.Find(entry => entry.Id == id);
+
+        internal void SetCondition(InventoryEntry entry, EquipmentCondition condition)
+        {
+            entry.Condition = condition;
+            Version++;
+        }
 
         public GridInventory Copy()
         {

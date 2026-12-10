@@ -48,7 +48,8 @@ namespace Workerborn
         private const int MapLayoutSaveSchema = 25;
         internal const int LegacyAppearanceHistorySaveSchema = MapLayoutSaveSchema + 1;
         private const int IncarnationDepartureSaveSchema = LegacyAppearanceHistorySaveSchema + 1;
-        public const int CurrentSaveSchema = IncarnationDepartureSaveSchema + 1;
+        private const int AppearanceParametersSaveSchema = IncarnationDepartureSaveSchema + 1;
+        public const int CurrentSaveSchema = AppearanceParametersSaveSchema + 1;
         public const int LevelLimit = 200;
         private double lifeStartedAt;
         public bool AwaitingIncarnation { get; private set; }

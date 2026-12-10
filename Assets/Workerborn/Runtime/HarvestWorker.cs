@@ -324,7 +324,7 @@ namespace Workerborn
             if (actor == null || characterState == null || equipmentVersion == characterState.Version)
                 return;
             equipmentVersion = characterState.Version;
-            actor.ShowEquipment(characterState.Equipment, village.Settings);
+            actor.ShowEquipment(characterState, village.Settings);
         }
 
         private void ReadLocalControls()
