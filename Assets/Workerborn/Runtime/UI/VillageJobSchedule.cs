@@ -60,7 +60,7 @@ namespace Workerborn
             string pinnedId = pinned?.Id;
             jobs.Clear();
             jobs.AddRange(entries.Values);
-            jobs.Sort((a, b) => a.Start != b.Start ? a.Start.CompareTo(b.Start) : string.CompareOrdinal(a.Id, b.Id));
+            jobs.Sort((a, b) => a.Start != b.Start ? VillageCalendar.ScheduleStart(1, a.Start, a.End).CompareTo(VillageCalendar.ScheduleStart(1, b.Start, b.End)) : string.CompareOrdinal(a.Id, b.Id));
             pinned = pinnedId != null && entries.TryGetValue(pinnedId, out var replacement) ? replacement : null;
             Revision++;
         }
@@ -106,9 +106,9 @@ namespace Workerborn
             List<string> opened = null;
             foreach (var job in jobs)
             {
-                if (!job.Reminder || job.LastRemindedDay == state.Day || !IsOpenNow(job))
+                if (!job.Reminder || !IsOpenNow(job) || !VillageCalendar.TryGetScheduleDay(state.Day, state.Minute, job.Start, job.End, out int jobDay) || job.LastRemindedDay == jobDay)
                     continue;
-                job.LastRemindedDay = state.Day;
+                job.LastRemindedDay = jobDay;
                 (opened ??= new List<string>()).Add(job.Title);
             }
             if (opened != null)
@@ -120,7 +120,8 @@ namespace Workerborn
             var state = game.State;
             var record = state.JobRecord(job.Id);
             return job.Workplace != null && game.JobFor(job.Workplace)?.IsOpen(state) == true &&
-                (record?.day != state.Day || record.status is not (JobStatus.Completed or JobStatus.Failed));
+                VillageCalendar.TryGetScheduleDay(state.Day, state.Minute, job.Start, job.End, out int jobDay) &&
+                (record?.day != jobDay || record.status is not (JobStatus.Completed or JobStatus.Failed));
         }
     }
 }

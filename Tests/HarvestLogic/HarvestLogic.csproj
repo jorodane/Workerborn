@@ -74,5 +74,6 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/CampaignStory.cs" Link="CampaignStory.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.Story.cs" Link="VillageCampaign.Story.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/CampaignStoryTests.cs" Link="CampaignStoryTests.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageClockMigration.cs" Link="VillageClockMigration.cs" />
   </ItemGroup>
 </Project>

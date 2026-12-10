@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Workerborn
 {
@@ -7,8 +8,8 @@ namespace Workerborn
 
     public enum DialogueRequirementKind
     {
-        QuestStage, FarmAvailable, JobWindowOpen, MinimumEra, MinimumLife, ItemCount, NpcActivity, Weekday, CalendarEvent,
-        AppearanceRetained, AppearanceChanged, Season, NeedBelow
+        QuestStage, FarmAvailable, JobWindowOpen, MinimumEra, MinimumLife, ItemCount, NpcActivity, FortnightDay, CalendarEvent,
+        AppearanceRetained, AppearanceChanged, Season, NeedBelow, FortnightPhase, FestivalSeason
     }
 
     [Flags]
@@ -34,7 +35,9 @@ namespace Workerborn
         [SerializeField, Min(1), Tooltip("Minimum era, life, or item quantity.")]
         private int minimum = 1;
         [SerializeField] private NpcActivity activity;
-        [SerializeField] private VillageWeekdays weekdays = VillageWeekdays.All;
+        [SerializeField, FormerlySerializedAs("weekdays"), HideInInspector] private int legacyWeekdays;
+        [SerializeField] private VillageFortnightDays fortnightDays;
+        [SerializeField] private VillageFortnights fortnights = VillageFortnights.All;
         [SerializeField] private VillageCalendarEvent calendarEvent;
         [SerializeField] private VillageSeasons seasons = VillageSeasons.All;
         [SerializeField] private string needId;
@@ -51,7 +54,10 @@ namespace Workerborn
                 DialogueRequirementKind.MinimumLife => state.Life >= minimum,
                 DialogueRequirementKind.ItemCount when item != null => state.Inventory.Count(item.Id) >= minimum,
                 DialogueRequirementKind.NpcActivity => activity == currentActivity,
-                DialogueRequirementKind.Weekday => (weekdays & VillageCalendar.Weekday(state.Day)) != 0,
+                DialogueRequirementKind.FortnightDay => VillageCalendar.MatchesFortnight(state.Date, fortnights) &&
+                    (VillageCalendar.ResolveFortnightDays(fortnightDays, legacyWeekdays) & VillageCalendar.FortnightDay(state.Date)) != 0,
+                DialogueRequirementKind.FortnightPhase => VillageCalendar.MatchesFortnight(state.Date, fortnights),
+                DialogueRequirementKind.FestivalSeason => state.Date.IsFestival,
                 DialogueRequirementKind.CalendarEvent when calendarEvent != null => calendarEvent.OccursOn(state.Day, state.Rules.Calendar),
                 DialogueRequirementKind.Season => (seasons & (VillageSeasons)(1 << (int)state.Date.Season)) != 0,
                 DialogueRequirementKind.NeedBelow => state.NeedSatisfaction(needId) is float satisfaction ? satisfaction < needBelow : (bool?)null,

@@ -146,9 +146,13 @@ namespace Workerborn
             if (calendar != null)
             {
                 var date = calendar.DateAt(day);
-                int seasonDay = (int)date.Season * calendar.DaysPerSeason + date.DayOfSeason - 1;
-                time.currentDay = seasonDay * yearLength / calendar.DaysPerYear;
-                time.currentYear = date.Year - 1;
+                // Keep the weather package's original seasonal presentation
+                // (Imbolc/spring at zero), independent of the civil new year
+                // beginning at Samhain.
+                long visualDay = (long)(date.Year - 1) * calendar.DaysPerYear + date.DayOfYear - 1 +
+                    calendar.DaysPerYear - SeasonalCalendarRules.DaysInSeason(VillageSeason.Samhain);
+                time.currentDay = (int)((visualDay % calendar.DaysPerYear) * yearLength / calendar.DaysPerYear);
+                time.currentYear = (int)(visualDay / calendar.DaysPerYear);
             }
             else
             {

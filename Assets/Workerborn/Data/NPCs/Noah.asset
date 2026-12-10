@@ -149,7 +149,8 @@ MonoBehaviour:
   dailySchedule:
   - activity: 4
     facility: {fileID: 11400000, guid: f9380f8cd0b05679ab16556319340c51, type: 2}
-    weekdays: 31
+    fortnightDays: 1023
+    fortnights: 3
     startMinute: 720
     endMinute: 780
     calendarEvent: {fileID: 0}
@@ -157,7 +158,8 @@ MonoBehaviour:
     leadMinutes: 45
   - activity: 2
     facility: {fileID: 11400000, guid: ff9e09f1509754e8afae3957817fef6b, type: 2}
-    weekdays: 127
+    fortnightDays: 32767
+    fortnights: 3
     startMinute: 360
     endMinute: 1200
     calendarEvent: {fileID: 0}
@@ -165,7 +167,8 @@ MonoBehaviour:
     leadMinutes: 45
   - activity: 4
     facility: {fileID: 11400000, guid: f9380f8cd0b05679ab16556319340c51, type: 2}
-    weekdays: 127
+    fortnightDays: 32767
+    fortnights: 3
     startMinute: 1200
     endMinute: 360
     calendarEvent: {fileID: 0}

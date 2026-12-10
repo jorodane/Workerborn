@@ -101,6 +101,7 @@ namespace Workerborn
         public string mapId;
         public string characterId;
         public int schema = 1;
+        public int clockVersion;
         public int day = 1;
         public int lifeDay = 1;
         public int life = 1;
@@ -538,8 +539,7 @@ namespace Workerborn
         {
             if (paused)
                 return false;
-            float nextMinute = Minute + seconds * Rules.MinutesPerSecond;
-            return AwaitingIncarnation ? nextMinute >= 1440f : nextMinute >= Rules.CollapseMinute || NeedsRest;
+            return VillageCalendar.DayAt(WorldMinute + Math.Max(0d, seconds * (double)Rules.MinutesPerSecond)) > Day;
         }
 
         public bool AdvanceTime(float seconds, bool paused = false)
@@ -548,28 +548,11 @@ namespace Workerborn
                 throw new ArgumentOutOfRangeException(nameof(seconds));
             if (paused)
                 return false;
-            Minute += seconds * Rules.MinutesPerSecond;
-            SyncNutrition();
-            if (AwaitingIncarnation)
-            {
-                int elapsedDays = (int)(Minute / 1440f);
-                Day += elapsedDays;
-                Minute %= 1440f;
-                if (elapsedDays > 0)
-                    Version++;
+            MoveClockTo(WorldMinute + seconds * (double)Rules.MinutesPerSecond, announceJobEnd: true);
+            if (!NeedsRest)
                 return false;
-            }
-            if (Job == JobStatus.Active && Minute >= CurrentJobRule.End)
-            {
-                ExpireJob();
-                Result(false, "아르바이트 시간이 종료되었습니다.");
-            }
-
-            if (Minute < Rules.CollapseMinute && !NeedsRest)
-                return false;
-            NextDay(Rules.CollapseEnergy, true);
-            Result(true, "의식을 잃고 숙소에서 깨어났습니다.");
-            return true;
+            RestUntilWake(Rules.CollapseEnergy, collapsed: true);
+            return Result(true, "의식을 잃고 숙소에서 깨어났습니다.");
         }
 
         public int TakeHit(int damage)
@@ -994,20 +977,38 @@ namespace Workerborn
                 Health = HealthLimit;
                 return Result(true, $"숙소에서 쉬었습니다. 에너지 {Energy} 회복.");
             }
-            NextDay(restoredEnergy, false);
-            return Result(true, $"다음 날 {Rules.WakeMinute / 60:00}:{Rules.WakeMinute % 60:00}. 에너지 {Energy} 회복.");
+            RestUntilWake(restoredEnergy, collapsed: false);
+            return Result(true, $"{Date.Title} {Rules.WakeMinute / 60:00}:{Rules.WakeMinute % 60:00}. 에너지 {Energy} 회복.");
         }
 
-        private void NextDay(int energy, bool collapsed)
+        private void MoveClockTo(double clock, bool announceJobEnd = false)
         {
-            Day++;
-            LifeDay++;
-            Minute = Rules.WakeMinute;
+            int previousDay = Day;
+            VillageCalendar.FromClock(clock, out int day, out float minute);
+            Day = day;
+            Minute = minute;
             SyncNutrition();
+            UpdateLifeDay();
+            if (Job == JobStatus.Active && !ActiveJobWindow)
+            {
+                ExpireJob();
+                if (announceJobEnd)
+                    Result(false, "아르바이트 시간이 종료되었습니다.");
+                else
+                    Version++;
+            }
+            if (Day != previousDay)
+                Version++;
+        }
+
+        private void UpdateLifeDay() => LifeDay = AwaitingIncarnation ? 1 :
+            Math.Max(1, Day - VillageCalendar.DayAt(lifeStartedAt) + 1);
+
+        private void RestUntilWake(int energy, bool collapsed)
+        {
+            MoveClockTo(VillageCalendar.NextOccurrence(WorldMinute, Day, Rules.WakeMinute));
             RestoreStamina(energy);
             Health = HealthLimit;
-            if (Job == JobStatus.Active)
-                ExpireJob();
             LastRestWasCollapse = collapsed;
             Version++;
         }
@@ -1017,10 +1018,10 @@ namespace Workerborn
             if (CurrentJobRule == null)
                 return Result(false, "등록된 아르바이트가 없어요.");
             int start = CurrentJobRule.Start;
-            if (Minute >= start)
+            double opening = VillageCalendar.ScheduleStart(Day, start, CurrentJobRule.End);
+            if (opening <= WorldMinute)
                 return Result(false, "이미 접수 시간이 지났습니다.");
-            Minute = start;
-            SyncNutrition();
+            MoveClockTo(opening);
             return Result(true, $"{start / 60:00}:{start % 60:00}까지 기다렸습니다.");
         }
 
@@ -1031,6 +1032,7 @@ namespace Workerborn
             return new T
             {
                 schema = CurrentSaveSchema,
+                clockVersion = VillageCalendar.ClockVersion,
                 mapId = Rules.MapId,
                 awaitingIncarnation = AwaitingIncarnation,
                 hasLifeLook = LifeLook.HasValue,
@@ -1114,6 +1116,7 @@ namespace Workerborn
         public static VillageState Restore(CharacterSave save, VillageRules rules = null)
         {
             rules = rules ?? new VillageRules();
+            VillageClockMigration.Upgrade(save, rules);
             if (save != null && !string.IsNullOrEmpty(save.mapId) && !string.IsNullOrEmpty(rules.MapId) &&
                 save.mapId != rules.MapId)
                 throw new ArgumentException("The save belongs to a different map.");
@@ -1144,10 +1147,10 @@ namespace Workerborn
                     save.schema < SingleEquipmentSaveSchema ? GridInventory.MaxRowsBeforeEquipmentMigration :
                     save.schema < InventoryListingSaveSchema ? GridInventory.MaxRowsBeforeListingMigration : GridInventory.MaxRows))
                 throw new ArgumentException("Invalid village save.");
-            if ((JobStatus)save.jobStatus == JobStatus.Active && (save.lastJobDay != save.day || save.jobRequirement < 1 || save.jobRequirement > 10000 || save.jobReward < 0 || save.jobReward > 10000 || save.jobExperience < 0 || save.jobExperience > 100000))
+            if ((JobStatus)save.jobStatus == JobStatus.Active && (save.lastJobDay < 1 || !VillageClockMigration.IsActiveJobDate(save, rules) || save.jobRequirement < 1 || save.jobRequirement > 10000 || save.jobReward < 0 || save.jobReward > 10000 || save.jobExperience < 0 || save.jobExperience > 100000))
                 throw new ArgumentException("Invalid active job.");
             var foundationStage = RestoreFoundationStage(save, rules);
-            double worldMinute = (save.day - 1) * 1440d + save.minute;
+            double worldMinute = VillageCalendar.Clock(save.day, save.minute);
             bool hasNutrition = save.schema >= NutritionSaveSchema;
             int grit = hasNutrition ? save.grit : 0;
             int digestion = hasNutrition ? save.digestion : 0;
@@ -1286,6 +1289,9 @@ namespace Workerborn
             state.RestorePersonalShop(save);
             state.RestoreQuestWalks(save.questWalks);
             state.RestoreJobs(save);
+            state.UpdateLifeDay();
+            if (state.Job == JobStatus.Active && !state.ActiveJobWindow)
+                state.ExpireJob();
             if (state.AwaitingIncarnation && (state.HasVillageProgress || save.gold != 0 ||
                 !string.IsNullOrEmpty(save.interior.id)))
                 throw new ArgumentException("An incarnation waiting on the clouds cannot carry possessions or progress from the village.");

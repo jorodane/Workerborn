@@ -80,7 +80,7 @@ namespace Workerborn
                 string provider = Game.QuestProvider(page)?.DisplayName ?? "의뢰인";
                 string status = s.Job == JobStatus.Completed ? "납품 완료" : s.Job == JobStatus.Failed ? "기간 만료" : $"{provider}와 대화해 납품하세요.";
                 int progress = s.Job == JobStatus.Completed ? s.JobRequirement : s.Inventory.AvailableCount(job.ItemId);
-                objectives.text = $"{ItemCatalog.Get(job.ItemId).Name}  {progress}/{s.JobRequirement}\n\n{s.LastJobDay}일  {job.Start / 60:00}:{job.Start % 60:00} ~ {job.End / 60:00}:{job.End % 60:00}\n\n{status}";
+                objectives.text = $"{ItemCatalog.Get(job.ItemId).Name}  {progress}/{s.JobRequirement}\n\n{s.Rules.Calendar.DateAt(s.LastJobDay).Title}  {job.Start / 60:00}:{job.Start % 60:00} ~ {job.End / 60:00}:{job.End % 60:00}\n\n{status}";
                 return;
             }
             if (r.Foundation != null && (page == VillageQuestPage.FarmFoundation || page == VillageQuestPage.TimberContract))

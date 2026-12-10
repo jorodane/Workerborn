@@ -30,6 +30,44 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void CalendarAssetsRepeatFestivalsAndResidentSchedulesUseFortnightDays()
+        {
+            var calendar = new SeasonalCalendarRules();
+            var seasons = new (VillageSeason Season, string Title)[]
+            {
+                (VillageSeason.Samhain, "사윈 축제"), (VillageSeason.Imbolc, "이몰륵 축제"),
+                (VillageSeason.Beltane, "발타너 축제"), (VillageSeason.Lughnasadh, "루너서 축제")
+            };
+            foreach (string map in new[] { "RefugeeCampSettings", "VillageSettings" })
+            {
+                var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>($"Assets/Workerborn/Data/{map}.asset");
+                Assert.That(settings, Is.Not.Null);
+                foreach (var (season, title) in seasons)
+                {
+                    var festival = settings.CalendarEvents.Single(entry => entry.Title == title);
+                    int start = calendar.SeasonStart(1, season);
+                    Assert.That(festival.OccursOn(start, calendar), Is.True);
+                    Assert.That(festival.OccursOn(start + 14, calendar), Is.True);
+                    Assert.That(festival.OccursOn(start + 15, calendar), Is.False);
+                    Assert.That(festival.OccursOn(start + calendar.DaysPerYear, calendar), Is.True);
+                }
+                Assert.That(new SerializedObject(settings).FindProperty("startHour").intValue * 60,
+                    Is.EqualTo(VillageCalendar.DayStartMinute));
+            }
+
+            var npc = AssetDatabase.LoadAssetAtPath<NpcDefinition>("Assets/Workerborn/Data/NPCs/Noah.asset");
+            var state = new VillageState(new VillageRules { InitialMinute = 750 });
+            var world = state.ExportWorld();
+            foreach (int day in new[] { 10, 11, 16, 26, 59, 60 })
+            {
+                world.day = day;
+                state.ApplyWorld(world);
+                var entry = NpcScheduleEntry.Resolve(npc.DailySchedule, state, npc.Job);
+                Assert.That(entry.Activity, Is.EqualTo(state.Date.DayOfFortnight <= 10 ? NpcActivity.Resting : NpcActivity.Working));
+            }
+        }
+
+        [Test]
         public void CharacterCreationHasARegisteredUiOnlyScene()
         {
             Assert.That(AssetDatabase.LoadAssetAtPath<SceneAsset>(CharacterCreationFlow.ScenePath), Is.Not.Null);

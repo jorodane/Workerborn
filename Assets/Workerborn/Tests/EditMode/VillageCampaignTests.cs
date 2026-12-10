@@ -795,7 +795,7 @@ namespace Workerborn.Tests
             Assert.That(player.TryDeliverTimber(), Is.True);
             Assert.That(player.TimberDelivered, Is.EqualTo(4));
             var world = player.ExportWorld();
-            world.AddMinutes(7 * 1440 - 1);
+            world.AddMinutes(rules.RebirthDays * 1440 - 1);
             player.ApplyWorld(world);
             Assert.That(player.CanRebirth, Is.False);
             world.AddMinutes(1);

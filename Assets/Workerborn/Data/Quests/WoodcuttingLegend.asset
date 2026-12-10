@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: WoodcuttingLegend
   m_EditorClassIdentifier: ''
   foundingTimber: 100
-  maturationDays: 7
+  maturationDays: 15
   trialTimber: 25
   foundingImportance: 20
   trialImportance: 30

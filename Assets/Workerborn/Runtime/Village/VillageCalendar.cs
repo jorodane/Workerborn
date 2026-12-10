@@ -3,33 +3,114 @@ using System;
 namespace Workerborn
 {
     [Flags]
-    public enum VillageWeekdays
+    public enum VillageFortnightDays
     {
-        Monday = 1, Tuesday = 2, Wednesday = 4, Thursday = 8, Friday = 16, Saturday = 32, Sunday = 64,
-        Weekdays = Monday | Tuesday | Wednesday | Thursday | Friday,
-        Weekend = Saturday | Sunday,
-        All = Weekdays | Weekend
+        Day01 = 1, Day02 = 2, Day03 = 4, Day04 = 8, Day05 = 16,
+        Day06 = 32, Day07 = 64, Day08 = 128, Day09 = 256, Day10 = 512,
+        Day11 = 1024, Day12 = 2048, Day13 = 4096, Day14 = 8192, Day15 = 16384,
+        Workdays = (1 << 10) - 1,
+        RestDays = ((1 << 15) - 1) & ~Workdays,
+        All = (1 << 15) - 1
     }
 
     internal static class VillageCalendar
     {
-        internal static int WeekdayIndex(int day) => (Math.Max(1, day) - 1) % 7;
-        internal static VillageWeekdays Weekday(int day) => (VillageWeekdays)(1 << WeekdayIndex(day));
+        internal const int MinutesPerDay = 1440;
+        internal const int DayStartMinute = 18 * 60;
+        internal const int ClockVersion = 1;
+        internal const int CivilEpochShift = MinutesPerDay - DayStartMinute;
 
-        internal static bool TryGetScheduleDay(int day, float minute, int start, int end, out int scheduleDay)
+        // Minute is always displayed civil time. Day and all absolute elapsed
+        // time use the sunset boundary, avoiding a second date rollover at 00:00.
+        internal static double DayOffset(double minute) =>
+            minute >= DayStartMinute ? minute - DayStartMinute : minute + CivilEpochShift;
+
+        internal static double Clock(int day, double minute) => (day - 1) * (double)MinutesPerDay + DayOffset(minute);
+        internal static double DayStart(int day) => (day - 1) * (double)MinutesPerDay;
+        internal static int DayAt(double clock) => Math.Max(1, (int)Math.Floor(clock / MinutesPerDay) + 1);
+
+        internal static void FromClock(double clock, out int day, out float minute)
+        {
+            if (!double.IsFinite(clock) || clock < 0d || clock >= int.MaxValue * (double)MinutesPerDay)
+                throw new ArgumentOutOfRangeException(nameof(clock));
+            day = DayAt(clock);
+            double offset = clock - DayStart(day);
+            minute = (float)((offset + DayStartMinute) % MinutesPerDay);
+            // Float rounding immediately before a boundary cannot go backward.
+            if (minute >= MinutesPerDay)
+                minute = 0f;
+            else if (offset > MinutesPerDay - 1d && minute >= DayStartMinute)
+            {
+                day++;
+                minute = DayStartMinute;
+            }
+        }
+
+        internal static double NextOccurrence(double clock, int day, int minute)
+        {
+            double next = Clock(day, Math.Clamp(minute, 0, MinutesPerDay - 1));
+            return next > clock ? next : next + MinutesPerDay;
+        }
+
+        internal static VillageFortnightDays FortnightDay(VillageDate date) =>
+            (VillageFortnightDays)(1 << (date.DayOfFortnight - 1));
+        internal static bool MatchesFortnight(VillageDate date, VillageFortnights phases) =>
+            phases == 0 || (phases & (VillageFortnights)(1 << (int)date.Fortnight)) != 0;
+
+        internal static VillageFortnightDays ResolveFortnightDays(VillageFortnightDays days, int legacyWeekdays)
+        {
+            if (days != 0)
+                return days;
+            // Import old authored masks once into a comparable part of the
+            // fortnight. No weekly cycle remains at runtime.
+            if (legacyWeekdays == 0 || legacyWeekdays == 127)
+                return VillageFortnightDays.All;
+            if (legacyWeekdays == 31)
+                return VillageFortnightDays.Workdays;
+            if (legacyWeekdays == 96)
+                return VillageFortnightDays.RestDays;
+            int mask = 0;
+            for (int i = 0; i < SeasonalCalendarRules.BrightDays; i++)
+                if ((legacyWeekdays & (1 << (i * 7 / SeasonalCalendarRules.BrightDays))) != 0)
+                    mask |= 1 << i;
+            return (VillageFortnightDays)mask;
+        }
+
+        internal static double ScheduleStart(int day, int start, int end) =>
+            start == 0 && end == MinutesPerDay ? DayStart(day) : Clock(day, start);
+        internal static int ScheduleDuration(int start, int end) =>
+            end > start ? end - start : end + MinutesPerDay - start;
+        internal static double ScheduleEnd(int day, int start, int end) =>
+            ScheduleStart(day, start, end) + ScheduleDuration(start, end);
+
+        // Authored shifts still use familiar 24-hour clock times, including
+        // shifts spanning midnight or sunset. Their date is the date of the
+        // start of the shift, not the date in which they happen to finish.
+        internal static bool TryGetScheduleStart(int day, float minute, int start, int end, out int scheduleDay, out double startedAt)
         {
             scheduleDay = day;
-            if (day < 1 || !(minute >= 0f && minute < 1440f) || start < 0 || start >= 1440 || end < 0 || end > 1440 || start == end)
+            startedAt = -1d;
+            if (day < 1 || !(minute >= 0f && minute < MinutesPerDay) || start < 0 || start >= MinutesPerDay ||
+                end < 0 || end > MinutesPerDay || start == end)
                 return false;
-            if (start < end)
-                return minute >= start && minute < end;
-            if (minute >= start)
+            if (start == 0 && end == MinutesPerDay)
+            {
+                startedAt = DayStart(day);
                 return true;
-            if (minute >= end || day <= 1)
+            }
+            int duration = ScheduleDuration(start, end);
+            double elapsed = (minute - start + MinutesPerDay) % MinutesPerDay;
+            if (elapsed >= duration)
                 return false;
-            scheduleDay = day - 1;
+            startedAt = Clock(day, minute) - elapsed;
+            if (startedAt < 0d)
+                return false;
+            scheduleDay = DayAt(startedAt);
             return true;
         }
+
+        internal static bool TryGetScheduleDay(int day, float minute, int start, int end, out int scheduleDay) =>
+            TryGetScheduleStart(day, minute, start, end, out scheduleDay, out _);
 
         internal static bool IsEventDay(int day, int firstDay, int duration, int repeatEveryDays)
         {

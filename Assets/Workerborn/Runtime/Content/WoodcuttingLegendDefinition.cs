@@ -6,7 +6,7 @@ namespace Workerborn
     public sealed class WoodcuttingLegendDefinition : ScriptableObject
     {
         [SerializeField, Min(1)] private int foundingTimber = 100;
-        [SerializeField, Min(1)] private int maturationDays = 7;
+        [SerializeField, Min(1)] private int maturationDays = SeasonalCalendarRules.BrightDays;
         [SerializeField, Min(1)] private int trialTimber = 25;
         [SerializeField, Min(0)] private int foundingImportance = 20;
         [SerializeField, Min(0)] private int trialImportance = 30;

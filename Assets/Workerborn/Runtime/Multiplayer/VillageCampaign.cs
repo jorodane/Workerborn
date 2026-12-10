@@ -137,6 +137,7 @@ namespace Workerborn
             this.spawnX = spawnX;
             this.spawnZ = spawnZ;
             WorldId = Guid.TryParseExact(saved?.worldId, "N", out var id) ? id.ToString("N") : Guid.NewGuid().ToString("N");
+            VillageClockMigration.Upgrade(saved, rules);
             World = saved?.world ?? new VillageState(rules).ExportWorld();
             RestoreHarvestSites(saved);
             deadline = saved?.deadline ?? 0;
@@ -156,6 +157,8 @@ namespace Workerborn
                     throw new ArgumentException("The world belongs to a different map.");
                 var sample = new VillageState(rules).Export();
                 sample.lifeStartedAt = World.Clock;
+                sample.nutritionAt = World.Clock;
+                sample.thermalAt = World.Clock;
                 ApplyWorld(sample);
                 World = VillageState.Restore(sample, rules).ExportWorld();
                 foreach (var profile in saved.profiles)
@@ -169,7 +172,7 @@ namespace Workerborn
                     profile.character.DiscardAppearanceEdit();
                     ApplyWorld(profile.character);
                     var state = VillageState.RestorePlayer(profile.character, rules, out bool learnedSoulGrowth);
-                    if (learnedSoulGrowth || profile.character.schema < VillageState.StoryJourneySaveSchema)
+                    if (learnedSoulGrowth || profile.character.schema < VillageState.SunsetCalendarSaveSchema)
                         SaveCharacter(profile, state, teleport: false);
                     else
                     {
@@ -400,7 +403,7 @@ namespace Workerborn
         {
             state = null;
             var profile = profiles[identity];
-            if (save == null || save.schema != VillageState.CurrentSaveSchema ||
+            if (save == null || save.schema != VillageState.CurrentSaveSchema || save.clockVersion != VillageCalendar.ClockVersion ||
                 save.era != World.era || save.life != profile.character.life ||
                 (!string.IsNullOrEmpty(rules.MapId) && save.mapId != rules.MapId) ||
                 save.awaitingIncarnation != profile.character.awaitingIncarnation ||
@@ -698,12 +701,13 @@ namespace Workerborn
             if (string.IsNullOrEmpty(save.mapId))
                 save.mapId = World.mapId;
             save.era = World.era;
+            save.clockVersion = VillageCalendar.ClockVersion;
             save.campStage = World.campStage;
             save.campEstablishedAt = World.campEstablishedAt;
             save.eraProject = World.eraProject;
             save.day = World.day;
             save.minute = World.minute;
-            save.lifeDay = save.awaitingIncarnation ? 1 : Math.Max(1, World.day - (int)(save.lifeStartedAt / 1440d));
+            save.lifeDay = save.awaitingIncarnation ? 1 : Math.Max(1, World.day - VillageCalendar.DayAt(save.lifeStartedAt) + 1);
             save.farmLevel = World.farmLevel;
             save.foundationStage = World.foundationStage;
             save.timberDelivered = World.timberDelivered;
@@ -719,7 +723,7 @@ namespace Workerborn
             {
                 string jobId = save.selectedJobId ?? rules.LegacyJobId;
                 var job = !string.IsNullOrEmpty(jobId) ? rules.FindJob(jobId) : null;
-                if (job == null || save.lastJobDay != World.day || World.minute >= job.End)
+                if (job == null || !job.TryScheduleDay(World.day, World.minute, out int activeDay) || save.lastJobDay != activeDay)
                     save.jobStatus = (int)JobStatus.Failed;
             }
             if (save.jobs != null)
@@ -727,7 +731,7 @@ namespace Workerborn
                     if (record != null && record.status == JobStatus.Active)
                     {
                         var job = rules.FindJob(record.id);
-                        if (job == null || record.day != World.day || World.minute >= job.End)
+                        if (job == null || !job.TryScheduleDay(World.day, World.minute, out int activeDay) || record.day != activeDay)
                             record.status = JobStatus.Failed;
                     }
         }

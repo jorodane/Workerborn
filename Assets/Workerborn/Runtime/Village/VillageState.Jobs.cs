@@ -28,6 +28,7 @@ namespace Workerborn
         internal PartTimeJobSave JobRecord(string id) =>
             id != null && jobRecords.TryGetValue(id, out var record) ? record : null;
 
+        internal bool ActiveJobWindow => CurrentJobRule is PartTimeJobRule job && job.IsOpen(this) && LastJobDay == job.ScheduleDay(this);
         public int LastJobDay => CurrentJob?.day ?? -1;
         public JobStatus Job => CurrentJob?.status ?? JobStatus.None;
         public int JobRequirement => CurrentJob?.quantity ?? 0;
@@ -60,10 +61,10 @@ namespace Workerborn
         internal bool HasOtherActiveJob(string id) => Job == JobStatus.Active && selectedJobId != id;
 
         internal bool CanAcceptJobOffer(PartTimeJobRule job) => job != null && !AwaitingIncarnation && job.IsOpen(this) &&
-            !HasOtherActiveJob(job.Id) && JobRecord(job.Id)?.day != Day;
+            !HasOtherActiveJob(job.Id) && JobRecord(job.Id)?.day != job.ScheduleDay(this);
 
         internal bool CanCompleteJobOffer(PartTimeJobRule job) => job != null && !AwaitingIncarnation && job.IsOpen(this) &&
-            Job == JobStatus.Active && selectedJobId == job.Id && LastJobDay == Day && Inventory.AvailableCount(job.ItemId) >= JobRequirement;
+            Job == JobStatus.Active && selectedJobId == job.Id && LastJobDay == job.ScheduleDay(this) && Inventory.AvailableCount(job.ItemId) >= JobRequirement;
 
         public bool TryAcceptJob() => TryAcceptJob(Rules.DefaultJob?.Id);
 
@@ -79,7 +80,7 @@ namespace Workerborn
             if (HasOtherActiveJob(job.Id))
                 return Result(false, "진행 중인 아르바이트를 먼저 마쳐 주세요.");
             var record = JobRecord(job.Id);
-            if (record?.day == Day)
+            if (record?.day == job.ScheduleDay(this))
                 return Result(false, "오늘의 아르바이트는 이미 받았어요. 내일 다시 찾아와 주세요.");
             string document = job.DocumentItemId;
             if (!string.IsNullOrEmpty(document) && Inventory.Count(document) == 0 && !Inventory.TryAdd(document, 1))
@@ -89,7 +90,7 @@ namespace Workerborn
             record = new PartTimeJobSave
             {
                 id = job.Id,
-                day = Day,
+                day = job.ScheduleDay(this),
                 status = JobStatus.Active,
                 completions = record?.completions ?? 0,
                 quantity = OfferedQuantity(job),
@@ -108,13 +109,12 @@ namespace Workerborn
 
         internal bool TryDeliverJob(string id)
         {
-            if (Job != JobStatus.Active || selectedJobId != id || LastJobDay != Day)
+            if (Job != JobStatus.Active || selectedJobId != id)
                 return Result(false, "진행 중인 아르바이트가 없어요.");
             var job = CurrentJobRule;
-            if (!job.IsOpen(this))
+            if (!ActiveJobWindow)
             {
-                if (Minute >= job.End)
-                    ExpireJob();
+                ExpireJob();
                 return Result(false, "아르바이트 납품 시간이 아니에요.");
             }
             var record = CurrentJob;
@@ -183,7 +183,7 @@ namespace Workerborn
                         record.quantity < 0 || record.quantity > 10000 || record.gold < 0 || record.gold > 10000 ||
                         record.experience < 0 || record.experience > 100000 || record.rewardItemCount < 0 ||
                         record.rewardItemCount > 10000 || record.rewardItemCount > 0 && !ItemCatalog.Contains(record.rewardItemId) ||
-                        record.status == JobStatus.Active && (record.id != save.selectedJobId || record.quantity == 0 || record.day != Day))
+                        record.status == JobStatus.Active && (record.id != save.selectedJobId || record.quantity == 0 || record.day < Math.Max(1, Day - 1)))
                         throw new ArgumentException("Invalid part-time job record.");
                     completions += record.completions;
                     if (Rules.FindJob(record.id) != null)

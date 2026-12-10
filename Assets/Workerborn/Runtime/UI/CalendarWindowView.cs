@@ -15,23 +15,22 @@ namespace Workerborn
         private TMP_Text grid, needsText;
         private readonly List<CharacterNeed> needs = new List<CharacterNeed>();
         private int year;
-        private VillageSeason season;
+        private int month;
         private float nextRefresh;
-        private static readonly string[] Weekdays = { "월", "화", "수", "목", "금", "토", "일" };
 
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
-            var navigation = new GameObject("Season navigation", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            var navigation = new GameObject("Month navigation", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             navigation.transform.SetParent(choices, false);
             var layout = navigation.GetComponent<HorizontalLayoutGroup>();
             layout.spacing = 7f;
             layout.childControlWidth = layout.childControlHeight = layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
             navigation.GetComponent<LayoutElement>().preferredHeight = 34f;
-            AddButton("이전 계절", () => Move(-1));
+            AddButton("이전 달", () => Move(-1));
             AddButton("오늘", Today);
-            AddButton("다음 계절", () => Move(1));
+            AddButton("다음 달", () => Move(1));
             grid = Text("Calendar dates", 22f, TextAlignmentOptions.Center);
             needsText = Text("Current needs", 17f, TextAlignmentOptions.TopLeft);
             Today();
@@ -49,6 +48,7 @@ namespace Workerborn
             var text = Instantiate(status, choices);
             text.name = name;
             text.gameObject.SetActive(true);
+            text.enableAutoSizing = false;
             text.fontSize = size;
             text.alignment = alignment;
             text.raycastTarget = false;
@@ -61,16 +61,16 @@ namespace Workerborn
         private void Today()
         {
             var date = Game.State.Date;
-            year = date.Year; season = date.Season;
+            year = date.Year; month = date.Month;
             Refresh();
             scroll.verticalNormalizedPosition = 1f;
         }
 
         private void Move(int delta)
         {
-            int index = Mathf.Max(0, (year - 1) * 4 + (int)season + delta);
-            year = index / 4 + 1;
-            season = (VillageSeason)(index % 4);
+            int index = Mathf.Max(0, (year - 1) * SeasonalCalendarRules.MonthsPerYear + month - 1 + delta);
+            year = index / SeasonalCalendarRules.MonthsPerYear + 1;
+            month = index % SeasonalCalendarRules.MonthsPerYear + 1;
             Refresh();
         }
 
@@ -89,45 +89,50 @@ namespace Workerborn
                 return;
             var s = Game.State;
             var calendar = s.Rules.Calendar;
-            var shown = new VillageDate(year, season, 1, 0);
+            var shown = new VillageDate(year, month, 1);
             var today = s.Date;
-            heading.text = $"{year}년 {shown.SeasonName}";
-            status.text = $"오늘 {today.Title} · {s.OutdoorTemperature:0.#}°C  /  계절 평균 {calendar.MeanTemperature(season):0.#}°C";
-            int start = calendar.SeasonStart(year, season);
-            int firstWeekday = (int)(((long)start - 1) % 7 + 7) % 7;
-            var text = new StringBuilder("<mspace=1.15em><color=#A3D6EE>");
-            var events = new HashSet<string>();
-            foreach (var weekday in Weekdays)
-                text.Append(weekday).Append(" ");
-            text.Append("</color>\n");
-            int cells = (firstWeekday + calendar.DaysPerSeason + 6) / 7 * 7;
-            for (int cell = 0; cell < cells; cell++)
+            heading.text = $"{year}년 {month}월 · {shown.SeasonName} ({shown.HalfYearName} 반년)";
+            status.text = $"오늘: {today.Title} · {s.OutdoorTemperature:0.#}°C";
+            int start = calendar.MonthStart(year, month);
+            int length = SeasonalCalendarRules.DaysInMonth(month);
+            var text = new StringBuilder();
+            var events = new List<string>();
+            AppendFortnight(1, SeasonalCalendarRules.BrightDays, "밝은 보름");
+            text.AppendLine().AppendLine();
+            AppendFortnight(SeasonalCalendarRules.BrightDays + 1, length, "어두운 보름");
+            grid.text = text.ToString();
+            grid.GetComponent<LayoutElement>().preferredHeight = grid.GetPreferredValues(grid.text).y + 6f;
+
+            void AppendFortnight(int first, int last, string label)
             {
-                int day = cell - firstWeekday + 1;
-                if (day < 1 || day > calendar.DaysPerSeason)
-                    text.Append("  ");
-                else
+                bool festival = first == 1 && shown.IsFestival;
+                text.Append("<color=#A3D6EE><b>").Append(label).Append("</b></color>");
+                if (festival)
+                    text.Append("  <size=85%><color=#F2C96B>").Append(shown.SeasonName).Append(" 축제</color></size>");
+                text.Append("\n<mspace=1em>");
+                for (int day = first; day <= last; day++)
                 {
-                    bool marked = false;
+                    bool marked = festival;
                     foreach (var entry in Game.Settings.CalendarEvents)
                         if (entry != null && start + day - 1 > 0 && entry.OccursOn(start + day - 1, calendar))
                         {
                             marked = true;
-                            events.Add(entry.Title);
+                            if (!events.Contains(entry.Title))
+                                events.Add(entry.Title);
                         }
-                    if (today.Year == year && today.Season == season && today.DayOfSeason == day)
-                        text.Append($"<color=#F2C96B><b>{day:00}</b></color>");
+                    int local = day - first + 1;
+                    if (today.Year == year && today.Month == month && today.DayOfMonth == day)
+                        text.Append($"<color=#F2C96B><b>{local:00}</b></color>");
                     else
-                        text.Append(marked ? $"<color=#85CAED>{day:00}</color>" : day.ToString("00"));
+                        text.Append(marked ? $"<color=#85CAED>{local:00}</color>" : local.ToString("00"));
+                    if (day != last)
+                        text.Append(local % 5 == 0 ? "\n" : "  ");
                 }
-                if (cell % 7 == 6 && cell + 1 < cells)
-                    text.Append('\n');
+                text.Append("</mspace>");
             }
-            text.Append("</mspace>");
-            grid.text = text.ToString();
-            grid.GetComponent<LayoutElement>().preferredHeight = 32f + (cells / 7 + 1) * 30f;
+
             s.ReadNeeds(needs);
-            text.Clear().AppendLine("현재 욕구");
+            text.Clear().AppendLine($"이 달의 평균 기온  {calendar.MeanTemperature(shown.Season):0.#}°C").AppendLine().AppendLine("현재 욕구");
             foreach (var need in needs)
             {
                 string line = $"{need.Rule.title}  {need.Satisfaction:P0}";
@@ -135,12 +140,12 @@ namespace Workerborn
             }
             if (events.Count > 0)
             {
-                text.AppendLine().AppendLine("이 계절의 일정");
+                text.AppendLine().AppendLine("이 달의 일정");
                 foreach (string calendarEvent in events)
                     text.AppendLine("<color=#85CAED>" + calendarEvent + "</color>");
             }
             needsText.text = text.ToString().TrimEnd();
-            needsText.GetComponent<LayoutElement>().preferredHeight = 27f + needs.Count * 23f + (events.Count > 0 ? 46f + events.Count * 23f : 0f);
+            needsText.GetComponent<LayoutElement>().preferredHeight = needsText.GetPreferredValues(needsText.text).y + 6f;
         }
     }
 }

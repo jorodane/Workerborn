@@ -44,13 +44,23 @@ namespace Workerborn
                 if (AwaitingIncarnation || NeedsRest)
                     return false;
                 var rules = Rules.Nutrition;
-                int mealStart = Math.Max(MealStartedByNow(rules.breakfastMinute),
-                    Math.Max(MealStartedByNow(rules.lunchMinute), MealStartedByNow(rules.dinnerMinute)));
-                return mealStart >= 0 && Minute < mealStart + (double)Math.Clamp(rules.mealWindowMinutes, 1, 1440)
-                    && lastMealAt < (Day - 1) * 1440d + mealStart;
+                double latest = Math.Max(MealStartedAt(rules.breakfastMinute),
+                    Math.Max(MealStartedAt(rules.lunchMinute), MealStartedAt(rules.dinnerMinute)));
+                return latest >= 0d && lastMealAt < latest;
             }
         }
-        private int MealStartedByNow(int start) => start >= 0 && start < 1440 && start <= Minute ? start : -1;
+        private double MealStartedAt(int start)
+        {
+            int duration = Math.Clamp(Rules.Nutrition.mealWindowMinutes, 1, 1440);
+            if (start < 0 || start >= 1440)
+                return -1d;
+            int end = start + duration;
+            if (duration == 1440)
+                return WorldMinute - ((Minute - start + 1440) % 1440);
+            if (end > 1440)
+                end -= 1440;
+            return VillageCalendar.TryGetScheduleStart(Day, Minute, start, end, out _, out double at) ? at : -1d;
+        }
         internal float ActionSpeed => 1f - .35f * Overeating;
         public int WellFedStaminaLimit => restedStaminaLimit;
         public int MinimumStaminaLimit => Math.Min(restedStaminaLimit, Math.Max(1,

@@ -32,7 +32,8 @@ MonoBehaviour:
   dailySchedule:
   - activity: 2
     facility: {fileID: 11400000, guid: 31b9af8e384b480c8b445e4c41776ae9, type: 2}
-    weekdays: 127
+    fortnightDays: 32767
+    fortnights: 3
     startMinute: 360
     endMinute: 1200
     calendarEvent: {fileID: 0}

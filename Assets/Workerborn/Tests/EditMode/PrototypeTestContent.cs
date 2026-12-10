@@ -6,6 +6,7 @@ namespace Workerborn.Tests
     {
         internal static VillageRules Rules() => new VillageRules
         {
+            InitialMinute = 480,
             JobId = "potato_delivery",
             LegacyJobId = "potato_delivery",
             GuidedIncarnation = true,

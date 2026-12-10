@@ -17,7 +17,7 @@ namespace Workerborn.Tests
             var rules = new VillageRules
             {
                 GuidedIncarnation = true,
-                Calendar = new SeasonalCalendarRules { startingSeason = VillageSeason.Winter },
+                Calendar = new SeasonalCalendarRules { startingSeason = VillageSeason.Samhain },
                 Story = new CampaignStoryRules
                 {
                     campLeaderId = "leader",
@@ -83,7 +83,7 @@ namespace Workerborn.Tests
         {
             var rules = Rules();
             var state = VillageState.CreatePlayer(rules, default);
-            Assert.That(state.Date.Season, Is.EqualTo(VillageSeason.Winter));
+            Assert.That(state.Date.Season, Is.EqualTo(VillageSeason.Samhain));
             Assert.That(state.AwaitingIncarnation, Is.False);
             Assert.That(state.Journey, Is.EqualTo(SoulJourney.Refugee));
             Assert.That(state.IsSkillLearned(SkillId.SoulGrowth), Is.False);
@@ -182,15 +182,15 @@ namespace Workerborn.Tests
         [Test]
         public void CalendarCrossesSeasonsAndKeepsDeterministicTemperature()
         {
-            var calendar = new SeasonalCalendarRules { daysPerSeason = 28, startingSeason = VillageSeason.Winter };
-            Assert.That(calendar.DateAt(1).Title, Is.EqualTo("1년 겨울 1일"));
-            Assert.That(calendar.DateAt(28).DayOfSeason, Is.EqualTo(28));
-            Assert.That(calendar.DateAt(29).Title, Is.EqualTo("2년 봄 1일"));
-            Assert.That(calendar.DateAt(113).Title, Is.EqualTo("2년 겨울 1일"));
-            Assert.That(calendar.SeasonStart(2, VillageSeason.Summer), Is.EqualTo(57));
+            var calendar = new SeasonalCalendarRules { startingSeason = VillageSeason.Samhain };
+            Assert.That(calendar.DateAt(1).Title, Is.EqualTo("1년 1월 밝은 보름 1일"));
+            Assert.That(calendar.DateAt(89).DayOfSeason, Is.EqualTo(89));
+            Assert.That(calendar.DateAt(90).Title, Is.EqualTo("1년 4월 밝은 보름 1일"));
+            Assert.That(calendar.DateAt(355).Title, Is.EqualTo("2년 1월 밝은 보름 1일"));
+            Assert.That(calendar.SeasonStart(1, VillageSeason.Beltane), Is.EqualTo(178));
             Assert.That(calendar.Temperature(1, 840f), Is.GreaterThan(calendar.Temperature(1, 120f)));
-            Assert.That(calendar.Temperature(57, 840f), Is.GreaterThan(calendar.Temperature(1, 840f)));
-            Assert.That(calendar.Temperature(57, 840f), Is.EqualTo(calendar.Temperature(57, 840f)));
+            Assert.That(calendar.Temperature(178, 840f), Is.GreaterThan(calendar.Temperature(1, 840f)));
+            Assert.That(calendar.Temperature(178, 840f), Is.EqualTo(calendar.Temperature(178, 840f)));
         }
 
         [Test]
@@ -200,10 +200,10 @@ namespace Workerborn.Tests
             rules.Needs.needs = new[]
             {
                 new CharacterNeedRule { id = "hunger", source = NeedSource.Food },
-                new CharacterNeedRule { id = "warmth", source = NeedSource.ThermalComfort, seasons = VillageSeasons.Winter },
+                new CharacterNeedRule { id = "warmth", source = NeedSource.ThermalComfort, seasons = VillageSeasons.Samhain },
                 new CharacterNeedRule { id = "breakfast", source = NeedSource.Meal, startMinute = 480, endMinute = 600 },
-                new CharacterNeedRule { id = "reserve", source = NeedSource.ItemReserve, seasons = VillageSeasons.Winter,
-                    firstSeasonDay = 1, lastSeasonDay = 7, itemId = ItemIds.Branch, targetStock = 4 }
+                new CharacterNeedRule { id = "reserve", source = NeedSource.ItemReserve, seasons = VillageSeasons.Samhain,
+                    firstSeasonDay = 1, lastSeasonDay = 15, itemId = ItemIds.Branch, targetStock = 4 }
             };
             var state = VillageState.CreatePlayer(rules, default);
             var world = state.ExportWorld();
@@ -220,7 +220,7 @@ namespace Workerborn.Tests
             Assert.That(state.NeedSatisfaction("breakfast"), Is.EqualTo(1f));
             var restored = VillageState.RestorePlayer(state.Export(), rules, out _);
             Assert.That(restored.ThermalComfort, Is.EqualTo(state.ThermalComfort));
-            world.day = 29;
+            world.day = 90;
             world.minute = 700f;
             restored.ApplyWorld(world);
             restored.UpdateThermalComfort(12f, indoors: true, fire: false);

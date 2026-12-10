@@ -306,14 +306,14 @@ namespace Workerborn
         {
             if (!initialized || world?.legend == null || world.era < State.Era)
                 return;
-            if (IsWorldTransitioning || ChangesDateOrEra(world))
-                PresentWorldUpdate(() => ChangesDateOrEra(world), () => ApplySharedWorldNow(world, avatars, conversations));
+            if (IsWorldTransitioning || ChangesEra(world))
+                PresentWorldUpdate(() => ChangesEra(world), () => ApplySharedWorldNow(world, avatars, conversations));
             else
                 ApplySharedWorldNow(world, avatars, conversations);
         }
 
-        private bool ChangesDateOrEra(VillageWorldRecord world) =>
-            !InRebirthZone && world.era >= State.Era && (world.era != State.Era || world.day != State.Day);
+        private bool ChangesEra(VillageWorldRecord world) =>
+            !InRebirthZone && world.era > State.Era;
 
         private void ApplySharedWorldNow(VillageWorldRecord world, SessionAvatar[] avatars, ConversationSnapshot[] conversations)
         {
@@ -342,7 +342,7 @@ namespace Workerborn
                 return;
             if (save != null && State.IsPrologue && save.journey == SoulJourney.AwaitingGuide && save.awaitingIncarnation)
                 hud.SetWorldFadeTint(Color.white);
-            PresentWorldUpdate(() => ChangesDateOrEra(world) || save != null &&
+            PresentWorldUpdate(() => ChangesEra(world) || save != null &&
                 (save.life != State.Life || save.awaitingIncarnation != State.AwaitingIncarnation ||
                     incarnationCovered && State.HasDepartedForIncarnation && save.awaitingIncarnation &&
                     save.incarnationDeparture == IncarnationDeparture.None),

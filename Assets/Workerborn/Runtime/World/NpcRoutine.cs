@@ -204,8 +204,9 @@ namespace Workerborn
             UpdateFacility();
             if (state == RoutineState.Scheduled && schedule is { Activity: NpcActivity.Working, GoldPerWorkDay: > 0 } &&
                 waitingActivity == NpcActivity.Working && planned && GoalStillAvailable() && character.InReach(goalPosition, .5f) &&
-                LastPaidDay < game.State.Day && character.CharacterState.Inventory.TryAdd(ItemIds.Gold, schedule.GoldPerWorkDay))
-                LastPaidDay = game.State.Day;
+                schedule.TryGetScheduledDay(game.State, npc.Definition.Job, out int payDay) && LastPaidDay < payDay &&
+                character.CharacterState.Inventory.TryAdd(ItemIds.Gold, schedule.GoldPerWorkDay))
+                LastPaidDay = payDay;
         }
 
         private bool ContinueRecovery(NpcActivity? activity, bool canNavigate)

@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Workerborn
 {
@@ -13,11 +14,14 @@ namespace Workerborn
         [SerializeField] private NpcActivity activity;
         [SerializeField, Tooltip("Facility type to find in the current village layout. Leave empty to stay in place.")]
         private VillageFacilityType facility;
-        [SerializeField] private VillageWeekdays weekdays = VillageWeekdays.All;
+        [SerializeField, FormerlySerializedAs("weekdays"), HideInInspector] private int legacyWeekdays;
+        [SerializeField, Tooltip("Days 1–15 within either lunar fortnight. A short dark fortnight ends on day 14.")]
+        private VillageFortnightDays fortnightDays;
+        [SerializeField] private VillageFortnights fortnights = VillageFortnights.All;
         [SerializeField] private VillageSeasons seasons = VillageSeasons.All;
         [SerializeField, Range(0, 1439)] private int startMinute = 480;
         [SerializeField, Range(0, 1440)] private int endMinute = 1080;
-        [SerializeField, Tooltip("Event entries take priority over the weekly routine outside the job shift.")]
+        [SerializeField, Tooltip("Festival/event entries take priority over the fortnight routine outside the job shift.")]
         private VillageCalendarEvent calendarEvent;
         [SerializeField, Tooltip("Follow the NPC's part-time job hours and reserve this time for the workplace.")]
         private bool useJobHours;
@@ -46,35 +50,37 @@ namespace Workerborn
 
         internal static NpcScheduleEntry Resolve(NpcScheduleEntry[] entries, VillageState state, PartTimeJobDefinition job)
         {
-            NpcScheduleEntry weekly = null, special = null;
+            NpcScheduleEntry recurring = null, special = null;
             foreach (var entry in entries)
             {
                 if (entry == null)
                     continue;
                 if (entry.useJobHours)
                 {
-                    if (!entry.MatchesSeason(state.Rules.Calendar.DateAt(state.Day).Season))
-                        continue;
-                    if (entry.MatchesJob(state, job))
+                    if (entry.TryGetScheduledDay(state, job, out int workDay) && entry.MatchesDate(state.Rules.Calendar.DateAt(workDay)))
                         return entry;
                     continue;
                 }
-                if (!VillageCalendar.TryGetScheduleDay(state.Day, state.Minute, entry.startMinute, entry.endMinute, out int day) ||
-                    (entry.weekdays & VillageCalendar.Weekday(day)) == 0 || !entry.MatchesSeason(state.Rules.Calendar.DateAt(day).Season))
+                if (!entry.TryGetScheduledDay(state, job, out int day) || !entry.MatchesDate(state.Rules.Calendar.DateAt(day)))
                     continue;
                 if (entry.calendarEvent == null)
-                    weekly ??= entry;
+                    recurring ??= entry;
                 else if (entry.calendarEvent.OccursOn(day, state.Rules.Calendar))
                     special ??= entry;
             }
-            return special ?? weekly;
+            return special ?? recurring;
         }
 
-        private bool MatchesSeason(VillageSeason season) =>
-            seasons == 0 || (seasons & (VillageSeasons)(1 << (int)season)) != 0;
+        private bool MatchesDate(VillageDate date) =>
+            (seasons == 0 || (seasons & (VillageSeasons)(1 << (int)date.Season)) != 0) &&
+            VillageCalendar.MatchesFortnight(date, fortnights) &&
+            (VillageCalendar.ResolveFortnightDays(fortnightDays, legacyWeekdays) & VillageCalendar.FortnightDay(date)) != 0;
 
-        private bool MatchesJob(VillageState state, PartTimeJobDefinition job)
+        internal bool TryGetScheduledDay(VillageState state, PartTimeJobDefinition job, out int day)
         {
+            day = state.Day;
+            if (!useJobHours)
+                return VillageCalendar.TryGetScheduleDay(state.Day, state.Minute, startMinute, endMinute, out day);
             if (job == null || string.IsNullOrWhiteSpace(job.Id))
                 return false;
             var rule = state.Rules.FindJob(job.Id);
@@ -82,7 +88,16 @@ namespace Workerborn
                 return false;
             int start = rule?.Start ?? job.StartMinute;
             int end = rule?.End ?? job.EndMinute;
-            return start < end && state.Minute >= Math.Max(0, start - Math.Max(0, leadMinutes)) && state.Minute < end;
+            if (start == end)
+                return false;
+            if (start == 0 && end == 1440)
+                return true;
+            int lead = Mathf.Clamp(leadMinutes, 0, 1440 - VillageCalendar.ScheduleDuration(start, end) - 1);
+            int preparation = (start - lead + 1440) % 1440;
+            if (!VillageCalendar.TryGetScheduleStart(state.Day, state.Minute, preparation, end, out _, out double preparedAt))
+                return false;
+            day = VillageCalendar.DayAt(preparedAt + lead);
+            return true;
         }
     }
 }

@@ -662,8 +662,8 @@ namespace Workerborn
                 return "일터가 준비되면 여기에서 일자리를 안내합니다.";
             var record = s.JobRecord(job.Id);
             bool active = record?.status == JobStatus.Active;
-            bool workedToday = record?.day == s.Day;
-            bool closed = workedToday && !active || s.Minute >= job.End;
+            bool workedToday = record?.day == job.ScheduleDay(s);
+            bool closed = workedToday && !active || job.HasEnded(s);
             jobTitle.text = job.Title;
             string status = active ? "진행 중" : closed ? "마감" : jobWasOpen ? "접수 중" : "접수 전";
             string progress = active ? $"{s.Inventory.AvailableCount(job.ItemId):N0}/{record.quantity:N0}" : $"{s.OfferedQuantity(job):N0}개";

@@ -17,7 +17,7 @@ namespace Workerborn
         [SerializeField] private Button nextDay;
         [SerializeField] private TMP_Text dateLabel;
         [SerializeField] private TMP_Text emptyLabel;
-        private const int DaysAhead = 7;
+        private const int DaysAhead = SeasonalCalendarRules.BrightDays;
         private const float SlideSeconds = .18f;
         private const float RowGap = 4f;
         private readonly List<PartTimeScheduleRowView> views = new List<PartTimeScheduleRowView>();
@@ -39,6 +39,7 @@ namespace Workerborn
             internal VillageJobSchedule.Entry Job;
             internal PartTimeScheduleRowView View;
             internal float From, To;
+            internal double StartsAt;
         }
 
         private float RowHeight => rowPrefab.Rect.rect.height;
@@ -91,20 +92,21 @@ namespace Workerborn
             var current = (state.Day, Mathf.FloorToInt(state.Minute), state.Version, dayOffset, schedule.Revision);
             if (hasShown && shown == current)
                 return;
-            int previousMinute = shown.Minute;
-            bool sameDay = hasShown && shown.Day == state.Day;
+            double previousClock = hasShown ? VillageCalendar.Clock(shown.Day, shown.Minute) : -1d;
+            bool animate = hasShown && state.WorldMinute >= previousClock &&
+                (shown.Day == state.Day || state.Day == shown.Day + 1 && VillageCalendar.DayOffset(state.Minute) < 60d);
             shown = current;
             hasShown = true;
 
             if (upcomingRows > 0)
             {
-                RefreshCompact(sameDay, previousMinute);
+                RefreshCompact(animate, previousClock);
                 return;
             }
 
             bool today = dayOffset == 0;
             if (dateLabel != null)
-                dateLabel.text = VillageClockView.DateLabel(state.Day + dayOffset);
+                dateLabel.text = VillageClockView.DateLabel(state.Rules.Calendar, state.Day + dayOffset);
             if (previousDay != null)
                 previousDay.interactable = !today;
             if (nextDay != null)
@@ -115,38 +117,54 @@ namespace Workerborn
             ShowEmpty(schedule.Jobs.Count == 0);
         }
 
-        private void RefreshCompact(bool sameDay, int previousMinute)
+        private void RefreshCompact(bool animate, double previousClock)
         {
             upcoming.Clear();
+            double now = VillageCalendar.Clock(shown.Day, shown.Minute);
             foreach (var job in schedule.Jobs)
             {
-                if (shown.Minute >= job.End)
+                // An evening-spanning job stays on the HUD until its actual
+                // closing time, even when the calendar date has advanced.
+                if (!VillageCalendar.TryGetScheduleDay(shown.Day, shown.Minute, job.Start, job.End, out _) &&
+                    now >= VillageCalendar.ScheduleEnd(shown.Day, job.Start, job.End))
                     continue;
                 upcoming.Add(job);
-                if (upcoming.Count == upcomingRows)
-                    break;
             }
+            upcoming.Sort((a, b) =>
+            {
+                int order = OccurrenceStart(a).CompareTo(OccurrenceStart(b));
+                return order != 0 ? order : string.CompareOrdinal(a.Id, b.Id);
+            });
+            if (upcoming.Count > upcomingRows)
+                upcoming.RemoveRange(upcomingRows, upcoming.Count - upcomingRows);
             bool changed = upcoming.Count != compact.Count;
             for (int i = 0; !changed && i < upcoming.Count; i++)
-                changed = upcoming[i] != compact[i].Job || sameDay && JustStarted(upcoming[i], previousMinute);
+                changed = upcoming[i] != compact[i].Job || OccurrenceStart(upcoming[i]) != compact[i].StartsAt ||
+                    animate && JustStarted(upcoming[i], previousClock);
             if (changed)
-                ReflowCompact(sameDay, previousMinute);
+                ReflowCompact(animate, previousClock);
             else if (!sliding)
                 FitCompact();
             foreach (var card in compact)
                 ShowCard(card.View, card.Job, today: true);
         }
 
-        private bool JustStarted(VillageJobSchedule.Entry job, int earlier) => earlier < job.Start && shown.Minute >= job.Start;
+        private double OccurrenceStart(VillageJobSchedule.Entry job) =>
+            VillageCalendar.TryGetScheduleStart(shown.Day, shown.Minute, job.Start, job.End, out _, out double start) ?
+                start : VillageCalendar.ScheduleStart(shown.Day, job.Start, job.End);
 
-        private void ReflowCompact(bool animate, int earlier)
+        private bool JustStarted(VillageJobSchedule.Entry job, double earlier) =>
+            VillageCalendar.TryGetScheduleStart(shown.Day, shown.Minute, job.Start, job.End, out _, out double start) && earlier < start;
+
+        private void ReflowCompact(bool animate, double earlier)
         {
             ReleaseDeparting();
             rows.gameObject.SetActive(true);
             for (int i = 0; i < upcoming.Count; i++)
             {
                 var job = upcoming[i];
-                int previous = animate && JustStarted(job, earlier) ? -1 : compact.FindIndex(card => card.Job == job);
+                double startsAt = OccurrenceStart(job);
+                int previous = animate && JustStarted(job, earlier) ? -1 : compact.FindIndex(card => card.Job == job && card.StartsAt == startsAt);
                 float targetY = -i * Stride;
                 SlidingRow next;
                 if (previous >= 0)
@@ -163,7 +181,7 @@ namespace Workerborn
                     rect.anchorMax = Vector2.one;
                     rect.pivot = new Vector2(.5f, 1f);
                     rect.sizeDelta = new Vector2(0f, RowHeight);
-                    next = new SlidingRow { Job = job, View = view, From = targetY - Stride };
+                    next = new SlidingRow { Job = job, View = view, From = targetY - Stride, StartsAt = startsAt };
                     view.SetFlow(1f, false);
                     view.gameObject.SetActive(true);
                     view.PlayArrival();
@@ -259,15 +277,16 @@ namespace Workerborn
         {
             var state = game.State;
             var contract = state.JobRecord(job.Id);
-            if (today && contract?.day == shown.Day && contract.status == JobStatus.Completed)
+            bool open = VillageCalendar.TryGetScheduleDay(shown.Day, shown.Minute, job.Start, job.End, out int jobDay);
+            if (today && contract?.day == jobDay && contract.status == JobStatus.Completed)
                 return "완료";
-            if (today && shown.Minute >= job.End)
+            if (today && !open && state.WorldMinute >= VillageCalendar.ScheduleEnd(shown.Day, job.Start, job.End))
                 return "마감";
             if (game.JobFor(job.Workplace)?.IsAvailable(state) != true)
                 return "일터 준비 후";
-            if (!today || shown.Minute < job.Start)
+            if (!today || !open)
                 return "예정";
-            if (contract?.day != shown.Day)
+            if (contract?.day != jobDay)
                 return "접수 중";
             return contract.status == JobStatus.Active ? "진행 중" : "마감";
         }

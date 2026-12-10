@@ -1109,7 +1109,7 @@ namespace Workerborn.Tests
         public IEnumerator FirstLifeWaitsOnWalkableCloudsUntilTheGuideConfirmsIncarnation()
         {
             var waiting = VillageState.BeforeFirstLife(game.State.Rules);
-            waiting.AdvanceTime((1439.2f - waiting.Minute) / waiting.Rules.MinutesPerSecond);
+            waiting.AdvanceTime((float)((VillageCalendar.NextOccurrence(waiting.WorldMinute, waiting.Day, 1079) - waiting.WorldMinute) / waiting.Rules.MinutesPerSecond));
             var save = waiting.Export();
             save.ap = waiting.NextSkillCostFor(SkillId.Harvesting);
             save.skillRanks[(int)SkillId.Harvesting].learned = true;
@@ -1143,7 +1143,8 @@ namespace Workerborn.Tests
             Assert.That(game.WorldCamera.cullingMask & (1 << cloudRain.layer), Is.Zero);
             var cloudBackground = game.WorldCamera.backgroundColor;
             var fade = game.Hud.transform.Find("World transition").GetComponent<CanvasGroup>();
-            game.State.AdvanceTime(Mathf.Max(0f, (1439.5f - game.State.Minute) / game.State.Rules.MinutesPerSecond));
+            double nextSunset = VillageCalendar.NextOccurrence(game.State.WorldMinute, game.State.Day, VillageCalendar.DayStartMinute);
+            game.State.AdvanceTime((float)((nextSunset - .5d - game.State.WorldMinute) / game.State.Rules.MinutesPerSecond));
             int cloudDay = game.State.Day;
             float rolloverDeadline = Time.realtimeSinceStartup + 4f;
             while (game.State.Day == cloudDay && Time.realtimeSinceStartup < rolloverDeadline)
@@ -1808,6 +1809,38 @@ namespace Workerborn.Tests
             sky = UnityEngine.Object.FindFirstObjectByType<CozyWeather>();
             Assert.That(game.State.Day, Is.EqualTo(nextChange));
             Assert.That(sky.weatherModule.ecosystem.currentWeather, Is.SameAs(expected));
+        }
+
+        [UnityTest]
+        public IEnumerator SunsetStartsTheNewDateWithoutAFadeOrCollapseAndMidnightKeepsIt()
+        {
+            var state = game.State;
+            state.TakeHit(1);
+            int health = state.Health;
+            var position = game.Worker.StandingPosition;
+            var room = game.CurrentInterior;
+            int oldDay = state.Day;
+            double nextSunset = VillageCalendar.NextOccurrence(state.WorldMinute, oldDay, VillageCalendar.DayStartMinute);
+            state.AdvanceTime((float)((nextSunset - .5d - state.WorldMinute) / state.Rules.MinutesPerSecond));
+            yield return Until(() => state.Day == oldDay + 1, 3f);
+            var fade = game.Hud.transform.Find("World transition").GetComponent<CanvasGroup>();
+            Assert.That(game.IsWorldTransitioning, Is.False);
+            Assert.That(fade.gameObject.activeSelf, Is.False);
+            Assert.That(state.LastRestWasCollapse, Is.False);
+            Assert.That(state.Health, Is.EqualTo(health));
+            Assert.That(game.CurrentInterior, Is.SameAs(room));
+            Assert.That(Vector3.Distance(game.Worker.StandingPosition, position), Is.LessThan(.5f));
+            double midnight = VillageCalendar.NextOccurrence(state.WorldMinute, state.Day, 0);
+            state.AdvanceTime((float)((midnight - .5d - state.WorldMinute) / state.Rules.MinutesPerSecond));
+            yield return Until(() => state.Minute < 2f, 3f);
+            Assert.That(state.Day, Is.EqualTo(oldDay + 1));
+            Assert.That(game.IsWorldTransitioning, Is.False);
+
+            var calendar = game.Hud.OpenWindow("calendar");
+            yield return null;
+            var labels = calendar.GetComponentsInChildren<TMP_Text>();
+            Assert.That(labels.Any(label => label.text.Contains("밝은 보름") && label.text.Contains("어두운 보름")), Is.True);
+            Assert.That(FindButton(calendar, "다음 달"), Is.Not.Null);
         }
 
         [UnityTest]
@@ -4630,15 +4663,15 @@ namespace Workerborn.Tests
             var date = schedule.transform.Find("Schedule date").GetComponent<TMP_Text>();
             var previousDay = schedule.transform.Find("Previous schedule day").GetComponent<Button>();
             var nextDay = schedule.transform.Find("Next schedule day").GetComponent<Button>();
-            Assert.That(date.text, Is.EqualTo(VillageClockView.DateLabel(game.State.Day)));
+            Assert.That(date.text, Is.EqualTo(VillageClockView.DateLabel(game.State.Rules.Calendar, game.State.Day)));
             Assert.That(previousDay.interactable, Is.False);
-            for (int day = 1; day <= 7; day++)
+            for (int day = 1; day <= SeasonalCalendarRules.BrightDays; day++)
             {
                 nextDay.onClick.Invoke();
-                Assert.That(date.text, Is.EqualTo(VillageClockView.DateLabel(game.State.Day + day)));
+                Assert.That(date.text, Is.EqualTo(VillageClockView.DateLabel(game.State.Rules.Calendar, game.State.Day + day)));
             }
             Assert.That(nextDay.interactable, Is.False);
-            for (int day = 1; day <= 7; day++)
+            for (int day = 1; day <= SeasonalCalendarRules.BrightDays; day++)
                 previousDay.onClick.Invoke();
             Assert.That(previousDay.interactable, Is.False);
             var fullRow = map.GetComponentInChildren<PartTimeScheduleRowView>();
@@ -4698,9 +4731,9 @@ namespace Workerborn.Tests
             yield return Until(() => !guide.Visible && !miniMarker.gameObject.activeSelf && !fullMarker.gameObject.activeSelf, 2f);
             Assert.That(game.Hud.Jobs.IsPinned(game.Hud.Jobs.Jobs.Single(job => job.Id == state.Rules.JobId)), Is.True);
             yield return Until(() => !miniRow.gameObject.activeInHierarchy, 1f);
-            Assert.That(miniSchedule.transform.Find("Empty schedule").GetComponent<TMP_Text>().text, Is.EqualTo("오늘 일정 종료"));
+            Assert.That(miniSchedule.transform.Find("Empty schedule").gameObject.activeInHierarchy, Is.False);
             Assert.That(fullRow.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Job status").text,
-                Is.EqualTo("마감"));
+                Is.EqualTo("예정"));
         }
 
         [UnityTest]
@@ -4786,7 +4819,11 @@ namespace Workerborn.Tests
             state.AdvanceTime((state.Rules.JobEnd - state.Minute + 1f) / state.Rules.MinutesPerSecond);
             yield return Until(() => current.Rect.anchoredPosition.y > 0f, 1f);
             yield return Until(() => !current.gameObject.activeSelf, 1f);
-            Assert.That(view.transform.Find("Empty schedule").gameObject.activeInHierarchy, Is.True);
+            Assert.That(view.transform.Find("Empty schedule").gameObject.activeInHierarchy, Is.False);
+            var nextDate = view.GetComponentInChildren<PartTimeScheduleRowView>();
+            Assert.That(nextDate, Is.Not.Null);
+            Assert.That(nextDate.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Job status").text,
+                Is.EqualTo("예정"));
         }
 
         [UnityTest]

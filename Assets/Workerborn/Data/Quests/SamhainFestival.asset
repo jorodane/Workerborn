@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddad7b4e6d0651feb9e3769d76ad62cf, type: 3}
+  m_Name: SamhainFestival
+  m_EditorClassIdentifier: ''
+  title: 사윈 축제
+  repeatsBySeason: 1
+  season: 3
+  firstSeasonDay: 1
+  firstDay: 1
+  durationDays: 15
+  repeatEveryDays: 0

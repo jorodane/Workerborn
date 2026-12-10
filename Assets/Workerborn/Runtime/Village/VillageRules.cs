@@ -28,14 +28,19 @@ namespace Workerborn
         internal bool RequiresFoundation;
 
         internal bool IsConfigured => !string.IsNullOrWhiteSpace(Id) && !string.IsNullOrWhiteSpace(Title) &&
-            ItemCatalog.Contains(ItemId) && Start >= 0 && Start < End && End <= 1440 && Tiers is { Length: > 0 } &&
+            ItemCatalog.Contains(ItemId) && Start >= 0 && Start < 1440 && End >= 0 && End <= 1440 && Start != End && Tiers is { Length: > 0 } &&
             (string.IsNullOrEmpty(DocumentItemId) || ItemCatalog.Contains(DocumentItemId)) &&
             Array.TrueForAll(Tiers, tier => tier != null && tier.Quantity > 0 && tier.Gold >= 0 &&
                 tier.Experience >= 0 && tier.RewardItemCount >= 0 &&
                 (tier.RewardItemCount == 0 || ItemCatalog.Contains(tier.RewardItemId)));
 
         internal bool IsAvailable(VillageState state) => !RequiresFoundation || state.FarmAvailable;
-        internal bool IsOpen(VillageState state) => IsAvailable(state) && state.Minute >= Start && state.Minute < End;
+        internal bool IsOpen(VillageState state) => IsAvailable(state) && TryScheduleDay(state.Day, state.Minute, out _);
+        internal bool TryScheduleDay(int day, float minute, out int scheduledDay) =>
+            VillageCalendar.TryGetScheduleDay(day, minute, Start, End, out scheduledDay);
+        internal int ScheduleDay(VillageState state) => TryScheduleDay(state.Day, state.Minute, out int day) ? day : state.Day;
+        internal bool HasEnded(VillageState state) => !TryScheduleDay(state.Day, state.Minute, out _) &&
+            state.WorldMinute >= VillageCalendar.ScheduleEnd(state.Day, Start, End);
     }
 
     public sealed class FarmFoundationRules
@@ -74,20 +79,19 @@ namespace Workerborn
 
         public float MinutesPerSecond = 3f;
         internal string MapId;
-        public int InitialMinute = 480;
+        public int InitialMinute = VillageCalendar.DayStartMinute;
         public bool GuidedIncarnation;
         public int WakeMinute = 360;
-        public int CollapseMinute = 1440;
         public int RoomPrice = 10;
         public int FreeRestEnergy = 70;
         public int CollapseEnergy = 45;
         public float StaminaRecoveryPerSecond = 2f;
         public float SeatedRecoveryMultiplier = 2.5f;
         public NutritionRules Nutrition = new NutritionRules();
-        public int RebirthDays = 7;
+        public int RebirthDays = SeasonalCalendarRules.BrightDays;
         public int LegendFoundingTimber;
         public int LegendTrialTimber;
-        public int LegendMaturationDays = 7;
+        public int LegendMaturationDays = SeasonalCalendarRules.BrightDays;
         internal int LegendFoundingImportance = 20;
         internal int LegendTrialImportance = 30;
         public string LegendRewardItem;

@@ -9,6 +9,7 @@ namespace Workerborn
     {
         public string mapId;
         public int era = 1;
+        public int clockVersion;
         public CampPhase campStage;
         public double campEstablishedAt = -1d;
         public EraProjectSave eraProject;
@@ -26,18 +27,11 @@ namespace Workerborn
         public WoodcuttingLegend legend = new WoodcuttingLegend();
         public PlotPlacement[] plotPlacements = Array.Empty<PlotPlacement>();
 
-        public double Clock => (day - 1) * 1440d + minute;
+        public double Clock => VillageCalendar.Clock(day, minute);
 
         internal void AddMinutes(double amount)
         {
-            double clock = Clock + amount;
-            day = (int)(clock / 1440d) + 1;
-            minute = (float)(clock - (day - 1) * 1440d);
-            if (minute >= 1440f)
-            {
-                day++;
-                minute = 0;
-            }
+            VillageCalendar.FromClock(Clock + amount, out day, out minute);
         }
     }
 
@@ -55,7 +49,8 @@ namespace Workerborn
         private const int ItemDyeSaveSchema = AppearanceParametersSaveSchema + 1;
         internal const int LuckyChainSaveSchema = ItemDyeSaveSchema + 1;
         internal const int StoryJourneySaveSchema = LuckyChainSaveSchema + 1;
-        public const int CurrentSaveSchema = StoryJourneySaveSchema;
+        internal const int SunsetCalendarSaveSchema = StoryJourneySaveSchema + 1;
+        public const int CurrentSaveSchema = SunsetCalendarSaveSchema;
         public const int LevelLimit = 200;
         private double lifeStartedAt;
         public bool AwaitingIncarnation { get; private set; }
@@ -128,7 +123,7 @@ namespace Workerborn
         public int Era { get; private set; } = 1;
         public int CharacterLimit { get; private set; }
         public int RequirementCharacters { get; private set; } = 1;
-        public double WorldMinute => (Day - 1) * 1440d + Minute;
+        public double WorldMinute => VillageCalendar.Clock(Day, Minute);
         public double LifeMinutes => AwaitingIncarnation ? 0 : Math.Max(0, WorldMinute - lifeStartedAt);
         public double RebirthMinutesLeft => Math.Max(0, Rules.RebirthDays * 1440d - LifeMinutes);
         public bool CanRebirth => !AwaitingIncarnation && !IsPrologue && RebirthMinutesLeft <= 0;
@@ -300,6 +295,7 @@ namespace Workerborn
         {
             mapId = Rules.MapId,
             era = Era,
+            clockVersion = VillageCalendar.ClockVersion,
             campStage = CampStage, campEstablishedAt = CampEstablishedAt, eraProject = eraProject,
             day = Day,
             minute = Minute,
@@ -318,7 +314,6 @@ namespace Workerborn
 
         internal void ApplyWorld(VillageWorldRecord world)
         {
-            int previousDay = Day;
             int requirementCharacters = Math.Max(1, world.requirementCharacters);
             var foundationStage = Rules.Foundation == null ? FarmFoundationStage.Built : (FarmFoundationStage)world.foundationStage;
             bool expansionPending = Rules.HasExpansionQuest && world.expansionReady;
@@ -332,7 +327,7 @@ namespace Workerborn
             Day = world.day;
             Minute = world.minute;
             SyncNutrition();
-            LifeDay = AwaitingIncarnation ? 1 : Math.Max(1, Day - (int)(lifeStartedAt / 1440d));
+            UpdateLifeDay();
             FarmLevel = world.farmLevel;
             FoundationStage = foundationStage;
             TimberDelivered = world.timberDelivered;
@@ -345,7 +340,7 @@ namespace Workerborn
             Legend = world.legend;
             if (FoundationStage >= FarmFoundationStage.SelectingSite && changed)
                 RemoveDocument(Inventory, Rules.Foundation?.DocumentItemId);
-            if (Job == JobStatus.Active && (Day != previousDay || Minute >= CurrentJobRule.End))
+            if (Job == JobStatus.Active && !ActiveJobWindow)
             {
                 ExpireJob();
                 changed = true;
@@ -358,6 +353,7 @@ namespace Workerborn
         {
             lifeStartedAt = world.Clock;
             nutritionAt = world.Clock;
+            thermalAt = world.Clock;
             ApplyWorld(world);
         }
 

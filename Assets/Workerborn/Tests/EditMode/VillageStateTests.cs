@@ -356,7 +356,7 @@ namespace Workerborn.Tests
         [Test]
         public void TimeAdvancesAtTheConfiguredRateAndDialogueCanPauseIt()
         {
-            var state = new VillageState();
+            var state = new VillageState(new VillageRules { InitialMinute = 480 });
             state.AdvanceTime(10f);
             Assert.That(state.Minute, Is.EqualTo(510f));
             state.AdvanceTime(10f, true);
@@ -366,7 +366,7 @@ namespace Workerborn.Tests
         [Test]
         public void AnimalDamageUsesHealthAndFollowsTheExistingCollapseFlow()
         {
-            var state = new VillageState();
+            var state = new VillageState(new VillageRules { InitialMinute = 480 });
             Assert.That(state.TakeHit(7), Is.EqualTo(7));
             Assert.That(state.Health, Is.EqualTo(state.HealthLimit - 7));
             Assert.That(state.Energy, Is.EqualTo(state.StaminaLimit));
@@ -1272,7 +1272,7 @@ namespace Workerborn.Tests
         [Test]
         public void WorkUsesNourishmentAndMealsAreOncePerWindowAcrossSaves()
         {
-            var state = new VillageState();
+            var state = new VillageState(new VillageRules { InitialMinute = 480 });
             double fed = state.Export().nourishment;
             Assert.That(state.Inventory.TryAdd(ItemIds.Bread, 3), Is.True);
             Assert.That(state.SpendWorkStamina(30d), Is.True);
@@ -1303,7 +1303,7 @@ namespace Workerborn.Tests
         {
             var save = new VillageState().Export();
             save.minute = 11 * 60;
-            save.nutritionAt = save.minute;
+            save.nutritionAt = VillageCalendar.Clock(save.day, save.minute);
             save.nourishment = .60d;
             var state = VillageState.Restore(save);
             Assert.That(state.NpcMealDue, Is.False);

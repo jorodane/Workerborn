@@ -32,7 +32,8 @@ MonoBehaviour:
   dailySchedule:
   - activity: 6
     facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
-    weekdays: 127
+    fortnightDays: 32767
+    fortnights: 3
     startMinute: 480
     endMinute: 540
     productionMode: 0
@@ -43,7 +44,8 @@ MonoBehaviour:
     personalFoodReserve: 2
   - activity: 6
     facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
-    weekdays: 127
+    fortnightDays: 32767
+    fortnights: 3
     startMinute: 720
     endMinute: 780
     productionMode: 0
@@ -54,7 +56,8 @@ MonoBehaviour:
     personalFoodReserve: 2
   - activity: 6
     facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
-    weekdays: 127
+    fortnightDays: 32767
+    fortnights: 3
     startMinute: 1080
     endMinute: 1140
     productionMode: 0
@@ -65,7 +68,8 @@ MonoBehaviour:
     personalFoodReserve: 2
   - activity: 2
     facility: {fileID: 11400000, guid: 61f53cc46c40582998d11361001ab891, type: 2}
-    weekdays: 127
+    fortnightDays: 32767
+    fortnights: 3
     startMinute: 360
     endMinute: 1200
     productionMode: 2
@@ -76,7 +80,8 @@ MonoBehaviour:
     personalFoodReserve: 2
   - activity: 4
     facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
-    weekdays: 127
+    fortnightDays: 32767
+    fortnights: 3
     startMinute: 1200
     endMinute: 360
     productionMode: 0

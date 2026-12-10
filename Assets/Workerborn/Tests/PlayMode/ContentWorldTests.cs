@@ -165,7 +165,11 @@ namespace Workerborn.Tests
             Assert.That(game.Interactables.Count, Is.EqualTo(4)); // three refugees + the relic
             Assert.That(game.BuildPlots.Count(), Is.EqualTo(4)); // two future-era plots
             Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.Refugee));
-            Assert.That(game.State.Date.Season, Is.EqualTo(VillageSeason.Winter));
+            Assert.That(game.State.Date.Season, Is.EqualTo(VillageSeason.Samhain));
+            Assert.That(game.State.Date.IsFestival, Is.True);
+            Assert.That(game.State.Minute, Is.EqualTo(1080f).Within(1f));
+            Assert.That(game.Settings.CalendarEvents.Any(calendarEvent => calendarEvent.Title == "사윈 축제" &&
+                calendarEvent.OccursOn(game.State.Day, game.State.Rules.Calendar)), Is.True);
             Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.False);
             Assert.That(game.State.FacilityAt("refugee-shelter"), Is.Null);
             Assert.That(game.State.FacilityAt("camp-kitchen"), Is.Null);
@@ -187,6 +191,9 @@ namespace Workerborn.Tests
             Assert.That(station.Capacity("firewood"), Is.Positive);
             Assert.That(station.Capacity("rabbit_meat"), Is.Positive);
 
+            // Observe the actual daylight work routine, after one night has elapsed.
+            game.State.AdvanceTime((float)((VillageCalendar.NextOccurrence(game.State.WorldMinute, game.State.Day, 480) -
+                game.State.WorldMinute) / game.State.Rules.MinutesPerSecond));
             float previousScale = Time.timeScale;
             try
             {
@@ -512,6 +519,7 @@ namespace Workerborn.Tests
             Set(settings, "dialogueOffers", Array.Empty<DialogueOffer>());
             Set(settings, "npcConversations", Array.Empty<NpcConversation>());
             Set(settings, "plotFacilities", Array.Empty<PlotFacilityDefinition>());
+            Set(settings, "startHour", 8);
             Set(settings, "minutesPerSecond", .1f);
             var camera = Child(worldRoot.transform, "Camera").gameObject.AddComponent<Camera>();
             var rig = camera.gameObject.AddComponent<VillageCameraRig>();

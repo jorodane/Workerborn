@@ -7,6 +7,9 @@ namespace Workerborn
     {
         [SerializeField] private string title;
         [SerializeField] private bool repeatsBySeason;
+        [SerializeField] private bool repeatsEachFortnight;
+        [SerializeField] private VillageFortnights fortnights = VillageFortnights.All;
+        [SerializeField, Min(1)] private int firstFortnightDay = 1;
         [SerializeField] private VillageSeason season;
         [SerializeField, Min(1)] private int firstSeasonDay = 1;
         public string Title => string.IsNullOrWhiteSpace(title) ? name : title;
@@ -19,9 +22,14 @@ namespace Workerborn
 
         internal bool OccursOn(int day, SeasonalCalendarRules calendar)
         {
+            if (day < 1)
+                return false;
+            var date = calendar.DateAt(day);
+            if (repeatsEachFortnight)
+                return VillageCalendar.MatchesFortnight(date, fortnights) && date.DayOfFortnight >= firstFortnightDay &&
+                    (long)date.DayOfFortnight < (long)firstFortnightDay + durationDays;
             if (!repeatsBySeason)
                 return OccursOn(day);
-            var date = calendar.DateAt(day);
             return date.Season == season && date.DayOfSeason >= firstSeasonDay &&
                 (long)date.DayOfSeason < (long)firstSeasonDay + durationDays;
         }

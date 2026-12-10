@@ -402,19 +402,21 @@ MonoBehaviour:
       remark: 저녁거리가 남아 있었으면 좋겠어.
   calendarEvents:
   - {fileID: 11400000, guid: 8af6b5cd1e175e5fb27803e33172e456, type: 2}
+  - {fileID: 11400000, guid: 31be8f9ce8865832b20bd5a8564f07e2, type: 2}
+  - {fileID: 11400000, guid: da9f3b05e2f1562ead01e227402d88bf, type: 2}
+  - {fileID: 11400000, guid: 824564b39a9a5eea8586f92c4822e877, type: 2}
+  - {fileID: 11400000, guid: 802a2f8587db50938d455bf7d88ad658, type: 2}
   calendar:
-    daysPerSeason: 28
     startingSeason: 0
     startingDayOfSeason: 1
-    springTemperature: 11
-    summerTemperature: 25
-    autumnTemperature: 13
-    winterTemperature: -4
+    imbolcTemperature: 11
+    beltaneTemperature: 25
+    lughnasadhTemperature: 13
+    samhainTemperature: -4
     dailyTemperatureSwing: 5
-  startHour: 8
+  startHour: 18
   minutesPerSecond: 3
   wakeHour: 6
-  collapseHour: 24
   roomPrice: 10
   freeRestEnergy: 70
   collapseEnergy: 45
@@ -433,7 +435,7 @@ MonoBehaviour:
     hungryStaminaFraction: 0.55
     breadFullness: 20
     breadNourishment: 0.33
-  rebirthDays: 7
+  rebirthDays: 15
   healthPerLevel: 2
   staminaPerLevel: 1
   apPerLevel: 2
@@ -466,7 +468,8 @@ MonoBehaviour:
         item: {fileID: 0}
         minimum: 1
         activity: 3
-        weekdays: 127
+        fortnightDays: 32767
+        fortnights: 3
         calendarEvent: {fileID: 0}
   - recipient: {fileID: 11400000, guid: 75726c5d35e65ed692974f034a75ba62, type: 2}
     openOnTalk: 0
@@ -482,7 +485,8 @@ MonoBehaviour:
         item: {fileID: 0}
         minimum: 1
         activity: 4
-        weekdays: 127
+        fortnightDays: 32767
+        fortnights: 3
         calendarEvent: {fileID: 0}
       - kind: 7
         invert: 0
@@ -490,7 +494,8 @@ MonoBehaviour:
         item: {fileID: 0}
         minimum: 1
         activity: 0
-        weekdays: 31
+        fortnightDays: 1023
+        fortnights: 3
         calendarEvent: {fileID: 0}
   - recipient: {fileID: 11400000, guid: 75726c5d35e65ed692974f034a75ba62, type: 2}
     openOnTalk: 0
@@ -498,7 +503,7 @@ MonoBehaviour:
       keyword: 오늘 일은 끝났나요?
       action: 10
       smallTalk: 1
-      text: 주말 저녁엔 마을이 한적해서 좋아. 너도 앉았다 갈래?
+      text: 보름 끝자락 저녁엔 마을이 한적해서 좋아. 너도 앉았다 갈래?
       requirements:
       - kind: 6
         invert: 0
@@ -506,7 +511,8 @@ MonoBehaviour:
         item: {fileID: 0}
         minimum: 1
         activity: 4
-        weekdays: 127
+        fortnightDays: 32767
+        fortnights: 3
         calendarEvent: {fileID: 0}
       - kind: 7
         invert: 0
@@ -514,7 +520,8 @@ MonoBehaviour:
         item: {fileID: 0}
         minimum: 1
         activity: 0
-        weekdays: 96
+        fortnightDays: 31744
+        fortnights: 3
         calendarEvent: {fileID: 0}
   - recipient: {fileID: 11400000, guid: 5f87d23331cb5150b090dcb78b7030a8, type: 2}
     openOnTalk: 0
@@ -530,5 +537,6 @@ MonoBehaviour:
         item: {fileID: 0}
         minimum: 1
         activity: 4
-        weekdays: 127
+        fortnightDays: 32767
+        fortnights: 3
         calendarEvent: {fileID: 0}

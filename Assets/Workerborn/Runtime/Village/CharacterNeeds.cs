@@ -12,6 +12,8 @@ namespace Workerborn
         public NeedSource source;
         public VillageSeasons seasons = VillageSeasons.All;
         public int firstSeasonDay = 1, lastSeasonDay;
+        public VillageFortnights fortnights = VillageFortnights.All;
+        public int firstFortnightDay = 1, lastFortnightDay;
         public int repeatEveryDays;
         public int startMinute, endMinute = 1440;
         public string itemId;
@@ -22,15 +24,17 @@ namespace Workerborn
         internal bool IsActive(SeasonalCalendarRules calendar, int day, float minute, out double periodStart)
         {
             periodStart = -1d;
-            if (!VillageCalendar.TryGetScheduleDay(day, minute, startMinute, endMinute, out int startDay))
+            if (!VillageCalendar.TryGetScheduleStart(day, minute, startMinute, endMinute, out int startDay, out double startedAt))
                 return false;
             var date = calendar.DateAt(startDay);
             int first = Math.Max(1, firstSeasonDay);
             if ((seasons & (VillageSeasons)(1 << (int)date.Season)) == 0 || date.DayOfSeason < first ||
                 lastSeasonDay > 0 && date.DayOfSeason > lastSeasonDay ||
+                !VillageCalendar.MatchesFortnight(date, fortnights) || date.DayOfFortnight < Math.Max(1, firstFortnightDay) ||
+                lastFortnightDay > 0 && date.DayOfFortnight > lastFortnightDay ||
                 repeatEveryDays > 0 && (date.DayOfSeason - first) % repeatEveryDays != 0)
                 return false;
-            periodStart = (startDay - 1) * 1440d + startMinute;
+            periodStart = startedAt;
             return true;
         }
     }
@@ -47,9 +51,9 @@ namespace Workerborn
             new CharacterNeedRule { id = "food", title = "식사", source = NeedSource.Food, complainBelow = .32f, remark = "먹을 게 조금 더 있었으면 좋겠어." },
             new CharacterNeedRule { id = "rest", title = "휴식", source = NeedSource.Rest, complainBelow = .20f, remark = "잠깐 쉴 수 있으면 좋겠는데." },
             new CharacterNeedRule { id = "warmth", title = "온기", source = NeedSource.ThermalComfort,
-                seasons = VillageSeasons.Spring | VillageSeasons.Autumn | VillageSeasons.Winter, remark = "몸을 녹일 만한 곳이 있었으면 좋겠어." },
+                seasons = VillageSeasons.Imbolc | VillageSeasons.Lughnasadh | VillageSeasons.Samhain, remark = "몸을 녹일 만한 곳이 있었으면 좋겠어." },
             new CharacterNeedRule { id = "cooling", title = "시원함", source = NeedSource.ThermalComfort,
-                seasons = VillageSeasons.Summer, remark = "조금 시원한 곳에서 쉬고 싶어." },
+                seasons = VillageSeasons.Beltane, remark = "조금 시원한 곳에서 쉬고 싶어." },
             new CharacterNeedRule { id = "breakfast", title = "아침 식사", source = NeedSource.Meal,
                 startMinute = 480, endMinute = 600, remark = "아직 아침을 먹지 못했어." },
             new CharacterNeedRule { id = "lunch", title = "점심 식사", source = NeedSource.Meal,
@@ -57,7 +61,7 @@ namespace Workerborn
             new CharacterNeedRule { id = "dinner", title = "저녁 식사", source = NeedSource.Meal,
                 startMinute = 1080, endMinute = 1200, remark = "저녁거리가 남아 있었으면 좋겠어." },
             new CharacterNeedRule { id = "winter-preparation", title = "월동 준비", source = NeedSource.ItemReserve,
-                seasons = VillageSeasons.Winter, firstSeasonDay = 1, lastSeasonDay = 7, itemId = "firewood",
+                seasons = VillageSeasons.Samhain, firstSeasonDay = 1, lastSeasonDay = SeasonalCalendarRules.BrightDays, itemId = "firewood",
                 targetStock = 3, complainBelow = .2f, remark = "추운 날을 대비할 장작을 마련해 두고 싶어." }
         };
     }

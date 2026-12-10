@@ -49,7 +49,7 @@ namespace Workerborn.Tests
         [Test]
         public void AuthoredJobsAndFacilitiesKeepIndependentIdsOnSaveAndReload()
         {
-            var rules = new VillageRules { GuidedIncarnation = false };
+            var rules = new VillageRules { GuidedIncarnation = false, InitialMinute = 480 };
             var first = new PartTimeJobRule
             {
                 Id = "branch_bundle", Title = "나뭇가지 묶음", ItemId = ItemIds.Branch,

@@ -73,7 +73,7 @@ namespace Workerborn
                     if (!s.JobWindowOpen)
                         return null;
                     var jobProvider = JobProvider(s.CurrentJobRule?.Id);
-                    return s.Job == JobStatus.Active ? FarmJobTrackingTarget(jobProvider) : s.LastJobDay != s.Day ? jobProvider : null;
+                    return s.Job == JobStatus.Active ? FarmJobTrackingTarget(jobProvider) : s.LastJobDay != s.CurrentJobRule.ScheduleDay(s) ? jobProvider : null;
                 case VillageQuestPage.FarmJob:
                     return s.JobWindowOpen ? FarmJobTrackingTarget(provider) : null;
                 case VillageQuestPage.Expansion when s.FarmUpgradePending:

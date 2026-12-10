@@ -101,13 +101,12 @@ MonoBehaviour:
   turnRight: {fileID: 3094330708855449807, guid: b4ae722a24b2a8d4b98cbe5ddda51e41, type: 3}
   campaignStory: {fileID: 11400000, guid: e7035d40ff1f512a8d81daa9cb4f07b9, type: 2}
   calendar:
-    daysPerSeason: 28
     startingSeason: 3
     startingDayOfSeason: 1
-    springTemperature: 11
-    summerTemperature: 25
-    autumnTemperature: 13
-    winterTemperature: -4
+    imbolcTemperature: 11
+    beltaneTemperature: 25
+    lughnasadhTemperature: 13
+    samhainTemperature: -4
     dailyTemperatureSwing: 5
   needs:
     comfortLow: 15
@@ -215,7 +214,7 @@ MonoBehaviour:
       source: 4
       seasons: 8
       firstSeasonDay: 1
-      lastSeasonDay: 7
+      lastSeasonDay: 15
       repeatEveryDays: 0
       startMinute: 0
       endMinute: 1440
@@ -225,10 +224,13 @@ MonoBehaviour:
       remark: 추운 날을 대비할 장작을 마련해 두고 싶어.
   calendarEvents:
   - {fileID: 11400000, guid: 8af6b5cd1e175e5fb27803e33172e456, type: 2}
-  startHour: 8
+  - {fileID: 11400000, guid: 31be8f9ce8865832b20bd5a8564f07e2, type: 2}
+  - {fileID: 11400000, guid: da9f3b05e2f1562ead01e227402d88bf, type: 2}
+  - {fileID: 11400000, guid: 824564b39a9a5eea8586f92c4822e877, type: 2}
+  - {fileID: 11400000, guid: 802a2f8587db50938d455bf7d88ad658, type: 2}
+  startHour: 18
   minutesPerSecond: 3
   wakeHour: 6
-  collapseHour: 24
   roomPrice: 10
   freeRestEnergy: 70
   collapseEnergy: 45
@@ -247,7 +249,7 @@ MonoBehaviour:
     hungryStaminaFraction: 0.55
     breadFullness: 20
     breadNourishment: 0.33
-  rebirthDays: 7
+  rebirthDays: 15
   healthPerLevel: 2
   staminaPerLevel: 1
   apPerLevel: 2

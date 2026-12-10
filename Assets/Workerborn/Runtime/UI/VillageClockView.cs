@@ -9,13 +9,16 @@ namespace Workerborn
         [SerializeField] private TMP_Text timeText;
         [SerializeField] private TMP_Text dateText;
         [SerializeField] private TMP_Text weatherText;
-        private static readonly string[] Weekdays = { "월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일" };
         private VillagePrototype game;
         private int shownDay, shownMinute = -1;
         private bool showingTimeless;
 
         internal static string TimeLabel(int minute) => $"{minute / 60:00}:{minute % 60:00}";
-        internal static string DateLabel(int day) => $"{day}일 · {Weekdays[VillageCalendar.WeekdayIndex(day)]}";
+        internal static string DateLabel(SeasonalCalendarRules calendar, int day)
+        {
+            var date = calendar.DateAt(day);
+            return $"{date.Year}년 {date.Month}월\n{date.FortnightName} {date.DayOfFortnight}일";
+        }
 
         internal void Bind(VillagePrototype owner)
         {
@@ -63,7 +66,8 @@ namespace Workerborn
             if (shownDay != state.Day)
             {
                 shownDay = state.Day;
-                dateText.text = $"{state.Date.Title}\n{Weekdays[state.Date.Weekday]} · 달력";
+                var date = state.Date;
+                dateText.text = $"{date.Year}년 {date.Month}월 · {date.SeasonName}{(date.IsFestival ? " 축제" : "")}\n{date.FortnightName} {date.DayOfFortnight}일";
             }
         }
     }

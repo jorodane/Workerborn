@@ -756,9 +756,10 @@ namespace Workerborn
             }
             TryWorldTransition(() =>
             {
+                int dayBeforeSleep = state.Day;
                 bool rested = state.TrySleep(paidRoom, IsOnline);
                 if (rested)
-                    BeginDay(resetResources: !IsOnline);
+                    BeginDay(resetResources: !IsOnline && dayBeforeSleep != state.Day);
                 else
                     sleeper.BeginBedRest(bed, WorkerRestPose.Wake);
                 hud.ShowToast(state.LastMessage);
@@ -1239,7 +1240,7 @@ namespace Workerborn
             if (AwaitingWorldCommand)
                 return;
             float elapsed = Time.deltaTime;
-            if (!InRebirthZone && (IsOnline ? State.NeedsRest : State.WillAdvanceDay(elapsed, paused: false)))
+            if (!InRebirthZone && State.NeedsRest)
             {
                 float delay = State.AwaitingIncarnation ? 0f : worker.BeginCollapse();
                 TryWorldTransition(() => TickClock(elapsed), coverDelay: delay);
@@ -1261,11 +1262,15 @@ namespace Workerborn
         {
             int day = State.Day;
             bool rested = IsOnline ? State.RecoverInSharedWorld() : State.AdvanceTime(elapsed);
-            if (State.AwaitingIncarnation && State.Day != day)
+            if (!rested && State.Day != day)
+            {
                 ResetDailyResources();
+                // Date advancement never triggers a collapse, travel or fade.
+                hud.RefreshWindows();
+            }
             if (rested)
             {
-                BeginDay(resetResources: !IsOnline);
+                BeginDay(resetResources: !IsOnline && day != State.Day);
                 hud.CloseDialogue();
                 hud.ShowToast(State.LastMessage);
                 SaveGame(false);

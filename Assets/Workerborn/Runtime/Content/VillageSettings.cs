@@ -65,11 +65,9 @@ namespace Workerborn
         [SerializeField, Min(0.1f)]
         private float minutesPerSecond = 3f;
         [SerializeField, Range(0, 23)]
-        private int startHour = 8;
+        private int startHour = 18;
         [SerializeField, Range(0, 23)]
         private int wakeHour = 6;
-        [SerializeField, Range(1, 24)]
-        private int collapseHour = 24;
         [SerializeField, Min(0)]
         private int roomPrice = 10;
         [SerializeField, Range(1, 100)]
@@ -83,7 +81,7 @@ namespace Workerborn
         [SerializeField] private NutritionRules nutrition = new NutritionRules();
         [Header("Progression")]
         [SerializeField, Min(1)]
-        private int rebirthDays = 7;
+        private int rebirthDays = SeasonalCalendarRules.BrightDays;
         [SerializeField, Min(0)]
         private int healthPerLevel = 2;
         [SerializeField, Min(0)]
@@ -217,7 +215,6 @@ namespace Workerborn
                 InitialMinute = Mathf.Clamp(startHour, 0, 23) * 60,
                 Nutrition = nutrition ?? new NutritionRules(),
                 WakeMinute = wakeHour * 60,
-                CollapseMinute = collapseHour * 60,
                 RoomPrice = roomPrice,
                 FreeRestEnergy = freeRestEnergy,
                 CollapseEnergy = collapseEnergy,
