@@ -29,13 +29,15 @@ namespace Workerborn
         internal readonly string Id, Name;
         internal readonly PlotFootprint Footprint;
         internal readonly bool Replaceable;
+        internal readonly MaterialRequirement[] ConstructionMaterials;
 
-        internal PlotFacilityRule(string id, string name, PlotFootprint footprint, bool replaceable)
+        internal PlotFacilityRule(string id, string name, PlotFootprint footprint, bool replaceable, MaterialRequirement[] materials = null)
         {
             Id = id;
             Name = name;
             Footprint = footprint;
             Replaceable = replaceable;
+            ConstructionMaterials = materials ?? Array.Empty<MaterialRequirement>();
         }
     }
 
@@ -84,7 +86,7 @@ namespace Workerborn
             return captured?.ToArray() ?? plotPlacements;
         }
 
-        internal bool CanInstallFacility(string plotId, int choice, out string reason)
+        internal bool CanInstallFacility(string plotId, int choice, out string reason, bool checkMaterials = true)
         {
             if (plotId == null || !Rules.BuildPlots.TryGetValue(plotId, out var available) || Era < available.FirstEra ||
                 (uint)choice >= Rules.PlotFacilities.Length || Rules.PlotFacilities[choice] is not PlotFacilityRule facility ||
@@ -94,6 +96,18 @@ namespace Workerborn
                 return false;
             }
 
+            if (HasJourneyStory && CampStage == CampPhase.Establish)
+                foreach (var required in Rules.Story.campFacilities)
+                    if (required.plotId == plotId && required.facilityId != facility.Id)
+                    {
+                        reason = "캠프 계획에 지정된 시설을 먼저 설치해 주세요.";
+                        return false;
+                    }
+            if (checkMaterials && IsPrologue && Journey == SoulJourney.Refugee)
+            {
+                reason = "먼저 캠프 준비 이야기를 들어 보세요.";
+                return false;
+            }
             string installed = FacilityAt(plotId);
             if (installed == facility.Id)
             {
@@ -105,6 +119,13 @@ namespace Workerborn
                 reason = "설치된 시설을 변경할 수 없어요.";
                 return false;
             }
+            if (checkMaterials)
+                foreach (var row in facility.ConstructionMaterials)
+                    if (Inventory.AvailableCount(row.itemId) < row.quantity)
+                    {
+                        reason = $"{ItemCatalog.Get(row.itemId).Name} {row.quantity:N0}개가 필요해요.";
+                        return false;
+                    }
             reason = null;
             return true;
         }
@@ -115,12 +136,23 @@ namespace Workerborn
                 return Result(false, reason);
 
             var facility = Rules.PlotFacilities[choice];
+            var bag = Inventory.Copy();
+            foreach (var row in facility.ConstructionMaterials)
+                if (!bag.TryRemove(row.itemId, row.quantity))
+                    return Result(false, "시설 건설 재료가 부족해요.");
+            Inventory.ReplaceWith(bag);
+            RecordPlotPlacement(plotId, facility.Id);
+            CheckCampConstruction();
+            return Result(true, $"{facility.Name} 설치 완료");
+        }
+
+        private void RecordPlotPlacement(string plotId, string facilityId)
+        {
             int slot = Array.FindIndex(plotPlacements, entry => entry.plotId == plotId);
             var placements = new PlotPlacement[plotPlacements.Length + (slot < 0 ? 1 : 0)];
             plotPlacements.CopyTo(placements, 0);
-            placements[slot < 0 ? placements.Length - 1 : slot] = new PlotPlacement { plotId = plotId, facilityId = facility.Id };
+            placements[slot < 0 ? placements.Length - 1 : slot] = new PlotPlacement { plotId = plotId, facilityId = facilityId };
             plotPlacements = placements;
-            return Result(true, $"{facility.Name} 설치 완료");
         }
 
         private bool ApplyPlotPlacements(PlotPlacement[] placements)

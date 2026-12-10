@@ -29,6 +29,11 @@ namespace Workerborn
                 rules.MapId = map.Id;
             }
             rules.GuidedIncarnation = rebirthZone != null && rebirthZone.CanGuideIncarnation;
+            if (rules.Story != null && !rules.GuidedIncarnation)
+            {
+                Debug.LogError("A campaign story requires a configured incarnation area with a guide.", this);
+                rules.Story = null;
+            }
             foreach (var plot in mapRoot.GetComponentsInChildren<VillagePlot>(true))
             {
                 if (!plot.IsConfigured || !buildPlots.TryAdd(plot.Id, plot))

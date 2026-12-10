@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   id: campcook
   displayName: 모이라
-  occupation: 조리와 시설 관리
+  occupation: 캠프 대표 · 조리와 시설 관리
   role: 6
   appearance: {fileID: 11400000, guid: d9ca2b88fd4f50febd7e846d65f10e43, type: 2}
   dialogue: {fileID: 11400000, guid: 1736f447a5bf5224b8e1adfedb142906, type: 2}

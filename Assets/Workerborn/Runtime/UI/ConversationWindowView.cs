@@ -32,7 +32,7 @@ namespace Workerborn
         private ConversationInteraction interaction;
         private DialogueTopicDefinition topic;
         private bool atOpening, smallTalkOpen;
-        private bool confirmingRebirth, confirmingEra, waitingForWorldReply;
+        private bool confirmingRebirth, confirmingEra, waitingForWorldReply, resumeGuideAfterReply;
         private UiActionView nextPage, goBack;
         private Sprite lockedIcon;
         private int replyCount;
@@ -97,7 +97,7 @@ namespace Workerborn
             interaction = current;
             npc = current.Target;
             presentedText = followUp = null;
-            waitingForWorldReply = false;
+            waitingForWorldReply = resumeGuideAfterReply = false;
             confirmingRebirth = confirmingEra = false;
             advancedFrame = -1;
             seenSequenceLine = -1;
@@ -569,6 +569,38 @@ namespace Workerborn
             var r = s.Rules;
             switch (action)
             {
+                case DialogueAction.CampWork:
+                    Reply("캠프 마련을 돕는다", () => RespondToWorld(CampaignAction.AcceptCampWork, VillagePrototype.SubjectId(npc)));
+                    return prose;
+                case DialogueAction.CampSurvival:
+                    return prose;
+                case DialogueAction.Wish:
+                    if (s.CanMakeWish)
+                        Reply("부족함 없이 살고 싶다", () => Game.PerformWorld(CampaignAction.MakeWish, VillagePrototype.SubjectId(npc)));
+                    return prose;
+                case DialogueAction.EraGuidance:
+                    Reply(s.IsSkillLearned(SkillId.SoulGrowth) ? "시대 목표를 받는다" : "영혼의 성장과 시대 목표를 받는다",
+                        () => RespondToWorld(CampaignAction.ReceiveEraGoal, resumeGuide: true));
+                    return prose + (s.EraGoal != null ? $"\n<page>\n{s.EraGoal.title}\n{s.EraGoal.description}" : "");
+                case DialogueAction.EraProposal:
+                    if (confirmingEra)
+                        return RebirthResponse(s, prose);
+                    var goal = s.EraGoal;
+                    if (goal == null)
+                        return prose;
+                    if (s.EraGoalProposed)
+                        Reply("시대 환생", () => { confirmingEra = true; Refresh(); });
+                    else
+                    {
+                        if (s.CanContributeEraGoal)
+                            Reply("준비한 물품을 건넨다", () => RespondToWorld(CampaignAction.ContributeEraGoal, VillagePrototype.SubjectId(npc)));
+                        Reply("다음 시대를 건의한다", () => RespondToWorld(CampaignAction.ProposeEraGoal, VillagePrototype.SubjectId(npc)),
+                            s.EraMaterialsDelivered || System.Linq.Enumerable.All(goal.materials,
+                                row => s.Inventory.AvailableCount(row.itemId) + s.DeliveredFor(row.itemId) >= s.RequiredFor(row)));
+                    }
+                    return prose + $"\n\n{goal.title}\n" + string.Join("\n", Array.ConvertAll(goal.materials,
+                        row => $"{ItemCatalog.Get(row.itemId).Name} {s.DeliveredFor(row.itemId):N0}/{s.RequiredFor(row):N0}")) +
+                        (s.EraGoalProposed ? "\n건의 완료 · 시대 환생 가능" : "");
                 case DialogueAction.Foundation:
                     var quest = r.Foundation;
                     if (quest == null)
@@ -686,17 +718,24 @@ namespace Workerborn
                 EndWith(response ?? Game.State.LastMessage);
         }
 
-        private void RespondToWorld(CampaignAction action)
+        private void RespondToWorld(CampaignAction action, string argument = null, bool resumeGuide = false)
         {
             if (!Game.IsOnline)
             {
-                Respond(() => Game.PerformWorld(action), null);
+                if (Game.PerformWorld(action, argument))
+                {
+                    if (resumeGuide)
+                        ContinueGuide();
+                    else
+                        EndWith(Game.State.LastMessage);
+                }
                 return;
             }
             if (Game.AwaitingWorldCommand)
                 return;
             waitingForWorldReply = true;
-            if (!Game.PerformWorld(action))
+            resumeGuideAfterReply = resumeGuide;
+            if (!Game.PerformWorld(action, argument))
                 waitingForWorldReply = false;
             ShowPageChoices();
         }
@@ -706,10 +745,22 @@ namespace Workerborn
             if (!waitingForWorldReply)
                 return;
             waitingForWorldReply = false;
-            if (success)
+            if (success && resumeGuideAfterReply)
+                ContinueGuide();
+            else if (success)
                 EndWith(response);
             else
                 ShowPageChoices();
+        }
+
+        private void ContinueGuide()
+        {
+            resumeGuideAfterReply = false;
+            topic = null;
+            atOpening = true;
+            followUp = null;
+            presentedText = null;
+            Refresh();
         }
 
         private void EndWith(string response)

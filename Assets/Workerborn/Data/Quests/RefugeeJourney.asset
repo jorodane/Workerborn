@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bcbc87a032da51128000c1e1a4f480fc, type: 3}
+  m_Name: RefugeeJourney
+  m_EditorClassIdentifier:
+  rules:
+    campLeaderId: campcook
+    relicId: wish-relic
+    introduction: |-
+      겨우 바람을 피할 만한 공터를 찾았네. 우리 넷이라면 작은 캠프를 세울 수 있을 거야.
+      <page>
+      키어런은 장작을, 니브는 먹을 것을 찾을 거야. 난 천막과 식사 자리를 살펴볼게. 너도 재료를 마련해 부지에 천막과 식당을 세워 주겠니? 도끼와 약간의 식량을 챙겨 가.
+    survival: |-
+      이제 몸을 누일 곳과 음식을 만들 곳이 생겼어. 서로 가진 것을 나누면 이 추위도 조금씩 견딜 수 있을 거야.
+    search: |-
+      아무리 아껴도 넷이 먹을 몫이 부족해. 사냥터도 점점 조용해졌어. 캠프 북쪽 숲을 조금 더 둘러봐야 할 것 같아.
+    wish: |-
+      차가운 돌 사이에서 낯선 빛이 솟아오른다. 어디선가 목소리가 들려온다.
+      <page>
+      그대여, 무엇을 바라는가?
+    guide: |-
+      그대가 바란 것은 부족함 없는 삶이구나. 그 마음만으로 이 세상의 결핍을 지워 줄 수는 없단다.
+      <page>
+      대신 익힌 솜씨와 영혼의 성장을 지니고 다음 삶으로 나아갈 수 있게 해 주마. 시대마다 필요한 것을 마련하고 이끌어 가렴.
+    startingGoods:
+    - itemId: woodcutting_axe
+      quantity: 1
+    - itemId: camp_rabbit_stew
+      quantity: 2
+    campFacilities:
+    - plotId: refugee-shelter
+      facilityId: refugee_tent
+    - plotId: camp-kitchen
+      facilityId: camp_dining
+    minimumSurvivalDays: 2
+    hungryPeopleRequired: 3
+    refugeeResidents:
+    - camphunter
+    - campwoodcutter
+    - campcook
+    eraGoals:
+    - id: cultivate-food
+      era: 1
+      title: 사냥에만 의존하지 않는 삶
+      description: 사냥과 채집만으로는 다음 겨울을 버티기 어려워요. 울타리와 식량을 마련해 경작지를 일구는 계획을 최고 관리자에게 제안하세요.
+      proposal: 사냥만으로는 부족해. 다음 세대가 직접 먹을 것을 기를 땅이 필요하겠어. 준비할 재료를 모아 주면 경작지 계획을 함께 추진해 볼게.
+      managerId: campcook
+      yearsToNextEra: 1
+      materials:
+      - itemId: branch
+        quantity: 8
+      - itemId: rabbit_meat
+        quantity: 8
+      nextFacilities:
+      - plotId: camp-cultivation
+        facilityId: potato_field
+    - id: cultivate-more
+      era: 2
+      title: 함께 버티는 겨울
+      description: 작은 경작지가 생겼지만 모두가 겨울을 날 만큼 넉넉하지는 않아요. 수확물과 울타리 재료를 마련해 두 번째 경작지를 준비하세요.
+      proposal: 첫 감자밭이 도움이 되었지만 늘어난 수요를 버티기엔 여전히 부족해. 함께 경작지를 더 넓혀 보자.
+      managerId: campcook
+      yearsToNextEra: 1
+      materials:
+      - itemId: potato
+        quantity: 24
+      - itemId: branch
+        quantity: 12
+      nextFacilities:
+      - plotId: camp-cultivation-extension
+        facilityId: potato_field

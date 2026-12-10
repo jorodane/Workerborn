@@ -9,6 +9,9 @@ namespace Workerborn
     {
         public string mapId;
         public int era = 1;
+        public CampPhase campStage;
+        public double campEstablishedAt = -1d;
+        public EraProjectSave eraProject;
         public int day = 1;
         public float minute;
         public int farmLevel = 1;
@@ -51,7 +54,8 @@ namespace Workerborn
         private const int AppearanceParametersSaveSchema = IncarnationDepartureSaveSchema + 1;
         private const int ItemDyeSaveSchema = AppearanceParametersSaveSchema + 1;
         internal const int LuckyChainSaveSchema = ItemDyeSaveSchema + 1;
-        public const int CurrentSaveSchema = LuckyChainSaveSchema;
+        internal const int StoryJourneySaveSchema = LuckyChainSaveSchema + 1;
+        public const int CurrentSaveSchema = StoryJourneySaveSchema;
         public const int LevelLimit = 200;
         private double lifeStartedAt;
         public bool AwaitingIncarnation { get; private set; }
@@ -106,7 +110,7 @@ namespace Workerborn
 
         internal bool TryDepartIncarnation(IncarnationDeparture route)
         {
-            if (!AwaitingIncarnation || HasDepartedForIncarnation || HasVillageProgress ||
+            if (!AwaitingIncarnation || HasDepartedForIncarnation || HasVillageProgress || NeedsEraGoalFromGuide ||
                 route is not (IncarnationDeparture.KeepAppearance or IncarnationDeparture.EditAppearance))
                 return Result(false, "지금은 새 생으로 떠날 수 없어요.");
             Departure = route;
@@ -127,8 +131,8 @@ namespace Workerborn
         public double WorldMinute => (Day - 1) * 1440d + Minute;
         public double LifeMinutes => AwaitingIncarnation ? 0 : Math.Max(0, WorldMinute - lifeStartedAt);
         public double RebirthMinutesLeft => Math.Max(0, Rules.RebirthDays * 1440d - LifeMinutes);
-        public bool CanRebirth => !AwaitingIncarnation && RebirthMinutesLeft <= 0;
-        public bool CanAdvanceEra => FoundationStage == FarmFoundationStage.ReadyToRebirth || Rules.HasExpansionQuest && FarmUpgradePending;
+        public bool CanRebirth => !AwaitingIncarnation && !IsPrologue && RebirthMinutesLeft <= 0;
+        public bool CanAdvanceEra => HasJourneyStory ? EraGoalProposed : FoundationStage == FarmFoundationStage.ReadyToRebirth || Rules.HasExpansionQuest && FarmUpgradePending;
         public int Health { get; private set; }
         public int HealthLimit => 100 + (Level - 1) * Rules.HealthPerLevel;
         public int AttributePoints { get; private set; }
@@ -169,7 +173,11 @@ namespace Workerborn
         {
             if (!CanAdvanceEra)
                 return Result(false, "시대 퀘스트를 먼저 완료해 주세요.");
-            if (FoundationStage == FarmFoundationStage.ReadyToRebirth)
+            if (HasJourneyStory && !CanApplyEraFacilities(EraGoal))
+                return Result(false, "다음 시대의 시설 배치 설정을 확인해 주세요.");
+            if (HasJourneyStory)
+                AdvanceStoryEra();
+            else if (FoundationStage == FarmFoundationStage.ReadyToRebirth)
                 FoundationStage = FarmFoundationStage.Built;
             else
             {
@@ -197,6 +205,7 @@ namespace Workerborn
             Experience = 0;
             AttributePoints = Strength = Dexterity = Knowledge = Grit = Digestion = 0;
             RestoreNutritionForNewLife();
+            ResetNeedState();
             RefreshSkillStats();
             Health = HealthLimit;
             RestoreStamina(StaminaLimit);
@@ -218,6 +227,12 @@ namespace Workerborn
 
         internal static VillageState CreatePlayer(VillageRules rules, CharacterLook look)
         {
+            if (rules.Story != null)
+            {
+                var refugee = new VillageState(rules);
+                refugee.StartRefugeeLife(look);
+                return refugee;
+            }
             var state = BeforeFirstLife(rules);
             if (!rules.GuidedIncarnation)
                 state.TryIncarnate(look.Validated());
@@ -235,13 +250,18 @@ namespace Workerborn
         internal static VillageState RestorePlayer(VillageSave save, VillageRules rules, out bool learnedSoulGrowth)
         {
             var state = Restore(save, rules);
+            if (state.HasJourneyStory && state.Journey == SoulJourney.None)
+            {
+                state.Journey = SoulJourney.Journey;
+                state.acceptedEraGoal = state.AwaitingIncarnation ? null : state.EraGoal?.id;
+            }
             bool entered = state.AwaitingIncarnation && !state.Rules.GuidedIncarnation &&
                 state.TryIncarnate(state.LifeLook.GetValueOrDefault().Validated());
-            learnedSoulGrowth = entered || (!state.AwaitingIncarnation && state.LearnSkill(SkillId.SoulGrowth));
+            learnedSoulGrowth = entered || (!state.AwaitingIncarnation && !state.IsPrologue && state.LearnSkill(SkillId.SoulGrowth));
             return state;
         }
 
-        internal bool CanIncarnate(CharacterLook look) => AwaitingIncarnation && !HasVillageProgress;
+        internal bool CanIncarnate(CharacterLook look) => AwaitingIncarnation && !HasVillageProgress && !NeedsEraGoalFromGuide;
         internal bool CanIncarnate(int selection) => CharacterLook.TryFromSelection(selection, out var look) && CanIncarnate(look);
 
         internal bool TryIncarnate(int selection)
@@ -280,6 +300,7 @@ namespace Workerborn
         {
             mapId = Rules.MapId,
             era = Era,
+            campStage = CampStage, campEstablishedAt = CampEstablishedAt, eraProject = eraProject,
             day = Day,
             minute = Minute,
             farmLevel = FarmLevel,
@@ -329,7 +350,7 @@ namespace Workerborn
                 ExpireJob();
                 changed = true;
             }
-            if (ApplyPlotPlacements(world.plotPlacements) || changed)
+            if (ApplyPlotPlacements(world.plotPlacements) | ApplyStoryWorld(world) | changed)
                 Version++;
         }
 

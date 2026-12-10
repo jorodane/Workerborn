@@ -53,6 +53,9 @@ namespace Workerborn
 
     public sealed class VillageRules
     {
+        public SeasonalCalendarRules Calendar = new SeasonalCalendarRules();
+        public CharacterNeedsRules Needs = new CharacterNeedsRules();
+        public CampaignStoryRules Story;
         internal readonly Dictionary<string, PlotFootprint> BuildPlots = new Dictionary<string, PlotFootprint>();
         internal readonly Dictionary<string, string> InitialPlotFacilities = new Dictionary<string, string>();
         internal PlotFacilityRule[] PlotFacilities = Array.Empty<PlotFacilityRule>();

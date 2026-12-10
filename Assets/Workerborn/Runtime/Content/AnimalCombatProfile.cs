@@ -11,6 +11,8 @@ namespace Workerborn
         [SerializeField, Min(2f)] private float chaseRadius = 30f;
         [SerializeField, Min(.1f)] private float chaseSpeed = 3.3f;
         [SerializeField, Min(.1f)] private float corpseSeconds = 2f;
+        [SerializeField] private bool finiteBeforeJourney;
+        public bool FiniteBeforeJourney => finiteBeforeJourney;
         [SerializeField] private ItemDefinition loot;
         [SerializeField, Range(1, 8)] private int lootCount = 2;
 

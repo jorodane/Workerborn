@@ -105,6 +105,13 @@ namespace Workerborn
         public int lifeDay = 1;
         public int life = 1;
         public int era = 1;
+        public CampPhase campStage;
+        public SoulJourney journey;
+        public double campEstablishedAt = -1d;
+        public EraProjectSave eraProject;
+        public string acceptedEraGoal;
+        public float thermalComfort = 1f;
+        public double thermalAt = -1d;
         public double lifeStartedAt;
         public int health = 100;
         public int attributePoints;
@@ -356,6 +363,8 @@ namespace Workerborn
             Minute = Rules.InitialMinute;
             lifeStartedAt = WorldMinute;
             nutritionAt = WorldMinute;
+            InitializeStory();
+            ResetNeedState();
             if (Rules.Foundation == null)
                 FoundationStage = FarmFoundationStage.Built;
         }
@@ -1033,6 +1042,9 @@ namespace Workerborn
                 lifeDay = LifeDay,
                 life = Life,
                 era = Era,
+                campStage = CampStage, journey = Journey,
+                campEstablishedAt = CampEstablishedAt, eraProject = eraProject, acceptedEraGoal = acceptedEraGoal,
+                thermalComfort = thermalComfort, thermalAt = thermalAt,
                 lifeStartedAt = lifeStartedAt,
                 health = Health,
                 attributePoints = AttributePoints,
@@ -1218,6 +1230,8 @@ namespace Workerborn
                 Inventory = inventory
             };
             state.RestoreIncarnationState(save);
+            state.RestoreStory(save);
+            state.RestoreNeedState(save);
             state.RestoreSkills(save);
             state.RestoreHarvestAcquisitions(save);
             if (save.itemShortcuts != null)

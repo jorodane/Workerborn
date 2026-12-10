@@ -259,6 +259,7 @@ namespace Workerborn
             RestoreWorldObjects();
             RestoreVillageCharacters();
             SettleLegacyNpcDrops();
+            lighting?.SetCalendar(State.Rules.Calendar);
             lighting?.SetDate(State.Day, State.Minute);
             initialized = true;
             if (State.Departure == IncarnationDeparture.KeepAppearance)
@@ -828,7 +829,7 @@ namespace Workerborn
                     crop.ResetHarvests();
             RefreshTimberDay();
             foreach (var animal in animals)
-                if (animal != null)
+                if (animal != null && (animal.Combat?.FiniteBeforeJourney != true || !State.HasJourneyStory || State.CampStage == CampPhase.Journey))
                     animal.ResetEncounter();
         }
 
@@ -854,9 +855,10 @@ namespace Workerborn
             }
             TryWorldTransition(() =>
             {
+                int day = State.Day;
                 bool advanced = State.TryAdvanceEra();
                 if (advanced)
-                    FinishTransition(reborn: true, eraChanged: true);
+                    FinishTransition(reborn: true, eraChanged: true, dayChanged: day != State.Day);
                 hud.ShowToast(State.LastMessage);
                 if (advanced)
                     SaveGame(false);
@@ -1246,6 +1248,8 @@ namespace Workerborn
             TickClock(elapsed);
             TickFacilitySupplies();
             UpdateVillageCharacters(now);
+            UpdateCharacterNeeds();
+            UpdateCampaignStory();
             UpdateQuestWalk();
 
             if (Time.unscaledTime >= nextSave && !HasLuckyHarvests && (IsOnline || usesSelectedWorld || loadSavedGame && !IsEditorTrial))

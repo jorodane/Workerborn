@@ -14,6 +14,7 @@ namespace Workerborn
         private VillagePlot plot;
         private string shownFacility;
         private bool populated;
+        private int inventoryVersion, stateVersion;
 
         internal void Show(VillagePlot target)
         {
@@ -29,9 +30,11 @@ namespace Workerborn
 
             var state = Game.State;
             string installed = state.FacilityAt(plot.Id);
-            if (populated && shownFacility == installed)
+            if (populated && shownFacility == installed && inventoryVersion == state.Inventory.Version && stateVersion == state.Version)
                 return;
             populated = true;
+            inventoryVersion = state.Inventory.Version;
+            stateVersion = state.Version;
             shownFacility = installed;
 
             PlotFootprint available = plot.Footprint;
@@ -47,13 +50,18 @@ namespace Workerborn
             for (int i = 0; i < catalog.Count; i++)
             {
                 int choice = i;
-                if (!state.CanInstallFacility(plot.Id, choice, out _))
+                if (!state.CanInstallFacility(plot.Id, choice, out _, checkMaterials: false))
                     continue;
                 var facility = catalog[choice];
                 PlotFootprint size = facility.Footprint;
                 string detail = facility.FillsPlot ? $"최소 {size.Width}×{size.Depth}칸 · 부지 전체 사용" : $"{size.Width}×{size.Depth}칸 · 중앙에 설치";
+                foreach (var material in facility.ConstructionMaterials)
+                    detail += $" · {ItemCatalog.Get(material.itemId).Name} ({state.Inventory.AvailableCount(material.itemId)}/{material.quantity})";
+                bool able = state.CanInstallFacility(plot.Id, choice, out string reason);
+                if (!able && facility.ConstructionMaterials.Length == 0)
+                    detail += " · " + reason;
                 var row = Instantiate(Hud.Library.ListRow, choices);
-                row.Bind(facility.Title, detail, null, 0f, () => Install(choice));
+                row.Bind(facility.Title, detail, null, 0f, able ? () => Install(choice) : null);
             }
             scroll.verticalNormalizedPosition = 1f;
         }

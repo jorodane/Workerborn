@@ -55,6 +55,12 @@ namespace Workerborn
         [SerializeField] private AnimationClip conversationWave;
         [SerializeField] private AnimationClip conversationNod;
         [SerializeField] private AnimationClip conversationTalk;
+        [Header("Calendar and common needs")]
+        [SerializeField] private SeasonalCalendarRules calendar = new SeasonalCalendarRules();
+        [SerializeField] private CharacterNeedsRules needs = new CharacterNeedsRules();
+        [SerializeField] private CampaignStoryDefinition campaignStory;
+        [SerializeField] private VillageCalendarEvent[] calendarEvents;
+        internal VillageCalendarEvent[] CalendarEvents => calendarEvents ?? System.Array.Empty<VillageCalendarEvent>();
         [Header("Time and rest")]
         [SerializeField, Min(0.1f)]
         private float minutesPerSecond = 3f;
@@ -204,6 +210,9 @@ namespace Workerborn
 
             var rules = new VillageRules
             {
+                Calendar = calendar ?? new SeasonalCalendarRules(),
+                Needs = needs ?? new CharacterNeedsRules(),
+                Story = campaignStory != null ? campaignStory.Rules : null,
                 MinutesPerSecond = minutesPerSecond,
                 InitialMinute = Mathf.Clamp(startHour, 0, 23) * 60,
                 Nutrition = nutrition ?? new NutritionRules(),
@@ -230,12 +239,12 @@ namespace Workerborn
                 var facility = PlotFacilities[index];
                 if (facility == null)
                     continue;
-                if (!facility.IsConfigured || !facilityIds.Add(facility.Id))
+                if (!facility.IsConfigured || System.Array.Exists(facility.ConstructionMaterials, row => !ItemCatalog.Contains(row.itemId)) || !facilityIds.Add(facility.Id))
                 {
                     Debug.LogError("Assign a valid plot facility with a unique ID.", facility);
                     continue;
                 }
-                rules.PlotFacilities[index] = new PlotFacilityRule(facility.Id, facility.Title, facility.Footprint, facility.FillsPlot);
+                rules.PlotFacilities[index] = new PlotFacilityRule(facility.Id, facility.Title, facility.Footprint, facility.FillsPlot, facility.ConstructionMaterials);
             }
             woodcuttingLegend?.Configure(rules);
             foreach (var id in SkillProgression.All)

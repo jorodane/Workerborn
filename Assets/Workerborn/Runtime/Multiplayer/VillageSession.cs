@@ -67,7 +67,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 43;
+        public const int ProtocolVersion = 44;
         public const string MenuScene = "MainMenu";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;
@@ -1161,7 +1161,7 @@ namespace Workerborn
                 authority.Perform(identity, packet.action, packet.argument, packet.value, CanManageProfile(identity), out message,
                     packet.hasIncarnationLook ? packet.incarnationLook : (CharacterLook?)null);
             bool characterChanged = success && packet.action != CampaignAction.VoteForEra && packet.action != CampaignAction.AnnounceEra &&
-                packet.action != CampaignAction.CancelAnnouncement && packet.action != CampaignAction.ParticipateInEra && packet.action != CampaignAction.BuildFacility;
+                packet.action != CampaignAction.CancelAnnouncement && packet.action != CampaignAction.ParticipateInEra && packet.action != CampaignAction.ObserveCampShortage;
             SendProfile(identity, connection, message, packet.request, characterChanged, transition: false);
             if (success)
             {

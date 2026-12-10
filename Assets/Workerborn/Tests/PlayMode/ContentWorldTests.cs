@@ -132,13 +132,9 @@ namespace Workerborn.Tests
             Assert.That(game, Is.Not.Null);
             Assert.That(game.State.Rules.MapId, Is.EqualTo("refugee_camp"));
             Assert.That(game.State.Gold, Is.Zero);
-            Assert.That(game.State.FacilityAt("refugee-shelter"), Is.EqualTo("refugee_tent"));
-            if (game.State.AwaitingIncarnation)
-            {
-                game.Hud.OpenDialogue(game.RebirthArea.Guide);
-                game.ConfirmIncarnation();
-                yield return Until(() => !game.IsWorldTransitioning && !game.InRebirthZone && !game.State.AwaitingIncarnation, 6f);
-            }
+            Assert.That(game.State.FacilityAt("refugee-shelter"), Is.Null);
+            Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.Refugee));
+            Assert.That(game.State.AwaitingIncarnation, Is.False);
             Assert.That(game.State.Inventory.TryAdd(ItemIds.Gold, 31), Is.True);
             Assert.That(game.SaveGame(false), Is.True);
             Assert.That(game.CanReloadSavedGame, Is.True);
@@ -158,7 +154,7 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator RefugeeCampStartsWithTwoInstalledFacilitiesAndRunsItsActualSupplyChain()
+        public IEnumerator RefugeeCampBuildsTwoFacilitiesFromActualMaterialsAndRunsItsSupplyChain()
         {
             yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);
             scene = SceneManager.GetActiveScene();
@@ -166,10 +162,22 @@ namespace Workerborn.Tests
             var game = Object.FindFirstObjectByType<VillagePrototype>();
             Assert.That(game, Is.Not.Null);
             Assert.That(game.State.Rules.MapId, Is.EqualTo("refugee_camp"));
-            Assert.That(game.Interactables.Count, Is.EqualTo(3));
-            Assert.That(game.BuildPlots.Count(), Is.EqualTo(2));
+            Assert.That(game.Interactables.Count, Is.EqualTo(4)); // three refugees + the relic
+            Assert.That(game.BuildPlots.Count(), Is.EqualTo(4)); // two future-era plots
+            Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.Refugee));
+            Assert.That(game.State.Date.Season, Is.EqualTo(VillageSeason.Winter));
+            Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.False);
+            Assert.That(game.State.FacilityAt("refugee-shelter"), Is.Null);
+            Assert.That(game.State.FacilityAt("camp-kitchen"), Is.Null);
+            Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.True);
+            Assert.That(game.State.Inventory.TryAdd("firewood", 16), Is.True);
+            Assert.That(game.BuildFacility(game.BuildPlots.Single(plot => plot.Id == "refugee-shelter"), 0), Is.True);
+            Assert.That(game.BuildFacility(game.BuildPlots.Single(plot => plot.Id == "camp-kitchen"), 1), Is.True);
+            Assert.That(game.State.Inventory.Count("firewood"), Is.Zero);
             Assert.That(game.State.FacilityAt("refugee-shelter"), Is.EqualTo("refugee_tent"));
             Assert.That(game.State.FacilityAt("camp-kitchen"), Is.EqualTo("camp_dining"));
+            Assert.That(game.State.CampStage, Is.EqualTo(CampPhase.Survival));
+            Assert.That(game.Hud.GetComponentInChildren<EraObjectiveView>().isActiveAndEnabled, Is.True);
             var cook = game.Interactables.Single(npc => npc.Definition.DailySchedule.Any(entry =>
                 entry.Production == NpcProductionMode.OperateFacility)).GetComponent<HarvestWorker>();
             var woodcutter = game.Interactables.Single(npc => npc.Definition.DailySchedule.Any(entry =>
@@ -202,6 +210,79 @@ namespace Workerborn.Tests
             finally
             {
                 Time.timeScale = previousScale;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RefugeeWishAndGuideUnlockSoulGrowthOnlyAfterTheRealCampCrisis()
+        {
+            yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);
+            scene = SceneManager.GetActiveScene();
+            yield return null;
+            var game = Object.FindFirstObjectByType<VillagePrototype>();
+            Assert.That(game.State.HasJourneyStory && game.State.IsPrologue, Is.True);
+            Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.True);
+            game.State.Inventory.TryAdd("firewood", 16);
+            Assert.That(game.BuildFacility(game.BuildPlots.Single(plot => plot.Id == "refugee-shelter"), 0), Is.True);
+            Assert.That(game.BuildFacility(game.BuildPlots.Single(plot => plot.Id == "camp-kitchen"), 1), Is.True);
+
+            var world = game.State.ExportWorld();
+            world.day += 3;
+            game.State.ApplyWorld(world);
+            foreach (var npc in game.Interactables)
+            {
+                if (npc.Routine == null)
+                    continue;
+                npc.Routine.enabled = false;
+                var person = npc.GetComponent<HarvestWorker>().CharacterState;
+                foreach (var food in person.Inventory.Entries.Where(e => e.Spec.IsFood).ToArray())
+                {
+                    if (food.IsListed)
+                        person.TryCancelPersonalShopListing(food.Id);
+                    person.Inventory.TryRemove(food.ItemId, food.Quantity);
+                }
+                person.ApplyWorld(world);
+                Assert.That(person.FoodInShortSupply, Is.True);
+            }
+            Assert.That(game.PerformWorld(CampaignAction.ObserveCampShortage), Is.True);
+            Assert.That(game.State.CanMakeWish, Is.True);
+            game.Hud.OpenDialogue(game.StoryRelic);
+            yield return Choose("부족함 없이 살고 싶다");
+            yield return Until(() => game.InRebirthZone && !game.IsWorldTransitioning, 8f);
+            Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.AwaitingGuide));
+            Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.False);
+
+            game.Hud.OpenDialogue(game.RebirthArea.Guide);
+            yield return Choose("영혼의 성장과 시대 목표를 받는다");
+            Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.True);
+            yield return Choose("이 모습 그대로 환생");
+            yield return Until(() => !game.State.AwaitingIncarnation && !game.IsWorldTransitioning && !game.InRebirthZone, 8f);
+            Assert.That(game.State.HasStartedJourney, Is.True);
+            Assert.That(game.State.EraGoal.id, Is.EqualTo("cultivate-food"));
+            Assert.That(game.State.FacilityAt("refugee-shelter"), Is.EqualTo("refugee_tent"));
+            Assert.That(game.State.FacilityAt("camp-kitchen"), Is.EqualTo("camp_dining"));
+
+            IEnumerator Choose(string label)
+            {
+                float deadline = Time.realtimeSinceStartup + 12f;
+                while (Time.realtimeSinceStartup < deadline)
+                {
+                    var dialogue = game.Hud.GetComponentInChildren<ConversationWindowView>();
+                    if (dialogue != null)
+                    {
+                        var selected = ButtonFor(dialogue, label);
+                        if (selected != null && selected.interactable)
+                        {
+                            selected.onClick.Invoke();
+                            yield break;
+                        }
+                        var next = ButtonFor(dialogue, "다음");
+                        if (next != null && next.interactable)
+                            next.onClick.Invoke();
+                    }
+                    yield return null;
+                }
+                Assert.Fail("Missing story choice: " + label);
             }
         }
 

@@ -69,5 +69,10 @@
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/VillageCampaignTests.cs" Link="VillageCampaignTests.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/LuckyHarvestTests.cs" Link="LuckyHarvestTests.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/TimberWorkTests.cs" Link="TimberWorkTests.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/SeasonalCalendar.cs" Link="SeasonalCalendar.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/CharacterNeeds.cs" Link="CharacterNeeds.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/CampaignStory.cs" Link="CampaignStory.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.Story.cs" Link="VillageCampaign.Story.cs" />
+    <Compile Include="../../Assets/Workerborn/Tests/EditMode/CampaignStoryTests.cs" Link="CampaignStoryTests.cs" />
   </ItemGroup>
 </Project>

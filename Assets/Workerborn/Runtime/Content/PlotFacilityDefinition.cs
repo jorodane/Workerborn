@@ -7,6 +7,8 @@ namespace Workerborn
     {
         [SerializeField] private string id;
         [SerializeField] private string title;
+        [SerializeField] private MaterialRequirement[] constructionMaterials;
+        internal MaterialRequirement[] ConstructionMaterials => constructionMaterials ?? System.Array.Empty<MaterialRequirement>();
         [SerializeField] private PlotGround ground;
         [SerializeField, Min(1)] private int width = 1;
         [SerializeField, Min(1)] private int depth = 1;
@@ -31,6 +33,6 @@ namespace Workerborn
         internal Vector2Int PlantsPerCell => new Vector2Int(Mathf.Clamp(plantsPerCell.x, 1, 4), Mathf.Clamp(plantsPerCell.y, 1, 4));
         internal PlotFootprint Footprint => new PlotFootprint(width, depth, ground);
         internal bool IsConfigured => !string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(title) && prefab != null &&
-            Footprint.IsValid && (!FillsPlot || fieldCrop.Definition != null);
+            Footprint.IsValid && CampaignStoryRules.ValidMaterials(constructionMaterials, allowEmpty: true) && (!FillsPlot || fieldCrop.Definition != null);
     }
 }

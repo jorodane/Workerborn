@@ -15,6 +15,7 @@ namespace Workerborn
         {
             public WeatherProfile profile;
             [Min(0)] public int weight;
+            public VillageSeasons seasons;
         }
 
         [SerializeField] private CozyWeather sphere;
@@ -23,6 +24,15 @@ namespace Workerborn
         [SerializeField] private WeatherProfile timelessWeather;
 
         private int appliedDay;
+        private SeasonalCalendarRules calendar;
+        internal void SetCalendar(SeasonalCalendarRules rules)
+        {
+            calendar = rules;
+            appliedDay = 0;
+        }
+
+        private bool MatchesSeason(WeatherChoice choice, int day) => calendar == null || choice.seasons == 0 ||
+            (choice.seasons & (VillageSeasons)(1 << (int)calendar.DateAt(day).Season)) != 0;
         private bool indoors;
         private bool timeless;
 
@@ -75,7 +85,7 @@ namespace Workerborn
 
             double total = 0;
             foreach (var choice in forecast)
-                if (choice.profile != null && choice.weight > 0)
+                if (choice.profile != null && choice.weight > 0 && MatchesSeason(choice, day))
                     total += choice.weight;
 
             if (total <= 0)
@@ -83,7 +93,7 @@ namespace Workerborn
 
             double roll = DayRoll(day) * total;
             foreach (var choice in forecast)
-                if (choice.profile != null && choice.weight > 0)
+                if (choice.profile != null && choice.weight > 0 && MatchesSeason(choice, day))
                 {
                     roll -= choice.weight;
                     if (roll < 0)
@@ -133,8 +143,18 @@ namespace Workerborn
             appliedDay = day;
             var time = sphere.timeModule;
             int yearLength = Mathf.Max(1, time.DaysPerYear);
-            time.currentDay = (day - 1) % yearLength;
-            time.currentYear = (day - 1) / yearLength;
+            if (calendar != null)
+            {
+                var date = calendar.DateAt(day);
+                int seasonDay = (int)date.Season * calendar.DaysPerSeason + date.DayOfSeason - 1;
+                time.currentDay = seasonDay * yearLength / calendar.DaysPerYear;
+                time.currentYear = date.Year - 1;
+            }
+            else
+            {
+                time.currentDay = (day - 1) % yearLength;
+                time.currentYear = (day - 1) / yearLength;
+            }
 
             ApplyWeather(ProfileForDay(day));
         }

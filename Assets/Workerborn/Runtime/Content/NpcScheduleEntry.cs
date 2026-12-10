@@ -14,6 +14,7 @@ namespace Workerborn
         [SerializeField, Tooltip("Facility type to find in the current village layout. Leave empty to stay in place.")]
         private VillageFacilityType facility;
         [SerializeField] private VillageWeekdays weekdays = VillageWeekdays.All;
+        [SerializeField] private VillageSeasons seasons = VillageSeasons.All;
         [SerializeField, Range(0, 1439)] private int startMinute = 480;
         [SerializeField, Range(0, 1440)] private int endMinute = 1080;
         [SerializeField, Tooltip("Event entries take priority over the weekly routine outside the job shift.")]
@@ -52,20 +53,25 @@ namespace Workerborn
                     continue;
                 if (entry.useJobHours)
                 {
+                    if (!entry.MatchesSeason(state.Rules.Calendar.DateAt(state.Day).Season))
+                        continue;
                     if (entry.MatchesJob(state, job))
                         return entry;
                     continue;
                 }
                 if (!VillageCalendar.TryGetScheduleDay(state.Day, state.Minute, entry.startMinute, entry.endMinute, out int day) ||
-                    (entry.weekdays & VillageCalendar.Weekday(day)) == 0)
+                    (entry.weekdays & VillageCalendar.Weekday(day)) == 0 || !entry.MatchesSeason(state.Rules.Calendar.DateAt(day).Season))
                     continue;
                 if (entry.calendarEvent == null)
                     weekly ??= entry;
-                else if (entry.calendarEvent.OccursOn(day))
+                else if (entry.calendarEvent.OccursOn(day, state.Rules.Calendar))
                     special ??= entry;
             }
             return special ?? weekly;
         }
+
+        private bool MatchesSeason(VillageSeason season) =>
+            seasons == 0 || (seasons & (VillageSeasons)(1 << (int)season)) != 0;
 
         private bool MatchesJob(VillageState state, PartTimeJobDefinition job)
         {

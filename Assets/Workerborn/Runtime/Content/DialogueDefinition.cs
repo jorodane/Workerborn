@@ -3,12 +3,12 @@ using UnityEngine;
 
 namespace Workerborn
 {
-    public enum DialogueAction { Greeting, Job, IntroQuest, Contribution, Shop, Rest, Rebirth, Foundation, GuideAfter, Legend, PlainText, GuideSoulGrowth }
+    public enum DialogueAction { Greeting, Job, IntroQuest, Contribution, Shop, Rest, Rebirth, Foundation, GuideAfter, Legend, PlainText, GuideSoulGrowth, CampWork, CampSurvival, Wish, EraGuidance, EraProposal }
 
     public enum DialogueRequirementKind
     {
         QuestStage, FarmAvailable, JobWindowOpen, MinimumEra, MinimumLife, ItemCount, NpcActivity, Weekday, CalendarEvent,
-        AppearanceRetained, AppearanceChanged
+        AppearanceRetained, AppearanceChanged, Season, NeedBelow
     }
 
     [Flags]
@@ -36,6 +36,9 @@ namespace Workerborn
         [SerializeField] private NpcActivity activity;
         [SerializeField] private VillageWeekdays weekdays = VillageWeekdays.All;
         [SerializeField] private VillageCalendarEvent calendarEvent;
+        [SerializeField] private VillageSeasons seasons = VillageSeasons.All;
+        [SerializeField] private string needId;
+        [SerializeField, Range(0f, 1f)] private float needBelow = .32f;
 
         internal bool IsMet(VillageState state, DialogueQuestStage questStage, NpcActivity currentActivity, PartTimeJobRule job = null)
         {
@@ -49,7 +52,9 @@ namespace Workerborn
                 DialogueRequirementKind.ItemCount when item != null => state.Inventory.Count(item.Id) >= minimum,
                 DialogueRequirementKind.NpcActivity => activity == currentActivity,
                 DialogueRequirementKind.Weekday => (weekdays & VillageCalendar.Weekday(state.Day)) != 0,
-                DialogueRequirementKind.CalendarEvent when calendarEvent != null => calendarEvent.OccursOn(state.Day),
+                DialogueRequirementKind.CalendarEvent when calendarEvent != null => calendarEvent.OccursOn(state.Day, state.Rules.Calendar),
+                DialogueRequirementKind.Season => (seasons & (VillageSeasons)(1 << (int)state.Date.Season)) != 0,
+                DialogueRequirementKind.NeedBelow => state.NeedSatisfaction(needId) is float satisfaction ? satisfaction < needBelow : (bool?)null,
                 DialogueRequirementKind.AppearanceRetained when state.AppearanceChange != LifeAppearanceChange.Unknown =>
                     state.AppearanceChange == LifeAppearanceChange.Same,
                 DialogueRequirementKind.AppearanceChanged when state.AppearanceChange != LifeAppearanceChange.Unknown =>

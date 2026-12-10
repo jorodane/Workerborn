@@ -162,12 +162,18 @@ namespace Workerborn
             bool incarnate = action == CampaignAction.Incarnate;
             bool departing = action == CampaignAction.DepartIncarnation;
             bool returning = action == CampaignAction.CancelIncarnationDeparture;
+            bool wish = action == CampaignAction.MakeWish;
+            bool guidance = action == CampaignAction.ReceiveEraGoal;
             bool eraChoice = IsOnline && action is (CampaignAction.VoteForEra or CampaignAction.AnnounceEra or
                 CampaignAction.ParticipateInEra or CampaignAction.CancelAnnouncement);
             if (departing && !CanChooseIncarnation || incarnate && !State.HasDepartedForIncarnation ||
                 returning && (!InRebirthZone || State.Departure != IncarnationDeparture.EditAppearance))
                 return false;
-            if (State.AwaitingIncarnation && !incarnate && !departing && !returning && !eraChoice)
+            if (State.AwaitingIncarnation && !incarnate && !departing && !returning && !eraChoice && !guidance)
+                return false;
+            if (guidance && (!InRebirthZone || !hud.IsSpeakingWith(rebirthZone.Guide)))
+                return false;
+            if (wish && (!State.CanMakeWish || !hud.IsSpeakingWith(StoryRelic)))
                 return false;
             if (IsOnline)
             {
@@ -198,6 +204,20 @@ namespace Workerborn
                 FinishIncarnationReturn();
                 hud.ShowToast(State.LastMessage);
                 return true;
+            }
+            if (wish)
+            {
+                effects?.PlayLevelUp(worker.StandingPosition + Vector3.up);
+                hud.SetWorldFadeTint(Color.white);
+                return TryWorldTransition(() =>
+                {
+                    if (State.TryMakeWish(argument))
+                    {
+                        FinishTransition(reborn: true, eraChanged: false);
+                        SaveGame(false);
+                    }
+                    hud.ShowToast(State.LastMessage);
+                }, coverDelay: .35f);
             }
             if (incarnate || action == CampaignAction.Rebirth)
             {
@@ -231,6 +251,11 @@ namespace Workerborn
                 case CampaignAction.RecordLegend: return Perform(() => State.TryRecordLegend(LegendPlayerId, LegendPlayerName));
                 case CampaignAction.ProveLegend: return Perform(() => State.TryProveLegend(LegendPlayerId));
                 case CampaignAction.BuildFacility: return InstallLocalFacility(argument, value);
+                case CampaignAction.AcceptCampWork: return Perform(() => State.TryAcceptCampWork(argument));
+                case CampaignAction.ObserveCampShortage: return Perform(() => State.TryObserveCampShortage(HungryRefugees()));
+                case CampaignAction.ReceiveEraGoal: return ApplyLocalAction(State.TryReceiveEraGoal);
+                case CampaignAction.ContributeEraGoal: return Perform(() => State.TryContributeEraGoal(argument));
+                case CampaignAction.ProposeEraGoal: return Perform(() => State.TryProposeEraGoal(argument));
                 default: return false;
             }
         }
@@ -315,6 +340,8 @@ namespace Workerborn
         {
             if (!initialized || world?.legend == null)
                 return;
+            if (save != null && State.IsPrologue && save.journey == SoulJourney.AwaitingGuide && save.awaitingIncarnation)
+                hud.SetWorldFadeTint(Color.white);
             PresentWorldUpdate(() => ChangesDateOrEra(world) || save != null &&
                 (save.life != State.Life || save.awaitingIncarnation != State.AwaitingIncarnation ||
                     incarnationCovered && State.HasDepartedForIncarnation && save.awaitingIncarnation &&

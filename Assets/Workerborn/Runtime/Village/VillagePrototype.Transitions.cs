@@ -67,7 +67,10 @@ namespace Workerborn
             finally
             {
                 if (hud != null && !incarnationCovered)
+                {
                     hud.SetWorldFade(0f, false);
+                    hud.SetWorldFadeTint(Color.black);
+                }
                 IsWorldTransitioning = false;
             }
 

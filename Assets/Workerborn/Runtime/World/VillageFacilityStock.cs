@@ -53,6 +53,11 @@ namespace Workerborn
 
         public override string DisplayName => displayName;
         public override string InteractionVerb => HasProduction ? productionVerb : "투입 자원 확인";
+        [SerializeField, Min(0f)] private float warmingRadius;
+        [SerializeField] private ItemDefinition warmingFuel;
+        internal bool ProvidesWarmth(Vector3 point) => warmingRadius > 0f && warmingFuel != null &&
+            isActiveAndEnabled && Count(warmingFuel.Id) > 0 && (transform.position - point).sqrMagnitude <= warmingRadius * warmingRadius;
+
         internal FacilityStock Stock => stock ??= new FacilityStock(AcceptanceRules());
         public int Count(string itemId) => Stock.Count(itemId);
         public int Capacity(string itemId) => Stock.Capacity(itemId);

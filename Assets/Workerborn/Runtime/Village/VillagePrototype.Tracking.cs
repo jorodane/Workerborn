@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace Workerborn
@@ -120,6 +121,15 @@ namespace Workerborn
         {
             if (npc == null || npc.Definition == null || !npc.CanInteract || npc.IsRemotePlayer || State.AwaitingIncarnation)
                 yield break;
+
+            if (State.IsPrologue && npc == CampLeader)
+                yield return ("story-camp", "캠프 마련", State.CanBeginCampWork ? QuestNpcMark.Available : QuestNpcMark.None);
+            if (State.HasStartedJourney && npc == EraManager && State.EraGoal is EraGoalRule goal)
+            {
+                bool ready = State.EraGoalProposed || goal.materials.All(row => State.DeliveredFor(row.itemId) +
+                    State.Inventory.AvailableCount(row.itemId) >= State.RequiredFor(row));
+                yield return ("story-era/" + goal.id, goal.title, ready ? QuestNpcMark.TurnIn : QuestNpcMark.None);
+            }
 
             var walkOffer = AvailableQuestWalk(npc);
             foreach (var quest in villageQuests)

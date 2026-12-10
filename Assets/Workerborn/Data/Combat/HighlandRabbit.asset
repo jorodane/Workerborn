@@ -18,5 +18,6 @@ MonoBehaviour:
   chaseRadius: 30
   chaseSpeed: 3.3
   corpseSeconds: 2
+  finiteBeforeJourney: 1
   loot: {fileID: 11400000, guid: 608359c05769534d8eff00afb932220e, type: 2}
   lootCount: 2

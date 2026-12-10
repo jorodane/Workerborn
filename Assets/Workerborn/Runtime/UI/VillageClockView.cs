@@ -1,9 +1,10 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Workerborn
 {
-    public sealed class VillageClockView : MonoBehaviour
+    public sealed class VillageClockView : MonoBehaviour, IPointerClickHandler
     {
         [SerializeField] private TMP_Text timeText;
         [SerializeField] private TMP_Text dateText;
@@ -23,6 +24,12 @@ namespace Workerborn
         }
 
         private void OnEnable() => LateUpdate();
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (game != null && !game.InRebirthZone && eventData.button == PointerEventData.InputButton.Left)
+                game.Hud.ToggleWindow("calendar");
+        }
 
         private void LateUpdate()
         {
@@ -47,16 +54,16 @@ namespace Workerborn
             }
             var state = game.State;
             int minute = Mathf.FloorToInt(state.Minute / 10f) * 10;
-            if (shownMinute != minute)
+            if (shownMinute != minute || shownDay != state.Day)
             {
                 shownMinute = minute;
                 timeText.text = TimeLabel(minute);
+                weatherText.text = $"{game.WeatherName} · {state.OutdoorTemperature:0.#}°C";
             }
             if (shownDay != state.Day)
             {
                 shownDay = state.Day;
-                dateText.text = DateLabel(shownDay);
-                weatherText.text = game.WeatherName;
+                dateText.text = $"{state.Date.Title}\n{Weekdays[state.Date.Weekday]} · 달력";
             }
         }
     }

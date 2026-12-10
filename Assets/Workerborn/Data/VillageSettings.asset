@@ -299,6 +299,118 @@ MonoBehaviour:
   gatherFailure: {fileID: 3094330708855449807, guid: a4aa72ceb1bc95946860f680bb0b1a99, type: 3}
   turnLeft: {fileID: 3094330708855449807, guid: 9cc63407e9eb8204babf8fc94b95f3e1, type: 3}
   turnRight: {fileID: 3094330708855449807, guid: b4ae722a24b2a8d4b98cbe5ddda51e41, type: 3}
+  needs:
+    comfortLow: 15
+    comfortHigh: 25
+    indoorMinimum: 16
+    indoorMaximum: 27
+    fireWarmth: 18
+    clothesWarmth: 2.5
+    outerwearWarmth: 5
+    thermalChangePerHour: 0.28
+    needs:
+    - id: food
+      title: 식사
+      source: 0
+      seasons: 15
+      firstSeasonDay: 1
+      lastSeasonDay: 0
+      repeatEveryDays: 0
+      startMinute: 0
+      endMinute: 1440
+      itemId: ''
+      targetStock: 1
+      complainBelow: 0.32
+      remark: 먹을 게 조금 더 있었으면 좋겠어.
+    - id: rest
+      title: 휴식
+      source: 1
+      seasons: 15
+      firstSeasonDay: 1
+      lastSeasonDay: 0
+      repeatEveryDays: 0
+      startMinute: 0
+      endMinute: 1440
+      itemId: ''
+      targetStock: 1
+      complainBelow: 0.2
+      remark: 잠깐 쉴 수 있으면 좋겠는데.
+    - id: warmth
+      title: 온기
+      source: 2
+      seasons: 13
+      firstSeasonDay: 1
+      lastSeasonDay: 0
+      repeatEveryDays: 0
+      startMinute: 0
+      endMinute: 1440
+      itemId: ''
+      targetStock: 1
+      complainBelow: 0.32
+      remark: 몸을 녹일 만한 곳이 있었으면 좋겠어.
+    - id: cooling
+      title: 시원함
+      source: 2
+      seasons: 2
+      firstSeasonDay: 1
+      lastSeasonDay: 0
+      repeatEveryDays: 0
+      startMinute: 0
+      endMinute: 1440
+      itemId: ''
+      targetStock: 1
+      complainBelow: 0.32
+      remark: 조금 시원한 곳에서 쉬고 싶어.
+    - id: breakfast
+      title: 아침 식사
+      source: 3
+      seasons: 15
+      firstSeasonDay: 1
+      lastSeasonDay: 0
+      repeatEveryDays: 0
+      startMinute: 480
+      endMinute: 600
+      itemId: ''
+      targetStock: 1
+      complainBelow: 0.32
+      remark: 아직 아침을 먹지 못했어.
+    - id: lunch
+      title: 점심 식사
+      source: 3
+      seasons: 15
+      firstSeasonDay: 1
+      lastSeasonDay: 0
+      repeatEveryDays: 0
+      startMinute: 720
+      endMinute: 840
+      itemId: ''
+      targetStock: 1
+      complainBelow: 0.32
+      remark: 슬슬 점심을 먹어야겠어.
+    - id: dinner
+      title: 저녁 식사
+      source: 3
+      seasons: 15
+      firstSeasonDay: 1
+      lastSeasonDay: 0
+      repeatEveryDays: 0
+      startMinute: 1080
+      endMinute: 1200
+      itemId: ''
+      targetStock: 1
+      complainBelow: 0.32
+      remark: 저녁거리가 남아 있었으면 좋겠어.
+  calendarEvents:
+  - {fileID: 11400000, guid: 8af6b5cd1e175e5fb27803e33172e456, type: 2}
+  calendar:
+    daysPerSeason: 28
+    startingSeason: 0
+    startingDayOfSeason: 1
+    springTemperature: 11
+    summerTemperature: 25
+    autumnTemperature: 13
+    winterTemperature: -4
+    dailyTemperatureSwing: 5
   startHour: 8
   minutesPerSecond: 3
   wakeHour: 6

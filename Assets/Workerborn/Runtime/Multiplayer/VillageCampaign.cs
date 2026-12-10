@@ -17,7 +17,8 @@ namespace Workerborn
     {
         AcceptFoundation, DeliverTimber, SelectFarmSite, DonateGold, DonateItems,
         Rebirth, VoteForEra, AnnounceEra, ParticipateInEra, CancelAnnouncement,
-        RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation, CancelIncarnationDeparture
+        RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation, CancelIncarnationDeparture,
+        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal
     }
 
     [Serializable]
@@ -168,7 +169,7 @@ namespace Workerborn
                     profile.character.DiscardAppearanceEdit();
                     ApplyWorld(profile.character);
                     var state = VillageState.RestorePlayer(profile.character, rules, out bool learnedSoulGrowth);
-                    if (learnedSoulGrowth || profile.character.schema < VillageState.LuckyChainSaveSchema)
+                    if (learnedSoulGrowth || profile.character.schema < VillageState.StoryJourneySaveSchema)
                         SaveCharacter(profile, state, teleport: false);
                     else
                     {
@@ -301,7 +302,9 @@ namespace Workerborn
                     : (character.equipment ?? Array.Empty<EquipmentEntrySave>());
                 return pair.Value;
             }).ToArray();
-        public bool CanAdvance => World.foundationStage == (int)FarmFoundationStage.ReadyToRebirth || World.expansionReady;
+        public bool CanAdvance => rules.Story != null
+            ? StoryReadyForEra()
+            : World.foundationStage == (int)FarmFoundationStage.ReadyToRebirth || World.expansionReady;
 
         public bool TrySetBan(string id, bool banned, Func<bool> save, out string identity)
         {
@@ -527,7 +530,7 @@ namespace Workerborn
 
             ApplyWorld(profile.character);
             var state = VillageState.Restore(profile.character, rules);
-            if (state.AwaitingIncarnation && action is not (CampaignAction.Incarnate or CampaignAction.DepartIncarnation or CampaignAction.CancelIncarnationDeparture))
+            if (state.AwaitingIncarnation && action is not (CampaignAction.Incarnate or CampaignAction.DepartIncarnation or CampaignAction.CancelIncarnationDeparture or CampaignAction.ReceiveEraGoal))
             {
                 message = "운명의 인도자에게서 환생을 마쳐 주세요.";
                 return false;
@@ -552,17 +555,23 @@ namespace Workerborn
                 CampaignAction.RecordLegend => state.TryRecordLegend(profile.id, profile.name),
                 CampaignAction.ProveLegend => state.TryProveLegend(profile.id),
                 CampaignAction.BuildFacility => state.TryInstallFacility(argument, value),
+                CampaignAction.AcceptCampWork => state.TryAcceptCampWork(argument),
+                CampaignAction.ObserveCampShortage => state.TryObserveCampShortage(CountHungryRefugees(state, profile.character.characters)),
+                CampaignAction.MakeWish => state.TryMakeWish(argument),
+                CampaignAction.ReceiveEraGoal => state.TryReceiveEraGoal(),
+                CampaignAction.ContributeEraGoal => state.TryContributeEraGoal(argument),
+                CampaignAction.ProposeEraGoal => state.TryProposeEraGoal(argument),
                 _ => false
             };
             message = state.LastMessage;
             if (!success)
                 return false;
-            if (action == CampaignAction.Rebirth)
+            if (action is CampaignAction.Rebirth or CampaignAction.MakeWish)
                 DropCarriedTimber(profile);
             if (action == CampaignAction.DepartIncarnation)
                 EndConversationsFor(profile.id);
             World = state.ExportWorld();
-            SaveCharacter(profile, state, action is CampaignAction.Rebirth or CampaignAction.Incarnate);
+            SaveCharacter(profile, state, action is CampaignAction.Rebirth or CampaignAction.Incarnate or CampaignAction.MakeWish);
             return true;
         }
 
@@ -602,8 +611,10 @@ namespace Workerborn
 
             var sample = new VillageState(rules);
             sample.BeginInWorld(World);
-            sample.TryAdvanceEra(reincarnate: false);
+            if (!sample.TryAdvanceEra(reincarnate: false))
+                return false;
             World = sample.ExportWorld();
+            timber?.StartDay(World.day);
             ClearAbandonedWorldResources();
             foreach (var profile in profiles.Values)
             {
@@ -687,6 +698,9 @@ namespace Workerborn
             if (string.IsNullOrEmpty(save.mapId))
                 save.mapId = World.mapId;
             save.era = World.era;
+            save.campStage = World.campStage;
+            save.campEstablishedAt = World.campEstablishedAt;
+            save.eraProject = World.eraProject;
             save.day = World.day;
             save.minute = World.minute;
             save.lifeDay = save.awaitingIncarnation ? 1 : Math.Max(1, World.day - (int)(save.lifeStartedAt / 1440d));

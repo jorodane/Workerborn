@@ -473,6 +473,8 @@ MonoBehaviour:
   outputCount: 2
   workSeconds: 3.2
   workStamina: 3
+  warmingRadius: 4.5
+  warmingFuel: {fileID: 11400000, guid: 2a294e4ad2e957f0ae43c1278aef2493, type: 2}
   productionVerb: 조리하기
 --- !u!4 &100020
 Transform:

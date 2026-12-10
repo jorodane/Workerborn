@@ -60,6 +60,8 @@ namespace Workerborn
             }
         }
 
+        internal void SetCalendar(SeasonalCalendarRules rules) => weather?.SetCalendar(rules);
+
         public string WeatherName(int day) => weather != null ? weather.NameForDay(day) : "";
 
         internal void SetAreaBackground(bool inside, bool clouds)

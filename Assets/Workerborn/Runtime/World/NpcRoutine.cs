@@ -163,7 +163,9 @@ namespace Workerborn
                     ChangeState(RoutineState.Scheduled, NpcActivity.Resting, facility, keepSeat: true);
                     if (canNavigate)
                         UpdateFacility();
-                    return;
+                    if (planned || character.Action == WorkerAction.Moving)
+                        return;
+                    // A full dining room must not prevent eating a serving already in the bag.
                 }
                 if (ContinueConversation() || character.IsEating ||
                     (assignedMeal ? !finishedAssignedMeal && UpdateMeals(canNavigate, assigned: true) :

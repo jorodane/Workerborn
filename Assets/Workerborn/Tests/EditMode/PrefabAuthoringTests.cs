@@ -123,7 +123,7 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void RefugeeCampHasItsOwnRegisteredTerrainResidentsAndInitialPlotFacilities()
+        public void RefugeeCampHasItsOwnRegisteredTerrainResidentsAndConstructiblePlotFacilities()
         {
             const string root = "Assets/Workerborn/";
             var startup = VillageStartup.Load();
@@ -140,6 +140,8 @@ namespace Workerborn.Tests
             var tent = AssetDatabase.LoadAssetAtPath<PlotFacilityDefinition>(root + "Data/Plots/RefugeeTent.asset");
             var dining = AssetDatabase.LoadAssetAtPath<PlotFacilityDefinition>(root + "Data/Plots/CampDining.asset");
             Assert.That(tent.IsConfigured && dining.IsConfigured, Is.True);
+            Assert.That(tent.ConstructionMaterials.Single().quantity, Is.EqualTo(10));
+            Assert.That(dining.ConstructionMaterials.Single().quantity, Is.EqualTo(6));
             Assert.That((tent.Footprint.Width, tent.Footprint.Depth), Is.EqualTo((3, 5)));
             Assert.That((dining.Footprint.Width, dining.Footprint.Depth), Is.EqualTo((2, 3)));
             Assert.That(tent.Prefab.GetComponentInChildren<VillageBuildingDoor>().InteriorPrefab.Bed, Is.Not.Null);

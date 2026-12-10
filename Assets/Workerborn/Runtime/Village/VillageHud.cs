@@ -34,6 +34,7 @@ namespace Workerborn
         [SerializeField] private VillageClockView clock;
         [SerializeField] private VillageMapView minimap;
         [SerializeField] private QuestProgressView questProgress;
+        [SerializeField] private EraObjectiveView eraObjective;
         [SerializeField] private PartTimeScheduleView mapSchedule;
         [SerializeField] private CanvasGroup worldFade;
         [SerializeField] private CanvasGroup areaAnnouncement;
@@ -121,6 +122,7 @@ namespace Workerborn
             clock.Bind(game);
             minimap?.Bind(game);
             questProgress?.Bind(game);
+            eraObjective?.Bind(game);
             mapSchedule?.Bind(game);
             itemActivity?.Bind(game);
             BuildWorldFeedback();
@@ -292,9 +294,11 @@ namespace Workerborn
                         WindowDragHandle.KeepOnScreen(view.Rect);
             }
             UpdatePlayerOverhead();
+            UpdateNeedRemark();
             UpdateWalkOverhead();
             UpdateConversationThoughts();
             characterStatus?.Refresh(game.LegendPlayerName, state);
+            eraObjective?.Refresh();
             if (state.NoticeSerial != seenNotice)
             {
                 if (state.NoticeSerial > 0)

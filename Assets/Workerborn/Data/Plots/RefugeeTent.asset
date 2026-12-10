@@ -14,6 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   id: refugee_tent
   title: 피난민 천막
+  constructionMaterials:
+  - itemId: firewood
+    quantity: 10
   ground: 0
   width: 3
   depth: 5

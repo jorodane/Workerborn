@@ -135,6 +135,8 @@ namespace Workerborn
                 yield break;
             var activity = npc.CurrentActivity;
             var job = JobFor(npc);
+            foreach (var entry in StoryTopics(npc, state))
+                yield return entry;
 
             if (recipient.Dialogue != null)
                 foreach (var topic in recipient.Dialogue.Topics)
@@ -173,7 +175,7 @@ namespace Workerborn
             if (topic == null)
                 return false;
             foreach (var entry in DialogueTopicsFor(npc))
-                if (entry.Topic == topic)
+                if (entry.Topic == topic || topic.action >= DialogueAction.CampWork && entry.Topic.action == topic.action)
                     return true;
             return false;
         }

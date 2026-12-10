@@ -40,7 +40,7 @@ namespace Workerborn
         }
 
         private bool CanChooseIncarnation => InRebirthZone && State.AwaitingIncarnation && !State.HasDepartedForIncarnation &&
-            !IsWorldTransitioning && !AwaitingWorldCommand && hud.IsSpeakingWith(rebirthZone.Guide);
+            !State.NeedsEraGoalFromGuide && !IsWorldTransitioning && !AwaitingWorldCommand && hud.IsSpeakingWith(rebirthZone.Guide);
 
         internal void OpenIncarnationEditor() =>
             PerformWorld(CampaignAction.DepartIncarnation, value: (int)IncarnationDeparture.EditAppearance);
