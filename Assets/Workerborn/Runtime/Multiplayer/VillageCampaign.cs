@@ -41,6 +41,9 @@ namespace Workerborn
         public float seatX, seatY, seatZ, seatLift;
         public int motion, gesture;
         public int timberSwing;
+        public int luckyStep;
+        public string luckyTarget;
+        public float luckyPhase, luckySeconds;
         public int restPose;
         public float restProgress;
 
@@ -79,6 +82,7 @@ namespace Workerborn
         public CampaignProfile[] profiles = Array.Empty<CampaignProfile>();
         public GroundDropSave[] groundDrops = Array.Empty<GroundDropSave>();
         public WoodlandSave woodland;
+        public HarvestSiteSave[] harvestSites;
         public MountSave[] mounts;
         public double deadline;
     }
@@ -133,6 +137,7 @@ namespace Workerborn
             this.spawnZ = spawnZ;
             WorldId = Guid.TryParseExact(saved?.worldId, "N", out var id) ? id.ToString("N") : Guid.NewGuid().ToString("N");
             World = saved?.world ?? new VillageState(rules).ExportWorld();
+            RestoreHarvestSites(saved);
             deadline = saved?.deadline ?? 0;
             storedWoodland = saved?.woodland ?? saved?.profiles?.FirstOrDefault(profile => profile?.character?.woodland != null)?.character.woodland;
             savedMounts = saved?.mounts ?? saved?.profiles?.FirstOrDefault(profile => profile?.character?.mounts is { Length: > 0 })?.character.mounts;
@@ -163,7 +168,7 @@ namespace Workerborn
                     profile.character.DiscardAppearanceEdit();
                     ApplyWorld(profile.character);
                     var state = VillageState.RestorePlayer(profile.character, rules, out bool learnedSoulGrowth);
-                    if (learnedSoulGrowth || profile.character.schema == VillageState.LegacyAppearanceHistorySaveSchema)
+                    if (learnedSoulGrowth || profile.character.schema < VillageState.LuckyChainSaveSchema)
                         SaveCharacter(profile, state, teleport: false);
                     else
                     {
@@ -238,6 +243,8 @@ namespace Workerborn
                 save.ClearAbandonedResources();
             }
             World = world;
+            // Solo crops live in the solo world save, not an online lease.
+            harvestSites.Clear();
             storedWoodland = save.woodland ?? storedWoodland;
             savedMounts = save.mounts ?? savedMounts;
             profile.enteredEra = world.era;
@@ -252,6 +259,7 @@ namespace Workerborn
 
         public void Disconnect(string identity)
         {
+            harvestSites.Release(identity);
             if (avatars.TryGetValue(identity, out var avatar))
                 EndConversationsFor(avatar.id);
             if (connected.Remove(identity) && profiles.TryGetValue(identity, out var profile))
@@ -463,6 +471,11 @@ namespace Workerborn
             target.timberSwing = pose.motion == (int)WorkerMotion.Work && pose.timberSwing is >= 0 and <= (int)TimberSwing.Strike
                 ? pose.timberSwing : 0;
             target.timberProgress = float.IsFinite(pose.timberProgress) ? Math.Clamp(pose.timberProgress, 0f, 1f) : 0f;
+            target.luckyStep = Math.Max(0, pose.luckyStep);
+            target.luckyTarget = target.motion == (int)WorkerMotion.Work && !string.IsNullOrEmpty(pose.luckyTarget) &&
+                pose.luckyTarget.Length <= 512 ? pose.luckyTarget : null;
+            target.luckyPhase = float.IsFinite(pose.luckyPhase) ? Math.Clamp(pose.luckyPhase, 0f, 1f) : 0f;
+            target.luckySeconds = float.IsFinite(pose.luckySeconds) ? Math.Clamp(pose.luckySeconds, .08f, .4f) : .15f;
             target.overeating = !character.awaitingIncarnation && float.IsFinite(pose.overeating)
                 ? Math.Clamp(pose.overeating, 0f, 1f) : 0f;
             target.restPose = !character.awaitingIncarnation && pose.restPose is >= 0 and <= (int)WorkerRestPose.Wake
@@ -651,6 +664,7 @@ namespace Workerborn
             avatar.gestureProgress = 0f;
             avatar.foodItem = null;
             avatar.timberSwing = 0;
+            avatar.luckyTarget = null;
             avatar.timberProgress = 0f;
             avatar.standingTurnAngle = avatar.standingTurnProgress = 0f;
             avatar.overeating = 0f;
@@ -711,7 +725,8 @@ namespace Workerborn
             return new CampaignRecord
             {
                 worldId = WorldId, world = World, deadline = deadline, profiles = profiles.Values.Select(profile => profile.ForStorage()).ToArray(),
-                groundDrops = SharedGroundDrops.ToArray(), woodland = CaptureWoodlandForSave(), mounts = CaptureParkedMounts()
+                groundDrops = SharedGroundDrops.ToArray(), woodland = CaptureWoodlandForSave(), mounts = CaptureParkedMounts(),
+                harvestSites = SaveHarvestSites()
             };
         }
     }

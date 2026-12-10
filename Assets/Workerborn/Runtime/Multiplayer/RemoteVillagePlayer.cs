@@ -33,6 +33,9 @@ namespace Workerborn
         private float jumpOffset, shownJumpOffset;
         private TimberAssets timber;
         private TimberSwing timberSwing;
+        private VillagePrototype game;
+        private int luckyStep, workLuckyStep = -1;
+        private string luckyTarget;
         internal string PlayerId { get; private set; }
         internal HarvestWorker Character { get; private set; }
         internal Vector3 NamePosition => head != null ? head.position + Vector3.up * .32f
@@ -40,6 +43,7 @@ namespace Workerborn
 
         internal void Bind(VillagePrototype game, string id, string name, CharacterLook look)
         {
+            this.game = game;
             settings = game.Settings;
             var appearance = settings.Player;
             hud = game.Hud;
@@ -116,7 +120,11 @@ namespace Workerborn
             bool standing = animationDriver?.IsStandingUp == true;
             bool enteringSeat = avatar.motion == (int)WorkerMotion.SeatSit &&
                 animationDriver?.CurrentAction != (int)WorkerMotion.SeatSit && !standing;
-            bool teleport = hasPose && Vector3.SqrMagnitude(destination - transform.position) > 64f;
+            bool luckyWarp = hasPose && avatar.luckyStep > luckyStep;
+            if (luckyWarp)
+                game?.PlayLuckyAfterimage(modularModel != null ? modularModel : visual, transform.position);
+            luckyStep = avatar.luckyStep;
+            bool teleport = hasPose && (luckyWarp || Vector3.SqrMagnitude(destination - transform.position) > 64f);
             if (!hasPose || teleport || enteringSeat)
                 transform.SetPositionAndRotation(destination, yaw);
             hasPose = true;
@@ -166,6 +174,20 @@ namespace Workerborn
             seatPosition = avatar.hasSeat ? new Vector3(avatar.seatX, avatar.seatY, avatar.seatZ) : destination;
             IsUsingMountAttack = avatar.motion == (int)WorkerMotion.Work;
             PresentTimberSwing(avatar);
+            if (!string.IsNullOrEmpty(avatar.luckyTarget))
+            {
+                if (luckyTarget != avatar.luckyTarget || workLuckyStep != avatar.luckyStep)
+                    animationDriver?.BeginWork(game?.LuckyWorkAnimation(avatar.luckyTarget), avatar.luckySeconds);
+                luckyTarget = avatar.luckyTarget;
+                workLuckyStep = avatar.luckyStep;
+                animationDriver?.SampleWork(avatar.luckyPhase);
+            }
+            else if (luckyTarget != null)
+            {
+                luckyTarget = null;
+                if (avatar.motion == (int)WorkerMotion.Work && avatar.timberSwing == 0)
+                    animationDriver?.BeginWork(null, 1f);
+            }
             animationDriver?.SetAction(avatar.motion);
             animationDriver?.SampleStandingTurn(avatar.standingTurnAngle, avatar.standingTurnProgress);
             animationDriver?.SetOvereating(avatar.overeating);

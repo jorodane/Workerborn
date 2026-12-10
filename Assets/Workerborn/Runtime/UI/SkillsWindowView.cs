@@ -80,6 +80,9 @@ namespace Workerborn
                 details.text += "\n스킬 아이콘을 단축칸에 끌어 등록할 수 있어요.";
         }
 
+        private static string LuckyDescription(VillageState state, SkillId skill) =>
+            $"성공 시 럭키 보너스 {state.LuckyChainChance(skill):P2} · 최대 {state.LuckyChainActions(skill)}회 연속 작업";
+
         private static string Describe(VillageState state, SkillId skill)
         {
             if (skill == SkillId.HarvestAcquisition)
@@ -88,15 +91,13 @@ namespace Workerborn
                     ? "수확물을 즉시 얻고, 주변의 떨어진 수확물도 즉시 주웁니다."
                     : $"2m 안에 떨어진 수확물을 초당 최대 {state.HarvestItemsPerSecond:N0}개 줍습니다.";
             }
-            if (skill == SkillId.LuckyBonus)
-                return $"채집 성공 시 럭키 {state.LuckyChancePercent}% · 획득량 ×2\n대박 {state.GreatLuckyChancePercent}% · 획득량 ×50";
             if (skill == SkillId.SoulGrowth)
                 return $"경험치 획득량 {state.ExperienceGainPercent}%";
             if (skill == SkillId.CriticalHit)
                 return $"치명타 확률 {state.CriticalChance:P1} · 피해 ×{state.CriticalDamagePercent / 100f:0.##}";
             if (skill == SkillId.Woodcutting)
                 return $"타격당 벌목 {state.TimberCutPerHit(TimberAction.Fell) / 100f:0.##}% · 내려찍기 {state.TimberCutPerHit(TimberAction.Split) / 100f:0.##}%\n" +
-                    $"생산물 슬롯 +{state.TreeExtraSlots}\n생산물·가공 성공률 +{state.TreeChanceBonus / 100f:0.#}%p · 생산량 +{state.TreeYieldBonus}%";
+                    $"생산물 슬롯 +{state.TreeExtraSlots}\n생산물·가공 성공률 +{state.TreeChanceBonus / 100f:0.#}%p · 생산량 +{state.TreeYieldBonus}%\n" + LuckyDescription(state, skill);
             if (skill == SkillId.Lifting)
                 return $"통나무 최대 {state.LiftCapacity}개 · 이동 속도 {state.LiftSpeedPercent}%\n사용 후 통나무를 클릭하세요. Esc로 앞에 내려놓습니다.";
             if (skill == SkillId.Throwing)
@@ -106,7 +107,10 @@ namespace Workerborn
 
             var lines = new List<string>();
             if (SkillProgression.IsGathering(skill))
+            {
                 lines.Add($"획득량 ×{state.YieldMultiplierFor(skill):N0}    스태미나 절약 {state.SkillBonus(skill, SkillEffect.StaminaSaving):+0;-0;0}");
+                lines.Add(LuckyDescription(state, skill));
+            }
             else if (skill == SkillId.Carving)
                 lines.Add($"갈무리 획득량 ×{state.YieldMultiplierFor(skill):N0}");
 

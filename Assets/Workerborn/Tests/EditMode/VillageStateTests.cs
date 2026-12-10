@@ -606,20 +606,23 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void LuckyHarvestMultipliesTheDropCount()
+        public void LuckyHarvestUsesTheSpecificWorkRankRatherThanMultiplyingASingleCharge()
         {
             var state = new VillageState();
-            Assert.That(state.RollGatheringBonus(0f), Is.EqualTo(WorkOutcome.Success));
+            Assert.That(state.RollLuckyChainActions(SkillId.Harvesting, 0f), Is.EqualTo(1));
             Assert.That(state.TryHarvest(2, true, out int drops), Is.True);
             Assert.That(drops, Is.EqualTo(2));
             Assert.That(state.Experience, Is.Zero);
 
             Assert.That(state.Inventory.TryAdd(ItemIds.LuckyBonusBook, 1), Is.True);
-            Assert.That(state.TryReadSkillBook(state.Inventory.Entries.Single().Id), Is.True);
-            Assert.That(state.RollGatheringBonus(.04f), Is.EqualTo(WorkOutcome.Lucky));
-            Assert.That(state.RollGatheringBonus(.051f), Is.EqualTo(WorkOutcome.Success));
+            Assert.That(state.TryReadSkillBook(state.Inventory.Entries.Single().Id), Is.False);
+            Assert.That(state.LearnSkill(SkillId.Harvesting, 1), Is.True);
+            Assert.That(state.LuckyChainChance(SkillId.Harvesting), Is.EqualTo(.01f).Within(.000001f));
+            Assert.That(state.RollLuckyChainActions(SkillId.Harvesting, .005f), Is.EqualTo(2));
+            Assert.That(state.RollLuckyChainActions(SkillId.Harvesting, .011f), Is.EqualTo(1));
+            Assert.That(state.RollLuckyChainActions(SkillId.EggGathering, 0f), Is.EqualTo(1));
             Assert.That(state.TryHarvest(2, true, out drops), Is.True);
-            Assert.That(drops, Is.EqualTo(4));
+            Assert.That(drops, Is.EqualTo(4)); // Normal rank yield, not bonus multiplication.
             Assert.That(state.LifetimeHarvests, Is.EqualTo(2));
         }
 

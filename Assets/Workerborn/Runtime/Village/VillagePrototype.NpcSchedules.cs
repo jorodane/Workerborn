@@ -188,10 +188,11 @@ namespace Workerborn
                 save.npcStartingGoodsIssued = routine.StartingGoodsIssued;
                 save.npcLastPaidDay = routine.LastPaidDay;
             }
-            if (character.PlannedCrop != null)
+            if (character.PlannedCrop != null && !character.IsLuckyHarvesting)
             {
                 save.harvestTargetId = character.PlannedCrop.PersistentId;
                 save.harvestProgress = character.HarvestProgress;
+                save.harvestLuckyActions = character.SavedAttemptLuckyActions;
                 if (character.FishingPoint is Vector3 cast)
                 {
                     save.casting = true;
@@ -227,12 +228,12 @@ namespace Workerborn
                 {
                     if (character.TryGetComponent<NpcRoutine>(out var routine))
                     {
-                        routine.RestoreHarvest(crop, Mathf.Clamp01(save.harvestProgress));
+                        routine.RestoreHarvest(crop, Mathf.Clamp01(save.harvestProgress), save.harvestLuckyActions);
                         return;
                     }
                     Vector3? cast = save.casting && float.IsFinite(save.castX) && float.IsFinite(save.castY) && float.IsFinite(save.castZ)
                         ? new Vector3(save.castX, save.castY, save.castZ) : null;
-                    character.RestoreHarvest(crop, Mathf.Clamp01(save.harvestProgress), cast);
+                    character.RestoreHarvest(crop, Mathf.Clamp01(save.harvestProgress), cast, save.harvestLuckyActions);
                     return;
                 }
         }

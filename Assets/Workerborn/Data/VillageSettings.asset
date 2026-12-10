@@ -59,7 +59,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 25b5046aa7015add94616f12cd701b28, type: 2}
   - {fileID: 11400000, guid: 74bc6cf72a29520a8df092968ca41d54, type: 2}
   - {fileID: 11400000, guid: 0aead22c39ce5095824e2ccb4ab182a0, type: 2}
-  - {fileID: 11400000, guid: 65c78904121a5774a071d51940c72a1b, type: 2}
   - {fileID: 11400000, guid: 710ebf51e2ad580eb2e4799edddef040, type: 2}
   - {fileID: 11400000, guid: 9996c48b6ea85c3199aa719806ab0677, type: 2}
   - {fileID: 11400000, guid: 0d926b31c45558049463906659b4e092, type: 2}
@@ -328,6 +327,8 @@ MonoBehaviour:
   apPerLevel: 2
   harvestExperience: 8
   harvestEnergy: 5
+  luckyChainRadius: 5
+  luckyChainStepSeconds: 0.15
   farmFoundation: {fileID: 11400000, guid: 077e12d014f15e7a98111c8bfcdfa87b, type: 2}
   remotePlayerPrefab: {fileID: 100006, guid: 71dd2fe1f8ff50ffb419a8c7e25cd4ac, type: 3}
   woodcuttingLegend: {fileID: 11400000, guid: aa07c53c62065f9d921d54c0c9d0f0c0, type: 2}

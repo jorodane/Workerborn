@@ -47,6 +47,33 @@ namespace Workerborn
             return true;
         }
 
+        internal bool TryLuckyCastPoint(Vector3 near, out Vector3 point)
+        {
+            point = default;
+            if (surface == null || !surface.enabled)
+                return false;
+            // Use the authored water collider, never assume that a bounding
+            // box corner lies on the actual shore.
+            Bounds bounds = surface.bounds;
+            float best = float.PositiveInfinity;
+            const int samples = 6;
+            for (int z = 0; z <= samples; z++)
+                for (int x = 0; x <= samples; x++)
+                {
+                    var probe = new Vector3(Mathf.Lerp(bounds.min.x, bounds.max.x, x / (float)samples),
+                        bounds.max.y + .1f, Mathf.Lerp(bounds.min.z, bounds.max.z, z / (float)samples));
+                    if (!surface.Raycast(new Ray(probe, Vector3.down), out var hit, bounds.size.y + .2f))
+                        continue;
+                    float distance = (hit.point - near).sqrMagnitude;
+                    if (distance < best)
+                    {
+                        best = distance;
+                        point = hit.point;
+                    }
+                }
+            return float.IsFinite(best);
+        }
+
         internal bool CoversGround(Vector3 point)
         {
             Bounds bounds = surface.bounds;

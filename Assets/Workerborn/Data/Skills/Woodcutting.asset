@@ -113,3 +113,63 @@ MonoBehaviour:
     effect: 19
     amount: 100
     increasePerRank: 0
+  - fromRank: 1
+    throughRank: 1
+    effect: 20
+    amount: 85
+    increasePerRank: 0
+  - fromRank: 1
+    throughRank: 100
+    effect: 20
+    amount: 15
+    increasePerRank: 0
+  - fromRank: 1
+    throughRank: 1
+    effect: 21
+    amount: 1
+    increasePerRank: 0
+  - fromRank: 11
+    throughRank: 11
+    effect: 21
+    amount: 1
+    increasePerRank: 0
+  - fromRank: 21
+    throughRank: 21
+    effect: 21
+    amount: 1
+    increasePerRank: 0
+  - fromRank: 31
+    throughRank: 31
+    effect: 21
+    amount: 1
+    increasePerRank: 0
+  - fromRank: 41
+    throughRank: 41
+    effect: 21
+    amount: 1
+    increasePerRank: 0
+  - fromRank: 51
+    throughRank: 51
+    effect: 21
+    amount: 1
+    increasePerRank: 0
+  - fromRank: 61
+    throughRank: 61
+    effect: 21
+    amount: 1
+    increasePerRank: 0
+  - fromRank: 71
+    throughRank: 71
+    effect: 21
+    amount: 1
+    increasePerRank: 0
+  - fromRank: 81
+    throughRank: 81
+    effect: 21
+    amount: 1
+    increasePerRank: 0
+  - fromRank: 91
+    throughRank: 91
+    effect: 21
+    amount: 1
+    increasePerRank: 0

@@ -87,12 +87,12 @@ namespace Workerborn
         internal Vector3 ConversationNamePosition => actor != null ? actor.NamePosition :
             TryGetComponent<VillageInteractable>(out var subject) ? subject.NamePosition : StandingPosition + Vector3.up * 1.8f;
         internal bool IsLocallyControlled => worldCamera != null;
-        internal bool AcceptsMovementCommands => !IsReplica && !IsResting && characterState?.NeedsRest != true &&
+        internal bool AcceptsMovementCommands => !IsReplica && !IsResting && !IsLuckyHarvesting && characterState?.NeedsRest != true &&
             (village == null || !IsLocallyControlled || !village.ControlsBlocked);
         public bool AcceptsInteractionCommands => CurrentMount == null && AcceptsMovementCommands &&
             (!IsLocallyControlled || village?.IsAppearanceEditing != true);
-        internal bool CanPerformWorldActions => !IsLocallyControlled || village?.IsAppearanceEditing != true && village?.Hud.IsDialogueOpen != true;
-        public bool AcceptsGroundItemCommands => !IsReplica && !IsResting && (village == null || !CharacterState.AwaitingIncarnation &&
+        internal bool CanPerformWorldActions => !IsLuckyHarvesting && (!IsLocallyControlled || village?.IsAppearanceEditing != true && village?.Hud.IsDialogueOpen != true);
+        public bool AcceptsGroundItemCommands => !IsReplica && !IsResting && !IsLuckyHarvesting && (village == null || !CharacterState.AwaitingIncarnation &&
             (!IsLocallyControlled || !village.AwaitingWorldCommand && village.Hud.AllowsGroundItems &&
                 (CanPerformWorldActions || village.Hud.IsShopOpen)));
         internal bool CanRequestInteraction(WorldInteractable target) =>
@@ -122,15 +122,18 @@ namespace Workerborn
         public bool HasPendingDrop => pendingDrop != null;
         internal bool IsApproachingInteraction => Action == WorkerAction.Moving &&
             (pendingDrop != null || pickupTarget.IsAssigned || interactionTarget != null);
-        private SkillId? ActiveWorkSkill => ActiveCrop?.Definition.Skill ??
+        private SkillId? ActiveWorkSkill => luckyHarvest?.Skill ?? ActiveCrop?.Definition.Skill ??
             (CurrentTimberSwing != TimberSwing.None ? SkillId.Woodcutting : (SkillId?)null);
         internal SkillId? DisplayedWorkSkill => ActiveWorkSkill ??
             (Time.unscaledTime < workFeedbackUntil ? completedWorkSkill : null);
-        internal float DisplayedWorkProgress => ActiveCrop?.Progress ?? 1f;
+        internal float DisplayedWorkProgress => luckyHarvest?.Progress ?? ActiveCrop?.Progress ?? 1f;
         internal (float Confirmed, float Next)? DisplayedWorkSteps
         {
             get
             {
+                if (luckyHarvest != null)
+                    return (luckyHarvest.Completed / (float)luckyHarvest.Steps.Count,
+                        Mathf.Min(luckyHarvest.Completed + 1, luckyHarvest.Steps.Count) / (float)luckyHarvest.Steps.Count);
                 if (axeCut != null)
                     return (confirmedCut / (float)TimberWork.FullCut, plannedCut / (float)TimberWork.FullCut);
                 if (CurrentTimberSwing == TimberSwing.Strike)
@@ -191,7 +194,11 @@ namespace Workerborn
             if (characterState != state)
             {
                 if (characterState != null)
+                {
+                    if (characterState.HasHeldWorkBudget || harvestLeaseToken != null)
+                        Cancel();
                     characterState.EquipmentChanged -= HandleEquipmentChanged;
+                }
                 state.EquipmentChanged += HandleEquipmentChanged;
             }
             characterState = state;
@@ -280,7 +287,9 @@ namespace Workerborn
             bool working = Action is WorkerAction.Harvesting or WorkerAction.Attacking or WorkerAction.Producing;
             bool carried = UpdateTimberCarry();
             bool awaitingAutomaticHarvest = IsLocallyControlled && village?.AwaitingAutomaticHarvest == true;
-            if (!manualMoving && Action == WorkerAction.Moving)
+            if (IsLuckyHarvesting)
+                UpdateLuckyHarvest();
+            else if (!manualMoving && Action == WorkerAction.Moving)
             {
                 float speed = followingDialogue ? DialogueTravelSpeed() : TravelSpeed(IsWalking);
                 if (!Mathf.Approximately(agent.speed, speed))
@@ -301,7 +310,7 @@ namespace Workerborn
                 characterState?.RecoverStamina(Time.deltaTime, Action == WorkerAction.Sitting);
             UpdateConversationFacing();
             UpdateStandingTurn();
-            var motion = Action switch
+            var motion = luckyHarvest?.Finishing == true ? WorkerMotion.Idle : Action switch
             {
                 WorkerAction.Moving => IsWalking ? WorkerMotion.Walk : WorkerMotion.Run,
                 WorkerAction.Harvesting or WorkerAction.Attacking or WorkerAction.Producing => WorkerMotion.Work,
@@ -329,6 +338,8 @@ namespace Workerborn
 
         private void ReadLocalControls()
         {
+            if (IsLuckyHarvesting)
+                return;
             ReadInput();
             if (village != null && !village.IsAppearanceEditing && village.Hud.WorldActionsLocked && !followingDialogue && dialogueDoor == null &&
                 (Action is not (WorkerAction.Idle or WorkerAction.Sitting) || IsEating))
@@ -575,7 +586,9 @@ namespace Workerborn
                 CommandMove(hit.point, WorkerbornInput.Held("Gameplay/Walk"));
         }
 
-        public void CommandHarvest(HarvestableCrop crop)
+        public void CommandHarvest(HarvestableCrop crop) => CommandHarvest(crop, 0f, 0);
+
+        private void CommandHarvest(HarvestableCrop crop, float progress, int luckyActions)
         {
             if (crop == null || crop is FishingWater || !crop.isActiveAndEnabled || !CanRequestInteraction(crop))
                 return;
@@ -587,14 +600,15 @@ namespace Workerborn
                 Message?.Invoke("이 작물은 수확을 모두 마쳤어요. 다른 작물을 선택해 주세요.");
                 return;
             }
-            if (village != null && (!AcceptsMovementCommands || !village.CanHarvest(this, crop)))
+            if (village != null && (!AcceptsMovementCommands ||
+                !village.CanHarvest(this, crop, resumeProgress: progress, resumedLuckyActions: luckyActions)))
                 return;
             if (CurrentMount != null)
             {
-                RideToWork(crop, () => CommandHarvest(crop));
+                RideToWork(crop, () => CommandHarvest(crop, progress, luckyActions));
                 return;
             }
-            if (DeferUntilStanding(() => CommandHarvest(crop)))
+            if (DeferUntilStanding(() => CommandHarvest(crop, progress, luckyActions)))
                 return;
 
             float offset = crop.InteractionDistance * .85f;
@@ -603,23 +617,21 @@ namespace Workerborn
             TrackApproach(crop, offset);
             cropTarget = crop;
             LastCrop = crop;
+            savedHarvestProgress = progress;
+            savedLuckyActions = luckyActions;
             if (village == null)
                 Message?.Invoke($"{crop.Definition.DisplayName} 밭으로 이동해요.");
         }
 
-        internal void RestoreHarvest(HarvestableCrop crop, float progress, Vector3? castPoint)
+        internal void RestoreHarvest(HarvestableCrop crop, float progress, Vector3? castPoint, int luckyActions = 0)
         {
             if (crop is FishingWater water)
             {
                 if (castPoint is Vector3 point && water.CanInteract && water.CoversGround(point))
-                    CommandFish(water, point, progress);
+                    CommandFish(water, point, progress, luckyActions);
             }
             else
-            {
-                crop.RequestInteraction(this);
-                if (cropTarget == crop)
-                    savedHarvestProgress = progress;
-            }
+                CommandHarvest(crop, progress, luckyActions);
         }
 
         public bool IsInPickupRange(GroundPickup item) => item != null && InReach(item.LandingPosition, pickupDistance);
@@ -1168,12 +1180,13 @@ namespace Workerborn
 
         private void BeginHarvesting()
         {
-            if (village != null && !village.CanHarvest(this, cropTarget))
+            if (village != null && !village.CanHarvest(this, cropTarget, resumeProgress: savedHarvestProgress,
+                resumedLuckyActions: savedLuckyActions))
             {
                 Cancel();
                 return;
             }
-            if (!InReach(HarvestPoint, cropTarget.InteractionDistance + .15f) || !cropTarget.TryBegin(this, savedHarvestProgress))
+            if (!InReach(HarvestPoint, cropTarget.InteractionDistance + .15f) || !cropTarget.TryBegin(this, savedHarvestProgress, savedLuckyActions))
             {
                 bool fishing = FishingPoint.HasValue;
                 Cancel();
@@ -1185,6 +1198,7 @@ namespace Workerborn
             WorkSequence++;
             workFeedbackUntil = 0f;
             savedHarvestProgress = 0f;
+            savedLuckyActions = 0;
             harvestOrigin = HarvestPoint;
             Face(harvestOrigin);
             if (cropTarget is LoggingTree tree && village != null)
@@ -1203,10 +1217,14 @@ namespace Workerborn
                 ShowFishingCast(spot);
             if (village == null)
                 Message?.Invoke("수확 중이에요. 완료하면 감자가 바닥에 떨어져요.");
+            else
+                BeginHarvestLease();
         }
 
         private void UpdateHarvest()
         {
+            if (awaitingHarvestLease)
+                return;
             if (cropTarget == null || !cropTarget.isActiveAndEnabled || !InReach(harvestOrigin, cropTarget.InteractionDistance + .3f))
             {
                 Cancel();
@@ -1227,7 +1245,7 @@ namespace Workerborn
 
             bool completed = cropTarget.Advance(this, Time.deltaTime * (CharacterState?.ActionSpeed ?? 1f));
             animationDriver?.SampleWork(cropTarget.Progress);
-            if (!completed)
+            if (!completed || IsLuckyHarvesting)
                 return;
 
             if (cropTarget.Progress >= 1f)
@@ -1242,6 +1260,7 @@ namespace Workerborn
             }
             cropTarget = null;
             savedHarvestProgress = 0f;
+            savedLuckyActions = 0;
             ClearFishingCast();
             Action = WorkerAction.Idle;
             HarvestAttemptFinished?.Invoke();
@@ -1406,8 +1425,10 @@ namespace Workerborn
             walkPath = false;
             if (cropTarget != null)
                 cropTarget.Cancel(this);
+            FinishHarvestLease();
             cropTarget = null;
             savedHarvestProgress = 0f;
+            savedLuckyActions = 0;
             ClearFishingCast();
             pickupTarget = default;
             approachTarget = default;
@@ -1455,6 +1476,7 @@ namespace Workerborn
 
         public void Cancel()
         {
+            FinishLuckyHarvest(present: false);
             afterStanding = null;
             ClearInteractionTargets();
             Action = WorkerAction.Idle;
@@ -1473,6 +1495,8 @@ namespace Workerborn
 
         internal bool TryCancelActiveSkill()
         {
+            if (IsLuckyHarvesting)
+                return true;
             if (TryCancelTimberSkill(preserveUnrelatedActions: true))
                 return true;
             if (ActiveWorkSkill == null)

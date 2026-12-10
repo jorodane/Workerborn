@@ -31,6 +31,7 @@ namespace Workerborn
         private bool planned;
         private HarvestableCrop savedCrop;
         private float savedProgress;
+        private int savedLuckyActions;
         private double resumeStamina;
         private float seatedRecoveryReadyAt;
         private NpcActivity waitingActivity;
@@ -111,7 +112,7 @@ namespace Workerborn
                 ChangeState(RoutineState.Inactive, cancelAction: character != null && !character.IsLocallyControlled && !character.IsResting);
                 return;
             }
-            if (game.IsWorldTransitioning || character.IsResting)
+            if (game.IsWorldTransitioning || character.IsResting || character.IsLuckyHarvesting)
                 return;
             if (Time.time >= nextListingCheck && character.Action == WorkerAction.Idle && !character.IsStandingUp &&
                 character.CharacterState.CursorItem == null && character.ShoppingConversation == null && !PlayerEngaged)
@@ -448,14 +449,17 @@ namespace Workerborn
             return game.TryMeasureRoute(character, point, offset, out door, out distance, requireSight: false);
         }
 
-        private bool CanStartHarvest(HarvestableCrop crop, bool requireSameMap, bool lookingForRecovery = false, float progress = 0f)
+        private bool CanStartHarvest(HarvestableCrop crop, bool requireSameMap, bool lookingForRecovery = false, float progress = 0f, int luckyActions = 0)
         {
             if (crop.IsBeingHarvested || !game.CanHarvest(character, crop, showNotice: false,
                 requireStamina: false, requireSameMap: requireSameMap) || !CanCarryHarvest(crop.Definition))
                 return false;
             var resident = character.CharacterState;
-            double cost = crop.StaminaCostFor(resident) * (1d - Mathf.Clamp01(progress));
-            return lookingForRecovery ? cost > resident.Stamina && cost <= resident.StaminaLimit : cost <= resident.Stamina + .000001d;
+            var cost = crop.WorkCostFor(resident, luckyActions > 1 ? 1f : 1f - Mathf.Clamp01(progress));
+            if (cost.Wear > resident.EquippedCondition(EquipmentSlot.MainHand).durability)
+                return false;
+            return lookingForRecovery ? cost.Stamina > resident.Stamina && cost.Stamina <= resident.StaminaLimit :
+                resident.CanAffordHarvest(cost);
         }
 
         private bool CanCarryHarvest(CropDefinition crop)
@@ -482,10 +486,11 @@ namespace Workerborn
             return target.Facility.StandingPoint.gameObject.activeInHierarchy;
         }
 
-        internal void RestoreHarvest(HarvestableCrop crop, float progress)
+        internal void RestoreHarvest(HarvestableCrop crop, float progress, int luckyActions = 0)
         {
             savedCrop = crop;
             savedProgress = progress;
+            savedLuckyActions = luckyActions;
         }
 
         private bool ResumeSavedHarvest()
@@ -497,10 +502,10 @@ namespace Workerborn
             var facility = crop.GetComponentInParent<VillageFacility>();
             var target = new FacilityTarget(facility, NpcActivity.Harvesting, crop: crop);
             if (scheduledActivity != NpcActivity.Harvesting || !MatchesFacility(facility, scheduledFacility) ||
-                !CanUse(target) || !CanStartHarvest(crop, requireSameMap: true, progress: savedProgress))
+                !CanUse(target) || !CanStartHarvest(crop, requireSameMap: true, progress: savedProgress, luckyActions: savedLuckyActions))
                 return false;
             TrackGoal(target);
-            character.RestoreHarvest(crop, savedProgress, null);
+            character.RestoreHarvest(crop, savedProgress, null, savedLuckyActions);
             return true;
         }
 

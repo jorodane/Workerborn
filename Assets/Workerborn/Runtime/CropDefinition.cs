@@ -19,6 +19,10 @@ namespace Workerborn
         [SerializeField] private SkillId skill;
         [SerializeField] private string interactionVerb = "수확하기";
         [SerializeField] private ItemDefinition requiredTool;
+        [SerializeField, Tooltip("Optional usable tool that participates in wear accounting (e.g. a hoe).")]
+        private ItemDefinition optionalTool;
+        [SerializeField, Min(0), Tooltip("Durability consumed per paid attempt when using a tool.")]
+        private int durabilityCost = 1;
         [SerializeField] private Sprite skillIcon;
         [SerializeField] private WorkAnimationDefinition workAnimation;
         [SerializeField, Min(0), Tooltip("0 uses the village's default stamina cost.")] private int staminaCost;
@@ -48,6 +52,10 @@ namespace Workerborn
         public string InteractionVerb => interactionVerb;
         public SkillId Skill => skill;
         public ItemDefinition RequiredTool => requiredTool;
+        internal string UsedTool(VillageState state) =>
+            (requiredTool != null && state.HasTool(requiredTool.Id) || optionalTool != null && state.HasTool(optionalTool.Id))
+                ? state.EquippedWorkTool : null;
+        internal int DurabilityCost => Mathf.Max(0, durabilityCost);
         public Sprite SkillIcon => skillIcon;
         public WorkAnimationDefinition WorkAnimation => workAnimation;
         public int StaminaCost => staminaCost;
@@ -62,11 +70,7 @@ namespace Workerborn
             return Quaternion.AngleAxis(angle, Vector3.up) * forward * radius;
         }
 
-        public WorkOutcome RollOutcome(VillageState worker, float successRoll, float bonusRoll)
-        {
-            if (successRoll >= successChance && successChance < 1f)
-                return WorkOutcome.Failure;
-            return worker.RollGatheringBonus(bonusRoll);
-        }
+        public WorkOutcome RollOutcome(float successRoll) =>
+            successRoll >= successChance && successChance < 1f ? WorkOutcome.Failure : WorkOutcome.Success;
     }
 }

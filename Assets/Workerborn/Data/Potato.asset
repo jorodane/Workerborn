@@ -24,6 +24,8 @@ MonoBehaviour:
   harvestsPerPlant: 3
   harvestSeconds: 2.4
   itemsPerHarvest: 1
+  optionalTool: {fileID: 11400000, guid: 923022ccb7665a26bfa386401df4ae16, type: 2}
+  durabilityCost: 1
   plantPrefab:
     fileID: 5232892095252232989
     guid: 3fd2a86c32073694e9b3e62e5b4804bc

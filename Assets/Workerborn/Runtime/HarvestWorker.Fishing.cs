@@ -8,15 +8,15 @@ namespace Workerborn
         private FishingBobber bobber;
         internal Vector3? FishingPoint { get; private set; }
 
-        internal void CommandFish(FishingWater water, Vector3 point, float progress = 0f)
+        internal void CommandFish(FishingWater water, Vector3 point, float progress = 0f, int luckyActions = 0)
         {
             if (village == null || water == null || !water.CanInteract || !CanRequestInteraction(water) || agent == null || !agent.isOnNavMesh)
                 return;
             if (cropTarget == water && FishingPoint is Vector3 pending && (pending - point).sqrMagnitude < .01f)
                 return;
-            if (!SharesMap(point) || !village.CanHarvest(this, water))
+            if (!SharesMap(point) || !village.CanHarvest(this, water, resumeProgress: progress, resumedLuckyActions: luckyActions))
                 return;
-            if (DeferUntilStanding(() => CommandFish(water, point, progress)))
+            if (DeferUntilStanding(() => CommandFish(water, point, progress, luckyActions)))
                 return;
             if (!TryFindCastPath(water, point, out var path, out var stand))
             {
@@ -26,7 +26,7 @@ namespace Workerborn
 
             if (CurrentMount != null)
             {
-                FollowMountedWork(new MountedWork(water, () => CommandFish(water, point, progress)), path, stand);
+                FollowMountedWork(new MountedWork(water, () => CommandFish(water, point, progress, luckyActions)), path, stand);
                 return;
             }
 
@@ -39,6 +39,7 @@ namespace Workerborn
             cropTarget = LastCrop = water;
             FishingPoint = point;
             savedHarvestProgress = progress;
+            savedLuckyActions = luckyActions;
             if (alreadyThere)
                 BeginHarvesting();
         }

@@ -210,7 +210,7 @@ namespace Workerborn
             new ItemSpec(ItemIds.EggGatheringBook, "달걀 채집 입문서", "읽으면 달걀 채집 스킬을 배웁니다.", 1, 1, 1, 15, taughtSkill: SkillId.EggGathering),
             new ItemSpec(ItemIds.FishingBook, "낚시 입문서", "읽으면 낚시 스킬을 배웁니다.", 1, 1, 1, 15, taughtSkill: SkillId.Fishing),
             new ItemSpec(ItemIds.HarvestAcquisitionBook, "수확물 자동 습득 입문서", "읽으면 수확물 자동 습득 스킬을 배웁니다.", 1, 1, 1, 15, taughtSkill: SkillId.HarvestAcquisition),
-            new ItemSpec(ItemIds.LuckyBonusBook, "럭키 보너스 입문서", "읽으면 채집에서 럭키 보너스를 얻을 수 있습니다.", 1, 1, 1, 15, taughtSkill: SkillId.LuckyBonus),
+            new ItemSpec(ItemIds.LuckyBonusBook, "구 럭키 보너스 입문서", "럭키 보너스가 작업 스킬에 통합되기 전에 발행된 책입니다.", 1, 1, 1, 15),
             new ItemSpec(ItemIds.SoulGrowthBook, "영혼의 성장 입문서", "읽으면 경험치를 얻을 수 있습니다.", 1, 1, 1, 15, taughtSkill: SkillId.SoulGrowth),
             new ItemSpec(ItemIds.CriticalHitBook, "치명타 입문서", "읽으면 전투에서 치명타를 낼 수 있습니다.", 1, 1, 1, 15, taughtSkill: SkillId.CriticalHit),
             new ItemSpec(ItemIds.LiftingBook, "들어 올리기 입문서", "통나무를 들어 옮기는 방법을 배웁니다.", 1, 1, 1, 15, taughtSkill: SkillId.Lifting),

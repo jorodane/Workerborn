@@ -174,6 +174,7 @@ namespace Workerborn
         public int npcLastPaidDay;
         public string harvestTargetId;
         public float harvestProgress;
+        public int harvestLuckyActions;
         public bool casting;
         public float castX;
         public float castY;
@@ -216,6 +217,7 @@ namespace Workerborn
             sitting = source.sitting;
             harvestTargetId = source.harvestTargetId;
             harvestProgress = source.harvestProgress;
+            harvestLuckyActions = source.harvestLuckyActions;
             casting = source.casting;
             castX = source.castX;
             castY = source.castY;
@@ -232,6 +234,7 @@ namespace Workerborn
             sitting = false;
             harvestTargetId = null;
             harvestProgress = 0f;
+            harvestLuckyActions = 0;
             casting = false;
             castX = castZ = 0f;
         }
@@ -337,11 +340,12 @@ namespace Workerborn
         public string LastMessage { get; private set; } = "";
         internal string LastNotice { get; private set; }
         public int NextLevelExperience => 20 + Level * 10;
-        public bool HasHoe => equipment.TryGetValue(EquipmentSlot.MainHand, out string item) && item == ItemIds.Hoe;
+        public bool HasHoe => HasTool(ItemIds.Hoe);
         public int HarvestEnergyCost => WorkEnergyCost(ItemIds.Potato, Rules.HarvestEnergy);
         public bool HasTool(string itemId) => string.IsNullOrEmpty(itemId) ||
             equipment.TryGetValue(EquipmentSlot.MainHand, out var equipped) &&
-                (equipped == itemId || itemId == ItemIds.Axe && equipped == ItemIds.LegendAxe);
+                (equipped == itemId || itemId == ItemIds.Axe && equipped == ItemIds.LegendAxe) &&
+                EquippedCondition(EquipmentSlot.MainHand).durability > 0;
 
         public VillageState(VillageRules rules = null)
         {
@@ -358,6 +362,8 @@ namespace Workerborn
 
         public bool TryEquip(int entryId)
         {
+            if (HasCommittedWorkBudget)
+                return Result(false, "작업 정산 뒤에 장비를 교체해 주세요.");
             var item = CarriedItem(entryId);
             if (item == null || item.IsListed || item.Spec.EquipmentSlot == EquipmentSlot.None)
                 return Result(false, "장착할 수 없는 아이템입니다.");
@@ -380,6 +386,8 @@ namespace Workerborn
 
         public bool TryUnequip(EquipmentSlot slot)
         {
+            if (HasCommittedWorkBudget)
+                return Result(false, "작업 정산 뒤에 장비를 해제해 주세요.");
             if (!wornEquipment.Items.TryGetValue(slot, out var item))
                 return false;
             var copy = Inventory.Copy();
@@ -620,21 +628,18 @@ namespace Workerborn
                 SpendWorkStamina(cost);
                 return Result(false, "채집에 실패했어요.");
             }
-            if ((outcome == WorkOutcome.Lucky && LuckyChancePercent == 0) ||
-                (outcome == WorkOutcome.GreatLucky && GreatLuckyChancePercent == 0))
-                outcome = WorkOutcome.Success;
-            int bonus = outcome == WorkOutcome.GreatLucky ? 50 : outcome == WorkOutcome.Lucky ? 2 : 1;
-            int quantity = ScaledYield(skill, baseYield, bonus);
+            // A single completed attempt can never synthesize another
+            // resource charge. Lucky work is planned against real targets.
+            int quantity = ScaledYield(skill, baseYield);
             if (receive != null && !receive(quantity))
                 return false;
             drops = quantity;
             SpendWorkStamina(cost);
-            LifetimeHarvests++;
+            LifetimeHarvests = (int)Math.Min(int.MaxValue, (long)LifetimeHarvests + 1);
             if (itemId == ItemIds.Timber)
                 LifetimeTimber = (int)Math.Min(int.MaxValue, (long)LifetimeTimber + drops);
             experience = AddExperience((int)Math.Min(int.MaxValue, (long)Rules.HarvestExperience + Knowledge / 5));
-            string result = outcome == WorkOutcome.GreatLucky ? "대박 보너스!" : outcome == WorkOutcome.Lucky ? "럭키 보너스!" : "채집 완료!";
-            return Result(true, $"{result} {ItemCatalog.Get(itemId).Name} {drops:N0}개");
+            return Result(true, $"채집 완료! {ItemCatalog.Get(itemId).Name} {drops:N0}개");
         }
 
         private int AddExperience(int amount)

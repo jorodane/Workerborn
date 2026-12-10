@@ -42,7 +42,7 @@ namespace Workerborn
 
         internal void RecoverStamina(float seconds, bool sitting)
         {
-            if (AwaitingIncarnation || Health <= 0 || !float.IsFinite(seconds) || seconds <= 0f)
+            if (AwaitingIncarnation || Health <= 0 || HasHeldWorkBudget || !float.IsFinite(seconds) || seconds <= 0f)
                 return;
             double recoverySeconds = Math.Max(0d, seconds - staminaRecoveryDelay);
             staminaRecoveryDelay = Math.Max(0d, staminaRecoveryDelay - seconds);

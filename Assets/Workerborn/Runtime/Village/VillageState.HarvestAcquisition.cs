@@ -10,6 +10,9 @@ namespace Workerborn
         public int quantity;
         public long readyAtUtc;
         public bool hasSource;
+        // Lucky harvests already performed are owed even if the bag is full
+        // and the owner has not learned automatic pickup.
+        public bool guaranteed;
         public float sourceX, sourceY, sourceZ;
     }
 
@@ -50,9 +53,19 @@ namespace Workerborn
                     nextHarvestReadyAt = Math.Min(nextHarvestReadyAt, pending.readyAtUtc);
                     continue;
                 }
-                if (!Inventory.TryAdd(pending.itemId, pending.quantity))
+                int collected = pending.guaranteed ? Inventory.TryAddUpTo(pending.itemId, pending.quantity) :
+                    Inventory.TryAdd(pending.itemId, pending.quantity) ? pending.quantity : 0;
+                if (collected <= 0)
                     continue;
-                pendingHarvests.RemoveAt(i--);
+                if (collected == pending.quantity)
+                    pendingHarvests.RemoveAt(i--);
+                else
+                {
+                    var remainder = pending;
+                    remainder.quantity -= collected;
+                    pendingHarvests[i] = remainder;
+                }
+                pending.quantity = collected;
                 onCollect?.Invoke(pending);
             }
             // An expired harvest that did not fit is retried whenever bag contents change.
@@ -71,7 +84,8 @@ namespace Workerborn
                 return;
             foreach (var harvest in save.pendingHarvests)
             {
-                if (!IsSkillLearned(SkillId.HarvestAcquisition) || !ItemCatalog.Contains(harvest.itemId) ||
+                if (!(harvest.guaranteed && save.schema >= LuckyChainSaveSchema) && !IsSkillLearned(SkillId.HarvestAcquisition) ||
+                    !ItemCatalog.Contains(harvest.itemId) ||
                     harvest.quantity < 1 || harvest.readyAtUtc <= 0)
                     throw new ArgumentException("Invalid pending harvest acquisition.");
                 QueueHarvestAcquisition(harvest);

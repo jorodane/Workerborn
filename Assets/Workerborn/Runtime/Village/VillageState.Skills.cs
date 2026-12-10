@@ -12,8 +12,8 @@ namespace Workerborn
 
     public sealed partial class VillageState
     {
-        private readonly int[] skillRanks = new int[SkillProgression.All.Count];
-        private readonly bool[] learnedSkills = new bool[SkillProgression.All.Count];
+        private readonly int[] skillRanks = new int[SkillProgression.SlotCount];
+        private readonly bool[] learnedSkills = new bool[SkillProgression.SlotCount];
         private const int LearnedSkillSaveSchema = 9;
         private const int BonusSkillsSaveSchema = 14;
 
@@ -22,13 +22,15 @@ namespace Workerborn
         public int YieldMultiplier => YieldMultiplierFor(SkillId.Harvesting);
         public int StaminaLimit { get; private set; }
         public int UnarmedDamageBonus { get; private set; }
-        public int GreatLuckyChancePercent => Math.Clamp(SkillBonus(SkillId.LuckyBonus, SkillEffect.GreatLuckyChance), 0, 100);
-        public int LuckyChancePercent => Math.Clamp(SkillBonus(SkillId.LuckyBonus, SkillEffect.LuckyChance), 0, 100 - GreatLuckyChancePercent);
+        public float LuckyChainChance(SkillId skill) =>
+            Math.Clamp(SkillBonus(skill, SkillEffect.LuckyChainChanceBasisPoints), 0, 10_000) / 10_000f;
+        public int LuckyChainActions(SkillId skill) =>
+            1 + Math.Clamp(SkillBonus(skill, SkillEffect.LuckyChainExtraActions), 0, LuckyHarvestPlanner.MaxActions - 1);
         public int ExperienceGainPercent => Math.Max(0, SkillBonus(SkillId.SoulGrowth, SkillEffect.ExperienceGainPercent));
         public float CriticalChance => Math.Clamp(SkillBonus(SkillId.CriticalHit, SkillEffect.CriticalChanceBasisPoints), 0, 10_000) / 10_000f;
         public int CriticalDamagePercent => Math.Max(100, SkillBonus(SkillId.CriticalHit, SkillEffect.CriticalDamagePercent));
 
-        public int RankOf(SkillId skill) => skillRanks[(int)skill];
+        public int RankOf(SkillId skill) => SkillProgression.IsDefined(skill) ? skillRanks[(int)skill] : 0;
         public bool IsSkillLearned(SkillId skill) => SkillProgression.IsDefined(skill) && learnedSkills[(int)skill];
         public int NextSkillCostFor(SkillId skill) => Rules.Skill(skill).UpgradeCost(RankOf(skill));
         public int NextSkillGradeRankFor(SkillId skill) => IsSkillLearned(skill) ? SkillProgression.RankForNextGrade(RankOf(skill)) : 0;
@@ -57,16 +59,13 @@ namespace Workerborn
             (int)Math.Min(int.MaxValue, WorkStaminaMultiplier * Math.Max(1L,
                 (long)baseCost - Dexterity / 5 - SkillBonus(skill, SkillEffect.StaminaSaving) - (itemId == ItemIds.Potato && HasHoe ? 1 : 0)));
 
-        public int ScaledYield(SkillId skill, int baseYield, int bonus = 1) =>
-            (int)Math.Min(int.MaxValue, (long)baseYield * YieldMultiplierFor(skill) * bonus);
+        public int ScaledYield(SkillId skill, int baseYield) =>
+            (int)Math.Min(int.MaxValue, (long)baseYield * YieldMultiplierFor(skill));
 
-        internal WorkOutcome RollGatheringBonus(float roll)
+        internal int RollLuckyChainActions(SkillId skill, float roll)
         {
-            int great = GreatLuckyChancePercent;
-            int combined = great + LuckyChancePercent;
-            if (great > 0 && (great == 100 || roll < great * .01f))
-                return WorkOutcome.GreatLucky;
-            return combined > 0 && (combined == 100 || roll < combined * .01f) ? WorkOutcome.Lucky : WorkOutcome.Success;
+            float chance = LuckyChainChance(skill);
+            return chance > 0f && (chance >= 1f || roll < chance) ? LuckyChainActions(skill) : 1;
         }
 
         public int ScaledExperience(int baseExperience) =>
@@ -89,6 +88,8 @@ namespace Workerborn
 
         private bool TryUpgradeSkill(SkillId skill, bool toNextGrade)
         {
+            if (HasHeldWorkBudget)
+                return Result(false, "연속 작업이 끝난 뒤에 승급해 주세요.");
             if (!SkillProgression.IsDefined(skill))
                 return Result(false, "스킬을 찾을 수 없어요.");
             var profile = Rules.Skill(skill);
@@ -136,9 +137,10 @@ namespace Workerborn
 
         private SkillRankSave[] ExportSkills()
         {
-            var result = new SkillRankSave[skillRanks.Length];
+            var result = new SkillRankSave[SkillProgression.All.Count];
+            int i = 0;
             foreach (var skill in SkillProgression.All)
-                result[(int)skill] = new SkillRankSave { skill = skill, rank = RankOf(skill), learned = IsSkillLearned(skill) };
+                result[i++] = new SkillRankSave { skill = skill, rank = RankOf(skill), learned = IsSkillLearned(skill) };
             return result;
         }
 
@@ -163,8 +165,22 @@ namespace Workerborn
             {
                 if (save.schema < HarvestAcquisitionSaveSchema && entry?.skill == SkillId.HarvestAcquisition)
                     continue;
+                if (entry?.skill == SkillId.LegacyLuckyBonus)
+                {
+                    // Refund purchased ranks once when importing a pre-chain
+                    // save. Rank 0 was learned for free. Never renumber IDs.
+                    if (save.schema < BonusSkillsSaveSchema)
+                        continue;
+                    if (save.schema >= LuckyChainSaveSchema || seen[(int)SkillId.LegacyLuckyBonus] ||
+                        entry.rank < 0 || entry.rank > SkillProgression.MaxRank || entry.rank > 0 && !entry.learned)
+                        throw new ArgumentException("Invalid retired skill.");
+                    seen[(int)SkillId.LegacyLuckyBonus] = true;
+                    for (int rank = 1; rank <= entry.rank; rank++)
+                        AP += Math.Min(int.MaxValue - AP, SkillProgression.GradeAtRank(rank));
+                    continue;
+                }
                 if (save.schema < BonusSkillsSaveSchema && entry != null &&
-                    (int)entry.skill >= (int)SkillId.LuckyBonus && SkillProgression.IsDefined(entry.skill))
+                    (int)entry.skill >= (int)SkillId.SoulGrowth && SkillProgression.IsDefined(entry.skill))
                     continue;
                 if (entry == null || !SkillProgression.IsDefined(entry.skill) || entry.rank < 0 ||
                     entry.rank > SkillProgression.MaxRank || seen[(int)entry.skill] ||

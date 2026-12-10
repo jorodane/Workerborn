@@ -2542,7 +2542,7 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator ExhaustingStaminaStopsTheHarvestAndAllowsSitting()
+        public IEnumerator InsufficientStaminaRejectsTheHarvestBeforeSpendingACharge()
         {
             var crop = PotatoCrops.First();
             Vector3 point = crop.transform.position + Vector3.right * .9f;
@@ -2552,19 +2552,90 @@ namespace Workerborn.Tests
             int slots = crop.Remaining;
             int drops = game.GroundItemCount;
             Assert.That(game.State.SpendWorkStamina(game.State.Stamina - 1d), Is.True);
-
             game.Worker.CommandHarvest(crop);
-            yield return Until(() => game.Worker.ActiveCrop == crop, 2f);
-            yield return Until(() => game.Worker.Action == WorkerAction.Idle, 3f);
-            Assert.That(game.State.Stamina, Is.Zero);
+            Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Idle));
+            Assert.That(crop.IsBeingHarvested, Is.False);
+            Assert.That(game.State.Stamina, Is.EqualTo(1d).Within(.00001));
             Assert.That(game.State.Day, Is.EqualTo(day));
             Assert.That(game.IsWorldTransitioning, Is.False);
-            Assert.That(game.Worker.GetComponent<WorkerAnimation>().Gesture, Is.EqualTo(WorkerGesture.GatherFailure));
             Assert.That(crop.Remaining, Is.EqualTo(slots));
             Assert.That(game.GroundItemCount, Is.EqualTo(drops));
             Assert.That(game.Worker.ToggleSit(), Is.True);
-            yield return Until(() => game.State.Stamina > 0d, 2f);
+            yield return Until(() => game.State.Stamina > 1d, 2f);
             Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Sitting));
+        }
+
+        [UnityTest]
+        public IEnumerator LuckyChainUsesRealReservedPlantsAndSettlesAtTheFinalWorkPose()
+        {
+            var first = PotatoCrops[0];
+            var nearby = PotatoCrops.Skip(1)
+                .OrderBy(crop => Vector3.Distance(first.transform.position, crop.transform.position)).ToArray();
+            var occupied = nearby[0];
+            var next = nearby[1];
+            var worker = game.Worker;
+            var other = game.FindInteraction(VillageRole.Farmer).GetComponent<HarvestWorker>();
+            var definition = first.Definition;
+            string original = JsonUtility.ToJson(definition);
+            var oldSkill = game.State.Rules.Skill(SkillId.Harvesting);
+            try
+            {
+                JsonUtility.FromJsonOverwrite(@"{""successChance"":1,""itemsPerHarvest"":2,""staminaCost"":1,""durabilityCost"":1}", definition);
+                game.State.Rules.SetSkill(new SkillProgression(SkillId.Harvesting, "수확", new[]
+                {
+                    new SkillRankEffect(1, 1, SkillEffect.LuckyChainChanceBasisPoints, 10000),
+                    new SkillRankEffect(1, 1, SkillEffect.LuckyChainExtraActions, 7)
+                }));
+                game.State.LearnSkill(SkillId.Harvesting, 1);
+                game.State.Rules.LuckyChainRadius = 5f;
+                foreach (var crop in PotatoCrops)
+                    crop.RestoreRemaining(crop == first || crop == next || crop == occupied ? 2 : 0);
+                Assert.That(occupied.TryBegin(other), Is.True);
+                Assert.That(game.State.Inventory.TryAdd(ItemIds.Hoe, 1, new EquipmentCondition(3, 17)), Is.True);
+                Assert.That(game.State.TryEquip(game.State.Inventory.Entries.Single(e => e.ItemId == ItemIds.Hoe).Id), Is.True);
+                Assert.That(NavMesh.SamplePosition(first.transform.position + Vector3.right * .8f, out var stand, .7f, NavMesh.AllAreas), Is.True);
+                Assert.That(worker.WarpTo(stand.position), Is.True);
+                int before = game.State.Inventory.Count(ItemIds.Potato);
+                int harvests = game.State.LifetimeHarvests;
+                double stamina = game.State.Stamina;
+                int ground = game.GroundItemCount;
+                worker.CommandHarvest(first);
+                yield return Until(() => worker.IsLuckyHarvesting, 8f);
+                stamina = game.State.Stamina;
+                Assert.That(first.Remaining, Is.EqualTo(1));
+                Assert.That(game.State.EquippedCondition(EquipmentSlot.MainHand).durability, Is.EqualTo(3));
+                Assert.That(game.State.Inventory.Count(ItemIds.Potato), Is.EqualTo(before));
+                float deadline = Time.realtimeSinceStartup + 5f;
+                bool successPose = false;
+                while (worker.IsLuckyHarvesting && Time.realtimeSinceStartup < deadline)
+                {
+                    Assert.That(game.State.Inventory.Count(ItemIds.Potato), Is.EqualTo(before));
+                    Assert.That(game.State.Stamina, Is.EqualTo(stamina).Within(.00001));
+                    Assert.That(game.State.EquippedCondition(EquipmentSlot.MainHand).durability, Is.EqualTo(3));
+                    successPose |= worker.GetComponent<WorkerAnimation>().Gesture == WorkerGesture.GatherSuccess;
+                    yield return null;
+                }
+                Assert.That(worker.IsLuckyHarvesting, Is.False);
+                Assert.That(successPose, Is.True);
+                Assert.That(first.Remaining, Is.Zero);
+                Assert.That(occupied.Remaining, Is.EqualTo(2));
+                Assert.That(occupied.IsBeingHarvested, Is.True);
+                Assert.That(next.Remaining, Is.EqualTo(1));
+                Assert.That(worker.LuckyStepSerial, Is.GreaterThanOrEqualTo(2));
+                Assert.That(Vector3.Distance(worker.StandingPosition, next.transform.position), Is.LessThan(next.InteractionDistance + .35f));
+                Assert.That(game.State.Stamina, Is.EqualTo(stamina - 9d).Within(.00001));
+                Assert.That(game.State.EquippedCondition(EquipmentSlot.MainHand).durability, Is.Zero);
+                Assert.That(game.State.Inventory.Count(ItemIds.Potato), Is.EqualTo(before + 6));
+                Assert.That(game.State.LifetimeHarvests, Is.EqualTo(harvests + 3));
+                Assert.That(game.GroundItemCount, Is.EqualTo(ground));
+            }
+            finally
+            {
+                occupied.Cancel(other);
+                worker.Cancel();
+                game.State.Rules.SetSkill(oldSkill);
+                JsonUtility.FromJsonOverwrite(original, definition);
+            }
         }
 
         [UnityTest]
@@ -2713,7 +2784,7 @@ namespace Workerborn.Tests
             var farmer = game.FindInteraction(VillageRole.Farmer);
             var character = farmer.GetComponent<HarvestWorker>();
             Assert.That(character.CharacterState.RankOf(SkillId.HarvestAcquisition), Is.EqualTo(SkillProgression.MaxRank));
-            Assert.That(character.CharacterState.IsSkillLearned(SkillId.LuckyBonus), Is.False);
+            Assert.That(character.CharacterState.IsSkillLearned(SkillId.LegacyLuckyBonus), Is.False);
             Assert.That(character.CharacterState.IsSkillLearned(SkillId.SoulGrowth), Is.False);
             long residentExperience = character.CharacterState.Experience;
             int charges = game.RemainingHarvests;

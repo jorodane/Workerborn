@@ -50,6 +50,22 @@ namespace Workerborn
             return true;
         }
 
+        internal bool SyncReservedStock(int remaining)
+        {
+            if (remaining <= 0 || remaining > Capacity)
+                return false;
+            Remaining = remaining;
+            return true;
+        }
+
+        internal bool TryConsumeReservedCharge()
+        {
+            if (IsWorking || IsDepleted)
+                return false;
+            Remaining--;
+            return true;
+        }
+
         public void Cancel()
         {
             IsWorking = false;

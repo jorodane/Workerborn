@@ -73,7 +73,9 @@ namespace Workerborn.Editor
         private static readonly string[] fields = { "fromRank", "throughRank", "effect", "amount", "increasePerRank" };
         private static readonly string[] effectNames =
         {
-            "획득 배율 보너스", "스태미나 절약", "최대 스태미나", "맨손 피해", "럭키 확률", "대박 확률"
+            "획득 배율 보너스", "스태미나 절약", "최대 스태미나", "맨손 피해", "(구) 럭키", "(구) 대박", "(예약)",
+            "초당 자동 습득", "경험치 획득률", "치명타 확률", "치명타 배율", "나무 슬롯", "나무 성공률", "나무 생산량",
+            "들기 개수", "들기 이동속도", "들기 절약", "던지기 범위", "휴식 효율", "타격당 절단도", "연속 작업 확률", "연속 작업 추가 횟수"
         };
         private ReorderableList table;
 
@@ -97,7 +99,7 @@ namespace Workerborn.Editor
                     if (i < 2)
                         field.intValue = Mathf.Clamp(EditorGUI.IntField(cell, field.intValue), 0, SkillProgression.MaxRank);
                     else if (i == 2)
-                        field.enumValueIndex = EditorGUI.Popup(cell, field.enumValueIndex, effectNames);
+                        field.intValue = EditorGUI.Popup(cell, field.intValue, effectNames);
                     else
                         EditorGUI.PropertyField(cell, field, GUIContent.none);
                 }
@@ -110,7 +112,7 @@ namespace Workerborn.Editor
             DrawPropertiesExcluding(serializedObject, "m_Script", "rankEffects");
             table.DoLayoutList();
             serializedObject.ApplyModifiedProperties();
-            EditorGUILayout.HelpBox("0은 연습입니다. 범위 안에서 도달한 각 랭크의 수치를 합산합니다. 럭키 확률 수치는 %p 단위입니다.", MessageType.Info);
+            EditorGUILayout.HelpBox("0은 연습입니다. 범위 안에서 도달한 각 랭크의 수치를 합산합니다. 연속 작업 확률은 100 = 1% 단위이며 추가 횟수는 실제로 수확할 추가 슬롯 수입니다.", MessageType.Info);
         }
     }
 }

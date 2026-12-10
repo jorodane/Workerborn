@@ -7,6 +7,15 @@ namespace Workerborn
     public sealed class VillageEffects : MonoBehaviour
     {
         [SerializeField] private VillageEffectLibrary library;
+        private LuckyAfterimages luckyAfterimages;
+
+        internal void PlayLuckyAfterimage(Transform model)
+        {
+            if (!isActiveAndEnabled)
+                return;
+            luckyAfterimages ??= new LuckyAfterimages(transform, Resources.Load<Material>("LuckyAfterimage"));
+            luckyAfterimages.Capture(model);
+        }
 
         private readonly Dictionary<VillageEffectKind, (ParticlePool Pool, float Lifetime)> bursts =
             new Dictionary<VillageEffectKind, (ParticlePool, float)>();
@@ -171,6 +180,7 @@ namespace Workerborn
 
         private void LateUpdate()
         {
+            luckyAfterimages?.Advance(Time.unscaledDeltaTime);
             for (int i = flying.Count - 1; i >= 0; i--)
             {
                 var flight = flying[i];
@@ -193,6 +203,7 @@ namespace Workerborn
 
         internal void Clear()
         {
+            luckyAfterimages?.Clear();
             foreach (var flight in flying)
                 ReturnTrail(flight.Pool, flight.Instance);
             flying.Clear();
@@ -202,6 +213,7 @@ namespace Workerborn
         }
 
         private void OnDisable() => Clear();
+        private void OnDestroy() => luckyAfterimages?.Dispose();
 
         private static void ReturnTrail(PrefabPool<LootFlightTrail> pool, LootFlightTrail instance)
         {

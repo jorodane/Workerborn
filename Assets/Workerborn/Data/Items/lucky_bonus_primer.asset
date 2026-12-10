@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: lucky_bonus_primer
   m_EditorClassIdentifier: ''
   id: lucky_bonus_primer
-  displayName: 럭키 보너스 입문서
-  description: 읽으면 채집에서 럭키 보너스를 얻을 수 있습니다.
+  displayName: 구 럭키 보너스 입문서
+  description: 럭키 보너스가 작업 스킬에 통합되기 전에 발행된 책입니다.
   icon: {fileID: 21300000, guid: 4b0e66002b1cf4f94af2dbf91766a5c0, type: 3}
   worldPrefab: {fileID: 412048366482316108, guid: ea0aa594ce6eb804da99471897f183c5, type: 3}
   width: 1
@@ -22,8 +22,8 @@ MonoBehaviour:
   maxStack: 1
   price: 15
   healthRestore: 0
-  teachesSkill: 1
-  taughtSkill: 7
+  teachesSkill: 0
+  taughtSkill: 0
   equipmentSlot: 0
   equipmentPart: {fileID: 0}
   groundPrefab: {fileID: 100008, guid: 116caee767315a67a00796dab96c9f00, type: 3}

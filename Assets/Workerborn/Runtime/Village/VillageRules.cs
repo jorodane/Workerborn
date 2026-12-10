@@ -65,7 +65,7 @@ namespace Workerborn
             return null;
         }
 
-        private readonly SkillProgression[] skills = new SkillProgression[SkillProgression.All.Count];
+        private readonly SkillProgression[] skills = new SkillProgression[SkillProgression.SlotCount];
         public SkillProgression Skill(SkillId id) => skills[(int)id] ?? SkillProgression.Default(id);
         public void SetSkill(SkillProgression skill) => skills[(int)skill.Id] = skill;
 
@@ -96,6 +96,8 @@ namespace Workerborn
         public int APPerLevel = 2;
         public int HarvestExperience = 8;
         public int HarvestEnergy = 5;
+        public float LuckyChainRadius = 5f;
+        public float LuckyChainStepSeconds = .15f;
         private PartTimeJobRule primaryJob = new PartTimeJobRule();
         private readonly Dictionary<string, PartTimeJobRule> additionalJobs = new Dictionary<string, PartTimeJobRule>(StringComparer.Ordinal);
         internal string LegacyJobId;

@@ -137,6 +137,7 @@ namespace Workerborn
             npcs.AddRange(mapRoot.GetComponentsInChildren<VillageInteractable>(true));
             Session.InitializeAuthority(CreateVillageRules(), AuthoredSites(), spawnPoint.position, rebirthZone);
             ApplyMapEra(Session.AuthorityEra);
+            Session.SeedHarvestSites(mapRoot.GetComponentsInChildren<HarvestableCrop>(true));
             InitializeMounts(headless: true);
             Session.ConfigureTimber(TimberSites(), IsTimberGround, TimberSurfaceHeight, IsStandingTimberAvailable, this);
             var roots = gameObject.scene.GetRootGameObjects();
@@ -250,6 +251,8 @@ namespace Workerborn
                 gaze = animation.Gaze, emote = animation.CurrentEmote,
                 standingTurnAngle = animation.StandingTurnAngle, standingTurnProgress = animation.StandingTurnProgress,
                 timberSwing = (int)worker.CurrentTimberSwing, timberProgress = worker.CurrentTimberProgress,
+                luckyStep = worker.LuckyStepSerial, luckyTarget = worker.LuckyWorkTarget,
+                luckyPhase = worker.LuckyWorkPhase, luckySeconds = worker.LuckyWorkSeconds,
                 overeating = worker.CharacterState.Overeating };
         }
 

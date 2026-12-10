@@ -10,6 +10,8 @@
     <PackageReference Include="NUnitLite" Version="3.14.0" />
     <Compile Include="../../Assets/Workerborn/Runtime/HarvestCycle.cs" Link="HarvestCycle.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/ItemDyeTests.cs" Link="ItemDyeTests.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/LuckyHarvestPlanner.cs" Link="LuckyHarvestPlanner.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.LuckyHarvest.cs" Link="VillageState.LuckyHarvest.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/ItemDye.cs" Link="ItemDye.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/ItemCatalog.cs" Link="ItemCatalog.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/GridInventory.cs" Link="GridInventory.cs" />
@@ -48,6 +50,8 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.PersonalShop.cs" Link="VillageState.PersonalShop.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/TimberWork.cs" Link="TimberWork.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Legends.cs" Link="VillageState.Legends.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/HarvestSiteLedger.cs" Link="HarvestSiteLedger.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.Harvest.cs" Link="VillageCampaign.Harvest.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.cs" Link="VillageCampaign.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.ItemTransfer.cs" Link="VillageCampaign.ItemTransfer.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.Conversations.cs" Link="VillageCampaign.Conversations.cs" />
@@ -63,6 +67,7 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Characters/CharacterEmote.cs" Link="CharacterEmote.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageTcpPeer.cs" Link="VillageTcpPeer.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/VillageCampaignTests.cs" Link="VillageCampaignTests.cs" />
+    <Compile Include="../../Assets/Workerborn/Tests/EditMode/LuckyHarvestTests.cs" Link="LuckyHarvestTests.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/TimberWorkTests.cs" Link="TimberWorkTests.cs" />
   </ItemGroup>
 </Project>

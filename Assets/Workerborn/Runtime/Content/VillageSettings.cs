@@ -88,6 +88,9 @@ namespace Workerborn
         private int harvestExperience = 8;
         [SerializeField, Min(1)]
         private int harvestEnergy = 5;
+        [Header("Lucky gathering chain")]
+        [SerializeField, Min(.1f)] private float luckyChainRadius = 5f;
+        [SerializeField, Range(.08f, .4f)] private float luckyChainStepSeconds = .15f;
         public CharacterDefinition Player => player;
         internal CharacterActor PlayerPrefab => playerPrefab;
         public TMP_FontAsset InterfaceFont => interfaceFont;
@@ -216,7 +219,9 @@ namespace Workerborn
                 StaminaPerLevel = Mathf.Clamp(staminaPerLevel, 0, 1000),
                 APPerLevel = apPerLevel,
                 HarvestExperience = harvestExperience,
-                HarvestEnergy = harvestEnergy
+                HarvestEnergy = harvestEnergy,
+                LuckyChainRadius = Mathf.Clamp(luckyChainRadius, .1f, 30f),
+                LuckyChainStepSeconds = Mathf.Clamp(luckyChainStepSeconds, .08f, .4f)
             };
             rules.PlotFacilities = new PlotFacilityRule[PlotFacilities.Count];
             var facilityIds = new System.Collections.Generic.HashSet<string>();

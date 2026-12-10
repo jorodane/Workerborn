@@ -15,7 +15,7 @@ namespace Workerborn
     internal enum SessionMessage
     {
         Hello = 1, Welcome, Checkpoint, Move, Command, World, Profile, Error, Leave, Chat, Ping, Pong,
-        RemoveClient, DiscoverWorld, Administration, GroundTransfer, GatheredDrops, GroundItems, TimberWork, TimberImpact, TimberLanding, Mount, Conversation, ItemHandoff, ItemHandoffOffer, ItemHandoffReady
+        RemoveClient, DiscoverWorld, Administration, GroundTransfer, GatheredDrops, GroundItems, TimberWork, TimberImpact, TimberLanding, Mount, Conversation, ItemHandoff, ItemHandoffOffer, ItemHandoffReady, HarvestLease
     }
 
     [Serializable]
@@ -56,6 +56,10 @@ namespace Workerborn
         public int collectedQuantity;
         public long pickupUtc;
         public int groundEra;
+        public HarvestClaim[] harvestClaims;
+        public HarvestSiteStatus[] harvestGrants, harvestSites;
+        public int harvestEra, harvestDay, harvestRevision;
+        public bool harvestCommit;
         public ServerAdminAction adminAction;
         public DedicatedAdminStatus adminStatus;
     }
@@ -63,7 +67,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 42;
+        public const int ProtocolVersion = 43;
         public const string MenuScene = "MainMenu";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;
@@ -85,7 +89,7 @@ namespace Workerborn
             public float PingSentAt;
             public int PingMilliseconds = -1;
             public float NextAdminSnapshot;
-            public int TimberRevision = -1;
+            public int TimberRevision = -1, HarvestRevision = -1;
             public readonly HashSet<string> PendingGroundDrops = new HashSet<string>();
         }
 
@@ -572,6 +576,9 @@ namespace Workerborn
             {
                 game.RefreshSharedGroundPickups();
                 game.PresentWoodland(StartingWoodland);
+                SeedHarvestSites(game.HarvestTargets);
+                RefreshHostHarvestStock();
+                PresentHarvestStock();
             }
             initialWoodland = null;
             initialMounts = null;
@@ -830,7 +837,8 @@ namespace Workerborn
                 QueueExit("서버 요청 시간이 지났어요. 방에 다시 입장해 주세요.");
                 return;
             }
-            if (now >= nextNetwork && village != null && !Submitting && pendingGatheredDrops.Count > 0)
+            UpdateHarvestRequests();
+            if (now >= nextNetwork && village != null && !village.HasLuckyHarvests && !Submitting && pendingGatheredDrops.Count > 0)
                 FlushGatheredDrops(village.CaptureSave());
             if (authority != null && Online)
             {
@@ -1042,6 +1050,9 @@ namespace Workerborn
                 case SessionMessage.Mount:
                     MountCommand(connection.Identity, packet, connection);
                     break;
+                case SessionMessage.HarvestLease:
+                    ProcessHarvestLease(connection, packet);
+                    break;
                 case SessionMessage.GatheredDrops:
                     PublishGatheredDrops(connection.Identity, packet.character, packet.groundDrops);
                     break;
@@ -1126,7 +1137,8 @@ namespace Workerborn
             Send(connection, new SessionPacket
             {
                 type = SessionMessage.Welcome, character = profile.character, player = profile.id, token = token, woodland = authority.Woodland,
-                mounts = authority.Mounts(),
+                mounts = authority.Mounts(), harvestSites = authority.HarvestSites(),
+                harvestRevision = authority.HarvestRevision, harvestEra = authority.World.era, harvestDay = authority.World.day,
                 status = authority.Status(connection.Identity, CanManageProfile(connection.Identity)), name = profile.name
             });
         }
@@ -1189,6 +1201,8 @@ namespace Workerborn
             var avatars = authority.Avatars();
             var woodland = authority.Woodland;
             var mounts = authority.Mounts();
+            int harvestRevision = authority.HarvestRevision;
+            var harvestSites = authority.HarvestSites();
             headlessTimber?.PresentTimberMotions(woodland);
             long now = GroundDropSave.UtcNow;
             authority.ReleaseExpiredDrops(now, SyncGroundChange);
@@ -1202,9 +1216,13 @@ namespace Workerborn
                     type = SessionMessage.World, world = authority.World, avatars = avatars, pickupUtc = now,
                     conversations = authority.ConversationsFor(connection.Identity),
                     woodland = receiveTimber ? woodland : null,
-                    mounts = mounts,
+                    mounts = mounts, harvestRevision = harvestRevision,
+                    harvestSites = connection.HarvestRevision != harvestRevision ? harvestSites : null,
+                    harvestEra = authority.World.era, harvestDay = authority.World.day,
                     status = authority.Status(connection.Identity, CanManageProfile(connection.Identity))
                 });
+                if (sent)
+                    connection.HarvestRevision = harvestRevision;
                 if (sent && receiveTimber)
                     connection.TimberRevision = woodland.revision;
                 SendGroundChanges(connection);
@@ -1215,6 +1233,7 @@ namespace Workerborn
                 village.ApplySharedWorld(authority.World, avatars, authority.ConversationsFor(localIdentity));
                 village.PresentWoodland(woodland);
                 village.PresentMounts(mounts);
+                RefreshHostHarvestStock();
             }
         }
 
@@ -1248,6 +1267,7 @@ namespace Workerborn
                 joinName = packet.name;
                 InitialCharacter = packet.character;
                 initialWoodland = packet.woodland;
+                ReceiveHarvestStock(packet.harvestSites, packet.harvestRevision, packet.harvestEra, packet.harvestDay);
                 initialMounts = packet.mounts;
                 Status = packet.status;
                 if (connection.Tcp != null && !string.IsNullOrEmpty(packet.token))
@@ -1289,6 +1309,8 @@ namespace Workerborn
             }
             else if (packet.type == SessionMessage.Administration && LocalPlayerId != null)
                 ApplyAdministrationReply(packet);
+            else if (packet.type == SessionMessage.HarvestLease)
+                ReceiveHarvestLease(packet);
             else if (packet.type == SessionMessage.Profile)
                 ApplyProfile(packet);
             else if (packet.type == SessionMessage.ItemHandoffOffer && LocalPlayerId != null)
@@ -1317,7 +1339,8 @@ namespace Workerborn
                     village.PresentWoodland(packet.woodland);
                     village.PresentMounts(packet.mounts);
                 }
-                else
+                ReceiveHarvestStock(packet.harvestSites, packet.harvestRevision, packet.harvestEra, packet.harvestDay);
+                if (village == null)
                 {
                     if (packet.woodland != null)
                         initialWoodland = packet.woodland;
@@ -1579,6 +1602,7 @@ namespace Workerborn
             initialWoodland = null;
             initialMounts = null;
             ClearTimberWorkReply();
+            ClearHarvestNetwork();
             pendingSoloReload = null;
             reloadNotice = null;
             Administration = null;

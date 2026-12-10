@@ -9,7 +9,9 @@ namespace Workerborn
         private CropDefinition definition;
         private HarvestCycle cycle;
         private HarvestWorker owner;
-        private int workStaminaCost;
+        private HarvestWorkCost workCost;
+        private bool deferredCost, luckyReserved;
+        private int luckyActions = 1;
         private Func<bool> gatherAttempt;
         [SerializeField]
         private Transform visual;
@@ -28,7 +30,11 @@ namespace Workerborn
         public int Remaining => cycle?.Remaining ?? 0;
         public int Capacity => cycle?.Capacity ?? 0;
         public bool IsDepleted => cycle == null || cycle.IsDepleted;
-        internal bool IsBeingHarvested => cycle?.IsWorking == true;
+        internal bool IsBeingHarvested => owner != null;
+        internal bool IsAvailableTo(HarvestWorker worker) => isActiveAndEnabled && !IsDepleted && (owner == null || owner == worker);
+        internal bool ReservedBy(HarvestWorker worker) => owner == worker && luckyReserved;
+        internal int AttemptLuckyActions => luckyActions;
+        internal HarvestWorkCost AttemptCost => workCost;
         public override bool CanInteract => base.CanInteract && !IsDepleted;
         public override string InteractionVerb => definition != null ? definition.InteractionVerb : base.InteractionVerb;
         internal override InteractionCursor CursorFor(HarvestWorker worker) => InteractionCursor.Harvest;
@@ -64,13 +70,48 @@ namespace Workerborn
         internal int StaminaCostFor(VillageState state) => state.WorkEnergyCost(definition.Skill, definition.ItemId,
             definition.StaminaCost > 0 ? definition.StaminaCost : state.Rules.HarvestEnergy);
 
-        internal bool TryBegin(HarvestWorker worker, float progress)
+        internal HarvestWorkCost WorkCostFor(VillageState state, float remainingFraction = 1f)
         {
-            if (!isActiveAndEnabled || worker == null || owner != null || cycle == null || !cycle.TryBegin(progress))
+            string tool = definition.UsedTool(state);
+            return new HarvestWorkCost(StaminaCostFor(state) * (double)remainingFraction, tool,
+                tool != null ? definition.DurabilityCost : 0);
+        }
+
+        internal bool TryBegin(HarvestWorker worker, float progress, int savedLuckyActions = 0)
+        {
+            if (!isActiveAndEnabled || worker == null || owner != null || cycle == null || IsDepleted)
                 return false;
+            var state = worker.CharacterState;
+            progress = Mathf.Clamp(progress, 0f, .999f);
+            luckyActions = state != null && worker.Village != null && this is not LoggingTree
+                ? savedLuckyActions > 0 ? Mathf.Clamp(savedLuckyActions, 1, state.LuckyChainActions(definition.Skill))
+                    : progress > 0f ? 1 : state.RollLuckyChainActions(definition.Skill, UnityEngine.Random.value)
+                : 1;
+            deferredCost = luckyActions > 1;
+            if (state != null)
+            {
+                workCost = WorkCostFor(state);
+                var due = deferredCost ? workCost : WorkCostFor(state, 1f - progress);
+                if (definition.RequiredTool != null && !state.HasTool(definition.RequiredTool.Id) ||
+                    !state.CanAffordHarvest(due))
+                {
+                    deferredCost = false;
+                    return false;
+                }
+            }
+            if (!cycle.TryBegin(progress))
+            {
+                deferredCost = false;
+                return false;
+            }
+            if (deferredCost && !state.TryHoldWorkBudget(workCost, committed: false))
+            {
+                cycle.Cancel();
+                deferredCost = false;
+                return false;
+            }
             owner = worker;
-            if (worker.CharacterState is { } state)
-                workStaminaCost = StaminaCostFor(state);
+            luckyReserved = false;
             return true;
         }
 
@@ -78,11 +119,11 @@ namespace Workerborn
         {
             if (owner != worker || owner == null || !cycle.IsWorking)
                 return false;
-            if (worker.CharacterState is { } state && seconds > 0f && float.IsFinite(seconds))
+            if (!deferredCost && worker.CharacterState is { } state && seconds > 0f && float.IsFinite(seconds))
             {
                 double before = (double)cycle.Elapsed / cycle.Duration;
                 double after = (double)Mathf.Min(cycle.Duration, cycle.Elapsed + seconds) / cycle.Duration;
-                if (!state.SpendWorkProgress(workStaminaCost, before, after))
+                if (!state.SpendWorkProgress(workCost.Stamina, before, after))
                 {
                     Cancel(worker);
                     worker.ReportWorkExhaustion();
@@ -92,17 +133,66 @@ namespace Workerborn
             }
             if (!cycle.Advance(seconds, gatherAttempt ??= TryGather, out bool gathered))
                 return false;
-            owner = null;
+            if (!luckyReserved)
+                owner = null;
             if (gathered)
             {
+                worker.RecordHarvestCharge(this);
                 RefreshVisuals();
                 Harvested?.Invoke(this);
             }
+            if (!luckyReserved)
+                worker.FinishHarvestLease();
             NotifyInteractionCompleted();
             return true;
         }
 
         private bool TryGather() => Gather(owner);
+
+        internal void PayFinishedAttempt(HarvestWorker worker)
+        {
+            if (owner != worker || worker.CharacterState == null)
+                return;
+            if (deferredCost)
+                worker.CharacterState.FinishWorkBudget(workCost);
+            else
+                worker.CharacterState.SpendWorkTool(workCost.Tool, workCost.Wear);
+            deferredCost = false;
+        }
+
+        internal bool SyncReservedStock(HarvestWorker worker, int remaining)
+        {
+            if (owner != worker || !cycle.SyncReservedStock(remaining))
+                return false;
+            RefreshVisuals();
+            return true;
+        }
+
+        internal bool TryReserveLucky(HarvestWorker worker)
+        {
+            if (!IsAvailableTo(worker) || cycle.IsWorking)
+                return false;
+            owner = worker;
+            luckyReserved = true;
+            return true;
+        }
+
+        internal void TransferDeferredPayment(HarvestWorker worker)
+        {
+            if (owner == worker && luckyReserved)
+                deferredCost = false; // The sequence now owns the whole budget.
+        }
+
+        internal bool ConsumeLuckyCharge(HarvestWorker worker, Action onConsumed)
+        {
+            if (!ReservedBy(worker) || !IsAvailableTo(worker) || !cycle.TryConsumeReservedCharge())
+                return false;
+            onConsumed?.Invoke();
+            RefreshVisuals();
+            Harvested?.Invoke(this);
+            NotifyInteractionCompleted();
+            return true;
+        }
 
         protected virtual bool Gather(HarvestWorker worker) => worker.Village == null || worker.Village.TryGatherFrom(worker, this);
 
@@ -110,12 +200,18 @@ namespace Workerborn
         {
             if (owner != worker)
                 return;
+            if (deferredCost && worker != null && worker.CharacterState != null)
+                worker.CharacterState.FinishWorkBudget(new HarvestWorkCost(workCost.Stamina * Progress));
+            deferredCost = luckyReserved = false;
+            luckyActions = 1;
             cycle?.Cancel();
             owner = null;
         }
 
         public void ResetHarvests()
         {
+            if (owner != null)
+                Cancel(owner);
             owner = null;
             cycle = new HarvestCycle(definition.HarvestsPerPlant, definition.HarvestSeconds);
             RefreshVisuals();
@@ -123,6 +219,8 @@ namespace Workerborn
 
         public void RestoreRemaining(int remaining)
         {
+            if (owner != null)
+                Cancel(owner);
             owner = null;
             cycle.RestoreRemaining(Mathf.Clamp(remaining, 0, Capacity));
             RefreshVisuals();
@@ -158,8 +256,10 @@ namespace Workerborn
         protected override void OnDisable()
         {
             base.OnDisable();
-            cycle?.Cancel();
-            owner = null;
+            if (owner != null)
+                Cancel(owner);
+            else
+                cycle?.Cancel();
         }
     }
 }

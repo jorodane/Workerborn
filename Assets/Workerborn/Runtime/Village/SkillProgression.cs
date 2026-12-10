@@ -6,7 +6,7 @@ namespace Workerborn
     public enum SkillId
     {
         Harvesting = 0, Woodcutting = 1, Carving = 2, UnarmedCombat = 3, EggGathering = 4, Fishing = 5,
-        HarvestAcquisition = 6, LuckyBonus = 7, SoulGrowth = 8, CriticalHit = 9, Lifting = 10, Throwing = 11, RestMaster = 12
+        HarvestAcquisition = 6, LegacyLuckyBonus = 7, SoulGrowth = 8, CriticalHit = 9, Lifting = 10, Throwing = 11, RestMaster = 12
     }
 
     public enum SkillEffect
@@ -15,8 +15,8 @@ namespace Workerborn
         StaminaSaving,
         MaxStamina,
         UnarmedDamage,
-        LuckyChance,
-        GreatLuckyChance,
+        LegacyLuckyChance,
+        LegacyGreatLuckyChance,
         HarvestItemsPerSecond = 7,
         ExperienceGainPercent,
         CriticalChanceBasisPoints,
@@ -29,7 +29,9 @@ namespace Workerborn
         LiftStaminaSaving,
         ThrowRangeDecimeters,
         SeatedRecoveryPercent,
-        TimberCutBasisPoints
+        TimberCutBasisPoints,
+        LuckyChainChanceBasisPoints,
+        LuckyChainExtraActions
     }
 
     [Serializable]
@@ -55,10 +57,12 @@ namespace Workerborn
     {
         public const int MaxRank = 100;
         public const int RanksPerGrade = 10;
+        // Numeric IDs are a save contract, even when a skill is retired.
+        internal const int SlotCount = (int)SkillId.RestMaster + 1;
         public static IReadOnlyList<SkillId> All { get; } = Array.AsReadOnly(new[]
         {
             SkillId.Harvesting, SkillId.Woodcutting, SkillId.Carving, SkillId.UnarmedCombat, SkillId.EggGathering, SkillId.Fishing,
-            SkillId.HarvestAcquisition, SkillId.LuckyBonus, SkillId.SoulGrowth, SkillId.CriticalHit,
+            SkillId.HarvestAcquisition, SkillId.SoulGrowth, SkillId.CriticalHit,
             SkillId.Lifting, SkillId.Throwing, SkillId.RestMaster
         });
         private static readonly SkillProgression[] defaults =
@@ -76,9 +80,7 @@ namespace Workerborn
             new SkillProgression(SkillId.EggGathering, "달걀 채집", GatheringRows(1)),
             new SkillProgression(SkillId.Fishing, "낚시", GatheringRows(1)),
             new SkillProgression(SkillId.HarvestAcquisition, "수확물 자동 습득", GradeEffects(SkillEffect.HarvestItemsPerSecond, 1, 1)),
-            new SkillProgression(SkillId.LuckyBonus, "럭키 보너스", GradeEffects(SkillEffect.LuckyChance, 5, 1,
-                new SkillRankEffect(11, 11, SkillEffect.GreatLuckyChance, 1),
-                new SkillRankEffect(51, 51, SkillEffect.GreatLuckyChance, 1))),
+            null, // ID 7 remains reserved for old saves.
             new SkillProgression(SkillId.SoulGrowth, "영혼의 성장", new[]
             {
                 new SkillRankEffect(0, 0, SkillEffect.ExperienceGainPercent, 100),
@@ -114,7 +116,7 @@ namespace Workerborn
             costIncreasePerGrade = costIncrease;
         }
 
-        public static bool IsDefined(SkillId id) => (uint)id < All.Count;
+        public static bool IsDefined(SkillId id) => (uint)id < SlotCount && id != SkillId.LegacyLuckyBonus;
         public static SkillProgression Default(SkillId id) => defaults[(int)id];
         public static SkillId ForItem(string item) => item switch
         {
@@ -192,6 +194,12 @@ namespace Workerborn
                 new SkillRankEffect(6, 6, SkillEffect.StaminaSaving, 1)
             };
             rows.AddRange(milestones);
+            // Each work skill owns its own probability and chain length.
+            // Chance is in basis points, not a yield multiplier.
+            rows.Add(new SkillRankEffect(1, 1, SkillEffect.LuckyChainChanceBasisPoints, 85));
+            rows.Add(new SkillRankEffect(1, MaxRank, SkillEffect.LuckyChainChanceBasisPoints, 15));
+            for (int rank = 1; rank <= MaxRank; rank += RanksPerGrade)
+                rows.Add(new SkillRankEffect(rank, rank, SkillEffect.LuckyChainExtraActions, 1));
             return rows.ToArray();
         }
 

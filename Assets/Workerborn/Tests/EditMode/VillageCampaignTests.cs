@@ -1381,7 +1381,7 @@ namespace Workerborn.Tests
             Assert.That(campaign.Connect("a", "일꾼", out var profile), Is.True);
             Incarnate(campaign, "a");
             var saved = profile.character;
-            saved.skillRanks[(int)SkillId.SoulGrowth].learned = false;
+            saved.skillRanks.Single(entry => entry.skill == SkillId.SoulGrowth).learned = false;
             saved.experience = 11;
             saved.cropRemaining = new[] { 2 };
             saved.playerX = 13f;
@@ -1395,7 +1395,7 @@ namespace Workerborn.Tests
             Assert.That(profile.character.playerX, Is.EqualTo(13f));
 
             var checkpoint = restored.Export();
-            checkpoint.skillRanks[(int)SkillId.SoulGrowth].learned = false;
+            checkpoint.skillRanks.Single(entry => entry.skill == SkillId.SoulGrowth).learned = false;
             Assert.That(campaign.Checkpoint("a", checkpoint), Is.True);
             Assert.That(VillageState.Restore(profile.character, rules).IsSkillLearned(SkillId.SoulGrowth), Is.True);
         }

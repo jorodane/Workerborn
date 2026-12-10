@@ -52,10 +52,10 @@ namespace Workerborn.Tests
             Assert.That(state.HasTool(ItemIds.Axe), Is.False);
             Assert.That(state.TryEquip(state.Inventory.Entries.Single(e => e.ItemId == ItemIds.Axe).Id), Is.True);
             Assert.That(state.HasTool(ItemIds.Axe), Is.True);
-            Assert.That(state.LearnSkill(SkillId.LuckyBonus), Is.True);
+            Assert.That(state.LearnSkill(SkillId.Woodcutting, 1), Is.True);
             for (int i = 0; i < 3; i++)
             {
-                Assert.That(state.TryGather(ItemIds.Timber, 1, 4, WorkOutcome.Lucky, out int timber), Is.True);
+                Assert.That(state.TryGather(ItemIds.Timber, 1, 4, WorkOutcome.Success, out int timber), Is.True);
                 Assert.That(state.Inventory.TryAdd(ItemIds.Timber, timber), Is.True);
             }
             Assert.That(state.TryDeliverTimber(), Is.True);
@@ -75,7 +75,7 @@ namespace Workerborn.Tests
             Assert.That(state.FarmAvailable, Is.True);
             Assert.That(state.FarmSiteId, Is.EqualTo("south"));
             Assert.That(state.Level, Is.EqualTo(1));
-            Assert.That(state.RankOf(SkillId.Woodcutting), Is.EqualTo(1));
+            Assert.That(state.RankOf(SkillId.Woodcutting), Is.EqualTo(2));
             Assert.That(state.Equipment, Is.Empty);
             Assert.That(state.Inventory.Entries, Is.Empty);
 
@@ -192,7 +192,7 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void FailureSpendsStaminaAndGreatLuckScalesTheStack()
+        public void FailureSpendsStaminaAndLegacyGreatLuckDoesNotCreateExtraResources()
         {
             var state = new VillageState();
             Assert.That(state.TryGather(ItemIds.Egg, 1, 2, WorkOutcome.Failure, out int failed), Is.False);
@@ -201,11 +201,10 @@ namespace Workerborn.Tests
             Assert.That(state.LifetimeHarvests, Is.Zero);
 
             var expert = VillageState.Restore(new VillageSave { skillRank = 8 });
-            Assert.That(expert.LearnSkill(SkillId.LuckyBonus, 11), Is.True);
             Assert.That(expert.TryGather(ItemIds.Timber, 1, 4, WorkOutcome.GreatLucky, out int timber), Is.True);
-            Assert.That(timber, Is.EqualTo(1850));
+            Assert.That(timber, Is.EqualTo(37));
             Assert.That(expert.Inventory.TryAdd(ItemIds.Timber, timber), Is.True);
-            Assert.That(expert.Inventory.Entries.Count, Is.EqualTo(2));
+            Assert.That(expert.Inventory.Entries.Count, Is.EqualTo(1));
         }
     }
 }

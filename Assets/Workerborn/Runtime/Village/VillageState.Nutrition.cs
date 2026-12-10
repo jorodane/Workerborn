@@ -58,6 +58,10 @@ namespace Workerborn
 
         private void RefreshUsableStaminaLimit()
         {
+            // The short lucky-work reservation protects the whole budget
+            // against rounding/clamping while the world clock continues.
+            if (HasHeldWorkBudget)
+                return;
             int floor = MinimumStaminaLimit;
             StaminaLimit = floor + (int)Math.Round((restedStaminaLimit - floor) * Math.Min(1d, nourishment));
             SetStamina(Stamina);

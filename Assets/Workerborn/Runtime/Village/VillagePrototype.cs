@@ -429,10 +429,11 @@ namespace Workerborn
         private bool CanHarvest(HarvestableCrop target, bool showNotice) => CanHarvest(worker, target, showNotice);
 
         internal bool CanHarvest(HarvestWorker source, HarvestableCrop target, bool showNotice = true,
-            bool requireStamina = true, bool requireSameMap = true)
+            bool requireStamina = true, bool requireSameMap = true, float resumeProgress = 0f, int resumedLuckyActions = 0)
         {
             var state = source.CharacterState;
-            if (state.AwaitingIncarnation || state.Health <= 0 || target.Definition == null ||
+            if (state.AwaitingIncarnation || state.Health <= 0 || target.Definition == null || !target.IsAvailableTo(source) ||
+                (IsOnline && target is not LoggingTree && Session?.CropReservedByAnother(source, target.PersistentId) == true) ||
                 requireSameMap && !source.SharesMap(target.transform.position))
                 return false;
             if (source.CarriedLogs > 0 || target is LoggingTree { Felled: true })
@@ -444,10 +445,13 @@ namespace Workerborn
                     hud.ShowToast(work.RequiredTool.DisplayName + "을 주무기에 장착해 주세요.");
                 return false;
             }
-            if (!requireStamina || state.Stamina > 0d)
+            if (!requireStamina)
+                return true;
+            var cost = target.WorkCostFor(state, resumedLuckyActions > 1 ? 1f : 1f - Mathf.Clamp01(resumeProgress));
+            if (state.CanAffordHarvest(cost))
                 return true;
             if (showNotice && source.IsLocallyControlled)
-                hud.ShowToast("스태미나가 부족합니다.");
+                hud.ShowToast(state.Stamina + .000001d < cost.Stamina ? "한 번 작업할 스태미나가 부족합니다." : "도구 내구도가 부족합니다.");
             return false;
         }
 
@@ -457,8 +461,15 @@ namespace Workerborn
             var work = crop.Definition;
             var skill = work.Skill;
             if (!CanHarvest(sourceWorker, crop, requireStamina: false))
+            {
+                crop.PayFinishedAttempt(sourceWorker);
                 return false;
-            var outcome = work.RollOutcome(state, UnityEngine.Random.value, UnityEngine.Random.value);
+            }
+            var outcome = work.RollOutcome(UnityEngine.Random.value);
+            if (outcome == WorkOutcome.Success && crop.AttemptLuckyActions > 1 &&
+                sourceWorker.TryStartLuckyHarvest(crop))
+                return true;
+            crop.PayFinishedAttempt(sourceWorker);
             int level = state.Level;
             var water = crop as FishingWater;
             Vector3 source = water != null ? sourceWorker.FishingPoint ?? crop.transform.position : crop.transform.position;
@@ -470,8 +481,6 @@ namespace Workerborn
             }
             sourceWorker.ShowGatherResult(true);
 
-            if (outcome == WorkOutcome.Lucky || outcome == WorkOutcome.GreatLucky)
-                hud.ShowFloatingText(source + Vector3.up, outcome == WorkOutcome.GreatLucky ? "대박 보너스" : "럭키 보너스", new Color(1f, 0.88f, 0.5f));
             if (sourceWorker.IsLocallyControlled && experience > 0)
                 hud.ShowFloatingText(sourceWorker.transform.position + Vector3.up * 1.8f, $"+{experience:N0} EXP", Color.white);
             ShowLevelUp(sourceWorker, level);
@@ -695,7 +704,7 @@ namespace Workerborn
 
         private bool ApplyLocalAction(Func<bool> operation)
         {
-            if (IsWorldTransitioning || AwaitingWorldCommand)
+            if (IsWorldTransitioning || AwaitingWorldCommand || worker.IsLuckyHarvesting)
                 return false;
             int level = State.Level;
             int notice = State.NoticeSerial;
@@ -810,6 +819,10 @@ namespace Workerborn
 
         private void ResetDailyResources()
         {
+            FinishLuckyHarvests();
+            worker?.EndDailyHarvest();
+            foreach (var resident in villageCharacters.Values)
+                resident?.EndDailyHarvest();
             foreach (var crop in allCrops)
                 if (crop is not LoggingTree)
                     crop.ResetHarvests();
@@ -1158,8 +1171,10 @@ namespace Workerborn
             });
         }
 
-        internal VillageSave CaptureSave()
+        internal VillageSave CaptureSave(bool settleLucky = true)
         {
+            if (settleLucky)
+                FinishLuckyHarvests();
             var save = CaptureCharacter<VillageSave>(worker);
             save.characters = CaptureVillageCharacters();
             save.facilityStocks = CaptureFacilityStocks();
@@ -1217,7 +1232,8 @@ namespace Workerborn
 
             RetryCrownProducts();
             State.CollectReadyHarvests(now, showAcquiredHarvest ??= ShowAcquiredHarvest);
-            CollectNearbyHarvests(now);
+            if (!worker.CharacterState.HasHeldWorkBudget)
+                CollectNearbyHarvests(now);
             if (AwaitingWorldCommand)
                 return;
             float elapsed = Time.deltaTime;
@@ -1232,7 +1248,7 @@ namespace Workerborn
             UpdateVillageCharacters(now);
             UpdateQuestWalk();
 
-            if (Time.unscaledTime >= nextSave && (IsOnline || usesSelectedWorld || loadSavedGame && !IsEditorTrial))
+            if (Time.unscaledTime >= nextSave && !HasLuckyHarvests && (IsOnline || usesSelectedWorld || loadSavedGame && !IsEditorTrial))
                 SaveGame(false);
             lighting?.SetDate(State.Day, State.Minute);
         }
