@@ -39,7 +39,7 @@ namespace Workerborn
             rect.anchorMin = rect.anchorMax = new Vector2(0f, .5f);
             rect.pivot = new Vector2(0f, .5f);
             rect.anchoredPosition = Vector2.zero;
-            var icon = rect.gameObject.AddComponent<CalendarGlyph>();
+            var icon = VillageUiElements.AddGraphic<CalendarGlyph>(rect);
             icon.Configure(kind);
             rect.gameObject.AddComponent<UiHoverHint>();
             label.margin = new Vector4(28f, label.margin.y, label.margin.z, label.margin.w);

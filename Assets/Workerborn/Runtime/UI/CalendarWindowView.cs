@@ -70,7 +70,7 @@ namespace Workerborn
                 var background = VillageUiElements.Panel("Date " + (offset+i+1), root, 6f+i%5*85f,28f+i/5*51f,80f,46f,Cell);
                 var number = VillageUiElements.Label("Day",background.transform,status,4f,2f,40f,40f,18f,Color.white,TextAlignmentOptions.Center);
                 var iconRect = VillageUiElements.Rect("Festival icon",background.transform,48f,10f,26f,26f);
-                var glyph = iconRect.gameObject.AddComponent<CalendarGlyph>();
+                var glyph = VillageUiElements.AddGraphic<CalendarGlyph>(iconRect);
                 glyph.Configure(CalendarGlyph.Kind.Festival);
                 glyph.raycastTarget=false;
                 cells[offset+i]=new DateCell { Background=background,Number=number,Festival=glyph,

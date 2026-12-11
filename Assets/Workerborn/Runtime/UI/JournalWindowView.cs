@@ -51,7 +51,7 @@ namespace Workerborn
             view.art = VillageUiElements.Rect("Journal artwork",rect,0,0,Width,Height);
             view.art.anchorMin = view.art.anchorMax = view.art.pivot = new Vector2(.5f, .5f);
             view.art.anchoredPosition = Vector2.zero;
-            var background = view.art.gameObject.AddComponent<Image>();
+            var background = VillageUiElements.AddGraphic<Image>(view.art);
             VillageUiElements.Bubble(background,hud.Library);
             var close = VillageUiElements.Button(hud,view.art,"Close journal",Width-92f,12f,76f,34f);
             close.Bind("닫기", () => { });

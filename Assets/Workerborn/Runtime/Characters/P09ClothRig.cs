@@ -248,16 +248,40 @@ namespace Workerborn
             data.cullingSettings.cameraCullingMethod = CullingSettings.CameraCullingMethod.ManualRenderer;
             data.cullingSettings.cameraCullingRenderers.Add(renderer);
             data.cullingSettings.distanceCullingLength.SetValue(true, 35f);
-            cloth.OnBuildComplete += (built, success) =>
-            {
-                if (!success && built != null && built.isActiveAndEnabled && renderer != null)
-                    Debug.LogWarning("Workerborn: Magica Cloth could not build " + renderer.name, renderer);
-            };
+
+            // All parameters are ready before Awake/Start. Use Magica's
+            // automatic build exactly once; it also generates the fixed-root
+            // selection for BoneCloth without a supplied selection asset.
+            // BuildAndRun would disable AutoBuild, but this version of
+            // AutoBuild still raises OnBuildComplete(false) from Start when
+            // skipped, incorrectly looking like a failed simulation.
+            data.DataValidate();
+            cloth.GetSerializeData2().DataValidate();
+            cloth.OnBuildComplete += (built, success) => BuildCompleted(renderer, built, success);
             node.SetActive(true);
-            if (cloth.BuildAndRun())
-                return cloth;
+            return cloth;
+        }
+
+        private void BuildCompleted(SkinnedMeshRenderer renderer, MagicaCloth cloth, bool success)
+        {
+            // Ignore a retiring/replaced team's cancellation, not genuine
+            // failures of a still-current simulation.
+            if (success || cloth == null || renderer == null || !cloth.gameObject.activeSelf ||
+                !active.TryGetValue(renderer, out var current) || current != cloth)
+                return;
+
+            var result = cloth.Process.Result;
+            if (!result.IsCancel())
+            {
+                string information = result.GetResultInformation();
+                Debug.LogWarning($"Workerborn: Magica Cloth could not build {renderer.name}: {result.GetResultString()}" +
+                    (string.IsNullOrEmpty(information) ? "" : "\n" + information), renderer);
+            }
+
+            // No unusable simulation is kept around. A subsequent wardrobe
+            // change may build a new one, without an every-frame retry loop.
+            active.Remove(renderer);
             Retire(cloth);
-            return null;
         }
 
         private void CreateBodyColliders()

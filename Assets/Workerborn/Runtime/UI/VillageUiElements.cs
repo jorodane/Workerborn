@@ -24,10 +24,21 @@ namespace Workerborn
             rect.sizeDelta = new Vector2(width, height);
         }
 
+        internal static T AddGraphic<T>(RectTransform rect) where T : Graphic
+        {
+            // Runtime-created graphics must have their native renderer
+            // before OnEnable registers them with the GraphicRaycaster.
+            // Do not depend on a custom Graphic inheriting RequireComponent
+            // from a Unity UI base class.
+            if (rect.GetComponent<CanvasRenderer>() == null)
+                rect.gameObject.AddComponent<CanvasRenderer>();
+            return rect.gameObject.AddComponent<T>();
+        }
+
         internal static Image Panel(string name, Transform parent, float x, float y, float width, float height, Color color, bool raycast = true)
         {
             var rect = Rect(name, parent, x, y, width, height);
-            var image = rect.gameObject.AddComponent<Image>();
+            var image = AddGraphic<Image>(rect);
             image.color = color;
             image.raycastTarget = raycast;
             return image;
@@ -37,7 +48,7 @@ namespace Workerborn
             float size, Color color, TextAlignmentOptions alignment = TextAlignmentOptions.TopLeft, bool wrap = false)
         {
             var rect = Rect(name, parent, x, y, width, height);
-            var label = rect.gameObject.AddComponent<TextMeshProUGUI>();
+            var label = AddGraphic<TextMeshProUGUI>(rect);
             label.font = template.font;
             label.fontSharedMaterial = template.fontSharedMaterial;
             label.fontSize = size;

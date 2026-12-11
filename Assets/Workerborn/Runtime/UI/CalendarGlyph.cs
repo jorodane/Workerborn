@@ -6,6 +6,7 @@ namespace Workerborn
 {
     // Small resolution-independent icons, with no texture import or render
     // pipeline dependency. These populate an ordinary uGUI Canvas mesh.
+    [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class CalendarGlyph : MaskableGraphic, IPointerEnterHandler, IPointerExitHandler
     {
         internal enum Kind { Moon, Clock, Weather, Festival }

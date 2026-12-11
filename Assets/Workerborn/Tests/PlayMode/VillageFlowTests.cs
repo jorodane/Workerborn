@@ -1495,9 +1495,17 @@ namespace Workerborn.Tests
         public IEnumerator P09UsesMagicaClothForTheActiveHairAndEquippedClothMeshes()
         {
             var look = new CharacterLook { body = 0, hair = 9, face = 1 };
-            var model = CharacterAssembler.Build(game.Settings.Player, null, look);
+            var failures = new List<string>();
+            void RecordBuildFailure(string message, string stackTrace, LogType type)
+            {
+                if (message.StartsWith("Workerborn: Magica Cloth could not build ", StringComparison.Ordinal))
+                    failures.Add(message);
+            }
+            Application.logMessageReceived += RecordBuildFailure;
+            GameObject model = null;
             try
             {
+                model = CharacterAssembler.Build(game.Settings.Player, null, look);
                 var deformation = model.GetComponent<CharacterDeformation>();
                 Assert.That(deformation, Is.Not.Null);
                 int hitboxes = model.GetComponentsInChildren<Collider>(true).Length;
@@ -1512,6 +1520,19 @@ namespace Workerborn.Tests
                 Assert.That(oldHair.SerializeData.colliderCollisionConstraint.mode, Is.EqualTo(ColliderCollisionConstraint.Mode.Edge));
                 Assert.That(model.GetComponentsInChildren<MagicaCloth>().Length, Is.EqualTo(1));
                 Assert.That(model.GetComponentsInChildren<SkinnedMeshRenderer>().Any(r => r.name.Contains("_Armor_")), Is.False);
+
+                // These are the remaining styles from the runtime warning
+                // report. Each must actually finish building, not merely
+                // stop printing the old skipped-auto-build warning.
+                foreach (int style in new[] { 5, 6, 10, 12 })
+                {
+                    var next = look.With(AppearanceControl.Hair, style);
+                    P09Wardrobe.Apply(model.transform, next);
+                    deformation.ApplyLook(next, true);
+                    string rendererName = $"Hair_{style:00}";
+                    yield return Until(() => FindCloth(rendererName) is { } cloth && cloth.IsValid(), 15f);
+                    Assert.That(model.GetComponentsInChildren<MagicaCloth>().Length, Is.EqualTo(1));
+                }
                 var dressed = look.With(AppearanceControl.Hair, 4);
                 dressed.outfit = 12;
                 // An authored resident or test appearance may choose a
@@ -1528,8 +1549,13 @@ namespace Workerborn.Tests
                 deformation.ApplyLook(dressed.With(AppearanceControl.Height, 80));
                 yield return null;
                 Assert.That(cloak.IsValid(), Is.True);
+                Assert.That(failures, Is.Empty, "A skipped automatic build is not a solver failure.");
             }
-            finally { UnityEngine.Object.Destroy(model); }
+            finally
+            {
+                Application.logMessageReceived -= RecordBuildFailure;
+                UnityEngine.Object.Destroy(model);
+            }
         }
 #endif
 
@@ -1848,6 +1874,48 @@ namespace Workerborn.Tests
             Assert.That(labels.Any(label => label.text.Contains("어두운 보름")), Is.True);
             Assert.That(calendar.GetComponentsInChildren<CalendarGlyph>(true).Length, Is.EqualTo(30));
             Assert.That(FindButton(calendar, "다음 달"), Is.Not.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator GeneratedClockCalendarAndJournalGraphicsAreReadyForRaycasting()
+        {
+            var clock = game.Hud.GetComponentInChildren<VillageClockView>();
+            var clockGlyphs = clock.GetComponentsInChildren<CalendarGlyph>(true);
+            Assert.That(clockGlyphs.Length, Is.EqualTo(3));
+            var moon = clockGlyphs.Single(glyph => glyph.name == "Moon");
+
+            CheckGraphics(clock.gameObject);
+            RaycastMoon();
+
+            var calendar = game.Hud.OpenWindow("calendar");
+            Assert.That(calendar.GetComponentsInChildren<CalendarGlyph>(true).Length, Is.EqualTo(30));
+            CheckGraphics(calendar.gameObject);
+            yield return null;
+            RaycastMoon();
+
+            // All three tabs build additional native uGUI objects at
+            // runtime, including the large map's second clock.
+            foreach (string tab in new[] { "character", "map", "system" })
+            {
+                var journal = game.Hud.OpenWindow(tab);
+                CheckGraphics(journal.gameObject);
+                yield return null;
+                RaycastMoon();
+            }
+
+            void CheckGraphics(GameObject root)
+            {
+                foreach (var graphic in root.GetComponentsInChildren<Graphic>(true))
+                    Assert.That(graphic.GetComponent<CanvasRenderer>(), Is.Not.Null, graphic.name);
+            }
+
+            void RaycastMoon()
+            {
+                Canvas.ForceUpdateCanvases();
+                Vector2 pixel = RectTransformUtility.WorldToScreenPoint(null,
+                    moon.rectTransform.TransformPoint(moon.rectTransform.rect.center));
+                Assert.DoesNotThrow(() => game.Targeting.UiAt(pixel));
+            }
         }
 
         [UnityTest]
