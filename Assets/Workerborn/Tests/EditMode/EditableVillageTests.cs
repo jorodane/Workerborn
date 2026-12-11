@@ -118,19 +118,6 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void LegacyWalletMigratesWithoutDroppingGoldFromAFullBag()
-        {
-            var full = new GridInventory(); full.TryAdd(ItemIds.Potato, 640);
-            var state = VillageState.Restore(new VillageSave { schema = 1, gold = 2500, inventory = full.Export() });
-            Assert.That(state.Gold, Is.EqualTo(2500));
-            Assert.That(state.Inventory.Rows, Is.GreaterThan(4));
-            Assert.That(state.Inventory.Count(ItemIds.Potato), Is.EqualTo(640));
-            var saved = state.Export();
-            Assert.That(saved.schema, Is.EqualTo(VillageState.CurrentSaveSchema)); Assert.That(saved.gold, Is.Zero);
-            Assert.That(VillageState.Restore(saved).Gold, Is.EqualTo(2500));
-        }
-
-        [Test]
         public void DesignerChangesAffectNewJobsButPreserveAnAcceptedContract()
         {
             var state = new VillageState(PrototypeTestContent.Rules()); state.TryAcceptJob();

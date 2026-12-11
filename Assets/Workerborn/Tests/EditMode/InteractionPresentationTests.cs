@@ -80,7 +80,8 @@ namespace Workerborn.Tests
         [Test]
         public void MultiItemPurchasesAndSalesAreAtomicWithPhysicalCoins()
         {
-            var state = VillageState.Restore(new VillageSave { gold = 50 });
+            var state = new VillageState();
+            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, 50), Is.True);
             Assert.That(state.TryBuy(ItemIds.Bread, 4), Is.True);
             Assert.That(state.Gold, Is.EqualTo(10));
             Assert.That(state.Inventory.Count(ItemIds.Bread), Is.EqualTo(4));

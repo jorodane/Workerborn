@@ -3,7 +3,7 @@ using System;
 namespace Workerborn
 {
     // Values are signed integer percentages, rather than floating-point
-    // renderer state. Zero is the original rig/mesh, including in old saves.
+    // renderer state. Zero is the original rig/mesh, including in saved characters.
     [Serializable]
     public struct CharacterFaceShape
     {
@@ -360,14 +360,4 @@ namespace Workerborn
     public enum LifeAppearanceChange { Unknown, Same, Different }
 
     public enum IncarnationDeparture { None, KeepAppearance, EditAppearance }
-
-    // Read-only compatibility with schema 26. New records never accumulate
-    // these spans; only their most recent comparison is migrated.
-    [Serializable]
-    public struct LegacyLifeAppearanceSpan
-    {
-        public int firstLife;
-        public int lastLife;
-        public CharacterLook look;
-    }
 }

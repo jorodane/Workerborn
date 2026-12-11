@@ -57,7 +57,7 @@ namespace Workerborn.Tests
             var checkpoint = state.Export();
             checkpoint.playerX = 5;
             checkpoint.playerZ = 6;
-            checkpoint.cropRemaining = new[] { 0 };
+            checkpoint.cropStates = new[] { new CropStateSave { id = "crop", remaining = 0 } };
             checkpoint.cropStates = new[] { new CropStateSave { id = "field/1", remaining = 0 } };
             checkpoint.collectedPickupIds = new[] { "found-item" };
             Assert.That(campaign.Checkpoint("a", checkpoint), Is.True);
@@ -68,7 +68,7 @@ namespace Workerborn.Tests
             Assert.That(campaign.World.era, Is.EqualTo(2));
             var updated = campaign.Profile("a").character;
             Assert.That(updated.mapId, Is.EqualTo("coast"));
-            Assert.That(updated.cropRemaining, Is.EqualTo(new[] { 0 }));
+            Assert.That(updated.cropStates[0].remaining, Is.Zero);
             Assert.That(updated.cropStates[0].id, Is.EqualTo("field/1"));
             Assert.That(updated.collectedPickupIds, Is.EqualTo(new[] { "found-item" }));
             var changed = VillageState.Restore(updated, rules);

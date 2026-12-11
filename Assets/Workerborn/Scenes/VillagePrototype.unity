@@ -1907,7 +1907,6 @@ MonoBehaviour:
   prewarmGroundPickups: 32
   lighting: {fileID: 920000018}
   effects: {fileID: 920000021}
-  loadSavedGame: 1
   targeting: {fileID: 832576597}
   npcPortrait: {fileID: 832576596}
   npcPortraitTexture: {fileID: 8400000, guid: 229fcbc7c7ec5a54b28712a89f10a37b, type: 2}

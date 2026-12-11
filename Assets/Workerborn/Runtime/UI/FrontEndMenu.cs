@@ -72,7 +72,7 @@ namespace Workerborn
         {
             previous = returnTo;
             Show(setup.gameObject);
-            setup.Open(directory, needsWorld ? directory.AvailableWorlds(hosting ? session.LegacyFriendWorld() : null) : null, begin, hosting);
+            setup.Open(directory, needsWorld ? directory.worlds : null, begin, hosting);
         }
 
         private void Connect()

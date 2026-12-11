@@ -29,22 +29,25 @@ namespace Workerborn.Tests
         private System.Collections.Generic.IReadOnlyList<HarvestableCrop> PotatoCrops =>
             game.Crops.Where(crop => crop.Definition?.ItemId == ItemIds.Potato).ToArray();
         private string saveDirectory;
+        private LocalWorld world;
+        private PortableCharacter profile;
         private const string Scene = "Assets/Workerborn/Scenes/VillagePrototype.unity";
+
         [UnitySetUp]
         public IEnumerator LoadVillage()
         {
             saveDirectory = Path.Combine(Application.temporaryCachePath, "workerborn-test-" + Guid.NewGuid().ToString("N"));
             VillageSaveStore.DirectoryOverride = saveDirectory;
-            Assert.That(VillageSaveStore.TrySave(new VillageSave { schema = 2 }, out _), Is.True);
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            yield return null;
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
-            Assert.That(game, Is.Not.Null);
-            Assert.That(game.Worker, Is.Not.Null);
+            world = LocalWorld.New();
+            profile = PortableCharacter.New();
+            var rules = new VillageRules { MapId = "solbaram_village", InitialMinute = 480 };
+            var initial = new VillageState(rules);
+            initial.LearnSkill(SkillId.SoulGrowth);
+            WriteWorld(initial.Export(), rules);
+            yield return OpenWorld();
             Assert.That(PotatoCrops.Count, Is.EqualTo(12));
             Assert.That(game.Interactables.Count, Is.EqualTo(5));
             Assert.That(game.InRebirthZone, Is.False);
-            // Most tests isolate the player and world action under test from concurrent farm work.
             game.FindInteraction(VillageRole.Farmer).Routine.enabled = false;
         }
 
@@ -54,18 +57,55 @@ namespace Workerborn.Tests
             var creator = SceneManager.GetSceneByPath(CharacterCreationFlow.ScenePath);
             if (creator.isLoaded)
                 yield return SceneManager.UnloadSceneAsync(creator);
-            // Unload the save-writing component before restoring the player's normal save path.
-            if (game != null)
+            if (VillageSession.Instance.HasLocalWorld)
             {
-                var scene = game.gameObject.scene;
-                var empty = SceneManager.CreateScene("Workerborn test cleanup " + Guid.NewGuid().ToString("N"));
-                SceneManager.SetActiveScene(empty);
-                yield return SceneManager.UnloadSceneAsync(scene);
+                VillageSession.Instance.ReturnToMenu();
+                yield return Until(() => SceneManager.GetActiveScene().name == VillageSession.MenuScene, 10f);
             }
-
             VillageSaveStore.DirectoryOverride = null;
             if (Directory.Exists(saveDirectory))
                 Directory.Delete(saveDirectory, true);
+        }
+
+        private IEnumerator OpenWorld()
+        {
+            VillageSession.Instance.SinglePlayer(world, profile);
+            yield return Until(() => SceneManager.GetActiveScene().path == Scene &&
+                UnityEngine.Object.FindFirstObjectByType<VillagePrototype>() is { Worker: not null, State: not null }, 10f);
+            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+        }
+
+        private IEnumerator ReopenWorld(VillageSave replacement = null)
+        {
+            var rules = game.State.Rules;
+            VillageSession.Instance.ReturnToMenu();
+            yield return Until(() => SceneManager.GetActiveScene().name == VillageSession.MenuScene, 10f);
+            if (replacement != null)
+                WriteWorld(replacement, rules);
+            yield return OpenWorld();
+        }
+
+        private void WriteWorld(VillageSave character, VillageRules rules)
+        {
+            var state = VillageState.Restore(character, rules);
+            var campaign = new CampaignRecord
+            {
+                schema = CampaignRecord.CurrentSchema,
+                worldId = world.id,
+                world = state.ExportWorld(),
+                woodland = character.woodland,
+                mounts = character.mounts,
+                profiles = new[]
+                {
+                    new CampaignProfile
+                    {
+                        identity = "local:" + profile.id, id = profile.id, name = profile.name,
+                        character = character.ForStorage(), enteredEra = character.era
+                    }
+                }
+            };
+            Directory.CreateDirectory(VillageSaveStore.WorldFolder);
+            File.WriteAllText(world.FilePath, JsonUtility.ToJson(campaign));
         }
 
         [UnityTest]
@@ -811,7 +851,8 @@ namespace Workerborn.Tests
                 Assert.That(game.Hud.CurrentDialogue.Line, Is.EqualTo(resumeLine));
                 FindButton(panel, "대화 끝내기").onClick.Invoke();
                 Assert.That(game.Hud.IsDialogueOpen, Is.False);
-                Assert.That(VillageSaveStore.TryLoad(out var restored, out _, out _, game.State.Rules), Is.True);
+                var savedWorld = JsonUtility.FromJson<CampaignRecord>(File.ReadAllText(world.FilePath));
+                var restored = VillageState.Restore(savedWorld.profiles.Single().character, game.State.Rules);
                 Assert.That(restored.TryGetQuestWalk(quest.Id, out var saved), Is.True);
                 Assert.That(saved.nextLine, Is.EqualTo(1));
 
@@ -975,10 +1016,7 @@ namespace Workerborn.Tests
         [UnityTest]
         public IEnumerator CloudMovementClicksUseTheCurrentFloorInEveryCameraDirection()
         {
-            Assert.That(VillageSaveStore.TrySave(VillageState.BeforeFirstLife(game.State.Rules).Export(), out _), Is.True);
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            yield return null;
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return ReopenWorld(VillageState.BeforeFirstLife(game.State.Rules).Export());
             yield return Until(() => game.InRebirthZone && game.Worker.AcceptsDirectMovement && !game.IsWorldTransitioning, 4f);
             var worker = game.Worker;
             var camera = game.WorldCamera;
@@ -1113,10 +1151,7 @@ namespace Workerborn.Tests
             var save = waiting.Export();
             save.ap = waiting.NextSkillCostFor(SkillId.Harvesting);
             save.skillRanks[(int)SkillId.Harvesting].learned = true;
-            Assert.That(VillageSaveStore.TrySave(save, out _), Is.True);
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            yield return null;
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return ReopenWorld(save);
             Assert.That(game.InRebirthZone, Is.True);
             var announcement = game.Hud.transform.Find("Area announcement");
             var areaName = announcement.Find("Area name").GetComponent<TMP_Text>();
@@ -1569,10 +1604,7 @@ namespace Workerborn.Tests
             var waiting = VillageState.BeforeFirstLife(rules);
             Assert.That(waiting.TryIncarnate(oldLook), Is.True);
             waiting.RebirthPersonalLife();
-            Assert.That(VillageSaveStore.TrySave(waiting.Export(), out _), Is.True);
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            yield return null;
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return ReopenWorld(waiting.Export());
             Assert.That(game.InRebirthZone, Is.True);
             game.Hud.OpenDialogue(game.RebirthArea.Guide);
             var dialogue = UnityEngine.Object.FindFirstObjectByType<ConversationWindowView>();
@@ -1586,10 +1618,7 @@ namespace Workerborn.Tests
 
             waiting = VillageState.Restore(game.CaptureSave(), rules);
             waiting.RebirthPersonalLife();
-            Assert.That(VillageSaveStore.TrySave(waiting.Export(), out _), Is.True);
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            yield return null;
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return ReopenWorld(waiting.Export());
             Assert.That(game.State.Life, Is.EqualTo(3));
             game.Hud.OpenDialogue(game.RebirthArea.Guide);
             dialogue = UnityEngine.Object.FindFirstObjectByType<ConversationWindowView>();
@@ -1636,9 +1665,7 @@ namespace Workerborn.Tests
             Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(changed));
             Assert.That(game.CaptureSave().incarnationDeparture, Is.EqualTo(IncarnationDeparture.EditAppearance));
             Assert.That(game.SaveGame(false), Is.True);
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            yield return null;
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return ReopenWorld();
             Assert.That(game.InRebirthZone, Is.True);
             Assert.That(game.State.AwaitingIncarnation, Is.True);
             Assert.That(game.State.Departure, Is.EqualTo(IncarnationDeparture.None));
@@ -1661,7 +1688,6 @@ namespace Workerborn.Tests
             yield return Until(() => !game.InRebirthZone && !game.IsWorldTransitioning, 8f);
             Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Different));
             Assert.That(game.State.LifeLook, Is.EqualTo(changed));
-            Assert.That(game.CaptureSave().appearanceHistory, Is.Null);
         }
 
         [UnityTest]
@@ -1786,10 +1812,7 @@ namespace Workerborn.Tests
             };
             drop.ReserveFor(game.Worker.PlayerId, GroundDropSave.UtcNow);
             save.drops = new[] { drop };
-            Assert.That(VillageSaveStore.TrySave(save, out _), Is.True);
-
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return ReopenWorld(save);
             game.FindInteraction(VillageRole.Farmer).Routine.enabled = false;
             var trunk = WorldInteractable.Active.OfType<TimberPiece>().Single(piece => piece.TargetId == site.Id && piece.Part == TimberPart.Trunk);
             Assert.That(trunk.CanInteract, Is.True);
@@ -1874,9 +1897,7 @@ namespace Workerborn.Tests
             Assert.That((float)sky.timeModule.currentTime * 1440f, Is.EqualTo(game.State.Minute).Within(.1f));
             Assert.That(game.SaveGame(false), Is.True);
 
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            yield return null;
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return ReopenWorld();
             sky = UnityEngine.Object.FindFirstObjectByType<CozyWeather>();
             Assert.That(game.State.Day, Is.EqualTo(nextChange));
             Assert.That(sky.weatherModule.ecosystem.currentWeather, Is.SameAs(expected));
@@ -2933,7 +2954,6 @@ namespace Workerborn.Tests
             var farmer = game.FindInteraction(VillageRole.Farmer);
             var character = farmer.GetComponent<HarvestWorker>();
             Assert.That(character.CharacterState.RankOf(SkillId.HarvestAcquisition), Is.EqualTo(SkillProgression.MaxRank));
-            Assert.That(character.CharacterState.IsSkillLearned(SkillId.LegacyLuckyBonus), Is.False);
             Assert.That(character.CharacterState.IsSkillLearned(SkillId.SoulGrowth), Is.False);
             long residentExperience = character.CharacterState.Experience;
             int charges = game.RemainingHarvests;
@@ -3094,8 +3114,7 @@ namespace Workerborn.Tests
             Assert.That(game.SaveGame(false), Is.True);
             farmer.Routine.enabled = false;
 
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return ReopenWorld();
             Assert.That(game.CurrentInterior?.Id, Is.EqualTo("inn"));
             farmer = game.FindInteraction(VillageRole.Farmer);
             character = farmer.GetComponent<HarvestWorker>();
@@ -3116,9 +3135,7 @@ namespace Workerborn.Tests
             PotatoCrops[1].RestoreRemaining(2);
             game.State.AdvanceTime(10f);
             Assert.That(game.SaveGame(false), Is.True);
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            yield return null;
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return ReopenWorld();
             Assert.That(game.State.Inventory.Count(ItemIds.Potato), Is.EqualTo(7));
             Assert.That(PotatoCrops[0].Remaining, Is.Zero);
             Assert.That(PotatoCrops[1].Remaining, Is.EqualTo(2));
@@ -3129,22 +3146,15 @@ namespace Workerborn.Tests
         [UnityTest]
         public IEnumerator PendingWorldUpgradeBuildsTwentyFourPlantsAfterRebirth()
         {
-            Directory.CreateDirectory(saveDirectory);
-            var save = new VillageSave
-            {
-                level = 3,
-                totalLevel = 3,
-                introAccepted = true,
-                introClaimed = true,
-                career = 1,
-                donatedGold = 100,
-                donatedPotatoes = 20,
-                farmUpgradePending = true
-            };
-            File.WriteAllText(VillageSaveStore.SavePath, JsonUtility.ToJson(save));
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            yield return null;
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            var save = game.CaptureSave();
+            save.level = 3;
+            save.totalLevel = 3;
+            save.introAccepted = save.introClaimed = true;
+            save.career = 1;
+            save.donatedGold = 100;
+            save.donatedPotatoes = 20;
+            save.farmUpgradePending = true;
+            yield return ReopenWorld(save);
             Assert.That(game.State.FarmUpgradePending, Is.True);
             Assert.That(PotatoCrops.Count, Is.EqualTo(12));
             game.AdvanceEra();
@@ -5264,9 +5274,7 @@ namespace Workerborn.Tests
 
             string id = facility.PersistentId;
             Assert.That(game.SaveGame(false), Is.True);
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            yield return null;
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return ReopenWorld();
             var restored = UnityEngine.Object.FindObjectsByType<VillageFacilityStock>(FindObjectsSortMode.None)
                 .Single(stock => stock.PersistentId == id);
             Assert.That(restored.Count(ItemIds.Potato), Is.EqualTo(capacity));
@@ -6040,10 +6048,7 @@ namespace Workerborn.Tests
             Assert.That(inside.Exit.DisplayName, Is.EqualTo("솔바람 마을"));
             var save = game.CaptureSave();
             Assert.That(save.interior.id, Is.EqualTo(inside.Id));
-            Assert.That(VillageSaveStore.TrySave(save, out _), Is.True);
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            yield return null;
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return ReopenWorld(save);
             inside = game.CurrentInterior;
             Assert.That(inside.Id, Is.EqualTo("general-store"));
             Assert.That(game.WorldCamera.backgroundColor, Is.EqualTo(Color.black));
@@ -6101,10 +6106,7 @@ namespace Workerborn.Tests
                 new GroundDropSave { id = "second-potatoes", itemId = ItemIds.Potato, quantity = 75, ownerId = "another-player",
                     reservedUntilUtc = expired, x = position.x + 1f, z = position.z }
             };
-            Assert.That(VillageSaveStore.TrySave(save, out _), Is.True);
-
-            yield return SceneManager.LoadSceneAsync(Scene, LoadSceneMode.Single);
-            game = UnityEngine.Object.FindFirstObjectByType<VillagePrototype>();
+            yield return ReopenWorld(save);
             var pile = UnityEngine.Object.FindObjectsByType<GroundPickup>(FindObjectsSortMode.None)
                 .Single(item => item.ItemId == ItemIds.Potato);
             Assert.That(pile.Quantity, Is.EqualTo(125));

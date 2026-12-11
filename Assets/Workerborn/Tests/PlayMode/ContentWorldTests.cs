@@ -23,6 +23,8 @@ namespace Workerborn.Tests
         private string saveDirectory;
         private readonly List<Object> ownedAssets = new List<Object>();
         private GameObject worldRoot;
+        private LocalWorld sceneWorld;
+        private PortableCharacter sceneProfile;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -34,6 +36,8 @@ namespace Workerborn.Tests
                 yield return SceneManager.UnloadSceneAsync(previous);
             saveDirectory = Path.Combine(Application.temporaryCachePath, "workerborn-content-" + Guid.NewGuid().ToString("N"));
             VillageSaveStore.DirectoryOverride = saveDirectory;
+            sceneWorld = null;
+            sceneProfile = null;
         }
 
         [UnityTearDown]
@@ -52,6 +56,7 @@ namespace Workerborn.Tests
                 if (asset != null)
                     Object.Destroy(asset);
             ownedAssets.Clear();
+            CloseTestSession();
             VillageSaveStore.DirectoryOverride = null;
             ItemCatalog.ResetDefaults();
             if (Directory.Exists(saveDirectory))
@@ -85,6 +90,7 @@ namespace Workerborn.Tests
             editor.GetComponentInChildren<TMP_InputField>().SetTextWithoutNotify("에이든");
             ButtonForLabel(editor, "외형 편집").onClick.Invoke();
             yield return Until(() => editor.AllowsEditorInput, 5f);
+            Assert.That(editor.AppearanceActor.Appearance, Is.SameAs(VillageStartup.Load().PlayerSettings.Player));
             Assert.That(editor.AppearanceActor.Animator.isHuman, Is.True);
             Assert.That(editor.AppearanceActor.gameObject.scene, Is.EqualTo(editor.gameObject.scene));
             var camera = editor.gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Camera>())
@@ -125,7 +131,7 @@ namespace Workerborn.Tests
             var selected = (PortableCharacter)typeof(LaunchSetupView).GetField("character", BindingFlags.Instance | BindingFlags.NonPublic)
                 .GetValue(setup);
             Assert.That(selected.look, Is.EqualTo(chosen));
-            VillageSession.Instance.SinglePlayer(null, selected);
+            VillageSession.Instance.SinglePlayer(LocalWorld.New(), selected);
             yield return Until(() => Object.FindFirstObjectByType<VillagePrototype>()?.State != null, 12f);
             scene = SceneManager.GetActiveScene();
             var game = Object.FindFirstObjectByType<VillagePrototype>();
@@ -142,46 +148,43 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator DirectCampPlayIgnoresTheLegacyVillageAndReloadsItsOwnRecord()
+        public IEnumerator TitleOpensOnlyTheSelectedWorldAndKeepsTheOldFiles()
         {
-            // Simulate a player who previously tested the old village before
-            // map IDs were included in the single-player record.
-            var previousVillage = new VillageState(new VillageRules { MapId = "solbaram_village" });
-            Assert.That(previousVillage.Inventory.TryAdd(ItemIds.Gold, 140), Is.True);
-            var legacy = previousVillage.Export();
-            legacy.mapId = null;
-            Assert.That(VillageSaveStore.TrySave(legacy, out _), Is.True);
-            string legacyPath = VillageSaveStore.SavePath;
-            byte[] legacyBytes = File.ReadAllBytes(legacyPath);
-
+            Directory.CreateDirectory(saveDirectory);
+            string oldSave = Path.Combine(saveDirectory, "workerborn-village-v1.json");
+            File.WriteAllText(oldSave, "{\"schema\":2,\"gold\":140}");
+            byte[] original = File.ReadAllBytes(oldSave);
             string campPath = AssetRoot + "Scenes/RefugeeCamp.unity";
             yield return SceneManager.LoadSceneAsync(campPath, LoadSceneMode.Single);
+            var preview = Object.FindFirstObjectByType<VillagePrototype>();
+            Assert.That(preview.SaveGame(false), Is.False);
+            Assert.That(preview.CanReloadSavedGame, Is.False);
+            Assert.That(Directory.Exists(VillageSaveStore.WorldFolder), Is.False);
+
+            string title = AssetRoot + "Scenes/MainMenu.unity";
+            yield return SceneManager.LoadSceneAsync(title, LoadSceneMode.Single);
+            Assert.That(LaunchDirectory.Load().worlds, Is.Empty);
+            var world = LocalWorld.New();
+            var profile = PortableCharacter.New();
+            Assert.That(LaunchDirectory.Load().Store(world, profile, out _), Is.True);
+            VillageSession.Instance.SinglePlayer(world, profile);
+            yield return Until(() => SceneManager.GetActiveScene().path == campPath, 10f);
             scene = SceneManager.GetActiveScene();
-            yield return null;
-            Assert.That(scene.path, Is.EqualTo(campPath));
             var game = Object.FindFirstObjectByType<VillagePrototype>();
-            Assert.That(game, Is.Not.Null);
-            Assert.That(game.State.Rules.MapId, Is.EqualTo("refugee_camp"));
             Assert.That(game.State.Gold, Is.Zero);
-            Assert.That(game.State.FacilityAt("refugee-shelter"), Is.Null);
             Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.Refugee));
-            Assert.That(game.State.AwaitingIncarnation, Is.False);
             Assert.That(game.State.Inventory.TryAdd(ItemIds.Gold, 31), Is.True);
             Assert.That(game.SaveGame(false), Is.True);
             Assert.That(game.CanReloadSavedGame, Is.True);
-            Assert.That(File.ReadAllBytes(legacyPath), Is.EqualTo(legacyBytes));
-            Assert.That(VillageSaveStore.HasSaveAt(VillageSession.DirectPlaySavePath("refugee_camp")), Is.True);
 
-            game.ReloadSavedGame();
-            yield return Until(() => game == null, 10f);
-            yield return null;
+            VillageSession.Instance.ReturnToMenu();
+            yield return Until(() => SceneManager.GetActiveScene().path == title, 10f);
+            var catalog = LaunchDirectory.Load();
+            VillageSession.Instance.SinglePlayer(catalog.worlds.Single(), catalog.characters.Single());
+            yield return Until(() => SceneManager.GetActiveScene().path == campPath, 10f);
             scene = SceneManager.GetActiveScene();
-            var reloaded = Object.FindFirstObjectByType<VillagePrototype>();
-            Assert.That(scene.path, Is.EqualTo(campPath));
-            Assert.That(reloaded, Is.Not.Null);
-            Assert.That(reloaded.State.Rules.MapId, Is.EqualTo("refugee_camp"));
-            Assert.That(reloaded.State.Gold, Is.EqualTo(31));
-            Assert.That(File.ReadAllBytes(legacyPath), Is.EqualTo(legacyBytes));
+            Assert.That(Object.FindFirstObjectByType<VillagePrototype>().State.Gold, Is.EqualTo(31));
+            Assert.That(File.ReadAllBytes(oldSave), Is.EqualTo(original));
         }
 
         [UnityTest]
@@ -402,6 +405,7 @@ namespace Workerborn.Tests
         [UnityTest]
         public IEnumerator EmptyWorldStartsAndRestoresThePlayerWithoutDemoResidentsJobsOrFacilities()
         {
+            SelectAuthoredWorld();
             var game = CreateWorld(withContent: false);
             yield return null;
             AssertEmptyWorld(game);
@@ -412,11 +416,12 @@ namespace Workerborn.Tests
             Assert.That(game.State.TryEquip(game.State.Inventory.Entries[0].Id), Is.True);
             Assert.That(game.State.Inventory.TryAdd(ItemIds.Gold, 25), Is.True);
             Assert.That(game.SaveGame(false), Is.True);
-            Assert.That(VillageSaveStore.HasSave, Is.True);
+            Assert.That(sceneWorld.HasSave, Is.True);
             Vector3 savedPosition = game.Worker.StandingPosition;
 
             Object.Destroy(worldRoot);
             yield return null;
+            SelectAuthoredWorld();
             game = CreateWorld(withContent: false);
             yield return null;
             AssertEmptyWorld(game);
@@ -428,6 +433,7 @@ namespace Workerborn.Tests
         [UnityTest]
         public IEnumerator NewResidentJobRegionAndFacilityUseTheSameRuntimeWithoutTheDemoContent()
         {
+            SelectAuthoredWorld();
             var game = CreateWorld(withContent: true);
             yield return null;
             var provider = game.Interactables.Single();
@@ -473,6 +479,7 @@ namespace Workerborn.Tests
 
             Object.Destroy(worldRoot);
             yield return null;
+            SelectAuthoredWorld();
             game = CreateWorld(withContent: true);
             yield return null;
             Assert.That(game.CurrentArea.Name, Is.EqualTo("바람 언덕"));
@@ -486,6 +493,7 @@ namespace Workerborn.Tests
         public IEnumerator SavedFacilityResidentIsBoundOnceWithItsPlotScopedIdentity()
         {
             const string residentId = "plot/hill_plot/hill_workshop/character/0";
+            SelectAuthoredWorld();
             var game = CreateWorld(withContent: true, residentInFacility: true);
             yield return null;
             Assert.That(game.Interactables, Is.Empty);
@@ -497,6 +505,7 @@ namespace Workerborn.Tests
 
             Object.Destroy(worldRoot);
             yield return null;
+            SelectAuthoredWorld();
             game = CreateWorld(withContent: true, residentInFacility: true);
             yield return null;
 
@@ -599,6 +608,23 @@ namespace Workerborn.Tests
             var quests = new List<QuestProgress>();
             QuestProgress.Read(game.State, game.LegendPlayerId, "의뢰인", "시대 전환 장소", quests);
             Assert.That(quests, Is.Empty);
+        }
+
+        private void SelectAuthoredWorld()
+        {
+            // These scenarios author their scene in memory, so there is no build index to launch.
+            CloseTestSession();
+            sceneWorld ??= LocalWorld.New();
+            sceneProfile ??= PortableCharacter.New();
+            typeof(VillageSession).GetMethod("Select", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(VillageSession.Instance, new object[] { sceneWorld, sceneProfile });
+        }
+
+        private static void CloseTestSession()
+        {
+            if (VillageSession.Instance != null)
+                typeof(VillageSession).GetMethod("Shutdown", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(VillageSession.Instance, new object[] { false });
         }
 
         private VillagePrototype CreateWorld(bool withContent, bool residentInFacility = false, bool preattachedRoutine = false,

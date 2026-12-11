@@ -21,7 +21,6 @@ namespace Workerborn
 
     public sealed partial class VillageState
     {
-        private const int NutritionSaveSchema = 19;
         internal const double FedNourishment = 1.10d;
         private const double HungryNourishment = .65d;
         private double nourishment = FedNourishment;

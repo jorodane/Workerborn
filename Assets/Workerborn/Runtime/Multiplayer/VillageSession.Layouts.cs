@@ -10,40 +10,32 @@ namespace Workerborn
         internal int AuthorityEra => authority?.World.era ?? 1;
 
         [Serializable]
-        private sealed class MapHeader
-        {
-            public string mapId;
-            public int era;
-        }
-
-        [Serializable]
         private sealed class CampaignMapHeader
         {
-            public MapHeader world;
+            public int schema;
+            public string worldId;
+            public VillageWorldRecord world;
         }
 
         private static string DedicatedWorldPath() => Option(Environment.GetCommandLineArgs(), "-world") ??
-            Path.Combine(Application.persistentDataPath, "worlds", "dedicated.json");
+            Path.Combine(VillageSaveStore.WorldFolder, "dedicated.json");
 
-        private static bool TryReadMapHeader(string path, bool campaign, out string mapId)
+        private static bool TryReadSavedMap(string path, out string mapId)
         {
             mapId = null;
-            if (string.IsNullOrEmpty(path))
-                return false;
             foreach (string candidate in new[] { path, path + ".bak" })
             {
                 if (!File.Exists(candidate))
                     continue;
                 try
                 {
-                    long maximum = campaign ? 128L * 1024 * 1024 : 1000000L;
-                    if (new FileInfo(candidate).Length > maximum)
+                    if (new FileInfo(candidate).Length > CampaignRecord.MaxBytes)
                         continue;
-                    string json = File.ReadAllText(candidate);
-                    var location = campaign ? JsonUtility.FromJson<CampaignMapHeader>(json)?.world : JsonUtility.FromJson<MapHeader>(json);
-                    if (location == null || campaign && location.era < 1)
+                    var record = JsonUtility.FromJson<CampaignMapHeader>(File.ReadAllText(candidate));
+                    if (record == null || !CampaignRecord.HasCurrentHeader(record.schema, record.worldId, record.world) ||
+                        string.IsNullOrWhiteSpace(record.world.mapId))
                         continue;
-                    mapId = string.IsNullOrWhiteSpace(location.mapId) ? VillageStartup.Load()?.LegacyMapId : location.mapId;
+                    mapId = record.world.mapId;
                     return true;
                 }
                 catch (Exception error) when (error is IOException || error is ArgumentException || error is UnauthorizedAccessException)
@@ -67,34 +59,16 @@ namespace Workerborn
 
         private bool TryEntryMap(out string path, out int index)
         {
-            string mapId = null;
+            path = null;
+            index = -1;
             var saved = pendingSoloReload ?? InitialCharacter;
             if (saved != null)
-                mapId = string.IsNullOrWhiteSpace(saved.mapId) ? VillageStartup.Load()?.LegacyMapId : saved.mapId;
-            else if (IsDedicated)
-                TryReadMapHeader(DedicatedWorldPath(), true, out mapId);
-            else if (selectedWorld != null &&
-                !TryReadMapHeader(selectedWorld.FilePath, true, out mapId) && selectedWorld.FromLegacySolo)
-                TryReadMapHeader(VillageSaveStore.SavePath, false, out mapId);
-            return TryResolveMap(mapId, out path, out index);
-        }
+                return !string.IsNullOrWhiteSpace(saved.mapId) && TryResolveMap(saved.mapId, out path, out index);
 
-        // Direct scene play is for testing the authored map, not selecting a
-        // campaign. Keep the old single-player record usable in its own map,
-        // while giving other maps independent test records.
-        internal static string DirectPlaySavePath(string mapId)
-        {
-            string shared = VillageSaveStore.SavePath;
-            if (string.IsNullOrWhiteSpace(mapId))
-                return shared;
-            string scoped = Path.Combine(Path.GetDirectoryName(shared), "direct-play",
-                "map-" + Uri.EscapeDataString(mapId) + ".json");
-            if (VillageSaveStore.HasSaveAt(scoped))
-                return scoped;
-            if (TryReadMapHeader(shared, false, out string savedMapId))
-                return savedMapId == mapId ? shared : scoped;
-            return !VillageSaveStore.HasSaveAt(shared) && VillageStartup.Load()?.LegacyMapId == mapId
-                ? shared : scoped;
+            string save = IsDedicated ? DedicatedWorldPath() : selectedWorld?.FilePath;
+            if (VillageSaveStore.HasSaveAt(save))
+                return TryReadSavedMap(save, out string mapId) && TryResolveMap(mapId, out path, out index);
+            return TryResolveMap(null, out path, out index);
         }
     }
 }

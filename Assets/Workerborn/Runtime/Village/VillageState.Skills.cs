@@ -14,8 +14,6 @@ namespace Workerborn
     {
         private readonly int[] skillRanks = new int[SkillProgression.SlotCount];
         private readonly bool[] learnedSkills = new bool[SkillProgression.SlotCount];
-        private const int LearnedSkillSaveSchema = 9;
-        private const int BonusSkillsSaveSchema = 14;
 
         public int SkillRank => RankOf(SkillId.Harvesting);
         public int NextSkillCost => NextSkillCostFor(SkillId.Harvesting);
@@ -158,50 +156,18 @@ namespace Workerborn
 
         private void RestoreSkills(CharacterSave save)
         {
-            // Older characters already had access to the practice ranks available at the time.
-            if (save.schema < LearnedSkillSaveSchema)
-                foreach (var skill in SkillProgression.All)
-                    learnedSkills[(int)skill] = (int)skill < (int)SkillId.HarvestAcquisition;
-            if (save.schema < 5)
-            {
-                foreach (var skill in SkillProgression.All)
-                    if (skill != SkillId.Fishing && SkillProgression.IsGathering(skill))
-                        skillRanks[(int)skill] = save.skillRank;
-                return;
-            }
-
             if (save.skillRanks == null)
                 return;
             var seen = new bool[skillRanks.Length];
             foreach (var entry in save.skillRanks)
             {
-                if (save.schema < HarvestAcquisitionSaveSchema && entry?.skill == SkillId.HarvestAcquisition)
-                    continue;
-                if (entry?.skill == SkillId.LegacyLuckyBonus)
-                {
-                    // Refund purchased ranks once when importing a pre-chain
-                    // save. Rank 0 was learned for free. Never renumber IDs.
-                    if (save.schema < BonusSkillsSaveSchema)
-                        continue;
-                    if (save.schema >= LuckyChainSaveSchema || seen[(int)SkillId.LegacyLuckyBonus] ||
-                        entry.rank < 0 || entry.rank > SkillProgression.MaxRank || entry.rank > 0 && !entry.learned)
-                        throw new ArgumentException("Invalid retired skill.");
-                    seen[(int)SkillId.LegacyLuckyBonus] = true;
-                    for (int rank = 1; rank <= entry.rank; rank++)
-                        AP += Math.Min(int.MaxValue - AP, SkillProgression.GradeAtRank(rank));
-                    continue;
-                }
-                if (save.schema < BonusSkillsSaveSchema && entry != null &&
-                    (int)entry.skill >= (int)SkillId.SoulGrowth && SkillProgression.IsDefined(entry.skill))
-                    continue;
                 if (entry == null || !SkillProgression.IsDefined(entry.skill) || entry.rank < 0 ||
                     entry.rank > SkillProgression.MaxRank || seen[(int)entry.skill] ||
-                    save.schema >= LearnedSkillSaveSchema && entry.rank > 0 && !entry.learned)
+                    entry.rank > 0 && !entry.learned)
                     throw new ArgumentException("Invalid saved skill rank.");
                 seen[(int)entry.skill] = true;
                 skillRanks[(int)entry.skill] = entry.rank;
-                if (save.schema >= LearnedSkillSaveSchema)
-                    learnedSkills[(int)entry.skill] = entry.learned;
+                learnedSkills[(int)entry.skill] = entry.learned;
             }
         }
     }

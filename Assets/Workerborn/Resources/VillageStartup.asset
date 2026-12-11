@@ -12,9 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6eff6dddc42644b89fe3ce15fbcf36e3, type: 3}
   m_Name: VillageStartup
   m_EditorClassIdentifier:
-  scenePath:
   entryMap: {fileID: 11400000, guid: d6bce039b61a51a6a4c0e39d473de64f, type: 2}
-  legacyMap: {fileID: 11400000, guid: f1fd5fd510414bcf9da7e4cac3256bc8, type: 2}
+  playerSettings: {fileID: 11400000, guid: 36855f072f40570a88a72f5d49ab4ddb, type: 2}
   maps:
   - {fileID: 11400000, guid: d6bce039b61a51a6a4c0e39d473de64f, type: 2}
   - {fileID: 11400000, guid: f1fd5fd510414bcf9da7e4cac3256bc8, type: 2}

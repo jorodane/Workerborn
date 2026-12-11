@@ -4,9 +4,6 @@ namespace Workerborn
 {
     public sealed partial class VillageState
     {
-        private const int LegacyPersonalShopSaveSchema = 20;
-        private const int InventoryListingSaveSchema = 22;
-        internal const int LegacyPersonalShopRows = 4;
         private GridInventory catalogSource, listingCatalog;
 
         internal GridInventory PersonalShopCatalog
@@ -185,29 +182,11 @@ namespace Workerborn
             }
         }
 
-        private void RestorePersonalShop(CharacterSave save)
+        private void ValidateInventoryListings()
         {
             foreach (var entry in Inventory.Entries)
-                if (entry.IsListed && (save.schema < InventoryListingSaveSchema || !CanListPersonalShopItem(entry.ItemId)))
+                if (entry.IsListed && !CanListPersonalShopItem(entry.ItemId))
                     throw new ArgumentException("Invalid inventory listing.");
-
-            if (save.schema < LegacyPersonalShopSaveSchema || save.schema >= InventoryListingSaveSchema ||
-                save.personalShop == null || save.personalShop.Length == 0)
-                return;
-            var legacy = GridInventory.Restore(PreviousInventoryColumns, LegacyPersonalShopRows, save.personalShop);
-            foreach (var listing in legacy.Entries)
-                if (!CanListPersonalShopItem(listing.ItemId))
-                    throw new ArgumentException("Invalid personal shop listing.");
-
-            var combined = Inventory.Copy();
-            foreach (var listing in legacy.Entries)
-                if (!combined.TryAdd(listing.ItemId, listing.Quantity, listing.Condition, listed: true))
-                {
-                    legacy.TrimEmptyRows();
-                    Inventory.AppendLegacyListings(legacy);
-                    return;
-                }
-            Inventory.ReplaceWith(combined);
         }
     }
 }

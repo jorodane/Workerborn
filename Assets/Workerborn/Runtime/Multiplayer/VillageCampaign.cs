@@ -78,6 +78,9 @@ namespace Workerborn
     [Serializable]
     public sealed class CampaignRecord
     {
+        internal const int CurrentSchema = 1;
+        internal const long MaxBytes = 128L * 1024 * 1024;
+        public int schema;
         public string worldId;
         public VillageWorldRecord world;
         public CampaignProfile[] profiles = Array.Empty<CampaignProfile>();
@@ -86,6 +89,10 @@ namespace Workerborn
         public HarvestSiteSave[] harvestSites;
         public MountSave[] mounts;
         public double deadline;
+
+        internal static bool HasCurrentHeader(int schema, string worldId, VillageWorldRecord world) =>
+            schema == CurrentSchema && Guid.TryParseExact(worldId, "N", out _) && world != null &&
+            world.clockVersion == VillageCalendar.ClockVersion && world.era >= 1;
     }
 
     [Serializable]
@@ -136,13 +143,14 @@ namespace Workerborn
             this.sites = sites;
             this.spawnX = spawnX;
             this.spawnZ = spawnZ;
-            WorldId = Guid.TryParseExact(saved?.worldId, "N", out var id) ? id.ToString("N") : Guid.NewGuid().ToString("N");
-            VillageClockMigration.Upgrade(saved, rules);
+            if (saved != null && !CampaignRecord.HasCurrentHeader(saved.schema, saved.worldId, saved.world))
+                throw new ArgumentException("Unsupported campaign save format.");
+            WorldId = saved?.worldId ?? Guid.NewGuid().ToString("N");
             World = saved?.world ?? new VillageState(rules).ExportWorld();
             RestoreHarvestSites(saved);
             deadline = saved?.deadline ?? 0;
-            storedWoodland = saved?.woodland ?? saved?.profiles?.FirstOrDefault(profile => profile?.character?.woodland != null)?.character.woodland;
-            savedMounts = saved?.mounts ?? saved?.profiles?.FirstOrDefault(profile => profile?.character?.mounts is { Length: > 0 })?.character.mounts;
+            storedWoodland = saved?.woodland;
+            savedMounts = saved?.mounts;
             if (saved == null)
             {
                 World.characterLimit = initialCharacterLimit;
@@ -150,10 +158,10 @@ namespace Workerborn
             }
             else
             {
-                if (saved.world == null || saved.profiles == null || saved.profiles.Length > CharacterLimit ||
+                if (saved.profiles == null || saved.profiles.Length > CharacterLimit ||
                     double.IsNaN(deadline) || double.IsInfinity(deadline) || deadline < 0)
                     throw new ArgumentException("Invalid campaign save.");
-                if (!string.IsNullOrEmpty(World.mapId) && !string.IsNullOrEmpty(rules.MapId) && World.mapId != rules.MapId)
+                if (!string.IsNullOrEmpty(rules.MapId) && World.mapId != rules.MapId)
                     throw new ArgumentException("The world belongs to a different map.");
                 var sample = new VillageState(rules).Export();
                 sample.lifeStartedAt = World.Clock;
@@ -164,27 +172,19 @@ namespace Workerborn
                 foreach (var profile in saved.profiles)
                 {
                     if (profile == null || string.IsNullOrEmpty(profile.identity) || string.IsNullOrEmpty(profile.id) ||
-                        profile.character == null || profiles.ContainsKey(profile.identity))
+                        profile.character == null || profile.character.schema != VillageState.CurrentSaveSchema ||
+                        profile.character.clockVersion != VillageCalendar.ClockVersion || profile.character.mapId != World.mapId ||
+                        profiles.ContainsKey(profile.identity))
                         throw new ArgumentException("Invalid campaign profile.");
                     if (profile.character.era < World.era)
                         profile.character.ClearAbandonedResources();
                     // No editor is connected when a saved campaign opens.
                     profile.character.DiscardAppearanceEdit();
                     ApplyWorld(profile.character);
-                    var state = VillageState.RestorePlayer(profile.character, rules, out bool learnedSoulGrowth);
-                    if (learnedSoulGrowth || profile.character.schema < VillageState.SunsetCalendarSaveSchema)
-                        SaveCharacter(profile, state, teleport: false);
-                    else
-                    {
-                        profile.character.appearanceChange = state.AppearanceChange;
-                        profile.character.incarnationDeparture = state.Departure;
-                        profile.character.appearanceHistory = null;
-                    }
+                    VillageState.Restore(profile.character, rules);
                     profiles.Add(profile.identity, profile);
                 }
                 RestoreGroundDrops(saved.groundDrops);
-                foreach (var profile in profiles.Values)
-                    LoadSoloGroundDrops(profile.character);
             }
         }
 
@@ -233,17 +233,6 @@ namespace Workerborn
             var avatar = new SessionAvatar { id = profile.id, name = name, look = look.Validated() };
             SetAvatarStart(profile.character, avatar);
             avatars.Add(identity, avatar);
-            return true;
-        }
-
-        public bool AdoptLegacyIdentity(string previous, string identity)
-        {
-            if (connected.Contains(previous) || profiles.ContainsKey(identity) ||
-                !profiles.TryGetValue(previous, out var profile))
-                return false;
-            profiles.Remove(previous);
-            profile.identity = identity;
-            profiles.Add(identity, profile);
             return true;
         }
 
@@ -424,14 +413,11 @@ namespace Workerborn
             save.lifeLook = profile.character.lifeLook;
             save.appearanceChange = profile.character.appearanceChange;
             save.incarnationDeparture = profile.character.incarnationDeparture;
-            save.appearanceHistory = null;
             ApplyWorld(save);
             try
             {
-                state = VillageState.RestorePlayer(save, rules, out bool learnedSoulGrowth);
+                state = VillageState.Restore(save, rules);
                 profile.character = save;
-                if (learnedSoulGrowth)
-                    SaveCharacter(profile, state, teleport: false);
                 return true;
             }
             catch (ArgumentException) { return false; }
@@ -660,7 +646,6 @@ namespace Workerborn
             profile.character.facilityStocks = previous.facilityStocks;
             profile.character.woodland = previous.woodland;
             profile.character.mounts = previous.mounts;
-            profile.character.cropRemaining = previous.cropRemaining;
             profile.character.cropStates = previous.cropStates;
             profile.character.animalStates = previous.animalStates;
             profile.character.collectedPickupIds = previous.collectedPickupIds;
@@ -733,13 +718,6 @@ namespace Workerborn
             save.requirementCharacters = World.requirementCharacters;
             save.homeBedClaims = World.homeBedClaims;
             save.legend = World.legend;
-            if (save.jobStatus == (int)JobStatus.Active)
-            {
-                string jobId = save.selectedJobId ?? rules.LegacyJobId;
-                var job = !string.IsNullOrEmpty(jobId) ? rules.FindJob(jobId) : null;
-                if (job == null || !job.TryScheduleDay(World.day, World.minute, out int activeDay) || save.lastJobDay != activeDay)
-                    save.jobStatus = (int)JobStatus.Failed;
-            }
             if (save.jobs != null)
                 foreach (var record in save.jobs)
                     if (record != null && record.status == JobStatus.Active)
@@ -756,7 +734,8 @@ namespace Workerborn
                 ApplyWorld(profile.character);
             return new CampaignRecord
             {
-                worldId = WorldId, world = World, deadline = deadline, profiles = profiles.Values.Select(profile => profile.ForStorage()).ToArray(),
+                schema = CampaignRecord.CurrentSchema, worldId = WorldId, world = World, deadline = deadline,
+                profiles = profiles.Values.Select(profile => profile.ForStorage()).ToArray(),
                 groundDrops = SharedGroundDrops.ToArray(), woodland = CaptureWoodlandForSave(), mounts = CaptureParkedMounts(),
                 harvestSites = SaveHarvestSites()
             };

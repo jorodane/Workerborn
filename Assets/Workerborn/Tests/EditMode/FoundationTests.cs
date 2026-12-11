@@ -136,7 +136,10 @@ namespace Workerborn.Tests
             var rules = Rules();
             rules.JobTiers[0].RewardItemId = ItemIds.Bread;
             rules.JobTiers[0].RewardItemCount = 1;
-            var state = VillageState.Restore(new VillageSave { schema = 2 }, rules);
+            var seeded = new VillageState(rules).Export();
+            seeded.foundationStage = (int)FarmFoundationStage.Built;
+            seeded.lastGuideLife = seeded.life;
+            var state = VillageState.Restore(seeded, rules);
             Assert.That(state.FarmAvailable, Is.True);
             Assert.That(state.NeedsGuide, Is.False);
             Assert.That(state.TryAcceptJob(), Is.True);
@@ -179,7 +182,9 @@ namespace Workerborn.Tests
             other.ApplyWorld(worker.ExportWorld());
             Assert.That(other.Inventory.Count(ItemIds.TimberContract), Is.Zero);
 
-            var built = VillageState.Restore(new VillageSave { schema = 2 }, rules);
+            var seeded = new VillageState(rules).Export();
+            seeded.foundationStage = (int)FarmFoundationStage.Built;
+            var built = VillageState.Restore(seeded, rules);
             Assert.That(built.TryAcceptJob(), Is.True);
             built.Inventory.TryAdd(rules.JobItemId, built.JobRequirement);
             Assert.That(built.TryDeliverJob(), Is.True);
@@ -200,7 +205,8 @@ namespace Workerborn.Tests
             Assert.That(state.Energy, Is.EqualTo(94));
             Assert.That(state.LifetimeHarvests, Is.Zero);
 
-            var expert = VillageState.Restore(new VillageSave { skillRank = 8 });
+            var expert = new VillageState();
+            expert.LearnSkill(SkillId.Woodcutting, 8);
             Assert.That(expert.TryGather(ItemIds.Timber, 1, 4, WorkOutcome.GreatLucky, out int timber), Is.True);
             Assert.That(timber, Is.EqualTo(37));
             Assert.That(expert.Inventory.TryAdd(ItemIds.Timber, timber), Is.True);

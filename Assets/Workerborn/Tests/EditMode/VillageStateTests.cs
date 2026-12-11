@@ -97,11 +97,7 @@ namespace Workerborn.Tests
             int axe = state.Inventory.Entries.Single().Id;
             int shifted = VillageState.ItemShortcutCount + 1;
             Assert.That(state.TryAssignItemShortcut(1, axe), Is.True);
-            var older = state.Export();
-            older.schema = 16;
-            older.inventoryColumns = VillageState.PreviousInventoryColumns;
-            older.itemShortcuts = older.itemShortcuts.Take(VillageState.ItemShortcutCount).ToArray();
-            state = VillageState.Restore(older);
+            state = VillageState.Restore(state.Export());
             Assert.That(state.ItemShortcutAt(1), Is.EqualTo(ItemIds.Axe));
             Assert.That(state.SkillShortcutAt(shifted), Is.Null);
             Assert.That(state.TryAssignSkillShortcut(shifted, SkillId.Throwing), Is.False);
@@ -119,73 +115,6 @@ namespace Workerborn.Tests
             Assert.That(state.TryClearItemShortcut(shifted), Is.True);
             Assert.That(state.SkillShortcutAt(shifted), Is.Null);
             Assert.That(state.ItemShortcutAt(1), Is.EqualTo(ItemIds.Axe));
-        }
-
-        [Test]
-        public void LegacyEquipmentSetsKeepTheWornOutfitAndRecoverSpareGearInAFullInventory()
-        {
-            var inventory = new GridInventory(VillageState.PreviousInventoryColumns, GridInventory.MaxRowsBeforeEquipmentMigration);
-            int potatoes = inventory.Columns * inventory.Rows * ItemCatalog.Get(ItemIds.Potato).MaxStack;
-            Assert.That(inventory.TryAdd(ItemIds.Potato, potatoes), Is.True);
-            var save = new VillageState().Export();
-            save.schema = 20;
-            save.inventoryColumns = inventory.Columns;
-            save.inventoryRows = inventory.Rows;
-            save.inventory = inventory.Export();
-            save.equipmentSet = 1;
-            save.bagExpanded = true;
-            save.equipment = new[]
-            {
-                new EquipmentEntrySave { slot = EquipmentSlot.MainHand, itemId = ItemIds.Axe }
-            };
-            var condition = new EquipmentCondition(5, 24);
-            save.otherEquipment = new[]
-            {
-                new EquipmentEntrySave { slot = EquipmentSlot.MainHand, itemId = ItemIds.FishingRod, condition = condition },
-                new EquipmentEntrySave { slot = EquipmentSlot.Bag, itemId = ItemIds.Bag }
-            };
-
-            var state = VillageState.Restore(save);
-            Assert.That(state.HasTool(ItemIds.Axe), Is.True);
-            Assert.That(state.BagExpanded, Is.True);
-            Assert.That(state.Inventory.Count(ItemIds.Potato), Is.EqualTo(potatoes));
-            Assert.That(state.Inventory.Rows, Is.GreaterThan(inventory.Rows));
-            Assert.That(state.Inventory.Entries.Single(item => item.ItemId == ItemIds.FishingRod).Condition, Is.EqualTo(condition));
-            Assert.That(state.TryUnequip(EquipmentSlot.Bag), Is.False);
-
-            state = VillageState.Restore(state.Export());
-            Assert.That(state.Inventory.Entries.Single(item => item.ItemId == ItemIds.FishingRod).Condition, Is.EqualTo(condition));
-            Assert.That(state.HasTool(ItemIds.Axe), Is.True);
-            Assert.That(state.TryUnequip(EquipmentSlot.MainHand), Is.True);
-            Assert.That(state.Equipment.ContainsKey(EquipmentSlot.MainHand), Is.False);
-        }
-
-        [Test]
-        public void OldHandSetsRestoreAnUnusedToolToInventoryWithoutRemovingTheBag()
-        {
-            var save = new VillageState().Export();
-            save.schema = 17;
-            save.inventoryColumns = VillageState.PreviousInventoryColumns;
-            save.handSet = 1;
-            save.bagExpanded = true;
-            save.inventoryRows = VillageState.BaseInventoryRows + 2;
-            save.equipment = new[]
-            {
-                new EquipmentEntrySave { slot = EquipmentSlot.Bag, itemId = ItemIds.Bag },
-                new EquipmentEntrySave { slot = EquipmentSlot.MainHand, itemId = ItemIds.FishingRod }
-            };
-            var condition = new EquipmentCondition(3, 9);
-            save.otherHandEquipment = new[]
-            {
-                new EquipmentEntrySave { slot = EquipmentSlot.MainHand, itemId = ItemIds.Axe, condition = condition }
-            };
-            var state = VillageState.Restore(save);
-            Assert.That(state.HasTool(ItemIds.FishingRod), Is.True);
-            Assert.That(state.BagExpanded, Is.True);
-            Assert.That(state.Inventory.Entries.Single(item => item.ItemId == ItemIds.Axe).Condition, Is.EqualTo(condition));
-            Assert.That(state.TryUnequip(EquipmentSlot.Bag), Is.True);
-            Assert.That(state.Inventory.Rows, Is.EqualTo(VillageState.BaseInventoryRows));
-            Assert.That(state.Inventory.Count(ItemIds.Bag), Is.EqualTo(1));
         }
 
         [Test]
@@ -219,7 +148,10 @@ namespace Workerborn.Tests
         [Test]
         public void ExpandedWorldCreatesLargerOrdersAsWellAsMorePlants()
         {
-            var state = VillageState.Restore(new VillageSave { farmLevel = 2 }, PrototypeTestContent.Rules());
+            var rules = PrototypeTestContent.Rules();
+            var save = new VillageState(rules).Export();
+            save.farmLevel = 2;
+            var state = VillageState.Restore(save, rules);
             state.TryAcceptJob();
             Assert.That(state.JobRequirement, Is.EqualTo(10));
             Assert.That(state.JobReward, Is.EqualTo(75));
@@ -262,75 +194,29 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void LegacyExpandedBagMigratesIntoTheEquipmentSlot()
-        {
-            var inventory = new GridInventory(8, 6);
-            inventory.TryAdd(ItemIds.Bag, 1);
-            inventory.TryAdd(ItemIds.Potato, 31);
-            var save = new VillageState().Export();
-            save.schema = 3;
-            save.bagExpanded = true;
-            save.inventoryColumns = inventory.Columns;
-            save.inventoryRows = inventory.Rows;
-            save.inventory = inventory.Export();
-            var state = VillageState.Restore(save);
-            Assert.That(state.Equipment[EquipmentSlot.Bag], Is.EqualTo(ItemIds.Bag));
-            Assert.That(state.Inventory.Count(ItemIds.Bag), Is.Zero);
-            Assert.That(state.Inventory.Count(ItemIds.Potato), Is.EqualTo(31));
-            Assert.That(state.Inventory.Rows, Is.EqualTo(6));
-        }
-
-        [Test]
-        public void FullEightColumnSaveKeepsEveryStackWhenExpandedToTenColumns()
-        {
-            var legacy = GridInventory.Restore(8, 16, new[]
-            {
-                new InventoryEntrySave { id = 9, itemId = ItemIds.Bag, quantity = 1, x = 5, y = 14 }
-            });
-            int potatoes = (8 * 16 - 4) * ItemCatalog.Get(ItemIds.Potato).MaxStack;
-            Assert.That(legacy.TryAdd(ItemIds.Potato, potatoes), Is.True);
-            var save = new VillageState().Export();
-            save.schema = 6;
-            save.inventoryColumns = legacy.Columns;
-            save.inventoryRows = legacy.Rows;
-            save.inventory = legacy.Export();
-
-            var migrated = VillageState.Restore(save);
-            Assert.That(migrated.Inventory.Columns, Is.EqualTo(10));
-            Assert.That(migrated.Inventory.Rows, Is.EqualTo(16));
-            var roundTrip = VillageState.Restore(migrated.Export()).Inventory;
-            Assert.That(roundTrip.Entries.Count, Is.EqualTo(legacy.Entries.Count));
-            foreach (var before in legacy.Entries)
-            {
-                var after = roundTrip.Find(before.Id);
-                Assert.That(after, Is.Not.Null);
-                Assert.That(after.ItemId, Is.EqualTo(before.ItemId));
-                Assert.That(after.Quantity, Is.EqualTo(before.Quantity));
-                if (before.X + before.Spec.Width <= roundTrip.Columns)
-                {
-                    Assert.That(after.X, Is.EqualTo(before.X));
-                    Assert.That(after.Y, Is.EqualTo(before.Y));
-                }
-            }
-        }
-
-        [Test]
         public void InvalidActiveJobTermsAreRejectedOnLoad()
         {
             var state = new VillageState(PrototypeTestContent.Rules());
             state.TryAcceptJob();
             var save = state.Export();
-            save.jobReward = -1;
+            save.jobs.Single().gold = -1;
             Assert.Throws<ArgumentException>(() => VillageState.Restore(save, state.Rules));
         }
 
         private static VillageState Funded()
         {
-            return VillageState.Restore(new VillageSave
-            {
-                gold = 500, level = 3, totalLevel = 10, ap = 20, skillRank = 2,
-                career = 4, introAccepted = true, introClaimed = true
-            }, PrototypeTestContent.Rules());
+            var state = new VillageState(PrototypeTestContent.Rules());
+            foreach (var skill in SkillProgression.All.Where(skill => (int)skill < (int)SkillId.HarvestAcquisition))
+                state.LearnSkill(skill, SkillProgression.IsGathering(skill) && skill != SkillId.Fishing ? 2 : 0);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, 500), Is.True);
+            var save = state.Export();
+            save.level = 3;
+            save.totalLevel = 10;
+            save.ap = 20;
+            save.career = 4;
+            save.jobs = new[] { new PartTimeJobSave { id = state.Rules.JobId, completions = save.career } };
+            save.introAccepted = save.introClaimed = true;
+            return VillageState.Restore(save, state.Rules);
         }
 
         [Test]
@@ -626,38 +512,6 @@ namespace Workerborn.Tests
             Assert.That(state.LifetimeHarvests, Is.EqualTo(2));
         }
 
-        [TestCase(13)]
-        [TestCase(14)]
-        public void ExistingPlayersReceiveSoulGrowthWithoutResettingTheirProgress(int schema)
-        {
-            var previous = new VillageState();
-            Assert.That(previous.Inventory.TryAdd(ItemIds.SoulGrowthBook, 1), Is.True);
-            var save = previous.Export();
-            save.schema = schema;
-            save.inventoryColumns = VillageState.PreviousInventoryColumns;
-            save.level = 4;
-            save.totalLevel = 4;
-            save.experience = 12;
-            Assert.That(VillageState.Restore(save).IsSkillLearned(SkillId.SoulGrowth), Is.False);
-
-            var state = VillageState.RestorePlayer(save, null, out bool learned);
-            Assert.That(learned, Is.True);
-            Assert.That(state.IsSkillLearned(SkillId.SoulGrowth), Is.True);
-            Assert.That(state.RankOf(SkillId.SoulGrowth), Is.Zero);
-            Assert.That(state.Level, Is.EqualTo(4));
-            Assert.That(state.Experience, Is.EqualTo(12));
-            Assert.That(state.Inventory.Count(ItemIds.SoulGrowthBook), Is.EqualTo(1));
-            Assert.That(state.TryHarvest(1, false, out _), Is.True);
-            Assert.That(state.Experience, Is.EqualTo(20));
-            Assert.That(state.LearnSkill(SkillId.SoulGrowth, SkillProgression.MaxRank), Is.True);
-            Assert.That(state.TryHarvest(1, false, out _), Is.True);
-            Assert.That(state.Experience, Is.EqualTo(36));
-            Assert.That(state.Level, Is.EqualTo(4));
-            var reloaded = VillageState.RestorePlayer(state.Export(), null, out learned);
-            Assert.That(learned, Is.False);
-            Assert.That(reloaded.ExperienceGainPercent, Is.EqualTo(200));
-        }
-
         [Test]
         public void CriticalHitChanceUsesRankAndDamageUsesGrade()
         {
@@ -710,7 +564,9 @@ namespace Workerborn.Tests
         [Test]
         public void HarvestAcquisitionIsLearnedFromItsBookAndRaisesThePickupRateByGrade()
         {
-            var state = VillageState.Restore(new VillageSave { schema = 8, inventoryColumns = VillageState.PreviousInventoryColumns, ap = 10_000 });
+            var save = new VillageState().Export();
+            save.ap = 10_000;
+            var state = VillageState.Restore(save);
             var skill = SkillId.HarvestAcquisition;
             Assert.That(state.IsSkillLearned(skill), Is.False);
             Assert.That(state.HarvestItemsPerSecond, Is.Zero);
@@ -740,17 +596,12 @@ namespace Workerborn.Tests
             var state = new VillageState();
             state.LearnSkill(SkillId.HarvestAcquisition);
             int goldStack = ItemCatalog.Get(ItemIds.Gold).MaxStack;
-            var legacyBag = new GridInventory(VillageState.PreviousInventoryColumns, state.Inventory.Rows);
             int potatoStack = ItemCatalog.Get(ItemIds.Potato).MaxStack;
-            Assert.That(legacyBag.TryAdd(ItemIds.Gold, legacyBag.Columns * legacyBag.Rows * goldStack), Is.True);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, state.Inventory.Columns * state.Inventory.Rows * goldStack), Is.True);
             var save = state.Export();
-            save.schema = 12;
-            save.inventoryColumns = legacyBag.Columns;
-            save.inventory = legacyBag.Export();
             save.pendingHarvests = new[] { new HarvestAcquisitionSave { itemId = ItemIds.Potato, quantity = potatoStack, readyAtUtc = now + 3_000 } };
 
             state = VillageState.Restore(save);
-            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, (state.Inventory.Columns - legacyBag.Columns) * legacyBag.Rows * goldStack), Is.True);
             state.CollectReadyHarvests(now + 3_000);
             Assert.That(state.Inventory.Count(ItemIds.Potato), Is.Zero);
             Assert.That(state.Export().pendingHarvests.Length, Is.EqualTo(1));
@@ -837,7 +688,12 @@ namespace Workerborn.Tests
         [Test]
         public void IndependentSkillsReachRankOneHundredAndSurviveSaving()
         {
-            var state = VillageState.Restore(new VillageSave { skillRank = 4, ap = 20000 });
+            var state = new VillageState();
+            foreach (var skill in new[] { SkillId.Harvesting, SkillId.Woodcutting, SkillId.EggGathering })
+                state.LearnSkill(skill, 4);
+            var save = state.Export();
+            save.ap = 20_000;
+            state = VillageState.Restore(save);
             Assert.That(state.RankOf(SkillId.Harvesting), Is.EqualTo(4));
             Assert.That(state.RankOf(SkillId.Woodcutting), Is.EqualTo(4));
             Assert.That(state.RankOf(SkillId.EggGathering), Is.EqualTo(4));
@@ -867,7 +723,12 @@ namespace Workerborn.Tests
                 new SkillRankEffect(1, 2, SkillEffect.UnarmedDamage, 3, 2),
                 new SkillRankEffect(2, 2, SkillEffect.MaxStamina, 6)
             }));
-            var state = VillageState.Restore(new VillageSave { ap = 10, gold = 15 }, rules);
+            var state = new VillageState(rules);
+            state.LearnSkill(SkillId.UnarmedCombat);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, 15), Is.True);
+            var save = state.Export();
+            save.ap = 10;
+            state = VillageState.Restore(save, rules);
             Assert.That(state.StaminaLimit, Is.EqualTo(104));
             Assert.That(state.TryUpgradeSkill(SkillId.UnarmedCombat), Is.True);
             Assert.That(state.UnarmedDamageBonus, Is.EqualTo(3));
@@ -940,12 +801,10 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void WideningAListedInventoryKeepsTheEntryIdsCellsAndEquipmentCondition()
+        public void ListedInventoryKeepsTheEntryIdsCellsAndEquipmentCondition()
         {
             var condition = new EquipmentCondition(5, 12);
             var save = new VillageState().Export();
-            save.schema = 22;
-            save.inventoryColumns = VillageState.PreviousInventoryColumns;
             save.inventory = new[]
             {
                 new InventoryEntrySave { id = 14, itemId = ItemIds.Axe, quantity = 1, x = 5, y = 2, condition = condition },
@@ -1060,29 +919,6 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void LegacyShopStockJoinsAFullInventoryWithoutDiscardingAnything()
-        {
-            var legacyBag = new GridInventory(VillageState.PreviousInventoryColumns, 4);
-            int capacity = legacyBag.Columns * legacyBag.Rows * ItemCatalog.Get(ItemIds.Potato).MaxStack;
-            Assert.That(legacyBag.TryAdd(ItemIds.Potato, capacity), Is.True);
-            var legacyStock = new GridInventory(VillageState.PreviousInventoryColumns, VillageState.LegacyPersonalShopRows);
-            Assert.That(legacyStock.TryAdd(ItemIds.Branch, 3), Is.True);
-            var save = new VillageState().Export();
-            save.schema = 21;
-            save.inventoryColumns = legacyBag.Columns;
-            save.inventory = legacyBag.Export();
-            save.personalShop = legacyStock.Export();
-
-            var restored = VillageState.Restore(save);
-            var listing = restored.Inventory.Entries.Single(item => item.ItemId == ItemIds.Branch);
-            Assert.That(listing.IsListed, Is.True);
-            Assert.That(listing.Quantity, Is.EqualTo(3));
-            Assert.That(restored.Inventory.Count(ItemIds.Potato), Is.EqualTo(capacity));
-            Assert.That(restored.Inventory.Rows, Is.GreaterThan(legacyBag.Rows));
-            Assert.That(VillageState.Restore(restored.Export()).Inventory.Count(ItemIds.Branch), Is.EqualTo(3));
-        }
-
-        [Test]
         public void FailedPurchaseDoesNotChargeGoldOrGrantTheItem()
         {
             var state = new VillageState();
@@ -1158,7 +994,7 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void EquipmentConditionSurvivesSwapsAndLegacyEquipmentStartsCleanAtFullDurability()
+        public void EquipmentConditionSurvivesSwapsAndNewEquipmentStartsAtFullDurability()
         {
             var state = new VillageState();
             var worn = new EquipmentCondition(0, 56);
@@ -1175,8 +1011,6 @@ namespace Workerborn.Tests
             var axe = state.Inventory.Entries.Single(entry => entry.ItemId == ItemIds.Axe);
             Assert.That(axe.Condition, Is.EqualTo(new EquipmentCondition(axe.Spec.MaxDurability)));
 
-            save.schema = 10;
-            save.inventoryColumns = VillageState.PreviousInventoryColumns;
             save.equipment.Single().condition = default;
             save.inventory.Single().condition = default;
             state = VillageState.Restore(save);
@@ -1355,11 +1189,6 @@ namespace Workerborn.Tests
             Assert.That(character.StaminaLimit, Is.EqualTo(character.MinimumStaminaLimit));
             Assert.That(character.NormalFullnessFill, Is.LessThan(peer.NormalFullnessFill));
 
-            save.schema = 18;
-            save.inventoryColumns = VillageState.PreviousInventoryColumns;
-            var migrated = VillageState.Restore(save);
-            Assert.That(migrated.Fullness, Is.Zero);
-            Assert.That(migrated.StaminaLimit, Is.EqualTo(migrated.WellFedStaminaLimit));
         }
 
         [Test]
@@ -1444,7 +1273,6 @@ namespace Workerborn.Tests
             Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
             Assert.That(state.Departure, Is.EqualTo(IncarnationDeparture.None));
             Assert.That(state.Export().appearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
-            Assert.That(state.Export().appearanceHistory, Is.Null);
 
             state.RebirthPersonalLife();
             var changed = first;
@@ -1453,56 +1281,9 @@ namespace Workerborn.Tests
             state = VillageState.Restore(state.Export(), rules);
             Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Different));
             Assert.That(state.LifeLook, Is.EqualTo(changed));
-            Assert.That(state.Export().appearanceHistory, Is.Null);
             state.RebirthPersonalLife();
             Assert.That(state.TryIncarnate(changed.ToSelection()), Is.True);
             Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same), "Only the immediately preceding life matters.");
-        }
-
-        [Test]
-        public void OlderAppearanceSavesDoNotInventAComparison()
-        {
-            var rules = PrototypeTestContent.Rules();
-            var look = new CharacterLook { body = 0, hair = 4, outfit = 2, face = 1 };
-            var state = VillageState.BeforeFirstLife(rules);
-            Assert.That(state.TryIncarnate(look.ToSelection()), Is.True);
-            state.RebirthPersonalLife();
-            Assert.That(state.TryIncarnate(look.ToSelection()), Is.True);
-            var legacy = state.Export();
-            legacy.schema = 25;
-            legacy.appearanceHistory = null;
-            state = VillageState.Restore(legacy, rules);
-            Assert.That(state.LifeLook, Is.EqualTo(look));
-            Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
-            state.RebirthPersonalLife();
-            Assert.That(state.TryIncarnate(look.ToSelection()), Is.True);
-            Assert.That(state.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
-            Assert.That(state.Export().appearanceHistory, Is.Null);
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public void Version26HistoryMigratesOnlyTheLastComparison(bool changed)
-        {
-            var rules = PrototypeTestContent.Rules();
-            var first = new CharacterLook { hair = 2, face = 1, outfit = 3 }.Validated();
-            var next = first;
-            if (changed)
-                next.hair = 5;
-            var state = VillageState.BeforeFirstLife(rules);
-            Assert.That(state.TryIncarnate(first.ToSelection()), Is.True);
-            state.RebirthPersonalLife();
-            Assert.That(state.TryIncarnate(next.ToSelection()), Is.True);
-            var old = state.Export();
-            old.schema = VillageState.LegacyAppearanceHistorySaveSchema;
-            old.appearanceChange = LifeAppearanceChange.Unknown;
-            old.appearanceHistory = changed
-                ? new[] { new LegacyLifeAppearanceSpan { firstLife = 1, lastLife = 1, look = first },
-                    new LegacyLifeAppearanceSpan { firstLife = 2, lastLife = 2, look = next } }
-                : new[] { new LegacyLifeAppearanceSpan { firstLife = 1, lastLife = 2, look = first } };
-            state = VillageState.Restore(old, rules);
-            Assert.That(state.AppearanceChange, Is.EqualTo(changed ? LifeAppearanceChange.Different : LifeAppearanceChange.Same));
-            Assert.That(state.Export().appearanceHistory, Is.Null);
         }
 
         [Test]
@@ -1643,11 +1424,17 @@ namespace Workerborn.Tests
         [Test]
         public void CorruptSaveIsRejectedRatherThanGrantingInvalidState()
         {
-            var save = new VillageSave { gold = -100 };
+            var save = new VillageState().Export();
+            save.energy = -1;
             Assert.Throws<ArgumentException>(() => VillageState.Restore(save));
-            save = new VillageSave { minute = float.NaN };
+            save = new VillageState().Export();
+            save.minute = float.NaN;
             Assert.Throws<ArgumentException>(() => VillageState.Restore(save));
-            save = new VillageSave { schema = 99 };
+            save = new VillageState().Export();
+            save.schema--;
+            Assert.Throws<ArgumentException>(() => VillageState.Restore(save));
+            save.schema = VillageState.CurrentSaveSchema;
+            save.clockVersion--;
             Assert.Throws<ArgumentException>(() => VillageState.Restore(save));
         }
     }

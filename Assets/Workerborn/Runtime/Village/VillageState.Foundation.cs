@@ -143,8 +143,7 @@ namespace Workerborn
 
         private static FarmFoundationStage RestoreFoundationStage(CharacterSave save, VillageRules rules)
         {
-            // A save from the original village already has a working farm.
-            if (rules.Foundation == null || save.schema < 3)
+            if (rules.Foundation == null)
                 return FarmFoundationStage.Built;
             if (!Enum.IsDefined(typeof(FarmFoundationStage), save.foundationStage)
                 || save.lastGuideLife < 0 || save.lastGuideLife > save.life

@@ -398,7 +398,7 @@ namespace Workerborn.Editor
             if (preview)
             {
                 VillagePrototype.QueueEditorLayoutPreview(path, era);
-                EditorApplication.isPlaying = true;
+                VillagePrototypeMenu.PlayCurrentScene();
             }
         }
 

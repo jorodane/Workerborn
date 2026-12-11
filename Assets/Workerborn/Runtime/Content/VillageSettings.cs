@@ -263,11 +263,7 @@ namespace Workerborn
                     rules.SetSkill(skill.ToProgression());
             }
             if (defaultJob != null)
-            {
                 rules.RegisterJob(defaultJob.ToRule());
-                if (rules.FindJob(defaultJob.Id) != null)
-                    rules.LegacyJobId = defaultJob.Id;
-            }
             foreach (var resident in residents)
                 if (resident != null && resident.Job != null)
                     rules.RegisterJob(resident.Job.ToRule());

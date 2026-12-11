@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using UnityEngine;
 
 namespace Workerborn
@@ -27,26 +26,18 @@ namespace Workerborn
     [Serializable]
     internal sealed class LocalWorld
     {
-        public const string LegacySolo = "legacy-solo";
         public string id, name;
         public int initialCharacterLimit;
-        public bool FromLegacySolo => id == LegacySolo;
-        public bool FromSteam => id != null && id.StartsWith("steam-", StringComparison.Ordinal);
         public static LocalWorld New() => new LocalWorld { id = Guid.NewGuid().ToString("N"), name = "새 월드" };
 
-        internal static string LegacyFriendId(ulong account) => "steam-" + account;
-        internal static string Folder => Path.Combine(Application.persistentDataPath, "worlds");
-
-        public bool HasSave => File.Exists(FilePath) || File.Exists(FilePath + ".bak");
+        public bool HasSave => VillageSaveStore.HasSaveAt(FilePath);
 
         public string FilePath
         {
             get
             {
-                if (FromSteam && ulong.TryParse(id.Substring(6), out ulong owner))
-                    return Path.Combine(Folder, $"friends-{owner}.json");
-                if (FromLegacySolo || PortableCharacter.ValidId(id))
-                    return Path.Combine(Folder, id + ".json");
+                if (PortableCharacter.ValidId(id))
+                    return Path.Combine(VillageSaveStore.WorldFolder, id + ".json");
                 throw new ArgumentException("Invalid local world ID.");
             }
         }
@@ -55,10 +46,12 @@ namespace Workerborn
     [Serializable]
     internal sealed class LaunchDirectory
     {
+        private const int CurrentSchema = 1;
+        public int schema = CurrentSchema;
         public List<LocalWorld> worlds = new List<LocalWorld>();
         public List<PortableCharacter> characters = new List<PortableCharacter>();
 
-        private static string SavePath => Path.Combine(Application.persistentDataPath, "workerborn-launch-v1.json");
+        private static string SavePath => Path.Combine(VillageSaveStore.Folder, "launch.json");
 
         public static LaunchDirectory Load()
         {
@@ -71,9 +64,9 @@ namespace Workerborn
                     if (new FileInfo(path).Length > 1024 * 1024)
                         throw new InvalidDataException("Character and world list is too large.");
                     var result = JsonUtility.FromJson<LaunchDirectory>(File.ReadAllText(path));
-                    if (result?.worlds == null || result.characters == null)
+                    if (result == null || result.schema != CurrentSchema || result.worlds == null || result.characters == null)
                         continue;
-                    result.worlds.RemoveAll(w => w == null || !(w.FromLegacySolo || PortableCharacter.ValidId(w.id)));
+                    result.worlds.RemoveAll(w => w == null || !PortableCharacter.ValidId(w.id));
                     result.characters.RemoveAll(c => c == null || !PortableCharacter.ValidId(c.id));
                     foreach (var character in result.characters)
                     {
@@ -93,22 +86,29 @@ namespace Workerborn
         public bool Store(LocalWorld world, PortableCharacter character, out string error)
         {
             error = null;
-            if (world != null && !world.FromSteam && !worlds.Exists(x => x.id == world.id))
-                worlds.Add(world);
-            int index = characters.FindIndex(x => x.id == character.id);
+            var next = new LaunchDirectory
+            {
+                worlds = new List<LocalWorld>(worlds),
+                characters = new List<PortableCharacter>(characters)
+            };
+            if (world != null && !next.worlds.Exists(x => x.id == world.id))
+                next.worlds.Add(world);
+            int index = next.characters.FindIndex(x => x.id == character.id);
             if (index < 0)
-                characters.Add(character);
+                next.characters.Add(character);
             else
-                characters[index] = character;
+                next.characters[index] = character;
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(SavePath));
                 var temporary = SavePath + ".tmp";
-                File.WriteAllText(temporary, JsonUtility.ToJson(this, true));
+                File.WriteAllText(temporary, JsonUtility.ToJson(next, true));
                 if (File.Exists(SavePath))
                     File.Replace(temporary, SavePath, SavePath + ".bak");
                 else
                     File.Move(temporary, SavePath);
+                worlds = next.worlds;
+                characters = next.characters;
                 return true;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
@@ -118,15 +118,5 @@ namespace Workerborn
             }
         }
 
-        public List<LocalWorld> AvailableWorlds(LocalWorld legacyFriend)
-        {
-            var result = new List<LocalWorld>(worlds);
-            if (!result.Exists(w => w.FromLegacySolo) &&
-                (File.Exists(VillageSaveStore.SavePath) || File.Exists(VillageSaveStore.SavePath + ".bak")))
-                result.Insert(0, new LocalWorld { id = LocalWorld.LegacySolo, name = "기존 마을" });
-            if (legacyFriend != null)
-                result.Add(legacyFriend);
-            return result;
-        }
     }
 }

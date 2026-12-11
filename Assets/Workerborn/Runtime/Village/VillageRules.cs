@@ -109,7 +109,6 @@ namespace Workerborn
         public float LuckyChainStepSeconds = .15f;
         private PartTimeJobRule primaryJob = new PartTimeJobRule();
         private readonly Dictionary<string, PartTimeJobRule> additionalJobs = new Dictionary<string, PartTimeJobRule>(StringComparer.Ordinal);
-        internal string LegacyJobId;
 
         internal PartTimeJobRule DefaultJob => primaryJob.IsConfigured ? primaryJob : null;
         internal PartTimeJobRule FindJob(string id)

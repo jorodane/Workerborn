@@ -1,8 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.TestTools;
 
 namespace Workerborn.Tests
 {
@@ -17,61 +17,41 @@ namespace Workerborn.Tests
             previousDirectory = VillageSaveStore.DirectoryOverride;
             directory = Path.Combine(Application.temporaryCachePath, "workerborn-save-routing-" + Guid.NewGuid().ToString("N"));
             VillageSaveStore.DirectoryOverride = directory;
+            Directory.CreateDirectory(directory);
         }
 
         [TearDown]
         public void TearDown()
         {
             VillageSaveStore.DirectoryOverride = previousDirectory;
-            if (Directory.Exists(directory))
-                Directory.Delete(directory, recursive: true);
-        }
-
-        [TestCase(null)]
-        [TestCase("solbaram_village")]
-        public void DifferentlyLocatedDirectPlayKeepsBothLegacyFiles(string savedMapId)
-        {
-            const string legacyMap = "solbaram_village";
-            const string campMap = "refugee_camp";
-            var legacy = new VillageState(new VillageRules { MapId = legacyMap }).Export();
-            legacy.mapId = savedMapId;
-            Assert.That(VillageSaveStore.TrySave(legacy, out _), Is.True);
-            legacy.day++;
-            Assert.That(VillageSaveStore.TrySave(legacy, out _), Is.True);
-            string shared = VillageSaveStore.SavePath;
-            byte[] original = File.ReadAllBytes(shared);
-            byte[] backup = File.ReadAllBytes(shared + ".bak");
-
-            Assert.That(VillageSession.DirectPlaySavePath(legacyMap), Is.EqualTo(shared));
-            string camp = VillageSession.DirectPlaySavePath(campMap);
-            Assert.That(camp, Is.Not.EqualTo(shared));
-            Assert.That(VillageSaveStore.HasSaveAt(camp), Is.False);
-            var rules = new VillageRules { MapId = campMap };
-            var state = new VillageState(rules);
-            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, 21), Is.True);
-            Assert.That(VillageSaveStore.TrySaveAt(camp, state.Export(), out _), Is.True);
-            Assert.That(VillageSession.DirectPlaySavePath(campMap), Is.EqualTo(camp));
-            Assert.That(VillageSaveStore.TryLoadAt(camp, out var restored, out var record, out _, rules), Is.True);
-            Assert.That(restored.Gold, Is.EqualTo(21));
-            Assert.That(record.mapId, Is.EqualTo(campMap));
-            Assert.That(File.ReadAllBytes(shared), Is.EqualTo(original));
-            Assert.That(File.ReadAllBytes(shared + ".bak"), Is.EqualTo(backup));
+            Directory.Delete(directory, recursive: true);
         }
 
         [Test]
-        public void ExistingSharedCampRecordCanStillBeContinuedWithoutAffectingOtherMaps()
+        public void TitleCatalogStartsFreshAndKeepsSeparateWorlds()
         {
-            var save = new VillageState(new VillageRules { MapId = "refugee_camp" }).Export();
-            Assert.That(VillageSaveStore.TrySave(save, out _), Is.True);
-            Assert.That(VillageSession.DirectPlaySavePath("refugee_camp"), Is.EqualTo(VillageSaveStore.SavePath));
-            Assert.That(VillageSession.DirectPlaySavePath("solbaram_village"), Is.Not.EqualTo(VillageSaveStore.SavePath));
+            string oldCatalog = Path.Combine(directory, "workerborn-launch-v1.json");
+            File.WriteAllText(oldCatalog, "{\"worlds\":[{\"id\":\"legacy-solo\"}],\"characters\":[]}");
+            byte[] original = File.ReadAllBytes(oldCatalog);
+            var catalog = LaunchDirectory.Load();
+            Assert.That(catalog.worlds, Is.Empty);
+            Assert.That(catalog.characters, Is.Empty);
+            var character = PortableCharacter.New();
+            var first = LocalWorld.New();
+            var second = LocalWorld.New();
+            Assert.That(catalog.Store(first, character, out _), Is.True);
+            Assert.That(catalog.Store(second, character, out _), Is.True);
+            var loaded = LaunchDirectory.Load();
+            Assert.That(loaded.worlds.ConvertAll(world => world.id), Is.EqualTo(new[] { first.id, second.id }));
+            Assert.That(loaded.characters.Count, Is.EqualTo(1));
+            Assert.That(loaded.characters[0].id, Is.EqualTo(character.id));
+            Assert.That(first.FilePath, Is.Not.EqualTo(second.FilePath));
+            Assert.That(File.ReadAllBytes(oldCatalog), Is.EqualTo(original));
         }
 
-        [TestCase(false, false)]
-        [TestCase(false, true)]
-        [TestCase(true, false)]
-        [TestCase(true, true)]
-        public void ReopeningASaveCancelsUnconfirmedAppearanceEdits(bool legacy, bool rebirth)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReopeningACampaignCancelsUnconfirmedAppearanceEdits(bool rebirth)
         {
             var rules = PrototypeTestContent.Rules();
             var state = VillageState.BeforeFirstLife(rules);
@@ -82,44 +62,39 @@ namespace Workerborn.Tests
                 state.RebirthPersonalLife();
             }
             Assert.That(state.TryDepartIncarnation(IncarnationDeparture.EditAppearance), Is.True);
+            var sites = new Dictionary<string, string>();
+            var campaign = new VillageCampaign(rules, sites, 0f, 0f);
+            Assert.That(campaign.Connect("local", "일꾼", out var profile), Is.True);
             var live = state.Export();
-            if (legacy)
-            {
-                Directory.CreateDirectory(directory);
-                File.WriteAllText(VillageSaveStore.SavePath, JsonUtility.ToJson(live));
-            }
-            else
-            {
-                Assert.That(VillageSaveStore.TrySave(live, out _), Is.True);
-                var disk = JsonUtility.FromJson<VillageSave>(File.ReadAllText(VillageSaveStore.SavePath));
-                Assert.That(disk.incarnationDeparture, Is.EqualTo(IncarnationDeparture.None));
-            }
+            campaign.StoreSolo("local", state.ExportWorld(), live);
+
+            string json = JsonUtility.ToJson(campaign.Export());
+            var disk = JsonUtility.FromJson<CampaignRecord>(json);
+            Assert.That(disk.profiles[0].character.incarnationDeparture, Is.EqualTo(IncarnationDeparture.None));
             Assert.That(live.incarnationDeparture, Is.EqualTo(IncarnationDeparture.EditAppearance));
-            Assert.That(state.Departure, Is.EqualTo(IncarnationDeparture.EditAppearance));
-            Assert.That(VillageSaveStore.TryLoad(out var restored, out var record, out _, rules), Is.True);
-            Assert.That(record.incarnationDeparture, Is.EqualTo(IncarnationDeparture.None));
+            campaign = new VillageCampaign(rules, sites, 0f, 0f, disk);
+            Assert.That(campaign.Connect("local", "일꾼", out profile), Is.True);
+            var restored = VillageState.Restore(profile.character, rules);
             Assert.That(restored.Departure, Is.EqualTo(IncarnationDeparture.None));
             Assert.That(restored.AwaitingIncarnation, Is.True);
             Assert.That(restored.Life, Is.EqualTo(rebirth ? 2 : 1));
             Assert.That(restored.LifeLook, Is.EqualTo(state.LifeLook));
-            Assert.That(restored.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Unknown));
             Assert.That(restored.TryDepartIncarnation(IncarnationDeparture.EditAppearance), Is.True);
         }
 
         [Test]
-        public void ABackupWithoutAMapIdCannotBeRestoredIntoTheNewCamp()
+        public void CampaignRejectsOutdatedHeadersAndCharacterRecords()
         {
-            var legacy = new VillageState().Export();
-            legacy.mapId = null;
-            Assert.That(VillageSaveStore.TrySave(legacy, out _), Is.True);
-            string shared = VillageSaveStore.SavePath;
-            File.Move(shared, shared + ".bak");
-            Assert.That(VillageSession.DirectPlaySavePath("solbaram_village"), Is.EqualTo(shared));
-            Assert.That(VillageSession.DirectPlaySavePath("refugee_camp"), Is.Not.EqualTo(shared));
-            LogAssert.Expect(LogType.Warning, "Workerborn could not read a village save: The save belongs to the legacy map.");
-            Assert.That(VillageSaveStore.TryLoadAt(shared, out _, out _, out _,
-                new VillageRules { MapId = "refugee_camp" }), Is.False);
-            Assert.That(File.Exists(shared + ".bak"), Is.True);
+            var rules = new VillageRules { MapId = "refugee_camp" };
+            var sites = new Dictionary<string, string>();
+            var campaign = new VillageCampaign(rules, sites, 0f, 0f);
+            Assert.That(campaign.Connect("local", "일꾼", out _), Is.True);
+            var saved = campaign.Export();
+            saved.schema = 0;
+            Assert.Throws<ArgumentException>(() => new VillageCampaign(rules, sites, 0f, 0f, saved));
+            saved.schema = CampaignRecord.CurrentSchema;
+            saved.profiles[0].character.schema--;
+            Assert.Throws<ArgumentException>(() => new VillageCampaign(rules, sites, 0f, 0f, saved));
         }
     }
 }

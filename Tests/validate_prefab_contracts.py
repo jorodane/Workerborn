@@ -272,7 +272,14 @@ assert profile_stage['m_IsActive'] == 0, 'The profile actor must stay inactive d
 stage_components = {GUIDS.get(component.get('m_Script', {}).get('guid')): component
                     for component in (creator_ref(ref['component']) for ref in profile_stage['m_Component'])}
 actor = stage_components[CONTENT / 'Runtime/Characters/CharacterActor.cs']
-assert GUIDS[actor['appearance']['guid']] == CONTENT / 'Data/Characters/Player_Default.asset'
+assert actor['appearance']['fileID'] == actor['playerSettings']['fileID'] == 0
+startup = body(documents(CONTENT / 'Resources/VillageStartup.asset')[0])
+player_settings = body(documents(GUIDS[startup['playerSettings']['guid']])[0])
+player_definition = GUIDS[player_settings['player']['guid']]
+assert player_definition == CONTENT / 'Data/Characters/Player_Default.asset'
+player_look = body(documents(player_definition)[0])
+assert GUIDS[player_look['m_Script']['guid']] == CONTENT / 'Runtime/Characters/CharacterDefinition.cs'
+assert player_look['basePrefab']['fileID'] and player_look['idle']['fileID']
 assert actor['visualRoot']['fileID'] == 0, 'The profile stage assembles its rig from the player appearance.'
 assert CONTENT / 'Runtime/WorkerAnimation.cs' in stage_components
 assert CONTENT / 'Runtime/HarvestWorker.cs' not in stage_components

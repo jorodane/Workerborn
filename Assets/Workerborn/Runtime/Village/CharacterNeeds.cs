@@ -189,9 +189,9 @@ namespace Workerborn
 
         private void RestoreNeedState(CharacterSave save)
         {
-            thermalComfort = save.schema >= StoryJourneySaveSchema && float.IsFinite(save.thermalComfort)
+            thermalComfort = float.IsFinite(save.thermalComfort)
                 ? Math.Clamp(save.thermalComfort, 0f, 1f) : 1f;
-            thermalAt = save.schema >= StoryJourneySaveSchema && double.IsFinite(save.thermalAt)
+            thermalAt = double.IsFinite(save.thermalAt)
                 ? Math.Clamp(save.thermalAt, -1d, WorldMinute) : WorldMinute;
         }
 

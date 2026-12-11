@@ -33,11 +33,7 @@ namespace Workerborn
     // Adds are transactional: a full bag never silently destroys part of a pickup.
     public sealed class GridInventory
     {
-        // Reflow can add up to two rows per row of a legacy 8×16 inventory.
-        internal const int MaxRowsBeforeEquipmentMigration = 48;
-        // Even a full legacy inventory can receive one eight-cell-high item from every spare equipment slot.
-        internal const int MaxRowsBeforeListingMigration = MaxRowsBeforeEquipmentMigration + 8 * (int)EquipmentSlot.Outerwear;
-        internal const int MaxRows = MaxRowsBeforeListingMigration + VillageState.LegacyPersonalShopRows;
+        internal const int MaxRows = 140;
 
         private List<InventoryEntry> entries = new List<InventoryEntry>();
         private int nextId = 1;
@@ -324,20 +320,6 @@ namespace Workerborn
             return true;
         }
 
-        internal void AppendLegacyListings(GridInventory stock)
-        {
-            int firstRow = Rows;
-            ExpandRows(Rows + stock.Rows);
-            foreach (var entry in stock.entries)
-            {
-                var listing = entry.Copy();
-                listing.Id = nextId++;
-                listing.Y += firstRow;
-                listing.IsListed = true;
-                entries.Add(listing);
-            }
-        }
-
         internal GridInventory CopyListings()
         {
             var stock = new GridInventory(Columns, Rows) { Version = Version, nextId = nextId };
@@ -389,34 +371,6 @@ namespace Workerborn
             }
             ReplaceWith(smaller);
             return true;
-        }
-
-        internal GridInventory ReflowColumns(int columns)
-        {
-            var result = new GridInventory(columns, Rows) { nextId = nextId };
-            foreach (var entry in entries)
-                if (entry.X + entry.Spec.Width <= columns)
-                    result.entries.Add(entry.Copy());
-
-            foreach (var entry in entries)
-            {
-                var spec = entry.Spec;
-                if (entry.X + spec.Width <= columns)
-                    continue;
-                if (spec.Width > columns)
-                    throw new ArgumentException("Item is wider than the inventory.");
-                if (!result.FirstFit(result.entries, spec, out int x, out int y))
-                {
-                    x = 0;
-                    y = result.Rows;
-                    result.ExpandRows(y + spec.Height);
-                }
-                var moved = entry.Copy();
-                moved.X = x;
-                moved.Y = y;
-                result.entries.Add(moved);
-            }
-            return result;
         }
 
         private bool FirstFit(List<InventoryEntry> items, ItemSpec spec, out int x, out int y)

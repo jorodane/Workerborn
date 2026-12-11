@@ -18,7 +18,6 @@ namespace Workerborn
 
     public sealed partial class VillageState
     {
-        private const int HarvestAcquisitionSaveSchema = 10;
         // Receives saved harvests from before automatic pickup used ground drops.
         private readonly List<HarvestAcquisitionSave> pendingHarvests = new List<HarvestAcquisitionSave>();
 
@@ -80,11 +79,11 @@ namespace Workerborn
 
         private void RestoreHarvestAcquisitions(CharacterSave save)
         {
-            if (save.schema < HarvestAcquisitionSaveSchema || save.pendingHarvests == null)
+            if (save.pendingHarvests == null)
                 return;
             foreach (var harvest in save.pendingHarvests)
             {
-                if (!(harvest.guaranteed && save.schema >= LuckyChainSaveSchema) && !IsSkillLearned(SkillId.HarvestAcquisition) ||
+                if (!harvest.guaranteed && !IsSkillLearned(SkillId.HarvestAcquisition) ||
                     !ItemCatalog.Contains(harvest.itemId) ||
                     harvest.quantity < 1 || harvest.readyAtUtc <= 0)
                     throw new ArgumentException("Invalid pending harvest acquisition.");

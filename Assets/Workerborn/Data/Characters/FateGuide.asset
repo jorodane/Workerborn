@@ -3,40 +3,25 @@
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject:
-    fileID: 0
-  m_PrefabInstance:
-    fileID: 0
-  m_PrefabAsset:
-    fileID: 0
-  m_GameObject:
-    fileID: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script:
-    fileID: 11500000
-    guid: 3b771ac446165e05b830257e3a000550
-    type: 3
+  m_Script: {fileID: 11500000, guid: 3b771ac446165e05b830257e3a000550, type: 3}
   m_Name: FateGuide
   m_EditorClassIdentifier: ''
   basePrefab: {fileID: 100001, guid: fc77cd9a885e5e96a07ff286dae44520, type: 3}
   height: 1.7
-  hair:
-    fileID: 0
-  outfit:
-    fileID: 0
-  eyes:
-    fileID: 0
-  eyebrows:
-    fileID: 0
-  mouth:
-    fileID: 0
-  headwear:
-    fileID: 0
-  rightHand:
-    fileID: 0
-  leftHand:
-    fileID: 0
+  hair: {fileID: 0}
+  outfit: {fileID: 0}
+  eyes: {fileID: 0}
+  eyebrows: {fileID: 0}
+  mouth: {fileID: 0}
+  headwear: {fileID: 0}
+  rightHand: {fileID: 0}
+  leftHand: {fileID: 0}
   hideBaseWeapons: 1
   hideBaseHair: 0
   skinTint:

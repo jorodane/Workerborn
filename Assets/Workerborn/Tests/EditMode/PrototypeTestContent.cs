@@ -8,7 +8,6 @@ namespace Workerborn.Tests
         {
             InitialMinute = 480,
             JobId = "potato_delivery",
-            LegacyJobId = "potato_delivery",
             GuidedIncarnation = true,
             JobTitle = "감자 납품",
             JobItemId = ItemIds.Potato,

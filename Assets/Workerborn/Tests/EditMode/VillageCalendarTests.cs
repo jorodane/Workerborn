@@ -198,110 +198,23 @@ namespace Workerborn.Tests
             Assert.That(state.Job, Is.EqualTo(JobStatus.Failed));
         }
 
-        [TestCase(1200f, 4)]
-        [TestCase(1320f, 5)]
-        public void LegacySaveMovesItsClockOriginOnceWithoutChangingElapsedTimeOrResources(float civilMinute, int expectedDay)
-        {
-            var rules = new VillageRules { InitialMinute = 1080, MinutesPerSecond = 1f };
-            var save = new VillageState(rules).Export();
-            save.schema = VillageState.StoryJourneySaveSchema;
-            save.clockVersion = 0;
-            save.day = 4;
-            save.minute = civilMinute;
-            double legacyClock = (save.day - 1) * 1440d + save.minute;
-            save.lifeStartedAt = 480;
-            save.lifeDay = 4;
-            save.nutritionAt = legacyClock;
-            save.lastMealAt = legacyClock - 40;
-            save.thermalAt = legacyClock - 60;
-            save.woodland = new WoodlandSave
-            {
-                trees = new[] { new TimberTreeSave { id = "tree", productDay = 4, usedSlots = 3, felledDay = 4 } }
-            };
-            save.facilityStocks = new[] { new FacilityStockSave { id = "fire", consumedThrough = legacyClock - 15 } };
-            var resident = new VillageState(rules).Export();
-            resident.schema = VillageState.StoryJourneySaveSchema;
-            resident.clockVersion = 0;
-            resident.day = 4;
-            resident.minute = civilMinute;
-            resident.lifeStartedAt = 600;
-            resident.nutritionAt = legacyClock;
-            resident.npcLastPaidDay = 4;
-            save.characters = new[] { resident };
-
-            var restored = VillageState.Restore(save, rules);
-            Assert.That(restored.Day, Is.EqualTo(expectedDay));
-            Assert.That(restored.Minute, Is.EqualTo(civilMinute));
-            Assert.That(restored.LifeMinutes, Is.EqualTo(legacyClock - 480));
-            Assert.That(save.nutritionAt, Is.EqualTo(restored.WorldMinute));
-            Assert.That(save.lastMealAt, Is.EqualTo(restored.WorldMinute - 40));
-            Assert.That(save.thermalAt, Is.EqualTo(restored.WorldMinute - 60));
-            Assert.That(save.woodland.trees[0].productDay, Is.EqualTo(expectedDay));
-            Assert.That(save.woodland.trees[0].felledDay, Is.EqualTo(expectedDay));
-            Assert.That(save.woodland.trees[0].usedSlots, Is.EqualTo(3));
-            Assert.That(save.facilityStocks[0].consumedThrough, Is.EqualTo(restored.WorldMinute - 15));
-            Assert.That(resident.day, Is.EqualTo(expectedDay));
-            Assert.That(resident.npcLastPaidDay, Is.EqualTo(4));
-            Assert.That(VillageState.Restore(resident, rules).LifeMinutes, Is.EqualTo(legacyClock - 600));
-            Assert.That(VillageState.Restore(save, rules).WorldMinute, Is.EqualTo(restored.WorldMinute));
-            Assert.That(VillageState.Restore(restored.Export(), rules).LifeMinutes, Is.EqualTo(restored.LifeMinutes));
-            Assert.That(save.clockVersion, Is.EqualTo(VillageCalendar.ClockVersion));
-        }
-
-        [TestCase(0, 1200f, 8)]
-        [TestCase(0, 1320f, 9)]
-        [TestCase(1, 1200f, 8)]
-        [TestCase(1, 1320f, 9)]
-        public void CampaignMigrationPreservesEraDeadlineAndLegendAge(int oldVersion, float civilMinute, int expectedDay)
+        [TestCase(1200f)]
+        [TestCase(1320f)]
+        public void CurrentCampaignPreservesTheDateDeadlineAndLegendAge(float civilMinute)
         {
             var rules = new VillageRules();
-            var campaign = new VillageCampaign(rules, new Dictionary<string, string>(), 0f, 0f);
-            var saved = campaign.Export();
-            saved.world.clockVersion = oldVersion;
+            var sites = new Dictionary<string, string>();
+            var saved = new VillageCampaign(rules, sites, 0f, 0f).Export();
             saved.world.day = 8;
             saved.world.minute = civilMinute;
-            double oldClock = (saved.world.day - 1) * 1440d + (oldVersion == 0 ? civilMinute : (civilMinute - 1080f + 1440f) % 1440f);
-            saved.deadline = oldClock + 720d;
-            saved.world.legend.founders = new[] { new LegendFounder { player = "founder", name = "worker", era = 1, life = 1, recordedAt = oldClock - 1440d } };
-            var restored = new VillageCampaign(rules, new Dictionary<string, string>(), 0f, 0f, saved);
-            Assert.That(restored.World.day, Is.EqualTo(expectedDay));
+            double clock = saved.world.Clock;
+            saved.deadline = clock + 720d;
+            saved.world.legend.founders = new[] { new LegendFounder { player = "founder", name = "worker", era = 1, life = 1, recordedAt = clock - 1440d } };
+            var restored = new VillageCampaign(rules, sites, 0f, 0f, saved);
+            Assert.That(restored.World.day, Is.EqualTo(8));
             Assert.That(restored.World.minute, Is.EqualTo(civilMinute));
             Assert.That(restored.Export().deadline - restored.World.Clock, Is.EqualTo(720d));
             Assert.That(restored.World.Clock - restored.World.legend.founders[0].recordedAt, Is.EqualTo(1440d));
-            Assert.That(new VillageCampaign(rules, new Dictionary<string, string>(), 0f, 0f, restored.Export()).World.Clock, Is.EqualTo(restored.World.Clock));
-        }
-
-        [TestCase(1, 1140f, 1)]
-        [TestCase(4, 1140f, 4)]
-        [TestCase(4, 1260f, 5)]
-        [TestCase(4, 360f, 5)]
-        public void PreviousEveningClockPreservesCivilTimeAgeAndInventory(int oldDay, float civilMinute, int expectedDay)
-        {
-            var rules = new VillageRules();
-            var save = new VillageState(rules).Export();
-            save.clockVersion = 1;
-            save.day = oldDay;
-            save.minute = civilMinute;
-            double oldClock = (oldDay - 1) * 1440d + (civilMinute - 1080f + 1440f) % 1440f;
-            save.lifeStartedAt = 0d;
-            save.nutritionAt = oldClock;
-            save.lastMealAt = oldClock - 15d;
-            save.thermalAt = oldClock - 30d;
-            save.woodland = new WoodlandSave
-            {
-                trees = new[] { new TimberTreeSave { id = "tree", productDay = oldDay, usedSlots = 2, felledDay = oldDay } }
-            };
-            save.facilityStocks = new[] { new FacilityStockSave { id = "fire", consumedThrough = oldClock - 12d } };
-            var restored = VillageState.Restore(save, rules);
-            Assert.That(restored.Day, Is.EqualTo(expectedDay));
-            Assert.That(restored.Minute, Is.EqualTo(civilMinute));
-            Assert.That(restored.LifeMinutes, Is.EqualTo(oldClock));
-            Assert.That(save.lastMealAt, Is.EqualTo(restored.WorldMinute - 15d));
-            Assert.That(save.thermalAt, Is.EqualTo(restored.WorldMinute - 30d));
-            Assert.That(save.woodland.trees[0].productDay, Is.EqualTo(expectedDay));
-            Assert.That(save.woodland.trees[0].usedSlots, Is.EqualTo(2));
-            Assert.That(save.facilityStocks[0].consumedThrough, Is.EqualTo(restored.WorldMinute - 12d));
-            Assert.That(VillageState.Restore(save, rules).WorldMinute, Is.EqualTo(restored.WorldMinute));
         }
 
         [TestCase(0, "AM 12:00", "00:00")]

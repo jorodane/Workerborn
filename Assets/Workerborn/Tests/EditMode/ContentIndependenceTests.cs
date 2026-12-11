@@ -12,7 +12,7 @@ namespace Workerborn.Tests
             var sites = new Dictionary<string, string>();
             var campaign = new VillageCampaign(rules, sites, 2f, 3f);
             Assert.That(campaign.Connect("empty-world-player", "새 일꾼", out var profile), Is.True);
-            var state = VillageState.RestorePlayer(profile.character, rules, out _);
+            var state = VillageState.Restore(profile.character, rules);
             Assert.That(state.AwaitingIncarnation, Is.False);
             Assert.That(state.IsSkillLearned(SkillId.SoulGrowth), Is.True);
             Assert.That(state.Rules.Jobs, Is.Empty);
@@ -38,7 +38,7 @@ namespace Workerborn.Tests
             Assert.That(profile.id, Is.EqualTo(id));
             Assert.That(profile.character.playerX, Is.EqualTo(-4f));
             Assert.That(profile.character.playerZ, Is.EqualTo(7f));
-            var resumed = VillageState.RestorePlayer(profile.character, rules, out _);
+            var resumed = VillageState.Restore(profile.character, rules);
             Assert.That(resumed.Equipment[EquipmentSlot.MainHand], Is.EqualTo(ItemIds.Axe));
             Assert.That(resumed.Gold, Is.EqualTo(25));
             Assert.That(resumed.Job, Is.EqualTo(JobStatus.None));
@@ -94,31 +94,5 @@ namespace Workerborn.Tests
             Assert.That(state.TryAcceptJob(first.Id), Is.False);
         }
 
-        [Test]
-        public void LegacyContractsAreOnlyRestoredForTheConfiguredLegacyJob()
-        {
-            var oldRules = PrototypeTestContent.Rules();
-            var state = new VillageState(oldRules);
-            Assert.That(state.TryAcceptJob(), Is.True);
-            var previous = state.Export();
-            previous.schema = 23;
-            previous.jobs = null;
-            previous.selectedJobId = null;
-            var restored = VillageState.Restore(previous, oldRules);
-            Assert.That(restored.Job, Is.EqualTo(JobStatus.Active));
-            Assert.That(restored.JobRecord(oldRules.JobId).quantity, Is.EqualTo(6));
-
-            var unrelated = new VillageRules();
-            unrelated.RegisterJob(new PartTimeJobRule
-            {
-                Id = "new_delivery", Title = "새 납품", ItemId = ItemIds.Egg,
-                Tiers = new[] { new JobTier(0, 2, 10, 1) }
-            });
-            restored = VillageState.Restore(previous, unrelated);
-            Assert.That(restored.Job, Is.EqualTo(JobStatus.None));
-            Assert.That(restored.JobRecord("new_delivery"), Is.Null);
-            Assert.That(restored.TryAcceptJob("new_delivery"), Is.True);
-            Assert.That(restored.JobRequirement, Is.EqualTo(2));
-        }
     }
 }

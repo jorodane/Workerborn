@@ -43,8 +43,6 @@ namespace Workerborn
         [SerializeField]
         private VillageEffects effects;
         [SerializeField]
-        private bool loadSavedGame = true;
-        [SerializeField]
         private PointerTargeting targeting;
         [SerializeField]
         private NpcPortrait npcPortrait;
@@ -90,7 +88,6 @@ namespace Workerborn
         private bool IsLayoutPreview => layoutPreviewEra > 0;
         private bool IsEditorTrial => IsAppearanceTrial || IsLayoutPreview;
         private bool usesSelectedWorld;
-        private string directSavePath;
         public VillageState State { get; private set; }
         public VillageSettings Settings => settings;
         public CharacterActor PlayerActor => player;
@@ -221,11 +218,9 @@ namespace Workerborn
                 State.SetPreviewEra(layoutPreviewEra);
             string notice = null;
             usesSelectedWorld = !IsEditorTrial && Session?.HasLocalWorld == true;
-            if (!IsOnline && !usesSelectedWorld && loadSavedGame && !IsLayoutPreview)
-                directSavePath = VillageSession.DirectPlaySavePath(rules.MapId);
-            bool reloading = !IsLayoutPreview && Session != null && Session.TakeSoloReload(out restoredWorld, out notice);
+            bool reloading = usesSelectedWorld && Session.TakeSoloReload(out restoredWorld, out notice);
             if (reloading)
-                State = VillageState.RestorePlayer(restoredWorld, rules, out _);
+                State = VillageState.Restore(restoredWorld, rules);
             else if (IsOnline || usesSelectedWorld)
             {
                 if (IsOnline)
@@ -233,12 +228,7 @@ namespace Workerborn
                 Session.InitializeAuthority(rules, AuthoredSites(), spawnPoint.position, rebirthZone);
                 restoredWorld = Session.InitialCharacter;
                 if (restoredWorld != null)
-                    State = VillageState.RestorePlayer(restoredWorld, rules, out _);
-            }
-            else if (directSavePath != null && VillageSaveStore.TryLoadAt(directSavePath, out var savedState, out var savedWorld, out notice, rules, repairBackup: !IsAppearanceTrial))
-            {
-                State = savedState;
-                restoredWorld = savedWorld;
+                    State = VillageState.Restore(restoredWorld, rules);
             }
             if (!IsEditorTrial && State.LifeLook.HasValue)
                 player.ApplyProfileLook(State.LifeLook.Value);
@@ -293,7 +283,6 @@ namespace Workerborn
             RestoreWorldObjects();
             RestoreVillageCharacters();
             AssignLocalHomeBed();
-            SettleLegacyNpcDrops();
             initialized = true;
             if (State.Departure == IncarnationDeparture.KeepAppearance)
             {
@@ -1122,9 +1111,6 @@ namespace Workerborn
                     if (crop is not LoggingTree && saved.TryGetValue(crop.PersistentId, out int remaining))
                         crop.RestoreRemaining(remaining);
             }
-            else if (restoredWorld.cropRemaining != null)
-                for (int i = 0; i < Mathf.Min(crops.Count, restoredWorld.cropRemaining.Length); i++)
-                    crops[i].RestoreRemaining(restoredWorld.cropRemaining[i]);
 
             if (restoredWorld.animalStates != null)
                 foreach (var record in restoredWorld.animalStates)
@@ -1140,11 +1126,6 @@ namespace Workerborn
                 {
                     if (drop == null || float.IsNaN(drop.x) || float.IsNaN(drop.z) || float.IsInfinity(drop.x) || float.IsInfinity(drop.z))
                         continue;
-                    if (!string.IsNullOrEmpty(drop.harvestedBy) && drop.harvestedBy != LocalCharacterId)
-                    {
-                        legacyNpcDrops.Add(drop);
-                        continue;
-                    }
                     if (!string.IsNullOrEmpty(drop.ownerId) && !string.IsNullOrEmpty(drop.id))
                     {
                         if (drop.RoomId != null && !TryRestoreInterior(drop.interior, out _, out _))
@@ -1203,21 +1184,12 @@ namespace Workerborn
                 nextSave = Time.unscaledTime + 15f;
                 return saved;
             }
-            if (!loadSavedGame || IsEditorTrial)
-            {
-                if (notify)
-                    hud.ShowToast(IsEditorTrial ? "편집 시험 중의 진행은 저장하지 않아요." : "이 세션은 저장을 사용하지 않습니다.");
-                return false;
-            }
-            bool success = VillageSaveStore.TrySaveAt(directSavePath, CaptureSave(), out _);
-            if (notify || !success)
-                hud.ShowToast(success ? "저장했습니다." : "저장에 실패했습니다.");
-            nextSave = Time.unscaledTime + 15f;
-            return success;
+            if (notify)
+                hud.ShowToast("타이틀에서 월드를 선택해야 진행을 저장할 수 있어요.");
+            return false;
         }
 
-        public bool CanReloadSavedGame => initialized && !State.AwaitingIncarnation && !IsOnline && !IsEditorTrial && Session != null &&
-            (usesSelectedWorld ? Session.HasLocalSave : loadSavedGame && VillageSaveStore.HasSaveAt(directSavePath));
+        public bool CanReloadSavedGame => initialized && !State.AwaitingIncarnation && usesSelectedWorld && Session.HasLocalSave;
 
         public void ReloadSavedGame()
         {
@@ -1228,7 +1200,7 @@ namespace Workerborn
             }
             TryWorldTransition(() =>
             {
-                if (Session.TryReloadSolo(State.Rules, AuthoredSites(), spawnPoint.position, usesSelectedWorld, directSavePath))
+                if (Session.TryReloadSolo(State.Rules, AuthoredSites(), spawnPoint.position))
                     initialized = false;
                 else
                     hud.ShowToast("불러올 저장 기록을 열지 못했어요.");
@@ -1260,7 +1232,7 @@ namespace Workerborn
                         lootOwnerCharacterId = animal.LootOwnerCharacterId
                     });
             save.animalStates = animalStates.ToArray();
-            var ground = new List<GroundDropSave>(legacyNpcDrops);
+            var ground = new List<GroundDropSave>();
             ground.AddRange(localGroundDrops.Active);
             foreach (var item in pickups)
                 if (item != null && item.isActiveAndEnabled && item.DropRecord == null)
@@ -1314,7 +1286,7 @@ namespace Workerborn
             UpdateCampaignStory();
             UpdateQuestWalk();
 
-            if (Time.unscaledTime >= nextSave && !HasLuckyHarvests && (IsOnline || usesSelectedWorld || loadSavedGame && !IsEditorTrial))
+            if (Time.unscaledTime >= nextSave && !HasLuckyHarvests && (IsOnline || usesSelectedWorld))
                 SaveGame(false);
             lighting?.SetDate(State.Day, State.Minute);
         }
@@ -1355,10 +1327,5 @@ namespace Workerborn
                 SaveGame(false);
         }
 
-        private void OnApplicationQuit()
-        {
-            if (initialized && !IsOnline && !usesSelectedWorld)
-                SaveGame(false);
-        }
     }
 }

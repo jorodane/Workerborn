@@ -8,7 +8,6 @@ namespace Workerborn
     {
         private readonly GroundDropPiles localGroundDrops = new GroundDropPiles();
         private readonly Dictionary<string, GroundPickup> dropViews = new Dictionary<string, GroundPickup>();
-        private readonly List<GroundDropSave> legacyNpcDrops = new List<GroundDropSave>();
         private readonly List<(GroundPickup Item, float Distance)> nearbyHarvests = new List<(GroundPickup, float)>();
         private readonly List<string> autoPickupIds = new List<string>();
         private Action<HarvestAcquisitionSave> showAcquiredHarvest;
@@ -201,7 +200,6 @@ namespace Workerborn
                     item.Despawn();
             localGroundDrops.Clear();
             dropViews.Clear();
-            legacyNpcDrops.Clear();
             nearbyHarvests.Clear();
             autoPickupIds.Clear();
             nextHarvestPickupScan = 0f;
@@ -232,17 +230,6 @@ namespace Workerborn
             localGroundDrops.ReleaseExpired(PickupUtcNow);
             foreach (var drop in localGroundDrops.Active)
                 SpawnRecordedGroundPickup(drop, shared: false);
-        }
-
-        private void SettleLegacyNpcDrops()
-        {
-            for (int i = legacyNpcDrops.Count - 1; i >= 0; i--)
-            {
-                var drop = legacyNpcDrops[i];
-                if (villageCharacters.TryGetValue(drop.harvestedBy, out var character) && character != null &&
-                    character.CharacterState.Inventory.TryAdd(drop.itemId, drop.quantity, drop.condition))
-                    legacyNpcDrops.RemoveAt(i);
-            }
         }
 
         internal void RefreshSharedGroundPickups()

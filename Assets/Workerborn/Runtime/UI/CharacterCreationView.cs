@@ -530,12 +530,22 @@ namespace Workerborn
                 return;
             }
             draftName = PortableCharacter.CleanName(characterName.text, "일꾼");
-            profileStage.SetActive(true);
             var actor = profileStage.GetComponent<CharacterActor>();
             var camera = standaloneCamera.GetComponent<VillageCameraRig>();
+            var settings = VillageStartup.Load()?.PlayerSettings;
+            if (settings == null || settings.Player == null || settings.Player.BasePrefab == null || settings.Player.Idle == null)
+            {
+                profileStatus.text = "기본 캐릭터를 불러오지 못했어요.";
+                Debug.LogError("The title character editor needs a player appearance with a model and idle clip in VillageStartup.", this);
+                return;
+            }
+            profileStage.SetActive(true);
+            actor?.ApplyProfileLook(draft);
+            actor?.BindPlayerSettings(settings);
             if (!ShowAppearance(actor, camera))
             {
-                Finish(null);
+                profileStage.SetActive(false);
+                profileStatus.text = "캐릭터 외형 편집을 열지 못했어요.";
                 return;
             }
             standaloneCamera.SetActive(true);

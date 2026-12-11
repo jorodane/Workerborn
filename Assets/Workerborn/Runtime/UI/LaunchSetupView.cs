@@ -120,7 +120,7 @@ namespace Workerborn
             worldName.gameObject.SetActive(draft);
             if (draft)
                 worldName.SetTextWithoutNotify(world.name);
-            bool setCapacity = hosting && !world.FromLegacySolo && !world.HasSave;
+            bool setCapacity = hosting && !world.HasSave;
             worldCapacityRow.SetActive(setCapacity);
             if (setCapacity)
             {

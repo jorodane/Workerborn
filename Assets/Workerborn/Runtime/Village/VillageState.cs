@@ -50,8 +50,6 @@ namespace Workerborn
         public int quantity = 1;
         public string itemId;
         public EquipmentCondition condition;
-        // Older saves used this field to mark the NPC's uncollected harvests.
-        public string harvestedBy;
         public string ownerId;
         public long reservedUntilUtc;
         public bool combined;
@@ -100,7 +98,7 @@ namespace Workerborn
     {
         public string mapId;
         public string characterId;
-        public int schema = 1;
+        public int schema;
         public int clockVersion;
         public int day = 1;
         public int lifeDay = 1;
@@ -134,12 +132,10 @@ namespace Workerborn
         public double nutritionAt = -1d;
         public double lastMealAt = -1d;
         public double fullness;
-        public int gold;
         public int level = 1;
         public long experience;
         public long totalLevel = 1;
         public int ap;
-        public int skillRank;
         public SkillRankSave[] skillRanks = Array.Empty<SkillRankSave>();
         public int career;
         public int lifetimeHarvests;
@@ -151,24 +147,15 @@ namespace Workerborn
         public int donatedPotatoes;
         public bool farmUpgradePending;
         public int farmLevel = 1;
-        public int lastJobDay = -1;
-        public int jobStatus;
-        public int jobRequirement;
-        public int jobReward;
-        public int jobExperience;
-        public string jobRewardItemId;
-        public int jobRewardItemCount;
         public string selectedJobId;
         public PartTimeJobSave[] jobs;
         public int foundationStage;
         public string farmSiteId;
         public PlotPlacement[] plotPlacements = Array.Empty<PlotPlacement>();
         public int lastGuideLife;
-        public bool bagExpanded;
-        public int inventoryColumns = VillageState.LegacyInventoryColumns;
+        public int inventoryColumns = VillageState.InventoryColumns;
         public int inventoryRows = VillageState.BaseInventoryRows;
         public InventoryEntrySave[] inventory = Array.Empty<InventoryEntrySave>();
-        public InventoryEntrySave[] personalShop = Array.Empty<InventoryEntrySave>();
         public string[] itemShortcuts = Array.Empty<string>();
         public int[] skillShortcuts = Array.Empty<int>();
         public CursorItemSave pendingPurchase; // Retains the original save field for items without a source cell.
@@ -194,16 +181,9 @@ namespace Workerborn
         public CharacterLook lifeLook;
         public LifeAppearanceChange appearanceChange;
         public IncarnationDeparture incarnationDeparture;
-        // Schema-26 import only. Never filled by a current character export.
-        public LegacyLifeAppearanceSpan[] appearanceHistory;
         internal bool HasDepartedForIncarnation => awaitingIncarnation && incarnationDeparture != IncarnationDeparture.None;
         internal bool EditingAppearance => awaitingIncarnation && incarnationDeparture == IncarnationDeparture.EditAppearance;
         public EquipmentEntrySave[] equipment = Array.Empty<EquipmentEntrySave>();
-        public EquipmentEntrySave[] otherEquipment = Array.Empty<EquipmentEntrySave>();
-        public int equipmentSet, blockedEquipment, otherBlockedEquipment;
-        // The previous schema stored only the other set's hand slots.
-        public EquipmentEntrySave[] otherHandEquipment = Array.Empty<EquipmentEntrySave>();
-        public int handSet;
 
         // An unconfirmed appearance edit belongs to the live connection.
         // Ending that connection has the same effect as Cancel in the editor.
@@ -265,7 +245,6 @@ namespace Workerborn
 
         public WoodlandSave woodland;
         public MountSave[] mounts = Array.Empty<MountSave>();
-        public int[] cropRemaining = Array.Empty<int>();
         public CropStateSave[] cropStates = Array.Empty<CropStateSave>();
         public AnimalStateSave[] animalStates = Array.Empty<AnimalStateSave>();
         public string[] collectedPickupIds = Array.Empty<string>();
@@ -280,7 +259,7 @@ namespace Workerborn
             // records cannot survive the years between lives/eras.
             drops = drops == null ? Array.Empty<GroundDropSave>() : Array.FindAll(drops, drop =>
                 drop != null && !string.IsNullOrEmpty(drop.id) && string.IsNullOrEmpty(drop.ownerId) &&
-                string.IsNullOrEmpty(drop.harvestedBy) && !drop.harvestYield && !drop.hasDropOrigin);
+                !drop.harvestYield && !drop.hasDropOrigin);
             pendingHarvests = Array.Empty<HarvestAcquisitionSave>();
             if (characters != null)
                 foreach (var character in characters)
@@ -299,12 +278,8 @@ namespace Workerborn
         private readonly string[] itemShortcuts = new string[ShortcutCount];
         private readonly int[] skillShortcuts = new int[ShortcutCount];
         internal const int InventoryColumns = 10;
-        internal const int PreviousInventoryColumns = 6;
-        internal const int LegacyInventoryColumns = 8;
         internal const int BaseInventoryRows = 4;
         private const int BagInventoryRows = 6;
-        private const int LegacyMaxInventoryRows = 16;
-        private const int SixColumnInventorySchema = 7;
         public const int MaxEnergy = 100;
         public const int JobStart = 8 * 60;
         public const int JobEnd = 18 * 60;
@@ -445,33 +420,7 @@ namespace Workerborn
 
         private void RestoreEquipment(CharacterSave save)
         {
-            bool legacySets = save.schema >= EquipmentSetsSaveSchema && save.schema < SingleEquipmentSaveSchema;
-            if (save.schema >= 2)
-                wornEquipment.RestoreItems(save.equipment, legacySets ? save.blockedEquipment : 0);
-            if (legacySets || save.schema == LoadoutSaveSchema)
-            {
-                if ((uint)(legacySets ? save.equipmentSet : save.handSet) >= 2)
-                    throw new ArgumentException("Invalid equipment set.");
-                var alternate = new EquipmentLoadout();
-                if (legacySets)
-                    alternate.RestoreItems(save.otherEquipment, save.otherBlockedEquipment);
-                else
-                    alternate.RestoreItems(save.otherHandEquipment, 0, handsOnly: true);
-
-                // Keep the old effective outfit and put all other equipment back into the inventory.
-                foreach (var (slot, item) in alternate.Items)
-                {
-                    if (!wornEquipment.IsBlocked(slot) && wornEquipment.Items.TryAdd(slot, item))
-                        continue;
-                    while (!Inventory.TryAdd(item.ItemId, 1, item.Condition))
-                    {
-                        if (Inventory.Rows == GridInventory.MaxRows)
-                            throw new ArgumentException("Legacy equipment exceeds inventory capacity.");
-                        Inventory.ExpandRows(Inventory.Rows + 1);
-                    }
-                }
-                wornEquipment.Blocked = 0;
-            }
+            wornEquipment.RestoreItems(save.equipment);
             foreach (var item in wornEquipment.Items)
                 equipment.Add(item.Key, item.Value.ItemId);
         }
@@ -488,15 +437,12 @@ namespace Workerborn
         private bool OwnsEquippedItem(string id, EquipmentSlot slot) =>
             equipment.TryGetValue(slot, out var equipped) && equipped == id;
 
-        private const int EquipmentSlotMask = (1 << ((int)EquipmentSlot.Outerwear + 1)) - 2;
         private static bool ValidEquipmentSlot(EquipmentSlot slot) => slot is > EquipmentSlot.None and <= EquipmentSlot.Outerwear;
 
         private sealed class EquipmentLoadout
         {
             internal readonly Dictionary<EquipmentSlot, (string ItemId, EquipmentCondition Condition)> Items =
                 new Dictionary<EquipmentSlot, (string, EquipmentCondition)>();
-            internal int Blocked;
-            internal bool IsBlocked(EquipmentSlot slot) => ValidEquipmentSlot(slot) && (Blocked & (1 << (int)slot)) != 0;
 
             internal EquipmentEntrySave[] ExportItems()
             {
@@ -507,16 +453,11 @@ namespace Workerborn
                 return saved;
             }
 
-            internal void RestoreItems(EquipmentEntrySave[] saved, int blocked, bool handsOnly = false)
+            internal void RestoreItems(EquipmentEntrySave[] saved)
             {
-                if ((blocked & ~EquipmentSlotMask) != 0)
-                    throw new ArgumentException("Invalid blocked equipment slots.");
-                Blocked = blocked;
                 foreach (var entry in saved ?? Array.Empty<EquipmentEntrySave>())
                 {
-                    if (entry == null || !ValidEquipmentSlot(entry.slot) || IsBlocked(entry.slot) ||
-                        handsOnly && entry.slot is not (EquipmentSlot.MainHand or EquipmentSlot.OffHand) ||
-                        !ItemCatalog.Contains(entry.itemId))
+                    if (entry == null || !ValidEquipmentSlot(entry.slot) || !ItemCatalog.Contains(entry.itemId))
                         throw new ArgumentException("Invalid equipped item.");
                     var item = ItemCatalog.Get(entry.itemId);
                     if (item.EquipmentSlot != entry.slot || !Items.TryAdd(entry.slot, (entry.itemId, entry.condition.ForItem(item))))
@@ -1071,7 +1012,6 @@ namespace Workerborn
                 nutritionAt = Math.Min(nutritionAt, WorldMinute),
                 lastMealAt = Math.Min(lastMealAt, WorldMinute),
                 fullness = fullness,
-                gold = 0,
                 level = Level,
                 experience = Experience,
                 totalLevel = TotalLevel,
@@ -1087,20 +1027,12 @@ namespace Workerborn
                 donatedPotatoes = DonatedPotatoes,
                 farmUpgradePending = FarmUpgradePending,
                 farmLevel = FarmLevel,
-                lastJobDay = LastJobDay,
-                jobStatus = (int)Job,
-                jobRequirement = JobRequirement,
-                jobReward = JobReward,
-                jobExperience = JobExperience,
-                jobRewardItemId = JobRewardItemId,
-                jobRewardItemCount = JobRewardItemCount,
                 selectedJobId = selectedJobId,
                 jobs = ExportJobs(),
                 foundationStage = (int)FoundationStage,
                 farmSiteId = FarmSiteId,
                 plotPlacements = CapturePlotPlacements(),
                 lastGuideLife = LastGuideLife,
-                bagExpanded = BagExpanded,
                 inventoryColumns = Inventory.Columns,
                 inventoryRows = Inventory.Rows,
                 inventory = Inventory.Export(),
@@ -1119,101 +1051,69 @@ namespace Workerborn
         public static VillageState Restore(CharacterSave save, VillageRules rules = null)
         {
             rules = rules ?? new VillageRules();
-            VillageClockMigration.Upgrade(save, rules);
-            if (save != null && !string.IsNullOrEmpty(save.mapId) && !string.IsNullOrEmpty(rules.MapId) &&
-                save.mapId != rules.MapId)
+            if (save == null || save.schema != CurrentSaveSchema || save.clockVersion != VillageCalendar.ClockVersion)
+                throw new ArgumentException("Unsupported village save format.");
+            if (!string.IsNullOrEmpty(rules.MapId) && save.mapId != rules.MapId)
                 throw new ArgumentException("The save belongs to a different map.");
             // An earlier era may have collected more than the current era requires.
-            int highestScale = save != null && save.characterLimit > 0 ? WorldCapacity.MaxCharacters : 1;
-            if (save == null || save.schema < 1 || save.schema > CurrentSaveSchema ||
-                save.day < 1 || save.lifeDay < 1 || save.life < 1 || save.day > 1000000 || save.life > 1000000 || save.lifeDay > save.day ||
+            int highestScale = save.characterLimit > 0 ? WorldCapacity.MaxCharacters : 1;
+            if (save.day < 1 || save.lifeDay < 1 || save.life < 1 || save.day > 1000000 || save.life > 1000000 || save.lifeDay > save.day ||
                 float.IsNaN(save.minute) || float.IsInfinity(save.minute) || save.minute < 0 || save.minute >= 1440 ||
-                save.energy < 0 || save.energy > (save.schema < 5 ? MaxEnergy : 1000000) || save.gold < 0 || save.gold > 100000000 ||
-                save.schema >= StaminaSaveSchema &&
-                (!double.IsFinite(save.staminaFraction) || save.staminaFraction < 0d || save.staminaFraction >= 1d ||
-                    !double.IsFinite(save.staminaRecoveryDelay) || save.staminaRecoveryDelay < 0d || save.staminaRecoveryDelay > RecoveryDelaySeconds) ||
+                save.energy < 0 || save.energy > 1000000 ||
+                !double.IsFinite(save.staminaFraction) || save.staminaFraction < 0d || save.staminaFraction >= 1d ||
+                !double.IsFinite(save.staminaRecoveryDelay) || save.staminaRecoveryDelay < 0d || save.staminaRecoveryDelay > RecoveryDelaySeconds ||
                 save.level < 1 || save.level > LevelLimit || save.experience < 0 ||
-                (save.schema < 6 || save.level < LevelLimit) && save.experience >= 20 + save.level * 10 ||
+                save.level < LevelLimit && save.experience >= 20 + save.level * 10 ||
                 save.totalLevel < save.level || save.ap < 0 ||
-                (save.schema < 5 && (save.skillRank < 0 || save.skillRank > 8)) ||
                 save.career < 0 || save.career > 1000000 || save.lifetimeHarvests < 0 ||
                 save.characterLimit < 0 || save.characterLimit > WorldCapacity.MaxCharacters ||
                 save.requirementCharacters < 0 || save.requirementCharacters > Math.Max(1, save.characterLimit) ||
                 save.donatedGold < 0 || save.donatedGold > WorldCapacity.ScaleRequirement(Math.Max(RequiredDonationGold, rules.DonationGold), highestScale) ||
                 save.donatedPotatoes < 0 || save.donatedPotatoes > WorldCapacity.ScaleRequirement(Math.Max(RequiredDonationPotatoes, rules.DonationItems), highestScale) ||
                 save.farmLevel < 1 || save.farmLevel > Math.Max(2, rules.ExpandedStage) ||
-                save.jobStatus < 0 || save.jobStatus > 3 || save.lastJobDay > save.day || save.lastJobDay < -1 ||
-                save.inventoryColumns != (save.schema < SixColumnInventorySchema ? LegacyInventoryColumns :
-                    save.schema < TenColumnInventorySchema ? PreviousInventoryColumns : InventoryColumns) ||
-                save.inventoryRows < BaseInventoryRows ||
-                save.inventoryRows > (save.schema < SixColumnInventorySchema ? LegacyMaxInventoryRows :
-                    save.schema < SingleEquipmentSaveSchema ? GridInventory.MaxRowsBeforeEquipmentMigration :
-                    save.schema < InventoryListingSaveSchema ? GridInventory.MaxRowsBeforeListingMigration : GridInventory.MaxRows))
+                save.inventoryColumns != InventoryColumns ||
+                save.inventoryRows < BaseInventoryRows || save.inventoryRows > GridInventory.MaxRows)
                 throw new ArgumentException("Invalid village save.");
-            if ((JobStatus)save.jobStatus == JobStatus.Active && (save.lastJobDay < 1 || !VillageClockMigration.IsActiveJobDate(save, rules) || save.jobRequirement < 1 || save.jobRequirement > 10000 || save.jobReward < 0 || save.jobReward > 10000 || save.jobExperience < 0 || save.jobExperience > 100000))
-                throw new ArgumentException("Invalid active job.");
             var foundationStage = RestoreFoundationStage(save, rules);
             double worldMinute = VillageCalendar.Clock(save.day, save.minute);
-            bool hasNutrition = save.schema >= NutritionSaveSchema;
-            int grit = hasNutrition ? save.grit : 0;
-            int digestion = hasNutrition ? save.digestion : 0;
-            if (hasNutrition && (grit < 0 || digestion < 0 ||
+            if (save.grit < 0 || save.digestion < 0 ||
                 !double.IsFinite(save.nourishment) || save.nourishment < 0d || save.nourishment > FedNourishment ||
                 !double.IsFinite(save.nutritionAt) || save.nutritionAt < -1d || save.nutritionAt > worldMinute ||
-                !double.IsFinite(save.fullness) || save.fullness < 0d))
+                !double.IsFinite(save.fullness) || save.fullness < 0d)
                 throw new ArgumentException("Invalid nutrition state.");
-            if (save.schema >= 6 && (double.IsNaN(save.lifeStartedAt) || save.lifeStartedAt < 0 || save.lifeStartedAt > worldMinute ||
+            if (!double.IsFinite(save.lifeStartedAt) || save.lifeStartedAt < 0 || save.lifeStartedAt > worldMinute ||
                 save.era < 1 || save.era > 1000000 || save.health < 0 || save.health > 1000000 || save.attributePoints < 0 ||
                 save.strength < 0 || save.dexterity < 0 || save.knowledge < 0 ||
-                (long)save.attributePoints + save.strength + save.dexterity + save.knowledge + grit + digestion > save.level - 1 ||
+                (long)save.attributePoints + save.strength + save.dexterity + save.knowledge + save.grit + save.digestion > save.level - 1 ||
                 save.lifetimeTimber < 0 || save.timberDelivered < 0 ||
-                save.timberDelivered > WorldCapacity.ScaleRequirement(rules.Foundation?.TimberCount ?? 0, highestScale)))
+                save.timberDelivered > WorldCapacity.ScaleRequirement(rules.Foundation?.TimberCount ?? 0, highestScale))
                 throw new ArgumentException("Invalid life or era progress.");
-            if (save.jobRewardItemCount < 0 || save.jobRewardItemCount > 10000 || (save.jobRewardItemCount > 0 && !ItemCatalog.Contains(save.jobRewardItemId)))
-                throw new ArgumentException("Invalid job item reward.");
             var inventory = GridInventory.Restore(save.inventoryColumns, save.inventoryRows, save.inventory);
-            if (save.schema == 1 && save.gold > 0)
-            {
-                int remaining = save.gold;
-                while (remaining > 0)
-                {
-                    int amount = Math.Min(remaining, 10000);
-                    while (!inventory.CanAdd(ItemIds.Gold, amount) && inventory.Rows < LegacyMaxInventoryRows)
-                        inventory.ExpandRows(inventory.Rows + 1);
-                    if (!inventory.TryAdd(ItemIds.Gold, amount))
-                        throw new ArgumentException("Legacy gold exceeds inventory capacity.");
-                    remaining -= amount;
-                }
-            }
-
-            if (save.schema < SingleEquipmentSaveSchema && inventory.Count(ItemIds.Hoe) > 1)
-                throw new ArgumentException("Invalid equipment.");
             var state = new VillageState(rules)
             {
-                AwaitingIncarnation = save.schema >= 8 && save.awaitingIncarnation,
-                LifeLook = save.schema >= 8 && save.hasLifeLook ? save.lifeLook.Validated() : (CharacterLook?)null,
+                AwaitingIncarnation = save.awaitingIncarnation,
+                LifeLook = save.hasLifeLook ? save.lifeLook.Validated() : (CharacterLook?)null,
                 Day = save.day,
                 LifeDay = save.lifeDay,
                 Life = save.life,
-                Era = save.schema >= 6 ? save.era : (foundationStage == FarmFoundationStage.Built && rules.Foundation != null ? save.farmLevel + 1 : save.farmLevel),
-                lifeStartedAt = save.schema >= 6 ? save.lifeStartedAt : worldMinute - (save.lifeDay - 1) * 1440d,
-                AttributePoints = save.schema >= 6 ? save.attributePoints : save.level - 1,
-                Strength = save.schema >= 6 ? save.strength : 0,
-                Dexterity = save.schema >= 6 ? save.dexterity : 0,
-                Knowledge = save.schema >= 6 ? save.knowledge : 0,
-                Grit = grit,
-                Digestion = digestion,
-                nourishment = hasNutrition ? save.nourishment : FedNourishment,
-                nutritionAt = hasNutrition && save.nutritionAt >= 0d ? save.nutritionAt : worldMinute,
-                lastMealAt = hasNutrition && double.IsFinite(save.lastMealAt) ? Math.Clamp(save.lastMealAt, -1d, worldMinute) : -1d,
-                fullness = hasNutrition ? Math.Min(save.fullness, Math.Max(1, rules.Nutrition.fullnessCapacity)) : 0d,
-                TimberDelivered = save.schema >= 6 ? save.timberDelivered :
-                    (int)foundationStage >= (int)FarmFoundationStage.SelectingSite ? rules.Foundation?.TimberCount ?? 0 : 0,
+                Era = save.era,
+                lifeStartedAt = save.lifeStartedAt,
+                AttributePoints = save.attributePoints,
+                Strength = save.strength,
+                Dexterity = save.dexterity,
+                Knowledge = save.knowledge,
+                Grit = save.grit,
+                Digestion = save.digestion,
+                nourishment = save.nourishment,
+                nutritionAt = save.nutritionAt >= 0d ? save.nutritionAt : worldMinute,
+                lastMealAt = double.IsFinite(save.lastMealAt) ? Math.Clamp(save.lastMealAt, -1d, worldMinute) : -1d,
+                fullness = Math.Min(save.fullness, Math.Max(1, rules.Nutrition.fullnessCapacity)),
+                TimberDelivered = save.timberDelivered,
                 CharacterLimit = save.characterLimit,
                 RequirementCharacters = Math.Max(1, save.requirementCharacters),
                 Minute = save.minute,
-                Stamina = save.energy + (save.schema >= StaminaSaveSchema ? save.staminaFraction : 0d),
-                staminaRecoveryDelay = save.schema >= StaminaSaveSchema ? save.staminaRecoveryDelay : 0d,
+                Stamina = save.energy + save.staminaFraction,
+                staminaRecoveryDelay = save.staminaRecoveryDelay,
                 Level = save.level,
                 Experience = save.experience,
                 TotalLevel = save.totalLevel,
@@ -1232,7 +1132,7 @@ namespace Workerborn
                 Legend = RestoreLegend(save.legend),
                 FarmSiteId = save.farmSiteId,
                 plotPlacements = RestorePlotPlacements(save.plotPlacements),
-                LastGuideLife = save.schema < 3 ? save.life : save.lastGuideLife,
+                LastGuideLife = save.lastGuideLife,
                 Inventory = inventory
             };
             state.RestoreIncarnationState(save);
@@ -1248,7 +1148,7 @@ namespace Workerborn
                     if (ItemCatalog.Contains(id) && CanAssignItemShortcut(ItemCatalog.Get(id)))
                         state.itemShortcuts[index] = id;
                 }
-            if (save.schema >= LoadoutSaveSchema && save.skillShortcuts != null)
+            if (save.skillShortcuts != null)
                 for (int index = 0; index < Math.Min(save.skillShortcuts.Length, ShortcutCount); index++)
                 {
                     int id = save.skillShortcuts[index];
@@ -1260,17 +1160,11 @@ namespace Workerborn
                 }
             state.RefreshSkillStats();
             state.SyncNutrition();
-            state.Health = save.schema >= 6 ? Math.Min(save.health, state.HealthLimit) : state.HealthLimit;
+            state.Health = Math.Min(save.health, state.HealthLimit);
             state.Stamina = Math.Min(state.Stamina, state.StaminaLimit);
             state.RestoreEquipment(save);
 
-            if (save.schema < 4 && save.bagExpanded)
-            {
-                if (state.BagExpanded || inventory.Count(ItemIds.Bag) != 1 || !inventory.TryRemove(ItemIds.Bag, 1))
-                    throw new ArgumentException("Invalid legacy bag.");
-                state.SetEquippedItem(EquipmentSlot.Bag, ItemCatalog.Get(ItemIds.Bag));
-            }
-            if (save.bagExpanded != state.BagExpanded || state.BagExpanded && inventory.Rows < BagInventoryRows)
+            if (state.BagExpanded && inventory.Rows < BagInventoryRows)
                 throw new ArgumentException("Invalid bag equipment.");
 
             if (save.pendingPurchase is CursorItemSave carried &&
@@ -1290,20 +1184,16 @@ namespace Workerborn
                 state.cursorItemWasSplit = carried.splitFromInventory;
             }
 
-            state.RestorePersonalShop(save);
+            state.ValidateInventoryListings();
             state.RestoreQuestWalks(save.questWalks);
             state.RestoreJobs(save);
             state.UpdateLifeDay();
-            if (state.Job == JobStatus.Active && !state.ActiveJobWindow)
-                state.ExpireJob();
-            if (state.AwaitingIncarnation && (state.HasVillageProgress || save.gold != 0 ||
+            if (state.AwaitingIncarnation && (state.HasVillageProgress ||
                 !string.IsNullOrEmpty(save.interior.id)))
                 throw new ArgumentException("An incarnation waiting on the clouds cannot carry possessions or progress from the village.");
 
             if (state.FoundationStage >= FarmFoundationStage.SelectingSite)
                 RemoveDocument(inventory, rules.Foundation?.DocumentItemId);
-            if (inventory.Columns != InventoryColumns)
-                state.Inventory = inventory.ReflowColumns(InventoryColumns);
             return state;
         }
     }

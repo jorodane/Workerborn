@@ -4,10 +4,34 @@ using UnityEngine;
 
 namespace Workerborn.Editor
 {
+    [InitializeOnLoad]
     public static class VillagePrototypeMenu
     {
         public static string ScenePath => VillageStartup.Load()?.ScenePath;
         private const string P09Path = "Assets/Workerborn/Data/Characters/Player_P09_Trial.asset";
+        private const string TitlePath = "Assets/Workerborn/Scenes/MainMenu.unity";
+
+        static VillagePrototypeMenu()
+        {
+            EditorApplication.delayCall += UseTitleForPlay;
+            EditorApplication.playModeStateChanged += state =>
+            {
+                if (state == PlayModeStateChange.EnteredEditMode)
+                    UseTitleForPlay();
+            };
+        }
+
+        private static void UseTitleForPlay()
+        {
+            if (!EditorApplication.isPlayingOrWillChangePlaymode)
+                EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(TitlePath);
+        }
+
+        internal static void PlayCurrentScene()
+        {
+            EditorSceneManager.playModeStartScene = null;
+            EditorApplication.isPlaying = true;
+        }
 
         [MenuItem("Workerborn/Village Prototype/Open Village")]
         public static void OpenVillage() => TryOpenVillage();
@@ -16,7 +40,7 @@ namespace Workerborn.Editor
         public static void PlayVillage()
         {
             if (TryOpenVillage())
-                EditorApplication.isPlaying = true;
+                PlayCurrentScene();
         }
 
         [MenuItem("Workerborn/Village Prototype/Play With P09")]
@@ -32,7 +56,7 @@ namespace Workerborn.Editor
             if (!TryOpenVillage())
                 return;
             VillagePrototype.QueueEditorAppearanceTrial(definition);
-            EditorApplication.isPlaying = true;
+            PlayCurrentScene();
         }
 
         private static bool TryOpenVillage()

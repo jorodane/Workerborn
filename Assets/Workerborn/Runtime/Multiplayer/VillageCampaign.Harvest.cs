@@ -5,25 +5,25 @@ namespace Workerborn
     internal sealed partial class VillageCampaign
     {
         private readonly HarvestSiteLedger harvestSites = new HarvestSiteLedger();
-        private readonly Dictionary<string, int> legacyHarvestStock = new Dictionary<string, int>();
-        private int legacyHarvestDay, legacyHarvestEra;
+        private readonly Dictionary<string, int> soloHarvestStock = new Dictionary<string, int>();
+        private int soloHarvestDay, soloHarvestEra;
 
         private void RestoreHarvestSites(CampaignRecord saved)
         {
             harvestSites.Restore(World.era, World.day, saved?.harvestSites);
-            // Older campaigns saved depletion on individual character
-            // snapshots. Use the lowest known remaining stock on migration.
+            // A solo world stores crop depletion in its scene snapshot. Use that
+            // stock when the world is hosted and the shared ledger is first seeded.
             if (saved?.profiles == null)
                 return;
-            legacyHarvestDay = World.day;
-            legacyHarvestEra = World.era;
+            soloHarvestDay = World.day;
+            soloHarvestEra = World.era;
             foreach (var profile in saved.profiles)
                 if (profile?.character is { } character && character.day == World.day &&
                     character.era == World.era && character.cropStates != null)
                     foreach (var crop in character.cropStates)
                         if (crop != null && !string.IsNullOrEmpty(crop.id) && crop.remaining >= 0 &&
-                            (!legacyHarvestStock.TryGetValue(crop.id, out int old) || crop.remaining < old))
-                            legacyHarvestStock[crop.id] = crop.remaining;
+                            (!soloHarvestStock.TryGetValue(crop.id, out int old) || crop.remaining < old))
+                            soloHarvestStock[crop.id] = crop.remaining;
         }
 
         internal int HarvestRevision
@@ -43,15 +43,15 @@ namespace Workerborn
             if (!IsConnected(identity) || era != World.era || day != World.day)
                 return System.Array.Empty<HarvestSiteStatus>();
             return harvestSites.Acquire(identity, token, claims, (id, remaining) =>
-                legacyHarvestDay == day && legacyHarvestEra == era && legacyHarvestStock.TryGetValue(id, out int old)
+                soloHarvestDay == day && soloHarvestEra == era && soloHarvestStock.TryGetValue(id, out int old)
                     ? System.Math.Min(old, remaining) : remaining);
         }
 
         internal void SeedHarvestSite(string id, int capacity, int remaining)
         {
             harvestSites.ResetFor(World.era, World.day);
-            if (legacyHarvestDay == World.day && legacyHarvestEra == World.era &&
-                legacyHarvestStock.TryGetValue(id, out int old))
+            if (soloHarvestDay == World.day && soloHarvestEra == World.era &&
+                soloHarvestStock.TryGetValue(id, out int old))
                 remaining = System.Math.Min(old, remaining);
             harvestSites.Seed(id, capacity, remaining);
         }

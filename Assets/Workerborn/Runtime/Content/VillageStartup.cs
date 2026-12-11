@@ -8,17 +8,15 @@ namespace Workerborn
     [CreateAssetMenu(menuName = "Workerborn/Content/Village Startup", fileName = "VillageStartup")]
     public sealed class VillageStartup : ScriptableObject
     {
-        [SerializeField, Tooltip("Previous single-scene configuration, used when no map catalog has been assigned.")]
-        private string scenePath;
         [SerializeField, Tooltip("Map used when creating a new world.")]
         private VillageMapDefinition entryMap;
-        [SerializeField, Tooltip("Map of saves created before map IDs were stored.")]
-        private VillageMapDefinition legacyMap;
-        internal string LegacyMapId => legacyMap != null ? legacyMap.Id : entryMap?.Id;
+        [SerializeField, Tooltip("Player definition used when creating a character from the title screen.")]
+        private VillageSettings playerSettings;
         [SerializeField] private VillageMapDefinition[] maps = Array.Empty<VillageMapDefinition>();
 
         public IReadOnlyList<VillageMapDefinition> Maps => maps ?? Array.Empty<VillageMapDefinition>();
         public VillageMapDefinition EntryMap => entryMap;
+        internal VillageSettings PlayerSettings => playerSettings;
         public string ScenePath => TryResolve(null, out _, out string path) ? path : null;
         public static VillageStartup Load() => Resources.Load<VillageStartup>("VillageStartup");
         internal int BuildIndex => string.IsNullOrWhiteSpace(ScenePath) ? -1 : SceneUtility.GetBuildIndexByScenePath(ScenePath);
@@ -27,13 +25,6 @@ namespace Workerborn
         {
             map = null;
             path = null;
-            if (Maps.Count == 0)
-            {
-                if (!string.IsNullOrEmpty(mapId) || string.IsNullOrWhiteSpace(scenePath))
-                    return false;
-                path = scenePath;
-                return true;
-            }
             string id = string.IsNullOrEmpty(mapId) ? entryMap?.Id : mapId;
             if (string.IsNullOrWhiteSpace(id))
                 return false;
@@ -73,12 +64,6 @@ namespace Workerborn
 
         public IEnumerable<string> ScenePaths()
         {
-            if (Maps.Count == 0)
-            {
-                if (!string.IsNullOrWhiteSpace(scenePath))
-                    yield return scenePath;
-                yield break;
-            }
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var map in Maps)
                 if (map != null && map.IsConfigured && seen.Add(map.ScenePath))

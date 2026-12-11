@@ -114,8 +114,8 @@ namespace Workerborn.Tests
             Assert.That(fresh.LifeDay, Is.EqualTo(1));
             Assert.That(QuestProgress.StatusFor(fresh, VillageQuestPage.CampWork, "local"), Is.EqualTo(QuestProgressStatus.Active));
             Assert.That(QuestProgress.MarkFor(fresh, VillageQuestPage.CampWork, "local"), Is.EqualTo(QuestNpcMark.None));
-            Assert.That(VillageState.RestorePlayer(previous, rules, out _).Day, Is.EqualTo(1));
-            Assert.That(VillageState.RestorePlayer(previous, rules, out _).Minute, Is.EqualTo(previous.minute));
+            Assert.That(VillageState.Restore(previous, rules).Day, Is.EqualTo(1));
+            Assert.That(VillageState.Restore(previous, rules).Minute, Is.EqualTo(previous.minute));
         }
 
         [Test]
@@ -168,7 +168,7 @@ namespace Workerborn.Tests
             state.ApplyWorld(world);
             Assert.That(state.TryObserveCampShortage(2), Is.False);
             Assert.That(state.TryObserveCampShortage(3), Is.True);
-            state = VillageState.RestorePlayer(state.Export(), rules, out _);
+            state = VillageState.Restore(state.Export(), rules);
             Assert.That(state.LifeLook, Is.EqualTo(look));
             Assert.That(state.CampStage, Is.EqualTo(CampPhase.Searching));
             Assert.That(state.IsSkillLearned(SkillId.SoulGrowth), Is.False);
@@ -202,7 +202,7 @@ namespace Workerborn.Tests
             Assert.That(state.PassQuestWalkCheckpoint(arrival, 0, partyArrived: true, requirementsMet: true), Is.True);
             Assert.That(state.CampArrivalComplete, Is.True);
             Assert.That(state.TryAcceptCampWork("leader"), Is.True);
-            state = VillageState.RestorePlayer(state.Export(), rules, out _);
+            state = VillageState.Restore(state.Export(), rules);
             Assert.That(state.CampArrivalComplete, Is.True);
             var progress = new List<QuestProgress>();
             QuestProgress.Read(state, "player", "leader", "well", progress);
@@ -224,7 +224,7 @@ namespace Workerborn.Tests
             Assert.That(state.Inventory.Count(ItemIds.Branch), Is.EqualTo(3));
             Assert.That(state.TryProposeEraGoal("leader"), Is.False);
             Assert.That(QuestProgress.MarkFor(state, VillageQuestPage.EraGoal, "player"), Is.EqualTo(QuestNpcMark.None));
-            state = VillageState.RestorePlayer(state.Export(), rules, out _);
+            state = VillageState.Restore(state.Export(), rules);
             Assert.That(state.DeliveredFor(ItemIds.Branch), Is.Zero);
             state.Inventory.TryAdd(ItemIds.Branch, 8);
             state.Inventory.TryAdd(ItemIds.Potato, 2);
@@ -253,23 +253,6 @@ namespace Workerborn.Tests
             Assert.That(state.TryDepartIncarnation(IncarnationDeparture.KeepAppearance), Is.False);
             ReceiveAndIncarnate(state);
             Assert.That(state.CanAdvanceEra, Is.False);
-        }
-
-        [Test]
-        public void ExistingCampSaveIsNotForcedToRepeatThePrologueOrPayForExistingFacilities()
-        {
-            var old = new VillageState().Export();
-            old.schema = VillageState.LuckyChainSaveSchema;
-            old.life = 3;
-            old.ap = 15;
-            var state = VillageState.RestorePlayer(old, Rules(), out _);
-            Assert.That(state.CampStage, Is.EqualTo(CampPhase.Journey));
-            Assert.That(state.Journey, Is.EqualTo(SoulJourney.Journey));
-            Assert.That(state.FacilityAt("shelter"), Is.EqualTo("tent"));
-            Assert.That(state.FacilityAt("kitchen"), Is.EqualTo("dining"));
-            Assert.That(state.Life, Is.EqualTo(3));
-            Assert.That(state.AP, Is.EqualTo(15));
-            Assert.That(state.IsSkillLearned(SkillId.SoulGrowth), Is.True);
         }
 
         [Test]
@@ -385,7 +368,7 @@ namespace Workerborn.Tests
             state.Inventory.TryAdd(ItemIds.Bread, 1);
             Assert.That(state.TryEatBread(), Is.True);
             Assert.That(state.NeedSatisfaction("breakfast"), Is.EqualTo(1f));
-            var restored = VillageState.RestorePlayer(state.Export(), rules, out _);
+            var restored = VillageState.Restore(state.Export(), rules);
             Assert.That(restored.ThermalComfort, Is.EqualTo(state.ThermalComfort));
             world.day = 16;
             world.minute = 700f;
@@ -407,7 +390,7 @@ namespace Workerborn.Tests
             ReceiveAndIncarnate(initial);
             initial.Inventory.TryAdd(ItemIds.Branch, 5);
             initial.Inventory.TryAdd(ItemIds.Potato, 2);
-            var saved = new CampaignRecord { world = initial.ExportWorld(), profiles = new[]
+            var saved = new CampaignRecord { schema = CampaignRecord.CurrentSchema, worldId = Guid.NewGuid().ToString("N"), world = initial.ExportWorld(), profiles = new[]
             {
                 new CampaignProfile { identity = "one", id = "one", name = "One", character = initial.Export(), enteredEra = 1 }
             }};

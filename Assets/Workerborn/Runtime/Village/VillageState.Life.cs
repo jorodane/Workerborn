@@ -38,20 +38,7 @@ namespace Workerborn
 
     public sealed partial class VillageState
     {
-        private const int LoadoutSaveSchema = 17;
-        private const int EquipmentSetsSaveSchema = 18;
-        private const int SingleEquipmentSaveSchema = 21;
-        private const int TenColumnInventorySchema = 23;
-        private const int JobRecordsSaveSchema = 24;
-        private const int MapLayoutSaveSchema = 25;
-        internal const int LegacyAppearanceHistorySaveSchema = MapLayoutSaveSchema + 1;
-        private const int IncarnationDepartureSaveSchema = LegacyAppearanceHistorySaveSchema + 1;
-        private const int AppearanceParametersSaveSchema = IncarnationDepartureSaveSchema + 1;
-        private const int ItemDyeSaveSchema = AppearanceParametersSaveSchema + 1;
-        internal const int LuckyChainSaveSchema = ItemDyeSaveSchema + 1;
-        internal const int StoryJourneySaveSchema = LuckyChainSaveSchema + 1;
-        internal const int SunsetCalendarSaveSchema = StoryJourneySaveSchema + 1;
-        public const int CurrentSaveSchema = SunsetCalendarSaveSchema;
+        public const int CurrentSaveSchema = 33;
         public const int LevelLimit = 200;
         private double lifeStartedAt;
         public bool AwaitingIncarnation { get; private set; }
@@ -60,8 +47,6 @@ namespace Workerborn
         public IncarnationDeparture Departure { get; private set; }
         public bool HasDepartedForIncarnation => AwaitingIncarnation && Departure != IncarnationDeparture.None;
 
-        // Authored residents use the same persisted look as a player. Older
-        // resident records receive their definition's look once on binding.
         internal void RememberInitialAppearance(CharacterLook look)
         {
             if (!LifeLook.HasValue)
@@ -73,35 +58,12 @@ namespace Workerborn
 
         private void RestoreIncarnationState(CharacterSave save)
         {
-            if (save.schema >= IncarnationDepartureSaveSchema)
-            {
-                if (AwaitingIncarnation)
-                    Departure = save.incarnationDeparture is IncarnationDeparture.KeepAppearance or IncarnationDeparture.EditAppearance
-                        ? save.incarnationDeparture : IncarnationDeparture.None;
-                else if (Life > 1 && LifeLook.HasValue)
-                    AppearanceChange = save.appearanceChange is LifeAppearanceChange.Same or LifeAppearanceChange.Different
-                        ? save.appearanceChange : LifeAppearanceChange.Unknown;
-                return;
-            }
-            // Older saves without a known preceding look stay Unknown.
-            // A version-26 save can briefly supply that look during migration.
-            if (save.schema != LegacyAppearanceHistorySaveSchema || AwaitingIncarnation ||
-                Life <= 1 || !LifeLook.HasValue || save.appearanceHistory == null)
-                return;
-            CharacterLook? previous = null;
-            int last = 0;
-            foreach (var span in save.appearanceHistory)
-            {
-                if (span.firstLife <= last || span.lastLife < span.firstLife || span.lastLife > Life)
-                    return;
-                if (span.firstLife <= Life - 1 && span.lastLife >= Life - 1)
-                    previous = span.look;
-                if (span.lastLife == Life && !span.look.SameAppearance(LifeLook.Value))
-                    return;
-                last = span.lastLife;
-            }
-            if (previous.HasValue)
-                AppearanceChange = CompareLooks(previous.Value, LifeLook.Value);
+            if (AwaitingIncarnation)
+                Departure = save.incarnationDeparture is IncarnationDeparture.KeepAppearance or IncarnationDeparture.EditAppearance
+                    ? save.incarnationDeparture : IncarnationDeparture.None;
+            else if (Life > 1 && LifeLook.HasValue)
+                AppearanceChange = save.appearanceChange is LifeAppearanceChange.Same or LifeAppearanceChange.Different
+                    ? save.appearanceChange : LifeAppearanceChange.Unknown;
         }
 
         internal bool TryDepartIncarnation(IncarnationDeparture route)
@@ -241,20 +203,6 @@ namespace Workerborn
             if (era > 1)
                 FoundationStage = FarmFoundationStage.Built;
             LearnSkill(SkillId.SoulGrowth);
-        }
-
-        internal static VillageState RestorePlayer(VillageSave save, VillageRules rules, out bool learnedSoulGrowth)
-        {
-            var state = Restore(save, rules);
-            if (state.HasJourneyStory && state.Journey == SoulJourney.None)
-            {
-                state.Journey = SoulJourney.Journey;
-                state.acceptedEraGoal = state.AwaitingIncarnation ? null : state.EraGoal?.id;
-            }
-            bool entered = state.AwaitingIncarnation && !state.Rules.GuidedIncarnation &&
-                state.TryIncarnate(state.LifeLook.GetValueOrDefault().Validated());
-            learnedSoulGrowth = entered || (!state.AwaitingIncarnation && !state.IsPrologue && state.LearnSkill(SkillId.SoulGrowth));
-            return state;
         }
 
         internal bool CanIncarnate(CharacterLook look) => AwaitingIncarnation && !HasVillageProgress && !NeedsEraGoalFromGuide;

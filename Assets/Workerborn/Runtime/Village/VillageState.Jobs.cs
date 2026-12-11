@@ -157,54 +157,34 @@ namespace Workerborn
 
         private void RestoreJobs(CharacterSave save)
         {
-            if (save.schema < JobRecordsSaveSchema)
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            long completions = 0;
+            foreach (var record in save.jobs ?? Array.Empty<PartTimeJobSave>())
             {
-                var job = string.IsNullOrEmpty(Rules.LegacyJobId) ? null : Rules.FindJob(Rules.LegacyJobId);
-                if (job != null && (save.career > 0 || save.lastJobDay >= 0 || save.jobStatus != (int)JobStatus.None))
-                {
-                    selectedJobId = job.Id;
-                    jobRecords.Add(job.Id, new PartTimeJobSave
-                    {
-                        id = job.Id, day = save.lastJobDay, status = (JobStatus)save.jobStatus, completions = save.career,
-                        quantity = save.jobRequirement, gold = save.jobReward, experience = save.jobExperience,
-                        rewardItemId = save.jobRewardItemId, rewardItemCount = save.jobRewardItemCount
-                    });
-                }
+                if (record == null || string.IsNullOrWhiteSpace(record.id) || !ids.Add(record.id) ||
+                    record.day < -1 || record.day > Day || !Enum.IsDefined(typeof(JobStatus), record.status) ||
+                    record.completions < 0 || record.completions > Career ||
+                    record.quantity < 0 || record.quantity > 10000 || record.gold < 0 || record.gold > 10000 ||
+                    record.experience < 0 || record.experience > 100000 || record.rewardItemCount < 0 ||
+                    record.rewardItemCount > 10000 || record.rewardItemCount > 0 && !ItemCatalog.Contains(record.rewardItemId) ||
+                    record.status == JobStatus.Active && (record.id != save.selectedJobId || record.quantity == 0 || record.day < Math.Max(1, Day - 1)))
+                    throw new ArgumentException("Invalid part-time job record.");
+                completions += record.completions;
+                if (Rules.FindJob(record.id) != null)
+                    jobRecords.Add(record.id, record.Copy());
             }
-            else
-            {
-                var ids = new HashSet<string>(StringComparer.Ordinal);
-                long completions = 0;
-                foreach (var record in save.jobs ?? Array.Empty<PartTimeJobSave>())
-                {
-                    if (record == null || string.IsNullOrWhiteSpace(record.id) || !ids.Add(record.id) ||
-                        record.day < -1 || record.day > Day || !Enum.IsDefined(typeof(JobStatus), record.status) ||
-                        record.completions < 0 || record.completions > Career ||
-                        record.quantity < 0 || record.quantity > 10000 || record.gold < 0 || record.gold > 10000 ||
-                        record.experience < 0 || record.experience > 100000 || record.rewardItemCount < 0 ||
-                        record.rewardItemCount > 10000 || record.rewardItemCount > 0 && !ItemCatalog.Contains(record.rewardItemId) ||
-                        record.status == JobStatus.Active && (record.id != save.selectedJobId || record.quantity == 0 || record.day < Math.Max(1, Day - 1)))
-                        throw new ArgumentException("Invalid part-time job record.");
-                    completions += record.completions;
-                    if (Rules.FindJob(record.id) != null)
-                        jobRecords.Add(record.id, record.Copy());
-                }
-                if (completions > Career)
-                    throw new ArgumentException("Invalid total part-time job career.");
-                if (!string.IsNullOrEmpty(save.selectedJobId) && jobRecords.ContainsKey(save.selectedJobId))
-                    selectedJobId = save.selectedJobId;
-            }
+            if (completions > Career)
+                throw new ArgumentException("Invalid total part-time job career.");
+            if (!string.IsNullOrEmpty(save.selectedJobId) && jobRecords.ContainsKey(save.selectedJobId))
+                selectedJobId = save.selectedJobId;
 
-            if (Job == JobStatus.Active && Minute >= CurrentJobRule.End)
+            if (Job == JobStatus.Active && !ActiveJobWindow)
                 ExpireJob();
             // Several contracts may use the same document item.
             string activeDocument = Job == JobStatus.Active ? CurrentJobRule.DocumentItemId : null;
             foreach (var job in Rules.Jobs)
                 if (job.DocumentItemId != activeDocument)
                     RemoveDocument(Inventory, job.DocumentItemId);
-            if (Job == JobStatus.Active && save.schema < 3 && !string.IsNullOrEmpty(CurrentJobRule.DocumentItemId) &&
-                Inventory.Count(CurrentJobRule.DocumentItemId) == 0)
-                Inventory.TryAdd(CurrentJobRule.DocumentItemId, 1);
         }
     }
 }

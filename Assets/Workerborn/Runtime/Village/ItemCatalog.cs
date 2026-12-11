@@ -25,7 +25,7 @@ namespace Workerborn
         {
             if (item.EquipmentSlot == EquipmentSlot.None)
                 return default;
-            // Legacy saves omit this value, while zero durability is a valid equipment state.
+            // Uninitialized condition uses the item defaults. Zero durability is a valid equipment state.
             var condition = initialized
                 ? new EquipmentCondition(Math.Clamp(durability, 0, item.MaxDurability), Math.Clamp(contamination, 0, 100))
                 : new EquipmentCondition(item.MaxDurability);

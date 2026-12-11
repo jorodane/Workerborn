@@ -67,7 +67,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 48;
+        public const int ProtocolVersion = 49;
         public const string MenuScene = "MainMenu";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;
@@ -142,8 +142,7 @@ namespace Workerborn
         private TcpClient dialingClient;
         private Task dialing;
         private FileStream saveLock;
-        private string savePath, addressKey, legacyAddressKey, dedicatedWorldKey, joinName, localIdentity;
-        private bool usingLegacyToken;
+        private string savePath, dedicatedWorldKey, joinName, localIdentity;
         private LocalWorld selectedWorld;
         private float lastHostMessage, nextNetwork, nextSave, connectBy, requestBy, nextHello, leaveBy;
         private int requestSequence, waitingForRequest, operationGeneration;
@@ -176,7 +175,7 @@ namespace Workerborn
                 Application.targetFrameRate = 30;
                 if (!TryEntryMap(out string path, out int index))
                 {
-                    Debug.LogError("Assign the world entry scene in Resources/VillageStartup and include it in the dedicated build.");
+                    Debug.LogError("The dedicated world requires a current save and a registered map, or a configured entry map for a new world.");
                     Application.Quit(1);
                     return;
                 }
@@ -193,11 +192,10 @@ namespace Workerborn
 
         public void SinglePlayer(LocalWorld world, PortableCharacter character)
         {
-            if (!Busy && !Online)
-            {
-                Select(world, character);
-                OpenVillage();
-            }
+            if (Busy || Online || world == null || character == null)
+                return;
+            Select(world, character);
+            OpenVillage();
         }
 
         private void Select(LocalWorld world, PortableCharacter character)
@@ -205,14 +203,6 @@ namespace Workerborn
             selectedWorld = world;
             SelectedCharacter = character;
             joinName = character.name;
-        }
-
-        public LocalWorld LegacyFriendWorld()
-        {
-            if (!RequireSteam())
-                return null;
-            var world = new LocalWorld { id = LocalWorld.LegacyFriendId(steam.User), name = "기존 Steam 친구 마을" };
-            return File.Exists(world.FilePath) || File.Exists(world.FilePath + ".bak") ? world : null;
         }
 
         public void ClearMenuMessage() => MenuMessage = "";
@@ -284,8 +274,6 @@ namespace Workerborn
             }
             Select(null, character);
             BeginConnect(SessionKind.Dedicated, "데디케이티드 서버에 접속하는 중…");
-            legacyAddressKey = "workerborn.server." + server + ":" + port;
-            addressKey = legacyAddressKey + "." + character.id;
             dialingClient = new TcpClient(AddressFamily.InterNetwork);
             try { dialing = dialingClient.ConnectAsync(server, port); }
             catch (SocketException) { FailConnect("서버에 연결하지 못했어요."); }
@@ -329,7 +317,7 @@ namespace Workerborn
         {
             if (!TryEntryMap(out _, out int index))
             {
-                FailConnect("시작 지역이 설정되어 있지 않아요. 월드 씬을 확인해 주세요.");
+                FailConnect(selectedWorld?.HasSave == true ? "선택한 월드의 기록이나 지역을 열지 못했어요." : "시작 지역을 열지 못했어요.");
                 return;
             }
             Busy = true;
@@ -388,21 +376,17 @@ namespace Workerborn
                 {
                     localIdentity = "local:" + SelectedCharacter.id;
                     string path = selectedWorld.FilePath;
-                    CampaignRecord seed = null;
-                    if (selectedWorld.FromLegacySolo && !File.Exists(path) && !File.Exists(path + ".bak"))
-                        seed = ReadLegacySolo(rules);
-                    OpenCampaign(path, rules, sites, spawn, seed, Online ? selectedWorld.initialCharacterLimit : 0,
-                        requireCharacterLimit: Online && seed == null);
+                    OpenCampaign(path, rules, sites, spawn, Online ? selectedWorld.initialCharacterLimit : 0,
+                        requireCharacterLimit: Online);
                     ConfigureCloudArea(cloudArea);
-                    if (selectedWorld.FromSteam && Online)
-                        authority.AdoptLegacyIdentity("steam:" + steam.User, localIdentity);
+                    bool newCharacter = !authority.HasIdentity(localIdentity);
                     if (!authority.Connect(localIdentity, joinName, out var profile, SelectedCharacter.look))
                     {
                         QueueExit(JoinFailure(localIdentity));
                         return;
                     }
-                    if (Online && !SaveWorld())
-                        throw new IOException("The hosted world could not be saved.");
+                    if ((Online || newCharacter) && !SaveWorld())
+                        throw new IOException("The selected world could not be saved.");
                     CommitInitial(profile, Online ? authority.Status(localIdentity, true) : null);
                 }
             }
@@ -421,7 +405,7 @@ namespace Workerborn
         }
 
         private void OpenCampaign(string path, VillageRules rules, IReadOnlyDictionary<string, string> sites, Vector3 spawn,
-            CampaignRecord seed = null, int initialCharacterLimit = 0, bool requireCharacterLimit = false)
+            int initialCharacterLimit = 0, bool requireCharacterLimit = false)
         {
             savePath = Path.GetFullPath(path);
             Directory.CreateDirectory(Path.GetDirectoryName(savePath));
@@ -431,7 +415,7 @@ namespace Workerborn
             {
                 if (requireCharacterLimit && initialCharacterLimit == 0)
                     throw new ArgumentException($"Choose -character-limit 1 to {WorldCapacity.MaxCharacters} when creating a server world.");
-                authority = new VillageCampaign(rules, sites, spawn.x, spawn.z, seed, initialCharacterLimit);
+                authority = new VillageCampaign(rules, sites, spawn.x, spawn.z, initialCharacterLimit: initialCharacterLimit);
             }
             nextSave = Time.unscaledTime + SaveInterval;
         }
@@ -444,7 +428,7 @@ namespace Workerborn
                     continue;
                 try
                 {
-                    if (new FileInfo(candidate).Length > 128 * 1024 * 1024)
+                    if (new FileInfo(candidate).Length > CampaignRecord.MaxBytes)
                         throw new InvalidDataException("World save exceeds the size limit.");
                     var record = JsonUtility.FromJson<CampaignRecord>(File.ReadAllText(candidate));
                     if (record == null)
@@ -464,32 +448,6 @@ namespace Workerborn
             return null;
         }
 
-        private CampaignRecord ReadLegacySolo(VillageRules rules)
-        {
-            if (!VillageSaveStore.TryLoad(out var state, out var existing, out _, rules, repairBackup: false))
-                throw new InvalidDataException("The previous single-player world could not be read.");
-            var save = state.Export();
-            save.CopyPoseAndAction(existing);
-            save.characters = existing.characters;
-            save.cropRemaining = existing.cropRemaining;
-            save.woodland = existing.woodland;
-            save.cropStates = existing.cropStates;
-            save.facilityStocks = existing.facilityStocks;
-            save.animalStates = existing.animalStates;
-            save.collectedPickupIds = existing.collectedPickupIds;
-            save.drops = existing.drops;
-            return new CampaignRecord
-            {
-                world = state.ExportWorld(),
-                woodland = existing.woodland,
-                profiles = new[] { new CampaignProfile
-                {
-                    identity = localIdentity, id = "single-player", name = joinName,
-                    enteredEra = state.Era, character = save
-                } }
-            };
-        }
-
         public bool SaveSolo(VillageWorldRecord world, VillageSave character)
         {
             if (Online || authority == null)
@@ -498,56 +456,37 @@ namespace Workerborn
             return SaveWorld();
         }
 
-        internal bool TryReloadSolo(VillageRules rules, IReadOnlyDictionary<string, string> sites, Vector3 spawn, bool usesSelectedWorld,
-            string directSavePath)
+        internal bool TryReloadSolo(VillageRules rules, IReadOnlyDictionary<string, string> sites, Vector3 spawn)
         {
-            if (Busy || Online || exitRequested)
+            if (Busy || Online || exitRequested || !HasLocalWorld || localIdentity == null || savePath == null || SelectedCharacter == null)
                 return false;
-            if (usesSelectedWorld)
+            if (!TryReadSavedMap(savePath, out string mapId) || !TryResolveMap(mapId, out string path, out int index))
+                return false;
+            if (path != SceneManager.GetActiveScene().path)
             {
-                if (localIdentity == null || savePath == null || SelectedCharacter == null)
-                    return false;
-                if (TryReadMapHeader(savePath, true, out string mapId))
-                {
-                    if (!TryResolveMap(mapId, out string path, out int index))
-                        return false;
-                    if (path != SceneManager.GetActiveScene().path)
-                    {
-                        saveLock?.Dispose();
-                        saveLock = null;
-                        authority = null;
-                        Busy = true;
-                        SceneManager.LoadScene(index);
-                        return true;
-                    }
-                }
-                VillageCampaign restored;
-                try { restored = ReadCampaign(rules, sites, spawn); }
-                catch (Exception error) when (error is IOException || error is InvalidDataException ||
-                    error is UnauthorizedAccessException || error is ArgumentException)
-                {
-                    Debug.LogWarning("Workerborn could not reload the world: " + error.Message);
-                    return false;
-                }
-                if (restored == null || !restored.Connect(localIdentity, joinName, out var profile, SelectedCharacter.look))
-                    return false;
-                authority = restored;
-                CommitInitial(profile, null);
-                pendingSoloReload = profile.character;
-                reloadNotice = "저장한 월드를 불러왔어요.";
-            }
-            else
-            {
-                int index = SceneUtility.GetBuildIndexByScenePath(SceneManager.GetActiveScene().path);
-                if (index < 0 || !VillageSaveStore.TryLoadAt(directSavePath, out _, out var save, out string notice, rules))
-                    return false;
-                pendingSoloReload = save;
-                reloadNotice = notice;
+                saveLock?.Dispose();
+                saveLock = null;
+                authority = null;
                 Busy = true;
                 SceneManager.LoadScene(index);
                 return true;
             }
-            OpenVillage();
+            VillageCampaign restored;
+            try { restored = ReadCampaign(rules, sites, spawn); }
+            catch (Exception error) when (error is IOException || error is InvalidDataException ||
+                error is UnauthorizedAccessException || error is ArgumentException)
+            {
+                Debug.LogWarning("Workerborn could not reload the world: " + error.Message);
+                return false;
+            }
+            if (restored == null || !restored.Connect(localIdentity, joinName, out var profile, SelectedCharacter.look))
+                return false;
+            authority = restored;
+            CommitInitial(profile, null);
+            pendingSoloReload = profile.character;
+            reloadNotice = "저장한 월드를 불러왔어요.";
+            Busy = true;
+            SceneManager.LoadScene(index);
             return true;
         }
 
@@ -1089,11 +1028,7 @@ namespace Workerborn
                 string name = PortableCharacter.CleanName(appearance.name, "일꾼");
                 string identity;
                 if (connection.Steam != 0)
-                {
-                    string legacy = "steam:" + connection.Steam;
-                    identity = legacy + ":" + appearance.id;
-                    authority.AdoptLegacyIdentity(legacy, identity);
-                }
+                    identity = "steam:" + connection.Steam + ":" + appearance.id;
                 else if (string.IsNullOrEmpty(packet.token))
                     identity = "tcp:" + Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
                 else if (packet.token.Length == 68 && packet.token.StartsWith("tcp:", StringComparison.Ordinal) &&
@@ -1252,13 +1187,7 @@ namespace Workerborn
                 Guid.TryParseExact(packet.worldId, "N", out var worldId))
             {
                 dedicatedWorldKey = "workerborn.world." + worldId.ToString("N") + "." + SelectedCharacter.id;
-                string token = PlayerPrefs.GetString(dedicatedWorldKey, "");
-                if (string.IsNullOrEmpty(token))
-                {
-                    token = PlayerPrefs.GetString(addressKey, PlayerPrefs.GetString(legacyAddressKey, ""));
-                    usingLegacyToken = !string.IsNullOrEmpty(token);
-                }
-                SendDedicatedHello(connection, token);
+                SendDedicatedHello(connection, PlayerPrefs.GetString(dedicatedWorldKey, ""));
             }
             else if (packet.type == SessionMessage.Welcome && LocalPlayerId == null && packet.character != null && !string.IsNullOrEmpty(packet.player) &&
                 (connection.Tcp == null || dedicatedWorldKey != null))
@@ -1273,26 +1202,12 @@ namespace Workerborn
                 if (connection.Tcp != null && !string.IsNullOrEmpty(packet.token))
                 {
                     PlayerPrefs.SetString(dedicatedWorldKey, packet.token);
-                    if (usingLegacyToken)
-                    {
-                        if (PlayerPrefs.GetString(addressKey, "") == packet.token)
-                            PlayerPrefs.DeleteKey(addressKey);
-                        if (PlayerPrefs.GetString(legacyAddressKey, "") == packet.token)
-                            PlayerPrefs.DeleteKey(legacyAddressKey);
-                    }
                     PlayerPrefs.Save();
                 }
-                usingLegacyToken = false;
                 OpenVillage();
             }
             else if (packet.type == SessionMessage.Error && LocalPlayerId == null)
             {
-                if (packet.value == 1 && usingLegacyToken)
-                {
-                    usingLegacyToken = false;
-                    SendDedicatedHello(connection, "");
-                    return;
-                }
                 if (packet.value == 1)
                     ForgetDedicatedToken();
                 FailConnect(packet.message);
@@ -1594,8 +1509,7 @@ namespace Workerborn
             selectedWorld = null;
             SelectedCharacter = null;
             joinName = null;
-            addressKey = legacyAddressKey = dedicatedWorldKey = null;
-            usingLegacyToken = false;
+            dedicatedWorldKey = null;
             LocalPlayerId = null;
             InitialCharacter = null;
             Status = null;

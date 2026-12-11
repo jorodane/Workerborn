@@ -137,7 +137,6 @@ namespace Workerborn
 
         private void RestoreSupply(VillageFacilityStock facility, FacilityStockSave saved)
         {
-            // Legacy saves without a consumption clock start consuming from the load time.
             facility.Stock.Restore(saved.items, saved.consumedThrough <= State.WorldMinute ? saved.consumedThrough : -1d);
             facility.Stock.AdvanceTime(State.WorldMinute);
         }

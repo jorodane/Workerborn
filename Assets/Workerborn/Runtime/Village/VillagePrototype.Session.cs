@@ -372,12 +372,12 @@ namespace Workerborn
                 save.incarnationDeparture != previousDeparture))
             {
                 if (handoff && save.life == life && save.awaitingIncarnation == wasAwaitingIncarnation)
-                    State.ApplyHandoffInventory(VillageState.RestorePlayer(save, State.Rules, out _));
+                    State.ApplyHandoffInventory(VillageState.Restore(save, State.Rules));
                 else if (harvests != null && save.life == life && save.awaitingIncarnation == wasAwaitingIncarnation)
                     State.Inventory.ReplaceWith(GridInventory.Restore(save.inventoryColumns, save.inventoryRows, save.inventory));
                 else
                 {
-                    State = VillageState.RestorePlayer(save, State.Rules, out _);
+                    State = VillageState.Restore(save, State.Rules);
                     worker.SetCharacterState(State);
                 }
             }

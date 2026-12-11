@@ -98,25 +98,11 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void RetiredLuckSkillRefundsApOnceWithoutRenumberingOtherSkills()
+        public void RetiredSkillIsRejectedInCurrentSaves()
         {
-            var state = new VillageState();
-            state.LearnSkill(SkillId.Harvesting, 11);
-            state.LearnSkill(SkillId.SoulGrowth, 3);
-            var old = state.Export();
-            old.schema = VillageState.LuckyChainSaveSchema - 1;
-            old.ap = 5;
-            old.skillRanks = old.skillRanks.Concat(new[]
-                { new SkillRankSave { skill = SkillId.LegacyLuckyBonus, rank = 12, learned = true } }).ToArray();
-            state = VillageState.Restore(old);
-            Assert.That(state.AP, Is.EqualTo(19)); // 10 * 1 AP + 2 * 2 AP returned.
-            Assert.That(state.RankOf(SkillId.Harvesting), Is.EqualTo(11));
-            Assert.That(state.RankOf(SkillId.SoulGrowth), Is.EqualTo(3));
-            Assert.That(state.IsSkillLearned(SkillId.LegacyLuckyBonus), Is.False);
-            Assert.That(state.Export().skillRanks.Any(entry => entry.skill == SkillId.LegacyLuckyBonus), Is.False);
-            Assert.That(VillageState.Restore(state.Export()).AP, Is.EqualTo(19));
-            Assert.That(state.LuckyChainActions(SkillId.Harvesting), Is.EqualTo(3));
-            Assert.That(state.LuckyChainChance(SkillId.Harvesting), Is.EqualTo(.025f).Within(.00001f));
+            var save = new VillageState().Export();
+            save.skillRanks = save.skillRanks.Append(new SkillRankSave { skill = (SkillId)7, rank = 12, learned = true }).ToArray();
+            Assert.Throws<ArgumentException>(() => VillageState.Restore(save));
         }
 
         [Test]

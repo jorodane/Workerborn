@@ -225,17 +225,6 @@ namespace Workerborn
         {
             if (!HasJourneyStory)
                 return;
-            if (save.schema < StoryJourneySaveSchema || save.campStage == CampPhase.None)
-            {
-                // Existing camps were already built. Never restart their
-                // owners' lives or ask them to pay for those facilities again.
-                CampStage = CampPhase.Journey;
-                CampEstablishedAt = -1d;
-                foreach (var row in Rules.Story.campFacilities)
-                    if (FacilityAt(row.plotId) == null && Rules.BuildPlots.ContainsKey(row.plotId))
-                        RecordPlotPlacement(row.plotId, row.facilityId);
-                return;
-            }
             CampStage = Enum.IsDefined(typeof(CampPhase), save.campStage) ? save.campStage : CampPhase.Establish;
             Journey = Enum.IsDefined(typeof(SoulJourney), save.journey) ? save.journey : SoulJourney.None;
             CampEstablishedAt = double.IsFinite(save.campEstablishedAt) ? Math.Clamp(save.campEstablishedAt, -1d, WorldMinute) : -1d;

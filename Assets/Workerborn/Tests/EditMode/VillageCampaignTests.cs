@@ -1352,7 +1352,6 @@ namespace Workerborn.Tests
             Assert.That(campaign.Checkpoint("a", checkpoint), Is.True);
             Assert.That(profile.character.lifeLook, Is.EqualTo(look));
             Assert.That(profile.character.appearanceChange, Is.EqualTo(LifeAppearanceChange.Same));
-            Assert.That(profile.character.appearanceHistory, Is.Null);
             campaign = new VillageCampaign(rules, Sites, 10, 22, campaign.Export());
             Assert.That(campaign.Connect("a", "일꾼", out profile), Is.True);
             state = VillageState.Restore(profile.character, rules);
@@ -1412,7 +1411,7 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void ExistingCampaignPlayersGainSoulGrowthAndKeepTheirWorldRecords()
+        public void CurrentCampaignRestoresItsSkillAndWorldRecords()
         {
             var rules = Rules();
             var campaign = new VillageCampaign(rules, Sites, 10, 22);
@@ -1421,21 +1420,21 @@ namespace Workerborn.Tests
             var saved = profile.character;
             saved.skillRanks.Single(entry => entry.skill == SkillId.SoulGrowth).learned = false;
             saved.experience = 11;
-            saved.cropRemaining = new[] { 2 };
+            saved.cropStates = new[] { new CropStateSave { id = "crop", remaining = 2 } };
             saved.playerX = 13f;
 
             campaign = new VillageCampaign(rules, Sites, 10, 22, campaign.Export());
             Assert.That(campaign.Connect("a", "일꾼", out profile), Is.True);
             var restored = VillageState.Restore(profile.character, rules);
-            Assert.That(restored.IsSkillLearned(SkillId.SoulGrowth), Is.True);
+            Assert.That(restored.IsSkillLearned(SkillId.SoulGrowth), Is.False);
             Assert.That(restored.Experience, Is.EqualTo(11));
-            Assert.That(profile.character.cropRemaining, Is.EqualTo(new[] { 2 }));
+            Assert.That(profile.character.cropStates.Single().remaining, Is.EqualTo(2));
             Assert.That(profile.character.playerX, Is.EqualTo(13f));
 
             var checkpoint = restored.Export();
             checkpoint.skillRanks.Single(entry => entry.skill == SkillId.SoulGrowth).learned = false;
             Assert.That(campaign.Checkpoint("a", checkpoint), Is.True);
-            Assert.That(VillageState.Restore(profile.character, rules).IsSkillLearned(SkillId.SoulGrowth), Is.True);
+            Assert.That(VillageState.Restore(profile.character, rules).IsSkillLearned(SkillId.SoulGrowth), Is.False);
         }
 
         private static void Depart(VillageCampaign campaign, string identity, IncarnationDeparture route) =>

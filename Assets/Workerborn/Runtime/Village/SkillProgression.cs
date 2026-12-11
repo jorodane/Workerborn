@@ -6,7 +6,7 @@ namespace Workerborn
     public enum SkillId
     {
         Harvesting = 0, Woodcutting = 1, Carving = 2, UnarmedCombat = 3, EggGathering = 4, Fishing = 5,
-        HarvestAcquisition = 6, LegacyLuckyBonus = 7, SoulGrowth = 8, CriticalHit = 9, Lifting = 10, Throwing = 11, RestMaster = 12
+        HarvestAcquisition = 6, SoulGrowth = 8, CriticalHit = 9, Lifting = 10, Throwing = 11, RestMaster = 12
     }
 
     public enum SkillEffect
@@ -15,8 +15,6 @@ namespace Workerborn
         StaminaSaving,
         MaxStamina,
         UnarmedDamage,
-        LegacyLuckyChance,
-        LegacyGreatLuckyChance,
         HarvestItemsPerSecond = 7,
         ExperienceGainPercent,
         CriticalChanceBasisPoints,
@@ -80,7 +78,7 @@ namespace Workerborn
             new SkillProgression(SkillId.EggGathering, "달걀 채집", GatheringRows(1)),
             new SkillProgression(SkillId.Fishing, "낚시", GatheringRows(1)),
             new SkillProgression(SkillId.HarvestAcquisition, "수확물 자동 습득", GradeEffects(SkillEffect.HarvestItemsPerSecond, 1, 1)),
-            null, // ID 7 remains reserved for old saves.
+            null, // Reserved ID in serialized skill definitions.
             new SkillProgression(SkillId.SoulGrowth, "영혼의 성장", new[]
             {
                 new SkillRankEffect(0, 0, SkillEffect.ExperienceGainPercent, 100),
@@ -116,7 +114,7 @@ namespace Workerborn
             costIncreasePerGrade = costIncrease;
         }
 
-        public static bool IsDefined(SkillId id) => (uint)id < SlotCount && id != SkillId.LegacyLuckyBonus;
+        public static bool IsDefined(SkillId id) => (uint)id < SlotCount && id != (SkillId)7;
         public static SkillProgression Default(SkillId id) => defaults[(int)id];
         public static SkillId ForItem(string item) => item switch
         {

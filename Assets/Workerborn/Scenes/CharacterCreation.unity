@@ -51163,7 +51163,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5e423449dd50552bb317b598c0ab4c21, type: 3}
   m_Name: ''
   m_EditorClassIdentifier: ''
-  appearance: {fileID: 11400000, guid: 1ba8002aba425f66a1f39dff4e92351b, type: 2}
+  appearance: {fileID: 0}
   npc: {fileID: 0}
   playerSettings: {fileID: 0}
   visualRoot: {fileID: 0}
