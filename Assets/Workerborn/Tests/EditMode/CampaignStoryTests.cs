@@ -211,6 +211,76 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void FirstWorldArrivalIsAssignedOnceEvenAfterRestartAndCharacterDeletion()
+        {
+            var rules = Rules();
+            var sites = new Dictionary<string, string>();
+            var campaign = new VillageCampaign(rules, sites, 0, 0);
+            Assert.That(campaign.Connect("first", "First", out var first), Is.True);
+            Assert.That(first.FirstWorldArrival, Is.True);
+            Assert.That(campaign.Connect("second", "Second", out var second), Is.True);
+            Assert.That(second.FirstWorldArrival, Is.False);
+
+            campaign = new VillageCampaign(rules, sites, 0, 0, campaign.Export());
+            Assert.That(campaign.Connect("first", "First", out first), Is.True);
+            Assert.That(first.FirstWorldArrival, Is.False);
+            Assert.That(campaign.TryDeleteCharacter(first.id, () => true, out _), Is.True);
+            Assert.That(campaign.TryDeleteCharacter(second.id, () => true, out _), Is.True);
+            campaign = new VillageCampaign(rules, sites, 0, 0, campaign.Export());
+            Assert.That(campaign.Connect("third", "Third", out var third), Is.True);
+            Assert.That(third.FirstWorldArrival, Is.False);
+        }
+
+        [Test]
+        public void UnstoredFirstArrivalDoesNotReserveTheOpening()
+        {
+            var campaign = new VillageCampaign(Rules(), new Dictionary<string, string>(), 0, 0);
+            Assert.That(campaign.Connect("first", "First", out var first), Is.True);
+            campaign.DiscardUnstoredCharacter(first);
+            Assert.That(campaign.Connect("retry", "Retry", out var retry), Is.True);
+            Assert.That(retry.FirstWorldArrival, Is.True);
+        }
+
+        [Test]
+        public void LateArrivalsJoinTheClearingOrEstablishedCampAtItsCurrentProgress()
+        {
+            var rules = Rules();
+            const string quest = "find-clearing";
+            rules.Story.campArrivalQuestId = quest;
+            var sites = new Dictionary<string, string>();
+            var campaign = new VillageCampaign(rules, sites, 0, 0);
+            Assert.That(campaign.Connect("first", "First", out var first), Is.True);
+            var player = VillageState.Restore(first.character, rules);
+            var walk = player.BeginQuestWalk(quest);
+            Assert.That(player.PassQuestWalkCheckpoint(walk, 0, partyArrived: true, requirementsMet: true), Is.True);
+            Assert.That(campaign.Checkpoint("first", player.Export()), Is.True);
+            Assert.That(campaign.World.campClearingFound, Is.True);
+
+            campaign = new VillageCampaign(rules, sites, 0, 0, campaign.Export());
+            Assert.That(campaign.Connect("second", "Second", out var second), Is.True);
+            var arriving = VillageState.Restore(second.character, rules);
+            Assert.That(second.FirstWorldArrival, Is.False);
+            Assert.That(arriving.CampStage, Is.EqualTo(CampPhase.Establish));
+            Assert.That(arriving.CanBeginCampWork, Is.True);
+            Assert.That(arriving.TryGetQuestWalk(quest, out _), Is.False);
+            Assert.That(campaign.Perform("second", CampaignAction.AcceptCampWork, "leader", 0, false, out _), Is.True);
+            var builder = VillageState.Restore(second.character, rules);
+            Assert.That(builder.Inventory.TryAdd(ItemIds.Branch, 5), Is.True);
+            Assert.That(campaign.Checkpoint("second", builder.Export()), Is.True);
+            Assert.That(campaign.Perform("second", CampaignAction.BuildFacility, "shelter", 0, false, out _), Is.True);
+            Assert.That(campaign.Perform("second", CampaignAction.BuildFacility, "kitchen", 1, false, out _), Is.True);
+
+            Assert.That(campaign.Connect("third", "Third", out var third), Is.True);
+            var helper = VillageState.Restore(third.character, rules);
+            Assert.That(third.FirstWorldArrival, Is.False);
+            Assert.That(helper.CampStage, Is.EqualTo(CampPhase.Survival));
+            Assert.That(helper.Journey, Is.EqualTo(SoulJourney.CampHelper));
+            Assert.That(helper.FacilityAt("shelter"), Is.EqualTo("tent"));
+            Assert.That(helper.Inventory.Count(ItemIds.Axe), Is.EqualTo(1));
+            Assert.That(helper.TryAcceptCampWork("leader"), Is.False);
+        }
+
+        [Test]
         public void EraProposalConsumesOnlyRealMaterialsAndPreservesInstalledFacilities()
         {
             var rules = Rules();

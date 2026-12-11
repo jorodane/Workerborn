@@ -16,6 +16,29 @@ namespace Workerborn
             worker.SharesMap(leader.StandingPosition) && worker.InReach(leader.StandingPosition, WalkSpeechRange)
             ? activeQuestWalk : null;
 
+        private void OpenCampIntroduction()
+        {
+            var quest = settings.CampArrivalQuest;
+            if (quest?.WalkAndTalk is not { IsConfigured: true } walk || State.CampArrivalComplete ||
+                !walk.CanStartAt(quest.DialogueStage(State)))
+                return;
+            var leader = FindCharacter(walk.CharacterId);
+            if (leader == null || !leader.TryGetComponent<VillageInteractable>(out var target) ||
+                target.Routine is not { isActiveAndEnabled: true })
+                return;
+            if (!worker.InReach(leader.StandingPosition, target.InteractionDistance + .25f) || !worker.HasDirectPathTo(leader))
+            {
+                target.RequestInteraction(worker);
+                return;
+            }
+            hud.OpenDialogueTopic(target, null, quest);
+            if (hud.CurrentDialogue?.WalkQuest == quest)
+            {
+                TryWorldTransition(null);
+                SaveGame(false);
+            }
+        }
+
         internal QuestDefinition AvailableQuestWalk(VillageInteractable target)
         {
             if (target == null || target.Routine is not { isActiveAndEnabled: true } ||
@@ -81,7 +104,8 @@ namespace Workerborn
         {
             progress = default;
             var walk = quest != null ? quest.WalkAndTalk : null;
-            if (walk?.IsConfigured != true || string.IsNullOrWhiteSpace(quest.Id) || State.AwaitingIncarnation)
+            if (walk?.IsConfigured != true || string.IsNullOrWhiteSpace(quest.Id) || State.AwaitingIncarnation ||
+                quest.Kind == QuestKind.CampArrival && State.CampArrivalComplete)
                 return false;
             return State.TryGetQuestWalk(quest.Id, out progress) || walk.CanStartAt(quest.DialogueStage(State));
         }
@@ -175,6 +199,11 @@ namespace Workerborn
                 return;
             }
             var walk = quest.WalkAndTalk;
+            if (quest.Kind == QuestKind.CampArrival && State.CampArrivalComplete)
+            {
+                FinishQuestWalk(interaction);
+                return;
+            }
             var checkpoint = walk.CheckpointAt(progress.checkpoint);
             if (checkpoint == null || progress.nextLine < checkpoint.RequiredLineCount ||
                 !State.PassQuestWalkCheckpoint(progress, checkpoint.RequiredLineCount,
@@ -196,14 +225,17 @@ namespace Workerborn
                 SaveGame(false);
             }
             else
-            {
-                bool closeWindow = hud.IsCurrentDialogue(interaction);
-                EndQuestWalk();
-                if (closeWindow)
-                    hud.CloseDialogue(animate: true);
-                else
-                    SaveGame(false);
-            }
+                FinishQuestWalk(interaction);
+        }
+
+        private void FinishQuestWalk(ConversationInteraction interaction)
+        {
+            bool closeWindow = hud.IsCurrentDialogue(interaction);
+            EndQuestWalk();
+            if (closeWindow)
+                hud.CloseDialogue(animate: true);
+            else
+                SaveGame(false);
         }
 
         private void AdvanceWalkSpeech(ConversationInteraction interaction)

@@ -59,8 +59,8 @@ MonoBehaviour:
       requireDialogueCompletion: 0
       lines:
       - partnerSpeaks: 1
-        text: 저 산길 너머에 바람을 피할 수 있는 곳이 있을 것 같아. 모두 따라와.
-        gesture: 0
-      - partnerSpeaks: 1
-        text: 여기라면 넷이서 작은 캠프를 마련할 수 있겠어. 먼저 천막과 식사 자리를 만들자.
-        gesture: 0
+        text: …조금만 더 가자. 저 앞에 바람이 덜 드는 공터가 보여.
+        gesture: 4
+      - partnerSpeaks: 0
+        text: 좋아. 눈이 더 쌓이기 전에 자리부터 살펴보자.
+        gesture: 2

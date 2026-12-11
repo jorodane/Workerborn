@@ -28,6 +28,7 @@ namespace Workerborn
         public int request, value;
         public CampaignAction action;
         public VillageSave character;
+        public bool firstWorldArrival;
         public VillageWorldRecord world;
         public WoodlandSave woodland;
         public MountSave[] mounts;
@@ -67,7 +68,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 49;
+        public const int ProtocolVersion = 50;
         public const string MenuScene = "MainMenu";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;
@@ -116,6 +117,7 @@ namespace Workerborn
         public string LocalPlayerId { get; private set; }
         public string LocalPlayerName => joinName;
         public VillageSave InitialCharacter { get; private set; }
+        internal bool FirstWorldArrival { get; private set; }
         public CampaignStatus Status { get; private set; }
         public bool Submitting => waitingForRequest != 0 || leaveBy > 0;
         internal bool AwaitingAutomaticHarvest => waitingForRequest != 0 && waitingForAutomaticHarvest;
@@ -386,7 +388,11 @@ namespace Workerborn
                         return;
                     }
                     if ((Online || newCharacter) && !SaveWorld())
+                    {
+                        if (newCharacter)
+                            authority.DiscardUnstoredCharacter(profile);
                         throw new IOException("The selected world could not be saved.");
+                    }
                     CommitInitial(profile, Online ? authority.Status(localIdentity, true) : null);
                 }
             }
@@ -503,6 +509,7 @@ namespace Workerborn
         {
             LocalPlayerId = profile.id;
             InitialCharacter = profile.character;
+            FirstWorldArrival = profile.FirstWorldArrival;
             Status = status;
         }
 
@@ -510,6 +517,7 @@ namespace Workerborn
         {
             village = game;
             InitialCharacter = null;
+            FirstWorldArrival = false;
             Busy = false;
             if (Online)
             {
@@ -1058,7 +1066,7 @@ namespace Workerborn
                 }
                 if (newDedicatedCharacter && !SaveWorld())
                 {
-                    authority.TryDeleteCharacter(joined.id, () => true, out _);
+                    authority.DiscardUnstoredCharacter(joined);
                     Send(connection, new SessionPacket { type = SessionMessage.Error, message = "월드에 새 캐릭터를 저장하지 못했어요." });
                     return;
                 }
@@ -1072,6 +1080,7 @@ namespace Workerborn
             Send(connection, new SessionPacket
             {
                 type = SessionMessage.Welcome, character = profile.character, player = profile.id, token = token, woodland = authority.Woodland,
+                firstWorldArrival = profile.FirstWorldArrival,
                 mounts = authority.Mounts(), harvestSites = authority.HarvestSites(),
                 harvestRevision = authority.HarvestRevision, harvestEra = authority.World.era, harvestDay = authority.World.day,
                 status = authority.Status(connection.Identity, CanManageProfile(connection.Identity)), name = profile.name
@@ -1195,6 +1204,7 @@ namespace Workerborn
                 LocalPlayerId = packet.player;
                 joinName = packet.name;
                 InitialCharacter = packet.character;
+                FirstWorldArrival = packet.firstWorldArrival;
                 initialWoodland = packet.woodland;
                 ReceiveHarvestStock(packet.harvestSites, packet.harvestRevision, packet.harvestEra, packet.harvestDay);
                 initialMounts = packet.mounts;
@@ -1512,6 +1522,7 @@ namespace Workerborn
             dedicatedWorldKey = null;
             LocalPlayerId = null;
             InitialCharacter = null;
+            FirstWorldArrival = false;
             Status = null;
             initialWoodland = null;
             initialMounts = null;

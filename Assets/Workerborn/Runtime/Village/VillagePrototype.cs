@@ -83,6 +83,7 @@ namespace Workerborn
         private VillageSave restoredWorld;
         private float nextSave;
         private bool initialized;
+        private bool firstWorldArrival;
         private bool IsAppearanceTrial { get; set; }
         private int layoutPreviewEra;
         private bool IsLayoutPreview => layoutPreviewEra > 0;
@@ -227,6 +228,7 @@ namespace Workerborn
                     MarkOnline();
                 Session.InitializeAuthority(rules, AuthoredSites(), spawnPoint.position, rebirthZone);
                 restoredWorld = Session.InitialCharacter;
+                firstWorldArrival = restoredWorld != null && Session.FirstWorldArrival;
                 if (restoredWorld != null)
                     State = VillageState.Restore(restoredWorld, rules);
             }
@@ -349,8 +351,12 @@ namespace Workerborn
 
         private void Start()
         {
-            if (initialized && State.AwaitingIncarnation)
+            if (!initialized)
+                return;
+            if (State.AwaitingIncarnation)
                 EnterClouds();
+            else if (firstWorldArrival)
+                OpenCampIntroduction();
         }
 
         internal static bool BindCharacter(CharacterActor actor)

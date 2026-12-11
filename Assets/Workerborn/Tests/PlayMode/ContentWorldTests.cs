@@ -140,6 +140,12 @@ namespace Workerborn.Tests
             Assert.That(game.State.AwaitingIncarnation || game.InRebirthZone, Is.False);
             Assert.That(game.State.LifeLook, Is.EqualTo(chosen));
             Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(chosen));
+            yield return Until(() => game.Hud.CurrentDialogue is { WalkQuest: { Kind: QuestKind.CampArrival } }, 8f);
+            Assert.That(game.Hud.ConversationTarget, Is.SameAs(game.CampLeader));
+            Assert.That(game.Hud.CurrentDialogue.LineActor, Is.SameAs(game.CampLeader.GetComponent<HarvestWorker>()));
+            yield return Until(() => !game.IsWorldTransitioning && game.Worker.IsWalking, 8f);
+            game.Hud.CloseDialogue();
+            Assert.That(game.Hud.IsDialogueOpen, Is.False);
 
             VillageSession.Instance.ReturnToMenu();
             yield return Until(() => SceneManager.GetActiveScene().path == menuPath && Object.FindFirstObjectByType<FrontEndMenu>() != null, 10f);
@@ -183,7 +189,10 @@ namespace Workerborn.Tests
             VillageSession.Instance.SinglePlayer(catalog.worlds.Single(), catalog.characters.Single());
             yield return Until(() => SceneManager.GetActiveScene().path == campPath, 10f);
             scene = SceneManager.GetActiveScene();
-            Assert.That(Object.FindFirstObjectByType<VillagePrototype>().State.Gold, Is.EqualTo(31));
+            yield return null;
+            var reopened = Object.FindFirstObjectByType<VillagePrototype>();
+            Assert.That(reopened.State.Gold, Is.EqualTo(31));
+            Assert.That(reopened.Hud.IsDialogueOpen, Is.False);
             Assert.That(File.ReadAllBytes(oldSave), Is.EqualTo(original));
         }
 

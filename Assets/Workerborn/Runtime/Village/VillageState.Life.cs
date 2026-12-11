@@ -11,6 +11,7 @@ namespace Workerborn
         public int era = 1;
         public int clockVersion;
         public CampPhase campStage;
+        public bool campClearingFound;
         public double campEstablishedAt = -1d;
         public EraProjectSave eraProject;
         public int day = 1;
@@ -245,7 +246,7 @@ namespace Workerborn
             mapId = Rules.MapId,
             era = Era,
             clockVersion = VillageCalendar.ClockVersion,
-            campStage = CampStage, campEstablishedAt = CampEstablishedAt, eraProject = eraProject,
+            campStage = CampStage, campClearingFound = CampClearingFound, campEstablishedAt = CampEstablishedAt, eraProject = eraProject,
             day = Day,
             minute = Minute,
             farmLevel = FarmLevel,
@@ -305,6 +306,8 @@ namespace Workerborn
             nutritionAt = world.Clock;
             thermalAt = world.Clock;
             ApplyWorld(world);
+            if (Journey == SoulJourney.Refugee && CampIsOperating)
+                TryAcceptCampWork(Rules.Story.campLeaderId);
         }
 
         internal bool NeedsRest => !AwaitingIncarnation && Health <= 0;

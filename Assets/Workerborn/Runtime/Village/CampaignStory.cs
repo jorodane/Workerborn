@@ -70,6 +70,7 @@ namespace Workerborn
         public CampPhase CampStage { get; private set; }
         public SoulJourney Journey { get; private set; }
         public double CampEstablishedAt { get; private set; } = -1d;
+        private bool campClearingFound;
         private EraProjectSave eraProject;
         private string acceptedEraGoal;
         public EraGoalRule EraGoal => Rules.Story?.Goal(Era);
@@ -81,8 +82,11 @@ namespace Workerborn
             (Journey == SoulJourney.AwaitingGuide || acceptedEraGoal != EraGoal?.id);
         public bool EraGoalProposed => EraGoal != null && eraProject?.goalId == EraGoal.id && eraProject.proposed && EraMaterialsDelivered;
         public bool EraMaterialsDelivered => EraGoal != null && EraGoal.materials.All(row => DeliveredFor(row.itemId) >= RequiredFor(row));
-        internal bool CampArrivalComplete => Journey != SoulJourney.Refugee || string.IsNullOrEmpty(Rules.Story?.campArrivalQuestId) ||
+        private bool CampIsOperating => CampStage is CampPhase.Survival or CampPhase.Searching or CampPhase.Journey;
+        internal bool CampClearingFound => campClearingFound || CampIsOperating ||
+            !string.IsNullOrEmpty(Rules.Story?.campArrivalQuestId) &&
             TryGetQuestWalk(Rules.Story.campArrivalQuestId, out var arrival) && arrival.checkpoint > 0;
+        internal bool CampArrivalComplete => Journey != SoulJourney.Refugee || string.IsNullOrEmpty(Rules.Story?.campArrivalQuestId) || CampClearingFound;
         internal bool CanBeginCampWork => IsPrologue && Journey == SoulJourney.Refugee && CampArrivalComplete;
         internal bool ReturningFromEra => HasStartedJourney && AwaitingIncarnation && acceptedEraGoal != null && acceptedEraGoal != EraGoal?.id;
         internal bool HasEraQuest => HasStartedJourney && EraGoal != null && acceptedEraGoal == EraGoal.id;
@@ -227,6 +231,7 @@ namespace Workerborn
                 return;
             CampStage = Enum.IsDefined(typeof(CampPhase), save.campStage) ? save.campStage : CampPhase.Establish;
             Journey = Enum.IsDefined(typeof(SoulJourney), save.journey) ? save.journey : SoulJourney.None;
+            campClearingFound = save.campClearingFound;
             CampEstablishedAt = double.IsFinite(save.campEstablishedAt) ? Math.Clamp(save.campEstablishedAt, -1d, WorldMinute) : -1d;
             acceptedEraGoal = save.acceptedEraGoal;
             eraProject = NormalizeEraProject(save.eraProject);
@@ -252,12 +257,14 @@ namespace Workerborn
             if (!HasJourneyStory)
                 return false;
             CampPhase nextStage = world.campStage == CampPhase.None ? CampPhase.Journey : world.campStage;
-            bool changed = CampStage != nextStage || CampEstablishedAt != world.campEstablishedAt;
+            bool changed = CampStage != nextStage || CampEstablishedAt != world.campEstablishedAt ||
+                world.campClearingFound && !campClearingFound;
             bool projectChanged = eraProject?.goalId != world.eraProject?.goalId || eraProject?.proposed != world.eraProject?.proposed;
             if (!projectChanged && world.eraProject?.delivered != null)
                 projectChanged = world.eraProject.delivered.Any(row => row != null && DeliveredFor(row.itemId) != row.quantity);
             CampStage = nextStage;
             CampEstablishedAt = world.campEstablishedAt;
+            campClearingFound |= world.campClearingFound;
             if (projectChanged || eraProject?.goalId != EraGoal?.id && eraProject != null)
                 eraProject = NormalizeEraProject(world.eraProject);
             return changed || projectChanged;
