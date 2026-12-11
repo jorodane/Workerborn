@@ -34,7 +34,9 @@ namespace Workerborn
         internal NpcRoutine Routine { get; set; }
         internal NpcActivity CurrentActivity => Routine != null && Routine.isActiveAndEnabled ? Routine.Activity : NpcActivity.Idle;
         public override Vector3 NamePosition => remote != null ? remote.NamePosition :
-            Routine?.IsSeated == true && TryGetComponent<CharacterActor>(out var actor) ? actor.NamePosition : base.NamePosition;
+            TryGetComponent<CharacterActor>(out var actor) &&
+            (Routine?.IsSeated == true || TryGetComponent<HarvestWorker>(out var worker) && worker.IsResting)
+                ? actor.NamePosition : base.NamePosition;
 
         internal void BindRemote(RemoteVillagePlayer peer, string name)
         {
@@ -49,7 +51,23 @@ namespace Workerborn
             _ => InteractionCursor.Talk
         };
 
-        protected override void Interact(HarvestWorker worker) => worker.CommandInteract(this);
+        public override string InteractionVerbFor(HarvestWorker worker)
+        {
+            if (TryGetComponent<HarvestWorker>(out var resident))
+            {
+                if (resident.IsSleeping)
+                    return "잠자는 중";
+                if (resident.IsWaking)
+                    return "일어나는 중";
+            }
+            return InteractionVerb;
+        }
+
+        protected override void Interact(HarvestWorker worker)
+        {
+            if (worker.Village?.ReportUnavailableConversation(worker, this) != true)
+                worker.CommandInteract(this);
+        }
         protected override void OnArrived(VillagePrototype village, HarvestWorker worker) => village?.BeginConversation(worker, this);
 
         public bool IsTopicAvailable(VillagePrototype village, DialogueAction action) => village.FindDialogueTopic(this, action) != null;
@@ -59,6 +77,14 @@ namespace Workerborn
 
         public override void AddContextActions(VillagePrototype village, List<WorldContextAction> actions)
         {
+            if (TryGetComponent<HarvestWorker>(out var resident) && resident.IsResting)
+            {
+                actions.Add(new WorldContextAction(InteractionVerbFor(village.Worker), () =>
+                    village.ReportUnavailableConversation(village.Worker, this)));
+                if (village.CanWakeForQuest(this))
+                    actions.Add(new WorldContextAction("깨우기", () => village.RequestQuestWake(this)));
+                return;
+            }
             base.AddContextActions(village, actions);
             if (Role == VillageRole.NoticeBoard)
                 return;

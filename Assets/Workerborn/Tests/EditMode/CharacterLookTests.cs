@@ -25,10 +25,27 @@ namespace Workerborn.Tests
             Assert.That(CharacterLook.TryFromSelection(underwearLook.ToSelection(), out var restored), Is.True);
             Assert.That(restored, Is.EqualTo(underwearLook));
             var armored = new CharacterLook { body = 1, hair = 13, face = 3, outfit = 12 };
-            Assert.That(armored.ToSelection(), Is.EqualTo(2 * CharacterLook.HairCount * CharacterLook.OutfitCount * CharacterLook.FaceCount - 1));
+            Assert.That(armored.ToSelection(), Is.EqualTo(935));
             Assert.That(CharacterLook.TryFromSelection(armored.ToSelection(), out restored), Is.True);
             Assert.That(restored, Is.EqualTo(armored));
-            Assert.That(CharacterLook.TryFromSelection(underwearLook.ToSelection() + 1, out _), Is.False);
+            Assert.That(underwearLook.ToSelection(), Is.EqualTo(1013));
+        }
+
+        [Test]
+        public void StylizedHairSelectionsRoundTripAfterTheOriginalP09Choices()
+        {
+            int selection = 1014;
+            for (int body = 0; body < 2; body++)
+            for (int hair = CharacterLook.NativeHairCount + 1; hair <= CharacterLook.HairCount; hair++)
+            for (int outfit = 0; outfit <= CharacterLook.OutfitCount; outfit++)
+            for (int face = 1; face <= CharacterLook.FaceCount; face++)
+            {
+                var look = new CharacterLook { body = body, hair = hair, outfit = outfit, face = face };
+                Assert.That(look.ToSelection(), Is.EqualTo(selection));
+                Assert.That(CharacterLook.TryFromSelection(selection++, out var decoded), Is.True);
+                Assert.That(decoded, Is.EqualTo(look));
+            }
+            Assert.That(CharacterLook.TryFromSelection(selection, out _), Is.False);
         }
 
         [Test]

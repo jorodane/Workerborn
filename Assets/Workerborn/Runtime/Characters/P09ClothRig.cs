@@ -47,7 +47,7 @@ namespace Workerborn
 
         internal static bool IsHair(string name) =>
             name.Length == 7 && name.StartsWith("Hair_", StringComparison.Ordinal) &&
-            int.TryParse(name.Substring(5), out int index) && index >= 1 && index <= CharacterLook.HairCount;
+            int.TryParse(name.Substring(5), out int index) && index >= 1 && index <= CharacterLook.NativeHairCount;
 
         private static bool StrandGroup(string name) =>
             name.StartsWith("Hair_", StringComparison.OrdinalIgnoreCase) && name.EndsWith("_Root", StringComparison.OrdinalIgnoreCase);

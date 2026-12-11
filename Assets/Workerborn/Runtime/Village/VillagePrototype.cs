@@ -258,6 +258,7 @@ namespace Workerborn
             InitializeTimber();
             RestoreWorldObjects();
             RestoreVillageCharacters();
+            AssignLocalHomeBed();
             SettleLegacyNpcDrops();
             lighting?.SetCalendar(State.Rules.Calendar);
             lighting?.SetDate(State.Day, State.Minute);
@@ -391,6 +392,8 @@ namespace Workerborn
 
         public void OpenConversation(VillageInteractable target, DialogueAction? topic = null)
         {
+            if (target == null || worker.IsResting || ReportUnavailableConversation(worker, target))
+                return;
             var walk = topic == null ? AvailableQuestWalk(target) : null;
             PrepareConversation(worker, target);
             hud.OpenDialogueTopic(target, topic.HasValue ? FindDialogueTopic(target, topic.Value) : null, walk);
@@ -398,12 +401,16 @@ namespace Workerborn
 
         internal void OpenConversationTopic(VillageInteractable target, DialogueTopicDefinition topic)
         {
+            if (target == null || worker.IsResting || ReportUnavailableConversation(worker, target))
+                return;
             PrepareConversation(worker, target);
             hud.OpenDialogueTopic(target, topic);
         }
 
         internal void BeginConversation(HarvestWorker speaker, VillageInteractable target)
         {
+            if (target == null || speaker.IsResting || ReportUnavailableConversation(speaker, target))
+                return;
             if (speaker.IsLocallyControlled)
             {
                 if (hud.IsSpeakingWith(target))
@@ -731,14 +738,18 @@ namespace Workerborn
             hud.ShowFloatingText(source.transform.position + Vector3.up * 2.1f, "LEVEL UP", new Color(1f, 0.88f, 0.5f));
         }
 
-        public void Sleep(bool paidRoom) => SleepInBed(CurrentInterior?.Bed, paidRoom);
+        public void Sleep(bool paidRoom)
+        {
+            var home = HomeBedFor(worker);
+            SleepInBed(home != null && home.Room == CurrentInterior ? home : CurrentInterior?.Bed, paidRoom);
+        }
 
         internal void SleepInBed(VillageBed bed, bool paidRoom) => SleepInBed(worker, bed, paidRoom);
 
         internal void SleepInBed(HarvestWorker sleeper, VillageBed bed, bool paidRoom)
         {
             var state = sleeper.CharacterState;
-            if (!sleeper.AcceptsInteractionCommands || state.AwaitingIncarnation || bed == null || !bed.CanInteract || BedInUse(bed, sleeper) ||
+            if (!sleeper.AcceptsInteractionCommands || state.AwaitingIncarnation || !CanUseBed(sleeper, bed) ||
                 !sleeper.SharesMap(bed.transform.position) || !sleeper.InReach(bed.Approach.position, .9f))
                 return;
             if (paidRoom && state.Gold < state.Rules.RoomPrice)
@@ -799,25 +810,17 @@ namespace Workerborn
 
         private void WakeAtLodging(HarvestWorker sleeper)
         {
+            var home = HomeBedFor(sleeper);
+            if (CanUseBed(sleeper, home) && TryWakeInBed(sleeper, home))
+                return;
             var room = GuestRoomForRecovery(sleeper);
-            VillageBed bed = null;
             if (room != null)
-                foreach (var candidate in room.Beds)
-                    if (candidate != null && candidate.CanInteract && !BedInUse(candidate, sleeper))
-                    {
-                        bed = candidate;
-                        break;
-                    }
-            if (bed == null)
-                room = null;
-            var arrival = bed != null ? bed.Approach : restPoint;
-            bool arrived = TryWarpCharacter(sleeper, arrival.position, room);
-            if (!arrived && room != null)
-            {
-                room = null;
-                arrival = restPoint;
-                arrived = TryWarpCharacter(sleeper, arrival.position);
-            }
+                foreach (var bed in room.Beds)
+                    if (bed != home && CanUseBed(sleeper, bed) && TryWakeInBed(sleeper, bed))
+                        return;
+
+            var arrival = restPoint;
+            bool arrived = TryWarpCharacter(sleeper, arrival.position);
             if (!arrived)
             {
                 sleeper.StandUpFromBed();
@@ -828,9 +831,17 @@ namespace Workerborn
                 sleeper.transform.rotation = arrival.rotation;
                 if (sleeper.IsLocallyControlled)
                     RefreshAfterTravel();
-                if (room != null)
-                    sleeper.BeginBedRest(bed, WorkerRestPose.Wake);
             }
+        }
+
+        private bool TryWakeInBed(HarvestWorker sleeper, VillageBed bed)
+        {
+            if (bed.Room == null || !TryWarpCharacter(sleeper, bed.Approach.position, bed.Room))
+                return false;
+            if (sleeper.IsLocallyControlled)
+                RefreshAfterTravel();
+            sleeper.BeginBedRest(bed, WorkerRestPose.Wake);
+            return true;
         }
 
         private void ResetDailyResources()
@@ -903,6 +914,7 @@ namespace Workerborn
             if (dayChanged)
                 ResetDailyResources();
             hud.CloseDialogue();
+            AssignLocalHomeBed();
             if (State.AwaitingIncarnation)
             {
                 if (!InRebirthZone)

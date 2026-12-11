@@ -125,9 +125,12 @@ namespace Workerborn.Tests
                 Assert.That(bench.GetComponentsInChildren<SeatSlot>(true), Is.Not.Empty);
             }
             var tent = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Workerborn/Prefabs/Camp/RefugeeTentInterior.prefab");
-            Assert.That(tent.GetComponentsInChildren<VillageBed>(true).Length, Is.EqualTo(4));
-            Assert.That(tent.GetComponentsInChildren<VillageBed>(true).All(bed =>
-                bed.DisplayName == "공용 침상" && bed.Approach != null && bed.Pose != null && bed.SeatEdge != null), Is.True);
+            var beds = tent.GetComponentsInChildren<VillageBed>(true);
+            Assert.That(beds.Length, Is.EqualTo(4));
+            Assert.That(beds.Select(bed => bed.HomeSlot).Distinct().Count(), Is.EqualTo(4));
+            Assert.That(beds.Count(bed => bed.AssignAutomatically), Is.EqualTo(1));
+            Assert.That(beds.Count(bed => !string.IsNullOrEmpty(bed.DefaultResidentOwner)), Is.EqualTo(3));
+            Assert.That(beds.All(bed => bed.Approach != null && bed.Pose != null && bed.SeatEdge != null), Is.True);
         }
 
         [Test]

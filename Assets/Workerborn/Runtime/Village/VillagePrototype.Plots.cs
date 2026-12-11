@@ -56,6 +56,7 @@ namespace Workerborn
                         Debug.LogError("Initial facility must be registered and fit its plot.", plot);
                 }
             }
+            RegisterHomeBedRules(rules);
             return rules;
         }
 
@@ -70,6 +71,7 @@ namespace Workerborn
                 return false;
             }
             RefreshBuiltPlots();
+            AssignLocalHomeBed();
             hud.ShowToast(State.LastMessage);
             hud.RefreshWindows();
             SaveGame(false);

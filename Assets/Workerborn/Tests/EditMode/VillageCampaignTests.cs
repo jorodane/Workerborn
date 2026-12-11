@@ -27,6 +27,44 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void HomeBedsKeepUniqueOwnersAcrossCheckpointAndReload()
+        {
+            var rules = Rules();
+            const string room = "camp/room";
+            string residentBed = VillageBedId("resident"), first = VillageBedId("first"), second = VillageBedId("second");
+            rules.HomeBeds.Add(residentBed, new HomeBedRule(residentBed, room, null, null, "npc:resident", false));
+            rules.HomeBeds.Add(first, new HomeBedRule(first, room, null, null, null, true));
+            rules.HomeBeds.Add(second, new HomeBedRule(second, room, null, null, null, false));
+            var campaign = new VillageCampaign(rules, Sites, 0f, 0f);
+            Assert.That(campaign.Connect("a", "하나", out var sender), Is.True);
+            Assert.That(campaign.Connect("b", "둘", out var visitor), Is.True);
+            Incarnate(campaign, "a");
+            Incarnate(campaign, "b");
+
+            var inside = sender.character;
+            inside.interior.id = room;
+            Assert.That(campaign.Checkpoint("a", inside), Is.True);
+            Assert.That(campaign.Perform("a", CampaignAction.ClaimHomeBed, residentBed, 0, false, out _), Is.False);
+            Assert.That(campaign.Perform("a", CampaignAction.ClaimHomeBed, first, 0, false, out _), Is.True);
+            Assert.That(campaign.Perform("b", CampaignAction.ClaimHomeBed, second, 0, false, out _), Is.False);
+            var otherInside = visitor.character;
+            otherInside.interior.id = room;
+            otherInside.homeBedClaims = new[] { new HomeBedClaim { bedId = first, ownerId = visitor.id } };
+            Assert.That(campaign.Checkpoint("b", otherInside), Is.True);
+            Assert.That(campaign.Perform("b", CampaignAction.ClaimHomeBed, first, 0, false, out _), Is.False);
+            Assert.That(campaign.Perform("a", CampaignAction.ClaimHomeBed, second, 0, false, out _), Is.True);
+
+            var restored = new VillageCampaign(rules, Sites, 0f, 0f, campaign.Export());
+            var state = VillageState.Restore(restored.Profile("a").character, rules);
+            Assert.That(state.HomeBedFor(sender.id)?.Id, Is.EqualTo(second));
+            Assert.That(state.HomeBedFor("npc:resident")?.Id, Is.EqualTo(residentBed));
+            Assert.That(state.AssignAutomaticHomeBed(visitor.id, visitor.name), Is.True);
+            Assert.That(state.HomeBedFor(visitor.id)?.Id, Is.EqualTo(first));
+
+            static string VillageBedId(string slot) => room + "/bed/" + slot;
+        }
+
+        [Test]
         public void PeerHandoffUsesBothFreshInventoriesAndConservesTheHeldStack()
         {
             var rules = Rules();

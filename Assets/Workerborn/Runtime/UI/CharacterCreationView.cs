@@ -71,6 +71,11 @@ namespace Workerborn
         [SerializeField] private GameObject standaloneInput;
         [SerializeField] private GameObject standaloneCamera;
 
+        private const int StylizedHairPageSize = 16;
+        private AppearanceChoiceCell[] hairCells;
+        private int hairPage, lastHairPage;
+        private TMP_Text hairTitle;
+        private Button previousHairPage, nextHairPage;
         private CharacterCreationFlow.Request request;
         private VillagePrototype world;
         private CharacterLook original, draft;
@@ -226,7 +231,8 @@ namespace Workerborn
                 Array.Empty<AppearanceChoiceCell>();
             foreach (var part in new[] { AppearanceControl.Body, AppearanceControl.Hair, AppearanceControl.Face, AppearanceControl.Expression })
             {
-                var range = CharacterLook.RangeOf(part);
+                var range = part == AppearanceControl.Hair ? (Minimum: 1, Maximum: CharacterLook.NativeHairCount) :
+                    CharacterLook.RangeOf(part);
                 if (!choices.Where(cell => cell.Part == part).Select(cell => cell.Value).OrderBy(n => n)
                     .SequenceEqual(Enumerable.Range(range.Minimum, range.Maximum - range.Minimum + 1)))
                     missing.Add(part + " choice grid");
@@ -277,9 +283,11 @@ namespace Workerborn
 
         private bool BindAppearanceControls()
         {
+            AddHairPager();
             foreach (var cell in choices)
                 if (!cell.Bind(ChangePart))
                     return false;
+            ShowSelectedHairPage();
             foreach (var selector in morphSelectors)
             {
                 var row = selector;
@@ -337,6 +345,68 @@ namespace Workerborn
             tabBar.SetActive(true);
         }
 
+        private void AddHairPager()
+        {
+            var library = P09StylizedHairLibrary.Shared;
+            if (library == null || library.Count == 0 || library.Previews == null)
+                return;
+            var authored = choices.Where(cell => cell.Part == AppearanceControl.Hair).OrderBy(cell => cell.Value).ToArray();
+            var parent = authored[0].transform.parent;
+            hairCells = new AppearanceChoiceCell[StylizedHairPageSize];
+            Array.Copy(authored, hairCells, authored.Length);
+            for (int i = authored.Length; i < hairCells.Length; i++)
+            {
+                var cell = Instantiate(authored[authored.Length - 1], parent);
+                ((RectTransform)cell.transform).anchoredPosition = new Vector2((i % 4 - 1.5f) * 78f, 88f - i / 4 * 78f);
+                hairCells[i] = cell;
+            }
+            choices = choices.Concat(hairCells.Skip(authored.Length)).ToArray();
+            hairTitle = parent.Find("Hair title")?.GetComponent<TMP_Text>();
+            lastHairPage = (library.Count + StylizedHairPageSize - 1) / StylizedHairPageSize;
+            previousHairPage = PageButton(previousBeard, "Previous hair page", -133f, -1);
+            nextHairPage = PageButton(nextBeard, "Next hair page", 133f, 1);
+
+            Button PageButton(Button template, string name, float x, int direction)
+            {
+                var button = Instantiate(template, parent);
+                button.name = name;
+                var rect = (RectTransform)button.transform;
+                rect.anchoredPosition = new Vector2(x, 130f);
+                rect.sizeDelta = new Vector2(33f, 25f);
+                button.onClick = new Button.ButtonClickedEvent();
+                button.onClick.AddListener(() =>
+                {
+                    if (!CanEdit(AppearanceControl.Hair))
+                        return;
+                    ShowHairPage(hairPage + direction);
+                    RefreshLook();
+                });
+                return button;
+            }
+        }
+
+        private void ShowSelectedHairPage()
+        {
+            ShowHairPage(draft.hair <= CharacterLook.NativeHairCount ? 0 :
+                1 + (draft.hair - CharacterLook.NativeHairCount - 1) / StylizedHairPageSize);
+        }
+
+        private void ShowHairPage(int page)
+        {
+            if (hairCells == null)
+                return;
+            hairPage = Mathf.Clamp(page, 0, lastHairPage);
+            int first = hairPage == 0 ? 1 : CharacterLook.NativeHairCount + 1 + (hairPage - 1) * StylizedHairPageSize;
+            int last = hairPage == 0 ? CharacterLook.NativeHairCount : CharacterLook.HairCount;
+            for (int i = 0; i < hairCells.Length; i++)
+            {
+                int value = first + i;
+                hairCells[i].SetHairOption(value <= last ? value : 0);
+            }
+            if (hairTitle != null)
+                hairTitle.text = $"머리  {hairPage + 1}/{lastHairPage + 1}";
+        }
+
         private bool CanEdit(AppearanceControl part) => AllowsEditorInput &&
             world.PlayerActor.Appearance.UsesP09 && CharacterLook.Available(part, draft);
 
@@ -364,6 +434,8 @@ namespace Workerborn
             if (!AllowsEditorInput)
                 return;
             draft = draft.RestoreCategory(tab, original);
+            if (tab == AppearanceCategory.Basic)
+                ShowSelectedHairPage();
             RefreshLook();
         }
 
@@ -372,12 +444,18 @@ namespace Workerborn
             if (!AllowsEditorInput)
                 return;
             draft = original;
+            ShowSelectedHairPage();
             RefreshLook();
         }
 
         private void RefreshLook()
         {
             bool supported = world.PlayerActor.Appearance.UsesP09;
+            if (previousHairPage != null)
+            {
+                previousHairPage.interactable = supported && hairPage > 0;
+                nextHairPage.interactable = supported && hairPage < lastHairPage;
+            }
             foreach (var cell in choices)
                 cell.Refresh(draft, supported);
             foreach (var selector in morphSelectors)

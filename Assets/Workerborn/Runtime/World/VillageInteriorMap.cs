@@ -19,6 +19,7 @@ namespace Workerborn
         [SerializeField, Tooltip("Restrict access to NPCs explicitly permitted to use this interior.")]
         private bool restrictNpcAccess;
         private Texture2D mapImage;
+        private VillageBed[] beds;
 
         internal VillageBuildingDoor Entrance { get; private set; }
         internal VillageInteriorMap Lobby { get; private set; }
@@ -27,7 +28,7 @@ namespace Workerborn
         internal VillageBuildingDoor GuestRoomDoor => guestRoomDoor;
         internal Transform ResidentSpawnPoint => residentSpawnPoint != null ? residentSpawnPoint : arrival;
         internal VillageBed Bed => bed;
-        internal VillageBed[] Beds => GetComponentsInChildren<VillageBed>(true);
+        internal VillageBed[] Beds => beds ?? GetComponentsInChildren<VillageBed>(true);
         internal string Id { get; private set; }
         internal string MapName => !string.IsNullOrWhiteSpace(mapName) ? mapName :
             Lobby != null ? "내 여관방" : GuestRoom != null ? "여관 로비" : $"{Entrance.DisplayName} 내부";
@@ -47,6 +48,9 @@ namespace Workerborn
             Entrance = entrance;
             Lobby = lobby;
             Area = Floor.bounds;
+            beds = GetComponentsInChildren<VillageBed>(true);
+            foreach (var roomBed in beds)
+                roomBed.BindRoom(game, this);
             navigation.Activate(useBakedData: false);
             exit.Bind(game, this);
         }

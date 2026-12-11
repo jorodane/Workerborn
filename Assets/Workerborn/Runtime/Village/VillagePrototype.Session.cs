@@ -265,6 +265,7 @@ namespace Workerborn
                 case CampaignAction.ReceiveEraGoal: return ApplyLocalAction(State.TryReceiveEraGoal);
                 case CampaignAction.ContributeEraGoal: return Perform(() => State.TryContributeEraGoal(argument));
                 case CampaignAction.ProposeEraGoal: return Perform(() => State.TryProposeEraGoal(argument));
+                case CampaignAction.ClaimHomeBed: return Perform(() => State.TryClaimHomeBed(BedOwnerId(worker), LegendPlayerName, argument));
                 default: return false;
             }
         }
@@ -298,8 +299,8 @@ namespace Workerborn
                 return true;
             foreach (var resident in villageCharacters.Values)
                 if (resident != null && resident != excluding && resident.isActiveAndEnabled &&
-                    (resident.OccupiesBed(bed) || excluding != null && !excluding.IsLocallyControlled &&
-                     resident.TryGetComponent<NpcRoutine>(out var routine) && routine.ReservesBed(bed)))
+                    (resident.OccupiesBed(bed) || resident.TryGetComponent<NpcRoutine>(out var routine) &&
+                     routine.isActiveAndEnabled && routine.ReservesBed(bed)))
                     return true;
             foreach (var peer in peers.Values)
                 if (peer != null && peer.Character != null && peer.Character != excluding && peer.Character.IsResting &&

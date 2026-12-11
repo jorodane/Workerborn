@@ -18,7 +18,7 @@ namespace Workerborn
         AcceptFoundation, DeliverTimber, SelectFarmSite, DonateGold, DonateItems,
         Rebirth, VoteForEra, AnnounceEra, ParticipateInEra, CancelAnnouncement,
         RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation, CancelIncarnationDeparture,
-        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal
+        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed
     }
 
     [Serializable]
@@ -220,6 +220,15 @@ namespace Workerborn
             if (string.IsNullOrEmpty(profile.portableId))
                 profile.portableId = portableId;
             ApplyWorld(profile.character);
+            if (rules.HomeBeds.Count > 0 && !profile.character.awaitingIncarnation)
+            {
+                var resident = VillageState.Restore(profile.character, rules);
+                if (resident.AssignAutomaticHomeBed(profile.id, profile.name))
+                {
+                    World.homeBedClaims = resident.ExportWorld().homeBedClaims;
+                    ApplyWorld(profile.character);
+                }
+            }
             connected.Add(identity);
             var avatar = new SessionAvatar { id = profile.id, name = name, look = look.Validated() };
             SetAvatarStart(profile.character, avatar);
@@ -564,6 +573,8 @@ namespace Workerborn
                 CampaignAction.ReceiveEraGoal => state.TryReceiveEraGoal(),
                 CampaignAction.ContributeEraGoal => state.TryContributeEraGoal(argument),
                 CampaignAction.ProposeEraGoal => state.TryProposeEraGoal(argument),
+                CampaignAction.ClaimHomeBed => argument != null && rules.HomeBeds.TryGetValue(argument, out var bed) &&
+                    profile.character.interior.id == bed.RoomId && state.TryClaimHomeBed(profile.id, profile.name, argument),
                 _ => false
             };
             message = state.LastMessage;
@@ -573,6 +584,8 @@ namespace Workerborn
                 DropCarriedTimber(profile);
             if (action == CampaignAction.DepartIncarnation)
                 EndConversationsFor(profile.id);
+            if (action is CampaignAction.BuildFacility or CampaignAction.Incarnate)
+                state.AssignAutomaticHomeBed(profile.id, profile.name);
             World = state.ExportWorld();
             SaveCharacter(profile, state, action is CampaignAction.Rebirth or CampaignAction.Incarnate or CampaignAction.MakeWish);
             return true;
@@ -718,6 +731,7 @@ namespace Workerborn
             save.farmUpgradePending = World.expansionReady;
             save.characterLimit = World.characterLimit;
             save.requirementCharacters = World.requirementCharacters;
+            save.homeBedClaims = World.homeBedClaims;
             save.legend = World.legend;
             if (save.jobStatus == (int)JobStatus.Active)
             {

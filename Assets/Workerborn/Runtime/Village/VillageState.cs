@@ -123,6 +123,7 @@ namespace Workerborn
         public int timberDelivered;
         public int characterLimit;
         public int requirementCharacters = 1;
+        public HomeBedClaim[] homeBedClaims = Array.Empty<HomeBedClaim>();
         public int lifetimeTimber;
         public WoodcuttingLegend legend;
         public float minute = 480f;
@@ -1058,6 +1059,7 @@ namespace Workerborn
                 timberDelivered = TimberDelivered,
                 characterLimit = CharacterLimit,
                 requirementCharacters = RequirementCharacters,
+                homeBedClaims = homeBeds,
                 lifetimeTimber = LifetimeTimber,
                 legend = Legend,
                 minute = Minute,
@@ -1234,6 +1236,7 @@ namespace Workerborn
             };
             state.RestoreIncarnationState(save);
             state.RestoreStory(save);
+            state.ApplyHomeBedClaims(save.homeBedClaims);
             state.RestoreNeedState(save);
             state.RestoreSkills(save);
             state.RestoreHarvestAcquisitions(save);

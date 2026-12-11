@@ -73,7 +73,11 @@ namespace Workerborn
     [Serializable]
     public struct CharacterLook
     {
-        public const int HairCount = 13;
+        internal const int NativeHairCount = 13;
+        internal const int StylizedHairCount = 40;
+        public const int HairCount = NativeHairCount + StylizedHairCount;
+        private const int LegacyArmoredSelections = 2 * NativeHairCount * OutfitCount * FaceCount;
+        private const int NativeSelections = LegacyArmoredSelections + 2 * NativeHairCount * FaceCount;
         public const int OutfitCount = 12;
         public const int FaceCount = 3;
         public const int HairColorCount = 9;
@@ -292,12 +296,13 @@ namespace Workerborn
         internal int ToSelection()
         {
             var look = Validated();
-            // Append underwear-only selections after the existing legacy
-            // four-part IDs so older armored character IDs never change.
+            if (look.hair > NativeHairCount)
+                return NativeSelections + ((look.body * StylizedHairCount + look.hair - NativeHairCount - 1) *
+                    (OutfitCount + 1) + look.outfit) * FaceCount + look.face - 1;
+            // Keep all previously saved P09 look IDs, including underwear-only looks.
             if (look.outfit == 0)
-                return 2 * HairCount * OutfitCount * FaceCount +
-                    (look.body * HairCount + look.hair - 1) * FaceCount + look.face - 1;
-            return ((look.body * HairCount + look.hair - 1) * OutfitCount + look.outfit - 1) * FaceCount + look.face - 1;
+                return LegacyArmoredSelections + (look.body * NativeHairCount + look.hair - 1) * FaceCount + look.face - 1;
+            return ((look.body * NativeHairCount + look.hair - 1) * OutfitCount + look.outfit - 1) * FaceCount + look.face - 1;
         }
 
         internal bool SameWardrobe(CharacterLook other) =>
@@ -320,24 +325,34 @@ namespace Workerborn
         internal static bool TryFromSelection(int selection, out CharacterLook look)
         {
             look = default;
-            const int legacyCount = 2 * HairCount * OutfitCount * FaceCount;
-            if (selection < 0 || selection >= legacyCount + 2 * HairCount * FaceCount)
+            if (selection < 0 || selection >= NativeSelections + 2 * StylizedHairCount * (OutfitCount + 1) * FaceCount)
                 return false;
-            if (selection >= legacyCount)
+            if (selection >= NativeSelections)
             {
-                selection -= legacyCount;
+                selection -= NativeSelections;
                 look.face = selection % FaceCount + 1;
                 selection /= FaceCount;
-                look.hair = selection % HairCount + 1;
-                look.body = selection / HairCount;
+                look.outfit = selection % (OutfitCount + 1);
+                selection /= OutfitCount + 1;
+                look.hair = NativeHairCount + selection % StylizedHairCount + 1;
+                look.body = selection / StylizedHairCount;
+                return true;
+            }
+            if (selection >= LegacyArmoredSelections)
+            {
+                selection -= LegacyArmoredSelections;
+                look.face = selection % FaceCount + 1;
+                selection /= FaceCount;
+                look.hair = selection % NativeHairCount + 1;
+                look.body = selection / NativeHairCount;
                 return true;
             }
             look.face = selection % FaceCount + 1;
             selection /= FaceCount;
             look.outfit = selection % OutfitCount + 1;
             selection /= OutfitCount;
-            look.hair = selection % HairCount + 1;
-            look.body = selection / HairCount;
+            look.hair = selection % NativeHairCount + 1;
+            look.body = selection / NativeHairCount;
             return true;
         }
     }

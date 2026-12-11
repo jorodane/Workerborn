@@ -33,6 +33,7 @@ MonoBehaviour:
     sociability: 0.62
     preferredRestDistance: 3.3
     standDuringBreaks: 0
+  wakeRemark: "…들었어. 무슨 일이야?"
   combatStart: "조용히, 아직 가까이에 있어."
   combatEnd: "이 정도면 더 쫓아오진 않겠지."
   combatRetreat: "거리를 벌려야 해."

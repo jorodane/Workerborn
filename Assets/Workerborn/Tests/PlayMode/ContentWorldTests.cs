@@ -162,12 +162,17 @@ namespace Workerborn.Tests
             var game = Object.FindFirstObjectByType<VillagePrototype>();
             var arrival = game.State.BeginQuestWalk(game.State.Rules.Story.campArrivalQuestId);
             Assert.That(game.State.PassQuestWalkCheckpoint(arrival, 0, partyArrived: true, requirementsMet: true), Is.True);
-            Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.True);
             Assert.That(game.State.FacilityAt("refugee-shelter"), Is.Null);
             var residents = game.Interactables.Where(npc => npc.Routine != null).Select(npc => npc.GetComponent<HarvestWorker>()).ToArray();
             Assert.That(residents.Length, Is.EqualTo(3));
             AdvanceTo(60);
             yield return Until(() => residents.All(resident => resident.IsGroundSleeping), 25f);
+            var leader = game.CampLeader;
+            var sleepingResident = residents.Select(resident => resident.GetComponent<VillageInteractable>()).First(npc => npc != leader);
+            Assert.That(game.CanWakeForQuest(sleepingResident), Is.False);
+            game.Hud.OpenDialogue(sleepingResident);
+            Assert.That(game.Hud.IsDialogueOpen, Is.False);
+            Assert.That(game.StartConversation(game.Worker, sleepingResident), Is.Null);
             for (int i = 0; i < residents.Length; i++)
             {
                 Assert.That(residents[i].Action, Is.Not.EqualTo(WorkerAction.Sitting));
@@ -179,6 +184,15 @@ namespace Workerborn.Tests
                     Assert.That(NpcRestPolicy.FootprintsOverlap(delta.x * delta.x + delta.z * delta.z, firstRadius, secondRadius), Is.False);
                 }
             }
+            var leaderWorker = leader.GetComponent<HarvestWorker>();
+            Assert.That(game.CanWakeForQuest(leader), Is.True);
+            Assert.That(leader.Routine.WakeForQuest(), Is.True);
+            Assert.That(leaderWorker.IsWaking, Is.True);
+            Assert.That(game.StartConversation(game.Worker, leader), Is.Null);
+            yield return Until(() => !leaderWorker.IsResting, 8f);
+            var conversation = game.StartConversation(game.Worker, leader);
+            Assert.That(conversation, Is.Not.Null);
+            conversation.End();
             AdvanceTo(420);
             yield return Until(() => residents.All(resident => !resident.IsResting), 8f);
 
@@ -222,8 +236,13 @@ namespace Workerborn.Tests
             Assert.That(game.State.FacilityAt("camp-kitchen"), Is.EqualTo("camp_dining"));
             Assert.That(game.State.CampStage, Is.EqualTo(CampPhase.Survival));
             Assert.That(game.Hud.GetComponentInChildren<EraObjectiveView>(true).isActiveAndEnabled, Is.False);
-            var campBeds = Object.FindObjectsByType<VillageBed>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            Assert.That(campBeds.Count(bed => bed.DisplayName == "공용 침상" && bed.Approach != null), Is.EqualTo(4));
+            var residents = game.Interactables.Where(npc => npc.Routine != null).Select(npc => npc.GetComponent<HarvestWorker>()).ToArray();
+            var campBeds = residents.Append(game.Worker).Select(game.HomeBedFor).ToArray();
+            Assert.That(campBeds.Length, Is.EqualTo(4));
+            Assert.That(campBeds.Distinct().Count(), Is.EqualTo(4));
+            Assert.That(campBeds.All(bed => bed != null && bed.DisplayName.EndsWith("의 침상")), Is.True);
+            Assert.That(game.CanUseBed(game.Worker, campBeds[0]), Is.False);
+            Assert.That(game.CanUseBed(game.Worker, campBeds[3]), Is.True);
             var cook = game.Interactables.Single(npc => npc.Definition.DailySchedule.Any(entry =>
                 entry.Production == NpcProductionMode.OperateFacility)).GetComponent<HarvestWorker>();
             var woodcutter = game.Interactables.Single(npc => npc.Definition.DailySchedule.Any(entry =>

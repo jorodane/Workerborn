@@ -87,6 +87,8 @@ namespace Workerborn
                 return false;
             var first = avatars[source.identity];
             var second = avatars[recipient.identity];
+            if (first.restPose != (int)WorkerRestPose.None || second.restPose != (int)WorkerRestPose.None)
+                return false;
             float dx = first.x - second.x, dz = first.z - second.z;
             if (dx * dx + dz * dz > StartConversationReach * StartConversationReach)
                 return false;

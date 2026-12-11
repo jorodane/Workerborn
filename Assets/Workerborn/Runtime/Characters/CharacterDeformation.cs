@@ -269,6 +269,10 @@ namespace Workerborn
                             ? EffectiveAbdomen : look.ValueOf(control) / 100f);
                 }
                 appliedAbdomen = EffectiveAbdomen;
+#if !UNITY_SERVER
+                if (recolor || visibilityChanged)
+                    GetComponentInChildren<P09StylizedHair>(true)?.ApplyColor(look);
+#endif
             }
             // In the creator and inspector a change is immediately visible.
             // Gameplay also reapplies the pose after each animation evaluation.

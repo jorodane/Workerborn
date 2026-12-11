@@ -30,10 +30,10 @@ namespace Workerborn
             return bedRestPlayable;
         }
 
-        internal void SetBedRest(VillageBed bed, WorkerRestPose pose, AnimationClip clip)
+        internal void SetBedRest(VillageBed bed, WorkerRestPose pose, AnimationClip clip, float progress = 0f)
         {
             restBed = clip != null && clip.isHumanMotion ? bed : null;
-            SetRestPose(pose, clip);
+            SetRestPose(pose, clip, progress);
             UpdateBedRest();
         }
 

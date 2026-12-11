@@ -42,6 +42,7 @@ MonoBehaviour:
     sociability: 1.45
     preferredRestDistance: 1.6
     standDuringBreaks: 0
+  wakeRemark: "일어났어. 캠프에 무슨 일 있어?"
   combatStart: "다들 물러나! 내가 막을게."
   combatEnd: "다친 사람이 없는지 살펴봐야겠어."
   combatRetreat: "부상부터 돌보고 다시 정리하자."

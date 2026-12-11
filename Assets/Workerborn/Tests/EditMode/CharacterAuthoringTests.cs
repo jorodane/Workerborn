@@ -231,7 +231,7 @@ namespace Workerborn.Tests
             {
                 var renderers = model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
                 var hairs = renderers.Where(r => P09ClothRig.IsHair(r.name)).ToArray();
-                Assert.That(hairs.Select(r => r.name).Distinct().Count(), Is.EqualTo(CharacterLook.HairCount));
+                Assert.That(hairs.Select(r => r.name).Distinct().Count(), Is.EqualTo(CharacterLook.NativeHairCount));
                 foreach (var renderer in hairs)
                 {
                     var roots = P09ClothRig.StrandRoots(renderer);
@@ -252,6 +252,31 @@ namespace Workerborn.Tests
                 var cape = new CharacterLook { body = 0, hair = 12, face = 1, outfit = 12 };
                 P09Wardrobe.Apply(model.transform, cape);
                 Assert.That(model.GetComponentsInChildren<SkinnedMeshRenderer>().Any(r => r.name == "Fem_Armor_012_Chest_Cloak"), Is.True);
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+
+        [TestCase(0, 14)]
+        [TestCase(1, 53)]
+        public void StylizedHairUsesTheP09RigAndCanSwitchBackToNativeHair(int body, int style)
+        {
+            var library = P09StylizedHairLibrary.Shared;
+            Assert.That(library, Is.Not.Null);
+            Assert.That(library.Count, Is.EqualTo(CharacterLook.StylizedHairCount));
+            Assert.That(library.Previews, Is.Not.Null);
+            var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
+            var look = new CharacterLook { body = body, hair = style, face = 1 };
+            var model = CharacterAssembler.Build(definition, null, look);
+            try
+            {
+                var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "Stylized hair");
+                Assert.That(skin.sharedMaterial, Is.SameAs(library.Material));
+                Assert.That(skin.sharedMesh.vertexCount, Is.Positive);
+                Assert.That(skin.sharedMesh.bindposes.Length, Is.EqualTo(2));
+                Assert.That(skin.bones[0], Is.SameAs(model.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Head)));
+                P09Wardrobe.Apply(model.transform, look.With(AppearanceControl.Hair, 7));
+                Assert.That(skin.gameObject.activeInHierarchy, Is.False);
+                Assert.That(model.GetComponentsInChildren<SkinnedMeshRenderer>().Any(r => r.name == "Hair_07" && r.enabled), Is.True);
             }
             finally { Object.DestroyImmediate(model); }
         }

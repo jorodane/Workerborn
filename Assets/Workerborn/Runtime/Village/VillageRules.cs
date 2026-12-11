@@ -63,6 +63,7 @@ namespace Workerborn
         public CampaignStoryRules Story;
         internal readonly Dictionary<string, PlotFootprint> BuildPlots = new Dictionary<string, PlotFootprint>();
         internal readonly Dictionary<string, string> InitialPlotFacilities = new Dictionary<string, string>();
+        internal readonly Dictionary<string, HomeBedRule> HomeBeds = new Dictionary<string, HomeBedRule>(StringComparer.Ordinal);
         internal PlotFacilityRule[] PlotFacilities = Array.Empty<PlotFacilityRule>();
 
         internal PlotFacilityRule FindFacility(string id)

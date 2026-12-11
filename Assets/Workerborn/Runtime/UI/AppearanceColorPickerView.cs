@@ -37,8 +37,6 @@ namespace Workerborn
             0x517BB3, 0x95C9DD, 0x8655AE, 0xB04F64, 0xC76C47, 0x999DA3 };
         private static readonly int[] skin = { 0xFFF0DE, 0xF4D9C1, 0xF0C6AF, 0xDDA98B, 0xCA9673, 0xB98159,
             0xAA7150, 0x915D45, 0x794C37, 0x613D31, 0x503025, 0x39251F };
-        private static readonly int[] legacyHair = { 0x45252F, 0x553B31, 0x5373A4, 0xCBB574, 0x598D66,
-            0xD8D7C5, 0xC46F3B, 0xC887A7, 0x775D9F, 0x9A3942 };
         private static readonly int[] legacyEye = { 0x7589A4, 0xB69049, 0xD8D7C9, 0x9A70A6, 0x65B7AF, 0xBC5962 };
         private static readonly int[] legacySkin = { 0xEBC8C1, 0xEBC8C1, 0xF5DFDB, 0xAF8C7E };
 
@@ -100,7 +98,7 @@ namespace Workerborn
                 return custom;
             return channel switch
             {
-                AppearanceControl.HairColor or AppearanceControl.HairAccentColor => legacyHair[look.hairColor] + 1,
+                AppearanceControl.HairColor or AppearanceControl.HairAccentColor => P09TintMaterials.HairTint(look, channel == AppearanceControl.HairAccentColor),
                 AppearanceControl.EyeColor => legacyEye[look.eyeColor] + 1,
                 AppearanceControl.SkinColor => legacySkin[look.skinColor] + 1,
                 _ => 0x4A2939 + 1

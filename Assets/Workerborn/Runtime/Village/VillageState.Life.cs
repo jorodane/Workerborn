@@ -24,6 +24,7 @@ namespace Workerborn
         public bool expansionReady;
         public int characterLimit;
         public int requirementCharacters = 1;
+        public HomeBedClaim[] homeBedClaims = Array.Empty<HomeBedClaim>();
         public WoodcuttingLegend legend = new WoodcuttingLegend();
         public PlotPlacement[] plotPlacements = Array.Empty<PlotPlacement>();
 
@@ -308,6 +309,7 @@ namespace Workerborn
             expansionReady = FarmUpgradePending,
             characterLimit = CharacterLimit,
             requirementCharacters = RequirementCharacters,
+            homeBedClaims = homeBeds,
             legend = Legend,
             plotPlacements = CapturePlotPlacements()
         };
@@ -345,7 +347,7 @@ namespace Workerborn
                 ExpireJob();
                 changed = true;
             }
-            if (ApplyPlotPlacements(world.plotPlacements) | ApplyStoryWorld(world) | changed)
+            if (ApplyPlotPlacements(world.plotPlacements) | ApplyStoryWorld(world) | ApplyHomeBedClaims(world.homeBedClaims) | changed)
                 Version++;
         }
 

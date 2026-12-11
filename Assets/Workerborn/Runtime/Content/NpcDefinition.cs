@@ -86,6 +86,10 @@ namespace Workerborn
         [SerializeField] private NpcPersonality personality = new NpcPersonality();
         internal NpcPersonality Personality => personality ?? NpcPersonality.Default;
 
+        [SerializeField, Tooltip("What this resident says after getting up for an urgent visitor.")]
+        private string wakeRemark = "으음… 무슨 일이야?";
+        internal string WakeRemark => wakeRemark;
+
         [Header("Combat remarks")]
         [SerializeField] private string combatStart = "아직 끝난 게 아니야!";
         [SerializeField] private string combatRetreat = "잠깐 물러서야겠어.";

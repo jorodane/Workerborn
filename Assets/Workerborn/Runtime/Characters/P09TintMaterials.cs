@@ -16,6 +16,15 @@ namespace Workerborn
         private readonly Dictionary<(Material Base, Surface Surface), Material> instances =
             new Dictionary<(Material, Surface), Material>();
 
+        private static readonly int[] LegacyHairColors = { 0x45252F, 0x553B31, 0x5373A4, 0xCBB574, 0x598D66,
+            0xD8D7C5, 0xC46F3B, 0xC887A7, 0x775D9F, 0x9A3942 };
+
+        internal static int HairTint(CharacterLook look, bool accent)
+        {
+            int tint = accent ? look.EffectiveHairAccentTint : look.hairTint;
+            return tint != 0 ? tint : LegacyHairColors[Mathf.Clamp(look.hairColor, 0, CharacterLook.HairColorCount)] + 1;
+        }
+
         internal static Color TintColor(int packed)
         {
             var (r, g, b) = CharacterLook.UnpackTint(packed);

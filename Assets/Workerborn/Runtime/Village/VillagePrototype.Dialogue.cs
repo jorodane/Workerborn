@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace Workerborn
 {
@@ -10,6 +11,7 @@ namespace Workerborn
             if (target != null && partner == null)
                 target.TryGetComponent(out partner);
             if (initiator == null || initiator == partner || target == null && partner == null ||
+                initiator.IsResting || partner != null && partner.IsResting ||
                 (shopping ? initiator.ShoppingConversation != null || partner?.ShoppingConversation != null :
                     !replace && (initiator.OutgoingConversation != null || partner?.IncomingConversation != null)))
                 return null;
@@ -31,6 +33,59 @@ namespace Workerborn
             }
             hud?.TrackConversation(conversation);
             return conversation;
+        }
+
+        internal bool CanWakeForQuest(VillageInteractable npc)
+        {
+            if (npc == null || npc.Routine is not { isActiveAndEnabled: true } ||
+                !npc.TryGetComponent<HarvestWorker>(out var resident) || !resident.IsSleeping)
+                return false;
+            if (AvailableQuestWalk(npc) != null)
+                return true;
+            foreach (var quest in RelatedQuests(npc))
+                if (quest.Mark is QuestNpcMark.Available or QuestNpcMark.TurnIn)
+                    return true;
+            return false;
+        }
+
+        internal bool ReportUnavailableConversation(HarvestWorker visitor, VillageInteractable target)
+        {
+            if (target == null || !target.TryGetComponent<HarvestWorker>(out var resident) || !resident.IsResting)
+                return false;
+            if (visitor.IsLocallyControlled)
+            {
+                string message = resident.IsSleeping
+                    ? $"{target.DisplayName} · 자고 있어서 대화할 수 없어요."
+                    : resident.IsWaking ? $"{target.DisplayName} · 일어나는 중이에요." : "지금은 대화할 수 없어요.";
+                if (resident.IsSleeping && CanWakeForQuest(target))
+                    message += " 우클릭 메뉴에서 깨울 수 있어요.";
+                hud.ShowToast(message);
+            }
+            return true;
+        }
+
+        internal void RequestQuestWake(VillageInteractable target)
+        {
+            if (!CanWakeForQuest(target) || !worker.CanRequestInteraction(target))
+                return;
+            var resident = target.GetComponent<HarvestWorker>();
+            if (!worker.SharesMap(resident.StandingPosition))
+                return;
+
+            if (CloseEnough())
+                Wake();
+            else
+                worker.CommandApproach(target, Wake);
+
+            bool CloseEnough() => resident != null && worker.SharesMap(resident.StandingPosition) &&
+                worker.InReach(resident.StandingPosition, target.InteractionDistance + .15f) && worker.HasDirectPathTo(resident);
+
+            void Wake()
+            {
+                if (!CanWakeForQuest(target) || !CloseEnough() || !target.Routine.WakeForQuest())
+                    return;
+                hud.ShowToast($"{target.DisplayName} · 일어나는 중이에요.");
+            }
         }
 
         internal (NpcConversation Topic, bool Reverse) SmallTalkSequenceFor(ConversationInteraction conversation, SmallTalkTopic kind)

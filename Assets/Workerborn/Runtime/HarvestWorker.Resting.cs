@@ -9,8 +9,9 @@ namespace Workerborn
         internal const float GroundSitRadius = .62f;
         internal const float GroundSleepRadius = 1.12f;
 
-        internal bool IsGroundSleeping => animationDriver != null &&
-            animationDriver.RestPose == WorkerRestPose.LieDown && animationDriver.CurrentBed == null;
+        internal bool IsSleeping => animationDriver?.RestPose == WorkerRestPose.LieDown;
+        internal bool IsWaking => animationDriver?.RestPose == WorkerRestPose.Wake;
+        internal bool IsGroundSleeping => IsSleeping && animationDriver.CurrentBed == null;
 
         internal bool TryRestFootprint(out Vector3 point, out float radius)
         {
@@ -87,10 +88,18 @@ namespace Workerborn
             return true;
         }
 
-        internal void WakeFromGroundSleep()
+        internal bool WakeFromSleep()
         {
-            if (IsGroundSleeping)
-                animationDriver.SetBedRest(null, WorkerRestPose.Wake, village.Settings.RestAnimation(WorkerRestPose.Wake));
+            if (!IsSleeping)
+                return false;
+            // Start at the matching part of the get-up clip if interrupted
+            // before the lay-down animation reached its final position.
+            var clip = village.Settings.RestAnimation(WorkerRestPose.Wake);
+            if (clip != null)
+                animationDriver.SetBedRest(animationDriver.CurrentBed, WorkerRestPose.Wake, clip, 1f - animationDriver.RestProgress);
+            else
+                StandUpFromBed();
+            return true;
         }
     }
 }
