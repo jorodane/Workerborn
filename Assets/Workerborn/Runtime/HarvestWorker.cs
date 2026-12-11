@@ -46,6 +46,7 @@ namespace Workerborn
         private HarvestableCrop cropTarget;
         private WorldTargetReference pickupTarget;
         private WorldInteractable interactionTarget;
+        private Vector3? interactionArrivalPoint;
         private WorldInteractable strikeTarget;
         private float strikeStartedAt, nextStrikeAt;
         private int strikeStaminaCost;
@@ -375,13 +376,14 @@ namespace Workerborn
             float bestDistance = float.PositiveInfinity;
             foreach (var seat in FindObjectsByType<SeatSlot>(FindObjectsSortMode.None))
             {
-                if (preferred != null && preferred != seat || !seat.isActiveAndEnabled || !seat.Covers(transform.position) ||
-                    village?.SeatInUse(seat.Position) == true)
+                if (preferred != null && preferred != seat || !seat.isActiveAndEnabled ||
+                    preferred == null && !seat.Covers(transform.position) || village?.SeatInUse(seat.Position) == true)
                     continue;
                 float distance = (seat.Position - transform.position).sqrMagnitude;
                 if (distance >= bestDistance)
                     continue;
-                if (!TrySeatFooting(seat, transform.position, out var point, out var direction))
+                if (!TrySeatFooting(seat, transform.position, out var point, out var direction) ||
+                    !seat.Covers(transform.position) && !InReach(point, .24f))
                     continue;
                 nearest = seat;
                 bestDistance = distance;
@@ -866,10 +868,15 @@ namespace Workerborn
         private bool NavigateToInteraction(WorldInteractable target, Vector3? point, System.Action arrival)
         {
             float offset = point.HasValue ? 0f : InteractionReach(target) * .7f;
-            if (!NavigateNear(point ?? target.transform.position, offset,
-                walk: !IsLocallyControlled && target is VillageInteractable, requireSight: !point.HasValue && NeedsInteractionSight(target)))
+            if (!TryApproachPath(point ?? target.transform.position, offset, out var path, out var footing,
+                requireSight: !point.HasValue && NeedsInteractionSight(target)) ||
+                !FollowPath(path, walk: !IsLocallyControlled && target is VillageInteractable))
                 return false;
+            approachTargetPosition = point ?? target.transform.position;
             interactionTarget = target;
+            // An authored socket is not the furniture's pivot. Validate
+            // arrival at the actual sampled endpoint, not the root object.
+            interactionArrivalPoint = point.HasValue ? footing : null;
             onInteractionArrival = arrival;
             if (!point.HasValue)
                 TrackApproach(target, offset);
@@ -1153,10 +1160,15 @@ namespace Workerborn
             {
                 var target = interactionTarget;
                 var arrival = onInteractionArrival;
+                Vector3? exact = interactionArrivalPoint;
                 interactionTarget = null;
+                interactionArrivalPoint = null;
                 onInteractionArrival = null;
                 Action = WorkerAction.Idle;
-                if (CanInteractWith(target) && CanReachTarget(target))
+                bool reached = exact.HasValue
+                    ? SharesMap(exact.Value) && InReach(exact.Value, agent.stoppingDistance + .12f)
+                    : CanReachTarget(target);
+                if (target.CanInteract && CanInteractWith(target) && reached)
                 {
                     if (target is not VillageInteractable || !target.TryGetComponent<HarvestWorker>(out _))
                         Face(target.transform.position);
@@ -1460,6 +1472,7 @@ namespace Workerborn
             approachTarget = default;
             approachCharacter = null;
             interactionTarget = null;
+            interactionArrivalPoint = null;
             strikeTarget = null;
             axeCut = null;
             onInteractionArrival = null;

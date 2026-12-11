@@ -7,9 +7,8 @@ namespace Workerborn
 {
     public sealed partial class VillagePrototype
     {
-        private readonly List<CharacterNeed> needsForSpeech = new List<CharacterNeed>();
-        private readonly Dictionary<HarvestWorker, float> nextNeedRemark = new Dictionary<HarvestWorker, float>();
-        private float nextNeedScan, nextStoryScan, nextAmbientRemark;
+        private float nextNeedScan, nextStoryScan;
+        private VillageFacilityStock[] needsStocks = Array.Empty<VillageFacilityStock>();
         internal VillageInteractable StoryRelic => State.Rules.Story == null ? null :
             npcs.FirstOrDefault(npc => npc != null && SubjectId(npc) == State.Rules.Story.relicId);
 
@@ -55,38 +54,29 @@ namespace Workerborn
             if (Time.unscaledTime < nextNeedScan)
                 return;
             nextNeedScan = Time.unscaledTime + .4f;
-            var stocks = AuthoredFacilityStocks().Where(stock => stock != null && stock.isActiveAndEnabled).ToArray();
-            UpdateNeeds(worker, stocks);
+            needsStocks = AuthoredFacilityStocks().Where(stock => stock != null && stock.isActiveAndEnabled).ToArray();
+            UpdateNeeds(worker, needsStocks);
             foreach (var resident in villageCharacters.Values)
                 if (resident != null && resident != worker && resident.isActiveAndEnabled)
-                    UpdateNeeds(resident, stocks);
+                    UpdateNeeds(resident, needsStocks);
 
-            if (InRebirthZone || Time.unscaledTime < nextAmbientRemark)
-                return;
-            foreach (var person in villageCharacters.Values)
-            {
-                if (person == null || !person.isActiveAndEnabled || person.CharacterState.AwaitingIncarnation ||
-                    person.Action is not (WorkerAction.Idle or WorkerAction.Moving) || person.IsEating || person.CombatThreat != null ||
-                    !person.SharesMap(worker.StandingPosition) || (person.StandingPosition - worker.StandingPosition).sqrMagnitude > 144f ||
-                    person.TryGetComponent<VillageInteractable>(out var npc) && hud.IsSpeakingWith(npc) ||
-                    nextNeedRemark.TryGetValue(person, out float until) && Time.unscaledTime < until)
-                    continue;
-                person.CharacterState.ReadNeeds(needsForSpeech);
-                CharacterNeed? selected = null;
-                foreach (var need in needsForSpeech)
+        }
+
+        // A routine can evaluate an actual destination before committing
+        // to travel there; finding a warm/cool place does not give a buff
+        // until the actor arrives.
+        internal float ExpectedComfortAt(HarvestWorker person, Vector3 point)
+        {
+            bool indoors = InteriorAt(point.x, point.z) != null;
+            bool warming = false;
+            foreach (var stock in needsStocks)
+                if (stock != null && stock.isActiveAndEnabled &&
+                    SharesMap(point, stock.transform.position) && stock.ProvidesWarmth(point))
                 {
-                    if (need.Satisfaction >= need.Rule.complainBelow || string.IsNullOrWhiteSpace(need.Rule.remark))
-                        continue;
-                    if (!selected.HasValue || need.Satisfaction < selected.Value.Satisfaction)
-                        selected = need;
+                    warming = true;
+                    break;
                 }
-                if (!selected.HasValue)
-                    continue;
-                hud.BeginNeedRemark(person, selected.Value.Rule.remark);
-                nextNeedRemark[person] = Time.unscaledTime + 35f;
-                nextAmbientRemark = Time.unscaledTime + 5f;
-                break;
-            }
+            return person.CharacterState.ExpectedThermalComfort(person.CharacterState.OutdoorTemperature, indoors, warming);
         }
 
         private void UpdateNeeds(HarvestWorker person, VillageFacilityStock[] stocks)
@@ -104,6 +94,22 @@ namespace Workerborn
                     break;
                 }
             state.UpdateThermalComfort(state.OutdoorTemperature, indoors, warming);
+            state.ClearSharedReserves();
+            foreach (var rule in state.Rules.Needs.needs ?? Array.Empty<CharacterNeedRule>())
+            {
+                if (rule == null || rule.source != NeedSource.ItemReserve || !rule.sharedReserve || string.IsNullOrEmpty(rule.itemId))
+                    continue;
+                bool available = false;
+                int count = 0;
+                foreach (var stock in stocks)
+                    if (stock.Capacity(rule.itemId) > 0 && CanVisitArea(person, stock.transform.position))
+                    {
+                        available = true;
+                        count += stock.Count(rule.itemId);
+                    }
+                if (available)
+                    state.SetSharedReserve(rule.itemId, count);
+            }
         }
 
         internal void CompleteEraGoal(VillageInteractable manager)

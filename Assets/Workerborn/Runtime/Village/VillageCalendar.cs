@@ -16,12 +16,12 @@ namespace Workerborn
     internal static class VillageCalendar
     {
         internal const int MinutesPerDay = 1440;
-        internal const int DayStartMinute = 18 * 60;
-        internal const int ClockVersion = 1;
+        internal const int DayStartMinute = 21 * 60;
+        internal const int ClockVersion = 2;
         internal const int CivilEpochShift = MinutesPerDay - DayStartMinute;
 
         // Minute is always displayed civil time. Day and all absolute elapsed
-        // time use the sunset boundary, avoiding a second date rollover at 00:00.
+        // time use the evening boundary, avoiding a second date rollover at 00:00.
         internal static double DayOffset(double minute) =>
             minute >= DayStartMinute ? minute - DayStartMinute : minute + CivilEpochShift;
 
@@ -44,6 +44,16 @@ namespace Workerborn
                 day++;
                 minute = DayStartMinute;
             }
+        }
+
+        internal static string FormatTime(int minute, bool use24Hours)
+        {
+            // 1440 is a legal authored closing time, shown as midnight.
+            int civil = ((minute % MinutesPerDay) + MinutesPerDay) % MinutesPerDay;
+            int hour = civil / 60;
+            int minutes = civil % 60;
+            return use24Hours ? $"{hour:00}:{minutes:00}" :
+                $"{(hour < 12 ? "AM" : "PM")} {(hour % 12 == 0 ? 12 : hour % 12):00}:{minutes:00}";
         }
 
         internal static double NextOccurrence(double clock, int day, int minute)
@@ -84,7 +94,7 @@ namespace Workerborn
             ScheduleStart(day, start, end) + ScheduleDuration(start, end);
 
         // Authored shifts still use familiar 24-hour clock times, including
-        // shifts spanning midnight or sunset. Their date is the date of the
+        // shifts spanning midnight or the evening boundary. Their date is the date of the
         // start of the shift, not the date in which they happen to finish.
         internal static bool TryGetScheduleStart(int day, float minute, int start, int end, out int scheduleDay, out double startedAt)
         {

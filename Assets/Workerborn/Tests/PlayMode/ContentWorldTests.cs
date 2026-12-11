@@ -167,7 +167,7 @@ namespace Workerborn.Tests
             Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.Refugee));
             Assert.That(game.State.Date.Season, Is.EqualTo(VillageSeason.Samhain));
             Assert.That(game.State.Date.IsFestival, Is.True);
-            Assert.That(game.State.Minute, Is.EqualTo(1080f).Within(1f));
+            Assert.That(game.State.Minute, Is.EqualTo(1260f).Within(1f));
             Assert.That(game.Settings.CalendarEvents.Any(calendarEvent => calendarEvent.Title == "사윈 축제" &&
                 calendarEvent.OccursOn(game.State.Day, game.State.Rules.Calendar)), Is.True);
             Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.False);

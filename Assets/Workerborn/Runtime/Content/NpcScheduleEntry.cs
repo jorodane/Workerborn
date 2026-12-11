@@ -15,7 +15,7 @@ namespace Workerborn
         [SerializeField, Tooltip("Facility type to find in the current village layout. Leave empty to stay in place.")]
         private VillageFacilityType facility;
         [SerializeField, FormerlySerializedAs("weekdays"), HideInInspector] private int legacyWeekdays;
-        [SerializeField, Tooltip("Days 1–15 within either lunar fortnight. A short dark fortnight ends on day 14.")]
+        [SerializeField, Tooltip("Days 1–15 within either lunar fortnight. Each fortnight has 15 days.")]
         private VillageFortnightDays fortnightDays;
         [SerializeField] private VillageFortnights fortnights = VillageFortnights.All;
         [SerializeField] private VillageSeasons seasons = VillageSeasons.All;
@@ -34,6 +34,9 @@ namespace Workerborn
         [SerializeField] private ItemDefinition supplyItem;
         [SerializeField] private VillageFacilityType deliveryFacility;
         [SerializeField, Min(1)] private int outputStockTarget = 8;
+        [SerializeField, Min(1), Tooltip("Collect this many input units before making a delivery trip. Deliver partial loads only if further work is unavailable.")]
+        private int supplyBatchSize = 4;
+        [SerializeField, Min(1)] private int shareBatchSize = 2;
         [SerializeField] private bool shareFood;
         [SerializeField, Min(0)] private int personalFoodReserve = 2;
 
@@ -41,6 +44,8 @@ namespace Workerborn
         internal string SupplyItem => supplyItem != null ? supplyItem.Id : null;
         internal VillageFacilityType DeliveryFacility => deliveryFacility;
         internal int OutputStockTarget => Mathf.Max(1, outputStockTarget);
+        internal int SupplyBatchSize => Mathf.Max(1, supplyBatchSize);
+        internal int ShareBatchSize => Mathf.Max(1, shareBatchSize);
         internal bool ShareFood => shareFood;
         internal int PersonalFoodReserve => Mathf.Max(0, personalFoodReserve);
 

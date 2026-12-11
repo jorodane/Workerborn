@@ -69,7 +69,7 @@ namespace Workerborn
             {
                 int amount = s.Inventory.AvailableCount(contract.ItemId);
                 BindRow(job, jobDisplay, jobTracking, VillageQuestPage.FarmJob, contract.Title,
-                    $"{amount}/{s.JobRequirement}  ·  {contract.End / 60:00}:{contract.End % 60:00}",
+                    $"{amount}/{s.JobRequirement}  ·  {VillageClockView.TimeLabel(contract.End)}",
                     Game.Settings.FindItem(contract.DocumentItemId)?.Icon, Progress(amount, s.JobRequirement));
             }
         }

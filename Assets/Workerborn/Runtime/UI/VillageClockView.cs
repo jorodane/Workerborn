@@ -11,10 +11,11 @@ namespace Workerborn
         [SerializeField] private TMP_Text weatherText;
         private VillagePrototype game;
         private int shownDay, shownMinute = -1;
+        private bool shown24Hour;
         private bool showingTimeless;
-        private CalendarGlyph moon, clockFace, weatherIcon;
+        private CalendarGlyph moon, clockFace, weatherIcon, temperatureGauge;
 
-        internal static string TimeLabel(int minute) => $"{minute / 60:00}:{minute % 60:00}";
+        internal static string TimeLabel(int minute) => VillageCalendar.FormatTime(minute, SettingsWindowView.Use24HourClock);
         internal static string DateLabel(SeasonalCalendarRules calendar, int day)
         {
             var date = calendar.DateAt(day);
@@ -26,25 +27,45 @@ namespace Workerborn
             game = owner;
             if (moon == null)
             {
-                moon = AddGlyph(dateText, CalendarGlyph.Kind.Moon);
-                clockFace = AddGlyph(timeText, CalendarGlyph.Kind.Clock);
-                weatherIcon = AddGlyph(weatherText, CalendarGlyph.Kind.Weather);
+                var root = (RectTransform)transform;
+                bool wide = root.rect.width >= 200f;
+                if (wide)
+                {
+                    VillageUiElements.Place(timeText.rectTransform, 4f, 2f, 113f, 33f);
+                    VillageUiElements.Place(dateText.rectTransform, 121f, 2f, 97f, 33f);
+                    VillageUiElements.Place(weatherText.rectTransform, 4f, 37f, 93f, 24f);
+                }
+                else
+                {
+                    root.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 128f);
+                    VillageUiElements.Place(timeText.rectTransform, 5f, 4f, 138f, 34f);
+                    VillageUiElements.Place(dateText.rectTransform, 5f, 42f, 138f, 30f);
+                    VillageUiElements.Place(weatherText.rectTransform, 5f, 76f, 138f, 24f);
+                }
+                moon = AddGlyph(dateText, CalendarGlyph.Kind.Moon, 24f);
+                clockFace = AddGlyph(timeText, CalendarGlyph.Kind.Clock, 32f);
+                weatherIcon = AddGlyph(weatherText, CalendarGlyph.Kind.Weather, 22f);
+                var gauge = VillageUiElements.Rect("Temperature", root, wide ? 106f : 9f, wide ? 44f : 105f,
+                    wide ? 108f : root.rect.width - 18f, 17f);
+                temperatureGauge = VillageUiElements.AddGraphic<CalendarGlyph>(gauge);
+                temperatureGauge.Configure(CalendarGlyph.Kind.Temperature);
+                gauge.gameObject.AddComponent<UiHoverHint>();
             }
             LateUpdate();
         }
 
-        private static CalendarGlyph AddGlyph(TMP_Text label, CalendarGlyph.Kind kind)
+        private static CalendarGlyph AddGlyph(TMP_Text label, CalendarGlyph.Kind kind, float size)
         {
-            var rect = VillageUiElements.Rect(kind.ToString(), label.rectTransform, 0f, 0f, 24f, 24f);
+            var rect = VillageUiElements.Rect(kind.ToString(), label.rectTransform, 0f, 0f, size, size);
             rect.anchorMin = rect.anchorMax = new Vector2(0f, .5f);
             rect.pivot = new Vector2(0f, .5f);
             rect.anchoredPosition = Vector2.zero;
             var icon = VillageUiElements.AddGraphic<CalendarGlyph>(rect);
             icon.Configure(kind);
             rect.gameObject.AddComponent<UiHoverHint>();
-            label.margin = new Vector4(28f, label.margin.y, label.margin.z, label.margin.w);
+            label.margin = new Vector4(size + 4f, label.margin.y, label.margin.z, label.margin.w);
             label.enableAutoSizing = true;
-            label.fontSizeMin = 10f;
+            label.fontSizeMin = 9f;
             label.fontSizeMax = Mathf.Max(13f, label.fontSize);
             return icon;
         }
@@ -72,6 +93,7 @@ namespace Workerborn
                     moon.gameObject.SetActive(false);
                     clockFace.gameObject.SetActive(false);
                     weatherIcon.gameObject.SetActive(false);
+                    temperatureGauge.gameObject.SetActive(false);
                 }
                 return;
             }
@@ -83,18 +105,24 @@ namespace Workerborn
                 moon.gameObject.SetActive(true);
                 clockFace.gameObject.SetActive(true);
                 weatherIcon.gameObject.SetActive(true);
+                temperatureGauge.gameObject.SetActive(true);
             }
             var state = game.State;
             int minute = Mathf.FloorToInt(state.Minute / 10f) * 10;
-            if (shownMinute != minute || shownDay != state.Day)
+            bool use24Hour = SettingsWindowView.Use24HourClock;
+            clockFace.Clock(state.Minute);
+            if (shownMinute != minute || shownDay != state.Day || shown24Hour != use24Hour)
             {
                 shownMinute = minute;
+                shown24Hour = use24Hour;
                 timeText.text = TimeLabel(minute);
                 weatherText.text = $"{state.OutdoorTemperature:0.#}°C";
                 weatherIcon.Weather(game.WeatherName);
                 weatherIcon.GetComponent<UiHoverHint>().Text = $"{game.WeatherName} · {state.OutdoorTemperature:0.#}°C";
-                clockFace.Clock((float)(VillageCalendar.DayOffset(state.Minute) / VillageCalendar.MinutesPerDay));
-                clockFace.GetComponent<UiHoverHint>().Text = $"{timeText.text} · 하루는 저녁 18시에 시작해요.";
+                var needs = state.Rules.Needs;
+                temperatureGauge.Temperature(state.OutdoorTemperature, needs.comfortLow, needs.comfortHigh);
+                temperatureGauge.GetComponent<UiHoverHint>().Text = $"추움 ↔ 더움 · {state.OutdoorTemperature:0.#}°C";
+                clockFace.GetComponent<UiHoverHint>().Text = $"{timeText.text} · 하루는 PM 09:00에 시작해요.";
             }
             if (shownDay != state.Day)
             {

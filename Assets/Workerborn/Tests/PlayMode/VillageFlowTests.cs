@@ -1665,6 +1665,36 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator ASeatClickApproachesTheSelectedSocketEvenFarFromTheFurniturePivot()
+        {
+            var worker = game.Worker;
+            Vector3 footing = NearbyDestination(4f, direct: true);
+            var furniture = new GameObject("Long furniture with distant socket");
+            Vector3 away = Vector3.ProjectOnPlane(footing - worker.StandingPosition, Vector3.up).normalized;
+            furniture.transform.position = footing + away * 5f;
+            var interactive = furniture.AddComponent<SeatInteractable>();
+            var child = new GameObject("Selected socket");
+            child.transform.SetParent(furniture.transform);
+            child.transform.position = footing + Vector3.up * .3f;
+            var seat = child.AddComponent<SeatSlot>();
+            typeof(SeatSlot).GetField("radial", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(seat, true);
+            try
+            {
+                Assert.That(worker.InReach(furniture.transform.position, interactive.InteractionDistance), Is.False);
+                // Use the same pointer-ray overload as a real left click.
+                interactive.RequestInteraction(worker, new Ray(seat.Position + Vector3.up * 4f, Vector3.down));
+                yield return Until(() => worker.Action == WorkerAction.Sitting && worker.OccupiedSeat == seat, 8f);
+                Assert.That(worker.InReach(furniture.transform.position, interactive.InteractionDistance), Is.False);
+                Assert.That(worker.InReach(footing, .4f), Is.True);
+            }
+            finally
+            {
+                worker.Cancel();
+                UnityEngine.Object.Destroy(furniture);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TheWorkerStandsInPlaceBeforeMovingAwayFromASeat()
         {
             var worker = game.Worker;
@@ -1881,8 +1911,9 @@ namespace Workerborn.Tests
         {
             var clock = game.Hud.GetComponentInChildren<VillageClockView>();
             var clockGlyphs = clock.GetComponentsInChildren<CalendarGlyph>(true);
-            Assert.That(clockGlyphs.Length, Is.EqualTo(3));
+            Assert.That(clockGlyphs.Length, Is.EqualTo(4));
             var moon = clockGlyphs.Single(glyph => glyph.name == "Moon");
+            Assert.That(clockGlyphs.Any(glyph => glyph.name == "Temperature"), Is.True);
 
             CheckGraphics(clock.gameObject);
             RaycastMoon();
@@ -4537,13 +4568,45 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator ClockFormatSettingUpdatesTheHudWithoutChangingGameTime()
+        {
+            const string key = SettingsWindowView.Clock24HourKey;
+            bool hadValue = PlayerPrefs.HasKey(key);
+            int old = PlayerPrefs.GetInt(key, 0);
+            try
+            {
+                PlayerPrefs.DeleteKey(key);
+                var world = game.State.ExportWorld();
+                world.minute = 1000;
+                game.State.ApplyWorld(world);
+                yield return null;
+                var clock = game.Hud.GetComponentInChildren<VillageClockView>();
+                Assert.That(clock.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "PM 04:40"), Is.True);
+                var menu = game.Hud.OpenWindow("settings");
+                var settings = menu.GetComponentInChildren<SettingsWindowView>();
+                var toggle = settings.GetComponentsInChildren<Button>().Single(button => button.name == "Clock format");
+                toggle.onClick.Invoke();
+                FindButton(settings, "적용").onClick.Invoke();
+                yield return null;
+                Assert.That(PlayerPrefs.GetInt(key), Is.EqualTo(1));
+                Assert.That(clock.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "16:40"), Is.True);
+                Assert.That(game.State.Minute, Is.EqualTo(1000f).Within(5f));
+            }
+            finally
+            {
+                if (hadValue) PlayerPrefs.SetInt(key, old); else PlayerPrefs.DeleteKey(key);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AClosingWindowCanReopenAndRestoresItsInputAndAppearance()
         {
             var settings = game.Hud.OpenWindow("settings");
-            var controls = settings.GetComponent<CanvasGroup>();
-            yield return Until(() => controls.alpha == 1f, 1f);
+            var artwork = settings.transform.Find("Journal artwork").GetComponent<CanvasGroup>();
+            yield return Until(() => artwork.alpha == 1f, 1f);
             Vector2 position = settings.Rect.anchoredPosition;
             game.Hud.CloseWindow("settings");
+            var controls = settings.GetComponent<CanvasGroup>();
             Assert.That(settings.gameObject.activeSelf, Is.True);
             Assert.That(controls.blocksRaycasts, Is.False);
             Assert.That(controls.interactable, Is.False);

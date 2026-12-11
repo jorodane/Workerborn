@@ -416,7 +416,7 @@ MonoBehaviour:
     dailyTemperatureSwing: 5
     festivalDemandLeadDays: 3
     festivalDemandMultiplier: 2
-  startHour: 18
+  startHour: 21
   minutesPerSecond: 2
   wakeHour: 6
   roomPrice: 10

@@ -83,36 +83,38 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void ClockIsContinuousAtMidnightAndSunsetAndOnlySunsetChangesDate()
+        public void ClockIsContinuousAtMidnightAndNinePmChangesDate()
         {
             Assert.That(VillageCalendar.Clock(1, 1439) + 1d, Is.EqualTo(VillageCalendar.Clock(1, 0)));
-            Assert.That(VillageCalendar.Clock(1, 1079) + 1d, Is.EqualTo(VillageCalendar.Clock(2, 1080)));
+            Assert.That(VillageCalendar.Clock(1, 1259) + 1d, Is.EqualTo(VillageCalendar.Clock(2, 1260)));
             VillageCalendar.FromClock(VillageCalendar.Clock(1, 1439) + 1d, out int day, out float minute);
             Assert.That(day, Is.EqualTo(1));
             Assert.That(minute, Is.Zero);
-            VillageCalendar.FromClock(VillageCalendar.Clock(1, 1079) + 1d, out day, out minute);
+            VillageCalendar.FromClock(VillageCalendar.Clock(1, 1259) + 1d, out day, out minute);
             Assert.That(day, Is.EqualTo(2));
-            Assert.That(minute, Is.EqualTo(1080));
+            Assert.That(minute, Is.EqualTo(1260));
         }
 
         [Test]
         public void OvernightScheduleUsesTheDateItStartedOn()
         {
-            Assert.That(VillageCalendar.TryGetScheduleDay(6, 420, 1200, 480, out int entered), Is.True);
+            Assert.That(VillageCalendar.TryGetScheduleDay(6, 420, 1320, 480, out int entered), Is.True);
             Assert.That(entered, Is.EqualTo(6));
-            Assert.That(VillageCalendar.TryGetScheduleDay(6, 480, 1200, 480, out _), Is.False);
-            Assert.That(VillageCalendar.TryGetScheduleDay(6, 1110, 1020, 1140, out entered), Is.True);
+            Assert.That(VillageCalendar.TryGetScheduleDay(6, 420, 1200, 480, out entered), Is.True);
             Assert.That(entered, Is.EqualTo(5));
-            Assert.That(VillageCalendar.TryGetScheduleDay(6, 1140, 1020, 1140, out _), Is.False);
+            Assert.That(VillageCalendar.TryGetScheduleDay(6, 480, 1200, 480, out _), Is.False);
+            Assert.That(VillageCalendar.TryGetScheduleDay(6, 1290, 1200, 1320, out entered), Is.True);
+            Assert.That(entered, Is.EqualTo(5));
+            Assert.That(VillageCalendar.TryGetScheduleDay(6, 1320, 1200, 1320, out _), Is.False);
             Assert.That(VillageCalendar.TryGetScheduleStart(6, 1110, 0, 1440, out entered, out double started), Is.True);
             Assert.That(entered, Is.EqualTo(6));
             Assert.That(started, Is.EqualTo(VillageCalendar.DayStart(6)));
         }
 
         [Test]
-        public void StayingAwakeAcrossSunsetAndMidnightDoesNotCollapseOrRecoverHealth()
+        public void StayingAwakeAcrossNinePmAndMidnightDoesNotCollapseOrRecoverHealth()
         {
-            var rules = new VillageRules { InitialMinute = 1079, MinutesPerSecond = 1f };
+            var rules = new VillageRules { InitialMinute = 1259, MinutesPerSecond = 1f };
             rules.Nutrition.nourishmentLossPerHour = 0f;
             var state = new VillageState(rules);
             Assert.That(state.TakeHit(20), Is.EqualTo(20));
@@ -121,17 +123,17 @@ namespace Workerborn.Tests
             Assert.That(state.WillAdvanceDay(1f, false), Is.True);
             Assert.That(state.AdvanceTime(1f), Is.False);
             Assert.That(state.Day, Is.EqualTo(2));
-            Assert.That(state.Minute, Is.EqualTo(1080f));
-            Assert.That(state.AdvanceTime(360f), Is.False);
+            Assert.That(state.Minute, Is.EqualTo(1260f));
+            Assert.That(state.AdvanceTime(180f), Is.False);
             Assert.That(state.Day, Is.EqualTo(2));
             Assert.That(state.Minute, Is.Zero);
             Assert.That(state.Health, Is.EqualTo(state.HealthLimit - 20));
             Assert.That(state.Stamina, Is.EqualTo(stamina));
             Assert.That(state.LastRestWasCollapse, Is.False);
-            Assert.That(state.LifeMinutes, Is.EqualTo(361d));
-            Assert.That(state.AdvanceTime(1080f), Is.False);
+            Assert.That(state.LifeMinutes, Is.EqualTo(181d));
+            Assert.That(state.AdvanceTime(1260f), Is.False);
             Assert.That(state.Day, Is.EqualTo(3));
-            Assert.That(state.Minute, Is.EqualTo(1080f));
+            Assert.That(state.Minute, Is.EqualTo(1260f));
         }
 
         [Test]
@@ -155,13 +157,13 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void JobsAndMealsKeepTheirActualStartingDateAcrossSunsetAndReload()
+        public void JobsAndMealsKeepTheirActualStartingDateAcrossNinePmAndReload()
         {
             var rules = PrototypeTestContent.Rules();
-            rules.InitialMinute = 1050;
+            rules.InitialMinute = 1230;
             rules.MinutesPerSecond = 1f;
-            rules.JobStart = rules.Nutrition.dinnerMinute = 1020;
-            rules.JobEnd = 1140;
+            rules.JobStart = rules.Nutrition.dinnerMinute = 1200;
+            rules.JobEnd = 1320;
             var state = new VillageState(rules);
             Assert.That(state.TryAcceptJob(), Is.True);
             Assert.That(state.NpcMealDue, Is.True);
@@ -183,15 +185,16 @@ namespace Workerborn.Tests
             Assert.That(state.Job, Is.EqualTo(JobStatus.Failed));
         }
 
-        [Test]
-        public void LegacySaveMovesItsClockOriginOnceWithoutChangingElapsedTimeOrResources()
+        [TestCase(1200f, 4)]
+        [TestCase(1320f, 5)]
+        public void LegacySaveMovesItsClockOriginOnceWithoutChangingElapsedTimeOrResources(float civilMinute, int expectedDay)
         {
             var rules = new VillageRules { InitialMinute = 1080, MinutesPerSecond = 1f };
             var save = new VillageState(rules).Export();
             save.schema = VillageState.StoryJourneySaveSchema;
             save.clockVersion = 0;
             save.day = 4;
-            save.minute = 1200f;
+            save.minute = civilMinute;
             double legacyClock = (save.day - 1) * 1440d + save.minute;
             save.lifeStartedAt = 480;
             save.lifeDay = 4;
@@ -207,24 +210,24 @@ namespace Workerborn.Tests
             resident.schema = VillageState.StoryJourneySaveSchema;
             resident.clockVersion = 0;
             resident.day = 4;
-            resident.minute = 1200f;
+            resident.minute = civilMinute;
             resident.lifeStartedAt = 600;
             resident.nutritionAt = legacyClock;
             resident.npcLastPaidDay = 4;
             save.characters = new[] { resident };
 
             var restored = VillageState.Restore(save, rules);
-            Assert.That(restored.Day, Is.EqualTo(5));
-            Assert.That(restored.Minute, Is.EqualTo(1200f));
+            Assert.That(restored.Day, Is.EqualTo(expectedDay));
+            Assert.That(restored.Minute, Is.EqualTo(civilMinute));
             Assert.That(restored.LifeMinutes, Is.EqualTo(legacyClock - 480));
             Assert.That(save.nutritionAt, Is.EqualTo(restored.WorldMinute));
             Assert.That(save.lastMealAt, Is.EqualTo(restored.WorldMinute - 40));
             Assert.That(save.thermalAt, Is.EqualTo(restored.WorldMinute - 60));
-            Assert.That(save.woodland.trees[0].productDay, Is.EqualTo(5));
-            Assert.That(save.woodland.trees[0].felledDay, Is.EqualTo(5));
+            Assert.That(save.woodland.trees[0].productDay, Is.EqualTo(expectedDay));
+            Assert.That(save.woodland.trees[0].felledDay, Is.EqualTo(expectedDay));
             Assert.That(save.woodland.trees[0].usedSlots, Is.EqualTo(3));
             Assert.That(save.facilityStocks[0].consumedThrough, Is.EqualTo(restored.WorldMinute - 15));
-            Assert.That(resident.day, Is.EqualTo(5));
+            Assert.That(resident.day, Is.EqualTo(expectedDay));
             Assert.That(resident.npcLastPaidDay, Is.EqualTo(4));
             Assert.That(VillageState.Restore(resident, rules).LifeMinutes, Is.EqualTo(legacyClock - 600));
             Assert.That(VillageState.Restore(save, rules).WorldMinute, Is.EqualTo(restored.WorldMinute));
@@ -232,24 +235,72 @@ namespace Workerborn.Tests
             Assert.That(save.clockVersion, Is.EqualTo(VillageCalendar.ClockVersion));
         }
 
-        [Test]
-        public void CampaignMigrationPreservesEraDeadlineAndLegendAge()
+        [TestCase(0, 1200f, 8)]
+        [TestCase(0, 1320f, 9)]
+        [TestCase(1, 1200f, 8)]
+        [TestCase(1, 1320f, 9)]
+        public void CampaignMigrationPreservesEraDeadlineAndLegendAge(int oldVersion, float civilMinute, int expectedDay)
         {
             var rules = new VillageRules();
             var campaign = new VillageCampaign(rules, new Dictionary<string, string>(), 0f, 0f);
             var saved = campaign.Export();
-            saved.world.clockVersion = 0;
+            saved.world.clockVersion = oldVersion;
             saved.world.day = 8;
-            saved.world.minute = 1200f;
-            double oldClock = (saved.world.day - 1) * 1440d + saved.world.minute;
+            saved.world.minute = civilMinute;
+            double oldClock = (saved.world.day - 1) * 1440d + (oldVersion == 0 ? civilMinute : (civilMinute - 1080f + 1440f) % 1440f);
             saved.deadline = oldClock + 720d;
             saved.world.legend.founders = new[] { new LegendFounder { player = "founder", name = "worker", era = 1, life = 1, recordedAt = oldClock - 1440d } };
             var restored = new VillageCampaign(rules, new Dictionary<string, string>(), 0f, 0f, saved);
-            Assert.That(restored.World.day, Is.EqualTo(9));
-            Assert.That(restored.World.minute, Is.EqualTo(1200f));
+            Assert.That(restored.World.day, Is.EqualTo(expectedDay));
+            Assert.That(restored.World.minute, Is.EqualTo(civilMinute));
             Assert.That(restored.Export().deadline - restored.World.Clock, Is.EqualTo(720d));
             Assert.That(restored.World.Clock - restored.World.legend.founders[0].recordedAt, Is.EqualTo(1440d));
             Assert.That(new VillageCampaign(rules, new Dictionary<string, string>(), 0f, 0f, restored.Export()).World.Clock, Is.EqualTo(restored.World.Clock));
+        }
+
+        [TestCase(1, 1140f, 1)]
+        [TestCase(4, 1140f, 4)]
+        [TestCase(4, 1260f, 5)]
+        [TestCase(4, 360f, 5)]
+        public void PreviousEveningClockPreservesCivilTimeAgeAndInventory(int oldDay, float civilMinute, int expectedDay)
+        {
+            var rules = new VillageRules();
+            var save = new VillageState(rules).Export();
+            save.clockVersion = 1;
+            save.day = oldDay;
+            save.minute = civilMinute;
+            double oldClock = (oldDay - 1) * 1440d + (civilMinute - 1080f + 1440f) % 1440f;
+            save.lifeStartedAt = 0d;
+            save.nutritionAt = oldClock;
+            save.lastMealAt = oldClock - 15d;
+            save.thermalAt = oldClock - 30d;
+            save.woodland = new WoodlandSave
+            {
+                trees = new[] { new TimberTreeSave { id = "tree", productDay = oldDay, usedSlots = 2, felledDay = oldDay } }
+            };
+            save.facilityStocks = new[] { new FacilityStockSave { id = "fire", consumedThrough = oldClock - 12d } };
+            var restored = VillageState.Restore(save, rules);
+            Assert.That(restored.Day, Is.EqualTo(expectedDay));
+            Assert.That(restored.Minute, Is.EqualTo(civilMinute));
+            Assert.That(restored.LifeMinutes, Is.EqualTo(oldClock));
+            Assert.That(save.lastMealAt, Is.EqualTo(restored.WorldMinute - 15d));
+            Assert.That(save.thermalAt, Is.EqualTo(restored.WorldMinute - 30d));
+            Assert.That(save.woodland.trees[0].productDay, Is.EqualTo(expectedDay));
+            Assert.That(save.woodland.trees[0].usedSlots, Is.EqualTo(2));
+            Assert.That(save.facilityStocks[0].consumedThrough, Is.EqualTo(restored.WorldMinute - 12d));
+            Assert.That(VillageState.Restore(save, rules).WorldMinute, Is.EqualTo(restored.WorldMinute));
+        }
+
+        [TestCase(0, "AM 12:00", "00:00")]
+        [TestCase(460, "AM 07:40", "07:40")]
+        [TestCase(720, "PM 12:00", "12:00")]
+        [TestCase(1000, "PM 04:40", "16:40")]
+        [TestCase(1260, "PM 09:00", "21:00")]
+        [TestCase(1440, "AM 12:00", "00:00")]
+        public void BothClockFormatsRepresentTheSameCivilTime(int minute, string twelve, string twentyFour)
+        {
+            Assert.That(VillageCalendar.FormatTime(minute, use24Hours: false), Is.EqualTo(twelve));
+            Assert.That(VillageCalendar.FormatTime(minute, use24Hours: true), Is.EqualTo(twentyFour));
         }
 
         [Test]

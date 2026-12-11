@@ -9,9 +9,9 @@ namespace Workerborn
     [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class CalendarGlyph : MaskableGraphic, IPointerEnterHandler, IPointerExitHandler
     {
-        internal enum Kind { Moon, Clock, Weather, Festival }
+        internal enum Kind { Moon, Clock, Weather, Festival, Temperature }
         private Kind kind;
-        private float value;
+        private float value, minuteHand, comfortLow, comfortHigh;
         private bool dark, hovered;
         private string weather;
         private FestivalPhase festival;
@@ -31,9 +31,23 @@ namespace Workerborn
             value = dark ? 1f - date.DayOfFortnight / 15f : date.DayOfFortnight / 15f;
             SetVerticesDirty();
         }
-        internal void Clock(float fraction)
+        internal void Clock(float civilMinute)
         {
-            value = Mathf.Clamp01(fraction);
+            float hour = Mathf.Repeat(civilMinute, 720f) / 720f;
+            float minute = Mathf.Repeat(civilMinute, 60f) / 60f;
+            if (Mathf.Approximately(value, hour) && Mathf.Approximately(minuteHand, minute))
+                return;
+            value = hour;
+            minuteHand = minute;
+            SetVerticesDirty();
+        }
+
+        internal void Temperature(float temperature, float low, float high)
+        {
+            float left = Mathf.Min(low, high) - 30f, right = Mathf.Max(low, high) + 30f;
+            value = Mathf.InverseLerp(left, right, temperature);
+            comfortLow = Mathf.InverseLerp(left, right, Mathf.Min(low, high));
+            comfortHigh = Mathf.InverseLerp(left, right, Mathf.Max(low, high));
             SetVerticesDirty();
         }
         internal void Weather(string name)
@@ -79,15 +93,37 @@ namespace Workerborn
                     break;
                 case Kind.Clock:
                     Disk(center, radius, Slate);
-                    Ring(center, radius, radius * .17f, 0f, 1f, new Color(.37f, .47f, .55f));
-                    Ring(center, radius, radius * .17f, 0f, value, Gold);
-                    for (int i = 0; i < 4; i++)
+                    Ring(center, radius * 1.06f, radius * .10f, 0f, 1f, new Color(.79f,.77f,.71f));
+                    for (int i = 0; i < 12; i++)
                     {
-                        Vector2 direction = Direction(i / 4f);
-                        Line(center + direction * radius * .65f, center + direction * radius * .82f, radius * .07f, Color.white);
+                        Vector2 direction = Direction(i / 12f);
+                        bool boundary = i == VillageCalendar.DayStartMinute / 60 % 12;
+                        float inner = boundary ? .60f : i % 3 == 0 ? .73f : .84f;
+                        Line(center + direction * radius * inner, center + direction * radius * .94f,
+                            radius * (boundary ? .16f : i % 3 == 0 ? .09f : .055f), boundary ? Gold : Color.white);
                     }
-                    Line(center, center + Direction(value) * radius * .62f, radius * .1f, Color.white);
-                    Disk(center, radius * .1f, Color.white);
+                    Line(center, center + Direction(value) * radius * .60f, radius * .13f, Gold);
+                    Line(center, center + Direction(minuteHand) * radius * .83f, radius * .075f, Color.white);
+                    Disk(center, radius * .085f, Color.white);
+                    break;
+                case Kind.Temperature:
+                    // A cold-to-hot thermometer scale with the authored
+                    // comfortable range and a clearly legible position line.
+                    float left = r.xMin + 3f, right = r.xMax - 3f;
+                    float bottom = center.y - r.height * .25f, top = center.y + r.height * .25f;
+                    for (int i = 0; i < 40; i++)
+                    {
+                        float t0 = i / 40f, t1 = (i + 1) / 40f, t = (t0 + t1) * .5f;
+                        Color tint = t < comfortLow
+                            ? Color.Lerp(new Color(.23f,.50f,.89f), new Color(.55f,.83f,.72f), t / Mathf.Max(.001f,comfortLow))
+                            : t <= comfortHigh ? new Color(.56f,.83f,.61f)
+                            : Color.Lerp(new Color(.96f,.75f,.34f),new Color(.95f,.31f,.26f),(t-comfortHigh)/Mathf.Max(.001f,1f-comfortHigh));
+                        float x0 = Mathf.Lerp(left,right,t0), x1 = Mathf.Lerp(left,right,t1);
+                        Quad(new Vector2(x0,bottom),new Vector2(x1,bottom),new Vector2(x1,top),new Vector2(x0,top),tint);
+                    }
+                    float position = Mathf.Lerp(left,right,value);
+                    Line(new Vector2(position, r.yMin + 1f),new Vector2(position, r.yMax - 1f),4f,Slate);
+                    Line(new Vector2(position, r.yMin + 1f),new Vector2(position, r.yMax - 1f),2f,Color.white);
                     break;
                 case Kind.Festival:
                     if (festival == FestivalPhase.Preparation)

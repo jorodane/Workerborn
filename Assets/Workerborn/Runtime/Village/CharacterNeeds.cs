@@ -18,6 +18,9 @@ namespace Workerborn
         public int startMinute, endMinute = 1440;
         public string itemId;
         public int targetStock = 1;
+        // Operating inputs may be a communal need rather than each
+        // resident keeping a private copy in their bag.
+        public bool sharedReserve;
         public float complainBelow = .32f;
         public string remark;
 
@@ -62,7 +65,7 @@ namespace Workerborn
                 startMinute = 1080, endMinute = 1200, remark = "저녁거리가 남아 있었으면 좋겠어." },
             new CharacterNeedRule { id = "winter-preparation", title = "월동 준비", source = NeedSource.ItemReserve,
                 seasons = VillageSeasons.Samhain, firstSeasonDay = 1, lastSeasonDay = SeasonalCalendarRules.BrightDays, itemId = "firewood",
-                targetStock = 3, complainBelow = .2f, remark = "추운 날을 대비할 장작을 마련해 두고 싶어." }
+                targetStock = 3, sharedReserve = true, complainBelow = .2f, remark = "추운 날을 대비할 장작을 마련해 두고 싶어." }
         };
     }
 
@@ -70,14 +73,18 @@ namespace Workerborn
     {
         public readonly CharacterNeedRule Rule;
         public readonly float Satisfaction;
-        internal CharacterNeed(CharacterNeedRule rule, float satisfaction)
+        internal readonly double PeriodStartedAt;
+        internal CharacterNeed(CharacterNeedRule rule, float satisfaction, double periodStartedAt = 0d)
         {
-            Rule = rule; Satisfaction = Math.Clamp(satisfaction, 0f, 1f);
+            Rule = rule;
+            Satisfaction = Math.Clamp(satisfaction, 0f, 1f);
+            PeriodStartedAt = periodStartedAt;
         }
     }
 
     public sealed partial class VillageState
     {
+        private readonly Dictionary<string, int> sharedReserveCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         private float thermalComfort = 1f;
         private double thermalAt = -1d;
         public float ThermalComfort => thermalComfort;
@@ -101,6 +108,26 @@ namespace Workerborn
             thermalAt = now;
             if (AwaitingIncarnation || hours <= 0d)
                 return;
+            float target = ExpectedThermalComfort(temperature, indoors, fire);
+            float change = (float)hours * Math.Max(0f, Rules.Needs.thermalChangePerHour);
+            thermalComfort += Math.Clamp(target - thermalComfort, -change, change);
+        }
+
+        internal void ClearSharedReserves() => sharedReserveCounts.Clear();
+        internal void SetSharedReserve(string item, int count) => sharedReserveCounts[item] = Math.Max(0, count);
+
+        internal int PersonalReserveTarget(string item)
+        {
+            int result = 0;
+            foreach (var rule in Rules.Needs.needs ?? Array.Empty<CharacterNeedRule>())
+                if (rule != null && rule.source == NeedSource.ItemReserve && !rule.sharedReserve && rule.itemId == item &&
+                    rule.IsActive(Rules.Calendar, Day, Minute, out _))
+                    result = Math.Max(result, Rules.Calendar.StockTarget(Day, rule.targetStock));
+            return result;
+        }
+
+        internal float ExpectedThermalComfort(float temperature, bool indoors, bool fire)
+        {
             var rules = Rules.Needs;
             float effective = indoors ? Math.Clamp(temperature, rules.indoorMinimum, Math.Max(rules.indoorMinimum, rules.indoorMaximum)) : temperature;
             if (fire)
@@ -120,9 +147,7 @@ namespace Workerborn
             else if (effective > high)
                 effective += insulation * .2f;
             float discomfort = Math.Max(low - effective, Math.Max(0f, effective - high));
-            float target = Math.Clamp(1f - discomfort / 20f, 0f, 1f);
-            float change = (float)hours * Math.Max(0f, rules.thermalChangePerHour);
-            thermalComfort += Math.Clamp(target - thermalComfort, -change, change);
+            return Math.Clamp(1f - discomfort / 20f, 0f, 1f);
         }
 
         public void ReadNeeds(List<CharacterNeed> results)
@@ -134,16 +159,21 @@ namespace Workerborn
             {
                 if (rule == null || string.IsNullOrWhiteSpace(rule.id) || !rule.IsActive(Rules.Calendar, Day, Minute, out double start))
                     continue;
+                if (rule.source == NeedSource.ItemReserve && rule.sharedReserve &&
+                    !sharedReserveCounts.ContainsKey(rule.itemId ?? ""))
+                    continue; // No accepting facility exists yet.
                 float value = rule.source switch
                 {
                     NeedSource.Food => (float)(nourishment / FedNourishment),
                     NeedSource.Rest => (float)(Stamina / Math.Max(1, StaminaLimit)),
                     NeedSource.ThermalComfort => thermalComfort,
                     NeedSource.Meal => lastMealAt >= start ? 1f : (float)Math.Clamp(1d - (WorldMinute - start) / 60d, 0d, .8d),
-                    NeedSource.ItemReserve when ItemCatalog.Contains(rule.itemId) => Inventory.Count(rule.itemId) / (float)Math.Max(1, Rules.Calendar.StockTarget(Day, rule.targetStock)),
+                    NeedSource.ItemReserve when ItemCatalog.Contains(rule.itemId) =>
+                        (rule.sharedReserve ? sharedReserveCounts[rule.itemId] : Inventory.AvailableCount(rule.itemId)) /
+                        (float)Math.Max(1, Rules.Calendar.StockTarget(Day, rule.targetStock)),
                     _ => 1f
                 };
-                results.Add(new CharacterNeed(rule, value));
+                results.Add(new CharacterNeed(rule, value, start));
             }
         }
 

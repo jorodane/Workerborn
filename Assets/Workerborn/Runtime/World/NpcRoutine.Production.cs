@@ -4,7 +4,9 @@ namespace Workerborn
 {
     internal sealed partial class NpcRoutine
     {
-        private NpcScheduleEntry activeSchedule;
+        private NpcScheduleEntry activeSchedule, deliveryOrder;
+        private VillageFacilityStock deliveryTarget;
+        private WorldTargetReference plannedHuntTarget;
         private int FestivalStockTarget(int count) => game.State.Rules.Calendar.StockTarget(game.State.Day, count);
 
         // The schedule selects a work order and facility type, never a named resident
@@ -44,41 +46,69 @@ namespace Workerborn
             }
 
             string material = work.SupplyItem;
-            var receiver = FindSupplyFacility(work.DeliveryFacility, material, requireProduction: false);
-            if (receiver == null)
+            if (string.IsNullOrEmpty(material))
                 return true;
 
             var resident = character.CharacterState;
-            var held = resident.CursorItem;
-            if (held != null && held.ItemId == material)
+            int personal = resident.PersonalReserveTarget(material);
+            int carried = SupplyOnHand(material);
+            int cargo = Mathf.Max(0, carried - personal);
+            bool delivering = deliveryOrder == work && deliveryTarget != null && deliveryTarget.CanInteract &&
+                deliveryTarget.Remaining(material) > 0 && cargo > 0 &&
+                game.TryMeasureRoute(character, deliveryTarget.transform.position, deliveryTarget.InteractionDistance * .6f,
+                    out _, out _, requireSight: false);
+            var receiver = delivering ? deliveryTarget :
+                FindSupplyFacility(work.DeliveryFacility, material, requireProduction: false, batchSize: work.SupplyBatchSize);
+            if (!delivering)
             {
-                if (RouteToFacility(receiver))
-                    character.CommandDepositItem(0, receiver);
+                deliveryOrder = null;
+                deliveryTarget = null;
+            }
+
+            // Do not make a fresh trip for each newly consumed unit of
+            // stock. A receiver must have space for a load before we refill
+            // it, and a resident's own configured reserve is kept first.
+            int batch = receiver != null ? NpcSupplyPolicy.BatchSize(work.SupplyBatchSize, receiver.Capacity(material)) : 0;
+            if (receiver != null && NpcSupplyPolicy.ShouldDeliver(cargo, batch, receiver.Remaining(material),
+                canGatherMore: true, alreadyDelivering: delivering))
+            {
+                DeliverLoad(work, receiver, material, cargo);
                 return true;
             }
-            foreach (var entry in resident.Inventory.Entries)
-                if (!entry.IsListed && entry.ItemId == material)
-                {
-                    if (RouteToFacility(receiver))
-                        character.CommandDepositItem(entry.Id, receiver);
-                    return true;
-                }
+            if (receiver == null && carried >= personal)
+            {
+                TryNearbyConversation();
+                return true;
+            }
 
             if (work.Production == NpcProductionMode.HarvestInput)
             {
-                var target = FindTarget(NpcActivity.Harvesting, scheduledFacility);
+                var target = FindTarget(NpcActivity.Harvesting, scheduledFacility, itemId: material);
                 if (target.Crop != null)
-                    ExecuteTask(target);
-                else if (FindTarget(NpcActivity.Harvesting, scheduledFacility, lookingForRecovery: true).Crop != null)
+                {
+                    if (ExecuteTask(target))
+                        SpeakSupplyNeed(material);
+                    return true;
+                }
+                // Final partial load: no more reachable material, bag is
+                // full or there isn't enough energy for another action.
+                if (receiver != null && cargo > 0)
+                    DeliverLoad(work, receiver, material, cargo);
+                else if (FindTarget(NpcActivity.Harvesting, scheduledFacility, lookingForRecovery: true, itemId: material).Crop != null)
                     RestForProduction();
+                else
+                    TryNearbyConversation();
                 return true;
             }
 
             if (work.Production == NpcProductionMode.HuntInput)
             {
-                if (resident.Stamina < Mathf.Min(12, resident.StaminaLimit))
+                if (!CanResumeHunting() || resident.Stamina < Mathf.Min(12, resident.StaminaLimit))
                 {
-                    RestForProduction();
+                    if (receiver != null && cargo > 0)
+                        DeliverLoad(work, receiver, material, cargo);
+                    else if (resident.Stamina < Mathf.Min(12, resident.StaminaLimit))
+                        RestForProduction();
                     return true;
                 }
                 MonsterInteractable nearest = null;
@@ -87,7 +117,7 @@ namespace Workerborn
                 foreach (var target in WorldInteractable.Active)
                 {
                     if (target is not MonsterInteractable animal || animal.Combat?.Loot?.Id != material ||
-                        !animal.CanInteract || animal.gameObject.scene != game.gameObject.scene ||
+                        !animal.CanBeHuntedBy(character) || RecentlyDisengaged(animal) || animal.gameObject.scene != game.gameObject.scene ||
                         scheduledFacility != null && animal.GetComponentInParent<VillageFacility>()?.FacilityType != scheduledFacility ||
                         !resident.Inventory.CanAdd(material, resident.ScaledYield(SkillId.Carving, animal.Combat.LootCount)) ||
                         !game.TryMeasureRoute(character, animal.transform.position, animal.InteractionDistance * .6f,
@@ -97,9 +127,19 @@ namespace Workerborn
                     firstDoor = door;
                     bestDistance = distance;
                 }
+                if (nearest == null)
+                {
+                    if (receiver != null && cargo > 0)
+                        DeliverLoad(work, receiver, material, cargo);
+                    else
+                        TryNearbyConversation();
+                    return true;
+                }
+                plannedHuntTarget = new WorldTargetReference(nearest);
+                SpeakSupplyNeed(material);
                 if (firstDoor != null)
                     firstDoor.RequestInteraction(character);
-                else if (nearest != null)
+                else
                     character.CommandAttack(nearest);
                 return true;
             }
@@ -107,7 +147,48 @@ namespace Workerborn
             return false;
         }
 
-        private VillageFacilityStock FindSupplyFacility(VillageFacilityType type, string material, bool requireProduction)
+        private int SupplyOnHand(string material)
+        {
+            var resident = character.CharacterState;
+            return resident.Inventory.AvailableCount(material) + (resident.CursorItem?.ItemId == material ? resident.CursorItem.Quantity : 0);
+        }
+
+        private void DeliverLoad(NpcScheduleEntry work, VillageFacilityStock receiver, string material, int cargo)
+        {
+            deliveryOrder = work;
+            deliveryTarget = receiver;
+            if (!RouteToFacility(receiver))
+                return;
+            var resident = character.CharacterState;
+            if (resident.CursorItem is { } held)
+            {
+                if (held.ItemId == material && held.Quantity <= cargo)
+                {
+                    character.CommandDepositItem(0, receiver);
+                    return;
+                }
+                if (!resident.TryStowCursorItem())
+                    return;
+            }
+            InventoryEntry supply = null;
+            foreach (var entry in resident.Inventory.Entries)
+                if (!entry.IsListed && entry.ItemId == material)
+                {
+                    supply = entry;
+                    break;
+                }
+            if (supply == null)
+                return;
+            if (supply.Quantity > cargo)
+            {
+                if (resident.TrySplitStack(supply.Id, cargo))
+                    character.CommandDepositItem(0, receiver);
+                return;
+            }
+            character.CommandDepositItem(supply.Id, receiver);
+        }
+
+        private VillageFacilityStock FindSupplyFacility(VillageFacilityType type, string material, bool requireProduction, int batchSize = 0)
         {
             if (type == null)
                 return null;
@@ -118,7 +199,8 @@ namespace Workerborn
                 if (candidate is not VillageFacilityStock station || !station.CanInteract ||
                     station.gameObject.scene != game.gameObject.scene ||
                     station.GetComponentInParent<VillageFacility>()?.FacilityType != type ||
-                    (requireProduction ? !station.HasProduction : station.Remaining(material) <= 0) ||
+                    (requireProduction ? !station.HasProduction : station.Remaining(material) <= 0 ||
+                        batchSize > 0 && !NpcSupplyPolicy.WorthRestocking(batchSize, station.Capacity(material), station.Remaining(material))) ||
                     !game.TryMeasureRoute(character, station.transform.position, station.InteractionDistance * .6f,
                         out _, out float distance, requireSight: false) || distance >= best)
                     continue;
@@ -174,6 +256,8 @@ namespace Workerborn
             if (food == null)
                 return false;
 
+            int availableFood = held != null ? held.Quantity :
+                Mathf.Min(food.Quantity, inventory.Count(food.ItemId) - FestivalStockTarget(work.PersonalFoodReserve));
             HarvestWorker recipient = null;
             int needed = 0;
             float bestDistance = float.PositiveInfinity;
@@ -190,6 +274,8 @@ namespace Workerborn
                     if (!entry.IsListed && entry.Spec.IsFood)
                         missing -= entry.Quantity;
                 if (missing <= 0 || !other.CharacterState.Inventory.CanAdd(food.ItemId, 1) ||
+                    availableFood < Mathf.Min(work.ShareBatchSize, missing) && distance > ItemTransfer.HandoffReach &&
+                        !other.CharacterState.FoodInShortSupply ||
                     distance >= bestDistance)
                     continue;
                 recipient = other;

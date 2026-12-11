@@ -32,7 +32,7 @@ namespace Workerborn
         private VillagePrototype game;
         private VillageJobSchedule schedule;
         private int dayOffset;
-        private (int Day, int Minute, int StateVersion, int Offset, int Revision) shown;
+        private (int Day, int Minute, int StateVersion, int Offset, int Revision, bool Clock24Hour) shown;
 
         private sealed class SlidingRow
         {
@@ -89,7 +89,7 @@ namespace Workerborn
             if (sliding)
                 AnimateCompact();
             var state = game.State;
-            var current = (state.Day, Mathf.FloorToInt(state.Minute), state.Version, dayOffset, schedule.Revision);
+            var current = (state.Day, Mathf.FloorToInt(state.Minute), state.Version, dayOffset, schedule.Revision, SettingsWindowView.Use24HourClock);
             if (hasShown && shown == current)
                 return;
             double previousClock = hasShown ? VillageCalendar.Clock(shown.Day, shown.Minute) : -1d;

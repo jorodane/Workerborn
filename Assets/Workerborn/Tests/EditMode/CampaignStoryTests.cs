@@ -226,6 +226,79 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void UnresolvedNeedDoesNotRepeatItsSpeechUntilActuallyRecovered()
+        {
+            var memory = new NeedEpisodeMemory();
+            var rule = new CharacterNeedRule { id = "fuel", source = NeedSource.ItemReserve, complainBelow = .2f };
+            var unmet = new CharacterNeed(rule, 0f);
+            memory.Observe(new[] { unmet }, 0);
+            Assert.That(memory.TryAnnounce(unmet, 0), Is.True);
+            // One persistent shortage can continue across several days.
+            for (int minute = 100; minute <= 6000; minute += 100)
+            {
+                memory.Observe(new[] { unmet }, minute);
+                Assert.That(memory.TryAnnounce(unmet, minute), Is.False);
+            }
+            var supplied = new CharacterNeed(rule, 1f);
+            memory.Observe(new[] { supplied }, 6010d);
+            memory.Observe(new[] { unmet }, 6030d);
+            Assert.That(memory.TryAnnounce(unmet, 6030d), Is.False);
+            memory.Observe(new[] { supplied }, 6100d);
+            memory.Observe(new[] { supplied }, 6160d);
+            memory.Observe(new[] { unmet }, 6170d);
+            Assert.That(memory.TryAnnounce(unmet, 6170d), Is.True);
+        }
+
+        [Test]
+        public void ANewMealPeriodCanHaveItsOwnNeedEpisode()
+        {
+            var memory = new NeedEpisodeMemory();
+            var rule = new CharacterNeedRule { id = "breakfast", source = NeedSource.Meal };
+            var hungry = new CharacterNeed(rule, 0f, 360d);
+            memory.Observe(new[] { hungry }, 430d);
+            Assert.That(memory.TryAnnounce(hungry, 430d), Is.True);
+            var again = new CharacterNeed(rule, 0f, 1800d);
+            memory.Observe(new[] { again }, 1870d);
+            Assert.That(memory.TryAnnounce(again, 1870d), Is.True);
+        }
+
+        [Test]
+        public void SharedWinterReserveMeasuresRealOperatingStockNotEveryResidentsBag()
+        {
+            var rules = Rules();
+            rules.Calendar.festivalDemandMultiplier = 1f;
+            rules.Needs.needs = new[]
+            {
+                new CharacterNeedRule { id = "fuel", source = NeedSource.ItemReserve, itemId = ItemIds.Branch,
+                    targetStock = 4, sharedReserve = true }
+            };
+            var actor = new VillageState(rules);
+            actor.Inventory.TryAdd(ItemIds.Branch, 8);
+            Assert.That(actor.NeedSatisfaction("fuel"), Is.Null, "No accepting facility has been built.");
+            actor.SetSharedReserve(ItemIds.Branch, 0);
+            Assert.That(actor.NeedSatisfaction("fuel"), Is.Zero);
+            actor.SetSharedReserve(ItemIds.Branch, 2);
+            Assert.That(actor.NeedSatisfaction("fuel"), Is.EqualTo(.5f));
+            actor.SetSharedReserve(ItemIds.Branch, 4);
+            Assert.That(actor.NeedSatisfaction("fuel"), Is.EqualTo(1f));
+            Assert.That(actor.PersonalReserveTarget(ItemIds.Branch), Is.Zero);
+        }
+
+        [Test]
+        public void SupplierCollectsALoadBeforeTravellingUnlessNoFurtherResourceIsAvailable()
+        {
+            Assert.That(NpcSupplyPolicy.WorthRestocking(4, 20, 1), Is.False);
+            Assert.That(NpcSupplyPolicy.WorthRestocking(4, 20, 4), Is.True);
+            Assert.That(NpcSupplyPolicy.BatchSize(4, 2), Is.EqualTo(2));
+            Assert.That(NpcSupplyPolicy.ShouldDeliver(1, 4, 16, true, false), Is.False);
+            Assert.That(NpcSupplyPolicy.ShouldDeliver(3, 4, 16, true, false), Is.False);
+            Assert.That(NpcSupplyPolicy.ShouldDeliver(4, 4, 16, true, false), Is.True);
+            Assert.That(NpcSupplyPolicy.ShouldDeliver(1, 4, 16, false, false), Is.True);
+            Assert.That(NpcSupplyPolicy.ShouldDeliver(1, 4, 16, true, true), Is.True);
+            Assert.That(NpcSupplyPolicy.ShouldDeliver(4, 4, 0, false, true), Is.False);
+        }
+
+        [Test]
         public void BasicAndPeriodicNeedsFollowActualActionsAndSeason()
         {
             var rules = Rules();

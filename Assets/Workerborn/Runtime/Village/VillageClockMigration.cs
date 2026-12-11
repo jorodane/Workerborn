@@ -3,12 +3,22 @@ using System.Linq;
 
 namespace Workerborn
 {
-    // Versions through schema 31 used midnight-based dates and absolute
-    // minutes. Move their origin six hours earlier once, preserving every
-    // elapsed duration, resource state and the civil clock shown to players.
+    // v0 used midnight; v1 began each date at 18:00. The current
+    // date begins at 21:00. Anchor each older clock in the preceding
+    // evening so all historical absolute times remain nonnegative. The
+    // civil time, elapsed durations, resources and active contracts survive.
     internal static class VillageClockMigration
     {
-        private static double Shift(double value) => value >= 0d ? value + VillageCalendar.CivilEpochShift : value;
+        private const int PreviousEveningStart = 18 * 60;
+        private static int OriginShift(int version) => version == 0
+            ? VillageCalendar.CivilEpochShift
+            : VillageCalendar.MinutesPerDay + PreviousEveningStart - VillageCalendar.DayStartMinute;
+
+        private static int DateShift(int version, float minute) =>
+            version == 0 ? (minute >= VillageCalendar.DayStartMinute ? 1 : 0) :
+            minute >= VillageCalendar.DayStartMinute || minute < PreviousEveningStart ? 1 : 0;
+
+        private static double Shift(double value, int offset) => value >= 0d ? value + offset : value;
 
         internal static void Upgrade(CharacterSave save, VillageRules rules)
         {
@@ -22,31 +32,41 @@ namespace Workerborn
                 return;
             }
             ValidateLegacyDate(save.clockVersion, save.day, save.minute);
+            int version = save.clockVersion;
+            int offset = OriginShift(version);
             int oldDay = save.day;
-            int dayShift = save.minute >= VillageCalendar.DayStartMinute ? 1 : 0;
+            int dayShift = DateShift(version, save.minute);
             save.day += dayShift;
             if (save.schema >= 6)
             {
-                save.lifeStartedAt = Shift(save.lifeStartedAt);
+                save.lifeStartedAt = Shift(save.lifeStartedAt, offset);
                 if (double.IsFinite(save.lifeStartedAt) && save.lifeStartedAt >= 0)
                     save.lifeDay = save.awaitingIncarnation ? 1 : Math.Max(1, save.day - VillageCalendar.DayAt(save.lifeStartedAt) + 1);
             }
-            save.nutritionAt = Shift(save.nutritionAt);
-            save.lastMealAt = Shift(save.lastMealAt);
-            save.thermalAt = Shift(save.thermalAt);
-            save.campEstablishedAt = Shift(save.campEstablishedAt);
-            save.legend = ShiftLegend(save.legend);
+            save.nutritionAt = Shift(save.nutritionAt, offset);
+            save.lastMealAt = Shift(save.lastMealAt, offset);
+            save.thermalAt = Shift(save.thermalAt, offset);
+            save.campEstablishedAt = Shift(save.campEstablishedAt, offset);
+            save.legend = ShiftLegend(save.legend, offset);
             string selected = save.selectedJobId ?? rules.LegacyJobId;
-            save.lastJobDay = ShiftJobDay(save.lastJobDay, rules.FindJob(selected), save.day);
+            save.lastJobDay = ShiftJobDay(save.lastJobDay, rules.FindJob(selected), save.day, version);
             if (save.jobs != null)
                 save.jobs = save.jobs.Select(row =>
                 {
                     if (row == null)
                         return null;
                     var copy = row.Copy();
-                    copy.day = ShiftJobDay(copy.day, rules.FindJob(copy.id), save.day);
+                    copy.day = ShiftJobDay(copy.day, rules.FindJob(copy.id), save.day, version);
                     return copy;
                 }).ToArray();
+
+            // Resident pay belongs to the start of a work shift, not
+            // simply to the civil time at which a save was written.
+            if (save.npcLastPaidDay > 0)
+            {
+                int shiftStart = rules.FindJob(selected)?.Start ?? 480;
+                save.npcLastPaidDay = Math.Min(save.day, save.npcLastPaidDay + DateShift(version, shiftStart));
+            }
 
             // The old day equality is no longer an invariant: an active
             // evening-spanning shift can have started on the preceding date.
@@ -57,7 +77,7 @@ namespace Workerborn
                 if (world.facilityStocks != null)
                     world.facilityStocks = world.facilityStocks.Select(row => row == null ? null : new FacilityStockSave
                     {
-                        id = row.id, items = row.items, consumedThrough = Shift(row.consumedThrough)
+                        id = row.id, items = row.items, consumedThrough = Shift(row.consumedThrough, offset)
                     }).ToArray();
                 if (world.characters != null)
                     foreach (var resident in world.characters)
@@ -73,13 +93,15 @@ namespace Workerborn
             if (world.clockVersion != VillageCalendar.ClockVersion)
             {
                 ValidateLegacyDate(world.clockVersion, world.day, world.minute);
-                int shift = world.minute >= VillageCalendar.DayStartMinute ? 1 : 0;
+                int version = world.clockVersion;
+                int offset = OriginShift(version);
+                int shift = DateShift(version, world.minute);
                 saved.woodland = ShiftWoodland(saved.woodland, world.day, shift);
                 world.day += shift;
-                world.campEstablishedAt = Shift(world.campEstablishedAt);
-                world.legend = ShiftLegend(world.legend);
+                world.campEstablishedAt = Shift(world.campEstablishedAt, offset);
+                world.legend = ShiftLegend(world.legend, offset);
                 if (saved.deadline > 0d)
-                    saved.deadline = Shift(saved.deadline);
+                    saved.deadline = Shift(saved.deadline, offset);
                 world.clockVersion = VillageCalendar.ClockVersion;
             }
             if (saved.profiles != null)
@@ -87,8 +109,8 @@ namespace Workerborn
                     Upgrade(profile?.character, rules);
         }
 
-        private static int ShiftJobDay(int day, PartTimeJobRule job, int currentDay) =>
-            day > 0 && job != null && job.Start >= VillageCalendar.DayStartMinute ? Math.Min(currentDay, day + 1) : day;
+        private static int ShiftJobDay(int day, PartTimeJobRule job, int currentDay, int version) =>
+            day > 0 && job != null ? Math.Min(currentDay, day + DateShift(version, job.Start)) : day;
 
         internal static bool IsActiveJobDate(CharacterSave save, VillageRules rules)
         {
@@ -100,7 +122,7 @@ namespace Workerborn
             return save.lastJobDay <= save.day && save.lastJobDay >= Math.Max(1, save.day - 1);
         }
 
-        private static WoodcuttingLegend ShiftLegend(WoodcuttingLegend value)
+        private static WoodcuttingLegend ShiftLegend(WoodcuttingLegend value, int offset)
         {
             if (value == null)
                 return null;
@@ -109,7 +131,7 @@ namespace Workerborn
                 recognized = value.recognized,
                 founders = value.founders?.Select(row => row == null ? null : new LegendFounder
                 {
-                    player = row.player, name = row.name, era = row.era, life = row.life, recordedAt = Shift(row.recordedAt)
+                    player = row.player, name = row.name, era = row.era, life = row.life, recordedAt = Shift(row.recordedAt, offset)
                 }).ToArray()
             };
         }
@@ -137,7 +159,7 @@ namespace Workerborn
 
         private static void ValidateLegacyDate(int version, int day, float minute)
         {
-            if (version != 0 || day < 1 || day > 1000000 || !float.IsFinite(minute) || minute < 0f || minute >= 1440f)
+            if (version is not (0 or 1) || day < 1 || day > 1000000 || !float.IsFinite(minute) || minute < 0f || minute >= 1440f)
                 throw new ArgumentException("Invalid world clock.");
         }
     }

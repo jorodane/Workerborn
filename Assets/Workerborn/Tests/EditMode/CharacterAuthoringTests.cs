@@ -338,6 +338,16 @@ namespace Workerborn.Tests
             finally { Object.DestroyImmediate(model); }
         }
 
+        [Test]
+        public void SharedAbdomenVolumePeaksAboveTheLowerBelly()
+        {
+            var channel = P09AppearanceLibrary.Shared.Morphs.Single(morph => morph.control == AppearanceControl.Abdomen);
+            var upper = channel.Delta(new Vector3(0f, 1.115f, .085f));
+            var lower = channel.Delta(new Vector3(0f, .965f, .085f));
+            Assert.That(upper.z, Is.GreaterThan(lower.z * 1.6f));
+            Assert.That(channel.Delta(new Vector3(0f, 1.4f, .08f)), Is.EqualTo(Vector3.zero));
+        }
+
         [TestCase(0, "Fem")]
         [TestCase(1, "Male")]
         public void ActualFullnessKeepsTheSavedAbdomenAndOutfitBlendShape(int body, string armor)

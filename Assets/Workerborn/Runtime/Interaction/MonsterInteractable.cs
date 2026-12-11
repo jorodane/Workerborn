@@ -48,6 +48,8 @@ namespace Workerborn
         internal bool WasRecentlyHit => Time.unscaledTime < HealthVisibleUntil;
         internal override bool CanReceiveStrike => combat != null && CanInteract;
         internal bool Threatens(HarvestWorker worker) => worker != null && opponent == worker && CanReceiveStrike;
+        internal bool CanBeHuntedBy(HarvestWorker worker) => worker != null && CanReceiveStrike && !returning &&
+            (opponent == null || opponent == worker) && WithinHome(transform.position, Mathf.Max(.5f, combat.ChaseRadius - reach));
 
         private void Awake()
         {

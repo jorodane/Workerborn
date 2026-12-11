@@ -65,7 +65,7 @@ namespace Workerborn
         [SerializeField, Min(0.1f)]
         private float minutesPerSecond = 2f;
         [SerializeField, Range(0, 23)]
-        private int startHour = 18;
+        private int startHour = 21;
         [SerializeField, Range(0, 23)]
         private int wakeHour = 6;
         [SerializeField, Min(0)]

@@ -86,6 +86,7 @@ MonoBehaviour:
     deliveryFacility: {fileID: 0}
     outputStockTarget: 12
     shareFood: 1
+    shareBatchSize: 2
     personalFoodReserve: 2
   - activity: 9
     facility: {fileID: 11400000, guid: 14e1763596bf58529fa1a68e48d052c0, type: 2}

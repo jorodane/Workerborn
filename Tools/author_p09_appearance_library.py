@@ -75,7 +75,7 @@ morphs=[
         region((.088,.625,-.005),(.105,.325,.130),stretch=(.23,0,.23),mirror=True)),
     channel(21,False,region((0,1.035,0),(.205,.128,.175),stretch=(.29,0,.09))),
     channel(22,False,region((0,.912,-.005),(.235,.155,.185),stretch=(.23,0,.18))),
-    channel(23,False,region((0,1.035,.065),(.200,.178,.157),
+    channel(23,False,region((0,1.100,.074),(.200,.180,.157),
                             translation=(0,0,.054),stretch=(.10,0,.03)))
 ]
 

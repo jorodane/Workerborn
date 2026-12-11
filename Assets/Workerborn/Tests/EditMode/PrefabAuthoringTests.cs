@@ -68,6 +68,24 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void RefugeeCampHasVariedContextualConversationsAndBatchWork()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/RefugeeCampSettings.asset");
+            var topics = settings.NpcConversations;
+            Assert.That(topics.Length, Is.GreaterThanOrEqualTo(30));
+            Assert.That(topics.All(topic => topic.Lines.Length >= 2), Is.True);
+            Assert.That(topics.SelectMany(topic => topic.Lines).Select(line => line.Text).Distinct().Count(),
+                Is.EqualTo(topics.Sum(topic => topic.Lines.Length)));
+            foreach (string resident in new[] { "CampHunter", "CampWoodcutter" })
+            {
+                var definition = AssetDatabase.LoadAssetAtPath<NpcDefinition>($"Assets/Workerborn/Data/NPCs/{resident}.asset");
+                var work = definition.DailySchedule.Single(entry =>
+                    entry.Production is NpcProductionMode.HarvestInput or NpcProductionMode.HuntInput);
+                Assert.That(work.SupplyBatchSize, Is.EqualTo(4));
+            }
+        }
+
+        [Test]
         public void CampForestAndFurnitureUseTheSharedInteractionContracts()
         {
             foreach (string terrain in new[] { "RefugeeHighlands", "TerrainMeadows" })

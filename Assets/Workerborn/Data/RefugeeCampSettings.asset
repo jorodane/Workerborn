@@ -82,7 +82,629 @@ MonoBehaviour:
   knockdownAnimation: {fileID: 3094330708855449807, guid: 0a25c0df162034c45bf7090377c75713, type: 3}
   lieDownAnimation: {fileID: 8849246836564394483, guid: fb6146511b160964ab351f965d5d772c, type: 3}
   wakeAnimation: {fileID: 75126652446866908, guid: 07761293be87b424eb86ac55e611173d, type: 3}
-  npcConversations: []
+  npcConversations:
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 360
+    endMinute: 660
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 좋은 아침이야. 잘 잤어?
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 응, 오늘도 잘해 보자.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 360
+    endMinute: 660
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 이른 아침 공기가 참 맑네.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 추워도 기분은 좋다.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 360
+    endMinute: 660
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 오늘 할 일이 많겠지?
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 하나씩 하면 되지.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 660
+    endMinute: 960
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 한참 움직이고 있구나.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 너도 너무 무리하지 마.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 660
+    endMinute: 960
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 잠깐 쉬는 길이야?
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 응, 곧 다시 일을 보러 갈 거야.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 960
+    endMinute: 1260
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 해가 많이 기울었네.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 날이 저물기 전에 돌아가자.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 960
+    endMinute: 1260
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 어느새 저녁이구나.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 오늘도 고생했어.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 1260
+    endMinute: 360
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 밤길은 조심해.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 알겠어. 너도 조심하고.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 1260
+    endMinute: 360
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 별이 잘 보이는 날이네.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 조금 더 보고 가고 싶다.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements:
+    - kind: 11
+      seasons: 8
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 오늘은 유난히 바람이 차네.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 목깃을 잘 여며.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements:
+    - kind: 11
+      seasons: 9
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 추웠는데 햇볕이 들어오네.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 이럴 때 잠깐이라도 쬐어 두자.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements:
+    - kind: 11
+      seasons: 6
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 날이 제법 따뜻해졌어.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 한결 다니기 편해지겠네.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 길에서 보니 반갑네.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 그러게. 조심해서 다녀.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 일하다 힘들면 서로 말하자.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 좋아. 같이 해보면 되니까.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 천천히 가도 괜찮아.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 응, 급하게 움직이지 않을게.
+      gesture: 2
+  - passing: 1
+    smallTalk: 0
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements:
+    - kind: 14
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 오늘은 특별한 절기네.
+      gesture: 1
+    - partnerSpeaks: 1
+      text: 좋은 일이 생겼으면 좋겠다.
+      gesture: 2
+  - passing: 0
+    smallTalk: 1
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 오늘 하루 어땠어?
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 조금 힘들어도 네 얼굴을 보니 한결 낫다.
+      gesture: 2
+  - passing: 0
+    smallTalk: 1
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 요즘은 이 산길도 제법 익숙해졌어.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 처음 왔을 때보다 마음은 편해졌지.
+      gesture: 2
+  - passing: 0
+    smallTalk: 1
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 예전에는 해가 지면 무슨 일을 했어?
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 따뜻한 데 모여 앉아서 이야기를 했지.
+      gesture: 2
+  - passing: 0
+    smallTalk: 1
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 조용히 있으니 바람 소리가 잘 들려.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 가끔은 아무것도 하지 않는 것도 좋구나.
+      gesture: 2
+  - passing: 0
+    smallTalk: 2
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 오늘 눈에 띈 일 있었어?
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 멀리서 새 떼가 날아가는 걸 봤어.
+      gesture: 2
+  - passing: 0
+    smallTalk: 2
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 산 너머에는 뭐가 있을까?
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 언젠가 여유가 생기면 조금 더 가 보고 싶어.
+      gesture: 2
+  - passing: 0
+    smallTalk: 2
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 이 근처에 물이 흐르는 소리가 들리더라.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 다음에 지나갈 때 둘러보자.
+      gesture: 2
+  - passing: 0
+    smallTalk: 1
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements:
+    - kind: 11
+      seasons: 8
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 날이 추워지면 서로 챙겨 주자.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 그래. 혼자서 다 해낼 필요는 없잖아.
+      gesture: 2
+  - passing: 0
+    smallTalk: 1
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements:
+    - kind: 11
+      seasons: 9
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 겨울에도 햇빛이 드는 곳은 따뜻하네.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 그런 작은 순간이 꽤 힘이 되지.
+      gesture: 2
+  - passing: 0
+    smallTalk: 2
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements:
+    - kind: 11
+      seasons: 6
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 요즘 낮이 길어진 것 같지 않아?
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 움직일 수 있는 시간이 늘어서 좋아.
+      gesture: 2
+  - passing: 0
+    smallTalk: 2
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements:
+    - kind: 14
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 큰 축제가 열렸던 곳을 기억해?
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 그래. 음악 소리가 밤새 들렸지.
+      gesture: 2
+  - passing: 0
+    smallTalk: 1
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 언젠가는 모두 편히 쉴 곳이 생기겠지?
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 우리가 조금씩 만들어 가는 거야.
+      gesture: 2
+  - passing: 0
+    smallTalk: 2
+    speaker: {fileID: 11400000, guid: b236004726245583ba7d12eb39a65cd7, type: 2}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 사냥터에서는 발자국을 잘 살펴야 해.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 그래. 다치지 않게 조심해서 다녀와.
+      gesture: 2
+  - passing: 0
+    smallTalk: 2
+    speaker: {fileID: 11400000, guid: b236004726245583ba7d12eb39a65cd7, type: 2}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 사냥감이 보이지 않을 땐 주변을 더 둘러봐야 해.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 무리하게 쫓아가지 말고 천천히 찾아봐.
+      gesture: 2
+  - passing: 0
+    smallTalk: 2
+    speaker: {fileID: 11400000, guid: 2c4f7ccd6f5c5437ab2dc6582e712eec, type: 2}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 나무 한 그루에서도 쓸 만한 게 참 많이 나와.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 잘 챙겨 둔 것이 나중에 도움이 되겠지.
+      gesture: 2
+  - passing: 0
+    smallTalk: 2
+    speaker: {fileID: 11400000, guid: 2c4f7ccd6f5c5437ab2dc6582e712eec, type: 2}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 장작은 여러 개 모아 옮기는 게 편해.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 맞아. 오가는 시간이 줄면 조금 더 쉴 수 있겠어.
+      gesture: 2
+  - passing: 0
+    smallTalk: 2
+    speaker: {fileID: 11400000, guid: 8321e61b863f570ba3861fde87b68740, type: 2}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 1
+    lines:
+    - partnerSpeaks: 0
+      text: 같은 재료라도 어떻게 손질하느냐에 따라 맛이 달라.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 언젠가 새로운 음식도 만들어 보자.
+      gesture: 2
+  - passing: 0
+    smallTalk: 1
+    speaker: {fileID: 11400000, guid: 8321e61b863f570ba3861fde87b68740, type: 2}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 일하다 배고프면 미리 말해 줘.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 그래. 네 몫도 잊지 않고 챙길게.
+      gesture: 2
+  - passing: 0
+    smallTalk: 1
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 오늘 일은 어디까지 해낼 수 있을까?
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 너무 욕심내지 말고 할 수 있는 만큼 하자.
+      gesture: 2
+  - passing: 0
+    smallTalk: 2
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 가끔은 먼 곳의 이야기가 듣고 싶어.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 기회가 생기면 내가 아는 이야기도 들려줄게.
+      gesture: 2
+  - passing: 0
+    smallTalk: 1
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 서로 다른 일을 하니까 배우는 게 많네.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 필요할 때 서로 도와주면 더 좋겠다.
+      gesture: 2
+  - passing: 0
+    smallTalk: 2
+    speaker: {fileID: 0}
+    partner: {fileID: 0}
+    speakerRequirements: []
+    partnerRequirements: []
+    startMinute: 0
+    endMinute: 1440
+    priority: 0
+    lines:
+    - partnerSpeaks: 0
+      text: 아침에 본 구름 모양이 재미있었어.
+      gesture: 3
+    - partnerSpeaks: 1
+      text: 내일은 또 어떤 하늘일지 궁금하네.
+      gesture: 2
   conversationWave: {fileID: 3094330708855449807, guid: 2ca145d436cfd7647afdc69628ba7962, type: 3}
   conversationNod: {fileID: 3094330708855449807, guid: aebbf5f310305114e8a2aba689949942, type: 3}
   conversationTalk: {fileID: 3094330708855449807, guid: 5277e5180e302184fb73653674a14c85, type: 3}
@@ -222,6 +844,7 @@ MonoBehaviour:
       endMinute: 1440
       itemId: firewood
       targetStock: 3
+      sharedReserve: 1
       complainBelow: 0.2
       remark: 추운 날을 대비할 장작을 마련해 두고 싶어.
   calendarEvents:
@@ -230,7 +853,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: da9f3b05e2f1562ead01e227402d88bf, type: 2}
   - {fileID: 11400000, guid: 824564b39a9a5eea8586f92c4822e877, type: 2}
   - {fileID: 11400000, guid: 802a2f8587db50938d455bf7d88ad658, type: 2}
-  startHour: 18
+  startHour: 21
   minutesPerSecond: 2
   wakeHour: 6
   roomPrice: 10

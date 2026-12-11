@@ -85,6 +85,7 @@ MonoBehaviour:
     supplyItem: {fileID: 11400000, guid: 2a294e4ad2e957f0ae43c1278aef2493, type: 2}
     deliveryFacility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
     outputStockTarget: 12
+    supplyBatchSize: 4
     shareFood: 0
     personalFoodReserve: 2
   - activity: 9

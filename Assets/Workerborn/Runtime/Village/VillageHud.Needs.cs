@@ -15,7 +15,16 @@ namespace Workerborn
         private readonly List<HarvestWorker> expiredSpeech = new List<HarvestWorker>();
         private readonly Stack<PlayerOverheadView> speechPool = new Stack<PlayerOverheadView>();
 
-        internal void BeginNeedRemark(HarvestWorker speaker, string remark) => SayNearbyCharacter(speaker, remark);
+        private float nextNeedRemarkAt;
+        internal void BeginNeedRemark(HarvestWorker speaker, string remark)
+        {
+            if (Time.unscaledTime < nextNeedRemarkAt || speaker == null || game == null || game.Worker == null ||
+                !speaker.SharesMap(game.Worker.StandingPosition) ||
+                (speaker.StandingPosition - game.Worker.StandingPosition).sqrMagnitude > 144f)
+                return;
+            nextNeedRemarkAt = Time.unscaledTime + 8f;
+            SayNearbyCharacter(speaker, remark);
+        }
 
         internal void SayNearbyCharacter(HarvestWorker speaker, string remark)
         {

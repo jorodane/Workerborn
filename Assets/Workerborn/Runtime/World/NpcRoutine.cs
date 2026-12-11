@@ -10,7 +10,7 @@ namespace Workerborn
         private const float MaximumHarvestPause = 4.5f;
         private const float RecoverySeatRange = 8f;
         private const float MinimumSeatedRest = 1f;
-        private enum RoutineState { Inactive, Scheduled, Meal, Browsing, Serving, WalkAndTalk, Recovering, Defending, Sleeping }
+        private enum RoutineState { Inactive, Scheduled, Meal, Browsing, Serving, WalkAndTalk, Recovering, Defending, Sleeping, SeekingComfort, Stocking }
         private VillagePrototype game;
         private VillageInteractable npc;
         private HarvestWorker character;
@@ -38,7 +38,7 @@ namespace Workerborn
 
         internal NpcActivity Activity => HoldingConversation ? NpcActivity.Talking : RoutineActivity;
         private NpcActivity RoutineActivity => character.IsEating ? NpcActivity.Eating :
-            merchant != null || shoppingForFoodFromPlayer || personalListing != 0 ? NpcActivity.Shopping : character.Action switch
+            merchant != null || shoppingFromPlayer || personalListing != 0 ? NpcActivity.Shopping : character.Action switch
         {
             WorkerAction.Moving => NpcActivity.Walking,
             WorkerAction.Harvesting => NpcActivity.Harvesting,
@@ -118,6 +118,7 @@ namespace Workerborn
                 return;
             if (UpdateCombatReaction())
                 return;
+            ObserveNeeds();
             if (Time.time >= nextListingCheck && character.Action == WorkerAction.Idle && !character.IsStandingUp &&
                 character.CharacterState.CursorItem == null && character.ShoppingConversation == null && !PlayerEngaged)
             {
@@ -159,7 +160,7 @@ namespace Workerborn
                 // Breaks reserve their whole schedule interval. Eating or buying
                 // food can interrupt a break, but work and opportunistic shopping
                 // must not replace the remainder of it.
-                if (state is RoutineState.Serving or RoutineState.Browsing)
+                if (state is RoutineState.Serving or RoutineState.Browsing or RoutineState.Stocking or RoutineState.SeekingComfort)
                     ChangeState(RoutineState.Scheduled, NpcActivity.Resting, facility, keepSeat: true);
                 if (assignedMeal && !finishedAssignedMeal && state != RoutineState.Meal && facility != null &&
                     character.OccupiedSeat?.GetComponentInParent<VillageFacility>()?.FacilityType != facility)
@@ -196,7 +197,7 @@ namespace Workerborn
                 return;
             if (ContinueConversation() || character.IsEating || savedCrop == null && UpdateMeals(canNavigate))
                 return;
-            if (ContinueRecovery(schedule?.Activity, canNavigate))
+            if (ContinueRecovery(schedule?.Activity, canNavigate) || UpdateNeedResponse(canNavigate))
                 return;
 
             ChangeState(RoutineState.Scheduled, schedule?.Activity ?? NpcActivity.Idle, schedule?.Facility,
@@ -215,8 +216,7 @@ namespace Workerborn
 
         private bool ContinueRecovery(NpcActivity? activity, bool canNavigate)
         {
-            if (state != RoutineState.Recovering || activity != NpcActivity.Harvesting &&
-                activeSchedule?.Production is null or NpcProductionMode.None)
+            if (state != RoutineState.Recovering)
                 return false;
             var resident = character.CharacterState;
             if (character.Action == WorkerAction.Sitting)
@@ -227,7 +227,11 @@ namespace Workerborn
                     return false;
             }
             else
+            {
                 seatedRecoveryReadyAt = 0f;
+                if (resident.Stamina + .000001d >= System.Math.Min(resumeStamina, resident.StaminaLimit))
+                    return false;
+            }
             if (canNavigate)
                 UpdateFacility();
             return true;
@@ -254,14 +258,20 @@ namespace Workerborn
             nextMealCheck = Time.time + RetryDelay;
             bool hasFood = FindMealFood() != null;
             VillageInteractable seller = null;
-            if (!hasFood && (!canNavigate || !TryFindMealSeller(out seller)))
+            if (!hasFood && (!canNavigate || !TryFindSeller(out seller)))
+            {
+                if (canNavigate && TryBeginNeedHarvest(null))
+                    return true;
+                nextMealCheck = Time.time + 6f;
                 return false;
+            }
 
             ChangeState(RoutineState.Meal, keepSeat: hasFood);
+            SpeakMealNeed(hasFood);
             if (!hasFood)
             {
                 merchant = seller;
-                shoppingForFoodFromPlayer = seller == null;
+                shoppingFromPlayer = seller == null;
             }
             TickMeal(canNavigate);
             return true;
@@ -273,7 +283,18 @@ namespace Workerborn
                 return true;
             if (mealStarted)
                 return false;
-            if (ContinuePersonalShopping() || canNavigate && (ContinueShopping() || ContinuePlayerFoodShopping()))
+            if (harvestingForNeed)
+            {
+                if (character.Action is WorkerAction.Moving or WorkerAction.Harvesting || Time.time < nextNeedHarvestAt)
+                    return true;
+                harvestingForNeed = false;
+                if (FindMealFood() == null && canNavigate && TryLocateNeedCrop(null, out var crop, out var door))
+                {
+                    IssueNeedHarvest(crop, door);
+                    return true;
+                }
+            }
+            if (ContinuePersonalShopping() || canNavigate && (ContinueShopping() || ContinuePlayerStockShopping()))
                 return true;
             var food = FindMealFood();
             mealStarted = food != null && character.CommandEat(food.Id);
@@ -411,7 +432,7 @@ namespace Workerborn
             waitingActivity = target.Activity == NpcActivity.Harvesting ? NpcActivity.Working : NpcActivity.Idle;
         }
 
-        private FacilityTarget FindTarget(NpcActivity activity, VillageFacilityType facilityType, bool lookingForRecovery = false)
+        private FacilityTarget FindTarget(NpcActivity activity, VillageFacilityType facilityType, bool lookingForRecovery = false, string itemId = null)
         {
             FacilityTarget nearest = default;
             float bestDistance = float.PositiveInfinity;
@@ -427,7 +448,8 @@ namespace Workerborn
                 else if (activity == NpcActivity.Harvesting)
                 {
                     foreach (var crop in facility.GetComponentsInChildren<HarvestableCrop>())
-                        Consider(new FacilityTarget(facility, activity, crop: crop));
+                        if (itemId == null || crop.Definition?.ItemId == itemId)
+                            Consider(new FacilityTarget(facility, activity, crop: crop));
                 }
                 else
                     Consider(new FacilityTarget(facility, activity));
@@ -546,11 +568,13 @@ namespace Workerborn
             if (state == next && scheduledActivity == activity && scheduledFacility == facility)
                 return;
 
-            if (state == RoutineState.Meal)
+            if (state is RoutineState.Meal or RoutineState.Stocking)
             {
                 StopShopping();
-                StopPlayerFoodApproach();
+                StopPlayerStockApproach();
                 StopPersonalShopping();
+                requestedReserve = null;
+                harvestingForNeed = false;
             }
             else if (state == RoutineState.Browsing)
                 StopPersonalShopping();

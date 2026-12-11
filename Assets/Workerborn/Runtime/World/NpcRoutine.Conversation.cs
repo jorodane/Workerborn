@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Workerborn
@@ -6,7 +7,8 @@ namespace Workerborn
     {
         private const float GreetingRange = 4f;
         private ConversationEncounter conversation;
-        private NpcConversation lastConversation;
+        private readonly Dictionary<NpcConversation, float> recentTopics = new Dictionary<NpcConversation, float>();
+        private readonly Dictionary<NpcRoutine, float> recentPartners = new Dictionary<NpcRoutine, float>();
         private float nextGreetingCheck, nextNearbyConversationCheck, conversationCooldown;
 
         private bool PlayerEngaged => game.Hud.IsSpeakingWith(npc);
@@ -14,7 +16,7 @@ namespace Workerborn
             questState == null && state is (RoutineState.Inactive or RoutineState.Scheduled) &&
             !character.IsEating && !character.IsStandingUp && character.CarriedLogs == 0 && character.CurrentMount == null &&
             (character.Action is WorkerAction.Idle or WorkerAction.Moving or WorkerAction.Sitting) &&
-            merchant == null && customer == null && personalListing == 0 && !shoppingForFoodFromPlayer;
+            merchant == null && customer == null && personalListing == 0 && !shoppingFromPlayer;
         private bool FreeToTalk => character.Action is WorkerAction.Idle or WorkerAction.Sitting;
         private bool ReadyToMeet => conversation == null && character.OutgoingConversation == null &&
             Time.time >= conversationCooldown && CanSocialize;
@@ -53,6 +55,7 @@ namespace Workerborn
             {
                 if (subject is not VillageInteractable target || target.Routine is not { } candidate || candidate == this ||
                     candidate.game != game || !candidate.ReadyToMeet || candidate.character.IncomingConversation != null ||
+                    recentPartners.TryGetValue(candidate, out float until) && Time.time < until ||
                     !passing && !candidate.FreeToTalk)
                     continue;
                 Vector3 point = candidate.character.StandingPosition;
@@ -87,16 +90,18 @@ namespace Workerborn
             int count = 0;
             foreach (var candidate in game.Settings.NpcConversations)
             {
-                if (candidate == null || !MatchesConversation(candidate, partner, passing))
+                if (candidate == null || !MatchesConversation(candidate, partner, passing) ||
+                    recentTopics.TryGetValue(candidate, out float ours) && Time.time < ours ||
+                    partner.recentTopics.TryGetValue(candidate, out float theirs) && Time.time < theirs)
                     continue;
-                // Within the same priority, prefer a conversation these two did not just have.
-                if (chosen == null || candidate.Priority > chosen.Priority ||
-                    candidate.Priority == chosen.Priority && chosen == lastConversation && candidate != lastConversation)
+                // Variety within contextual priorities. A resident with no
+                // fresh appropriate line simply goes on with their day.
+                if (chosen == null || candidate.Priority > chosen.Priority)
                 {
                     chosen = candidate;
                     count = 1;
                 }
-                else if (candidate.Priority == chosen.Priority && candidate != lastConversation && Random.Range(0, ++count) == 0)
+                else if (candidate.Priority == chosen.Priority && Random.Range(0, ++count) == 0)
                     chosen = candidate;
             }
             return chosen;
@@ -159,7 +164,8 @@ namespace Workerborn
                     return;
                 }
                 Started = true;
-                Initiator.lastConversation = Partner.lastConversation = topic;
+                float repeatAt = Time.time + 180f;
+                Initiator.recentTopics[topic] = Partner.recentTopics[topic] = repeatAt;
                 NextLine();
             }
 
@@ -190,7 +196,7 @@ namespace Workerborn
                     float seconds = Passing ? Mathf.Min(reading, 3.2f) : reading + .5f;
                     lineEndsAt = Time.time + seconds;
                     interaction.PlayLineGesture(speaker, line, seconds);
-                    if (Passing && interaction.Shared)
+                    if (interaction.Shared)
                         Initiator.game.Hud.SayNearbyCharacter(speaker, line.Text);
                     return;
                 }
@@ -211,7 +217,9 @@ namespace Workerborn
                 if (person.conversation != this)
                     return;
                 person.conversation = null;
-                person.conversationCooldown = Time.time + (Started ? Random.Range(28f, 48f) : Random.Range(4f, 7f));
+                person.conversationCooldown = Time.time + (Started ? Random.Range(40f, 65f) : Random.Range(4f, 7f));
+                if (Started)
+                    person.recentPartners[person == Initiator ? Partner : Initiator] = Time.time + Random.Range(80f, 130f);
             }
         }
     }

@@ -35,6 +35,10 @@ namespace Workerborn
         {
             map = view;
             schedule = jobs;
+            time.enableAutoSizing = true;
+            time.fontSizeMin = 8f;
+            time.fontSizeMax = Mathf.Max(11f, time.fontSize);
+            time.enableWordWrapping = false;
             reminder.onClick.AddListener(() =>
             {
                 schedule.ToggleReminder(job);
