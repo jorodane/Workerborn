@@ -37,6 +37,7 @@ namespace Workerborn
             internal Action<CharacterCreationResult?> Completed;
             internal CharacterCreationView View;
             internal bool Closing;
+            internal readonly List<Canvas> SuspendedCanvases = new List<Canvas>();
             internal readonly List<GraphicRaycaster> SuspendedRaycasters = new List<GraphicRaycaster>();
         }
 
@@ -70,12 +71,21 @@ namespace Workerborn
             current = request;
             EventSystem.current?.SetSelectedGameObject(null);
             foreach (var root in owner.gameObject.scene.GetRootGameObjects())
+            {
+                if (mode is CharacterCreationMode.NewProfile or CharacterCreationMode.EditProfile)
+                    foreach (var canvas in root.GetComponentsInChildren<Canvas>(true))
+                        if (canvas.enabled)
+                        {
+                            canvas.enabled = false;
+                            request.SuspendedCanvases.Add(canvas);
+                        }
                 foreach (var raycaster in root.GetComponentsInChildren<GraphicRaycaster>(true))
                     if (raycaster.enabled)
                     {
                         raycaster.enabled = false;
                         request.SuspendedRaycasters.Add(raycaster);
                     }
+            }
             try
             {
                 var loading = SceneManager.LoadSceneAsync(index, LoadSceneMode.Additive);
@@ -167,6 +177,9 @@ namespace Workerborn
             // The button release or Escape that closed the editor must not
             // be interpreted as a world click or as a second window close.
             resumeAfterFrame = Time.frameCount;
+            foreach (var canvas in request.SuspendedCanvases)
+                if (canvas != null)
+                    canvas.enabled = true;
             foreach (var raycaster in request.SuspendedRaycasters)
                 if (raycaster != null)
                     raycaster.enabled = true;

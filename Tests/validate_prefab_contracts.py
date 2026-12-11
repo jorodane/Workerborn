@@ -132,7 +132,8 @@ hud = ui / 'VillageHUD.prefab'
 hud_ids = check_nested_file_ids(hud)
 for prefab in sorted((CONTENT / 'Prefabs').rglob('*.prefab')):
     check_nested_file_ids(prefab)
-check_nested_file_ids(CONTENT / 'Scenes/RefugeeCamp.unity')
+for scene_name in ('MainMenu', 'RefugeeCamp', 'VillagePrototype'):
+    check_nested_file_ids(CONTENT / 'Scenes' / (scene_name + '.unity'))
 creation_scene = CONTENT / 'Scenes/CharacterCreation.unity'
 check_nested_file_ids(creation_scene)
 # A generic YAML parser accepts property aliases that aren't native Unity
@@ -265,7 +266,17 @@ for group,length,alternate in [('Hair',9,True),('Eye',5,False),('Skin',3,True)]:
             assert choice['alternate']['fileID']==0
 assert {bone['name'] for bone in library['restBones']} >= {'Head','Hips','Spine','Chest','shoulder_L','shoulder_R','bust_01_L','bust_01_R'}
 for field in ('standaloneInput','standaloneCamera'):
-    assert body(creator_rows[creator[field]['fileID']])['m_IsActive']==0, 'Additive editing must reuse the existing input and camera.'
+    assert body(creator_rows[creator[field]['fileID']])['m_IsActive']==0, 'Cloud editing starts with the existing input and camera.'
+profile_stage = creator_ref(creator['profileStage'])
+assert profile_stage['m_IsActive'] == 0, 'The profile actor must stay inactive during cloud editing.'
+profile_transform = profile_stage['m_Component'][0]['component']
+profile_actor = [value for value in map(body, creator_rows.values())
+                 if value.get('m_Modification', {}).get('m_TransformParent') == profile_transform]
+assert len(profile_actor) == 1 and GUIDS[profile_actor[0]['m_SourcePrefab']['guid']] == CONTENT / 'Prefabs/Characters/Player.prefab'
+assert any(change['propertyPath'] == 'm_Enabled' and int(change['value']) == 0
+           for change in profile_actor[0]['m_Modification']['m_Modifications']), 'Profile actor must not run world input.'
+assert all(GUIDS.get(value.get('m_Script', {}).get('guid')) != CONTENT / 'Runtime/Village/VillagePrototype.cs'
+           for value in map(body, creator_rows.values())), 'Character creation must not initialize a village scene.'
 assert body(creator_rows[creator['profilePanel']['fileID']])['m_IsActive'] == 1
 cloud = body(creator_rows[creator['cloudPanel']['fileID']])
 cloud_owner = body(creator_rows[cloud['m_GameObject']['fileID']])
@@ -290,9 +301,14 @@ for row in creator_rows.values():
     if kind(row)=='GameObject':
         for component in value['m_Component']:
             assert body(creator_rows[component['component']['fileID']])['m_GameObject']['fileID']==row['_id']
-    elif kind(row) in ('Transform','RectTransform'):
+    elif kind(row) in ('Transform','RectTransform') and 'm_Children' in value:
         for child in value['m_Children']:
-            assert body(creator_rows[child['fileID']])['m_Father']['fileID']==row['_id']
+            child_transform = creator_ref(child)
+            if 'm_Father' in child_transform:
+                assert child_transform['m_Father']['fileID'] == row['_id']
+            else:
+                instance = creator_ref(child_transform['m_PrefabInstance'])
+                assert instance['m_Modification']['m_TransformParent']['fileID'] == row['_id']
     elif kind(row)=='MonoBehaviour':
         keys = list(value)
         assert keys.index('m_Enabled') < keys.index('m_EditorHideFlags') < keys.index('m_Script'), (

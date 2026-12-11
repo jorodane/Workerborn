@@ -11,8 +11,7 @@ using UnityEngine.UI;
 
 namespace Workerborn
 {
-    // An additive UI-only scene. The cloud mode edits the actual world
-    // character; the launch menu only establishes the portable identity.
+    // Both profile creation and incarnation use the same appearance controls.
     public sealed class CharacterCreationView : MonoBehaviour
     {
         [Serializable]
@@ -70,6 +69,7 @@ namespace Workerborn
         [SerializeField] private CanvasGroup transition;
         [SerializeField] private GameObject standaloneInput;
         [SerializeField] private GameObject standaloneCamera;
+        [SerializeField] private GameObject profileStage;
 
         private const int StylizedHairPageSize = 16;
         private AppearanceChoiceCell[] hairCells;
@@ -78,13 +78,18 @@ namespace Workerborn
         private Button previousHairPage, nextHairPage;
         private CharacterCreationFlow.Request request;
         private VillagePrototype world;
+        private CharacterActor appearanceActor;
+        private VillageCameraRig appearanceCamera;
+        private string draftName;
         private CharacterLook original, draft;
         private AppearanceCategory category;
         private bool finishing, bindingsReady;
-        private bool IsLifeEditor => request?.Mode is CharacterCreationMode.FirstLife or CharacterCreationMode.Rebirth;
+        private bool UsesWorldActor => request?.Mode is CharacterCreationMode.FirstLife or CharacterCreationMode.Rebirth;
+        private readonly List<RaycastResult> pointerHits = new List<RaycastResult>();
         internal CharacterLook DraftLook => draft;
+        internal CharacterActor AppearanceActor => appearanceActor;
         internal bool IsReady { get; private set; }
-        internal bool AllowsEditorInput => IsLifeEditor && world != null && IsReady && !finishing &&
+        internal bool AllowsEditorInput => appearanceActor != null && IsReady && !finishing &&
             arrivalConfirmation != null && !arrivalConfirmation.activeSelf;
 
         private void Awake() => request = CharacterCreationFlow.Attach(this);
@@ -113,11 +118,10 @@ namespace Workerborn
 
             original = (request?.Look ?? default).Validated();
             draft = original;
-            profilePanel.SetActive(!IsLifeEditor);
-            cloudPanel.gameObject.SetActive(IsLifeEditor);
+            draftName = request?.Name ?? "일꾼";
             arrivalConfirmation.SetActive(false);
             actionButtons.SetActive(true);
-            if (IsLifeEditor)
+            if (UsesWorldActor)
             {
                 world = request.Owner as VillagePrototype;
                 if (world == null || !world.IsAppearanceEditing || !world.InRebirthZone)
@@ -126,32 +130,47 @@ namespace Workerborn
                     FinishScene(null);
                     return;
                 }
-                heading.text = request.Life == 1 ? "첫 생의 모습" : $"{request.Life}번째 생의 모습";
-                if (!BindAppearanceControls())
+                if (!ShowAppearance(world.PlayerActor, world.CameraRig))
                 {
-                    Debug.LogError("CharacterCreation scene has incomplete choice, color or slider bindings.", this);
                     FinishScene(null);
                     return;
                 }
-                ShowCategory();
-                confirm.onClick.AddListener(AskArrival);
-                cancel.onClick.AddListener(Cancel);
-                reset.onClick.AddListener(ResetLook);
-                confirmArrival.onClick.AddListener(ConfirmLife);
-                keepEditing.onClick.AddListener(DismissArrivalConfirmation);
-                RefreshLook();
             }
             else
             {
                 bool editing = request?.Mode == CharacterCreationMode.EditProfile;
-                profileHeading.text = editing ? "캐릭터 이름 변경" : "새 캐릭터 만들기";
-                profileConfirmLabel.text = editing ? "이름 확정" : "생성하기";
-                characterName.SetTextWithoutNotify(request?.Name ?? "일꾼");
+                profilePanel.SetActive(true);
+                cloudPanel.gameObject.SetActive(false);
+                profileHeading.text = editing ? "캐릭터 편집" : "새 캐릭터 만들기";
+                profileConfirmLabel.text = "외형 편집";
+                characterName.SetTextWithoutNotify(draftName);
                 profileStatus.text = request == null ? "독립 씬 미리보기" : "";
                 profileConfirm.onClick.AddListener(ConfirmProfile);
                 profileCancel.onClick.AddListener(Cancel);
             }
             StartCoroutine(Reveal());
+        }
+
+        private bool ShowAppearance(CharacterActor actor, VillageCameraRig camera)
+        {
+            if (actor == null || actor.Appearance == null || actor.Animator == null || camera == null || !BindAppearanceControls())
+            {
+                Debug.LogError("CharacterCreation needs an animated character, an orbit camera and appearance controls.", this);
+                return false;
+            }
+            appearanceActor = actor;
+            appearanceCamera = camera;
+            profilePanel.SetActive(false);
+            cloudPanel.gameObject.SetActive(true);
+            heading.text = !UsesWorldActor ? "캐릭터 외형" : request.Life == 1 ? "첫 생의 모습" : $"{request.Life}번째 생의 모습";
+            ShowCategory();
+            confirm.onClick.AddListener(ConfirmAppearance);
+            cancel.onClick.AddListener(Cancel);
+            reset.onClick.AddListener(ResetLook);
+            confirmArrival.onClick.AddListener(ConfirmLife);
+            keepEditing.onClick.AddListener(DismissArrivalConfirmation);
+            RefreshLook();
+            return true;
         }
 
         private bool BindScene(out string missingBindings)
@@ -275,6 +294,7 @@ namespace Workerborn
             transition = Require(transition, gameObject.name);
             standaloneInput = RequireRoot<EventSystem>(standaloneInput, "Standalone EventSystem");
             standaloneCamera = RequireRoot<Camera>(standaloneCamera, "Standalone background camera");
+            profileStage = RequireRoot<Transform>(profileStage, "Profile character stage");
             if (standaloneInput != null && standaloneInput.GetComponent<InputSystemUIInputModule>() == null)
                 missing.Add("Standalone EventSystem input module");
             missingBindings = string.Join(", ", missing);
@@ -310,7 +330,7 @@ namespace Workerborn
         {
             if (finishing || !IsReady)
                 return;
-            if (request != null && request.Owner == null || IsLifeEditor &&
+            if (request != null && request.Owner == null || UsesWorldActor &&
                 (world == null || !world.IsAppearanceEditing || !world.InRebirthZone))
             {
                 Finish(null);
@@ -329,7 +349,7 @@ namespace Workerborn
                 return;
             category = next;
             ShowCategory();
-            world.CameraRig.FocusAppearance(category is AppearanceCategory.Face or AppearanceCategory.Color);
+            appearanceCamera.FocusAppearance(category is AppearanceCategory.Face or AppearanceCategory.Color);
         }
 
         private void ShowCategory()
@@ -408,7 +428,7 @@ namespace Workerborn
         }
 
         private bool CanEdit(AppearanceControl part) => AllowsEditorInput &&
-            world.PlayerActor.Appearance.UsesP09 && CharacterLook.Available(part, draft);
+            appearanceActor.Appearance.UsesP09 && CharacterLook.Available(part, draft);
 
         private void ChangePart(AppearanceControl part, int value)
         {
@@ -450,7 +470,7 @@ namespace Workerborn
 
         private void RefreshLook()
         {
-            bool supported = world.PlayerActor.Appearance.UsesP09;
+            bool supported = appearanceActor.Appearance.UsesP09;
             if (previousHairPage != null)
             {
                 previousHairPage.interactable = supported && hairPage > 0;
@@ -467,25 +487,55 @@ namespace Workerborn
             continuity.text = request.Life > 1
                 ? draft.SameAppearance(original) ? "이전 생과 같은 모습이에요." : "이전 생과 달라진 모습이에요."
                 : "실제 모습을 보며 원하는 외형을 선택하세요.";
-            world.ApplyAppearanceDraft(draft);
+            if (UsesWorldActor)
+                world.ApplyAppearanceDraft(draft);
+            else
+                appearanceActor.ApplyProfileLook(draft);
+        }
+
+        internal bool PointerOverEditor(Vector2 position)
+        {
+            var input = EventSystem.current;
+            if (input == null)
+                return false;
+            pointerHits.Clear();
+            input.RaycastAll(new PointerEventData(input) { position = position }, pointerHits);
+            return pointerHits.Count > 0;
         }
 
         private void ConfirmProfile()
         {
-            if (finishing || !IsReady)
+            if (finishing || !IsReady || appearanceActor != null)
                 return;
             if (request == null)
             {
                 profileStatus.text = "실제 캐릭터 생성은 시작 화면에서 진행하세요.";
                 return;
             }
-            Finish(new CharacterCreationResult(PortableCharacter.CleanName(characterName.text, "일꾼"), original));
+            draftName = PortableCharacter.CleanName(characterName.text, "일꾼");
+            profileStage.SetActive(true);
+            var actor = profileStage.GetComponentInChildren<CharacterActor>();
+            var camera = standaloneCamera.GetComponent<VillageCameraRig>();
+            if (!ShowAppearance(actor, camera))
+            {
+                Finish(null);
+                return;
+            }
+            VillagePrototype.BindCharacter(actor);
+            standaloneCamera.SetActive(true);
+            camera.InitializeAppearance(this);
+            EventSystem.current?.SetSelectedGameObject(null);
         }
 
-        private void AskArrival()
+        private void ConfirmAppearance()
         {
             if (!AllowsEditorInput)
                 return;
+            if (!UsesWorldActor)
+            {
+                Finish(new CharacterCreationResult(draftName, draft));
+                return;
+            }
             world.Worker.Cancel();
             foreach (var page in pages) page.page.SetActive(false);
             tabBar.SetActive(false);
@@ -515,7 +565,7 @@ namespace Workerborn
         {
             if (finishing)
                 return;
-            if (IsLifeEditor && arrivalConfirmation.activeSelf)
+            if (appearanceActor != null && arrivalConfirmation.activeSelf)
                 DismissArrivalConfirmation();
             else
                 Finish(null);

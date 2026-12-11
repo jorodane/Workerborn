@@ -100,7 +100,7 @@ MonoBehaviour:
   m_IgnoreReversedGraphics: 1
   m_BlockingObjects: 0
   m_BlockingMask: {serializedVersion: 2, m_Bits: 4294967295}
---- !u!1001 &100006
+--- !u!1001 &772718779
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -124,7 +124,7 @@ PrefabInstance:
 --- !u!224 &100007 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 100002, guid: 13792331e80553489a8ac78066309cfb, type: 3}
-  m_PrefabInstance: {fileID: 100006}
+  m_PrefabInstance: {fileID: 772718779}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &100008
 GameObject:

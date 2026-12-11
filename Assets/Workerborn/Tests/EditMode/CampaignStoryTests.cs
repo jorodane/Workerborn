@@ -103,7 +103,9 @@ namespace Workerborn.Tests
         public void FirstLifeNeedsActualCampConstructionAndShortageBeforeTheWish()
         {
             var rules = Rules();
-            var state = VillageState.CreatePlayer(rules, default);
+            var look = new CharacterLook { body = 1, hair = 17, face = 2, hairTint = CharacterLook.PackTint(50, 38, 28) };
+            var state = VillageState.CreatePlayer(rules, look);
+            Assert.That(state.LifeLook, Is.EqualTo(look));
             Assert.That(state.Date.Season, Is.EqualTo(VillageSeason.Samhain));
             Assert.That(state.AwaitingIncarnation, Is.False);
             Assert.That(state.Journey, Is.EqualTo(SoulJourney.Refugee));
@@ -130,6 +132,7 @@ namespace Workerborn.Tests
             Assert.That(state.TryObserveCampShortage(2), Is.False);
             Assert.That(state.TryObserveCampShortage(3), Is.True);
             state = VillageState.RestorePlayer(state.Export(), rules, out _);
+            Assert.That(state.LifeLook, Is.EqualTo(look));
             Assert.That(state.CampStage, Is.EqualTo(CampPhase.Searching));
             Assert.That(state.IsSkillLearned(SkillId.SoulGrowth), Is.False);
             Assert.That(state.TryMakeWish("wrong relic"), Is.False);

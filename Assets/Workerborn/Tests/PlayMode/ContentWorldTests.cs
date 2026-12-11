@@ -59,7 +59,7 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator MenuProfileCreationAndEditingUseTheSeparateSceneWithoutSavingDrafts()
+        public IEnumerator MenuProfileCreationSetsFirstLifeAppearanceBeforeEnteringTheCamp()
         {
             string menuPath = AssetRoot + "Scenes/MainMenu.unity";
             yield return SceneManager.LoadSceneAsync(menuPath, LoadSceneMode.Single);
@@ -69,9 +69,8 @@ namespace Workerborn.Tests
             Assert.That(menu, Is.Not.Null);
             var setup = menu.GetComponentInChildren<LaunchSetupView>(true);
             setup.gameObject.SetActive(true);
-            // Use an in-memory directory. Do not launch or write the player's
-            // real character catalog from this test.
-            setup.Open(new LaunchDirectory(), null, (_, _) => Assert.Fail("Drafts must not launch the game."), false);
+            // Keep the character catalog in memory and the camp save in the test directory.
+            setup.Open(new LaunchDirectory(), null, (_, _) => Assert.Fail("Closing the editor must not launch the game."), false);
             Button ButtonForLabel(Component root, string label) =>
                 root.GetComponentsInChildren<Button>().Single(button => button.GetComponentInChildren<TMP_Text>()?.text == label);
             Assert.That(ButtonForLabel(setup, "이 캐릭터로 시작").interactable, Is.False);
@@ -81,12 +80,22 @@ namespace Workerborn.Tests
             Assert.That(scene.path, Is.EqualTo(menuPath));
             Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(scene));
             Assert.That(editor.GetComponentInChildren<TMP_InputField>(), Is.Not.Null);
-            Assert.That(editor.GetComponentsInChildren<RawImage>(true), Is.Empty);
-            Assert.That(editor.gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Camera>()), Is.Empty);
+            Assert.That(editor.AppearanceActor, Is.Null);
+            Assert.That(Object.FindFirstObjectByType<VillagePrototype>(), Is.Null);
             editor.GetComponentInChildren<TMP_InputField>().SetTextWithoutNotify("에이든");
+            ButtonForLabel(editor, "외형 편집").onClick.Invoke();
+            yield return Until(() => editor.AllowsEditorInput, 5f);
+            Assert.That(editor.AppearanceActor.Animator.isHuman, Is.True);
+            Assert.That(editor.AppearanceActor.gameObject.scene, Is.EqualTo(editor.gameObject.scene));
+            var camera = editor.gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Camera>())
+                .Single(view => view.isActiveAndEnabled);
+            Assert.That(camera.targetTexture, Is.Null);
+            Assert.That(camera.cullingMask & (1 << editor.AppearanceActor.RenderLayer), Is.Not.Zero);
+            editor.GetComponentsInChildren<Button>().Single(button => button.name == "Hair 4").onClick.Invoke();
             var chosen = editor.DraftLook;
-            Assert.That(chosen, Is.EqualTo(PortableCharacter.New().look));
-            ButtonForLabel(editor, "생성하기").onClick.Invoke();
+            Assert.That(chosen.hair, Is.EqualTo(4));
+            Assert.That(editor.AppearanceActor.CurrentLook, Is.EqualTo(chosen));
+            ButtonForLabel(editor, "외형 확정").onClick.Invoke();
             yield return Until(() => !CharacterCreationFlow.IsOpen, 5f);
             Assert.That(ButtonForLabel(setup, "이 캐릭터로 시작").interactable, Is.True);
             Assert.That(setup.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "에이든"), Is.True);
@@ -95,7 +104,7 @@ namespace Workerborn.Tests
             SceneManager.sceneLoaded += VillageFlowTests.ForgetCreatorBindings;
             try
             {
-                ButtonForLabel(setup, "선택한 캐릭터 이름 변경").onClick.Invoke();
+                ButtonForLabel(setup, "선택한 캐릭터 편집").onClick.Invoke();
                 yield return Until(() => Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
             }
             finally
@@ -105,9 +114,31 @@ namespace Workerborn.Tests
             editor = Object.FindFirstObjectByType<CharacterCreationView>();
             Assert.That(editor.DraftLook, Is.EqualTo(chosen));
             editor.GetComponentInChildren<TMP_InputField>().SetTextWithoutNotify("취소되는 이름");
-            ButtonForLabel(editor, "돌아가기").onClick.Invoke();
+            ButtonForLabel(editor, "외형 편집").onClick.Invoke();
+            yield return Until(() => editor.AllowsEditorInput, 5f);
+            editor.GetComponentsInChildren<Button>().Single(button => button.name == "Hair 6").onClick.Invoke();
+            Assert.That(editor.DraftLook.hair, Is.EqualTo(6));
+            ButtonForLabel(editor, "취소").onClick.Invoke();
             yield return Until(() => !CharacterCreationFlow.IsOpen, 5f);
             Assert.That(setup.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "에이든"), Is.True);
+
+            var selected = (PortableCharacter)typeof(LaunchSetupView).GetField("character", BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(setup);
+            Assert.That(selected.look, Is.EqualTo(chosen));
+            VillageSession.Instance.SinglePlayer(null, selected);
+            yield return Until(() => Object.FindFirstObjectByType<VillagePrototype>()?.State != null, 12f);
+            scene = SceneManager.GetActiveScene();
+            var game = Object.FindFirstObjectByType<VillagePrototype>();
+            Assert.That(scene.path, Is.EqualTo(AssetRoot + "Scenes/RefugeeCamp.unity"));
+            Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.Refugee));
+            Assert.That(game.State.AwaitingIncarnation || game.InRebirthZone, Is.False);
+            Assert.That(game.State.LifeLook, Is.EqualTo(chosen));
+            Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(chosen));
+
+            VillageSession.Instance.ReturnToMenu();
+            yield return Until(() => SceneManager.GetActiveScene().path == menuPath && Object.FindFirstObjectByType<FrontEndMenu>() != null, 10f);
+            scene = SceneManager.GetActiveScene();
+            Assert.That(Object.FindFirstObjectByType<VillagePrototype>(), Is.Null);
         }
 
         [UnityTest]

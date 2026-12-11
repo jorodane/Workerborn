@@ -6892,7 +6892,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 선택한 캐릭터 이름 변경
+  m_text: 선택한 캐릭터 편집
   m_isRightToLeft: 0
   m_fontAsset:
     fileID: 11400000

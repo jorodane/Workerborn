@@ -28,6 +28,7 @@ namespace Workerborn
         private float zoomSensitivity = 0.18f;
         private Transform target;
         private VillagePrototype game;
+        private CharacterCreationView profileEditor;
         private Camera cameraComponent;
         private Vector3 focus;
         private float yaw;
@@ -43,11 +44,14 @@ namespace Workerborn
         private Vector2 leftPressPoint;
         private bool faceFocus, appearanceFocusZoom;
         private float faceBlend, focusStarted, focusDistanceFrom, focusPitchFrom;
+        private bool EditingAppearance => profileEditor != null || game?.IsAppearanceEditing == true;
+        private CharacterActor AppearanceActor => profileEditor != null ? profileEditor.AppearanceActor : game?.PlayerActor;
+
         internal Vector3 AppearanceHeadFocus
         {
             get
             {
-                var actor = game?.PlayerActor;
+                var actor = AppearanceActor;
                 var rig = actor?.Animator;
                 var head = rig != null && rig.isHuman && rig.avatar != null && rig.avatar.isValid ? rig.GetBoneTransform(HumanBodyBones.Head) : null;
                 float height = actor?.VisualHeight ?? 1.7f;
@@ -58,7 +62,7 @@ namespace Workerborn
 
         internal void FocusAppearance(bool face)
         {
-            if (game?.IsAppearanceEditing != true || faceFocus == face)
+            if (!EditingAppearance || faceFocus == face)
                 return;
             faceFocus = face;
             appearanceFocusZoom = true;
@@ -127,12 +131,20 @@ namespace Workerborn
             UpdatePose();
         }
 
+        internal void InitializeAppearance(CharacterCreationView editor)
+        {
+            profileEditor = editor;
+            Initialize(editor.AppearanceActor.transform);
+            var front = AppearanceFrontOrbit;
+            BlendOrbit(front, front, 1f);
+        }
+
         private void Update()
         {
             RightClickThisFrame = false;
             IsOrbiting = false;
-            bool editing = game?.IsAppearanceEditing == true;
-            if (editing && !game.AppearanceCameraAllowed)
+            bool editing = EditingAppearance;
+            if (editing && !(profileEditor != null ? profileEditor.AllowsEditorInput : game.AppearanceCameraAllowed))
             {
                 ResetOrbit();
                 return;
@@ -149,7 +161,8 @@ namespace Workerborn
             if (transitioning)
                 rightClickAllowed = false;
             var ui = transitioning ? null : game?.Targeting?.UiAt(position);
-            bool overUi = ui != null && ui.GetComponentInParent<WorldNameplateView>() == null;
+            bool overUi = profileEditor != null ? profileEditor.PointerOverEditor(position) :
+                ui != null && ui.GetComponentInParent<WorldNameplateView>() == null;
             if (WorkerbornInput.Pressed("Camera/OrbitRight") && (canOrbit || game?.Hud.AllowsGroundItems == true) && !overUi)
             {
                 rightPressed = true;
@@ -195,7 +208,7 @@ namespace Workerborn
                 float scroll = WorkerbornInput.Scroll;
                 if (!Mathf.Approximately(scroll, 0f))
                     appearanceFocusZoom = false;
-                float near = faceFocus && game?.IsAppearanceEditing == true ? .58f : minimumDistance;
+                float near = faceFocus && editing ? .58f : minimumDistance;
                 if (!appearanceFocusZoom)
                     distance = OrbitZoom.Apply(distance, scroll, near, maximumDistance, zoomSensitivity);
             }
@@ -240,9 +253,9 @@ namespace Workerborn
         {
             Vector3 anchor = target.position;
             focus = anchor + Vector3.up * pivotHeight;
-            if (game?.IsAppearanceEditing == true && game.PlayerActor != null)
+            if (EditingAppearance && AppearanceActor is { } actor)
             {
-                var bodyFocus = anchor + Vector3.up * pivotHeight * (game.PlayerActor.Deformation?.HeightFactor ?? 1f);
+                var bodyFocus = anchor + Vector3.up * pivotHeight * (actor.Deformation?.HeightFactor ?? 1f);
                 focus = Vector3.Lerp(bodyFocus, AppearanceHeadFocus, faceBlend);
             }
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);

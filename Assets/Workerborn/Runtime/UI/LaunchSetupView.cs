@@ -201,7 +201,7 @@ namespace Workerborn
                     }
                     UpdateCharacterChoice();
                 }))
-                status.text = "캐릭터 이름 편집을 열지 못했어요.";
+                status.text = "캐릭터 편집 화면을 열지 못했어요.";
         }
 
         private void UpdateCharacterChoice()

@@ -132,6 +132,40 @@ namespace Workerborn
             }
         }
 
+        private bool HasSceneBindings()
+        {
+            var missing = new List<string>();
+            Require(settings, nameof(settings));
+            Require(mapRoot, nameof(mapRoot));
+            Require(navigation, nameof(navigation));
+            Require(player, nameof(player));
+            Require(worker, nameof(worker));
+            Require(worldCamera, nameof(worldCamera));
+            Require(cameraRig, nameof(cameraRig));
+            Require(hud, nameof(hud));
+            Require(spawnPoint, nameof(spawnPoint));
+            Require(restPoint, nameof(restPoint));
+            Require(droppedItems, nameof(droppedItems));
+            Require(groundPickupTemplate, nameof(groundPickupTemplate));
+            if (player != null)
+                Require(player.Appearance, "player.Appearance");
+            if (groundPickupTemplate != null)
+            {
+                Require(groundPickupTemplate.Visual, "groundPickupTemplate.Visual");
+                Require(groundPickupTemplate.GetComponent<CapsuleCollider>(), "groundPickupTemplate.CapsuleCollider");
+            }
+            if (missing.Count == 0)
+                return true;
+            Debug.LogError($"Village scene '{gameObject.scene.path}' has missing references: {string.Join(", ", missing)}.", this);
+            return false;
+
+            void Require(UnityEngine.Object reference, string name)
+            {
+                if (reference == null)
+                    missing.Add(name);
+            }
+        }
+
         private void Awake()
         {
             if (Session?.IsDedicated == true)
@@ -141,20 +175,18 @@ namespace Workerborn
             }
             if (settings != null && spawnPoint != null)
             {
+                if (player == null && worker != null)
+                    worker.TryGetComponent(out player);
                 if (player == null && settings.PlayerPrefab != null)
                     player = Instantiate(settings.PlayerPrefab, spawnPoint.position, spawnPoint.rotation, transform);
                 if (player != null)
                 {
                     player.BindPlayerSettings(settings);
-                    if (worker == null)
-                        worker = player.GetComponent<HarvestWorker>();
+                    worker = player.GetComponent<HarvestWorker>();
                 }
             }
-            if (settings == null || mapRoot == null || navigation == null || player == null || worker == null || worldCamera == null || cameraRig == null || hud == null || spawnPoint == null || restPoint == null || droppedItems == null ||
-                player.Appearance == null || worker.gameObject != player.gameObject ||
-                groundPickupTemplate == null || groundPickupTemplate.Visual == null || groundPickupTemplate.GetComponent<CapsuleCollider>() == null)
+            if (!HasSceneBindings())
             {
-                Debug.LogError("Village scene references are incomplete. Assign them in the VillagePrototype Inspector.", this);
                 enabled = false;
                 return;
             }
