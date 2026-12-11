@@ -51126,6 +51126,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4511111}
+  - component: {fileID: 4511112}
+  - component: {fileID: 4511113}
   m_Layer: 0
   m_Name: Profile character stage
   m_TagString: Untagged
@@ -51146,32 +51148,39 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 4511113}
   - {fileID: 4511115}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &4511112
-PrefabInstance:
+--- !u!114 &4511112
+MonoBehaviour:
   m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 4511111}
-    m_Modifications:
-    - target: {fileID: 100572, guid: a683e1244927520e8544cedea493d700, type: 3}
-      propertyPath: m_Enabled
-      value: '0'
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: a683e1244927520e8544cedea493d700, type: 3}
---- !u!4 &4511113 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 100565, guid: a683e1244927520e8544cedea493d700, type: 3}
-  m_PrefabInstance: {fileID: 4511112}
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4511110}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e423449dd50552bb317b598c0ab4c21, type: 3}
+  m_Name: ''
+  m_EditorClassIdentifier: ''
+  appearance: {fileID: 11400000, guid: 1ba8002aba425f66a1f39dff4e92351b, type: 2}
+  npc: {fileID: 0}
+  playerSettings: {fileID: 0}
+  visualRoot: {fileID: 0}
+  renderLayer: 9
+  appliedAppearanceHash: ''
+--- !u!114 &4511113
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4511110}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3d73b1346c5858d1945638c27438ce91, type: 3}
+  m_Name: ''
+  m_EditorClassIdentifier: ''
 --- !u!1 &4511114
 GameObject:
   m_ObjectHideFlags: 0

@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bcbc87a032da51128000c1e1a4f480fc, type: 3}
   m_Name: RefugeeJourney
   m_EditorClassIdentifier:
+  campArrivalQuest: {fileID: 11400000, guid: 155aa58755165a63888752536e3e371b, type: 2}
   rules:
     campLeaderId: campcook
     campArrivalQuestId: find-camp-clearing

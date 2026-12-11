@@ -359,6 +359,7 @@ namespace Workerborn
         public VillageState(VillageRules rules = null)
         {
             Rules = rules ?? new VillageRules();
+            Day = Math.Max(1, Rules.InitialDay);
             RefreshSkillStats();
             RestoreStamina(StaminaLimit);
             Health = HealthLimit;

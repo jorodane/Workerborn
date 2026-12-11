@@ -853,7 +853,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: da9f3b05e2f1562ead01e227402d88bf, type: 2}
   - {fileID: 11400000, guid: 824564b39a9a5eea8586f92c4822e877, type: 2}
   - {fileID: 11400000, guid: 802a2f8587db50938d455bf7d88ad658, type: 2}
-  startHour: 21
+  startDay: 8
+  startHour: 13
   minutesPerSecond: 2
   wakeHour: 6
   roomPrice: 10

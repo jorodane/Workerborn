@@ -22,12 +22,16 @@ namespace Workerborn
         [SerializeField] private int seed = 125;
         [SerializeField] private WeatherChoice[] forecast;
         [SerializeField] private WeatherProfile timelessWeather;
+        [SerializeField, Tooltip("Optional forecast for the starting date of this map.")]
+        private WeatherProfile openingWeather;
 
         private int appliedDay;
+        private int openingDay;
         private SeasonalCalendarRules calendar;
-        internal void SetCalendar(SeasonalCalendarRules rules)
+        internal void SetCalendar(SeasonalCalendarRules rules, int firstDay)
         {
             calendar = rules;
+            openingDay = firstDay;
             appliedDay = 0;
         }
 
@@ -80,6 +84,8 @@ namespace Workerborn
 
         public WeatherProfile ProfileForDay(int day)
         {
+            if (day == openingDay && openingWeather != null)
+                return openingWeather;
             if (forecast == null)
                 return null;
 
@@ -114,6 +120,7 @@ namespace Workerborn
                 "Cloudy" => "흐림",
                 "Overcast" => "흐림",
                 "Rain" => "비",
+                "Light Snow" => "눈",
                 _ => profile ?? ""
             };
         }
@@ -137,7 +144,7 @@ namespace Workerborn
 
             SetClock(minute);
 
-            if (appliedDay == day)
+            if (appliedDay == day || sphere.weatherModule?.ecosystem == null)
                 return;
 
             appliedDay = day;

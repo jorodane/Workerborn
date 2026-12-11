@@ -80,6 +80,7 @@ namespace Workerborn
 
         public float MinutesPerSecond = 2f;
         internal string MapId;
+        public int InitialDay = 1;
         public int InitialMinute = VillageCalendar.DayStartMinute;
         public bool GuidedIncarnation;
         public int WakeMinute = 360;

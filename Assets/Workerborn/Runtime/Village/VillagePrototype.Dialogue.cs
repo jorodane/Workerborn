@@ -35,18 +35,7 @@ namespace Workerborn
             return conversation;
         }
 
-        internal bool CanWakeForQuest(VillageInteractable npc)
-        {
-            if (npc == null || npc.Routine is not { isActiveAndEnabled: true } ||
-                !npc.TryGetComponent<HarvestWorker>(out var resident) || !resident.IsSleeping)
-                return false;
-            if (AvailableQuestWalk(npc) != null)
-                return true;
-            foreach (var quest in RelatedQuests(npc))
-                if (quest.Mark is QuestNpcMark.Available or QuestNpcMark.TurnIn)
-                    return true;
-            return false;
-        }
+        internal bool CanWakeResident(VillageInteractable npc) => npc != null && npc.Routine?.CanWake == true;
 
         internal bool ReportUnavailableConversation(HarvestWorker visitor, VillageInteractable target)
         {
@@ -57,16 +46,16 @@ namespace Workerborn
                 string message = resident.IsSleeping
                     ? $"{target.DisplayName} · 자고 있어서 대화할 수 없어요."
                     : resident.IsWaking ? $"{target.DisplayName} · 일어나는 중이에요." : "지금은 대화할 수 없어요.";
-                if (resident.IsSleeping && CanWakeForQuest(target))
+                if (resident.IsSleeping && CanWakeResident(target))
                     message += " 우클릭 메뉴에서 깨울 수 있어요.";
                 hud.ShowToast(message);
             }
             return true;
         }
 
-        internal void RequestQuestWake(VillageInteractable target)
+        internal void RequestWake(VillageInteractable target)
         {
-            if (!CanWakeForQuest(target) || !worker.CanRequestInteraction(target))
+            if (!CanWakeResident(target) || !worker.CanRequestInteraction(target))
                 return;
             var resident = target.GetComponent<HarvestWorker>();
             if (!worker.SharesMap(resident.StandingPosition))
@@ -82,7 +71,7 @@ namespace Workerborn
 
             void Wake()
             {
-                if (!CanWakeForQuest(target) || !CloseEnough() || !target.Routine.WakeForQuest())
+                if (!CanWakeResident(target) || !CloseEnough() || !target.Routine.WakeForVisitor())
                     return;
                 hud.ShowToast($"{target.DisplayName} · 일어나는 중이에요.");
             }

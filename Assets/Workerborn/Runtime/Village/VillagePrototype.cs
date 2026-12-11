@@ -286,14 +286,14 @@ namespace Workerborn
             targeting?.Initialize(this, hud.TargetLink);
             worldCamera.GetComponent<CameraVisibility>()?.Initialize(player.transform);
             cameraRig.Initialize(worker.transform, this);
+            lighting?.SetCalendar(State.Rules, GroundTerrain, allCrops);
+            lighting?.SetDate(State.Day, State.Minute);
             InitializeMounts();
             InitializeTimber();
             RestoreWorldObjects();
             RestoreVillageCharacters();
             AssignLocalHomeBed();
             SettleLegacyNpcDrops();
-            lighting?.SetCalendar(State.Rules.Calendar);
-            lighting?.SetDate(State.Day, State.Minute);
             initialized = true;
             if (State.Departure == IncarnationDeparture.KeepAppearance)
             {
@@ -364,17 +364,20 @@ namespace Workerborn
                 EnterClouds();
         }
 
-        internal static void BindCharacter(CharacterActor actor)
+        internal static bool BindCharacter(CharacterActor actor)
         {
             var definition = actor.Appearance;
             var driver = actor.GetComponent<WorkerAnimation>();
-            if (definition == null || driver == null || actor.Animator == null)
+            var animator = actor.EnsureAnimator();
+            if (definition == null || driver == null || animator == null || definition.Idle == null)
             {
-                Debug.LogError("Character appearance must be applied to the Scene before Play.", actor);
-                return;
+                Debug.LogError($"{actor.name}: could not initialize the look '{definition?.name}'. " +
+                    $"WorkerAnimation: {driver != null}, Animator: {animator != null}, idle clip: {definition != null && definition.Idle != null}.", actor);
+                return false;
             }
 
-            driver.Initialize(actor.Animator, definition.Idle, definition.Run, definition.Work, definition.Walk);
+            driver.Initialize(animator, definition.Idle, definition.Run, definition.Work, definition.Walk);
+            return true;
         }
 
         private void ApplyWorldStage()

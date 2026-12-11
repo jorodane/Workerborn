@@ -228,6 +228,7 @@ MonoBehaviour:
   strikeChance: 0.65
   cutHeight: 0.44
   barkRadius: 0.19
+  deciduous: 1
   standingNavigation: {fileID: 100008}
   products:
   - item: {fileID: 11400000, guid: 0b6aea990be9511cb653eaa17255d689, type: 2}

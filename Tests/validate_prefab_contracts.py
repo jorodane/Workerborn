@@ -269,12 +269,13 @@ for field in ('standaloneInput','standaloneCamera'):
     assert body(creator_rows[creator[field]['fileID']])['m_IsActive']==0, 'Cloud editing starts with the existing input and camera.'
 profile_stage = creator_ref(creator['profileStage'])
 assert profile_stage['m_IsActive'] == 0, 'The profile actor must stay inactive during cloud editing.'
-profile_transform = profile_stage['m_Component'][0]['component']
-profile_actor = [value for value in map(body, creator_rows.values())
-                 if value.get('m_Modification', {}).get('m_TransformParent') == profile_transform]
-assert len(profile_actor) == 1 and GUIDS[profile_actor[0]['m_SourcePrefab']['guid']] == CONTENT / 'Prefabs/Characters/Player.prefab'
-assert any(change['propertyPath'] == 'm_Enabled' and int(change['value']) == 0
-           for change in profile_actor[0]['m_Modification']['m_Modifications']), 'Profile actor must not run world input.'
+stage_components = {GUIDS.get(component.get('m_Script', {}).get('guid')): component
+                    for component in (creator_ref(ref['component']) for ref in profile_stage['m_Component'])}
+actor = stage_components[CONTENT / 'Runtime/Characters/CharacterActor.cs']
+assert GUIDS[actor['appearance']['guid']] == CONTENT / 'Data/Characters/Player_Default.asset'
+assert actor['visualRoot']['fileID'] == 0, 'The profile stage assembles its rig from the player appearance.'
+assert CONTENT / 'Runtime/WorkerAnimation.cs' in stage_components
+assert CONTENT / 'Runtime/HarvestWorker.cs' not in stage_components
 assert all(GUIDS.get(value.get('m_Script', {}).get('guid')) != CONTENT / 'Runtime/Village/VillagePrototype.cs'
            for value in map(body, creator_rows.values())), 'Character creation must not initialize a village scene.'
 assert body(creator_rows[creator['profilePanel']['fileID']])['m_IsActive'] == 1

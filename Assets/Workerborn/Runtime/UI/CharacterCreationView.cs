@@ -153,15 +153,23 @@ namespace Workerborn
 
         private bool ShowAppearance(CharacterActor actor, VillageCameraRig camera)
         {
-            if (actor == null || actor.Appearance == null || actor.Animator == null || camera == null || !BindAppearanceControls())
+            if (actor == null || camera == null)
             {
-                Debug.LogError("CharacterCreation needs an animated character, an orbit camera and appearance controls.", this);
+                Debug.LogError($"CharacterCreation missing scene binding: {(actor == null ? "character actor" : "orbit camera")}.", this);
+                return false;
+            }
+            if ((!UsesWorldActor || actor.Animator == null) && !VillagePrototype.BindCharacter(actor))
+                return false;
+            cloudPanel.gameObject.SetActive(true);
+            if (!BindAppearanceControls(out string missing))
+            {
+                cloudPanel.gameObject.SetActive(false);
+                Debug.LogError($"CharacterCreation could not bind {missing}.", this);
                 return false;
             }
             appearanceActor = actor;
             appearanceCamera = camera;
             profilePanel.SetActive(false);
-            cloudPanel.gameObject.SetActive(true);
             heading.text = !UsesWorldActor ? "캐릭터 외형" : request.Life == 1 ? "첫 생의 모습" : $"{request.Life}번째 생의 모습";
             ShowCategory();
             confirm.onClick.AddListener(ConfirmAppearance);
@@ -301,19 +309,27 @@ namespace Workerborn
             return missing.Count == 0;
         }
 
-        private bool BindAppearanceControls()
+        private bool BindAppearanceControls(out string missing)
         {
             AddHairPager();
             foreach (var cell in choices)
+            {
                 if (!cell.Bind(ChangePart))
+                {
+                    missing = cell.name;
                     return false;
+                }
+            }
             ShowSelectedHairPage();
             foreach (var selector in morphSelectors)
             {
                 var row = selector;
                 var (low, high) = CharacterLook.RangeOf(row.part);
                 if (!row.control.Bind(low, high, value => ChangePart(row.part, value)))
+                {
+                    missing = row.control.name;
                     return false;
+                }
             }
             previousBeard.onClick.AddListener(() => CycleBeard(-1));
             nextBeard.onClick.AddListener(() => CycleBeard(1));
@@ -323,6 +339,7 @@ namespace Workerborn
                 page.button.onClick.AddListener(() => SelectCategory(page.category));
                 page.reset.onClick.AddListener(() => ResetCategory(page.category));
             }
+            missing = colorPicker.name;
             return colorPicker.Bind(ChangeColor);
         }
 
@@ -514,14 +531,13 @@ namespace Workerborn
             }
             draftName = PortableCharacter.CleanName(characterName.text, "일꾼");
             profileStage.SetActive(true);
-            var actor = profileStage.GetComponentInChildren<CharacterActor>();
+            var actor = profileStage.GetComponent<CharacterActor>();
             var camera = standaloneCamera.GetComponent<VillageCameraRig>();
             if (!ShowAppearance(actor, camera))
             {
                 Finish(null);
                 return;
             }
-            VillagePrototype.BindCharacter(actor);
             standaloneCamera.SetActive(true);
             camera.InitializeAppearance(this);
             EventSystem.current?.SetSelectedGameObject(null);

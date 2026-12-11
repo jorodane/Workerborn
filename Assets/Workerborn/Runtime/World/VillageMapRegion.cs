@@ -189,7 +189,7 @@ namespace Workerborn
         private Color ColorFor(TerrainLayer layer)
         {
             foreach (var entry in layerColors)
-                if (entry.layer == layer)
+                if (entry.layer == layer || entry.layer != null && layer != null && entry.layer.name == layer.name)
                     return entry.color;
             return Unpainted;
         }

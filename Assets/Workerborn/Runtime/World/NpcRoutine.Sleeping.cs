@@ -6,43 +6,68 @@ namespace Workerborn
     {
         private VillageBed scheduledBed;
         private float nextBedSearch;
-        private bool questWakePending;
-        private float questWakeUntil;
+        private bool visitorWakePending;
+        private float visitorWakeUntil;
+        private double sleepLastMinute = -1d, sleepEnd, sleepDuration, sleepHealing;
 
         internal bool ReservesBed(VillageBed bed) => state == RoutineState.Sleeping && scheduledBed == bed;
 
-        internal bool WakeForQuest()
+        internal bool CanWake => IsAvailableResident && character.IsSleeping;
+
+        internal bool WakeForVisitor()
         {
-            if (!IsAvailableResident || !character.WakeFromSleep())
+            if (!CanWake)
+                return false;
+            CreditSleep();
+            if (!character.WakeFromSleep())
                 return false;
             scheduledBed = null;
             ChangeState(RoutineState.Inactive, cancelAction: false);
-            questWakePending = true;
+            visitorWakePending = true;
             return true;
         }
 
-        private bool WaitForQuestVisitor()
+        private bool WaitForVisitor()
         {
-            if (questWakePending)
+            if (visitorWakePending)
             {
                 if (character.IsWaking)
                     return true;
-                questWakePending = false;
-                questWakeUntil = Time.time + 24f;
+                visitorWakePending = false;
+                visitorWakeUntil = Time.time + 24f;
                 game.Hud.SayNearbyCharacter(character, npc.Definition.WakeRemark);
             }
 
-            if (questWakeUntil <= 0f)
+            if (visitorWakeUntil <= 0f)
                 return false;
-            if (Time.time < questWakeUntil || PlayerEngaged)
+            if (Time.time < visitorWakeUntil || PlayerEngaged)
                 return true;
-            questWakeUntil = 0f;
+            visitorWakeUntil = 0f;
             return false;
+        }
+
+        private void CreditSleep()
+        {
+            if (!character.IsSleeping)
+            {
+                sleepLastMinute = -1d;
+                sleepHealing = 0d;
+                return;
+            }
+            if (sleepLastMinute < 0d)
+                return;
+            double now = System.Math.Min(game.State.WorldMinute, sleepEnd);
+            if (now <= sleepLastMinute)
+                return;
+            character.CharacterState.RecoverDuringSleep((now - sleepLastMinute) / sleepDuration,
+                sheltered: !character.IsGroundSleeping, ref sleepHealing);
+            sleepLastMinute = now;
         }
 
         private bool UpdateBedSchedule()
         {
-            bool waitingForVisitor = WaitForQuestVisitor();
+            CreditSleep();
+            bool waitingForVisitor = WaitForVisitor();
             var schedule = game.NpcQuestState(character.CharacterId) == null &&
                 game.ActiveWalkCheckpoint(character) == null && character.CombatThreat == null
                 ? NpcScheduleEntry.Resolve(npc.Definition.DailySchedule, game.State, npc.Definition.Job) : null;
@@ -72,7 +97,15 @@ namespace Workerborn
                 character.WakeFromSleep();
             }
             if (character.IsResting)
+            {
+                if (character.IsSleeping && sleepLastMinute < 0d)
+                {
+                    sleepLastMinute = game.State.WorldMinute;
+                    sleepEnd = schedule.SleepEnd(game.State, npc.Definition.Job);
+                    sleepDuration = schedule.SleepDuration;
+                }
                 return true;
+            }
             if (!character.EnsureNavigation())
                 return true;
             if (scheduledBed != null && !game.CanUseBed(character, scheduledBed))
@@ -137,7 +170,6 @@ namespace Workerborn
             if (state != RoutineState.Sleeping || PlayerEngaged || !game.CanUseBed(character, bed))
                 return;
             character.Cancel();
-            character.CharacterState.TrySleep(false, sharedClock: true);
             character.BeginBedRest(bed, WorkerRestPose.LieDown);
         }
     }

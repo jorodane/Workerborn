@@ -17567,6 +17567,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 100002}
     m_Modifications:
+    - target: {fileID: 100006, guid: 5c220e0b0a025f47b321d53a0b4401ae, type: 3}
+      propertyPath: openingWeather
+      value: ''
+      objectReference: {fileID: 11400000, guid: 4d539afa69e41c24592baf151ffc2e69, type: 2}
     - target: {fileID: 100002, guid: 5c220e0b0a025f47b321d53a0b4401ae, type: 3}
       propertyPath: m_LocalScale.x
       value: 1

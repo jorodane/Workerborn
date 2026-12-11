@@ -186,10 +186,6 @@ namespace Workerborn
                     return QuestNpcMark.None;
                 case VillageQuestPage.EraGoal:
                     return state.CanSubmitEraGoal ? QuestNpcMark.TurnIn : QuestNpcMark.None;
-                case VillageQuestPage.CampWork:
-                    return state.IsPrologue && state.Journey == SoulJourney.Refugee &&
-                        (state.CampArrivalComplete || !state.TryGetQuestWalk(state.Rules.Story.campArrivalQuestId, out _))
-                        ? QuestNpcMark.Available : QuestNpcMark.None;
                 case VillageQuestPage.LegendFounding:
                     return state.CanRecordLegend(player) ? QuestNpcMark.TurnIn : QuestNpcMark.None;
                 case VillageQuestPage.LegendTrial:
@@ -251,7 +247,7 @@ namespace Workerborn
             {
                 var tasks = new List<QuestObjective>();
                 if (state.Journey == SoulJourney.Refugee)
-                    tasks.Add(new QuestObjective(state.CampArrivalComplete ? $"{campLeader}에게 캠프 마련 요청 받기" : "바람을 피할 공터 찾기"));
+                    tasks.Add(new QuestObjective(state.CampArrivalComplete ? $"{campLeader}에게 캠프 마련 요청 받기" : $"{campLeader}에게 말을 걸어 공터 찾기"));
                 else
                 {
                     var costs = new Dictionary<string, int>(StringComparer.Ordinal);

@@ -60,6 +60,7 @@ namespace Workerborn
         private const float AreaHold = 2f;
         private const float AreaFadeOut = 1f;
         private MonoBehaviour announcedArea;
+        private int announcedDay;
         private float areaAnnouncedAt;
         private RectTransform skillBubble;
         private SkillBalloonView skillBalloon;
@@ -194,12 +195,17 @@ namespace Workerborn
             if (!game.IsWorldTransitioning)
             {
                 var area = game.CurrentArea;
-                if (area.Source != announcedArea)
+                bool newArea = area.Source != announcedArea;
+                bool newDay = !game.InRebirthZone && announcedDay != game.State.Day;
+                if (newArea || newDay)
                 {
                     announcedArea = area.Source;
+                    if (newDay)
+                        announcedDay = game.State.Day;
                     areaAnnouncedAt = now;
-                    areaTitle.text = area.Name;
-                    areaDescription.text = area.Description;
+                    string date = newDay ? game.State.Date.Title : "";
+                    areaTitle.text = newArea ? area.Name : date;
+                    areaDescription.text = newArea ? (newDay ? date : area.Description) : "";
                     areaAnnouncement.gameObject.SetActive(true);
                 }
             }

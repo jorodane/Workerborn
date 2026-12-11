@@ -91,7 +91,18 @@ namespace Workerborn
             return deformation;
         }
 
-        public Animator Animator => visualRoot != null ? visualRoot.GetComponentInChildren<Animator>() : null;
+        public Animator Animator => visualRoot != null ? visualRoot.GetComponentInChildren<Animator>(true) : null;
+
+        internal Animator EnsureAnimator()
+        {
+            if (visualRoot == null)
+                visualRoot = transform.Find("Appearance");
+            var animator = Animator;
+            if (animator != null)
+                return animator;
+            RebuildAppearance();
+            return Animator;
+        }
 
         [SerializeField, HideInInspector]
         private string appliedAppearanceHash;

@@ -65,6 +65,15 @@ namespace Workerborn
             ResetHarvests();
         }
 
+        internal void BindFieldDefinition(CropDefinition crop)
+        {
+            if (crop == null || crop == definition)
+                return;
+            definition = crop;
+            cycle = null;
+            EnsureInitialized();
+        }
+
         public bool TryBegin(HarvestWorker worker) => TryBegin(worker, 0f);
 
         internal int StaminaCostFor(VillageState state) => state.WorkEnergyCost(definition.Skill, definition.ItemId,

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -19,6 +20,11 @@ namespace Workerborn
         [SerializeField] private Color dayAmbient = new Color(.79f, .84f, .77f);
         [SerializeField] private Color nightAmbient = new Color(.56f, .68f, .83f);
         [SerializeField] private Color cloudBackground = new Color(.72f, .80f, .91f, 1f);
+        [Header("Seasonal landscape")]
+        [SerializeField] private LandscapeSeasonColor spring = new LandscapeSeasonColor(new Color(.68f, .76f, .35f), .6f, 0f, .2f);
+        [SerializeField] private LandscapeSeasonColor summer = new LandscapeSeasonColor(new Color(.31f, .69f, .24f), .52f, 0f, .18f);
+        [SerializeField] private LandscapeSeasonColor autumn = new LandscapeSeasonColor(new Color(1f, .64f, .24f), .86f, .12f, .28f);
+        [SerializeField] private LandscapeSeasonColor winter = new LandscapeSeasonColor(new Color(.94f, .97f, 1f), .97f, .77f, .72f);
 
         private static readonly int Tint = Shader.PropertyToID("_Tint");
         private Material sourceSky, sceneSky;
@@ -32,6 +38,8 @@ namespace Workerborn
         private Color outdoorBackground;
         private bool indoors;
         private bool timeless;
+        private SeasonalCalendarRules calendar;
+        private VillageSeasonLandscape landscape;
 
         private void Awake()
         {
@@ -60,7 +68,14 @@ namespace Workerborn
             }
         }
 
-        internal void SetCalendar(SeasonalCalendarRules rules) => weather?.SetCalendar(rules);
+        internal void SetCalendar(VillageRules rules, Terrain terrain, IReadOnlyList<HarvestableCrop> crops)
+        {
+            calendar = rules.Calendar;
+            weather?.SetCalendar(calendar, rules.InitialDay);
+            if (terrain != null && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null &&
+                Resources.Load<Shader>("VillageSeasonPalette") is { isSupported: true } shader)
+                landscape = new VillageSeasonLandscape(terrain, shader, crops);
+        }
 
         public string WeatherName(int day) => weather != null ? weather.NameForDay(day) : "";
 
@@ -86,6 +101,17 @@ namespace Workerborn
         {
             if (timeless)
                 return;
+            if (calendar != null && landscape != null)
+            {
+                var season = calendar.DateAt(day).Season;
+                landscape.Apply(season, season switch
+                {
+                    VillageSeason.Imbolc => spring,
+                    VillageSeason.Beltane => summer,
+                    VillageSeason.Lughnasadh => autumn,
+                    _ => winter
+                });
+            }
             weather?.SetDate(day, minute);
             SetTime(minute);
         }
@@ -130,6 +156,7 @@ namespace Workerborn
 
         private void OnDestroy()
         {
+            landscape?.Dispose();
             if (sceneSky == null)
                 return;
             if (RenderSettings.skybox == sceneSky)

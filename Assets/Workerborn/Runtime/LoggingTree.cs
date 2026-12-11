@@ -20,6 +20,7 @@ namespace Workerborn
         [SerializeField, Range(0f, 1f)] private float strikeChance = .60f;
         [SerializeField, Min(.2f)] private float cutHeight = .44f;
         [SerializeField, Min(.04f)] private float barkRadius = .19f;
+        [SerializeField] private bool deciduous;
         [SerializeField] private GameObject standingNavigation;
         private TimberSite site;
         private MeshFilter cutSource;
@@ -35,6 +36,8 @@ namespace Workerborn
         internal override int StrikeStaminaCost(VillageState state, int baseCost) =>
             state.WorkEnergyCost(SkillId.Woodcutting, ItemIds.Timber, 2);
         internal bool Felled => felled;
+        internal bool Deciduous => deciduous;
+        internal Transform FoliageVisual => Visual;
         internal bool Produces(string item) => Array.Exists(products ?? Array.Empty<Product>(), row => row.item != null && row.item.Id == item);
         internal BoxCollider StandingCollision => standingNavigation != null ? standingNavigation.GetComponent<BoxCollider>() : null;
 

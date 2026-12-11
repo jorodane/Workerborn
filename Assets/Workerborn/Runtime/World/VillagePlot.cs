@@ -169,6 +169,7 @@ namespace Workerborn
                         {
                             var position = Surface(village, x + (plantX + .5f) * side / density.x, z + (plantZ + .5f) * side / density.y);
                             var crop = Instantiate(facility.FieldCrop, position, transform.rotation, contents.transform);
+                            crop.BindFieldDefinition(facility.FieldDefinition);
                             village.RegisterPlotCrop(crop, $"{resourceId}/{column}/{row}/{plantX}/{plantZ}");
                         }
                 }

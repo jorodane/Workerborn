@@ -53,6 +53,11 @@ namespace Workerborn
         internal VillageFacilityType Facility => facility;
         internal int GoldPerWorkDay => goldPerWorkDay;
 
+        internal double SleepDuration => VillageCalendar.ScheduleDuration(startMinute, endMinute);
+
+        internal double SleepEnd(VillageState state, PartTimeJobDefinition job) =>
+            TryGetScheduledDay(state, job, out int day) ? VillageCalendar.ScheduleEnd(day, startMinute, endMinute) : state.WorldMinute;
+
         internal static NpcScheduleEntry Resolve(NpcScheduleEntry[] entries, VillageState state, PartTimeJobDefinition job)
         {
             NpcScheduleEntry recurring = null, special = null;

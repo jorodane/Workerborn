@@ -100,6 +100,43 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void NewCampUsesTheAuthoredAfternoonWithoutChangingSavedDates()
+        {
+            var rules = Rules();
+            var previous = VillageState.CreatePlayer(rules, default).Export();
+            rules.InitialDay = 8;
+            rules.InitialMinute = 13 * 60;
+            rules.Story.campArrivalQuestId = "camp-arrival";
+
+            var fresh = VillageState.CreatePlayer(rules, default);
+            Assert.That(fresh.Date.Title, Is.EqualTo("1년 사윈 8일"));
+            Assert.That(fresh.Minute, Is.EqualTo(780f));
+            Assert.That(fresh.LifeDay, Is.EqualTo(1));
+            Assert.That(QuestProgress.StatusFor(fresh, VillageQuestPage.CampWork, "local"), Is.EqualTo(QuestProgressStatus.Active));
+            Assert.That(QuestProgress.MarkFor(fresh, VillageQuestPage.CampWork, "local"), Is.EqualTo(QuestNpcMark.None));
+            Assert.That(VillageState.RestorePlayer(previous, rules, out _).Day, Is.EqualTo(1));
+            Assert.That(VillageState.RestorePlayer(previous, rules, out _).Minute, Is.EqualTo(previous.minute));
+        }
+
+        [Test]
+        public void InterruptedSleepOnlyRecoversTheElapsedPortion()
+        {
+            var resident = new VillageState(Rules());
+            resident.SpendWorkStamina(resident.StaminaLimit * .65d);
+            resident.TakeHit(resident.HealthLimit / 2);
+            double energy = resident.Stamina, healing = 0d;
+            int health = resident.Health;
+
+            resident.RecoverDuringSleep(.25d, sheltered: true, ref healing);
+            Assert.That(resident.Stamina, Is.EqualTo(energy + resident.StaminaLimit * .25d).Within(.001d));
+            Assert.That(resident.Health, Is.EqualTo(health + resident.HealthLimit / 4));
+            Assert.That(resident.Health, Is.LessThan(resident.HealthLimit));
+            resident.RecoverDuringSleep(.75d, sheltered: true, ref healing);
+            Assert.That(resident.Stamina, Is.EqualTo(resident.StaminaLimit).Within(.001d));
+            Assert.That(resident.Health, Is.EqualTo(resident.HealthLimit));
+        }
+
+        [Test]
         public void FirstLifeNeedsActualCampConstructionAndShortageBeforeTheWish()
         {
             var rules = Rules();

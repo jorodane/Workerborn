@@ -200,7 +200,10 @@ namespace Workerborn.Tests
             yield return Until(() => residents.All(resident => resident.IsGroundSleeping), 25f);
             var leader = game.CampLeader;
             var sleepingResident = residents.Select(resident => resident.GetComponent<VillageInteractable>()).First(npc => npc != leader);
-            Assert.That(game.CanWakeForQuest(sleepingResident), Is.False);
+            Assert.That(game.CanWakeResident(sleepingResident), Is.True);
+            var actions = new List<WorldContextAction>();
+            sleepingResident.AddContextActions(game, actions);
+            Assert.That(actions.Any(action => action.Label == "깨우기"), Is.True);
             game.Hud.OpenDialogue(sleepingResident);
             Assert.That(game.Hud.IsDialogueOpen, Is.False);
             Assert.That(game.StartConversation(game.Worker, sleepingResident), Is.Null);
@@ -215,13 +218,12 @@ namespace Workerborn.Tests
                     Assert.That(NpcRestPolicy.FootprintsOverlap(delta.x * delta.x + delta.z * delta.z, firstRadius, secondRadius), Is.False);
                 }
             }
-            var leaderWorker = leader.GetComponent<HarvestWorker>();
-            Assert.That(game.CanWakeForQuest(leader), Is.True);
-            Assert.That(leader.Routine.WakeForQuest(), Is.True);
-            Assert.That(leaderWorker.IsWaking, Is.True);
-            Assert.That(game.StartConversation(game.Worker, leader), Is.Null);
-            yield return Until(() => !leaderWorker.IsResting, 8f);
-            var conversation = game.StartConversation(game.Worker, leader);
+            var sleeper = sleepingResident.GetComponent<HarvestWorker>();
+            Assert.That(sleepingResident.Routine.WakeForVisitor(), Is.True);
+            Assert.That(sleeper.IsWaking, Is.True);
+            Assert.That(game.StartConversation(game.Worker, sleepingResident), Is.Null);
+            yield return Until(() => !sleeper.IsResting, 8f);
+            var conversation = game.StartConversation(game.Worker, sleepingResident);
             Assert.That(conversation, Is.Not.Null);
             conversation.End();
             AdvanceTo(420);
@@ -248,16 +250,25 @@ namespace Workerborn.Tests
             Assert.That(game.BuildPlots.Count(), Is.EqualTo(4)); // two future-era plots
             Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.Refugee));
             Assert.That(game.State.Date.Season, Is.EqualTo(VillageSeason.Samhain));
-            Assert.That(game.State.Date.IsFestival, Is.True);
-            Assert.That(game.State.Minute, Is.EqualTo(1260f).Within(1f));
-            Assert.That(game.Settings.CalendarEvents.Any(calendarEvent => calendarEvent.Title == "사윈 축제" &&
-                calendarEvent.OccursOn(game.State.Day, game.State.Rules.Calendar)), Is.True);
+            Assert.That(game.State.Date.DayOfSeason, Is.EqualTo(8));
+            Assert.That(game.State.Date.IsFestival, Is.False);
+            Assert.That(game.State.Minute, Is.EqualTo(780f).Within(1f));
+            Assert.That(game.WeatherName, Is.EqualTo("눈"));
+            Assert.That(game.State.Rules.FindFacility("potato_field"), Is.Not.Null);
+            Assert.That(game.RebirthArea.Guide.GetComponent<CharacterActor>().Animator, Is.Not.Null);
             Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.False);
             Assert.That(game.State.FacilityAt("refugee-shelter"), Is.Null);
             Assert.That(game.State.FacilityAt("camp-kitchen"), Is.Null);
             Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.False);
-            var arrival = game.State.BeginQuestWalk(game.State.Rules.Story.campArrivalQuestId);
+            Assert.That(game.AvailableQuestWalk(game.CampLeader), Is.Not.Null);
+            Assert.That(game.RelatedQuests(game.CampLeader).Any(quest => quest.Mark == QuestNpcMark.Available), Is.False);
+            var actions = new List<WorldContextAction>();
+            game.CampLeader.AddContextActions(game, actions);
+            actions.Single(action => action.Label == "함께 공터 찾기").Select();
+            yield return Until(() => game.Hud.CurrentDialogue is { WalkQuest: not null }, 16f);
+            Assert.That(game.State.TryGetQuestWalk(game.State.Rules.Story.campArrivalQuestId, out var arrival), Is.True);
             Assert.That(game.State.PassQuestWalkCheckpoint(arrival, 0, partyArrived: true, requirementsMet: true), Is.True);
+            game.Hud.CloseDialogue();
             Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.True);
             Assert.That(game.State.Inventory.TryAdd("firewood", 16), Is.True);
             Assert.That(game.BuildFacility(game.BuildPlots.Single(plot => plot.Id == "refugee-shelter"), 0), Is.True);

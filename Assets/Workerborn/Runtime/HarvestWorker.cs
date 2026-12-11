@@ -269,13 +269,7 @@ namespace Workerborn
             if (IsReplica)
                 return;
             if (IsResting)
-            {
-                // Sleeping outdoors uses the ground sleep clip and gradual
-                // recovery, not the instant health benefit of a real bed.
-                if (IsGroundSleeping)
-                    characterState?.RecoverStamina(Time.deltaTime, sitting: true);
                 return;
-            }
             if (WaitForPeerHandoff())
                 return;
             if (CurrentMount == null && !ReferenceEquals(CurrentMount, null))

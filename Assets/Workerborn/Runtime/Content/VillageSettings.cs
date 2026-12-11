@@ -59,9 +59,11 @@ namespace Workerborn
         [SerializeField] private SeasonalCalendarRules calendar = new SeasonalCalendarRules();
         [SerializeField] private CharacterNeedsRules needs = new CharacterNeedsRules();
         [SerializeField] private CampaignStoryDefinition campaignStory;
+        internal QuestDefinition CampArrivalQuest => campaignStory != null ? campaignStory.CampArrivalQuest : null;
         [SerializeField] private VillageCalendarEvent[] calendarEvents;
         internal VillageCalendarEvent[] CalendarEvents => calendarEvents ?? System.Array.Empty<VillageCalendarEvent>();
         [Header("Time and rest")]
+        [SerializeField, Min(1)] private int startDay = 1;
         [SerializeField, Min(0.1f)]
         private float minutesPerSecond = 2f;
         [SerializeField, Range(0, 23)]
@@ -212,6 +214,7 @@ namespace Workerborn
                 Needs = needs ?? new CharacterNeedsRules(),
                 Story = campaignStory != null ? campaignStory.Rules : null,
                 MinutesPerSecond = minutesPerSecond,
+                InitialDay = Mathf.Max(1, startDay),
                 InitialMinute = Mathf.Clamp(startHour, 0, 23) * 60,
                 Nutrition = nutrition ?? new NutritionRules(),
                 WakeMinute = wakeHour * 60,
@@ -236,9 +239,18 @@ namespace Workerborn
                 var facility = PlotFacilities[index];
                 if (facility == null)
                     continue;
-                if (!facility.IsConfigured || System.Array.Exists(facility.ConstructionMaterials, row => !ItemCatalog.Contains(row.itemId)) || !facilityIds.Add(facility.Id))
+                string error = facility.ConfigurationError;
+                if (error == null)
                 {
-                    Debug.LogError("Assign a valid plot facility with a unique ID.", facility);
+                    var unknown = System.Array.Find(facility.ConstructionMaterials, row => !ItemCatalog.Contains(row.itemId));
+                    if (unknown != null)
+                        error = $"unknown construction item '{unknown.itemId}'";
+                    else if (!facilityIds.Add(facility.Id))
+                        error = $"duplicate facility ID '{facility.Id}'";
+                }
+                if (error != null)
+                {
+                    Debug.LogError($"{facility.name}: {error}.", facility);
                     continue;
                 }
                 rules.PlotFacilities[index] = new PlotFacilityRule(facility.Id, facility.Title, facility.Footprint, facility.FillsPlot, facility.ConstructionMaterials);

@@ -81,11 +81,20 @@ namespace Workerborn
             {
                 actions.Add(new WorldContextAction(InteractionVerbFor(village.Worker), () =>
                     village.ReportUnavailableConversation(village.Worker, this)));
-                if (village.CanWakeForQuest(this))
-                    actions.Add(new WorldContextAction("깨우기", () => village.RequestQuestWake(this)));
+                if (village.CanWakeResident(this))
+                    actions.Add(new WorldContextAction("깨우기", () => village.RequestWake(this)));
                 return;
             }
             base.AddContextActions(village, actions);
+            if (village.AvailableQuestWalk(this) is { } walk)
+            {
+                string action = walk.Kind == QuestKind.CampArrival ? "함께 공터 찾기" : "퀘스트 따라가기";
+                actions.Add(new WorldContextAction(action, () =>
+                {
+                    if (village.AvailableQuestWalk(this) != null && BeginInteraction(village.Worker))
+                        village.Worker.CommandApproach(this, () => village.OpenConversation(this));
+                }));
+            }
             if (Role == VillageRole.NoticeBoard)
                 return;
             foreach (var entry in village.DialogueTopicsFor(this))

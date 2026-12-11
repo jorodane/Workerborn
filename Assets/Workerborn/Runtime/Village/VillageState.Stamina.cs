@@ -52,6 +52,26 @@ namespace Workerborn
 
         private void SetStamina(double amount) => Stamina = Math.Clamp(amount, 0d, StaminaLimit);
 
+        internal void RecoverDuringSleep(double portion, bool sheltered, ref double healing)
+        {
+            if (!double.IsFinite(portion) || portion <= 0d || AwaitingIncarnation || Health <= 0)
+                return;
+
+            portion = Math.Min(1d, portion);
+            double staminaRate = sheltered ? StaminaLimit : Math.Min(StaminaLimit, Rules.FreeRestEnergy);
+            RestoreStamina(Stamina + staminaRate * portion);
+            if (!sheltered || Health >= HealthLimit)
+                return;
+            healing += HealthLimit * portion;
+            int recovered = Math.Min(HealthLimit - Health, (int)healing);
+            if (recovered > 0)
+            {
+                Health += recovered;
+                healing -= recovered;
+                Version++;
+            }
+        }
+
         private void RestoreStamina(double amount)
         {
             SetStamina(amount);
