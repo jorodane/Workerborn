@@ -38,7 +38,7 @@ namespace Workerborn
             time.enableAutoSizing = true;
             time.fontSizeMin = 8f;
             time.fontSizeMax = Mathf.Max(11f, time.fontSize);
-            time.enableWordWrapping = false;
+            time.textWrappingMode = TextWrappingModes.NoWrap;
             reminder.onClick.AddListener(() =>
             {
                 schedule.ToggleReminder(job);

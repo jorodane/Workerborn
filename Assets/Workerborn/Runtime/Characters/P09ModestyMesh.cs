@@ -1,157 +1,105 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Workerborn
 {
-    // Extend only the rear waistband of the equipment-only base outfit.
-    // The surface, skeleton and weight fields are untouched; selected
-    // triangles are assigned to the existing fabric material with fabric UVs.
-    // This is a cached presentation mesh, not an edit to the imported FBX.
+    // Raise the existing rear waistband as one continuous fitted surface.
+    // Reassigning whole skin triangles to the fabric produced a square,
+    // jagged patch and broke the original garment's texture island.
     internal static class P09ModestyMesh
     {
-        private static bool RearWaist(Vector3 centre)
+        internal static float RearRise(Vector3 point)
         {
-            float rear = Mathf.Clamp01((-centre.z - .022f) / .06f);
-            return centre.y >= .86f && centre.z < -.022f &&
-                centre.y <= .931f + .054f * rear;
+            float rear = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.012f, .102f, -point.z));
+            const float peak = .928f;
+            float band = point.y <= peak
+                ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.855f, peak, point.y))
+                : 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(peak, 1.015f, point.y));
+            // The front, side seams, legs and modular waist join are fixed.
+            return .042f * rear * band;
+        }
+
+        internal static Vector3 FitPoint(Vector3 point)
+        {
+            float rise = RearRise(point);
+            // Taper toward the waist as the original edge rises. This is a
+            // continuous fitted adjustment, not an added or floating mesh.
+            float taper = 1f - 1.7f * rise;
+            return new Vector3(point.x * taper, point.y + rise, point.z * taper);
         }
 
         internal static Mesh ExtendRearCoverage(SkinnedMeshRenderer renderer, Matrix4x4 frame)
         {
             var source = renderer.sharedMesh;
-            if (source == null || renderer.name != "Female_Body_Leg" || !source.isReadable)
+            if (source == null || renderer.name != "Female_Body_Leg" || !source.isReadable ||
+                Mathf.Abs(frame.determinant) < .000001f)
                 return source;
-            var materials = renderer.sharedMaterials;
-            int skin = -1, fabric = -1;
-            for (int i = 0; i < materials.Length && i < source.subMeshCount; i++)
+            bool hasSkin = false, hasFabric = false;
+            foreach (var material in renderer.sharedMaterials)
+                if (material != null)
+                {
+                    hasSkin |= material.name.StartsWith("P09_Female_Skin", StringComparison.Ordinal);
+                    hasFabric |= material.name.StartsWith("P09_Female_UnderWear", StringComparison.Ordinal);
+                }
+            if (!hasSkin || !hasFabric)
+                return source;
+
+            var vertices = source.vertices;
+            var normals = source.normals;
+            var tangents = source.tangents;
+            Matrix4x4 inverse = frame.inverse;
+            bool changed = false;
+            const float epsilon = .00015f;
+            Vector3 ex = Vector3.right * epsilon;
+            Vector3 ey = Vector3.up * epsilon;
+            Vector3 ez = Vector3.forward * epsilon;
+            for (int i = 0; i < vertices.Length; i++)
             {
-                if (materials[i] == null)
+                Vector3 point = frame.MultiplyPoint3x4(vertices[i]);
+                if (RearRise(point) <= 0f)
                     continue;
-                if (materials[i].name.StartsWith("P09_Female_Skin", StringComparison.Ordinal))
-                    skin = i;
-                else if (materials[i].name.StartsWith("P09_Female_UnderWear", StringComparison.Ordinal))
-                    fabric = i;
-            }
-            if (skin < 0 || fabric < 0 || source.GetTopology(skin) != MeshTopology.Triangles ||
-                source.GetTopology(fabric) != MeshTopology.Triangles)
-                return source;
-            var positions = source.vertices;
-            var neutral = Array.ConvertAll(positions, v => frame.MultiplyPoint3x4(v));
-            var fabricIndices = source.GetIndices(fabric);
-            var fabricPoints = new HashSet<int>();
-            foreach (int vertex in fabricIndices)
-                if (neutral[vertex].z < -.02f && neutral[vertex].y > .885f)
-                    fabricPoints.Add(vertex);
-            if (fabricPoints.Count == 0)
-                return source;
 
-            var remap = new Dictionary<int, int>();
-            var originals = new List<int>();
-            for (int i = 0; i < positions.Length; i++)
-                originals.Add(i);
-            int Duplicate(int vertex)
-            {
-                if (remap.TryGetValue(vertex, out int copy))
-                    return copy;
-                copy = originals.Count;
-                remap.Add(vertex, copy);
-                originals.Add(vertex);
-                return copy;
-            }
-
-            var retained = new List<int>();
-            var covered = new List<int>(fabricIndices);
-            int[] skinIndices = source.GetIndices(skin);
-            for (int i = 0; i < skinIndices.Length; i += 3)
-            {
-                int a = skinIndices[i], b = skinIndices[i + 1], c = skinIndices[i + 2];
-                var centre = (neutral[a] + neutral[b] + neutral[c]) / 3f;
-                if (RearWaist(centre))
+                vertices[i] = inverse.MultiplyPoint3x4(FitPoint(point));
+                changed = true;
+                // Transform the authored normals and tangents with the same
+                // continuous field. Recalculating normals would introduce
+                // split edges at the original material/UV seams.
+                Vector3 dx = (FitPoint(point + ex) - FitPoint(point - ex)) / (2f * epsilon);
+                Vector3 dy = (FitPoint(point + ey) - FitPoint(point - ey)) / (2f * epsilon);
+                Vector3 dz = (FitPoint(point + ez) - FitPoint(point - ez)) / (2f * epsilon);
+                Vector3 jx = Derivative(Vector3.right), jy = Derivative(Vector3.up), jz = Derivative(Vector3.forward);
+                if (normals.Length == vertices.Length)
                 {
-                    covered.Add(Duplicate(a));
-                    covered.Add(Duplicate(b));
-                    covered.Add(Duplicate(c));
+                    Vector3 normal = normals[i];
+                    normals[i] = (Vector3.Cross(jy, jz) * normal.x + Vector3.Cross(jz, jx) * normal.y +
+                        Vector3.Cross(jx, jy) * normal.z).normalized;
                 }
-                else
+                if (tangents.Length == vertices.Length)
                 {
-                    retained.Add(a);
-                    retained.Add(b);
-                    retained.Add(c);
+                    Vector4 tangent = tangents[i];
+                    Vector3 direction = (jx * tangent.x + jy * tangent.y + jz * tangent.z).normalized;
+                    tangents[i] = new Vector4(direction.x, direction.y, direction.z, tangent.w);
+                }
+
+                Vector3 Derivative(Vector3 axis)
+                {
+                    Vector3 v = frame.MultiplyVector(axis);
+                    return inverse.MultiplyVector(dx * v.x + dy * v.y + dz * v.z);
                 }
             }
-            if (remap.Count == 0)
+            if (!changed)
                 return source;
 
-            T[] Extend<T>(T[] values)
-            {
-                if (values.Length != positions.Length)
-                    return Array.Empty<T>();
-                var result = new T[originals.Count];
-                for (int i = 0; i < result.Length; i++)
-                    result[i] = values[originals[i]];
-                return result;
-            }
-
-            var mesh = new Mesh
-            {
-                name = source.name + " (Workerborn fabric coverage)",
-                hideFlags = HideFlags.DontSave,
-                indexFormat = originals.Count > 65535 ? IndexFormat.UInt32 : source.indexFormat,
-                vertices = Extend(positions),
-                normals = Extend(source.normals),
-                tangents = Extend(source.tangents),
-                colors = Extend(source.colors),
-                bindposes = source.bindposes,
-                boneWeights = Extend(source.boneWeights),
-                subMeshCount = source.subMeshCount
-            };
-            for (int channel = 0; channel < 8; channel++)
-            {
-                var input = new List<Vector4>();
-                source.GetUVs(channel, input);
-                if (input.Count != positions.Length)
-                    continue;
-                var output = new List<Vector4>(originals.Count);
-                foreach (int vertex in originals)
-                    output.Add(input[vertex]);
-                if (channel == 0)
-                    foreach (var entry in remap)
-                    {
-                        // Stretch the existing fabric band over the new
-                        // covered area, keeping its atlas island and seams.
-                        Vector3 p = neutral[entry.Key];
-                        p.y = Mathf.Lerp(.89f, .930f, Mathf.InverseLerp(.86f, .985f, p.y));
-                        float best = float.PositiveInfinity;
-                        int sample = -1;
-                        foreach (int candidate in fabricPoints)
-                        {
-                            Vector3 d = neutral[candidate] - p;
-                            float distance = d.x * d.x + d.z * d.z + 2f * d.y * d.y;
-                            if (distance < best)
-                            {
-                                sample = candidate;
-                                best = distance;
-                            }
-                        }
-                        output[entry.Value] = input[sample];
-                    }
-                mesh.SetUVs(channel, output);
-            }
-            for (int i = 0; i < source.subMeshCount; i++)
-                mesh.SetIndices(i == skin ? retained.ToArray() : i == fabric ? covered.ToArray() : source.GetIndices(i),
-                    source.GetTopology(i), i, false);
-            var delta = new Vector3[positions.Length];
-            var normal = new Vector3[positions.Length];
-            var tangent = new Vector3[positions.Length];
-            for (int shape = 0; shape < source.blendShapeCount; shape++)
-                for (int f = 0; f < source.GetBlendShapeFrameCount(shape); f++)
-                {
-                    source.GetBlendShapeFrameVertices(shape, f, delta, normal, tangent);
-                    mesh.AddBlendShapeFrame(source.GetBlendShapeName(shape), source.GetBlendShapeFrameWeight(shape, f),
-                        Extend(delta), Extend(normal), Extend(tangent));
-                }
+            // A clone keeps every original index, UV island, weight,
+            // bindpose and blend shape. Nothing is changed in the vendor FBX.
+            var mesh = UnityEngine.Object.Instantiate(source);
+            mesh.name = source.name + " (Workerborn fitted waistband)";
+            mesh.hideFlags = HideFlags.DontSave;
+            mesh.vertices = vertices;
+            if (normals.Length == vertices.Length)
+                mesh.normals = normals;
+            if (tangents.Length == vertices.Length)
+                mesh.tangents = tangents;
             mesh.bounds = source.bounds;
             return mesh;
         }

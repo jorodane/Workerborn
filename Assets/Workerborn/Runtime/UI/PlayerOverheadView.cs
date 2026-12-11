@@ -31,11 +31,11 @@ namespace Workerborn
         internal WorldNameplateView Nameplate => playerName;
         internal bool HasSpeech => bubble.gameObject.activeSelf && bubble.rect.height > 0f;
         internal float SpeechHeight => HasSpeech ? Mathf.Max(0f, bubble.rect.height - WorldNameplateView.SpeechRimInset(bubble.rect.height)) : 0f;
+        internal Vector2 SpeechNameCenter => (Vector2)Rect.localPosition + Vector2.up * SpeechHeight;
         internal void SetName(string name) => playerName.SetText(name);
 
-        // Keep all ordinary names in the nameplate layer, even on a
-        // player who is speaking. Otherwise a nearby speaking player's
-        // name could still cover a more distant NPC's speech bubble.
+        // A detached caption can be sorted below unrelated speech, or
+        // immediately above its own bubble as part of the same depth group.
         internal bool HasDetachedName => detachedName;
         internal void SeparateNameplate()
         {

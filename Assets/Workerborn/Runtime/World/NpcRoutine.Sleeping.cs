@@ -22,6 +22,8 @@ namespace Workerborn
                 scheduledBed = null;
                 if (bed != null && character.OccupiesBed(bed))
                     character.BeginBedRest(bed, WorkerRestPose.Wake);
+                else
+                    character.WakeFromGroundSleep();
                 ChangeState(RoutineState.Inactive, cancelAction: !character.IsResting);
                 return character.IsResting;
             }
@@ -38,7 +40,7 @@ namespace Workerborn
                 return true;
             if (scheduledBed != null && (!scheduledBed.CanInteract || game.BedInUse(scheduledBed, character)))
                 scheduledBed = null;
-            if (character.Action == WorkerAction.Moving && scheduledBed != null)
+            if (character.Action == WorkerAction.Moving && (scheduledBed != null || groundRestClaim.HasValue))
                 return true;
             if (Time.time < nextBedSearch)
                 return true;
@@ -51,19 +53,24 @@ namespace Workerborn
                 if (target is not VillageBed bed || !bed.CanInteract ||
                     bed.GetComponentInParent<VillageFacility>()?.FacilityType != schedule.Facility ||
                     game.BedInUse(bed, character) ||
-                    !game.TryMeasureRoute(character, bed.Approach.position, 0f, out var route, out float distance) ||
-                    distance >= shortest)
+                    !game.TryMeasureRoute(character, bed.Approach.position, 0f, out var route, out float distance))
+                    continue;
+                float cost = distance + npc.Definition.Personality.RestDistanceCost(game.NearestRestNeighbor(character, bed.Pose.position));
+                if (cost >= shortest)
                     continue;
                 scheduledBed = bed;
                 door = route;
-                shortest = distance;
+                shortest = cost;
             }
             if (scheduledBed == null)
             {
-                if (character.Action == WorkerAction.Idle)
-                    character.ToggleSit();
+                // There may be no shelter yet, or all beds may be taken.
+                // Sleep on a vacant floor/ground footprint using the native
+                // sleep animation; never stack idle ground sits at spawn.
+                SettleGroundRest(sleep: true, sit: false);
                 return true;
             }
+            ClearGroundRestClaim();
             if (door != null)
                 door.RequestInteraction(character);
             else

@@ -85,7 +85,9 @@ namespace Workerborn
         {
             day = state.Day;
             if (!useJobHours)
-                return VillageCalendar.TryGetScheduleDay(state.Day, state.Minute, startMinute, endMinute, out day);
+                return calendarEvent == null
+                    ? VillageCalendar.TryGetRecurringDay(state.Day, state.Minute, startMinute, endMinute, out day)
+                    : VillageCalendar.TryGetScheduleDay(state.Day, state.Minute, startMinute, endMinute, out day);
             if (job == null || string.IsNullOrWhiteSpace(job.Id))
                 return false;
             var rule = state.Rules.FindJob(job.Id);

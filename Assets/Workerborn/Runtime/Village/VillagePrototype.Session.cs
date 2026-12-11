@@ -308,27 +308,6 @@ namespace Workerborn
             return false;
         }
 
-        internal bool SeatInUse(Vector3 position, NpcRoutine searchingNpc = null)
-        {
-            if (worker != null && worker.OccupiesSeat(position))
-                return true;
-            // En-route NPCs coordinate with each other. A player can still sit before they arrive.
-            foreach (var character in villageCharacters.Values)
-            {
-                if (character == null || !character.isActiveAndEnabled)
-                    continue;
-                if (character.OccupiesSeat(position))
-                    return true;
-                if (searchingNpc != null && character.TryGetComponent<NpcRoutine>(out var routine) &&
-                    routine != searchingNpc && routine.isActiveAndEnabled && routine.ReservesSeat(position))
-                    return true;
-            }
-            foreach (var peer in peers.Values)
-                if (peer != null && peer.OccupiesSeat(position))
-                    return true;
-            return false;
-        }
-
         internal void ApplySharedWorld(VillageWorldRecord world, SessionAvatar[] avatars, ConversationSnapshot[] conversations = null)
         {
             if (!initialized || world?.legend == null || world.era < State.Era)

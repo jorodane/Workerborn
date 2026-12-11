@@ -21,6 +21,13 @@ namespace Workerborn
         [SerializeField] private Sprite npcIcon;
         [SerializeField] private Sprite plotIcon;
         [SerializeField] private bool showPlaceNames = true;
+        [SerializeField] private bool allowZoom;
+        private const float WideScale = .76f;
+        private const float CloseFraction = .62f;
+        private int zoomLevel;
+        private Button zoomIn, zoomOut;
+        private Rect visibleUv = new Rect(0f, 0f, 1f, 1f);
+        internal int ZoomLevel => zoomLevel;
         private VillagePrototype game;
         private readonly Dictionary<VillageInteractable, Marker> npcs = new Dictionary<VillageInteractable, Marker>();
         private readonly Dictionary<VillagePlot, Marker> plots = new Dictionary<VillagePlot, Marker>();
@@ -67,9 +74,63 @@ namespace Workerborn
             interiorExit = AddMarker("출구", npcIcon);
             if (showPlaceNames && game.FarmMapAnchor != null)
                 farm = AddMarker("농장", null);
+            if (allowZoom)
+                CreateZoomControls();
             if (game.MapRegion != null)
                 FitImage();
             jobMarker.SetAsLastSibling();
+        }
+
+        private void CreateZoomControls()
+        {
+            var panel = (RectTransform)transform.parent;
+            // Reserve the right-hand end of the existing map header for
+            // two controls beside the full-map button. Do not obscure pins.
+            zoomOut = AddZoomButton("Minimap zoom out", "-", 64f, -1, "미니맵 축소");
+            zoomIn = AddZoomButton("Minimap zoom in", "+", 38f, 1, "미니맵 확대");
+            areaName.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 94f);
+            areaName.textWrappingMode = TextWrappingModes.NoWrap;
+            areaName.overflowMode = TextOverflowModes.Ellipsis;
+            areaName.enableAutoSizing = true;
+            areaName.fontSizeMin = 10f;
+            areaName.fontSizeMax = areaName.fontSize;
+
+            Button AddZoomButton(string name, string text, float right, int step, string hint)
+            {
+                var control = VillageUiElements.Button(game.Hud, panel, name, 0f, 0f, 24f, 24f);
+                var rect = (RectTransform)control.transform;
+                rect.anchorMin = rect.anchorMax = Vector2.one;
+                rect.pivot = Vector2.one;
+                rect.anchoredPosition = new Vector2(-right, -3f);
+                rect.sizeDelta = Vector2.one * 24f;
+                var label = control.GetComponentInChildren<TMP_Text>(true);
+                label.fontSize = 17f;
+                label.alignment = TextAlignmentOptions.Center;
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                control.Bind(text, () => ChangeZoom(step));
+                control.gameObject.AddComponent<UiHoverHint>().Text = hint;
+                return control.GetComponent<Button>();
+            }
+        }
+
+        private void ChangeZoom(int direction)
+        {
+            if (!allowZoom || game == null)
+                return;
+            int next = Mathf.Clamp(zoomLevel + direction, -1, 1);
+            if (next == zoomLevel)
+                return;
+            zoomLevel = next;
+            LateUpdate();
+        }
+
+        internal static Rect ViewportAt(int level, Vector2 playerPoint)
+        {
+            if (level <= 0)
+                return new Rect(0f, 0f, 1f, 1f);
+            float originLimit = 1f - CloseFraction;
+            return new Rect(Mathf.Clamp(playerPoint.x - CloseFraction * .5f, 0f, originLimit),
+                Mathf.Clamp(playerPoint.y - CloseFraction * .5f, 0f, originLimit), CloseFraction, CloseFraction);
         }
 
         private Marker AddMarker(string title, Sprite sprite)
@@ -104,10 +165,14 @@ namespace Workerborn
             Vector2 size = area.size;
             if (size.x <= 0f || size.y <= 0f)
                 return;
-            imageSize = size * Mathf.Min(available.x / size.x, available.y / size.y);
+            int level = allowZoom ? zoomLevel : 0;
+            imageSize = size * Mathf.Min(available.x / size.x, available.y / size.y) * (level < 0 ? WideScale : 1f);
             imagePadding = (available - imageSize) * .5f;
+            visibleUv = ViewportAt(level, VillageMapRegion.WorldToMap(area, game.Worker.StandingPosition));
             if (map.rectTransform.sizeDelta != imageSize)
                 map.rectTransform.sizeDelta = imageSize;
+            if (map.uvRect != visibleUv)
+                map.uvRect = visibleUv;
         }
 
         internal bool TryGetMapPoint(Vector2 screenPoint, Camera eventCamera, out Vector2 point)
@@ -118,7 +183,7 @@ namespace Workerborn
                 !RectTransformUtility.ScreenPointToLocalPointInRectangle(image, screenPoint, eventCamera, out var local) ||
                 !image.rect.Contains(local))
                 return false;
-            point = Rect.PointToNormalized(image.rect, local);
+            point = visibleUv.min + Vector2.Scale(Rect.PointToNormalized(image.rect, local), visibleUv.size);
             return true;
         }
 
@@ -134,6 +199,11 @@ namespace Workerborn
             map.texture = interior != null ? interior.MapImage() :
                 game.InRebirthZone || game.MapRegion == null ? null : game.MapRegion.TerrainImage(game.GroundTerrain, game);
             map.enabled = map.texture != null;
+            if (zoomIn != null)
+            {
+                zoomIn.interactable = map.enabled && zoomLevel < 1;
+                zoomOut.interactable = map.enabled && zoomLevel > -1;
+            }
             Place(player, game.Worker.transform.position);
             if (interior != null)
                 Place(interiorExit.Icon.rectTransform, interior.Exit.transform.position);
@@ -227,7 +297,7 @@ namespace Workerborn
 
         private bool PlaceMapCue(RectTransform marker, Vector3 position, out float angle)
         {
-            Vector2 point = VillageMapRegion.WorldToMap(area, position);
+            Vector2 point = ViewPoint(position);
             Vector2 center = imageSize * .5f;
             Vector2 offset = Vector2.Scale(point, imageSize) - center;
             Vector2 halfMarker = marker.rect.size * (marker.localScale.x * .5f);
@@ -239,9 +309,15 @@ namespace Workerborn
             return outside;
         }
 
+        private Vector2 ViewPoint(Vector3 position)
+        {
+            Vector2 point = VillageMapRegion.WorldToMap(area, position) - visibleUv.min;
+            return new Vector2(point.x / visibleUv.width, point.y / visibleUv.height);
+        }
+
         private void Place(RectTransform marker, Vector3 position)
         {
-            Vector2 point = VillageMapRegion.WorldToMap(area, position);
+            Vector2 point = ViewPoint(position);
             bool inside = point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1;
             marker.gameObject.SetActive(inside);
             if (inside)

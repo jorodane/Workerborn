@@ -28,7 +28,7 @@ namespace Workerborn
             float best = float.PositiveInfinity;
             foreach (var seat in GetComponentsInChildren<SeatSlot>())
             {
-                if (!seat.isActiveAndEnabled || worker.Village.SeatInUse(seat.Position) && worker.OccupiedSeat != seat)
+                if (!seat.isActiveAndEnabled || worker.Village.SeatInUse(seat.Position, worker))
                     continue;
                 Vector3 offset = seat.Position - ray.origin;
                 float distance = (offset - ray.direction * Mathf.Max(0f, Vector3.Dot(offset, ray.direction))).sqrMagnitude;

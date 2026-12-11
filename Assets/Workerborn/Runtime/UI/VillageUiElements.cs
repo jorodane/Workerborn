@@ -54,7 +54,7 @@ namespace Workerborn
             label.fontSize = size;
             label.color = color;
             label.alignment = alignment;
-            label.enableWordWrapping = wrap;
+            label.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
             label.overflowMode = TextOverflowModes.Overflow;
             label.raycastTarget = false;
             label.richText = true;

@@ -2,6 +2,29 @@ using UnityEngine;
 
 namespace Workerborn
 {
+    // Personality data influences decisions, rather than introducing
+    // name-specific branches or a second NPC controller.
+    [System.Serializable]
+    internal sealed class NpcPersonality
+    {
+        [SerializeField, Range(.35f, 1.8f)] private float sociability = 1f;
+        [SerializeField, Range(1.3f, 4f), Tooltip("Preferred distance to other people when choosing a resting place.")]
+        private float preferredRestDistance = 1.9f;
+        [SerializeField, Tooltip("Prefer standing and looking around during a scheduled break when not exhausted.")]
+        private bool standDuringBreaks;
+
+        internal static NpcPersonality Default { get; } = new NpcPersonality();
+        internal float Sociability => Mathf.Clamp(sociability, .35f, 1.8f);
+        internal float PreferredRestDistance => Mathf.Clamp(preferredRestDistance, 1.3f, 4f);
+        internal bool StandDuringBreaks => standDuringBreaks;
+        internal float SocialInterval(float baseline) => NpcRestPolicy.SocialInterval(baseline, Sociability);
+
+        // Avoid crowding, mildly prefer company or solitude as authored,
+        // and never make a resident travel far just to socialize.
+        internal float RestDistanceCost(float nearestPerson) =>
+            NpcRestPolicy.RestDistanceCost(nearestPerson, PreferredRestDistance, Sociability);
+    }
+
     [CreateAssetMenu(menuName = "Workerborn/Content/NPC", fileName = "NPC")]
     public sealed class NpcDefinition : ScriptableObject
     {
@@ -58,6 +81,10 @@ namespace Workerborn
         [SerializeField, Min(0)] private int shoppingGold;
         [SerializeField, Tooltip("Foods in preference order, from most to least preferred.")]
         private ItemDefinition[] preferredFoods;
+
+        [Header("Personality")]
+        [SerializeField] private NpcPersonality personality = new NpcPersonality();
+        internal NpcPersonality Personality => personality ?? NpcPersonality.Default;
 
         [Header("Combat remarks")]
         [SerializeField] private string combatStart = "아직 끝난 게 아니야!";

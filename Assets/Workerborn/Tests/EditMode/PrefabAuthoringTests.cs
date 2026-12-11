@@ -86,6 +86,26 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void RefugeesHaveDistinctPersonalitiesAndNightRoutines()
+        {
+            NpcDefinition Load(string name) => AssetDatabase.LoadAssetAtPath<NpcDefinition>("Assets/Workerborn/Data/NPCs/" + name + ".asset");
+            var cook = Load("CampCook");
+            var hunter = Load("CampHunter");
+            var woodcutter = Load("CampWoodcutter");
+            Assert.That(cook.Personality.Sociability, Is.GreaterThan(hunter.Personality.Sociability));
+            Assert.That(hunter.Personality.PreferredRestDistance, Is.GreaterThan(woodcutter.Personality.PreferredRestDistance));
+            Assert.That(woodcutter.Personality.StandDuringBreaks, Is.True);
+            Assert.That(cook.Personality.StandDuringBreaks || hunter.Personality.StandDuringBreaks, Is.False);
+            var evening = new VillageState(new VillageRules { InitialMinute = 1205 });
+            Assert.That(NpcScheduleEntry.Resolve(hunter.DailySchedule, evening, null).Activity, Is.EqualTo(NpcActivity.Sleeping));
+            Assert.That(NpcScheduleEntry.Resolve(cook.DailySchedule, evening, null).Production, Is.EqualTo(NpcProductionMode.OperateFacility));
+            Assert.That(NpcScheduleEntry.Resolve(woodcutter.DailySchedule, evening, null).Activity, Is.EqualTo(NpcActivity.Resting));
+            var night = new VillageState(new VillageRules { InitialMinute = 0 });
+            foreach (var resident in new[] { cook, hunter, woodcutter })
+                Assert.That(NpcScheduleEntry.Resolve(resident.DailySchedule, night, null).Activity, Is.EqualTo(NpcActivity.Sleeping));
+        }
+
+        [Test]
         public void CampForestAndFurnitureUseTheSharedInteractionContracts()
         {
             foreach (string terrain in new[] { "RefugeeHighlands", "TerrainMeadows" })

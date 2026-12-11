@@ -73,6 +73,8 @@ namespace Workerborn
         private bool manualWalking;
         private bool onSeat;
         private SeatSlot occupiedSeat;
+        private SeatSlot reservedSeat;
+        internal SeatSlot ReservedSeat => reservedSeat != null && reservedSeat.isActiveAndEnabled ? reservedSeat : null;
         private Quaternion occupiedSeatFacing;
         private Vector3 occupiedSeatRoot;
         private Transform seatVisual;
@@ -264,7 +266,17 @@ namespace Workerborn
 
         private void Update()
         {
-            if (IsReplica || IsResting || WaitForPeerHandoff())
+            if (IsReplica)
+                return;
+            if (IsResting)
+            {
+                // Sleeping outdoors uses the ground sleep clip and gradual
+                // recovery, not the instant health benefit of a real bed.
+                if (IsGroundSleeping)
+                    characterState?.RecoverStamina(Time.deltaTime, sitting: true);
+                return;
+            }
+            if (WaitForPeerHandoff())
                 return;
             if (CurrentMount == null && !ReferenceEquals(CurrentMount, null))
                 EndRiding(false);
@@ -376,8 +388,8 @@ namespace Workerborn
             float bestDistance = float.PositiveInfinity;
             foreach (var seat in FindObjectsByType<SeatSlot>(FindObjectsSortMode.None))
             {
-                if (preferred != null && preferred != seat || !seat.isActiveAndEnabled ||
-                    preferred == null && !seat.Covers(transform.position) || village?.SeatInUse(seat.Position) == true)
+                if (preferred != null && preferred != seat || !seat.isActiveAndEnabled || seat.gameObject.scene != gameObject.scene ||
+                    preferred == null && !seat.Covers(transform.position) || village?.SeatInUse(seat.Position, this) == true)
                     continue;
                 float distance = (seat.Position - transform.position).sqrMagnitude;
                 if (distance >= bestDistance)
@@ -408,8 +420,10 @@ namespace Workerborn
                 if (seatVisual != null)
                     seatVisualBase = seatVisual.localPosition;
             }
+            if (nearest == null)
+                return SitOnGround();
             Action = WorkerAction.Sitting;
-            animationDriver?.SetAction((int)(onSeat ? WorkerMotion.SeatSit : WorkerMotion.GroundSit));
+            animationDriver?.SetAction((int)WorkerMotion.SeatSit);
             return true;
         }
 
@@ -417,19 +431,33 @@ namespace Workerborn
         {
             if (furniture == null || seat == null || !seat.isActiveAndEnabled ||
                 !CanRequestInteraction(furniture) || village == null || !SharesMap(seat.Position) ||
-                village.SeatInUse(seat.Position) && OccupiedSeat != seat)
+                village.SeatInUse(seat.Position, this))
                 return false;
-            if (OccupiedSeat == seat)
+            if (OccupiedSeat == seat && Action == WorkerAction.Sitting)
                 return true;
             if (!TrySeatFooting(seat, seat.ApproachPosition, out var footing, out _))
                 return false;
-            if (seat.Covers(StandingPosition) && CurrentMount == null && Action != WorkerAction.Sitting && ToggleSit(seat))
-                return true;
-            CommandApproachAt(furniture, footing, () =>
+            if (!CanInteractWith(furniture))
             {
-                if (seat != null && seat.isActiveAndEnabled && !village.SeatInUse(seat.Position))
-                    ToggleSit(seat);
-            });
+                if (!RideToWork(furniture, () => CommandSitAt(furniture, seat), footing))
+                    return false;
+                reservedSeat = seat;
+                return true;
+            }
+            if (DeferUntilStanding(() => CommandSitAt(furniture, seat)))
+            {
+                reservedSeat = seat;
+                return true;
+            }
+            if ((seat.Covers(StandingPosition) || InReach(footing, .24f)) && ToggleSit(seat))
+                return true;
+            if (!NavigateToInteraction(furniture, footing, () =>
+                {
+                    if (seat != null && seat.isActiveAndEnabled && !village.SeatInUse(seat.Position, this))
+                        ToggleSit(seat);
+                }))
+                return false;
+            reservedSeat = seat;
             return true;
         }
 
@@ -1126,6 +1154,7 @@ namespace Workerborn
                 return;
             agent.isStopped = true;
             agent.ResetPath();
+            reservedSeat = null;
             approachTarget = default;
             approachCharacter = null;
             if (pendingItemTransfer is { } transfer)
@@ -1473,6 +1502,7 @@ namespace Workerborn
             approachCharacter = null;
             interactionTarget = null;
             interactionArrivalPoint = null;
+            reservedSeat = null;
             strikeTarget = null;
             axeCut = null;
             onInteractionArrival = null;

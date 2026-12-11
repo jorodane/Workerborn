@@ -37,7 +37,8 @@ namespace Workerborn
         private NpcActivity waitingActivity;
 
         internal NpcActivity Activity => HoldingConversation ? NpcActivity.Talking : RoutineActivity;
-        private NpcActivity RoutineActivity => character.IsEating ? NpcActivity.Eating :
+        private NpcActivity RoutineActivity => state == RoutineState.Sleeping && character.IsResting ? NpcActivity.Sleeping :
+            character.IsEating ? NpcActivity.Eating :
             merchant != null || shoppingFromPlayer || personalListing != 0 ? NpcActivity.Shopping : character.Action switch
         {
             WorkerAction.Moving => NpcActivity.Walking,
@@ -100,8 +101,18 @@ namespace Workerborn
             LastPaidDay = Mathf.Clamp(saved?.npcLastPaidDay ?? LastPaidDay, 0, game.State.Day);
         }
 
-        internal bool ReservesSeat(Vector3 position) => goal.Seat != null &&
-            (goal.Seat.Position - position).sqrMagnitude < .04f;
+        internal bool TryGetReservedSeat(out Vector3 position)
+        {
+            position = default;
+            if (!planned || goal.Seat == null || !goal.Seat.isActiveAndEnabled ||
+                character == null || !character.isActiveAndEnabled)
+                return false;
+            position = goal.Seat.Position;
+            return true;
+        }
+
+        internal bool ReservesSeat(Vector3 position) => TryGetReservedSeat(out var reserved) &&
+            (reserved - position).sqrMagnitude < .04f;
 
         private void Update()
         {
@@ -352,9 +363,12 @@ namespace Workerborn
             retryAt = Time.time + RetryDelay;
             if (UpdateProduction())
                 return;
-            if (scheduledActivity == NpcActivity.Resting && scheduledFacility == null && state != RoutineState.Recovering)
+            if (scheduledActivity == NpcActivity.Resting && state != RoutineState.Recovering &&
+                (scheduledFacility == null || IsWatchfulBreak))
             {
-                character.ToggleSit();
+                SettleGroundRest(sleep: false, sit: !IsWatchfulBreak, preferred: IsWatchfulBreak ? NearbyRestFacility() : null);
+                if (questState == null)
+                    TryNearbyConversation();
                 return;
             }
             if (!planned || goal.Activity != scheduledActivity || !ExecuteTask(goal))
@@ -375,7 +389,15 @@ namespace Workerborn
                 }
                 bool started = target.Facility != null && ExecuteTask(target);
                 if (!started && (state == RoutineState.Recovering || scheduledActivity == NpcActivity.Resting))
-                    character.ToggleSit();
+                {
+                    // A failed movement never leaves an unused socket booked.
+                    ClearGoal();
+                    // A full dining area is not permission to sit through
+                    // someone else or occupy the bench approach. Wait in a
+                    // vacant place and retry the actual furniture.
+                    bool sit = state == RoutineState.Recovering || !HasRestFacility();
+                    SettleGroundRest(sleep: false, sit: sit, preferred: sit ? null : NearbyRestFacility());
+                }
             }
             if (questState == null && character.Action == WorkerAction.Idle)
                 TryNearbyConversation();
@@ -395,12 +417,15 @@ namespace Workerborn
             }
             if (target.Seat != null)
             {
-                if (!character.TrySeatFooting(target.Seat, point, out var footing, out _))
+                if (game.SeatInUse(target.Seat.Position, character) ||
+                    !character.TrySeatFooting(target.Seat, point, out var footing, out _))
                     return false;
                 TrackGoal(target);
-                if (!target.Seat.Covers(character.StandingPosition) || !character.ToggleSit(target.Seat))
-                    character.CommandMove(footing, walk: true);
-                return true;
+                if ((target.Seat.Covers(character.StandingPosition) || character.InReach(footing, .24f)) &&
+                    character.ToggleSit(target.Seat))
+                    return true;
+                character.CommandMove(footing, walk: true);
+                return character.Action == WorkerAction.Moving;
             }
             if (target.Crop != null)
             {
@@ -425,6 +450,7 @@ namespace Workerborn
 
         private void TrackGoal(FacilityTarget target)
         {
+            ClearGroundRestClaim();
             goal = target;
             planned = true;
             goalPosition = target.Position;
@@ -459,10 +485,15 @@ namespace Workerborn
             void Consider(FacilityTarget target)
             {
                 if (!CanUse(target) || target.Crop != null && !CanStartHarvest(target.Crop, requireSameMap: false, lookingForRecovery: lookingForRecovery) ||
-                    !TryMeasureTask(target, out _, out float distance) || distance >= bestDistance ||
+                    !TryMeasureTask(target, out _, out float distance) ||
                     state == RoutineState.Recovering && distance > RecoverySeatRange)
                     return;
-                bestDistance = distance;
+                float cost = distance;
+                if (target.Seat != null)
+                    cost += npc.Definition.Personality.RestDistanceCost(game.NearestRestNeighbor(character, target.Seat.Position));
+                if (cost >= bestDistance)
+                    return;
+                bestDistance = cost;
                 nearest = target;
             }
         }
@@ -508,7 +539,7 @@ namespace Workerborn
         {
             if (target.Activity == NpcActivity.Resting)
                 return target.Seat != null && target.Seat.isActiveAndEnabled && target.Seat.transform.IsChildOf(target.Facility.transform) &&
-                    (character.OccupiedSeat == target.Seat || !game.SeatInUse(target.Seat.Position, this));
+                    !game.SeatInUse(target.Seat.Position, character);
             if (target.Activity == NpcActivity.Harvesting)
                 return target.Crop != null && target.Crop.CanInteract && target.Crop is not FishingWater &&
                     target.Crop.transform.IsChildOf(target.Facility.transform);
@@ -595,6 +626,7 @@ namespace Workerborn
             seatedRecoveryReadyAt = 0f;
             harvestResumeAt = 0f;
             retryAt = 0f;
+            ClearGroundRestClaim();
             ClearGoal();
             if (keepSeat && next == RoutineState.Scheduled && character.OccupiedSeat != null)
             {

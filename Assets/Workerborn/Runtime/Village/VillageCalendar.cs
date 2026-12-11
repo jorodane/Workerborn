@@ -122,6 +122,21 @@ namespace Workerborn
         internal static bool TryGetScheduleDay(int day, float minute, int start, int end, out int scheduleDay) =>
             TryGetScheduleStart(day, minute, start, end, out scheduleDay, out _);
 
+        // A resident may join a world during an already ongoing ordinary
+        // recurring routine. On its very first night there is no stored
+        // previous date, but that must not erase sleep/rest until morning.
+        // Scheduled jobs and dated events retain their actual start-day rules.
+        internal static bool TryGetRecurringDay(int day, float minute, int start, int end, out int scheduleDay)
+        {
+            if (TryGetScheduleDay(day, minute, start, end, out scheduleDay))
+                return true;
+            if (day != 1 || !(minute >= 0f && minute < MinutesPerDay) ||
+                start < 0 || start >= MinutesPerDay || end < 0 || end > MinutesPerDay || start == end)
+                return false;
+            double elapsed = (minute - start + MinutesPerDay) % MinutesPerDay;
+            return elapsed < ScheduleDuration(start, end) && Clock(day, minute) - elapsed < 0d;
+        }
+
         internal static bool IsEventDay(int day, int firstDay, int duration, int repeatEveryDays)
         {
             long elapsed = (long)day - firstDay;

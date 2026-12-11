@@ -6,6 +6,19 @@ namespace Workerborn.Tests
     public sealed class VillageCalendarTests
     {
         [Test]
+        public void OngoingRecurringRestStillExistsDuringTheWorldsFirstNight()
+        {
+            // The night began before the new world's first 21:00 boundary.
+            Assert.That(VillageCalendar.TryGetScheduleDay(1, 60f, 1170, 330, out _), Is.False);
+            Assert.That(VillageCalendar.TryGetRecurringDay(1, 60f, 1170, 330, out int first), Is.True);
+            Assert.That(first, Is.EqualTo(1));
+            Assert.That(VillageCalendar.TryGetRecurringDay(1, 1260f, 1170, 330, out _), Is.True);
+            Assert.That(VillageCalendar.TryGetRecurringDay(1, 340f, 1170, 330, out _), Is.False);
+            Assert.That(VillageCalendar.TryGetRecurringDay(2, 60f, 1170, 330, out int previous), Is.True);
+            Assert.That(previous, Is.EqualTo(1));
+        }
+
+        [Test]
         public void AllMonthsHaveTwoFortnightsAndTheYearHas60Days()
         {
             var calendar = new SeasonalCalendarRules();

@@ -57,20 +57,10 @@ namespace Workerborn
                     expiredSpeech.Add(speaker);
                     continue;
                 }
-                PositionPlayerOverhead(current.View, speaker.StandingPosition, speaker.ConversationNamePosition);
+                PositionPlayerOverhead(current.View, speaker.StandingPosition, speaker.ConversationNamePosition, speaker: speaker);
             }
             foreach (var speaker in expiredSpeech)
                 characterSpeech.Remove(speaker);
-        }
-
-        internal float SpeechNameOffset(WorldInteractable target)
-        {
-            if (target == null || !target.TryGetComponent<HarvestWorker>(out var speaker))
-                return 0f;
-            if (walkSpeech != null && walkSpeech.LineActor == speaker && walkOverhead != null && walkOverhead.gameObject.activeSelf)
-                return walkOverhead.SpeechHeight + 6f;
-            return characterSpeech.TryGetValue(speaker, out var speech) && speech.View.gameObject.activeSelf
-                ? speech.View.SpeechHeight : 0f;
         }
 
         internal void SetWorldFadeTint(Color color)

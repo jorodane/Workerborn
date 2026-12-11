@@ -1681,11 +1681,21 @@ namespace Workerborn.Tests
             try
             {
                 Assert.That(worker.InReach(furniture.transform.position, interactive.InteractionDistance), Is.False);
-                // Use the same pointer-ray overload as a real left click.
+                // The clicked socket is reserved while walking, not merely once a character sits.
                 interactive.RequestInteraction(worker, new Ray(seat.Position + Vector3.up * 4f, Vector3.down));
+                Assert.That(worker.ReservedSeat, Is.SameAs(seat));
+                var visitor = game.FindInteraction(VillageRole.Farmer).GetComponent<HarvestWorker>();
+                Assert.That(game.SeatInUse(seat.Position, visitor), Is.True);
+                Assert.That(game.SeatInUse(seat.Position, worker), Is.False);
+                Assert.That(visitor.CommandSitAt(interactive, seat), Is.False);
                 yield return Until(() => worker.Action == WorkerAction.Sitting && worker.OccupiedSeat == seat, 8f);
+                Assert.That(worker.ReservedSeat, Is.Null);
+                Assert.That(game.SeatInUse(seat.Position, visitor), Is.True);
                 Assert.That(worker.InReach(furniture.transform.position, interactive.InteractionDistance), Is.False);
                 Assert.That(worker.InReach(footing, .4f), Is.True);
+                worker.Cancel();
+                yield return Until(() => !worker.IsStandingUp && worker.OccupiedSeat == null, 4f);
+                Assert.That(game.SeatInUse(seat.Position, visitor), Is.False);
             }
             finally
             {
@@ -3004,16 +3014,16 @@ namespace Workerborn.Tests
             Assert.That(firstSeat, Is.Not.Null);
             foreach (var seat in seats.Where(seat => seat != firstSeat))
                 seat.enabled = false;
-            var state = game.State;
-            state.AdvanceTime((1201f - state.Minute) / state.Rules.MinutesPerSecond);
-            yield return Until(() => farmer.CurrentActivity == NpcActivity.Walking && farmer.Routine.ReservesSeat(firstSeat.Position), 3f);
-
             Vector3 front = firstSeat.ApproachPosition;
             Assert.That(NavMesh.SamplePosition(game.SurfacePosition(front.x, front.z), out var standing, .7f, NavMesh.AllAreas), Is.True);
             Assert.That(game.Worker.WarpTo(standing.position), Is.True);
-            game.Worker.ToggleSit();
+            Assert.That(game.Worker.ToggleSit(firstSeat), Is.True);
             Assert.That(game.Worker.OccupiesSeat(firstSeat.Position), Is.True);
-            yield return Until(() => farmer.CurrentActivity == NpcActivity.Idle, 3f);
+            var state = game.State;
+            state.AdvanceTime((1201f - state.Minute) / state.Rules.MinutesPerSecond);
+            yield return Until(() => farmer.CurrentActivity == NpcActivity.Resting || farmer.CurrentActivity == NpcActivity.Walking, 8f);
+            Assert.That(farmer.Routine.ReservesSeat(firstSeat.Position), Is.False);
+            Assert.That(farmer.Routine.IsSeated, Is.False);
 
             benches[1].enabled = true;
             yield return Until(() => farmer.Routine.IsSeated, 32f);
@@ -3022,7 +3032,7 @@ namespace Workerborn.Tests
             Assert.That(game.Worker.OccupiesSeat(firstSeat.Position), Is.True);
 
             benches[1].gameObject.SetActive(false);
-            yield return Until(() => farmer.CurrentActivity == NpcActivity.Idle, 3f);
+            yield return Until(() => !farmer.Routine.IsSeated, 4f);
             game.Worker.ToggleSit();
             yield return Until(() => farmer.Routine.IsSeated, 32f);
             Assert.That(farmer.Routine.ReservesSeat(firstSeat.Position), Is.True);
@@ -4694,6 +4704,65 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheMinimapHasExactlyThreeZoomLevelsAndKeepsCuesAndMapClicksAligned()
+        {
+            var mini = game.Hud.GetComponentInChildren<VillageMapView>();
+            var panel = mini.transform.parent;
+            var plus = panel.Find("Minimap zoom in").GetComponent<Button>();
+            var minus = panel.Find("Minimap zoom out").GetComponent<Button>();
+            var image = mini.GetComponentInChildren<RawImage>();
+            var full = game.Hud.OpenWindow("map").GetComponentInChildren<VillageMapView>();
+            yield return null;
+            Vector2 originalSize = image.rectTransform.rect.size;
+            Assert.That(mini.ZoomLevel, Is.Zero);
+            Assert.That(image.uvRect, Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
+
+            plus.onClick.Invoke();
+            Assert.That(mini.ZoomLevel, Is.EqualTo(1));
+            Assert.That(plus.interactable, Is.False);
+            plus.onClick.Invoke();
+            Assert.That(mini.ZoomLevel, Is.EqualTo(1));
+            Rect crop = image.uvRect;
+            Assert.That(crop.width, Is.LessThan(1f));
+            Assert.That(crop.xMin, Is.GreaterThanOrEqualTo(0f));
+            Assert.That(crop.xMax, Is.LessThanOrEqualTo(1.0001f));
+            Assert.That(full.GetComponentInChildren<RawImage>().uvRect, Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
+            Canvas.ForceUpdateCanvases();
+            var imageRect = image.rectTransform;
+            var screen = RectTransformUtility.WorldToScreenPoint(null, imageRect.TransformPoint(imageRect.rect.center));
+            Assert.That(mini.TryGetMapPoint(screen, null, out var mapped), Is.True);
+            Assert.That(Vector2.Distance(mapped, crop.center), Is.LessThan(.001f));
+
+            var target = new GameObject("Zoomed out-of-view map target");
+            try
+            {
+                var area = game.MapBounds;
+                var outside = new Vector2(crop.center.x < .5f ? .87f : .13f, crop.center.y < .5f ? .87f : .13f);
+                var world = area.min + Vector2.Scale(outside, area.size);
+                target.transform.position = game.SurfacePosition(world.x, world.y);
+                mini.ShowJobLocation(null, target.transform);
+                Assert.That(mini.transform.Find("Job location/Direction arrow").gameObject.activeSelf, Is.True);
+                minus.onClick.Invoke();
+                Assert.That(mini.ZoomLevel, Is.Zero);
+                Assert.That(mini.transform.Find("Job location/Direction arrow").gameObject.activeSelf, Is.False);
+                minus.onClick.Invoke();
+                Assert.That(mini.ZoomLevel, Is.EqualTo(-1));
+                Assert.That(minus.interactable, Is.False);
+                Assert.That(image.rectTransform.rect.width, Is.LessThan(originalSize.x));
+                Assert.That(image.uvRect, Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
+                minus.onClick.Invoke();
+                Assert.That(mini.ZoomLevel, Is.EqualTo(-1));
+                plus.onClick.Invoke();
+                Assert.That(image.rectTransform.rect.size, Is.EqualTo(originalSize));
+            }
+            finally
+            {
+                mini.ClearJobLocation(null);
+                UnityEngine.Object.Destroy(target);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator BothMapsUseTheRegionAndUpdateWhenItsTerrainChanges()
         {
             var region = game.MapRegion;
@@ -5383,6 +5452,28 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator AWorldSpeechBubbleKeepsItsOwnNameOnTheRimAboveOtherNames()
+        {
+            var farmer = game.FindInteraction(VillageRole.Farmer);
+            var resident = farmer.GetComponent<HarvestWorker>();
+            Assert.That(resident.WarpTo(NearbyDestination(2.5f, direct: true)), Is.True);
+            yield return null;
+            const string line = "잠시 쉬었다 가야겠어.";
+            game.Hud.SayNearbyCharacter(resident, line);
+            yield return new WaitForSecondsRealtime(.4f);
+            var names = game.Hud.GetComponentInChildren<PickupNames>();
+            var speech = names.GetComponentsInChildren<PlayerOverheadView>()
+                .Single(view => view.HasSpeech && view.GetComponentsInChildren<TMP_Text>().Any(label => label.text == line));
+            var caption = names.GetComponentsInChildren<WorldNameplateView>().Single(view => view.Subject == farmer);
+            var playerCaption = names.GetComponentsInChildren<PlayerOverheadView>().Single(view => view.HasDetachedName).Nameplate;
+            Assert.That(caption.transform.GetSiblingIndex(), Is.GreaterThan(speech.transform.GetSiblingIndex()));
+            Assert.That(playerCaption.transform.GetSiblingIndex(), Is.LessThan(speech.transform.GetSiblingIndex()));
+            var frame = (RectTransform)speech.transform.Find("Speech bubble");
+            var center = caption.Rect.TransformPoint(caption.Rect.rect.center);
+            Assert.That(frame.InverseTransformPoint(center).y, Is.InRange(frame.rect.yMax - 4f, frame.rect.yMax + .1f));
+        }
+
+        [UnityTest]
         public IEnumerator ChatKeepsEditingAboveDialogueAndShowsTheNewestLinesInTheBubble()
         {
             var chat = UnityEngine.Object.FindFirstObjectByType<VillageChatView>();
@@ -5459,6 +5550,7 @@ namespace Workerborn.Tests
                 yield return new WaitForSecondsRealtime(.3f);
                 float nameY = speechFrame.InverseTransformPoint(label.rectTransform.TransformPoint(label.rectTransform.rect.center)).y;
                 Assert.That(nameY, Is.InRange(speechFrame.rect.yMax - 4f, speechFrame.rect.yMax));
+                Assert.That(overhead.Nameplate.transform.GetSiblingIndex(), Is.GreaterThan(overhead.transform.GetSiblingIndex()));
                 AssertSpeechAboveRim();
 
                 input.text = new string('W', 225) + "끝";

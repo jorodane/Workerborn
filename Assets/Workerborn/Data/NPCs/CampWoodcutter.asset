@@ -38,13 +38,20 @@ MonoBehaviour:
     quantity: 1
     equipped: 0
     listed: 1
+  personality:
+    sociability: 0.95
+    preferredRestDistance: 2.2
+    standDuringBreaks: 1
+  combatStart: "잠깐, 위험한데!"
+  combatEnd: "휴, 이제 다시 일할 수 있겠군."
+  combatRetreat: "여기서 무리하면 안 되겠어."
   dailySchedule:
   - activity: 6
     facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
     fortnightDays: 32767
     fortnights: 3
-    startMinute: 480
-    endMinute: 540
+    startMinute: 510
+    endMinute: 570
     productionMode: 0
     supplyItem: {fileID: 0}
     deliveryFacility: {fileID: 0}
@@ -55,8 +62,8 @@ MonoBehaviour:
     facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
     fortnightDays: 32767
     fortnights: 3
-    startMinute: 720
-    endMinute: 780
+    startMinute: 750
+    endMinute: 810
     productionMode: 0
     supplyItem: {fileID: 0}
     deliveryFacility: {fileID: 0}
@@ -67,8 +74,8 @@ MonoBehaviour:
     facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
     fortnightDays: 32767
     fortnights: 3
-    startMinute: 1080
-    endMinute: 1140
+    startMinute: 1110
+    endMinute: 1170
     productionMode: 0
     supplyItem: {fileID: 0}
     deliveryFacility: {fileID: 0}
@@ -79,8 +86,8 @@ MonoBehaviour:
     facility: {fileID: 11400000, guid: 7bf69a1e8b4959f2bdf47846b838085b, type: 2}
     fortnightDays: 32767
     fortnights: 3
-    startMinute: 360
-    endMinute: 1200
+    startMinute: 390
+    endMinute: 1170
     productionMode: 1
     supplyItem: {fileID: 11400000, guid: 2a294e4ad2e957f0ae43c1278aef2493, type: 2}
     deliveryFacility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
@@ -88,12 +95,24 @@ MonoBehaviour:
     supplyBatchSize: 4
     shareFood: 0
     personalFoodReserve: 2
+  - activity: 3
+    facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
+    fortnightDays: 32767
+    fortnights: 3
+    startMinute: 1170
+    endMinute: 1290
+    productionMode: 0
+    supplyItem: {fileID: 0}
+    deliveryFacility: {fileID: 0}
+    outputStockTarget: 12
+    shareFood: 0
+    personalFoodReserve: 2
   - activity: 9
     facility: {fileID: 11400000, guid: 14e1763596bf58529fa1a68e48d052c0, type: 2}
     fortnightDays: 32767
     fortnights: 3
-    startMinute: 1200
-    endMinute: 360
+    startMinute: 1290
+    endMinute: 390
     productionMode: 0
     supplyItem: {fileID: 0}
     deliveryFacility: {fileID: 0}

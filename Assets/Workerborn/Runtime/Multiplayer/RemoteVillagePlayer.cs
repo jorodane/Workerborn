@@ -92,9 +92,11 @@ namespace Workerborn
             animationDriver?.ConfigureTimberToss(assets?.Toss);
             animationDriver?.SetCarrying(assets?.Carry, carrying);
         }
-        internal bool OccupiesSeat(Vector3 position) => hasPose && animationDriver != null &&
-            hasSeatPose && (animationDriver.CurrentAction == (int)WorkerMotion.SeatSit || animationDriver.IsStandingUp) &&
-            (position - seatPosition).sqrMagnitude < .04f;
+        internal Vector3? PresentedSeat => hasPose && animationDriver != null && hasSeatPose &&
+            (animationDriver.CurrentAction == (int)WorkerMotion.SeatSit || animationDriver.IsStandingUp) ? seatPosition : null;
+
+        internal bool OccupiesSeat(Vector3 position) => PresentedSeat is Vector3 seat &&
+            (position - seat).sqrMagnitude < .04f;
 
         internal void SetPose(SessionAvatar avatar, float surfaceY)
         {
@@ -265,7 +267,7 @@ namespace Workerborn
             }
             if (label != null && hud != null)
             {
-                hud.PositionPlayerOverhead(label, transform.position, NamePosition, !hud.DialogueDisplaysSpeaker(Character));
+                hud.PositionPlayerOverhead(label, transform.position, NamePosition, !hud.DialogueDisplaysSpeaker(Character), Character);
             }
         }
 

@@ -38,6 +38,13 @@ MonoBehaviour:
     count: 4
   - item: {fileID: 11400000, guid: 2a294e4ad2e957f0ae43c1278aef2493, type: 2}
     count: 6
+  personality:
+    sociability: 1.45
+    preferredRestDistance: 1.6
+    standDuringBreaks: 0
+  combatStart: "다들 물러나! 내가 막을게."
+  combatEnd: "다친 사람이 없는지 살펴봐야겠어."
+  combatRetreat: "부상부터 돌보고 다시 정리하자."
   dailySchedule:
   - activity: 6
     facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
@@ -67,8 +74,8 @@ MonoBehaviour:
     facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
     fortnightDays: 32767
     fortnights: 3
-    startMinute: 1080
-    endMinute: 1140
+    startMinute: 1090
+    endMinute: 1150
     productionMode: 0
     supplyItem: {fileID: 0}
     deliveryFacility: {fileID: 0}
@@ -80,7 +87,7 @@ MonoBehaviour:
     fortnightDays: 32767
     fortnights: 3
     startMinute: 360
-    endMinute: 1200
+    endMinute: 1230
     productionMode: 3
     supplyItem: {fileID: 0}
     deliveryFacility: {fileID: 0}
@@ -88,11 +95,23 @@ MonoBehaviour:
     shareFood: 1
     shareBatchSize: 2
     personalFoodReserve: 2
+  - activity: 3
+    facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}
+    fortnightDays: 32767
+    fortnights: 3
+    startMinute: 1230
+    endMinute: 1320
+    productionMode: 0
+    supplyItem: {fileID: 0}
+    deliveryFacility: {fileID: 0}
+    outputStockTarget: 12
+    shareFood: 0
+    personalFoodReserve: 2
   - activity: 9
     facility: {fileID: 11400000, guid: 14e1763596bf58529fa1a68e48d052c0, type: 2}
     fortnightDays: 32767
     fortnights: 3
-    startMinute: 1200
+    startMinute: 1320
     endMinute: 360
     productionMode: 0
     supplyItem: {fileID: 0}

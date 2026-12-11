@@ -168,7 +168,7 @@ namespace Workerborn.Tests
 
 #if !UNITY_SERVER
         [Test]
-        public void P09BaseGarmentAddsRearFabricWithoutChangingSkinningOrOriginalGeometry()
+        public void P09BaseGarmentRaisesItsOriginalRearWaistlineWithoutPatchingTriangles()
         {
             var source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/P09_Modular_Humanoid/Model_DATA/Prefab/P09_Human.prefab");
             var model = Object.Instantiate(source);
@@ -182,15 +182,37 @@ namespace Workerborn.Tests
                 Assert.That(library.TryMeshFrame(renderer, false, out var frame), Is.True);
                 int fabric = System.Array.FindIndex(renderer.sharedMaterials, mat => mat != null &&
                     mat.name.StartsWith("P09_Female_UnderWear", System.StringComparison.Ordinal));
-                int before = mesh.GetIndices(fabric).Length;
+                var original = mesh.vertices;
                 coverage = P09ModestyMesh.ExtendRearCoverage(renderer, frame);
                 Assert.That(coverage, Is.Not.SameAs(mesh));
-                Assert.That(coverage.GetIndices(fabric).Length, Is.GreaterThan(before));
-                Assert.That(mesh.GetIndices(fabric).Length, Is.EqualTo(before));
-                Assert.That(coverage.triangles.Length, Is.EqualTo(mesh.triangles.Length));
-                Assert.That(coverage.vertices.Take(mesh.vertexCount), Is.EqualTo(mesh.vertices));
-                Assert.That(coverage.boneWeights.Take(mesh.vertexCount), Is.EqualTo(mesh.boneWeights));
+                Assert.That(coverage.vertexCount, Is.EqualTo(mesh.vertexCount));
+                Assert.That(coverage.subMeshCount, Is.EqualTo(mesh.subMeshCount));
+                for (int submesh = 0; submesh < mesh.subMeshCount; submesh++)
+                    Assert.That(coverage.GetIndices(submesh), Is.EqualTo(mesh.GetIndices(submesh)));
+                Assert.That(coverage.uv, Is.EqualTo(mesh.uv), "Keep the real fabric texture and seam.");
+                Assert.That(coverage.boneWeights, Is.EqualTo(mesh.boneWeights));
                 Assert.That(coverage.bindposes, Is.EqualTo(mesh.bindposes));
+                Assert.That(mesh.vertices, Is.EqualTo(original), "Never edit the imported shared mesh.");
+                var fitted = coverage.vertices;
+                var indices = mesh.GetIndices(fabric).Distinct().ToArray();
+                float before = indices.Max(i => frame.MultiplyPoint3x4(original[i]).y);
+                float after = indices.Max(i => frame.MultiplyPoint3x4(fitted[i]).y);
+                Assert.That(after - before, Is.InRange(.03f, .05f));
+                for (int i = 0; i < original.Length; i++)
+                {
+                    Vector3 point = frame.MultiplyPoint3x4(original[i]);
+                    if (point.z >= -.012f || point.y >= 1.015f || point.y <= .855f)
+                        Assert.That(fitted[i], Is.EqualTo(original[i]), "Front and modular joins stay in place.");
+                }
+                var triangles = mesh.triangles;
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    int a = triangles[i], b = triangles[i + 1], c = triangles[i + 2];
+                    Vector3 oldNormal = Vector3.Cross(original[b] - original[a], original[c] - original[a]);
+                    Vector3 newNormal = Vector3.Cross(fitted[b] - fitted[a], fitted[c] - fitted[a]);
+                    if (oldNormal.sqrMagnitude > 1e-16f)
+                        Assert.That(Vector3.Dot(oldNormal, newNormal), Is.Positive, "No flipped faces in the new waistline.");
+                }
             }
             finally
             {

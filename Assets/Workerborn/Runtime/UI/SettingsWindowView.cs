@@ -43,7 +43,7 @@ namespace Workerborn
             clockFormat = VillageUiElements.Button(hud, parent, "Clock format", 194f, 120f, 132f, 30f);
             var formatLabel = clockFormat.GetComponentInChildren<TMP_Text>(true);
             formatLabel.enableAutoSizing = true;
-            formatLabel.enableWordWrapping = false;
+            formatLabel.textWrappingMode = TextWrappingModes.NoWrap;
             formatLabel.fontSizeMin = 10f;
             formatLabel.fontSizeMax = Mathf.Max(15f, formatLabel.fontSize);
             var applyRect = (RectTransform)apply.transform;

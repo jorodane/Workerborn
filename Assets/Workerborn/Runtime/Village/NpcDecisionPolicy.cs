@@ -70,6 +70,24 @@ namespace Workerborn
         }
     }
 
+    internal static class NpcRestPolicy
+    {
+        internal static bool FootprintsOverlap(float horizontalDistanceSquared, float firstRadius, float secondRadius)
+        {
+            float spacing = firstRadius + secondRadius;
+            return horizontalDistanceSquared < spacing * spacing;
+        }
+
+        internal static float SocialInterval(float baseline, float sociability) =>
+            baseline / Math.Clamp(sociability, .35f, 1.8f);
+
+        internal static float RestDistanceCost(float nearestPerson, float preferredDistance, float sociability)
+        {
+            float difference = Math.Clamp(nearestPerson, 0f, 6f) - Math.Clamp(preferredDistance, 1.3f, 4f);
+            return difference < 0f ? -difference * 2.7f : difference * .3f * Math.Clamp(sociability, .35f, 1.8f);
+        }
+    }
+
     internal static class NpcSupplyPolicy
     {
         internal static int BatchSize(int configured, int capacity) => Math.Min(Math.Max(1, configured), Math.Max(0, capacity));

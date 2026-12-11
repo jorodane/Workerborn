@@ -433,7 +433,7 @@ namespace Workerborn
             var label = reply.GetComponentInChildren<TMP_Text>(true);
             if (label != null)
             {
-                label.enableWordWrapping = false;
+                label.textWrappingMode = TextWrappingModes.NoWrap;
                 label.enableAutoSizing = true;
                 label.fontSizeMin = 10f;
                 label.fontSizeMax = 18f;

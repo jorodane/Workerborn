@@ -8,7 +8,18 @@ namespace Workerborn
     {
         private readonly Dictionary<WorldInteractable, WorldNameplateView> names = new Dictionary<WorldInteractable, WorldNameplateView>();
         private readonly List<WorldInteractable> removed = new List<WorldInteractable>();
-        private readonly List<(Transform View, float Depth, bool Speech)> visible = new List<(Transform, float, bool)>();
+        private readonly List<DepthEntry> visible = new List<DepthEntry>();
+        private readonly Dictionary<HarvestWorker, (PlayerOverheadView Bubble, float Depth)> speaking =
+            new Dictionary<HarvestWorker, (PlayerOverheadView, float)>();
+
+        private struct DepthEntry
+        {
+            internal Transform View, Group;
+            internal float Depth;
+            internal int Part;
+            internal WorldNameplateView Name;
+            internal HarvestWorker Actor;
+        }
         private PrefabPool<WorldNameplateView> nameplates;
         private VillagePrototype game;
 
@@ -42,7 +53,7 @@ namespace Workerborn
             foreach (var target in WorldInteractable.Active)
             {
                 if (!CanDisplay(target) || !game.SharesMap(target.transform.position) ||
-                    (!target.ShowNameByDefault && !alt && target != tracked && game.Hud.QuestLabelFor(target) == null) || names.ContainsKey(target))
+                    (!target.ShowNameByDefault && !alt && target != tracked && game.Hud.QuestLabelFor(target) == null && !HasSpeech(target)) || names.ContainsKey(target))
                     continue;
                 var view = nameplates.Rent();
                 view.Bind(target, game.Targeting);
@@ -55,7 +66,7 @@ namespace Workerborn
                 var view = pair.Value;
                 var quest = game.Hud.QuestLabelFor(target);
                 if ((game.Hud.IsSpeakingWith(target as VillageInteractable) && !game.Hud.DialogueDisplaysSpeaker(game.Worker)) ||
-                    (!alt && !target.ShowNameByDefault && target != tracked && quest == null) ||
+                    (!alt && !target.ShowNameByDefault && target != tracked && quest == null && !HasSpeech(target)) ||
                     !TryProject(game, canvas, target.transform.position, target.NamePosition, out var point, out float depth))
                 {
                     view.gameObject.SetActive(false);
@@ -71,28 +82,72 @@ namespace Workerborn
                 view.SetTracked(target == tracked);
                 view.SetQuestCue(quest);
                 view.SetBox(alt);
-                view.PlaceAt(point + Vector2.up * game.Hud.SpeechNameOffset(target));
-                IncludeDepth(view.transform, depth);
+                view.PlaceAt(point);
+                IncludeName(view, depth, target.GetComponent<HarvestWorker>());
             }
 
+            // A speaking character's caption belongs to that bubble's depth
+            // group, not to the ordinary name layer underneath all speech.
+            // The bubble is painted first, then its own caption and quest cues.
+            for (int i = 0; i < visible.Count; i++)
+            {
+                var entry = visible[i];
+                if (entry.Name == null || entry.Actor == null ||
+                    !speaking.TryGetValue(entry.Actor, out var speaker) || speaker.Bubble == null || !speaker.Bubble.isActiveAndEnabled)
+                    continue;
+                entry.Name.PlaceAt(speaker.Bubble.SpeechNameCenter);
+                entry.Group = speaker.Bubble.transform;
+                entry.Depth = speaker.Depth;
+                entry.Part = 1;
+                visible[i] = entry;
+            }
+            visible.RemoveAll(entry => entry.View == null);
             visible.Sort(CompareDepth);
             for (int i = 0; i < visible.Count; i++)
                 if (visible[i].View != null && visible[i].View.GetSiblingIndex() != i)
                     visible[i].View.SetSiblingIndex(i);
             visible.Clear();
+            speaking.Clear();
         }
 
-        internal void IncludeDepth(Transform view, float depth, bool speech = false) => visible.Add((view, depth, speech));
+        internal void IncludeDepth(Transform view, float depth) =>
+            visible.Add(new DepthEntry { View = view, Depth = depth });
 
-        private void OnDisable() => visible.Clear();
+        internal void IncludeName(WorldNameplateView view, float depth, HarvestWorker actor) =>
+            visible.Add(new DepthEntry { View = view.transform, Depth = depth, Name = view, Actor = actor });
 
-        private static int CompareDepth((Transform View, float Depth, bool Speech) a, (Transform View, float Depth, bool Speech) b)
+        internal void IncludeSpeech(PlayerOverheadView view, float depth, HarvestWorker actor)
         {
-            int layer = a.Speech.CompareTo(b.Speech);
+            visible.Add(new DepthEntry { View = view.transform, Group = view.transform, Depth = depth });
+            if (actor != null)
+                speaking[actor] = (view, depth);
+        }
+
+        private bool HasSpeech(WorldInteractable subject) => subject.TryGetComponent<HarvestWorker>(out var actor) &&
+            speaking.ContainsKey(actor);
+
+        private void OnDisable()
+        {
+            visible.Clear();
+            speaking.Clear();
+        }
+
+        private static int CompareDepth(DepthEntry a, DepthEntry b)
+        {
+            // Unrelated names always stay behind speech, even when nearer.
+            // Overlapping conversations still sort as complete bubbles.
+            int layer = (a.Group != null).CompareTo(b.Group != null);
             if (layer != 0)
                 return layer;
             int depth = b.Depth.CompareTo(a.Depth);
-            return depth != 0 ? depth : a.View.GetInstanceID().CompareTo(b.View.GetInstanceID());
+            if (depth != 0)
+                return depth;
+            int group = (a.Group != null ? a.Group : a.View).GetInstanceID().CompareTo(
+                (b.Group != null ? b.Group : b.View).GetInstanceID());
+            if (group != 0)
+                return group;
+            int part = a.Part.CompareTo(b.Part);
+            return part != 0 ? part : a.View.GetInstanceID().CompareTo(b.View.GetInstanceID());
         }
 
         internal static bool TryProject(VillagePrototype game, RectTransform canvas, Vector3 position, Vector3 namePosition,

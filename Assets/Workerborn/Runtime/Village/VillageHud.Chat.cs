@@ -40,7 +40,7 @@ namespace Workerborn
             return overhead;
         }
 
-        internal void PositionPlayerOverhead(PlayerOverheadView overhead, Vector3 position, Vector3 namePosition, bool show = true)
+        internal void PositionPlayerOverhead(PlayerOverheadView overhead, Vector3 position, Vector3 namePosition, bool show = true, HarvestWorker speaker = null)
         {
             var canvas = (RectTransform)overhead.transform.parent;
             bool visible = PickupNames.TryProject(game, canvas, position, namePosition, out var point, out float depth) && show;
@@ -48,9 +48,12 @@ namespace Workerborn
             overhead.Nameplate.SetBox(WorkerbornInput.Held("Gameplay/Names"));
             if (visible && pickupNames != null && pickupNames.isActiveAndEnabled && canvas == pickupNames.transform)
             {
-                pickupNames.IncludeDepth(overhead.transform, depth, overhead.HasSpeech);
+                if (overhead.HasSpeech)
+                    pickupNames.IncludeSpeech(overhead, depth, speaker);
+                else
+                    pickupNames.IncludeDepth(overhead.transform, depth);
                 if (overhead.HasDetachedName)
-                    pickupNames.IncludeDepth(overhead.Nameplate.transform, depth);
+                    pickupNames.IncludeName(overhead.Nameplate, depth, speaker);
             }
         }
 
@@ -67,7 +70,7 @@ namespace Workerborn
                 targeting != null && (targeting.IsHoveringPlayer || targeting.IsOverNameplate(localOverhead.Nameplate)));
             localOverhead.Nameplate.SetHealth(show, state.Health, state.HealthLimit);
             PositionPlayerOverhead(localOverhead, game.PlayerActor.transform.position, game.PlayerActor.NamePosition,
-                !DialogueDisplaysSpeaker(game.Worker));
+                !DialogueDisplaysSpeaker(game.Worker), game.Worker);
         }
 
         private void UpdateWalkOverhead()
@@ -97,7 +100,7 @@ namespace Workerborn
                 LogCharacterSpeech(speech.LineActor, speech.Line);
             }
             var actor = speech.LineActor;
-            PositionPlayerOverhead(walkOverhead, actor.StandingPosition, actor.ConversationNamePosition + Vector3.up * .25f);
+            PositionPlayerOverhead(walkOverhead, actor.StandingPosition, actor.ConversationNamePosition + Vector3.up * .25f, speaker: actor);
         }
 
         internal void ShowChat(string speakerId, string speaker, string message, bool local)

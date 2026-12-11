@@ -154,6 +154,43 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator RefugeesWithoutABuiltShelterReserveSeparateGroundSleepingPlaces()
+        {
+            yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);
+            scene = SceneManager.GetActiveScene();
+            yield return null;
+            var game = Object.FindFirstObjectByType<VillagePrototype>();
+            var arrival = game.State.BeginQuestWalk(game.State.Rules.Story.campArrivalQuestId);
+            Assert.That(game.State.PassQuestWalkCheckpoint(arrival, 0, partyArrived: true, requirementsMet: true), Is.True);
+            Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.True);
+            Assert.That(game.State.FacilityAt("refugee-shelter"), Is.Null);
+            var residents = game.Interactables.Where(npc => npc.Routine != null).Select(npc => npc.GetComponent<HarvestWorker>()).ToArray();
+            Assert.That(residents.Length, Is.EqualTo(3));
+            AdvanceTo(60);
+            yield return Until(() => residents.All(resident => resident.IsGroundSleeping), 25f);
+            for (int i = 0; i < residents.Length; i++)
+            {
+                Assert.That(residents[i].Action, Is.Not.EqualTo(WorkerAction.Sitting));
+                Assert.That(residents[i].TryRestFootprint(out Vector3 first, out float firstRadius), Is.True);
+                for (int j = i + 1; j < residents.Length; j++)
+                {
+                    Assert.That(residents[j].TryRestFootprint(out Vector3 second, out float secondRadius), Is.True);
+                    Vector3 delta = first - second;
+                    Assert.That(NpcRestPolicy.FootprintsOverlap(delta.x * delta.x + delta.z * delta.z, firstRadius, secondRadius), Is.False);
+                }
+            }
+            AdvanceTo(420);
+            yield return Until(() => residents.All(resident => !resident.IsResting), 8f);
+
+            void AdvanceTo(int minute)
+            {
+                var state = game.State;
+                state.AdvanceTime((float)((VillageCalendar.NextOccurrence(state.WorldMinute, state.Day, minute) -
+                    state.WorldMinute) / state.Rules.MinutesPerSecond));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RefugeeCampBuildsTwoFacilitiesFromActualMaterialsAndRunsItsSupplyChain()
         {
             yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);

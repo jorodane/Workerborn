@@ -269,7 +269,10 @@ namespace Workerborn
                     !game.TryMeasureRoute(character, point, 0f, out _, out var distance, requireSight: false))
                     return;
                 // Prefer meaningful comfort, then a nearby accessible spot.
-                float candidate = expected * 35f - distance;
+                if (game.RestSpaceInUse(character, point, HarvestWorker.GroundSitRadius, includeStanding: false))
+                    return;
+                float candidate = expected * 35f - distance -
+                    npc.Definition.Personality.RestDistanceCost(game.NearestRestNeighbor(character, point));
                 if (candidate <= score)
                     return;
                 score = candidate;
@@ -288,8 +291,7 @@ namespace Workerborn
                 character.SharesMap(comfortPoint) && character.InReach(comfortPoint, .4f))
             {
                 waitingActivity = NpcActivity.Resting;
-                if (character.Action == WorkerAction.Idle)
-                    character.ToggleSit();
+                SettleGroundRest(sleep: false, sit: true, preferred: comfortPoint, minimumComfort: Mathf.Max(0f, comfortGoal - .05f));
                 return true;
             }
             if (!canNavigate)

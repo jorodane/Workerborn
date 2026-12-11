@@ -24,15 +24,17 @@ namespace Workerborn
 
         private void SetFirstConversationChecks()
         {
-            nextGreetingCheck = Time.time + Random.Range(.6f, 1.4f);
-            nextNearbyConversationCheck = Time.time + Random.Range(8f, 14f);
+            nextGreetingCheck = Time.time + SocialInterval(.6f, 1.4f);
+            nextNearbyConversationCheck = Time.time + SocialInterval(8f, 14f);
         }
+
+        private float SocialInterval(float min, float max) => npc.Definition.Personality.SocialInterval(Random.Range(min, max));
 
         private void TryPassingGreeting()
         {
             if (character.Action != WorkerAction.Moving || !ReadyToMeet || Time.time < nextGreetingCheck)
                 return;
-            nextGreetingCheck = Time.time + Random.Range(.65f, 1.3f);
+            nextGreetingCheck = Time.time + SocialInterval(.65f, 1.3f);
             TryFindConversation(passing: true, GreetingRange);
         }
 
@@ -40,7 +42,7 @@ namespace Workerborn
         {
             if (!ReadyToMeet || !FreeToTalk || Time.time < nextNearbyConversationCheck)
                 return;
-            nextNearbyConversationCheck = Time.time + Random.Range(2.5f, 4.5f);
+            nextNearbyConversationCheck = Time.time + SocialInterval(2.5f, 4.5f);
             TryFindConversation(passing: false, GreetingRange);
         }
 
@@ -217,9 +219,9 @@ namespace Workerborn
                 if (person.conversation != this)
                     return;
                 person.conversation = null;
-                person.conversationCooldown = Time.time + (Started ? Random.Range(40f, 65f) : Random.Range(4f, 7f));
+                person.conversationCooldown = Time.time + (Started ? person.SocialInterval(40f, 65f) : person.SocialInterval(4f, 7f));
                 if (Started)
-                    person.recentPartners[person == Initiator ? Partner : Initiator] = Time.time + Random.Range(80f, 130f);
+                    person.recentPartners[person == Initiator ? Partner : Initiator] = Time.time + person.SocialInterval(80f, 130f);
             }
         }
     }

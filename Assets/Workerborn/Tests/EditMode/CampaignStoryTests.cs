@@ -78,6 +78,27 @@ namespace Workerborn.Tests
             Assert.That(state.TryIncarnate(default(CharacterLook)), Is.True);
         }
 
+        [TestCase(0f, .36f, .36f, true)]
+        [TestCase(.49f, .36f, .36f, true)]
+        [TestCase(1f, .36f, .36f, false)]
+        [TestCase(1f, .62f, .62f, true)]
+        [TestCase(4f, 1.12f, 1.12f, true)]
+        [TestCase(6.25f, 1.12f, 1.12f, false)]
+        public void RestingFootprintsReserveSpaceWithoutMovementCollision(float squaredDistance, float first, float second, bool overlaps)
+        {
+            Assert.That(NpcRestPolicy.FootprintsOverlap(squaredDistance, first, second), Is.EqualTo(overlaps));
+        }
+
+        [Test]
+        public void PersonalityChangesSocialCadenceAndPreferredRestDistance()
+        {
+            Assert.That(NpcRestPolicy.SocialInterval(40f, 1.45f), Is.LessThan(NpcRestPolicy.SocialInterval(40f, .62f)));
+            Assert.That(NpcRestPolicy.RestDistanceCost(1.6f, 1.6f, 1.45f),
+                Is.LessThan(NpcRestPolicy.RestDistanceCost(3.3f, 1.6f, 1.45f)));
+            Assert.That(NpcRestPolicy.RestDistanceCost(3.3f, 3.3f, .62f),
+                Is.LessThan(NpcRestPolicy.RestDistanceCost(1.6f, 3.3f, .62f)));
+        }
+
         [Test]
         public void FirstLifeNeedsActualCampConstructionAndShortageBeforeTheWish()
         {
