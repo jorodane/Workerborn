@@ -10,7 +10,7 @@ namespace Workerborn
     // are evaluated here, after the normal humanoid animation.
     [DefaultExecutionOrder(100)]
     [DisallowMultipleComponent]
-    public sealed class CharacterDeformation : MonoBehaviour
+    public sealed partial class CharacterDeformation : MonoBehaviour
     {
         private static readonly AppearanceControl[] FaceChannels =
         {
@@ -186,6 +186,9 @@ namespace Workerborn
                 BindAnimator(GetComponentInChildren<Animator>() ?? GetComponentInChildren<Animator>(true));
             }
             library = appearance?.UsesP09 == true ? P09AppearanceLibrary.Shared : null;
+#if !UNITY_SERVER
+            BindSoles();
+#endif
             ApplyLook(initial, true);
         }
 
@@ -205,6 +208,9 @@ namespace Workerborn
 #endif
             leftFoot = HumanBone(HumanBodyBones.LeftFoot);
             rightFoot = HumanBone(HumanBodyBones.RightFoot);
+#if !UNITY_SERVER
+            BindSoles();
+#endif
             bones.Clear();
             // A modular rig may contain inactive/imported bone copies.
             // Start from the animator's actual humanoid skeleton, then
@@ -312,6 +318,10 @@ namespace Workerborn
             {
                 if (!renderer.enabled)
                     continue;
+#if !UNITY_SERVER
+                if (P09StylizedHair.Owns(renderer))
+                    continue;
+#endif
                 if (!known.TryGetValue(renderer, out var binding))
                 {
                     binding = new RenderBinding(renderer);
@@ -323,7 +333,15 @@ namespace Workerborn
 
         internal void SetFullness(float value) => liveFullness = CharacterLook.UnitInterval(value);
 
-        internal void SetMotionContext(bool grounded) => keepFeetGrounded = grounded;
+        internal void SetMotionContext(bool grounded, WorkerMotion motion, HarvestWorker worker, CharacterActor actor)
+        {
+            keepFeetGrounded = grounded;
+#if !UNITY_SERVER
+            footingMotion = motion;
+            footingWorker = worker;
+            footingActor = actor;
+#endif
+        }
 
         private void Update()
         {
@@ -342,6 +360,9 @@ namespace Workerborn
                 Mathf.Max(0f, elapsed) * 2.5f);
             UpdateAbdomen();
             ApplyPose();
+#if !UNITY_SERVER
+            ApplyFooting(elapsed);
+#endif
             foreach (var binding in visible)
                 binding.ApplyExpression();
         }

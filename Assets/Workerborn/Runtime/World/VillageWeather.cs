@@ -28,11 +28,14 @@ namespace Workerborn
         private int appliedDay;
         private int openingDay;
         private SeasonalCalendarRules calendar;
+        private AtmosphereProfile originalAtmosphere, seasonalAtmosphere;
+        private VillageSeason? appliedSeason;
         internal void SetCalendar(SeasonalCalendarRules rules, int firstDay)
         {
             calendar = rules;
             openingDay = firstDay;
             appliedDay = 0;
+            appliedSeason = null;
         }
 
         private bool MatchesSeason(WeatherChoice choice, int day) => calendar == null || choice.seasons == 0 ||
@@ -50,6 +53,9 @@ namespace Workerborn
                 appliedDay = 0;
                 if (timeless && sphere != null && sphere.isActiveAndEnabled && sphere.timeModule != null)
                 {
+                    if (originalAtmosphere != null && sphere.atmosphereModule != null)
+                        sphere.atmosphereModule.atmosphereProfile = originalAtmosphere;
+                    appliedSeason = null;
                     SetClock(720f);
                     // COZY's weather profiles also drive ambient audio and
                     // other FX; a fixed clear profile avoids freezing rain
@@ -61,6 +67,51 @@ namespace Workerborn
         }
 
         private void LateUpdate() => ClassifyWeatherEffects();
+
+        private void ApplySeason(VillageSeason season)
+        {
+            var module = sphere.atmosphereModule;
+            if (appliedSeason == season || module == null || module.atmosphereProfile == null)
+                return;
+            if (seasonalAtmosphere == null)
+            {
+                originalAtmosphere = module.atmosphereProfile;
+                seasonalAtmosphere = Instantiate(originalAtmosphere);
+                seasonalAtmosphere.hideFlags = HideFlags.DontSave;
+            }
+            var (zenith, horizon) = season switch
+            {
+                VillageSeason.Imbolc => (new Color(.26f, .56f, .76f), new Color(.61f, .78f, .82f)),
+                VillageSeason.Beltane => (new Color(.13f, .42f, .75f), new Color(.42f, .66f, .89f)),
+                VillageSeason.Lughnasadh => (new Color(.34f, .49f, .67f), new Color(.80f, .68f, .55f)),
+                _ => (new Color(.52f, .65f, .80f), new Color(.80f, .87f, .94f))
+            };
+            seasonalAtmosphere.skyZenithColor = SeasonalGradient(originalAtmosphere.skyZenithColor, zenith);
+            seasonalAtmosphere.skyHorizonColor = SeasonalGradient(originalAtmosphere.skyHorizonColor, horizon);
+            seasonalAtmosphere.fogColor5 = SeasonalGradient(originalAtmosphere.fogColor5, horizon);
+            module.atmosphereProfile = seasonalAtmosphere;
+            appliedSeason = season;
+        }
+
+        private static VariableProperty SeasonalGradient(VariableProperty original, Color daylight)
+        {
+            if (original == null)
+                return new VariableProperty { colorVal = daylight };
+            var source = original.gradientVal;
+            var keys = source != null && original.mode == VariableProperty.Mode.interpolate ? source.colorKeys :
+                new[] { new GradientColorKey(original.colorVal, 0f), new GradientColorKey(original.colorVal, 1f) };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                float hour = keys[i].time * 24f;
+                float weight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(6.5f, 8.5f, hour)) *
+                    Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(15.5f, 18.5f, hour));
+                keys[i].color = Color.Lerp(keys[i].color, daylight, weight * .83f);
+            }
+            var gradient = new Gradient();
+            gradient.SetKeys(keys, source?.alphaKeys ?? new[] {
+                new GradientAlphaKey(original.colorVal.a, 0f), new GradientAlphaKey(original.colorVal.a, 1f) });
+            return new VariableProperty { mode = VariableProperty.Mode.interpolate, gradientVal = gradient };
+        }
 
         private void ClassifyWeatherEffects()
         {
@@ -120,7 +171,7 @@ namespace Workerborn
                 "Cloudy" => "흐림",
                 "Overcast" => "흐림",
                 "Rain" => "비",
-                "Light Snow" => "눈",
+                "Light Snow" or "Village Snow" => "눈",
                 _ => profile ?? ""
             };
         }
@@ -153,6 +204,7 @@ namespace Workerborn
             if (calendar != null)
             {
                 var date = calendar.DateAt(day);
+                ApplySeason(date.Season);
                 // Keep the weather package's original seasonal presentation
                 // (Imbolc/spring at zero), independent of the civil new year
                 // beginning at Samhain.
@@ -185,6 +237,15 @@ namespace Workerborn
             var ecosystem = sphere.weatherModule?.ecosystem;
             if (ecosystem != null && selected != null && ecosystem.currentWeather != selected)
                 ecosystem.SetWeather(selected, 0f);
+        }
+
+        private void OnDestroy()
+        {
+            if (seasonalAtmosphere == null)
+                return;
+            if (sphere != null && sphere.atmosphereModule != null && sphere.atmosphereModule.atmosphereProfile == seasonalAtmosphere)
+                sphere.atmosphereModule.atmosphereProfile = originalAtmosphere;
+            Destroy(seasonalAtmosphere);
         }
     }
 }

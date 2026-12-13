@@ -61,6 +61,7 @@ namespace Workerborn
         public SeasonalCalendarRules Calendar = new SeasonalCalendarRules();
         public CharacterNeedsRules Needs = new CharacterNeedsRules();
         public CampaignStoryRules Story;
+        internal (float X, float Z)? CampJoinPoint;
         internal readonly Dictionary<string, PlotFootprint> BuildPlots = new Dictionary<string, PlotFootprint>();
         internal readonly Dictionary<string, string> InitialPlotFacilities = new Dictionary<string, string>();
         internal readonly Dictionary<string, HomeBedRule> HomeBeds = new Dictionary<string, HomeBedRule>(StringComparer.Ordinal);

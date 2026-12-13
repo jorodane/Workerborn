@@ -30,22 +30,43 @@ MonoBehaviour:
     stages: 4
     activity: 5
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
+  - characterId: campcook
+    stages: 8
+    activity: 5
+    facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
+    allowBasicNeeds: 1
   - characterId: camphunter
     stages: 2
     activity: 5
     facility: {fileID: 11400000, guid: 351c0a8a71fd591e980ec51bc8a63788, type: 2}
+    standingOffset: {x: 1.5, y: -0.8}
   - characterId: camphunter
     stages: 4
     activity: 5
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
+    standingOffset: {x: 1.5, y: -0.8}
+  - characterId: camphunter
+    stages: 8
+    activity: 5
+    facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
+    standingOffset: {x: 1.5, y: -0.8}
+    allowBasicNeeds: 1
   - characterId: campwoodcutter
     stages: 2
     activity: 5
     facility: {fileID: 11400000, guid: 351c0a8a71fd591e980ec51bc8a63788, type: 2}
+    standingOffset: {x: -1.5, y: -0.8}
   - characterId: campwoodcutter
     stages: 4
     activity: 5
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
+    standingOffset: {x: -1.5, y: -0.8}
+  - characterId: campwoodcutter
+    stages: 8
+    activity: 5
+    facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
+    standingOffset: {x: -1.5, y: -0.8}
+    allowBasicNeeds: 1
   walkAndTalk:
     characterId: campcook
     stages: 6
@@ -59,7 +80,7 @@ MonoBehaviour:
       requireDialogueCompletion: 0
       lines:
       - partnerSpeaks: 1
-        text: …조금만 더 가자. 저 앞에 바람이 덜 드는 공터가 보여.
+        text: 잠깐, 이쪽이야. 바위 뒤로 가면 바람을 피할 수 있을 것 같아. 다 같이 살펴보자.
         gesture: 4
       - partnerSpeaks: 0
         text: 좋아. 눈이 더 쌓이기 전에 자리부터 살펴보자.

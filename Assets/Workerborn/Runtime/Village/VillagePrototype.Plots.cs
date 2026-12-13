@@ -41,6 +41,15 @@ namespace Workerborn
                 Debug.LogError("A campaign story requires a configured incarnation area with a guide.", this);
                 rules.Story = null;
             }
+            if (rules.Story != null && settings.CampArrivalQuest?.WalkAndTalk is { IsConfigured: true } arrival &&
+                arrival.CheckpointAt(arrival.Count - 1)?.Destination is { } clearing)
+                foreach (var facility in mapRoot.GetComponentsInChildren<VillageFacility>())
+                    if (facility.FacilityType == clearing)
+                    {
+                        Vector3 position = facility.StandingPoint.position;
+                        rules.CampJoinPoint = (position.x, position.z);
+                        break;
+                    }
             foreach (var plot in mapRoot.GetComponentsInChildren<VillagePlot>(true))
             {
                 if (!plot.IsConfigured || !buildPlots.TryAdd(plot.Id, plot))

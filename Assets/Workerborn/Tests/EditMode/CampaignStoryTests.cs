@@ -242,15 +242,41 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void LateArrivalsJoinTheClearingOrEstablishedCampAtItsCurrentProgress()
+        public void AnUnshownOpeningRemainsReservedForTheFirstCharacter()
         {
             var rules = Rules();
             const string quest = "find-clearing";
             rules.Story.campArrivalQuestId = quest;
             var sites = new Dictionary<string, string>();
             var campaign = new VillageCampaign(rules, sites, 0, 0);
+            Assert.That(campaign.Connect("first", "First", out _), Is.True);
+            campaign = new VillageCampaign(rules, sites, 0, 0, campaign.Export());
+            Assert.That(campaign.Connect("later", "Later", out var later), Is.True);
+            Assert.That(later.FirstWorldArrival, Is.False);
+            Assert.That(campaign.Connect("first", "First", out var first), Is.True);
+            Assert.That(first.FirstWorldArrival, Is.True);
+
+            var player = VillageState.Restore(first.character, rules);
+            player.BeginQuestWalk(quest);
+            Assert.That(campaign.Checkpoint("first", player.Export()), Is.True);
+            campaign = new VillageCampaign(rules, sites, 0, 0, campaign.Export());
+            Assert.That(campaign.Connect("first", "First", out first), Is.True);
+            Assert.That(first.FirstWorldArrival, Is.False);
+        }
+
+        [Test]
+        public void LateArrivalsJoinTheClearingOrEstablishedCampAtItsCurrentProgress()
+        {
+            var rules = Rules();
+            const string quest = "find-clearing";
+            rules.Story.campArrivalQuestId = quest;
+            rules.CampJoinPoint = (100f, 89f);
+            var sites = new Dictionary<string, string>();
+            var campaign = new VillageCampaign(rules, sites, 0, 0);
             Assert.That(campaign.Connect("first", "First", out var first), Is.True);
             var player = VillageState.Restore(first.character, rules);
+            Assert.That(player.CampConstructionSiteVisible("shelter"), Is.False);
+            Assert.That(first.character.playerZ, Is.Zero);
             var walk = player.BeginQuestWalk(quest);
             Assert.That(player.PassQuestWalkCheckpoint(walk, 0, partyArrived: true, requirementsMet: true), Is.True);
             Assert.That(campaign.Checkpoint("first", player.Export()), Is.True);
@@ -262,9 +288,12 @@ namespace Workerborn.Tests
             Assert.That(second.FirstWorldArrival, Is.False);
             Assert.That(arriving.CampStage, Is.EqualTo(CampPhase.Establish));
             Assert.That(arriving.CanBeginCampWork, Is.True);
+            Assert.That(arriving.CampConstructionSiteVisible("shelter"), Is.False);
+            Assert.That(second.character.playerZ, Is.EqualTo(89f));
             Assert.That(arriving.TryGetQuestWalk(quest, out _), Is.False);
             Assert.That(campaign.Perform("second", CampaignAction.AcceptCampWork, "leader", 0, false, out _), Is.True);
             var builder = VillageState.Restore(second.character, rules);
+            Assert.That(builder.CampConstructionSiteVisible("shelter"), Is.True);
             Assert.That(builder.Inventory.TryAdd(ItemIds.Branch, 5), Is.True);
             Assert.That(campaign.Checkpoint("second", builder.Export()), Is.True);
             Assert.That(campaign.Perform("second", CampaignAction.BuildFacility, "shelter", 0, false, out _), Is.True);

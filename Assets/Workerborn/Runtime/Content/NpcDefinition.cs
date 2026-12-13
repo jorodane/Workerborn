@@ -89,6 +89,9 @@ namespace Workerborn
         [SerializeField, Tooltip("What this resident says after getting up for an urgent visitor.")]
         private string wakeRemark = "으음… 무슨 일이야?";
         internal string WakeRemark => wakeRemark;
+        [SerializeField, TextArea] private string travellingGreeting;
+        [SerializeField, TextArea] private string clearingGreeting;
+        internal string RefugeeGreeting(bool foundClearing) => foundClearing ? clearingGreeting : travellingGreeting;
 
         [Header("Combat remarks")]
         [SerializeField] private string combatStart = "아직 끝난 게 아니야!";

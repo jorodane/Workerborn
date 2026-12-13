@@ -94,7 +94,7 @@ namespace Workerborn
 
         internal OrbitPose CaptureOrbit() => new OrbitPose(yaw, pitch, distance);
         internal OrbitPose AppearanceFrontOrbit => new OrbitPose(
-            target != null ? target.eulerAngles.y + 180f : yaw, Mathf.Clamp(8f, pitchLimits.x, pitchLimits.y),
+            target != null ? target.eulerAngles.y + 180f : yaw, Mathf.Clamp(profileEditor != null ? 13f : 8f, pitchLimits.x, pitchLimits.y),
             Mathf.Clamp(3.4f, minimumDistance, maximumDistance));
 
         internal void BlendOrbit(OrbitPose from, OrbitPose to, float progress)
@@ -243,7 +243,7 @@ namespace Workerborn
                 float progress = Mathf.Clamp01((Time.unscaledTime - focusStarted) / .28f);
                 float blend = Mathf.SmoothStep(0f, 1f, progress);
                 distance = Mathf.Lerp(focusDistanceFrom, faceFocus ? .89f : 3.4f, blend);
-                pitch = Mathf.Lerp(focusPitchFrom, faceFocus ? 1f : 8f, blend);
+                pitch = Mathf.Lerp(focusPitchFrom, faceFocus ? 1f : profileEditor != null ? 13f : 8f, blend);
                 appearanceFocusZoom = progress < 1f;
             }
             UpdatePose();
@@ -255,7 +255,8 @@ namespace Workerborn
             focus = anchor + Vector3.up * pivotHeight;
             if (EditingAppearance && AppearanceActor is { } actor)
             {
-                var bodyFocus = anchor + Vector3.up * pivotHeight * (actor.Deformation?.HeightFactor ?? 1f);
+                float heightScale = profileEditor == null ? actor.Deformation?.HeightFactor ?? 1f : 1f;
+                var bodyFocus = anchor + Vector3.up * pivotHeight * heightScale;
                 focus = Vector3.Lerp(bodyFocus, AppearanceHeadFocus, faceBlend);
             }
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);

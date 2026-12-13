@@ -221,7 +221,10 @@ namespace Workerborn
             usesSelectedWorld = !IsEditorTrial && Session?.HasLocalWorld == true;
             bool reloading = usesSelectedWorld && Session.TakeSoloReload(out restoredWorld, out notice);
             if (reloading)
+            {
                 State = VillageState.Restore(restoredWorld, rules);
+                firstWorldArrival = Session.FirstWorldArrival;
+            }
             else if (IsOnline || usesSelectedWorld)
             {
                 if (IsOnline)
@@ -285,6 +288,7 @@ namespace Workerborn
             RestoreWorldObjects();
             RestoreVillageCharacters();
             AssignLocalHomeBed();
+            RefreshStoryRelic();
             initialized = true;
             if (State.Departure == IncarnationDeparture.KeepAppearance)
             {
@@ -355,8 +359,8 @@ namespace Workerborn
                 return;
             if (State.AwaitingIncarnation)
                 EnterClouds();
-            else if (firstWorldArrival)
-                OpenCampIntroduction();
+            else
+                TryOpenCampIntroduction();
         }
 
         internal static bool BindCharacter(CharacterActor actor)
@@ -1265,6 +1269,9 @@ namespace Workerborn
             ReleaseLocalGroundDrops(now);
             hud.SetCommandPending(AwaitingWorldCommand);
             if (IsWorldTransitioning || AwaitingWorldCommand)
+                return;
+            TryOpenCampIntroduction();
+            if (IsWorldTransitioning)
                 return;
             if (State.NeedsRest && worker.CarriedLogs > 0)
             {

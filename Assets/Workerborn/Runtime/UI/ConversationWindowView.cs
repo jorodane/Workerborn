@@ -533,6 +533,12 @@ namespace Workerborn
 
         private void AddTopicChoices()
         {
+            if (Game.AvailableQuestWalk(npc) is { Kind: QuestKind.CampArrival })
+                Reply("함께 공터 찾기", () =>
+                {
+                    Hud.CloseDialogue();
+                    npc.RequestInteraction(Game.Worker);
+                });
             bool shopOffered = false;
             foreach (var entry in Game.DialogueTopicsFor(npc))
             {
@@ -550,7 +556,8 @@ namespace Workerborn
                 }
                 Reply(next.keyword, () => SelectTopic(next));
             }
-            if (!shopOffered && interaction.Partner != null && !interaction.Partner.IsReplica &&
+            if (!shopOffered && !Game.State.IsRefugeePartyBeforeCamp(VillagePrototype.SubjectId(npc)) &&
+                interaction.Partner != null && !interaction.Partner.IsReplica &&
                 interaction.Partner.CharacterState.PersonalShopCatalog.Entries.Count > 0)
                 Reply("물건 보기", () => Hud.OpenShop(npc));
             if (HasSmallTalk(SmallTalkTopic.Wellbeing) || HasSmallTalk(SmallTalkTopic.Rumors))

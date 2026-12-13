@@ -8,6 +8,7 @@ namespace Workerborn
     public sealed partial class VillagePrototype
     {
         private float nextNeedScan, nextStoryScan;
+        private bool? relicRevealed;
         private VillageFacilityStock[] needsStocks = Array.Empty<VillageFacilityStock>();
         internal VillageInteractable StoryRelic => State.Rules.Story == null ? null :
             npcs.FirstOrDefault(npc => npc != null && SubjectId(npc) == State.Rules.Story.relicId);
@@ -35,6 +36,7 @@ namespace Workerborn
 
         private void UpdateCampaignStory()
         {
+            RefreshStoryRelic();
             if (Time.unscaledTime < nextStoryScan || !State.CanObserveCampShortage || InRebirthZone ||
                 IsWorldTransitioning || AwaitingWorldCommand || worker.IsLuckyHarvesting)
                 return;
@@ -47,6 +49,15 @@ namespace Workerborn
                 return;
             if (PerformWorld(CampaignAction.ObserveCampShortage))
                 hud.ShowToast(State.Rules.Story.search);
+        }
+
+        private void RefreshStoryRelic()
+        {
+            if (!State.HasJourneyStory || relicRevealed == State.IsCampSearch)
+                return;
+            relicRevealed = State.IsCampSearch;
+            if (StoryRelic != null)
+                StoryRelic.gameObject.SetActive(relicRevealed.Value);
         }
 
         private void UpdateCharacterNeeds()
@@ -155,7 +166,7 @@ namespace Workerborn
                     {
                         action = DialogueAction.CampSurvival,
                         text = state.IsCampSearch ? story.search : state.CampStage == CampPhase.Establish
-                            ? "준비한 재료로 천막과 식당을 설치하자. 부지의 표지판을 살펴봐." : story.survival
+                            ? "천막 칠 곳과 불 피울 자리를 표시해 뒀어. 재료를 모으면 천막부터 올리자." : story.survival
                     }, true);
             }
 

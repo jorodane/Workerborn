@@ -6,6 +6,7 @@ namespace Workerborn
     public sealed partial class VillagePrototype
     {
         private const float WalkSpeechRange = 8f;
+        private const float CampOpeningRange = 4f;
         private ConversationInteraction activeQuestWalk;
         private float walkSpeechSeconds;
         private int walkSpeechRevision;
@@ -16,22 +17,30 @@ namespace Workerborn
             worker.SharesMap(leader.StandingPosition) && worker.InReach(leader.StandingPosition, WalkSpeechRange)
             ? activeQuestWalk : null;
 
-        private void OpenCampIntroduction()
+        private void TryOpenCampIntroduction()
         {
+            if (!firstWorldArrival || IsWorldTransitioning || State.AwaitingIncarnation)
+                return;
             var quest = settings.CampArrivalQuest;
-            if (quest?.WalkAndTalk is not { IsConfigured: true } walk || State.CampArrivalComplete ||
-                !walk.CanStartAt(quest.DialogueStage(State)))
-                return;
-            var leader = FindCharacter(walk.CharacterId);
-            if (leader == null || !leader.TryGetComponent<VillageInteractable>(out var target) ||
-                target.Routine is not { isActiveAndEnabled: true })
-                return;
-            if (!worker.InReach(leader.StandingPosition, target.InteractionDistance + .25f) || !worker.HasDirectPathTo(leader))
+            if (!TryGetWalkObjective(quest, out _) || hud.IsDialogueOpen)
             {
+                firstWorldArrival = false;
+                return;
+            }
+            var leader = FindCharacter(quest.WalkAndTalk.CharacterId);
+            if (leader == null || !leader.TryGetComponent<VillageInteractable>(out var target))
+            {
+                firstWorldArrival = false;
+                return;
+            }
+            if (!worker.SharesMap(leader.StandingPosition) || !worker.InReach(leader.StandingPosition, CampOpeningRange))
+            {
+                firstWorldArrival = false;
                 target.RequestInteraction(worker);
                 return;
             }
-            hud.OpenDialogueTopic(target, null, quest);
+            hud.OpenDialogueTopic(target, null, quest, CampOpeningRange);
+            firstWorldArrival = false;
             if (hud.CurrentDialogue?.WalkQuest == quest)
             {
                 TryWorldTransition(null);
@@ -64,10 +73,10 @@ namespace Workerborn
 
         internal void TryOpenQuestWalk(ConversationInteraction interaction, QuestDefinition offered)
         {
-            if (interaction.Partner == null || !worker.HasDirectPathTo(interaction.Partner))
+            if (interaction.Partner == null || !worker.SharesMap(interaction.Partner.StandingPosition))
                 return;
             var quest = offered ?? AvailableQuestWalk(interaction.Target);
-            if (quest == null)
+            if (!TryGetWalkObjective(quest, out _) || quest.WalkAndTalk.CharacterId != interaction.Partner.CharacterId)
                 return;
             var progress = State.BeginQuestWalk(quest.Id);
             var checkpoint = quest.WalkAndTalk.CheckpointAt(progress.checkpoint);
@@ -231,11 +240,16 @@ namespace Workerborn
         private void FinishQuestWalk(ConversationInteraction interaction)
         {
             bool closeWindow = hud.IsCurrentDialogue(interaction);
+            bool foundCamp = interaction.WalkQuest?.Kind == QuestKind.CampArrival && State.CampClearingFound;
+            var recipient = interaction.Target;
             EndQuestWalk();
-            if (closeWindow)
+            if (foundCamp)
+                RefreshBuiltPlots();
+            if (closeWindow && foundCamp && State.CanBeginCampWork)
+                hud.OpenDialogueTopic(recipient, FindDialogueTopic(recipient, DialogueAction.CampWork));
+            else if (closeWindow)
                 hud.CloseDialogue(animate: true);
-            else
-                SaveGame(false);
+            SaveGame(false);
         }
 
         private void AdvanceWalkSpeech(ConversationInteraction interaction)

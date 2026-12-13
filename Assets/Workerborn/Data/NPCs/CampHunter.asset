@@ -34,6 +34,8 @@ MonoBehaviour:
     preferredRestDistance: 3.3
     standDuringBreaks: 0
   wakeRemark: "…들었어. 무슨 일이야?"
+  travellingGreeting: 눈 밑에 얼음이 깔렸어. 내 발자국 쪽으로 와. 거긴 미끄럽지 않아.
+  clearingGreeting: 짐은 여기 두고 근처만 돌아볼게. 눈에 찍힌 발자국이 뭔지 확인해 보고 싶어.
   combatStart: "조용히, 아직 가까이에 있어."
   combatEnd: "이 정도면 더 쫓아오진 않겠지."
   combatRetreat: "거리를 벌려야 해."

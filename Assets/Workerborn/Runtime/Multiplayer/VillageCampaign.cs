@@ -84,6 +84,7 @@ namespace Workerborn
         public int schema;
         public string worldId;
         public bool firstArrivalRecorded;
+        public string firstArrivalCharacter;
         public VillageWorldRecord world;
         public CampaignProfile[] profiles = Array.Empty<CampaignProfile>();
         public GroundDropSave[] groundDrops = Array.Empty<GroundDropSave>();
@@ -120,6 +121,7 @@ namespace Workerborn
         private readonly HashSet<string> votes = new HashSet<string>();
         private readonly Dictionary<string, SessionAvatar> avatars = new Dictionary<string, SessionAvatar>();
         private bool firstArrivalRecorded;
+        private string firstArrivalCharacter;
         private double deadline;
         private readonly float spawnX, spawnZ;
         private Func<float, float, bool> isCloudPosition;
@@ -150,6 +152,7 @@ namespace Workerborn
                 throw new ArgumentException("Unsupported campaign save format.");
             WorldId = saved?.worldId ?? Guid.NewGuid().ToString("N");
             firstArrivalRecorded = saved?.firstArrivalRecorded == true || saved?.profiles is { Length: > 0 };
+            firstArrivalCharacter = saved?.firstArrivalCharacter;
             World = saved?.world ?? new VillageState(rules).ExportWorld();
             RestoreHarvestSites(saved);
             deadline = saved?.deadline ?? 0;
@@ -217,10 +220,14 @@ namespace Workerborn
                 };
                 SpawnAtStart(profile);
                 profiles.Add(identity, profile);
+                if (profile.FirstWorldArrival)
+                    firstArrivalCharacter = profile.id;
                 firstArrivalRecorded = true;
             }
             else
-                profile.FirstWorldArrival = false;
+                profile.FirstWorldArrival = profile.id == firstArrivalCharacter && !World.campClearingFound &&
+                    rules.Story?.campArrivalQuestId is { Length: > 0 } arrival &&
+                    (profile.character.questWalks == null || !profile.character.questWalks.Any(walk => walk.questId == arrival));
             if (profile.enteredEra != World.era)
                 SpawnAtStart(profile);
             profile.character.DiscardAppearanceEdit();
@@ -359,7 +366,10 @@ namespace Workerborn
         internal void DiscardUnstoredCharacter(CampaignProfile profile)
         {
             if (TryDeleteCharacter(profile.id, () => true, out _) && profile.FirstWorldArrival && profiles.Count == 0)
+            {
                 firstArrivalRecorded = false;
+                firstArrivalCharacter = null;
+            }
         }
 
         public bool TrySetOperator(CampaignProfile profile, bool enabled, Func<bool> save)
@@ -708,7 +718,8 @@ namespace Workerborn
         {
             EndConversationsFor(profile.id);
             profile.enteredEra = World.era;
-            profile.character.ArriveAtSpawn(rules, spawnX, spawnZ);
+            var spawn = World.campClearingFound && rules.CampJoinPoint is { } clearing ? clearing : (X: spawnX, Z: spawnZ);
+            profile.character.ArriveAtSpawn(rules, spawn.X, spawn.Z);
         }
 
         private void ApplyWorld(VillageSave save)
@@ -753,6 +764,7 @@ namespace Workerborn
             return new CampaignRecord
             {
                 schema = CampaignRecord.CurrentSchema, worldId = WorldId, firstArrivalRecorded = firstArrivalRecorded,
+                firstArrivalCharacter = firstArrivalCharacter,
                 world = World, deadline = deadline,
                 profiles = profiles.Values.Select(profile => profile.ForStorage()).ToArray(),
                 groundDrops = SharedGroundDrops.ToArray(), woodland = CaptureWoodlandForSave(), mounts = CaptureParkedMounts(),

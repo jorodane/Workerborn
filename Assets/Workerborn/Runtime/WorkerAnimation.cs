@@ -33,6 +33,8 @@ namespace Workerborn
         [SerializeField] private AnimationClip turnRight;
         private Animator rig;
         private CharacterDeformation deformation;
+        private HarvestWorker footingWorker;
+        private CharacterActor footingActor;
         private PlayableGraph graph;
         private AnimationMixerPlayable mixer;
         private AnimationPlayableOutput animationOutput;
@@ -114,6 +116,8 @@ namespace Workerborn
             humanoid = animator.isHuman;
             rig = animator;
             deformation = CharacterDeformation.ForAnimator(animator);
+            footingWorker = GetComponent<HarvestWorker>();
+            footingActor = GetComponent<CharacterActor>();
             mountFootPose = default;
             graph = PlayableGraph.Create("Workerborn existing character animations");
             graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
@@ -540,7 +544,8 @@ namespace Workerborn
         private void LateUpdate()
         {
             deformation?.SetMotionContext(!riding && !IsStandingUp &&
-                target < (int)WorkerMotion.GroundSit && RestPose == WorkerRestPose.None);
+                target < (int)WorkerMotion.GroundSit && RestPose == WorkerRestPose.None && Gesture != WorkerGesture.Jump,
+                (WorkerMotion)target, footingWorker, footingActor);
         }
 
         internal void SetCarrying(AnimationClip clip, bool active)

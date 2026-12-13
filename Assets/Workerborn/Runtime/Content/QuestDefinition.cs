@@ -72,7 +72,8 @@ namespace Workerborn
 
         internal DialogueQuestStage DialogueStage(VillageState state) => kind switch
         {
-            QuestKind.CampArrival when !state.IsPrologue || state.CampArrivalComplete => DialogueQuestStage.Completed,
+            QuestKind.CampArrival when !state.IsPrologue || state.CampStage != CampPhase.Establish => DialogueQuestStage.Completed,
+            QuestKind.CampArrival when state.CampArrivalComplete => DialogueQuestStage.ReadyToReport,
             QuestKind.CampArrival when state.TryGetQuestWalk(id, out _) => DialogueQuestStage.InProgress,
             QuestKind.CampArrival => DialogueQuestStage.Available,
             QuestKind.FirstJob when state.IntroClaimed => DialogueQuestStage.Completed,
@@ -144,9 +145,15 @@ namespace Workerborn
         [SerializeField] private NpcActivity activity = NpcActivity.Event;
         [SerializeField, Tooltip("Facility type to use while this quest state is active.")]
         private VillageFacilityType facility;
+        [SerializeField, Tooltip("Local X/Z offset from the standing point, for groups sharing a destination.")]
+        private Vector2 standingOffset;
+        [SerializeField, Tooltip("Let the resident sleep and eat carried food while waiting in this quest state.")]
+        private bool allowBasicNeeds;
 
         internal NpcActivity Activity => activity;
         internal VillageFacilityType Facility => facility;
+        internal Vector2 StandingOffset => standingOffset;
+        internal bool AllowsBasicNeeds => allowBasicNeeds;
 
         internal bool Matches(string id, DialogueQuestStage stage) => characterId == id && (stages & stage) != 0;
     }

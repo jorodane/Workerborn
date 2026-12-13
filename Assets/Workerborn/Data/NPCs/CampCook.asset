@@ -43,6 +43,8 @@ MonoBehaviour:
     preferredRestDistance: 1.6
     standDuringBreaks: 0
   wakeRemark: "일어났어. 캠프에 무슨 일 있어?"
+  travellingGreeting: 잠깐, 발밑 조심해. 이 근처에 바람을 피할 만한 곳이 있는지 같이 보자.
+  clearingGreeting: 이만하면 바람은 피할 수 있겠어. 천막이랑 불 피울 곳부터 마련하자.
   combatStart: "다들 물러나! 내가 막을게."
   combatEnd: "다친 사람이 없는지 살펴봐야겠어."
   combatRetreat: "부상부터 돌보고 다시 정리하자."

@@ -8,7 +8,12 @@ namespace Workerborn
         private static readonly int MainColor = Shader.PropertyToID("_Color");
         private static readonly int AccentColor = Shader.PropertyToID("_Color3rd");
         private SkinnedMeshRenderer hair;
+        private Mesh sourceMesh;
         private MaterialPropertyBlock colors;
+
+        internal static bool Owns(SkinnedMeshRenderer renderer) =>
+            renderer.transform.parent != null && renderer.transform.parent.TryGetComponent<P09StylizedHair>(out var style) &&
+            style.hair == renderer;
 
         internal static bool Show(Transform root, CharacterLook look, bool visible)
         {
@@ -40,20 +45,36 @@ namespace Workerborn
 
             if (attached == null)
             {
-                var node = new GameObject("Stylized hair", typeof(SkinnedMeshRenderer), typeof(P09StylizedHair));
+                var node = new GameObject("Stylized hair", typeof(P09StylizedHair));
                 node.transform.SetParent(animator.transform, false);
                 node.layer = animator.gameObject.layer;
                 attached = node.GetComponent<P09StylizedHair>();
             }
-            attached.hair ??= attached.GetComponent<SkinnedMeshRenderer>();
-            var skin = attached.hair;
-            skin.sharedMesh = mesh;
-            skin.sharedMaterial = library.Material;
-            skin.rootBone = animator.transform;
-            skin.bones = new[] { head, chest };
-            Bounds bounds = mesh.bounds;
-            bounds.Expand(.18f);
-            skin.localBounds = bounds;
+            if (attached.sourceMesh != mesh || attached.hair == null)
+            {
+                // Magica retains a reference to its renderer and replaces
+                // sharedMesh while simulating. Retire the renderer along
+                // with its team when changing style.
+                if (attached.hair != null)
+                {
+                    attached.hair.gameObject.SetActive(false);
+                    if (Application.isPlaying)
+                        Destroy(attached.hair.gameObject);
+                    else
+                        DestroyImmediate(attached.hair.gameObject);
+                }
+                var node = new GameObject(mesh.name, typeof(SkinnedMeshRenderer)) { layer = animator.gameObject.layer };
+                node.transform.SetParent(attached.transform, false);
+                var skin = attached.hair = node.GetComponent<SkinnedMeshRenderer>();
+                attached.sourceMesh = mesh;
+                skin.sharedMesh = mesh;
+                skin.sharedMaterial = library.Material;
+                skin.rootBone = animator.transform;
+                skin.bones = new[] { head, chest };
+                Bounds bounds = mesh.bounds;
+                bounds.Expand(.18f);
+                skin.localBounds = bounds;
+            }
             attached.gameObject.SetActive(true);
             attached.ApplyColor(look);
             return true;

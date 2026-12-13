@@ -29,6 +29,7 @@ namespace Workerborn
         private enum Surface { Ground, Grass, Leaves, Needles }
         private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
         private static readonly int MainTex = Shader.PropertyToID("_MainTex");
+        private static readonly int ForestMainTexture = Shader.PropertyToID("_Main_Texture");
         private static readonly int Palette = Shader.PropertyToID("_Palette");
         private static readonly int Blend = Shader.PropertyToID("_Blend");
         private static readonly int BrightnessFloor = Shader.PropertyToID("_BrightnessFloor");
@@ -105,10 +106,12 @@ namespace Workerborn
                 float strength = entry.Key.Surface switch
                 {
                     Surface.Ground => palette.bareGround,
-                    Surface.Needles => season == VillageSeason.Samhain ? palette.vegetation * .72f : 0f,
+                    Surface.Needles => season == VillageSeason.Samhain ? palette.vegetation * .94f : 0f,
                     _ => palette.vegetation
                 };
-                Paint(entry.Key.Source, entry.Value, strength, palette, entry.Key.Surface is Surface.Leaves or Surface.Needles);
+                bool includesBark = entry.Key.Surface is Surface.Leaves or Surface.Needles &&
+                    !IsLeafTexture(entry.Key.Source);
+                Paint(entry.Key.Source, entry.Value, strength, palette, includesBark);
             }
             display.terrainLayers = layers;
             display.detailPrototypes = detail;
@@ -177,12 +180,13 @@ namespace Workerborn
             for (int i = 0; i < originals.Length; i++)
             {
                 var original = originals[i];
-                if (original == null || !(original.HasProperty(BaseMap) || original.HasProperty(MainTex)))
+                if (original == null || !TryMainTexture(original, out int property, out var texture) ||
+                    property == ForestMainTexture && !IsLeafTexture(texture))
                     continue;
                 if (!treeMaterials.TryGetValue((original, surface), out var material))
                 {
                     material = new Material(original) { hideFlags = HideFlags.DontSave };
-                    TryChangeTexture(original, material, surface);
+                    material.SetTexture(property, Variant(texture, surface));
                     treeMaterials.Add((original, surface), material);
                 }
                 replacements[i] = material;
@@ -196,9 +200,19 @@ namespace Workerborn
 
         private void TryChangeTexture(Material original, Material result, Surface surface)
         {
-            int property = original.HasProperty(BaseMap) ? BaseMap : MainTex;
-            if (original.HasProperty(property) && original.GetTexture(property) is Texture2D texture)
+            if (TryMainTexture(original, out int property, out var texture))
                 result.SetTexture(property, Variant(texture, surface));
+        }
+
+        private static bool IsLeafTexture(Texture2D texture) =>
+            texture.name.StartsWith("Leaves_", StringComparison.OrdinalIgnoreCase);
+
+        private static bool TryMainTexture(Material material, out int property, out Texture2D texture)
+        {
+            property = material.HasProperty(ForestMainTexture) ? ForestMainTexture :
+                material.HasProperty(BaseMap) ? BaseMap : MainTex;
+            texture = material.HasProperty(property) ? material.GetTexture(property) as Texture2D : null;
+            return texture != null;
         }
 
         private Texture2D Variant(Texture2D original, Surface surface)

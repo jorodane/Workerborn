@@ -28,6 +28,7 @@ namespace Workerborn
         private VillageInteriorMap interior;
         private readonly Transform[] corners = new Transform[4];
         internal PlotFacilityDefinition InstalledFacility { get; private set; }
+        internal bool IsRevealed { get; private set; }
         internal string Id => plotId;
         public string DisplayName => displayName;
         public int FirstEra => Mathf.Max(1, firstEra);
@@ -42,12 +43,15 @@ namespace Workerborn
                     if (corners[i] == null)
                         corners[i] = Instantiate(cornerMarker, transform).transform;
             RefreshSurface(village);
-            RefreshPlotMarkers();
+            RefreshPlotMarkers(village);
         }
 
-        private void RefreshPlotMarkers()
+        private bool RefreshPlotMarkers(VillagePrototype village)
         {
-            bool vacant = InstalledFacility == null;
+            bool revealed = village.State.CampConstructionSiteVisible(Id);
+            bool changed = revealed != IsRevealed;
+            IsRevealed = revealed;
+            bool vacant = revealed && InstalledFacility == null;
             if (sign.gameObject != gameObject)
                 sign.gameObject.SetActive(vacant);
             else
@@ -57,6 +61,7 @@ namespace Workerborn
             foreach (var corner in corners)
                 if (corner != null)
                     corner.gameObject.SetActive(vacant);
+            return changed;
         }
 
         public bool ApplyEraAvailability(int afterEra, int era)
@@ -100,7 +105,7 @@ namespace Workerborn
         {
             navigationChanged = false;
             if (InstalledFacility?.Id == facility?.Id)
-                return false;
+                return RefreshPlotMarkers(village);
             if (contents != null)
             {
                 if (!village.RemovePlotInterior(interior))
@@ -114,7 +119,7 @@ namespace Workerborn
                 Destroy(contents);
             }
             InstalledFacility = facility;
-            RefreshPlotMarkers();
+            RefreshPlotMarkers(village);
             if (facility == null)
                 return true;
 

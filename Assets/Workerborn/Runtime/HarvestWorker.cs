@@ -145,6 +145,7 @@ namespace Workerborn
             }
         }
         internal Vector3 StandingPosition => transform.position;
+        internal bool HasGroundedTravel => !IsLuckyHarvesting && !(agent != null && agent.isOnNavMesh && agent.isOnOffMeshLink);
         public WorkerAction Action { get; private set; }
         public HarvestableCrop HoveredCrop { get; private set; }
         public GroundPickup HoveredPickup { get; private set; }

@@ -260,7 +260,14 @@ namespace Workerborn
                 case CampaignAction.RecordLegend: return Perform(() => State.TryRecordLegend(LegendPlayerId, LegendPlayerName));
                 case CampaignAction.ProveLegend: return Perform(() => State.TryProveLegend(LegendPlayerId));
                 case CampaignAction.BuildFacility: return InstallLocalFacility(argument, value);
-                case CampaignAction.AcceptCampWork: return Perform(() => State.TryAcceptCampWork(argument));
+                case CampaignAction.AcceptCampWork:
+                    return Perform(() =>
+                    {
+                        if (!State.TryAcceptCampWork(argument))
+                            return false;
+                        RefreshBuiltPlots();
+                        return true;
+                    });
                 case CampaignAction.ObserveCampShortage: return Perform(() => State.TryObserveCampShortage(HungryRefugees()));
                 case CampaignAction.ReceiveEraGoal: return ApplyLocalAction(State.TryReceiveEraGoal);
                 case CampaignAction.ContributeEraGoal: return Perform(() => State.TryContributeEraGoal(argument));

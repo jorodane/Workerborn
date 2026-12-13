@@ -125,12 +125,14 @@ namespace Workerborn
             }
             if (game.IsWorldTransitioning || character.IsLuckyHarvesting)
                 return;
-            if (UpdateBedSchedule() || character.IsResting)
+            var assignment = game.NpcQuestState(character.CharacterId);
+            if (UpdateBedSchedule(assignment) || character.IsResting)
                 return;
             if (UpdateCombatReaction())
                 return;
-            ObserveNeeds();
-            if (Time.time >= nextListingCheck && character.Action == WorkerAction.Idle && !character.IsStandingUp &&
+            if (assignment == null)
+                ObserveNeeds();
+            if (assignment == null && Time.time >= nextListingCheck && character.Action == WorkerAction.Idle && !character.IsStandingUp &&
                 character.CharacterState.CursorItem == null && character.ShoppingConversation == null && !PlayerEngaged)
             {
                 nextListingCheck = Time.time + 1f;
@@ -147,7 +149,6 @@ namespace Workerborn
                 return;
             }
 
-            var assignment = game.NpcQuestState(character.CharacterId);
             var schedule = assignment == null
                 ? NpcScheduleEntry.Resolve(npc.Definition.DailySchedule, game.State, npc.Definition.Job) : null;
             activeSchedule = schedule;
@@ -194,7 +195,7 @@ namespace Workerborn
             }
             if (questState != null)
             {
-                if (ContinueRecovery(questState.Activity, canNavigate))
+                if (questState.AllowsBasicNeeds && EatCarriedMeal() || ContinueRecovery(questState.Activity, canNavigate))
                     return;
                 ChangeState(RoutineState.Scheduled, questState.Activity, questState.Facility);
                 if (canNavigate)
@@ -334,6 +335,10 @@ namespace Workerborn
             }
             return best;
         }
+
+        private bool EatCarriedMeal() => character.IsEating ||
+            FreeToTalk && !PlayerEngaged && character.CharacterState.WantsMeal &&
+            FindMealFood() is { } food && character.CommandEat(food.Id);
 
         private void UpdateFacility()
         {
@@ -478,7 +483,7 @@ namespace Workerborn
                             Consider(new FacilityTarget(facility, activity, crop: crop));
                 }
                 else
-                    Consider(new FacilityTarget(facility, activity));
+                    Consider(new FacilityTarget(facility, activity, standingOffset: questState?.StandingOffset ?? default));
             }
             return nearest;
 
@@ -675,17 +680,21 @@ namespace Workerborn
             public readonly NpcActivity Activity;
             public readonly SeatSlot Seat;
             public readonly HarvestableCrop Crop;
+            private readonly Vector2 standingOffset;
 
-            public FacilityTarget(VillageFacility facility, NpcActivity activity, SeatSlot seat = null, HarvestableCrop crop = null)
+            public FacilityTarget(VillageFacility facility, NpcActivity activity, SeatSlot seat = null, HarvestableCrop crop = null,
+                Vector2 standingOffset = default)
             {
                 Facility = facility;
                 Activity = activity;
                 Seat = seat;
                 Crop = crop;
+                this.standingOffset = standingOffset;
             }
 
             public Vector3 Position => Seat != null ? Seat.ApproachPosition :
-                Crop != null ? Crop.transform.position : Facility.StandingPoint.position;
+                Crop != null ? Crop.transform.position :
+                Facility.StandingPoint.TransformPoint(standingOffset.x, 0f, standingOffset.y);
         }
     }
 }

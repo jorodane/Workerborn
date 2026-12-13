@@ -64,7 +64,8 @@ namespace Workerborn
         public void OpenDialogue(VillageInteractable target, DialogueAction? topic = null) =>
             OpenDialogueTopic(target, topic.HasValue ? game.FindDialogueTopic(target, topic.Value) : null);
 
-        internal void OpenDialogueTopic(VillageInteractable target, DialogueTopicDefinition topic, QuestDefinition offeredWalk = null)
+        internal void OpenDialogueTopic(VillageInteractable target, DialogueTopicDefinition topic, QuestDefinition offeredWalk = null,
+            float openingRange = 0f)
         {
             if (target == null || game.State.HasDepartedForIncarnation || game.Worker.IsResting ||
                 game.ReportUnavailableConversation(game.Worker, target))
@@ -82,7 +83,8 @@ namespace Workerborn
             dialogueInteraction = game.StartConversation(game.Worker, target, replace: true);
             if (dialogueInteraction == null)
                 return;
-            DialogueStartedInReach = game.Worker.InReach(target.transform.position, target.InteractionDistance + .25f);
+            DialogueStartedInReach = game.Worker.SharesMap(target.transform.position) &&
+                game.Worker.InReach(target.transform.position, Mathf.Max(openingRange, target.InteractionDistance + .25f));
             var selected = game.IsDialogueTopicAvailable(target, topic) ? topic : null;
             if (topic == null && DialogueStartedInReach)
                 game.TryOpenQuestWalk(dialogueInteraction, offeredWalk);

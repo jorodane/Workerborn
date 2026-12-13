@@ -87,6 +87,10 @@ namespace Workerborn
             !string.IsNullOrEmpty(Rules.Story?.campArrivalQuestId) &&
             TryGetQuestWalk(Rules.Story.campArrivalQuestId, out var arrival) && arrival.checkpoint > 0;
         internal bool CampArrivalComplete => Journey != SoulJourney.Refugee || string.IsNullOrEmpty(Rules.Story?.campArrivalQuestId) || CampClearingFound;
+        internal bool CampConstructionSiteVisible(string plot) => !HasJourneyStory || CampIsOperating || Journey != SoulJourney.Refugee ||
+            !Rules.Story.campFacilities.Any(placement => placement.plotId == plot);
+        internal bool IsRefugeePartyBeforeCamp(string residentId) => CampStage == CampPhase.Establish &&
+            Rules.Story?.refugeeResidents?.Contains(residentId) == true;
         internal bool CanBeginCampWork => IsPrologue && Journey == SoulJourney.Refugee && CampArrivalComplete;
         internal bool ReturningFromEra => HasStartedJourney && AwaitingIncarnation && acceptedEraGoal != null && acceptedEraGoal != EraGoal?.id;
         internal bool HasEraQuest => HasStartedJourney && EraGoal != null && acceptedEraGoal == EraGoal.id;

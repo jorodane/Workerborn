@@ -80,7 +80,8 @@ namespace Workerborn
         internal (NpcConversation Topic, bool Reverse) SmallTalkSequenceFor(ConversationInteraction conversation, SmallTalkTopic kind)
         {
             if (conversation.Initiator != worker || conversation.Partner == null ||
-                conversation.Target?.Definition == null || State.AwaitingIncarnation)
+                conversation.Target?.Definition == null || State.AwaitingIncarnation ||
+                State.IsRefugeePartyBeforeCamp(SubjectId(conversation.Target)))
                 return default;
             var partner = conversation.Partner;
             var target = conversation.Target;
@@ -185,6 +186,14 @@ namespace Workerborn
             var job = JobFor(npc);
             foreach (var entry in StoryTopics(npc, state))
                 yield return entry;
+
+            if (state.IsRefugeePartyBeforeCamp(recipient.Id))
+            {
+                string greeting = recipient.RefugeeGreeting(state.CampClearingFound);
+                if (!string.IsNullOrWhiteSpace(greeting))
+                    yield return (new DialogueTopicDefinition { action = DialogueAction.Greeting, text = greeting }, false);
+                yield break;
+            }
 
             if (recipient.Dialogue != null)
                 foreach (var topic in recipient.Dialogue.Topics)

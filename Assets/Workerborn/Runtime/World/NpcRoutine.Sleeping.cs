@@ -64,11 +64,11 @@ namespace Workerborn
             sleepLastMinute = now;
         }
 
-        private bool UpdateBedSchedule()
+        private bool UpdateBedSchedule(QuestNpcState assignment)
         {
             CreditSleep();
             bool waitingForVisitor = WaitForVisitor();
-            var schedule = game.NpcQuestState(character.CharacterId) == null &&
+            var schedule = (assignment == null || assignment.AllowsBasicNeeds) &&
                 game.ActiveWalkCheckpoint(character) == null && character.CombatThreat == null
                 ? NpcScheduleEntry.Resolve(npc.Definition.DailySchedule, game.State, npc.Definition.Job) : null;
             if (schedule?.Activity != NpcActivity.Sleeping)

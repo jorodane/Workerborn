@@ -97,6 +97,9 @@ namespace Workerborn.Tests
                 .Single(view => view.isActiveAndEnabled);
             Assert.That(camera.targetTexture, Is.Null);
             Assert.That(camera.cullingMask & (1 << editor.AppearanceActor.RenderLayer), Is.Not.Zero);
+            Assert.That(WorkerbornInput.Current, Is.SameAs(camera.GetComponent<WorkerbornInput>()));
+            Assert.That(WorkerbornInput.TryGetPointerPosition(out _), Is.True);
+            Assert.That(editor.AppearanceActor.transform.Find("Portrait studio floor").gameObject.activeInHierarchy, Is.True);
             editor.GetComponentsInChildren<Button>().Single(button => button.name == "Hair 4").onClick.Invoke();
             var chosen = editor.DraftLook;
             Assert.That(chosen.hair, Is.EqualTo(4));
@@ -143,6 +146,7 @@ namespace Workerborn.Tests
             yield return Until(() => game.Hud.CurrentDialogue is { WalkQuest: { Kind: QuestKind.CampArrival } }, 8f);
             Assert.That(game.Hud.ConversationTarget, Is.SameAs(game.CampLeader));
             Assert.That(game.Hud.CurrentDialogue.LineActor, Is.SameAs(game.CampLeader.GetComponent<HarvestWorker>()));
+            Assert.That(game.BuildPlots.Single(plot => plot.Id == "refugee-shelter").IsRevealed, Is.False);
             yield return Until(() => !game.IsWorldTransitioning && game.Worker.IsWalking, 8f);
             game.Hud.CloseDialogue();
             Assert.That(game.Hud.IsDialogueOpen, Is.False);
@@ -282,6 +286,7 @@ namespace Workerborn.Tests
             Assert.That(game.State.PassQuestWalkCheckpoint(arrival, 0, partyArrived: true, requirementsMet: true), Is.True);
             game.Hud.CloseDialogue();
             Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.True);
+            Assert.That(game.BuildPlots.Single(plot => plot.Id == "refugee-shelter").IsRevealed, Is.True);
             Assert.That(game.State.Inventory.TryAdd("firewood", 16), Is.True);
             Assert.That(game.BuildFacility(game.BuildPlots.Single(plot => plot.Id == "refugee-shelter"), 0), Is.True);
             Assert.That(game.BuildFacility(game.BuildPlots.Single(plot => plot.Id == "camp-kitchen"), 1), Is.True);

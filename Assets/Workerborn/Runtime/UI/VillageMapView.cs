@@ -218,7 +218,7 @@ namespace Workerborn
             {
                 var marker = pair.Value;
                 var plot = pair.Key;
-                if (plot == null || !plot.isActiveAndEnabled)
+                if (plot == null || !plot.isActiveAndEnabled || !plot.IsRevealed && plot.InstalledFacility == null)
                 {
                     marker.Icon.gameObject.SetActive(false);
                     continue;

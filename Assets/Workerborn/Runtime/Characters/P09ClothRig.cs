@@ -147,8 +147,6 @@ namespace Workerborn
                 // solvers on the same strand or renderer.
                 useAuthored = GetComponentsInChildren<MagicaCloth>(true).Length > 0;
             }
-            if (useAuthored)
-                return;
             if (dirty)
             {
                 dirty = false;
@@ -167,7 +165,8 @@ namespace Workerborn
         {
             var wanted = new HashSet<SkinnedMeshRenderer>();
             foreach (var renderer in GetComponentsInChildren<SkinnedMeshRenderer>())
-                if (renderer.enabled && (IsHair(renderer.name) || IsLooseGarment(renderer.name)))
+                if (renderer.enabled && (P09StylizedHair.Owns(renderer) ||
+                    !useAuthored && (IsHair(renderer.name) || IsLooseGarment(renderer.name))))
                     wanted.Add(renderer);
 
             var removed = new List<SkinnedMeshRenderer>();
@@ -194,12 +193,63 @@ namespace Workerborn
             }
         }
 
+        private static VertexAttribute[] StylizedHairSelection(Mesh mesh)
+        {
+            if (mesh == null || !mesh.isReadable)
+                return null;
+            var vertices = mesh.vertices;
+            var groups = new int[vertices.Length];
+            var tops = new float[vertices.Length];
+            for (int i = 0; i < groups.Length; i++)
+            {
+                groups[i] = i;
+                tops[i] = float.NegativeInfinity;
+            }
+            var triangles = mesh.triangles;
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                int root = RootOf(triangles[i]);
+                groups[RootOf(triangles[i + 1])] = root;
+                groups[RootOf(triangles[i + 2])] = root;
+            }
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                int group = RootOf(i);
+                tops[group] = Mathf.Max(tops[group], vertices[i].y);
+            }
+
+            bool moving = false;
+            var selection = new VertexAttribute[vertices.Length];
+            for (int i = 0; i < selection.Length; i++)
+            {
+                // Pin the fitted cap and the attachment of every separate
+                // braid, wisp or bun. Short crown details remain fully fixed.
+                bool movable = vertices[i].y < Mathf.Min(1.49f, tops[RootOf(i)] - .027f);
+                selection[i] = movable ? VertexAttribute.Move : VertexAttribute.Fixed;
+                moving |= movable;
+            }
+            return moving ? selection : null;
+
+            int RootOf(int index)
+            {
+                while (groups[index] != index)
+                {
+                    groups[index] = groups[groups[index]];
+                    index = groups[index];
+                }
+                return index;
+            }
+        }
+
         private MagicaCloth Build(SkinnedMeshRenderer renderer)
         {
-            bool hair = IsHair(renderer.name);
-            var roots = hair ? StrandRoots(renderer) : null;
-            var selection = hair ? null : GarmentSelection(renderer, P09AppearanceLibrary.Shared);
-            if (hair ? roots.Length == 0 : selection == null)
+            bool boneHair = IsHair(renderer.name);
+            bool styledHair = P09StylizedHair.Owns(renderer);
+            bool hair = boneHair || styledHair;
+            var roots = boneHair ? StrandRoots(renderer) : null;
+            var selection = boneHair ? null : styledHair ? StylizedHairSelection(renderer.sharedMesh) :
+                GarmentSelection(renderer, P09AppearanceLibrary.Shared);
+            if (boneHair ? roots.Length == 0 : selection == null)
                 return null;
 
             // Construct in the same normalized character space as the
@@ -210,8 +260,8 @@ namespace Workerborn
             node.SetActive(false);
             var cloth = node.AddComponent<MagicaCloth>();
             var data = cloth.SerializeData;
-            data.clothType = hair ? ClothProcess.ClothType.BoneCloth : ClothProcess.ClothType.MeshCloth;
-            if (hair)
+            data.clothType = boneHair ? ClothProcess.ClothType.BoneCloth : ClothProcess.ClothType.MeshCloth;
+            if (boneHair)
             {
                 data.rootBones.AddRange(roots);
                 data.connectionMode = RenderSetupData.BoneConnectionMode.Line;
@@ -221,13 +271,14 @@ namespace Workerborn
             {
                 data.sourceRenderers.Add(renderer);
                 cloth.GetSerializeData2().vertexAttributeList.Add(selection);
-                data.reductionSetting.simpleDistance = .012f;
-                data.reductionSetting.shapeDistance = .018f;
-                cloth.OnRendererMeshChange += (_, changed, _) =>
-                {
-                    if (owner != null && changed != null)
-                        owner.ReapplyClothMorphs(changed);
-                };
+                data.reductionSetting.simpleDistance = styledHair ? .009f : .012f;
+                data.reductionSetting.shapeDistance = styledHair ? .015f : .018f;
+                if (!styledHair)
+                    cloth.OnRendererMeshChange += (_, changed, _) =>
+                    {
+                        if (owner != null && changed != null)
+                            owner.ReapplyClothMorphs(changed);
+                    };
             }
             data.gravity = hair ? 1.4f : 3.5f;
             data.damping.SetValue(hair ? .20f : .08f);
@@ -238,8 +289,8 @@ namespace Workerborn
             data.angleLimitConstraint.limitAngle.SetValue(hair ? 20f : 55f);
             data.distanceConstraint.stiffness.SetValue(.9f);
             data.motionConstraint.useMaxDistance = true;
-            data.motionConstraint.maxDistance.SetValue(hair ? .065f : .26f);
-            data.colliderCollisionConstraint.mode = hair ? ColliderCollisionConstraint.Mode.Edge : ColliderCollisionConstraint.Mode.Point;
+            data.motionConstraint.maxDistance.SetValue(styledHair ? .045f : hair ? .065f : .26f);
+            data.colliderCollisionConstraint.mode = boneHair ? ColliderCollisionConstraint.Mode.Edge : ColliderCollisionConstraint.Mode.Point;
             data.colliderCollisionConstraint.colliderList.AddRange(colliders);
             data.inertiaConstraint.particleSpeedLimit.SetValue(true, 3f);
             data.inertiaConstraint.teleportMode = InertiaConstraint.TeleportMode.Reset;
