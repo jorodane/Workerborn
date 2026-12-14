@@ -213,7 +213,6 @@ Transform:
   - {fileID: 945000002}
   - {fileID: 945000004}
   - {fileID: 945000006}
-  - {fileID: 946200001}
   - {fileID: 946200011}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -28842,54 +28841,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 100002, guid: c440e7ad91cd5ef1ad950f27cb81a701, type: 3}
   m_PrefabInstance: {fileID: 1609052246}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &946200000
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 946200001}
-  - component: {fileID: 946200002}
-  m_Layer: 0
-  m_Name: Refugee trail gathering
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &946200001
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 946200000}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 100, y: 0, z: 73}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 100002}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &946200002
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 946200000}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0933f415e50951f39c623203b70a46e7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  facilityType: {fileID: 11400000, guid: 351c0a8a71fd591e980ec51bc8a63788, type: 2}
-  standingPoint: {fileID: 946200001}
-  faceStandingForward: 1
-  standingYawOffset: 0
 --- !u!1 &946200010
 GameObject:
   m_ObjectHideFlags: 0

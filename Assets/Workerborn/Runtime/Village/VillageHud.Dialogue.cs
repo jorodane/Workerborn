@@ -65,7 +65,7 @@ namespace Workerborn
             OpenDialogueTopic(target, topic.HasValue ? game.FindDialogueTopic(target, topic.Value) : null);
 
         internal void OpenDialogueTopic(VillageInteractable target, DialogueTopicDefinition topic, QuestDefinition offeredWalk = null,
-            float openingRange = 0f)
+            bool ongoingWalk = false)
         {
             if (target == null || game.State.HasDepartedForIncarnation || game.Worker.IsResting ||
                 game.ReportUnavailableConversation(game.Worker, target))
@@ -84,11 +84,11 @@ namespace Workerborn
             if (dialogueInteraction == null)
                 return;
             DialogueStartedInReach = game.Worker.SharesMap(target.transform.position) &&
-                game.Worker.InReach(target.transform.position, Mathf.Max(openingRange, target.InteractionDistance + .25f));
+                (ongoingWalk || game.Worker.InReach(target.transform.position, target.InteractionDistance + .25f));
             var selected = game.IsDialogueTopicAvailable(target, topic) ? topic : null;
             if (topic == null && DialogueStartedInReach)
                 game.TryOpenQuestWalk(dialogueInteraction, offeredWalk);
-            (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(dialogueInteraction, selected);
+            (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(dialogueInteraction, selected, alreadySpeaking: ongoingWalk);
             if (selected?.action == DialogueAction.Shop)
                 OpenShop(target);
         }

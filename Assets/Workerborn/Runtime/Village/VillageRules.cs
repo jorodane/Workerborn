@@ -62,6 +62,25 @@ namespace Workerborn
         public CharacterNeedsRules Needs = new CharacterNeedsRules();
         public CampaignStoryRules Story;
         internal (float X, float Z)? CampJoinPoint;
+
+        // Content can address a unique resident by definition. Saves, network
+        // packets and interactions always retain the individual instance ID.
+        private readonly Dictionary<string, string> residents = new Dictionary<string, string>(StringComparer.Ordinal);
+        internal void RegisterResident(string definition, string instance)
+        {
+            if (string.IsNullOrWhiteSpace(definition))
+                return;
+            if (string.IsNullOrWhiteSpace(instance))
+                instance = definition;
+            if (residents.TryGetValue(definition, out string previous) && previous != instance)
+                residents[definition] = null; // Repeated roles require an explicit instance ID.
+            else
+                residents[definition] = instance;
+        }
+
+        internal string ResidentId(string reference) =>
+            reference != null && residents.TryGetValue(reference, out string instance) ? instance ?? reference : reference;
+
         internal readonly Dictionary<string, PlotFootprint> BuildPlots = new Dictionary<string, PlotFootprint>();
         internal readonly Dictionary<string, string> InitialPlotFacilities = new Dictionary<string, string>();
         internal readonly Dictionary<string, HomeBedRule> HomeBeds = new Dictionary<string, HomeBedRule>(StringComparer.Ordinal);

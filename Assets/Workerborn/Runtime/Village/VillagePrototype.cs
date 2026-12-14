@@ -83,7 +83,6 @@ namespace Workerborn
         private VillageSave restoredWorld;
         private float nextSave;
         private bool initialized;
-        private bool firstWorldArrival;
         private bool IsAppearanceTrial { get; set; }
         private int layoutPreviewEra;
         private bool IsLayoutPreview => layoutPreviewEra > 0;
@@ -102,7 +101,7 @@ namespace Workerborn
         public IReadOnlyList<HarvestableCrop> Crops => crops;
         public IReadOnlyList<VillageInteractable> Interactables => npcs;
         internal int PrewarmGroundPickups => prewarmGroundPickups;
-        internal bool MovementBlocked => IsWorldTransitioning || (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
+        internal bool MovementBlocked => IsWorldTransitioning || InArrivalDialogue || (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
             State?.HasDepartedForIncarnation == true || CharacterCreationFlow.IsOpen ||
             hud != null && (hud.WorldActionsLocked || hud.IsHoldingItem || hud.IsChatTyping);
         public bool ControlsBlocked => MovementBlocked || AwaitingWorldCommand;
@@ -219,6 +218,7 @@ namespace Workerborn
                 State.SetPreviewEra(layoutPreviewEra);
             string notice = null;
             usesSelectedWorld = !IsEditorTrial && Session?.HasLocalWorld == true;
+            bool firstWorldArrival = !IsEditorTrial && !usesSelectedWorld && !IsOnline;
             bool reloading = usesSelectedWorld && Session.TakeSoloReload(out restoredWorld, out notice);
             if (reloading)
             {
@@ -239,6 +239,9 @@ namespace Workerborn
                 if (restoredWorld != null)
                     State = VillageState.Restore(restoredWorld, rules);
             }
+            bool arriving = firstWorldArrival && !State.CampArrivalComplete;
+            if (arriving)
+                State.BeginQuestWalk(rules.Story.campArrivalQuestId);
             if (!IsEditorTrial && State.LifeLook.HasValue)
                 player.ApplyProfileLook(State.LifeLook.Value);
 
@@ -301,9 +304,11 @@ namespace Workerborn
                 incarnationCovered = true;
                 hud.SetWorldFade(1f, true);
             }
-            else if (reloading && !State.HasDepartedForIncarnation)
+            else if (reloading && !arriving && !State.HasDepartedForIncarnation)
                 TryWorldTransition(null);
             Session?.Attach(this);
+            if (arriving)
+                BindArrivalWalk();
             nextSave = Time.unscaledTime + 15f;
             if (restoredWorld != null)
             {
@@ -365,8 +370,6 @@ namespace Workerborn
                 return;
             if (State.AwaitingIncarnation)
                 EnterClouds();
-            else
-                TryOpenCampIntroduction();
         }
 
         internal static bool BindCharacter(CharacterActor actor)
@@ -1275,9 +1278,6 @@ namespace Workerborn
             ReleaseLocalGroundDrops(now);
             hud.SetCommandPending(AwaitingWorldCommand);
             if (IsWorldTransitioning || AwaitingWorldCommand)
-                return;
-            TryOpenCampIntroduction();
-            if (IsWorldTransitioning)
                 return;
             if (State.NeedsRest && worker.CarriedLogs > 0)
             {

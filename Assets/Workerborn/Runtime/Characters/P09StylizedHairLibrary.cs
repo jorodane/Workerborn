@@ -38,25 +38,6 @@ namespace Workerborn
             var weights = new BoneWeight[vertices.Length];
             for (int i = 0; i < vertices.Length; i++)
             {
-                // Both P09 body types share the same bind skull. The imported
-                // roots were fitted to a lower, narrower crown. Taper the
-                // correction out before the hanging ends reach the shoulders.
-                Vector3 vertex = vertices[i];
-                float crown = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.34f, 1.49f, vertex.y));
-                vertex.x *= 1f + .20f * crown;
-                vertex.z += (.004f + (vertex.z + .018f) * .36f) * crown;
-                vertex.y += .036f * crown;
-                // Keep the inner strands just clear of the back and sides
-                // of the skull without moving the bangs or changing the ends.
-                if (vertex.y > 1.40f && vertex.z < .037f)
-                {
-                    var center = new Vector3(0f, 1.465f, -.014f);
-                    Vector3 offset = vertex - center;
-                    float skull = new Vector3(offset.x / .090f, offset.y / .092f, offset.z / .097f).magnitude;
-                    float strength = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.40f, 1.46f, vertex.y));
-                    vertex += offset * Mathf.Clamp(1f / Mathf.Max(skull, .62f) - 1f, 0f, .45f) * strength;
-                }
-                vertices[i] = vertex;
                 // The crown follows the animated Head. Long ends gradually
                 // share the upper body's motion around the shoulders.
                 float headWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.27f, 1.37f, vertices[i].y));
@@ -68,10 +49,8 @@ namespace Workerborn
             var mesh = Instantiate(source);
             mesh.name = source.name + " (P09 skin)";
             mesh.hideFlags = HideFlags.DontSave;
-            mesh.vertices = vertices;
             mesh.bindposes = new[] { headRest.inverse, chestRest.inverse };
             mesh.boneWeights = weights;
-            mesh.RecalculateBounds();
             rigged[key] = mesh;
             return mesh;
         }

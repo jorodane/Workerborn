@@ -193,16 +193,22 @@ namespace Workerborn
             }
         }
 
-        private static VertexAttribute[] StylizedHairSelection(Mesh mesh)
+        internal static VertexAttribute[] StylizedHairSelection(Mesh mesh)
         {
             if (mesh == null || !mesh.isReadable)
                 return null;
             var vertices = mesh.vertices;
+            var gradient = mesh.uv2;
             var groups = new int[vertices.Length];
+            // Split loop UVs share one physical lock. Its anchor must be
+            // identical on both sides of a seam.
+            var welded = new Dictionary<Vector3, int>(vertices.Length);
             var tops = new float[vertices.Length];
             for (int i = 0; i < groups.Length; i++)
             {
-                groups[i] = i;
+                if (!welded.TryGetValue(vertices[i], out int root))
+                    welded.Add(vertices[i], root = i);
+                groups[i] = root;
                 tops[i] = float.NegativeInfinity;
             }
             var triangles = mesh.triangles;
@@ -224,7 +230,10 @@ namespace Workerborn
             {
                 // Pin the fitted cap and the attachment of every separate
                 // braid, wisp or bun. Short crown details remain fully fixed.
-                bool movable = vertices[i].y < Mathf.Min(1.49f, tops[RootOf(i)] - .027f);
+                bool underlayer = gradient.Length == vertices.Length && gradient[i].x == 0f;
+                Vector3 offset = vertices[i] - new Vector3(0f, 1.459f, -.012f);
+                bool onSkull = offset.y > -.086f && offset.sqrMagnitude < .113f * .113f;
+                bool movable = !underlayer && !onSkull && vertices[i].y < Mathf.Min(1.46f, tops[RootOf(i)] - .027f);
                 selection[i] = movable ? VertexAttribute.Move : VertexAttribute.Fixed;
                 moving |= movable;
             }

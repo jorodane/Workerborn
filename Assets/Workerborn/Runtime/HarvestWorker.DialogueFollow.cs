@@ -28,8 +28,21 @@ namespace Workerborn
                 village.Hud.CloseDialogue(animate: true);
         }
 
-        private void UpdateDialogueFollow()
+        internal void RestoreWalkPose(float phase)
         {
+            if (!IsWalking)
+                return;
+            if (agent.hasPath)
+                Face(agent.steeringTarget);
+            animationDriver?.RestoreWalkCycle(phase);
+        }
+
+        internal void UpdateDialogueFollow()
+        {
+            // The arrival reveal already has an active leader path. Keep
+            // following it under the fade, just as in the visible shot.
+            if (village != null && village.IsWorldTransitioning && village.InArrivalDialogue && followingDialogue)
+                return;
             if (CharacterCreationFlow.IsOpen || village == null || village.IsWorldTransitioning || village.AwaitingWorldCommand)
             {
                 StopDialogueFollow();

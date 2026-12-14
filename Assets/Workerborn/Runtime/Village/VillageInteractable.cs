@@ -88,7 +88,7 @@ namespace Workerborn
             base.AddContextActions(village, actions);
             if (village.AvailableQuestWalk(this) is { } walk)
             {
-                string action = walk.Kind == QuestKind.CampArrival ? "함께 공터 찾기" : "퀘스트 따라가기";
+                string action = walk.Kind == QuestKind.CampArrival ? "일행과 대화 이어가기" : "퀘스트 따라가기";
                 actions.Add(new WorldContextAction(action, () =>
                 {
                     if (village.AvailableQuestWalk(this) != null && BeginInteraction(village.Worker))

@@ -154,6 +154,21 @@ namespace Workerborn
             graph.Play();
         }
 
+        // Use only when binding someone already walking at scene load.
+        // Ordinary changes of pace continue to blend from the previous pose.
+        internal void RestoreWalkCycle(float phase)
+        {
+            if (!graph.IsValid())
+                return;
+            SetAction((int)WorkerMotion.Walk);
+            clips[target].SetTime(Mathf.Repeat(phase, 1f) * lengths[target]);
+            for (int i = 0; i < weights.Length; i++)
+            {
+                weights[i] = i == target ? 1f : 0f;
+                mixer.SetInputWeight(i, weights[i]);
+            }
+        }
+
         public int CurrentAction => target;
         internal bool IsStandingUp => sitInput == SitFinish && graph.IsValid();
         internal float SeatLiftWeight

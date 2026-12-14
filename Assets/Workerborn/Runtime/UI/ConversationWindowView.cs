@@ -92,7 +92,7 @@ namespace Workerborn
 
         public void Open(VillageInteractable target, DialogueAction? requestedTopic = null) => Hud.OpenDialogue(target, requestedTopic);
 
-        internal void OpenTopic(ConversationInteraction current, DialogueTopicDefinition selected)
+        internal void OpenTopic(ConversationInteraction current, DialogueTopicDefinition selected, bool alreadySpeaking = false)
         {
             interaction = current;
             npc = current.Target;
@@ -112,6 +112,13 @@ namespace Workerborn
             foreach (var reply in replies)
                 reply.gameObject.SetActive(false);
             Refresh();
+            if (alreadySpeaking)
+            {
+                // The shot opens in the middle of this line. Leave it
+                // unconfirmed so the player still controls the next page.
+                body.maxVisibleCharacters = pageEnd;
+                ShowPageChoices();
+            }
         }
 
         private void SelectTopic(DialogueTopicDefinition next)
@@ -536,7 +543,7 @@ namespace Workerborn
         private void AddTopicChoices()
         {
             if (Game.AvailableQuestWalk(npc) is { Kind: QuestKind.CampArrival })
-                Reply("함께 공터 찾기", () =>
+                Reply("일행과 대화 이어가기", () =>
                 {
                     Hud.CloseDialogue();
                     npc.RequestInteraction(Game.Worker);

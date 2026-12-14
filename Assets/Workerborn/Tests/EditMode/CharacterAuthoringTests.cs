@@ -257,6 +257,8 @@ namespace Workerborn.Tests
         }
 
         [TestCase(0, 14)]
+        [TestCase(0, 51)]
+        [TestCase(1, 51)]
         [TestCase(1, 53)]
         public void StylizedHairUsesTheP09RigAndCanSwitchBackToNativeHair(int body, int style)
         {
@@ -269,9 +271,27 @@ namespace Workerborn.Tests
             var model = CharacterAssembler.Build(definition, null, look);
             try
             {
-                var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "Stylized hair");
+                var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(P09StylizedHair.Owns);
                 Assert.That(skin.sharedMaterial, Is.SameAs(library.Material));
-                Assert.That(skin.sharedMesh.vertexCount, Is.Positive);
+                Assert.That(skin.sharedMaterial.shader.name, Is.EqualTo("Workerborn/Stylized Hair"));
+                var mesh = skin.sharedMesh;
+                var source = AssetDatabase.LoadAssetAtPath<Mesh>(
+                    $"Assets/Workerborn/Models/StylizedHair/AlmaHair_{style - CharacterLook.NativeHairCount:00}.asset");
+                Assert.That(mesh.vertices, Is.EqualTo(source.vertices), "Do not stretch fitted hair again during skinning.");
+                Assert.That(mesh.normals.Length, Is.EqualTo(mesh.vertexCount));
+                var strands = mesh.uv;
+                var dye = mesh.uv2;
+                Assert.That(strands.Length, Is.EqualTo(mesh.vertexCount));
+                Assert.That(dye.Length, Is.EqualTo(mesh.vertexCount));
+                Assert.That(strands.Max(v => v.x) - strands.Min(v => v.x), Is.GreaterThan(.4f));
+                Assert.That(dye.Any(v => v.x == 0f && v.y == 0f), Is.True, "Fixed root layer");
+                Assert.That(dye.Any(v => v.y > .75f), Is.True, "Independently tinted ends");
+                var cloth = P09ClothRig.StylizedHairSelection(mesh);
+                Assert.That(cloth, Is.Not.Null);
+                Assert.That(cloth.Length, Is.EqualTo(mesh.vertexCount));
+                Assert.That(cloth.Contains(VertexAttribute.Move), Is.True);
+                Assert.That(Enumerable.Range(0, cloth.Length).Where(i => dye[i].x == 0f)
+                    .All(i => cloth[i].Equals(VertexAttribute.Fixed)), Is.True);
                 Assert.That(skin.sharedMesh.bindposes.Length, Is.EqualTo(2));
                 Assert.That(skin.bones[0], Is.SameAs(model.GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.Head)));
                 P09Wardrobe.Apply(model.transform, look.With(AppearanceControl.Hair, 7));

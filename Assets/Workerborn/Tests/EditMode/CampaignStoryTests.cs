@@ -195,6 +195,10 @@ namespace Workerborn.Tests
             rules.Story.campArrivalQuestId = "find-clearing";
             var state = VillageState.CreatePlayer(rules, default);
             Assert.That(state.CampArrivalComplete, Is.False);
+            var progress = new List<QuestProgress>();
+            QuestProgress.Read(state, "player", "leader", "well", progress);
+            Assert.That(progress.Single(quest => quest.Page == VillageQuestPage.CampWork).Objectives.Single().Text,
+                Is.EqualTo("바람을 피할 공터 찾기"));
             Assert.That(state.TryAcceptCampWork("leader"), Is.False);
             var arrival = state.BeginQuestWalk(rules.Story.campArrivalQuestId);
             Assert.That(state.PassQuestWalkCheckpoint(arrival, 2, partyArrived: false, requirementsMet: true), Is.False);
@@ -204,7 +208,6 @@ namespace Workerborn.Tests
             Assert.That(state.TryAcceptCampWork("leader"), Is.True);
             state = VillageState.Restore(state.Export(), rules);
             Assert.That(state.CampArrivalComplete, Is.True);
-            var progress = new List<QuestProgress>();
             QuestProgress.Read(state, "player", "leader", "well", progress);
             Assert.That(progress.Single(quest => quest.Page == VillageQuestPage.CampWork).Objectives
                 .Single(objective => objective.ItemId == ItemIds.Branch).Required, Is.EqualTo(5));
@@ -241,23 +244,66 @@ namespace Workerborn.Tests
             Assert.That(retry.FirstWorldArrival, Is.True);
         }
 
+#if UNITY_EDITOR
         [Test]
-        public void AnUnshownOpeningRemainsReservedForTheFirstCharacter()
+        public void RefugeesAreAlreadyOnTheRoadEvenWithoutAnOpenDialogue()
+        {
+            var quest = UnityEditor.AssetDatabase.LoadAssetAtPath<QuestDefinition>("Assets/Workerborn/Data/Quests/FindCampClearing.asset");
+            var rules = Rules();
+            rules.Story.campArrivalQuestId = quest.Id;
+            var observer = VillageState.CreatePlayer(rules, default);
+            var walk = quest.WalkAndTalk;
+            Assert.That(observer.TryGetQuestWalk(quest.Id, out _), Is.False);
+            Assert.That(quest.DialogueStage(observer), Is.EqualTo(DialogueQuestStage.InProgress));
+            Assert.That(walk.CanStartAt(DialogueQuestStage.Available), Is.False);
+            var destination = walk.CheckpointAt(0).Destination;
+            Assert.That(destination, Is.Not.Null);
+            Assert.That(walk.Companions.Length, Is.EqualTo(2));
+            foreach (var role in walk.Companions.Append(walk.CharacterId))
+            {
+                string instance = "resident-" + role;
+                rules.RegisterResident(role, instance);
+                var state = quest.NpcStateFor(instance, observer);
+                Assert.That(state?.Activity, Is.EqualTo(NpcActivity.Event), role);
+                Assert.That(state.Facility, Is.SameAs(destination), role);
+            }
+        }
+#endif
+
+        [Test]
+        public void ResidentReferencesResolveUniqueDefinitionsAndKeepIndividualIds()
+        {
+            var rules = Rules();
+            rules.RegisterResident("guide", "resident-a");
+            rules.RegisterResident("guide", "resident-a");
+            Assert.That(rules.ResidentId("guide"), Is.EqualTo("resident-a"));
+            Assert.That(rules.ResidentId("resident-a"), Is.EqualTo("resident-a"));
+            rules.RegisterResident("guide", "resident-b");
+            Assert.That(rules.ResidentId("guide"), Is.EqualTo("guide"));
+            Assert.That(rules.ResidentId("resident-b"), Is.EqualTo("resident-b"));
+        }
+
+        [Test]
+        public void TheFirstSnapshotAlreadyContainsTheWalkAndOnlyItsOwnerCanResumeIt()
         {
             var rules = Rules();
             const string quest = "find-clearing";
             rules.Story.campArrivalQuestId = quest;
             var sites = new Dictionary<string, string>();
             var campaign = new VillageCampaign(rules, sites, 0, 0);
-            Assert.That(campaign.Connect("first", "First", out _), Is.True);
+            Assert.That(campaign.Connect("first", "First", out var initial), Is.True);
+            Assert.That(VillageState.Restore(initial.character, rules).TryGetQuestWalk(quest, out var walk), Is.True);
+            Assert.That(walk.checkpoint, Is.Zero);
+            Assert.That(walk.nextLine, Is.Zero);
             campaign = new VillageCampaign(rules, sites, 0, 0, campaign.Export());
             Assert.That(campaign.Connect("later", "Later", out var later), Is.True);
             Assert.That(later.FirstWorldArrival, Is.False);
+            Assert.That(VillageState.Restore(later.character, rules).TryGetQuestWalk(quest, out _), Is.False);
             Assert.That(campaign.Connect("first", "First", out var first), Is.True);
             Assert.That(first.FirstWorldArrival, Is.True);
 
             var player = VillageState.Restore(first.character, rules);
-            player.BeginQuestWalk(quest);
+            Assert.That(player.TryGetQuestWalk(quest, out _), Is.True);
             Assert.That(campaign.Checkpoint("first", player.Export()), Is.True);
             campaign = new VillageCampaign(rules, sites, 0, 0, campaign.Export());
             Assert.That(campaign.Connect("first", "First", out first), Is.True);

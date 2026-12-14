@@ -114,7 +114,9 @@ namespace Workerborn
         internal bool ReservesSeat(Vector3 position) => TryGetReservedSeat(out var reserved) &&
             (reserved - position).sqrMagnitude < .04f;
 
-        private void Update()
+        private void Update() => TickSchedule();
+
+        internal void TickSchedule()
         {
             if (game == null || !game.CanRunNpcSchedules)
                 return;
@@ -143,6 +145,7 @@ namespace Workerborn
 
             if (game.ActiveWalkCheckpoint(character) is { } checkpoint)
             {
+                questState = assignment;
                 EnterWalkCheckpoint(checkpoint);
                 if (character.EnsureNavigation())
                     UpdateFacility();

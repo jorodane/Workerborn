@@ -30,6 +30,9 @@ namespace Workerborn
                         quests.Add(quest);
             villageQuests = quests.ToArray();
             var rules = settings.CreateRulesFor(residents);
+            foreach (var npc in npcs)
+                if (npc != null && npc.Definition != null)
+                    rules.RegisterResident(npc.Definition.Id, npc.PersistentId);
             var startup = VillageStartup.Load();
             if (startup != null && startup.TryFindScene(gameObject.scene.path, out var map))
             {

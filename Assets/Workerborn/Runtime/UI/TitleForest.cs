@@ -29,7 +29,11 @@ namespace Workerborn
         private Arm cookArm;
         private Transform guestMark;
         private WorkerAnimation guest;
-        private float arrivalDelay;
+        private float arrivalDelay, turnAngle;
+        private PortableCharacter shown, requested;
+        private bool departing;
+        private Vector3 ExitPoint => guestMark.position +
+            guestMark.parent.right * (1.04f + .82f * view.aspect) - guestMark.parent.forward * .54f;
 
         internal WorkerAnimation Guest => guest;
 
@@ -80,34 +84,81 @@ namespace Workerborn
 
         internal void ShowGuest(PortableCharacter selected)
         {
-            if (guest != null)
+            // Only the last request survives a rapid series of selections.
+            // The current traveler keeps their own mark until off camera.
+            requested = selected;
+            if (guest == null)
             {
-                guest.gameObject.SetActive(false);
-                Destroy(guest.gameObject);
-                guest = null;
+                if (requested != null)
+                    Enter();
+                return;
             }
-            if (selected == null)
+            if (departing || selected == shown && guestMark == (target == camp ? campMark : workshopMark))
                 return;
 
+            departing = true;
+            guest.ClearGaze();
+            // Idle starts the matching rise clip, including reversing a
+            // partially played sit-down if the selection changes mid-motion.
+            guest.SetAction((int)WorkerMotion.Idle);
+            turnAngle = Vector3.SignedAngle(guest.transform.forward, ExitPoint - guest.transform.position, Vector3.up);
+        }
+
+        private void Enter()
+        {
+            shown = requested;
+            departing = false;
             var root = new GameObject("Arriving traveler").transform;
             bool seated = target == camp;
             guestMark = seated ? campMark : workshopMark;
             root.SetParent(guestMark.parent, false);
             Vector3 end = guestMark.position;
             // Begin outside the right edge of the final shot, also on ultrawide displays.
-            var approach = end + guestMark.parent.right * (1.04f + .82f * view.aspect) - guestMark.parent.forward * .54f;
+            var approach = ExitPoint;
             root.SetPositionAndRotation(approach, Quaternion.LookRotation(end - approach));
             guest = root.gameObject.AddComponent<WorkerAnimation>();
-            Bind(guest, settings.Player, selected.look);
+            Bind(guest, settings.Player, shown.look);
             guest.SetAction((int)WorkerMotion.Walk);
             arrivalDelay = Mathf.Max(0f, startedAt + .78f - Time.unscaledTime);
         }
 
         private void UpdateGuest(float dt)
         {
-            if (guest == null || (arrivalDelay -= dt) > 0f)
+            if (guest == null)
                 return;
             Transform actor = guest.transform;
+            if (departing)
+            {
+                if (guest.IsStandingUp)
+                    return;
+                Vector3 exit = ExitPoint;
+                if ((exit - actor.position).sqrMagnitude > .0001f)
+                {
+                    var direction = Quaternion.LookRotation(exit - actor.position);
+                    actor.rotation = Quaternion.RotateTowards(actor.rotation, direction, dt * 320f);
+                    float remaining = Quaternion.Angle(actor.rotation, direction);
+                    if (remaining > 1f)
+                    {
+                        guest.SampleStandingTurn(turnAngle, 1f - remaining / Mathf.Max(1f, Mathf.Abs(turnAngle)));
+                        return;
+                    }
+                    guest.StopStandingTurn();
+                    guest.SetAction((int)WorkerMotion.Walk);
+                    actor.position = Vector3.MoveTowards(actor.position, exit, 1.65f * dt);
+                    return;
+                }
+
+                guest.gameObject.SetActive(false);
+                Destroy(guest.gameObject);
+                guest = null;
+                shown = null;
+                departing = false;
+                if (requested != null)
+                    Enter();
+                return;
+            }
+            if ((arrivalDelay -= dt) > 0f)
+                return;
             Quaternion facing = guestMark.rotation;
             Vector3 end = guestMark.position;
             actor.position = Vector3.MoveTowards(actor.position, end, 1.52f * dt);

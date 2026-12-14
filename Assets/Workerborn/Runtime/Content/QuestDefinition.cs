@@ -65,7 +65,7 @@ namespace Workerborn
                 return null;
             var stage = DialogueStage(state);
             foreach (var assignment in npcStates)
-                if (assignment != null && assignment.Matches(characterId, stage))
+                if (assignment != null && assignment.Matches(characterId, stage, state.Rules))
                     return assignment;
             return null;
         }
@@ -74,8 +74,9 @@ namespace Workerborn
         {
             QuestKind.CampArrival when !state.IsPrologue || state.CampStage != CampPhase.Establish => DialogueQuestStage.Completed,
             QuestKind.CampArrival when state.CampArrivalComplete => DialogueQuestStage.ReadyToReport,
-            QuestKind.CampArrival when state.TryGetQuestWalk(id, out _) => DialogueQuestStage.InProgress,
-            QuestKind.CampArrival => DialogueQuestStage.Available,
+            // The party is already traveling, even for an observer who has
+            // never opened this conversation on their own character.
+            QuestKind.CampArrival => DialogueQuestStage.InProgress,
             QuestKind.FirstJob when state.IntroClaimed => DialogueQuestStage.Completed,
             QuestKind.FirstJob when !state.FarmAvailable => DialogueQuestStage.Unavailable,
             QuestKind.FirstJob when state.CanClaimIntroQuest => DialogueQuestStage.ReadyToReport,
@@ -98,7 +99,7 @@ namespace Workerborn
     [Serializable]
     internal sealed class QuestWalkDefinition
     {
-        [SerializeField, Tooltip("Persistent character ID of the resident leading the conversation.")]
+        [SerializeField, Tooltip("Unique NPC definition ID or persistent instance ID of the resident leading the conversation.")]
         private string characterId;
         [SerializeField, Tooltip("Quest stages in which talking to this resident starts the walk.")]
         private DialogueQuestStage stages = DialogueQuestStage.InProgress;
@@ -139,7 +140,7 @@ namespace Workerborn
     [Serializable]
     internal sealed class QuestNpcState
     {
-        [SerializeField, Tooltip("Persistent character ID of the resident who receives this state.")]
+        [SerializeField, Tooltip("Unique NPC definition ID or persistent instance ID of the resident who receives this state.")]
         private string characterId;
         [SerializeField] private DialogueQuestStage stages = DialogueQuestStage.InProgress;
         [SerializeField] private NpcActivity activity = NpcActivity.Event;
@@ -155,6 +156,7 @@ namespace Workerborn
         internal Vector2 StandingOffset => standingOffset;
         internal bool AllowsBasicNeeds => allowBasicNeeds;
 
-        internal bool Matches(string id, DialogueQuestStage stage) => characterId == id && (stages & stage) != 0;
+        internal bool Matches(string id, DialogueQuestStage stage, VillageRules rules) =>
+            (stages & stage) != 0 && rules.ResidentId(characterId) == id;
     }
 }

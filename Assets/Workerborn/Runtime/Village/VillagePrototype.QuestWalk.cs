@@ -6,7 +6,6 @@ namespace Workerborn
     public sealed partial class VillagePrototype
     {
         private const float WalkSpeechRange = 8f;
-        private const float CampOpeningRange = 4f;
         private ConversationInteraction activeQuestWalk;
         private float walkSpeechSeconds;
         private int walkSpeechRevision;
@@ -17,35 +16,50 @@ namespace Workerborn
             worker.SharesMap(leader.StandingPosition) && worker.InReach(leader.StandingPosition, WalkSpeechRange)
             ? activeQuestWalk : null;
 
-        private void TryOpenCampIntroduction()
+        internal bool InArrivalDialogue => activeQuestWalk?.WalkQuest?.Kind == QuestKind.CampArrival &&
+            hud.IsCurrentDialogue(activeQuestWalk);
+
+        private HarvestWorker QuestResident(string id) =>
+            string.IsNullOrWhiteSpace(id) ? null : FindCharacter(State.Rules.ResidentId(id));
+
+        // Reconstruct the existing walk before the scene's first Update. There
+        // is no approach command, idle greeting or interaction to accept here.
+        private void BindArrivalWalk()
         {
-            if (!firstWorldArrival || IsWorldTransitioning || State.AwaitingIncarnation)
-                return;
             var quest = settings.CampArrivalQuest;
-            if (!TryGetWalkObjective(quest, out _) || hud.IsDialogueOpen)
+            if (!TryGetWalkObjective(quest, out _) || QuestResident(quest.WalkAndTalk.CharacterId) is not { } leader ||
+                !leader.TryGetComponent<VillageInteractable>(out var target) || target.Routine == null)
             {
-                firstWorldArrival = false;
+                Debug.LogError("The arrival quest needs a bound leader and a walk checkpoint.", this);
                 return;
             }
-            var leader = FindCharacter(quest.WalkAndTalk.CharacterId);
-            if (leader == null || !leader.TryGetComponent<VillageInteractable>(out var target))
+
+            hud.OpenDialogueTopic(target, null, quest, ongoingWalk: true);
+            if (!InArrivalDialogue)
             {
-                firstWorldArrival = false;
+                Debug.LogError("Could not bind the opening walk to its saved conversation.", target);
                 return;
             }
-            if (!worker.SharesMap(leader.StandingPosition) || !worker.InReach(leader.StandingPosition, CampOpeningRange))
+
+            // Run the same quest assignments and navigation as subsequent
+            // frames, including the companions' authored formation offsets.
+            target.Routine.TickSchedule();
+            // Stagger the strides instead of starting everyone on the same foot.
+            var companions = quest.WalkAndTalk.Companions;
+            float step = 1f / (companions.Length + 2);
+            leader.RestoreWalkPose(0f);
+            for (int i = 0; i < companions.Length; i++)
             {
-                firstWorldArrival = false;
-                target.RequestInteraction(worker);
-                return;
+                var companion = QuestResident(companions[i]);
+                if (companion == null)
+                    continue;
+                companion.GetComponent<NpcRoutine>()?.TickSchedule();
+                companion.RestoreWalkPose((i + 1) * step);
             }
-            hud.OpenDialogueTopic(target, null, quest, CampOpeningRange);
-            firstWorldArrival = false;
-            if (hud.CurrentDialogue?.WalkQuest == quest)
-            {
-                TryWorldTransition(null);
-                SaveGame(false);
-            }
+            worker.UpdateDialogueFollow();
+            worker.RestoreWalkPose(1f - step);
+            TryWorldTransition(null);
+            SaveGame(false);
         }
 
         internal QuestDefinition AvailableQuestWalk(VillageInteractable target)
@@ -58,7 +72,7 @@ namespace Workerborn
             bool continuing = false;
             foreach (var quest in villageQuests)
             {
-                if (!TryGetWalkObjective(quest, out var progress) || quest.WalkAndTalk.CharacterId != leader.CharacterId ||
+                if (!TryGetWalkObjective(quest, out var progress) || QuestResident(quest.WalkAndTalk.CharacterId) != leader ||
                     quest.WalkAndTalk.CheckpointAt(progress.checkpoint) == null)
                     continue;
                 bool started = !string.IsNullOrEmpty(progress.questId);
@@ -76,7 +90,7 @@ namespace Workerborn
             if (interaction.Partner == null || !worker.SharesMap(interaction.Partner.StandingPosition))
                 return;
             var quest = offered ?? AvailableQuestWalk(interaction.Target);
-            if (!TryGetWalkObjective(quest, out _) || quest.WalkAndTalk.CharacterId != interaction.Partner.CharacterId)
+            if (!TryGetWalkObjective(quest, out _) || QuestResident(quest.WalkAndTalk.CharacterId) != interaction.Partner)
                 return;
             var progress = State.BeginQuestWalk(quest.Id);
             var checkpoint = quest.WalkAndTalk.CheckpointAt(progress.checkpoint);
@@ -135,7 +149,7 @@ namespace Workerborn
             leader = null;
             if (!TryGetWalkObjective(quest, out var progress))
                 return false;
-            var resident = FindCharacter(quest.WalkAndTalk.CharacterId);
+            var resident = QuestResident(quest.WalkAndTalk.CharacterId);
             leader = resident != null ? resident.GetComponent<VillageInteractable>() : null;
             string name = leader != null ? leader.DisplayName?.Trim() : null;
             if (string.IsNullOrEmpty(name))
@@ -188,7 +202,7 @@ namespace Workerborn
         {
             foreach (string id in walk.Companions)
             {
-                var companion = FindCharacter(id);
+                var companion = QuestResident(id);
                 if (companion == null || !companion.isActiveAndEnabled || companion.CharacterState.Health <= 0 ||
                     !companion.SharesMap(leader.StandingPosition) || !companion.InReach(leader.StandingPosition, 3.5f))
                     return false;

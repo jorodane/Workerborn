@@ -209,6 +209,10 @@ namespace Workerborn
                     return false;
                 var state = VillageState.CreatePlayer(rules, look);
                 state.BeginInWorld(World);
+                // The first snapshot is already on the road. A later arrival
+                // joins the actual world stage without starting another walk.
+                if (!firstArrivalRecorded && !state.CampArrivalComplete)
+                    state.BeginQuestWalk(rules.Story.campArrivalQuestId);
                 profile = new CampaignProfile
                 {
                     identity = identity,
@@ -227,8 +231,7 @@ namespace Workerborn
             }
             else
                 profile.FirstWorldArrival = profile.id == firstArrivalCharacter && !World.campClearingFound &&
-                    rules.Story?.campArrivalQuestId is { Length: > 0 } arrival &&
-                    (profile.character.questWalks == null || !profile.character.questWalks.Any(walk => walk.questId == arrival));
+                    !string.IsNullOrEmpty(rules.Story?.campArrivalQuestId);
             if (profile.enteredEra != World.era)
                 SpawnAtStart(profile);
             profile.character.DiscardAppearanceEdit();
@@ -274,6 +277,16 @@ namespace Workerborn
                 LoadSoloGroundDrops(save);
             }
             profile.character = save;
+            RecordArrival(profile);
+        }
+
+        // The initial authority save precedes scene binding. Only a checkpoint
+        // from the bound client consumes the pending first presentation.
+        private void RecordArrival(CampaignProfile profile)
+        {
+            if (profile.id == firstArrivalCharacter && rules.Story?.campArrivalQuestId is { Length: > 0 } id &&
+                profile.character.questWalks?.Any(walk => walk.questId == id) == true)
+                firstArrivalCharacter = null;
         }
 
         public void Disconnect(string identity)
@@ -446,6 +459,7 @@ namespace Workerborn
                 if (state.CampClearingFound)
                     World.campClearingFound = save.campClearingFound = true;
                 profile.character = save;
+                RecordArrival(profile);
                 return true;
             }
             catch (ArgumentException) { return false; }

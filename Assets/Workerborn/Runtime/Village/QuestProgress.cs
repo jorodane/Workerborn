@@ -249,8 +249,7 @@ namespace Workerborn
                 if (state.Journey == SoulJourney.Refugee)
                 {
                     string objective = state.CampArrivalComplete ? $"{campLeader}에게 캠프 마련 요청 받기"
-                        : state.TryGetQuestWalk(rules.Story.campArrivalQuestId, out _) ? "일행과 함께 공터 찾기"
-                        : $"{campLeader}에게 말을 걸어 공터 찾기";
+                        : "바람을 피할 공터 찾기";
                     tasks.Add(new QuestObjective(objective));
                 }
                 else

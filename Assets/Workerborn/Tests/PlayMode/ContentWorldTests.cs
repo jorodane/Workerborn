@@ -119,6 +119,19 @@ namespace Workerborn.Tests
             yield return Until(() => Quaternion.Angle(initial, camera.transform.rotation) > 80f, 5f);
             Assert.That(menu.GetComponentsInChildren<RawImage>().Count(image => image.name == "Portrait" && image.texture != null), Is.EqualTo(2));
             yield return Until(() => forest.Guest.CurrentAction == (int)WorkerMotion.Idle, 8f);
+            var atTable = forest.Guest;
+            Click(solo.name);
+            Assert.That(forest.Guest, Is.SameAs(atTable));
+            Assert.That(Find("이대로 시작").interactable, Is.False);
+            yield return Until(() => atTable != null && atTable.CurrentAction == (int)WorkerMotion.Walk, 5f);
+            yield return Until(() => forest.Guest == null, 8f);
+            Click(host.name);
+            yield return Until(() => forest.Guest.CurrentAction == (int)WorkerMotion.Idle, 8f);
+            var previous = forest.Guest;
+            Click(solo.name);
+            Assert.That(forest.Guest, Is.SameAs(previous));
+            yield return Until(() => forest.Guest != null && forest.Guest != previous &&
+                forest.Guest.CurrentAction == (int)WorkerMotion.Idle, 10f);
             Click("캐릭터 삭제");
             Assert.That(menu.GetComponentsInChildren<TMP_Text>().Any(label => label.text.Contains(solo.name) && label.text.Contains("삭제할까요")), Is.True);
             Click("취소");
@@ -133,7 +146,7 @@ namespace Workerborn.Tests
             Click("‹   뒤로");
             Click("다 함께 플레이");
             Click("방 만들기");
-            Assert.That(forest.Guest, Is.Null);
+            yield return Until(() => forest.Guest == null, 8f);
             Assert.That(Find("친구만").interactable, Is.True);
             Click("공개");
             Assert.That(menu.GetComponentInChildren<LaunchSetupView>().PublicRoom, Is.True);
@@ -143,16 +156,26 @@ namespace Workerborn.Tests
             Click("다음");
             Assert.That(menu.GetComponentsInChildren<TMP_Text>().Count(label => label.text == host.name), Is.EqualTo(2));
             Assert.That(forest.Guest.CurrentAction, Is.EqualTo((int)WorkerMotion.Walk));
-            Click(solo.name);
             yield return Until(() => forest.Guest.CurrentAction == (int)WorkerMotion.GroundSit, 8f);
+            var atFire = forest.Guest;
+            yield return new WaitForSeconds(1.5f);
+            Click(host.name);
+            Assert.That(Find("시작하기").interactable, Is.False);
+            Assert.That(forest.Guest, Is.SameAs(atFire));
+            Assert.That(atFire.IsStandingUp, Is.True);
+            Click(solo.name);
+            Assert.That(forest.Guest, Is.SameAs(atFire));
+            yield return Until(() => atFire != null && atFire.CurrentAction == (int)WorkerMotion.Walk, 5f);
+            yield return Until(() => forest.Guest != null && forest.Guest != atFire &&
+                forest.Guest.CurrentAction == (int)WorkerMotion.GroundSit, 10f);
             Assert.That(Find("시작하기").interactable, Is.True);
             Click("캐릭터 삭제");
             Click("삭제");
             Assert.That(LaunchDirectory.Load().characters.Single().id, Is.EqualTo(host.id));
             Click("캐릭터 삭제");
             Click("삭제");
-            Assert.That(forest.Guest, Is.Null);
             Assert.That(Find("시작하기").interactable, Is.False);
+            yield return Until(() => forest.Guest == null, 8f);
             Click("‹   뒤로");
             Assert.That(forest.Guest, Is.Null);
             Assert.That(Find("다음").interactable, Is.True);
@@ -240,13 +263,30 @@ namespace Workerborn.Tests
             Assert.That(game.State.AwaitingIncarnation || game.InRebirthZone, Is.False);
             Assert.That(game.State.LifeLook, Is.EqualTo(chosen));
             Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(chosen));
-            yield return Until(() => game.Hud.CurrentDialogue is { WalkQuest: { Kind: QuestKind.CampArrival } }, 8f);
+            // No interaction, proximity trigger, or extra update to open the conversation.
+            Assert.That(game.Hud.CurrentDialogue?.WalkQuest?.Kind, Is.EqualTo(QuestKind.CampArrival));
+            Assert.That(game.Hud.CurrentDialogue.Line, Is.Not.Null.And.Not.Empty);
+            Assert.That(game.TryGetQuestWalkObjective(VillageQuestPage.CampWork, out var objective, out var leader), Is.True);
+            Assert.That(leader, Is.SameAs(game.CampLeader));
+            Assert.That(objective.Text, Does.StartWith(leader.DisplayName));
+            var party = game.Interactables.Where(n => n.Routine != null).Select(n => n.GetComponent<HarvestWorker>()).ToArray();
+            Assert.That(party.Length, Is.EqualTo(3));
+            Assert.That(party.All(n => game.NpcQuestState(n.CharacterId) != null && n.IsWalking), Is.True);
+            Assert.That(game.Worker.IsWalking, Is.True);
+            Assert.That(game.ControlsBlocked, Is.True);
             Assert.That(game.Hud.ConversationTarget, Is.SameAs(game.CampLeader));
             Assert.That(game.Hud.CurrentDialogue.LineActor, Is.SameAs(game.CampLeader.GetComponent<HarvestWorker>()));
             Assert.That(game.BuildPlots.Single(plot => plot.Id == "refugee-shelter").IsRevealed, Is.False);
-            yield return Until(() => !game.IsWorldTransitioning && game.Worker.IsWalking, 8f);
+            var travelers = party.Append(game.Worker).ToArray();
+            Assert.That(travelers.All(actor => actor.GetComponent<WorkerAnimation>().CurrentAction == (int)WorkerMotion.Walk), Is.True);
+            var startZ = travelers.Select(actor => actor.StandingPosition.z).ToArray();
+            yield return Until(() => !game.IsWorldTransitioning &&
+                travelers.Select((actor, i) => actor.StandingPosition.z - startZ[i]).All(distance => distance > .2f), 5f);
+            Assert.That(game.ControlsBlocked, Is.True);
+            Assert.That(game.Worker.AcceptsDirectMovement, Is.False);
             game.Hud.CloseDialogue();
             Assert.That(game.Hud.IsDialogueOpen, Is.False);
+            Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
 
             VillageSession.Instance.ReturnToMenu();
             yield return Until(() => SceneManager.GetActiveScene().path == menuPath && Object.FindFirstObjectByType<FrontEndMenu>() != null, 10f);
@@ -340,7 +380,9 @@ namespace Workerborn.Tests
             scene = SceneManager.GetActiveScene();
             yield return null;
             var game = Object.FindFirstObjectByType<VillagePrototype>();
-            var arrival = game.State.BeginQuestWalk(game.State.Rules.Story.campArrivalQuestId);
+            yield return Until(() => !game.IsWorldTransitioning, 5f);
+            game.Hud.CloseDialogue();
+            Assert.That(game.State.TryGetQuestWalk(game.State.Rules.Story.campArrivalQuestId, out var arrival), Is.True);
             Assert.That(game.State.PassQuestWalkCheckpoint(arrival, 0, partyArrived: true, requirementsMet: true), Is.True);
             Assert.That(game.State.FacilityAt("refugee-shelter"), Is.Null);
             var residents = game.Interactables.Where(npc => npc.Routine != null).Select(npc => npc.GetComponent<HarvestWorker>()).ToArray();
@@ -411,12 +453,9 @@ namespace Workerborn.Tests
             Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.False);
             Assert.That(game.AvailableQuestWalk(game.CampLeader), Is.Not.Null);
             Assert.That(game.RelatedQuests(game.CampLeader).Any(quest => quest.Mark == QuestNpcMark.Available), Is.False);
-            var actions = new List<WorldContextAction>();
-            game.CampLeader.AddContextActions(game, actions);
-            actions.Single(action => action.Label == "함께 공터 찾기").Select();
-            yield return Until(() => game.Hud.CurrentDialogue is { WalkQuest: not null }, 16f);
-            Assert.That(game.State.TryGetQuestWalk(game.State.Rules.Story.campArrivalQuestId, out var arrival), Is.True);
-            Assert.That(game.State.PassQuestWalkCheckpoint(arrival, 0, partyArrived: true, requirementsMet: true), Is.True);
+            Assert.That(game.Hud.CurrentDialogue?.WalkQuest?.Kind, Is.EqualTo(QuestKind.CampArrival));
+            yield return Until(() => game.State.CampArrivalComplete, 25f);
+            Assert.That(game.State.CanBeginCampWork, Is.True);
             game.Hud.CloseDialogue();
             Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.True);
             Assert.That(game.BuildPlots.Single(plot => plot.Id == "refugee-shelter").IsRevealed, Is.True);
@@ -482,7 +521,9 @@ namespace Workerborn.Tests
             var game = Object.FindFirstObjectByType<VillagePrototype>();
             Assert.That(game.State.HasJourneyStory && game.State.IsPrologue, Is.True);
             Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.False);
-            var arrival = game.State.BeginQuestWalk(game.State.Rules.Story.campArrivalQuestId);
+            yield return Until(() => !game.IsWorldTransitioning, 5f);
+            game.Hud.CloseDialogue();
+            Assert.That(game.State.TryGetQuestWalk(game.State.Rules.Story.campArrivalQuestId, out var arrival), Is.True);
             Assert.That(game.State.PassQuestWalkCheckpoint(arrival, 0, partyArrived: true, requirementsMet: true), Is.True);
             Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.True);
             game.State.Inventory.TryAdd("firewood", 16);

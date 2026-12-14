@@ -22,7 +22,7 @@ namespace Workerborn
                 return hungry;
             var seen = new HashSet<string>();
             foreach (var save in residents)
-                if (save != null && (rules.Story.refugeeResidents ?? Array.Empty<string>()).Contains(save.characterId) &&
+                if (save != null && (rules.Story.refugeeResidents ?? Array.Empty<string>()).Any(id => rules.ResidentId(id) == save.characterId) &&
                     seen.Add(save.characterId))
                     try
                     {

@@ -256,9 +256,12 @@ namespace Workerborn
             characterList.Populate(directory.characters, c => c.name,
                 c => Locale.Text(c.look.body == 0 ? "타입 1" : "타입 2"), c =>
                 {
-                    if (c == character || mode == LaunchMode.Solo && !Store(world, c))
+                    // Deselecting is local to this visit. Keep the last
+                    // confirmed choice for the next visit to this world.
+                    var selected = c == character ? null : c;
+                    if (selected != null && mode == LaunchMode.Solo && !Store(world, selected))
                         return;
-                    character = c;
+                    character = selected;
                     RefreshCharacterChoice(false);
                 }, Locale.Text("아직 캐릭터가 없어요."));
             RefreshCharacterChoice(true);

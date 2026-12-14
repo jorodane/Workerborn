@@ -28,7 +28,7 @@ namespace Workerborn
             var participants = State.Rules.Story?.refugeeResidents;
             if (participants != null)
                 foreach (var id in participants.Distinct())
-                    if (villageCharacters.TryGetValue(id, out var resident) && resident != null &&
+                    if (villageCharacters.TryGetValue(State.Rules.ResidentId(id), out var resident) && resident != null &&
                         resident.CharacterState.FoodInShortSupply)
                         count++;
             return count;

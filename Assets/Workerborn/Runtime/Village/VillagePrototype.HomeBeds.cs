@@ -28,7 +28,7 @@ namespace Workerborn
                         continue;
                     string id = VillageBed.ScopedHomeId(roomId, bed.HomeSlot);
                     string resident = string.IsNullOrWhiteSpace(bed.DefaultResidentOwner) ? null :
-                        ConversationSnapshot.NpcPrefix + bed.DefaultResidentOwner;
+                        ConversationSnapshot.NpcPrefix + rules.ResidentId(bed.DefaultResidentOwner);
                     if (!rules.HomeBeds.TryAdd(id, new HomeBedRule(id, roomId, plotId, facilityId, resident, bed.AssignAutomatically)))
                         Debug.LogError($"More than one bed uses the home slot '{id}'.", bed);
                 }
