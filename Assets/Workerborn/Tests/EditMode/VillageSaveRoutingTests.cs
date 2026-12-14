@@ -49,6 +49,59 @@ namespace Workerborn.Tests
             Assert.That(File.ReadAllBytes(oldCatalog), Is.EqualTo(original));
         }
 
+        [Test]
+        public void IndividualCreationsAndVisitsRememberSoloAndWorldChoicesIndependently()
+        {
+            var catalog = LaunchDirectory.Load();
+            Assert.That(catalog.PreferredCharacter("unseen"), Is.Null);
+            var first = PortableCharacter.New();
+            var solo = PortableCharacter.New();
+            var guest = PortableCharacter.New();
+            var home = LocalWorld.New();
+            var shared = LocalWorld.New();
+            Assert.That(catalog.Store(shared, null, out _), Is.True);
+            Assert.That(catalog.Store(null, first, out _), Is.True);
+            Assert.That(catalog.Store(home, solo, out _, selectSolo: true), Is.True);
+            Assert.That(catalog.Store(shared, guest, out _, visitedWorld: shared.Key), Is.True);
+            string remote = "steam:" + Guid.NewGuid().ToString("N");
+            Assert.That(catalog.Store(null, guest, out _, visitedWorld: remote), Is.True);
+
+            var loaded = LaunchDirectory.Load();
+            Assert.That(loaded.SoloWorld.id, Is.EqualTo(home.id));
+            Assert.That(loaded.PreferredCharacter().id, Is.EqualTo(solo.id));
+            Assert.That(loaded.PreferredCharacter(shared.Key).id, Is.EqualTo(guest.id));
+            Assert.That(loaded.PreferredCharacter(remote).id, Is.EqualTo(guest.id));
+            Assert.That(loaded.PreferredCharacter("new").id, Is.EqualTo(solo.id));
+            Assert.That(loaded.Store(null, first, out _, visitedWorld: remote), Is.True);
+            loaded = LaunchDirectory.Load();
+            Assert.That(loaded.PreferredCharacter(remote).id, Is.EqualTo(first.id));
+            loaded.characters.RemoveAll(c => c.id == guest.id);
+            Assert.That(loaded.PreferredCharacter(shared.Key).id, Is.EqualTo(solo.id));
+            loaded.characters.RemoveAll(c => c.id == solo.id);
+            Assert.That(loaded.PreferredCharacter(shared.Key).id, Is.EqualTo(first.id));
+            loaded.characters.Clear();
+            Assert.That(loaded.PreferredCharacter(shared.Key), Is.Null);
+        }
+
+        [Test]
+        public void FractionalMinuteNutritionSurvivesUnityJsonRoundTrips()
+        {
+            var rules = new VillageRules { MapId = "refugee_camp" };
+            var sites = new Dictionary<string, string>();
+            var campaign = new VillageCampaign(rules, sites, 0, 0);
+            Assert.That(campaign.Connect("local", "일꾼", out _), Is.True);
+            var record = campaign.Export();
+            record.world.day = 8;
+            foreach (float time in new[] { 780.1234f, 1259.9998f, 1260f, 1439.9998f, .0001f })
+            {
+                record.world.minute = time;
+                record.profiles[0].character.nutritionAt = record.world.Clock;
+                var disk = JsonUtility.FromJson<CampaignRecord>(JsonUtility.ToJson(record));
+                var restored = new VillageCampaign(rules, sites, 0, 0, disk);
+                Assert.That(restored.Profile("local").id, Is.EqualTo(record.profiles[0].id));
+            }
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void ReopeningACampaignCancelsUnconfirmedAppearanceEdits(bool rebirth)

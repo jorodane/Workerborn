@@ -30,6 +30,7 @@ namespace Workerborn
         public int initialCharacterLimit;
         public static LocalWorld New() => new LocalWorld { id = Guid.NewGuid().ToString("N"), name = "새 월드" };
 
+        internal string Key => "local:" + id;
         public bool HasSave => VillageSaveStore.HasSaveAt(FilePath);
 
         public string FilePath
@@ -51,6 +52,24 @@ namespace Workerborn
         public List<LocalWorld> worlds = new List<LocalWorld>();
         public List<PortableCharacter> characters = new List<PortableCharacter>();
 
+        [Serializable]
+        private sealed class Visit
+        {
+            public string world, character;
+        }
+
+        [SerializeField] private string soloWorld, soloCharacter;
+        [SerializeField] private List<Visit> visits = new List<Visit>();
+
+        internal LocalWorld SoloWorld => worlds.Find(w => w.id == soloWorld) ?? (worlds.Count > 0 ? worlds[0] : null);
+        internal PortableCharacter PreferredCharacter(string worldKey = null)
+        {
+            var last = worldKey == null ? null : visits.Find(v => v.world == worldKey);
+            return (last == null ? null : characters.Find(c => c.id == last.character))
+                ?? characters.Find(c => c.id == soloCharacter)
+                ?? (characters.Count > 0 ? characters[0] : null);
+        }
+
         private static string SavePath => Path.Combine(VillageSaveStore.Folder, "launch.json");
 
         public static LaunchDirectory Load()
@@ -68,6 +87,10 @@ namespace Workerborn
                         continue;
                     result.worlds.RemoveAll(w => w == null || !PortableCharacter.ValidId(w.id));
                     result.characters.RemoveAll(c => c == null || !PortableCharacter.ValidId(c.id));
+                    result.visits ??= new List<Visit>();
+                    result.visits.RemoveAll(v => v == null || string.IsNullOrEmpty(v.world) || !PortableCharacter.ValidId(v.character));
+                    foreach (var world in result.worlds)
+                        world.name = PortableCharacter.CleanName(world.name, "새 월드");
                     foreach (var character in result.characters)
                     {
                         character.name = PortableCharacter.CleanName(character.name, "일꾼");
@@ -83,21 +106,41 @@ namespace Workerborn
             return new LaunchDirectory();
         }
 
-        public bool Store(LocalWorld world, PortableCharacter character, out string error)
+        // Creating a world or a character is independent of entering a session.
+        // Only a successful connection updates the per-world history.
+        public bool Store(LocalWorld world, PortableCharacter character, out string error, bool selectSolo = false,
+            string visitedWorld = null)
         {
             error = null;
             var next = new LaunchDirectory
             {
                 worlds = new List<LocalWorld>(worlds),
-                characters = new List<PortableCharacter>(characters)
+                characters = new List<PortableCharacter>(characters),
+                soloWorld = selectSolo ? world?.id : soloWorld,
+                soloCharacter = selectSolo ? character?.id : soloCharacter,
+                visits = new List<Visit>(visits)
             };
-            if (world != null && !next.worlds.Exists(x => x.id == world.id))
-                next.worlds.Add(world);
-            int index = next.characters.FindIndex(x => x.id == character.id);
-            if (index < 0)
-                next.characters.Add(character);
-            else
-                next.characters[index] = character;
+            if (world != null)
+            {
+                int index = next.worlds.FindIndex(x => x.id == world.id);
+                if (index < 0)
+                    next.worlds.Add(world);
+                else
+                    next.worlds[index] = world;
+            }
+            if (character != null)
+            {
+                int index = next.characters.FindIndex(x => x.id == character.id);
+                if (index < 0)
+                    next.characters.Add(character);
+                else
+                    next.characters[index] = character;
+                if (!string.IsNullOrEmpty(visitedWorld))
+                {
+                    next.visits.RemoveAll(v => v.world == visitedWorld);
+                    next.visits.Add(new Visit { world = visitedWorld, character = character.id });
+                }
+            }
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(SavePath));
@@ -109,6 +152,9 @@ namespace Workerborn
                     File.Move(temporary, SavePath);
                 worlds = next.worlds;
                 characters = next.characters;
+                soloWorld = next.soloWorld;
+                soloCharacter = next.soloCharacter;
+                visits = next.visits;
                 return true;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)

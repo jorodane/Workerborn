@@ -115,7 +115,7 @@ namespace Workerborn
             var first = new VillageDate(year,month,1);
             var second = new VillageDate(year,month,16);
             heading.text = $"{year}년 {month}월 · {first.HalfYearName} 반년";
-            status.text = $"오늘: {today.Title} · {state.OutdoorTemperature:0.#}°C";
+            status.text = $"오늘: {today.Title} · {TitleSettingsView.Temperature(state.OutdoorTemperature)}";
             brightHeading.text = "밝은 보름 · " + first.SeasonName;
             darkHeading.text = "어두운 보름 · " + second.SeasonName;
             int start=calendar.MonthStart(year,month);

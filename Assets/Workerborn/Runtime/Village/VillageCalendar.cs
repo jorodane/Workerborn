@@ -18,6 +18,9 @@ namespace Workerborn
         internal const int MinutesPerDay = 1440;
         internal const int DayStartMinute = 21 * 60;
         internal const int ClockVersion = 2;
+        // JSON can round the civil minute (float) and elapsed time (double)
+        // in opposite directions when both represent the same instant.
+        internal const double SaveClockTolerance = .001d;
         internal const int CivilEpochShift = MinutesPerDay - DayStartMinute;
 
         // Minute is always displayed civil time. Day and all absolute elapsed

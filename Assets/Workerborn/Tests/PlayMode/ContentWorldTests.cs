@@ -64,6 +64,71 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator TitleOpensListsAndShowsOnlyTheSelectedMultiplayerGuest()
+        {
+            var directory = new LaunchDirectory();
+            var solo = PortableCharacter.New();
+            solo.name = "아일라";
+            var host = PortableCharacter.New();
+            host.name = "핀";
+            var home = LocalWorld.New();
+            home.name = "숲속 길";
+            Assert.That(directory.Store(home, solo, out _, selectSolo: true), Is.True);
+            Assert.That(directory.Store(home, host, out _, visitedWorld: home.Key), Is.True);
+            yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/MainMenu.unity", LoadSceneMode.Single);
+            scene = SceneManager.GetActiveScene();
+            yield return null;
+            var menu = Object.FindFirstObjectByType<FrontEndMenu>();
+            var forest = Object.FindFirstObjectByType<TitleForest>();
+            Button Find(string text) => menu.GetComponentsInChildren<Button>()
+                .Single(button => button.GetComponentInChildren<TMP_Text>()?.text == text);
+            void Click(string label)
+            {
+                var button = Find(label);
+                Assert.That(button.interactable, Is.True, label);
+                button.onClick.Invoke();
+            }
+            Assert.That(menu.GetComponentsInChildren<Button>().Length, Is.EqualTo(4));
+            var camera = Camera.main;
+            Assert.That(camera.orthographic, Is.False);
+            Quaternion initial = camera.transform.rotation;
+            Click("게임 종료");
+            Click("취소");
+            Click("환경설정");
+            foreach (string category in new[] { "게임플레이", "오디오", "비디오", "조작", "접근성", "국가 및 지역" })
+                Click(category);
+            Click("‹   뒤로");
+            Assert.That(Quaternion.Angle(initial, camera.transform.rotation), Is.LessThan(.1f));
+            Click("혼자서 플레이");
+            Assert.That(menu.GetComponentsInChildren<TitleListView>().Length, Is.EqualTo(2));
+            Assert.That(Find("이대로 시작").interactable, Is.True);
+            Assert.That(menu.GetComponentsInChildren<TMP_Text>().Count(label => label.text == solo.name), Is.EqualTo(2));
+            yield return Until(() => Quaternion.Angle(initial, camera.transform.rotation) > 80f, 5f);
+            Click("새 월드 만들기");
+            menu.GetComponentInChildren<TMP_InputField>().SetTextWithoutNotify("두 번째 공터");
+            Click("월드 만들기");
+            Assert.That(LaunchDirectory.Load().SoloWorld.name, Is.EqualTo("두 번째 공터"));
+            Click("‹   뒤로");
+            Click("다 함께 플레이");
+            Click("방 만들기");
+            Assert.That(forest.Guest, Is.Null);
+            Assert.That(Find("친구만").interactable, Is.True);
+            Click("친구만");
+            Assert.That(Find("공개").interactable, Is.True);
+            Click(home.name);
+            Click("다음");
+            Assert.That(menu.GetComponentsInChildren<TMP_Text>().Count(label => label.text == host.name), Is.EqualTo(2));
+            Assert.That(forest.Guest.CurrentAction, Is.EqualTo((int)WorkerMotion.Walk));
+            Click(solo.name);
+            yield return Until(() => forest.Guest.CurrentAction == (int)WorkerMotion.SeatSit, 8f);
+            Assert.That(Find("시작하기").interactable, Is.True);
+            Click("‹   뒤로");
+            Assert.That(forest.Guest, Is.Null);
+            Assert.That(Find("다음").interactable, Is.True);
+            Assert.That(Object.FindFirstObjectByType<VillagePrototype>(), Is.Null);
+        }
+
+        [UnityTest]
         public IEnumerator MenuProfileCreationSetsFirstLifeAppearanceBeforeEnteringTheCamp()
         {
             string menuPath = AssetRoot + "Scenes/MainMenu.unity";
@@ -74,11 +139,11 @@ namespace Workerborn.Tests
             Assert.That(menu, Is.Not.Null);
             var setup = menu.GetComponentInChildren<LaunchSetupView>(true);
             setup.gameObject.SetActive(true);
-            // Keep the character catalog in memory and the camp save in the test directory.
-            setup.Open(new LaunchDirectory(), null, (_, _) => Assert.Fail("Closing the editor must not launch the game."), false);
+            // The test directory owns both the catalog and the camp save.
+            setup.Open(new LaunchDirectory(), LaunchMode.Join, (_, _) => Assert.Fail("Closing the editor must not launch the game."));
             Button ButtonForLabel(Component root, string label) =>
                 root.GetComponentsInChildren<Button>().Single(button => button.GetComponentInChildren<TMP_Text>()?.text == label);
-            Assert.That(ButtonForLabel(setup, "이 캐릭터로 시작").interactable, Is.False);
+            Assert.That(ButtonForLabel(setup, "시작하기").interactable, Is.False);
             ButtonForLabel(setup, "새 캐릭터 만들기").onClick.Invoke();
             yield return Until(() => Object.FindFirstObjectByType<CharacterCreationView>() is { IsReady: true }, 8f);
             var editor = Object.FindFirstObjectByType<CharacterCreationView>();
@@ -106,7 +171,7 @@ namespace Workerborn.Tests
             Assert.That(editor.AppearanceActor.CurrentLook, Is.EqualTo(chosen));
             ButtonForLabel(editor, "외형 확정").onClick.Invoke();
             yield return Until(() => !CharacterCreationFlow.IsOpen, 5f);
-            Assert.That(ButtonForLabel(setup, "이 캐릭터로 시작").interactable, Is.True);
+            Assert.That(ButtonForLabel(setup, "시작하기").interactable, Is.True);
             Assert.That(setup.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "에이든"), Is.True);
             // Lose the complete set of view references, including inactive
             // controls, not just the first one that previously threw.
@@ -139,6 +204,7 @@ namespace Workerborn.Tests
             scene = SceneManager.GetActiveScene();
             var game = Object.FindFirstObjectByType<VillagePrototype>();
             Assert.That(scene.path, Is.EqualTo(AssetRoot + "Scenes/RefugeeCamp.unity"));
+            Assert.That(game.Worker.GetComponent<UnityEngine.AI.NavMeshAgent>().isOnNavMesh, Is.True);
             Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.Refugee));
             Assert.That(game.State.AwaitingIncarnation || game.InRebirthZone, Is.False);
             Assert.That(game.State.LifeLook, Is.EqualTo(chosen));
@@ -189,6 +255,10 @@ namespace Workerborn.Tests
 
             VillageSession.Instance.ReturnToMenu();
             yield return Until(() => SceneManager.GetActiveScene().path == title, 10f);
+            var record = JsonUtility.FromJson<CampaignRecord>(File.ReadAllText(world.FilePath));
+            record.profiles.Single().character.nutritionAt = record.world.Clock + .000061d;
+            record.profiles.Single().character.nourishment = (float)VillageState.FedNourishment;
+            File.WriteAllText(world.FilePath, JsonUtility.ToJson(record));
             var catalog = LaunchDirectory.Load();
             VillageSession.Instance.SinglePlayer(catalog.worlds.Single(), catalog.characters.Single());
             yield return Until(() => SceneManager.GetActiveScene().path == campPath, 10f);
@@ -198,6 +268,38 @@ namespace Workerborn.Tests
             Assert.That(reopened.State.Gold, Is.EqualTo(31));
             Assert.That(reopened.Hud.IsDialogueOpen, Is.False);
             Assert.That(File.ReadAllBytes(oldSave), Is.EqualTo(original));
+            Assert.That(Directory.GetFiles(VillageSaveStore.WorldFolder, "*.corrupt-*"), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator UnreadableWorldReturnsToTheMenuWithoutReplacingEitherRecord()
+        {
+            string title = AssetRoot + "Scenes/MainMenu.unity";
+            yield return SceneManager.LoadSceneAsync(title, LoadSceneMode.Single);
+            var world = LocalWorld.New();
+            var profile = PortableCharacter.New();
+            var session = VillageSession.Instance;
+            session.SinglePlayer(world, profile);
+            yield return Until(() => Object.FindFirstObjectByType<VillagePrototype>()?.CanReloadSavedGame == true, 12f);
+            session.ReturnToMenu();
+            yield return Until(() => SceneManager.GetActiveScene().path == title, 10f);
+            var record = JsonUtility.FromJson<CampaignRecord>(File.ReadAllText(world.FilePath));
+            record.profiles.Single().character.nourishment = 2;
+            string primary = JsonUtility.ToJson(record);
+            string backup = JsonUtility.ToJson(record, true);
+            File.WriteAllText(world.FilePath, primary);
+            File.WriteAllText(world.FilePath + ".bak", backup);
+            for (int i = 0; i < 2; i++)
+                LogAssert.Expect(LogType.Warning, "Workerborn could not read a world record: Invalid nourishment: 2.");
+            LogAssert.Expect(LogType.Error, "Workerborn could not start the session: Both world records are unreadable.");
+            var oldMenu = Object.FindFirstObjectByType<FrontEndMenu>();
+            session.SinglePlayer(world, profile);
+            yield return Until(() => oldMenu == null && Object.FindFirstObjectByType<FrontEndMenu>() != null, 15f);
+            scene = SceneManager.GetActiveScene();
+            Assert.That(session.Busy || session.HasLocalWorld, Is.False);
+            Assert.That(session.MenuMessage, Does.Contain("저장 기록"));
+            Assert.That(File.ReadAllText(world.FilePath), Is.EqualTo(primary));
+            Assert.That(File.ReadAllText(world.FilePath + ".bak"), Is.EqualTo(backup));
         }
 
         [UnityTest]

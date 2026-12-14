@@ -466,7 +466,7 @@ namespace Workerborn
 
             Vector3 root = seat.AnimationRoot(facing);
             var ground = village != null ? village.SurfacePosition(root.x, root.z) : new Vector3(root.x, transform.position.y, root.z);
-            var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+            var filter = NavigationFilter;
             if (!NavMesh.SamplePosition(ground, out var hit, .45f, filter) || !seat.Covers(hit.position))
                 return false;
             if (requirePath)
@@ -995,7 +995,7 @@ namespace Workerborn
         {
             if (agent == null || !agent.isOnNavMesh)
                 return target;
-            var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+            var filter = NavigationFilter;
             if (!NavMesh.SamplePosition(target, out _, .08f, filter) &&
                 agent.Raycast(target, out var edge) && edge.mask == 0 && SharesMap(edge.position))
                 return edge.position;
@@ -1038,7 +1038,7 @@ namespace Workerborn
             Vector3 approach = target + direction.normalized * Mathf.Min(offset, direction.magnitude);
             if (offset > 0 && village != null && village.GroundTerrain != null)
                 approach = village.SurfacePosition(approach.x, approach.z);
-            var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+            var filter = NavigationFilter;
             NavMeshPath route = null;
             Vector3 footing = default;
             if (!TryFooting(approach, requireSight) && (!requireSight || offset <= 0f || !TryFooting(target, false)))
@@ -1599,14 +1599,22 @@ namespace Workerborn
 
         public bool WarpTo(Vector3 position)
         {
+            if (agent == null)
+                return false;
             ClearGazeFocus();
             EndRiding(false, parkForTravel: true);
             FinishTimberTravel();
             Cancel();
             ClearStandUp();
             StandUpFromBed();
-            return agent.Warp(position);
+            if (agent.isOnNavMesh)
+                return agent.Warp(position);
+            // A saved arrival may be usable even if the initial spawn was not.
+            return NavMesh.SamplePosition(position, out var hit, .1f, NavigationFilter) && ActivateAt(hit.position);
         }
+
+        private NavMeshQueryFilter NavigationFilter =>
+            new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
 
         internal bool EnsureNavigation()
         {
@@ -1615,11 +1623,17 @@ namespace Workerborn
             if (agent.isOnNavMesh)
                 return true;
             Vector3 position = village.SurfacePosition(transform.position.x, transform.position.z);
-            if ((!NavMesh.SamplePosition(position, out var hit, 1.5f, NavMesh.AllAreas) &&
-                !NavMesh.SamplePosition(position, out hit, VillagePlot.CellSide * 2f, NavMesh.AllAreas)) || !SharesMap(hit.position))
+            var filter = NavigationFilter;
+            if ((!NavMesh.SamplePosition(position, out var hit, 1.5f, filter) &&
+                !NavMesh.SamplePosition(position, out hit, VillagePlot.CellSide * 2f, filter)) || !SharesMap(hit.position))
                 return false;
+            return ActivateAt(hit.position);
+        }
+
+        private bool ActivateAt(Vector3 position)
+        {
             agent.enabled = false;
-            transform.position = hit.position;
+            transform.position = position;
             agent.enabled = true;
             return agent.isOnNavMesh;
         }

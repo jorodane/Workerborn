@@ -1,233 +1,266 @@
 using System;
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Workerborn
 {
+    internal enum LaunchMode { Solo, Host, Join }
+
     public sealed class LaunchSetupView : MonoBehaviour
     {
         [SerializeField] private GameObject worldPanel;
         [SerializeField] private GameObject characterPanel;
+        [SerializeField] private GameObject hostOptions;
+        [SerializeField] private GameObject destinationPanel;
+        [SerializeField] private TMP_Text destination;
+        [SerializeField] private TitleListView worldList;
+        [SerializeField] private TitleListView characterList;
         [SerializeField] private TMP_Text worldChoice;
         [SerializeField] private TMP_Text characterChoice;
         [SerializeField] private TMP_Text status;
+        [SerializeField] private GameObject creationPanel;
         [SerializeField] private TMP_InputField worldName;
         [SerializeField] private GameObject worldCapacityRow;
         [SerializeField] private TMP_InputField worldCapacity;
-        [SerializeField] private Button previousWorld;
-        [SerializeField] private Button nextWorld;
+        [SerializeField] private Button visibility;
+        [SerializeField] private TMP_Text visibilityValue;
         [SerializeField] private Button newWorld;
-        [SerializeField] private Button useWorld;
-        [SerializeField] private Button previousCharacter;
-        [SerializeField] private Button nextCharacter;
+        [SerializeField] private Button saveWorld;
+        [SerializeField] private Button cancelWorld;
         [SerializeField] private Button newCharacter;
         [SerializeField] private Button editCharacter;
         [SerializeField] private Button launch;
+        [SerializeField] private TMP_Text launchLabel;
+        [SerializeField] private CanvasGroup controls;
 
         private LaunchDirectory directory;
-        private List<LocalWorld> worlds;
         private LocalWorld world;
+        private LocalWorld previewedWorld;
         private PortableCharacter character;
         private Action<LocalWorld, PortableCharacter> start;
-        private int worldIndex, characterIndex;
-        private bool selectingWorld;
-        private bool hosting;
+        private LaunchMode mode;
+        private bool selectingWorld, busy;
+        private TitleForest forest;
+        internal bool PublicRoom { get; private set; }
 
         private void Awake()
         {
-            previousWorld.onClick.AddListener(() => ChooseWorld(-1));
-            nextWorld.onClick.AddListener(() => ChooseWorld(1));
-            newWorld.onClick.AddListener(NewWorld);
-            useWorld.onClick.AddListener(UseWorld);
-            previousCharacter.onClick.AddListener(() => ChooseCharacter(-1));
-            nextCharacter.onClick.AddListener(() => ChooseCharacter(1));
-            newCharacter.onClick.AddListener(CreateCharacter);
-            editCharacter.onClick.AddListener(EditCharacter);
-            launch.onClick.AddListener(Launch);
+            forest = FindFirstObjectByType<TitleForest>();
+            newWorld.onClick.AddListener(() =>
+            {
+                status.text = "";
+                creationPanel.SetActive(true);
+                worldName.SetTextWithoutNotify("");
+                worldName.ActivateInputField();
+            });
+            cancelWorld.onClick.AddListener(CloseCreation);
+            saveWorld.onClick.AddListener(CreateWorld);
+            worldName.onSubmit.AddListener(_ => CreateWorld());
+            visibility.onClick.AddListener(() => SetPublic(!PublicRoom));
+            newCharacter.onClick.AddListener(() => OpenCharacterEditor(PortableCharacter.New(), CharacterCreationMode.NewProfile));
+            editCharacter.onClick.AddListener(() => OpenCharacterEditor(character, CharacterCreationMode.EditProfile));
+            launch.onClick.AddListener(Continue);
         }
 
-        internal void Open(LaunchDirectory catalog, List<LocalWorld> choices, Action<LocalWorld, PortableCharacter> begin, bool hosting)
+        internal void Open(LaunchDirectory catalog, LaunchMode selection, Action<LocalWorld, PortableCharacter> begin,
+            string destinationName = null, string worldKey = null)
         {
             directory = catalog;
-            worlds = choices;
+            mode = selection;
             start = begin;
-            this.hosting = hosting;
+            world = mode == LaunchMode.Join ? null : directory.SoloWorld;
+            previewedWorld = null;
+            character = directory.PreferredCharacter(worldKey);
+            destination.text = destinationName ?? "";
+            SetPublic(false);
+            CloseCreation();
+            busy = false;
+            controls.interactable = true;
+            Show(mode == LaunchMode.Host);
+        }
+
+        private void SetPublic(bool value)
+        {
+            PublicRoom = value;
+            visibilityValue.text = value ? "공개" : "친구만";
+        }
+
+        private void Show(bool chooseWorld)
+        {
+            selectingWorld = chooseWorld;
             status.text = "";
-            world = null;
-            character = null;
-            if (worlds == null)
-            {
-                ShowCharacter();
-                return;
-            }
-            if (worlds.Count > 0)
-            {
-                worldIndex = 0;
-                world = worlds[worldIndex];
-            }
-            else
-                NewWorld();
-            ShowWorld();
+            worldPanel.SetActive(chooseWorld || mode == LaunchMode.Solo);
+            characterPanel.SetActive(!chooseWorld);
+            hostOptions.SetActive(chooseWorld);
+            destinationPanel.SetActive(!chooseWorld && mode != LaunchMode.Solo);
+            if (worldPanel.activeSelf)
+                RefreshWorlds();
+            if (characterPanel.activeSelf)
+                RefreshCharacters();
+            launchLabel.text = chooseWorld ? "다음" : mode == LaunchMode.Solo ? "이대로 시작" : "시작하기";
+            if (mode != LaunchMode.Solo)
+                forest?.ShowGuest(chooseWorld ? null : character);
+            RefreshActions();
         }
 
         internal bool Back()
         {
-            if (worlds == null || selectingWorld)
+            if (creationPanel.activeSelf)
+            {
+                CloseCreation();
+                return true;
+            }
+            if (mode != LaunchMode.Host || selectingWorld)
                 return false;
-            ShowWorld();
+            Show(true);
             return true;
         }
 
-        internal void SetBusy(bool busy)
+        private void CloseCreation()
         {
-            busy |= CharacterCreationFlow.IsOpen;
-            launch.interactable = editCharacter.interactable = !busy && character != null;
-            previousCharacter.interactable = nextCharacter.interactable = !busy && directory != null && directory.characters.Count > 0;
-            newCharacter.interactable = !busy;
+            creationPanel.SetActive(false);
+            status.text = "";
         }
 
-        private void ShowWorld()
+        internal void SetBusy(bool value)
         {
-            selectingWorld = true;
-            worldPanel.SetActive(true);
-            characterPanel.SetActive(false);
-            UpdateWorldChoice();
-        }
-
-        private void ChooseWorld(int direction)
-        {
-            if (worlds.Count == 0)
+            if (value == busy)
                 return;
-            worldIndex = worldIndex < 0 ? (direction > 0 ? 0 : worlds.Count - 1)
-                : (worldIndex + direction + worlds.Count) % worlds.Count;
-            world = worlds[worldIndex];
-            UpdateWorldChoice();
+            busy = value;
+            controls.interactable = !busy;
+            RefreshActions();
         }
 
-        private void NewWorld()
+        private void RefreshActions()
         {
-            worldIndex = -1;
-            world = LocalWorld.New();
-            UpdateWorldChoice();
+            bool validWorld = mode == LaunchMode.Join || world != null;
+            launch.interactable = !busy && validWorld && (selectingWorld || character != null);
+            editCharacter.interactable = !busy && character != null;
         }
 
-        private void UpdateWorldChoice()
+        private void RefreshWorlds()
         {
-            bool draft = worldIndex < 0;
-            worldChoice.text = draft ? "새 월드" : world.name;
-            worldName.gameObject.SetActive(draft);
-            if (draft)
-                worldName.SetTextWithoutNotify(world.name);
-            bool setCapacity = hosting && !world.HasSave;
-            worldCapacityRow.SetActive(setCapacity);
-            if (setCapacity)
+            worldList.Populate(directory.worlds, w => w.name, w => w.HasSave ? "이어하기" : "새로운 여정",
+                w =>
+                {
+                    if (world == w)
+                        return;
+                    if (mode == LaunchMode.Solo && !Store(w, character))
+                        return;
+                    world = w;
+                    RefreshWorldChoice(false);
+                }, "아직 월드가 없어요.");
+            RefreshWorldChoice(true);
+        }
+
+        private void RefreshWorldChoice(bool reveal)
+        {
+            worldList.Highlight(directory.worlds.IndexOf(world), reveal);
+            worldChoice.text = world?.name ?? "월드 미선택";
+            bool needsLimit = selectingWorld && world != null && !world.HasSave;
+            worldCapacityRow.SetActive(needsLimit);
+            if (needsLimit)
             {
-                int limit = WorldCapacity.IsValid(world.initialCharacterLimit) ? world.initialCharacterLimit : WorldCapacity.DefaultNewWorld;
-                worldCapacity.SetTextWithoutNotify(limit.ToString());
+                int limit = world.initialCharacterLimit;
+                worldCapacity.SetTextWithoutNotify((WorldCapacity.IsValid(limit) ? limit : WorldCapacity.DefaultNewWorld).ToString());
             }
             status.text = "";
-            previousWorld.interactable = nextWorld.interactable = worlds.Count > 0;
+            RefreshActions();
         }
 
-        private void UseWorld()
+        private void CreateWorld()
         {
-            if (world == null)
+            if (!creationPanel.activeSelf || busy)
                 return;
-            if (worldCapacityRow.activeSelf)
+            string name = PortableCharacter.CleanName(worldName.text, "");
+            if (name.Length == 0)
             {
-                if (!int.TryParse(worldCapacity.text, out int limit) || !WorldCapacity.IsValid(limit))
-                {
-                    status.text = $"캐릭터 정원을 1명부터 {WorldCapacity.MaxCharacters}명까지 입력해 주세요.";
-                    return;
-                }
-                world.initialCharacterLimit = limit;
+                status.text = "월드 이름을 입력해 주세요.";
+                return;
             }
-            if (worldIndex < 0)
-                world.name = PortableCharacter.CleanName(worldName.text, "새 월드");
-            status.text = "";
-            ShowCharacter();
+            var draft = LocalWorld.New();
+            draft.name = name;
+            if (!Store(draft, mode == LaunchMode.Solo ? character : null))
+                return;
+            world = draft;
+            CloseCreation();
+            RefreshWorlds();
         }
 
-        private void ShowCharacter()
+        private void RefreshCharacters()
         {
-            selectingWorld = false;
-            worldPanel.SetActive(false);
-            characterPanel.SetActive(true);
-            if (character == null && directory.characters.Count > 0)
-                SetCharacter(0);
-            else
-                UpdateCharacterChoice();
-        }
-
-        private void ChooseCharacter(int direction)
-        {
-            int count = directory.characters.Count;
-            if (count > 0)
-                SetCharacter(characterIndex < 0 ? (direction > 0 ? 0 : count - 1) : (characterIndex + direction + count) % count);
-        }
-
-        private void SetCharacter(int index)
-        {
-            characterIndex = index;
-            var saved = directory.characters[index];
-            character = new PortableCharacter { id = saved.id, name = saved.name, look = saved.look.Validated() };
-            UpdateCharacterChoice();
-        }
-
-        private void CreateCharacter()
-        {
-            var draft = PortableCharacter.New();
-            OpenCharacterEditor(draft, -1, CharacterCreationMode.NewProfile);
-        }
-
-        private void EditCharacter()
-        {
-            if (character != null)
-                OpenCharacterEditor(character, characterIndex, CharacterCreationMode.EditProfile);
-        }
-
-        private void OpenCharacterEditor(PortableCharacter draft, int index, CharacterCreationMode mode)
-        {
-            if (!CharacterCreationFlow.Open(this, mode,
-                draft.name, draft.look, 1, result =>
+            characterList.Populate(directory.characters, c => c.name,
+                c => c.look.body == 0 ? "타입 1" : "타입 2", c =>
                 {
-                    if (result.HasValue)
-                    {
-                        character = new PortableCharacter { id = draft.id, name = result.Value.Name, look = result.Value.Look };
-                        characterIndex = index;
-                        status.text = "";
-                    }
-                    UpdateCharacterChoice();
+                    if (c == character || mode == LaunchMode.Solo && !Store(world, c))
+                        return;
+                    character = c;
+                    RefreshCharacterChoice(false);
+                    if (mode != LaunchMode.Solo)
+                        forest?.ShowGuest(character);
+                }, "아직 캐릭터가 없어요.");
+            RefreshCharacterChoice(true);
+        }
+
+        private void RefreshCharacterChoice(bool reveal)
+        {
+            characterList.Highlight(directory.characters.IndexOf(character), reveal);
+            characterChoice.text = character?.name ?? "캐릭터 미선택";
+            status.text = "";
+            RefreshActions();
+        }
+
+        private void OpenCharacterEditor(PortableCharacter draft, CharacterCreationMode editor)
+        {
+            if (draft == null || busy)
+                return;
+            if (!CharacterCreationFlow.Open(this, editor, draft.name, draft.look, 1, result =>
+                {
+                    if (!result.HasValue)
+                        return;
+                    var created = new PortableCharacter { id = draft.id, name = result.Value.Name, look = result.Value.Look };
+                    if (!Store(mode == LaunchMode.Solo ? world : null, created))
+                        return;
+                    character = created;
+                    RefreshCharacters();
+                    if (mode != LaunchMode.Solo)
+                        forest?.ShowGuest(character);
                 }))
                 status.text = "캐릭터 편집 화면을 열지 못했어요.";
         }
 
-        private void UpdateCharacterChoice()
+        private bool Store(LocalWorld selected, PortableCharacter profile)
         {
-            if (character == null)
-            {
-                characterIndex = -1;
-                characterChoice.text = "캐릭터를 만들어 주세요.";
-            }
-            else
-            {
-                characterChoice.text = characterIndex < 0 ? character.name :
-                    $"{characterIndex + 1}/{directory.characters.Count}  {character.name}";
-            }
-            SetBusy(false);
+            if (directory.Store(selected, profile, out var error, selectSolo: mode == LaunchMode.Solo))
+                return true;
+            status.text = "월드와 캐릭터 목록을 저장하지 못했어요.";
+            Debug.LogWarning(error);
+            return false;
         }
 
-        private void Launch()
+        private void Continue()
         {
-            if (character == null || CharacterCreationFlow.IsOpen)
+            if (busy || !launch.interactable || CharacterCreationFlow.BlocksGameplay || creationPanel.activeSelf)
                 return;
-            character.look = character.look.Validated();
-            if (!directory.Store(world, character, out var error))
+            if (selectingWorld)
             {
-                status.text = "월드와 캐릭터 선택을 저장하지 못했어요.";
-                Debug.LogWarning(error);
+                if (worldCapacityRow.activeSelf)
+                {
+                    if (!int.TryParse(worldCapacity.text, out int limit) || !WorldCapacity.IsValid(limit))
+                    {
+                        status.text = $"캐릭터 정원을 1명부터 {WorldCapacity.MaxCharacters}명까지 입력해 주세요.";
+                        return;
+                    }
+                    world.initialCharacterLimit = limit;
+                }
+                destination.text = world.name;
+                if (world != previewedWorld)
+                {
+                    character = directory.PreferredCharacter(world.Key);
+                    previewedWorld = world;
+                }
+                Show(false);
                 return;
             }
             status.text = "";

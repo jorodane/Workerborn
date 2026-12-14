@@ -66,7 +66,7 @@ namespace Workerborn
             if (spoken.Count == RecentMessages)
                 spoken.RemoveAt(0);
             spoken.Add(message);
-            shownUntil = Mathf.Max(shownUntil, Time.unscaledTime + ConversationInteraction.ReadingSeconds(message));
+            shownUntil = Mathf.Max(shownUntil, Time.unscaledTime + ConversationInteraction.ReadingSeconds(message) * TitleSettingsView.SpeechDuration);
             speechChanged = true;
         }
 

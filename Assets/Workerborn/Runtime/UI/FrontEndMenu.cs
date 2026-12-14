@@ -1,6 +1,7 @@
-using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace Workerborn
@@ -9,25 +10,38 @@ namespace Workerborn
     {
         [SerializeField] private Button singlePlayer;
         [SerializeField] private Button multiplayer;
-        [SerializeField] private Button invite;
-        [SerializeField] private Button joinFriend;
+        [SerializeField] private Button options;
+        [SerializeField] private Button quit;
+        [SerializeField] private Button confirmQuit;
+        [SerializeField] private Button cancelQuit;
+        [SerializeField] private Button host;
+        [SerializeField] private Button join;
         [SerializeField] private Button joinServer;
         [SerializeField] private Button back;
         [SerializeField] private Button refresh;
+        [SerializeField] private Button next;
         [SerializeField] private Button connect;
         [SerializeField] private GameObject startPanel;
         [SerializeField] private GameObject multiplayerPanel;
-        [SerializeField] private GameObject friendPanel;
+        [SerializeField] private GameObject roomsPanel;
         [SerializeField] private GameObject serverPanel;
-        [SerializeField] private RectTransform friendList;
-        [SerializeField] private UiActionView room;
+        [SerializeField] private GameObject quitPanel;
+        [SerializeField] private TitleListView roomList;
         [SerializeField] private TMP_InputField address;
         [SerializeField] private TMP_Text status;
+        [SerializeField] private TMP_Text heading;
         [SerializeField] private LaunchSetupView setup;
+        [SerializeField] private TitleSettingsView settings;
+
         private VillageSession session;
+        private TitleForest forest;
         private GameObject current, previous;
         private LaunchDirectory directory;
-        private string emptyListMessage, previousMessage;
+        private List<SteamVillageRooms.Room> rooms;
+        private SteamVillageRooms.Room? selectedRoom;
+        private string message;
+        private ulong invitation;
+        private float inviteUntil;
 
         private void Awake()
         {
@@ -37,22 +51,51 @@ namespace Workerborn
                 gameObject.SetActive(false);
                 return;
             }
+            forest = FindFirstObjectByType<TitleForest>();
             directory = LaunchDirectory.Load();
-            singlePlayer.onClick.AddListener(() => SelectProfile(startPanel, true, session.SinglePlayer));
-            multiplayer.onClick.AddListener(() => Show(multiplayerPanel));
-            invite.onClick.AddListener(() => SelectProfile(multiplayerPanel, true, session.HostFriends, true));
-            joinFriend.onClick.AddListener(() => { Show(friendPanel); RefreshFriends(); });
-            joinServer.onClick.AddListener(() => Show(serverPanel));
+            singlePlayer.onClick.AddListener(() =>
+            {
+                previous = startPanel;
+                Show(setup.gameObject, "혼자서 플레이");
+                setup.Open(directory, LaunchMode.Solo, session.SinglePlayer);
+            });
+            multiplayer.onClick.AddListener(() => Show(multiplayerPanel, "다 함께 플레이"));
+            options.onClick.AddListener(() => Show(settings.gameObject, "환경설정"));
+            quit.onClick.AddListener(() => Show(quitPanel, "게임 종료"));
+            confirmQuit.onClick.AddListener(Quit);
+            cancelQuit.onClick.AddListener(Back);
+            host.onClick.AddListener(() =>
+            {
+                previous = multiplayerPanel;
+                Show(setup.gameObject, "방 만들기");
+                setup.Open(directory, LaunchMode.Host, (world, character) => session.HostRoom(world, character, setup.PublicRoom));
+            });
+            join.onClick.AddListener(() => Browse());
+            joinServer.onClick.AddListener(() => Show(serverPanel, "서버 주소로 입장"));
             back.onClick.AddListener(Back);
-            refresh.onClick.AddListener(RefreshFriends);
+            refresh.onClick.AddListener(() => Browse());
+            next.onClick.AddListener(() =>
+            {
+                if (selectedRoom.HasValue)
+                    SelectGuest(selectedRoom.Value);
+            });
             connect.onClick.AddListener(Connect);
             address.onSubmit.AddListener(_ => Connect());
             Show(startPanel);
         }
 
+        private static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
         private void Back()
         {
-            if (CharacterCreationFlow.IsOpen)
+            if (CharacterCreationFlow.BlocksGameplay)
                 return;
             if (session.Busy)
             {
@@ -61,76 +104,137 @@ namespace Workerborn
             }
             if (current == setup.gameObject)
             {
-                if (!setup.Back())
-                    Show(previous);
-                return;
+                if (setup.Back())
+                    return;
+                if (previous == roomsPanel)
+                {
+                    Browse();
+                    return;
+                }
+                if (previous == serverPanel)
+                {
+                    Show(serverPanel, "서버 주소로 입장");
+                    return;
+                }
+                if (previous == startPanel)
+                {
+                    Show(startPanel);
+                    return;
+                }
             }
-            Show(current == multiplayerPanel ? startPanel : multiplayerPanel);
+            if (current == serverPanel)
+                Browse();
+            else if (current == roomsPanel || current == setup.gameObject)
+                Show(multiplayerPanel, "다 함께 플레이");
+            else
+                Show(startPanel);
         }
 
-        private void SelectProfile(GameObject returnTo, bool needsWorld, Action<LocalWorld, PortableCharacter> begin, bool hosting = false)
+        private void Show(GameObject panel, string title = "")
         {
-            previous = returnTo;
-            Show(setup.gameObject);
-            setup.Open(directory, needsWorld ? directory.worlds : null, begin, hosting);
+            if (current != null)
+                session.ClearMenuMessage();
+            if (current == roomsPanel)
+                session.StopBrowsing();
+            current = panel;
+            startPanel.SetActive(panel == startPanel);
+            multiplayerPanel.SetActive(panel == multiplayerPanel);
+            roomsPanel.SetActive(panel == roomsPanel);
+            serverPanel.SetActive(panel == serverPanel);
+            settings.gameObject.SetActive(panel == settings.gameObject);
+            quitPanel.SetActive(panel == quitPanel);
+            setup.gameObject.SetActive(panel == setup.gameObject);
+            back.gameObject.SetActive(panel != startPanel && panel != quitPanel);
+            heading.text = title;
+            message = "";
+            invitation = 0;
+            forest?.ShowGuest(null);
+            var shot = panel == startPanel || panel == settings.gameObject || panel == quitPanel
+                ? TitleForest.Shot.Hearth
+                : panel == setup.gameObject && previous == startPanel ? TitleForest.Shot.Tannery : TitleForest.Shot.Chair;
+            forest?.LookAt(shot);
+        }
+
+        private void Browse(ulong invited = 0)
+        {
+            Show(roomsPanel, "입장하기");
+            invitation = invited;
+            inviteUntil = Time.unscaledTime + 8f;
+            if (!session.BrowseRooms(RefreshRooms, invited))
+                invitation = 0;
+            RefreshRooms();
+        }
+
+        private void RefreshRooms()
+        {
+            if (current != roomsPanel)
+                return;
+            rooms = session.Rooms();
+            if (invitation != 0 && rooms.Count > 0)
+            {
+                SelectGuest(rooms[0]);
+                return;
+            }
+            string empty = invitation != 0 ? "초대받은 월드를 확인하는 중…" :
+                session.SearchingRooms ? "친구와 공개 월드를 찾는 중…" : "지금 입장할 수 있는 월드가 없어요.";
+            roomList.Populate(rooms, r => r.Name, r => r.Detail, SelectRoom, empty);
+            int index = rooms.FindIndex(r => r.Lobby == selectedRoom?.Lobby);
+            selectedRoom = index >= 0 ? rooms[index] : null;
+            roomList.Highlight(index, true);
+            next.interactable = selectedRoom.HasValue;
+        }
+
+        private void SelectRoom(SteamVillageRooms.Room room)
+        {
+            selectedRoom = room;
+            roomList.Highlight(rooms.FindIndex(r => r.Lobby == room.Lobby), false);
+            next.interactable = true;
+        }
+
+        private void SelectGuest(SteamVillageRooms.Room room)
+        {
+            previous = invitation == 0 ? roomsPanel : multiplayerPanel;
+            Show(setup.gameObject, "캐릭터 선택");
+            setup.Open(directory, LaunchMode.Join, (_, character) => session.JoinRoom(room, character), room.Name, room.Key);
         }
 
         private void Connect()
         {
-            if (session.Busy)
+            if (session.Busy || current != serverPanel)
                 return;
-            if (!VillageTcpPeer.TryEndpoint(address.text, out _, out _))
+            if (!VillageTcpPeer.TryEndpoint(address.text, out string server, out int port))
             {
-                emptyListMessage = "서버 주소를 확인해 주세요. 예: 127.0.0.1:7777";
+                message = "서버 주소를 확인해 주세요.   127.0.0.1:7777";
                 return;
             }
-            string endpoint = address.text;
-            SelectProfile(serverPanel, false, (_, character) => session.JoinDedicated(endpoint, character));
-        }
-
-        private void Show(GameObject panel)
-        {
-            current = panel;
-            startPanel.SetActive(panel == startPanel);
-            multiplayerPanel.SetActive(panel == multiplayerPanel);
-            friendPanel.SetActive(panel == friendPanel);
-            serverPanel.SetActive(panel == serverPanel);
-            setup.gameObject.SetActive(panel == setup.gameObject);
-            emptyListMessage = null;
-            session.ClearMenuMessage();
-            back.gameObject.SetActive(panel != startPanel);
-        }
-
-        private void RefreshFriends()
-        {
-            emptyListMessage = null;
-            InventoryWindowView.Clear(friendList);
-            var rooms = session.FriendRooms();
-            foreach (var friend in rooms)
-                Instantiate(room, friendList).Bind(friend.Name, () =>
-                    SelectProfile(friendPanel, false, (_, character) => session.JoinFriend(friend.Lobby, character)));
-            if (rooms.Count == 0)
-                emptyListMessage = "열려 있는 친구 방이 없어요.";
+            string endpoint = $"{server}:{port}";
+            previous = serverPanel;
+            Show(setup.gameObject, "캐릭터 선택");
+            setup.Open(directory, LaunchMode.Join, (_, character) => session.JoinDedicated(endpoint, character), endpoint, "tcp:" + endpoint);
         }
 
         private void Update()
         {
-            if (CharacterCreationFlow.IsOpen)
+            if (CharacterCreationFlow.BlocksGameplay)
                 return;
+            if (Keyboard.current?.escapeKey.wasPressedThisFrame == true && current != startPanel)
+                Back();
             if (session.TryTakeInvite(out ulong lobby))
-                SelectProfile(multiplayerPanel, false, (_, character) => session.JoinFriend(lobby, character));
-            bool ready = !session.Busy;
-            singlePlayer.interactable = multiplayer.interactable = invite.interactable = joinServer.interactable =
-                joinFriend.interactable = refresh.interactable = connect.interactable = ready;
-            address.interactable = ready;
-            if (current == setup.gameObject)
-                setup.SetBusy(!ready);
-            string message = string.IsNullOrEmpty(session.MenuMessage) ? emptyListMessage : session.MenuMessage;
-            if (message != previousMessage)
+                Browse(lobby);
+            if (invitation != 0 && Time.unscaledTime > inviteUntil)
             {
-                status.text = message ?? "";
-                previousMessage = message;
+                Browse();
+                message = "초대받은 방을 찾을 수 없어요.";
             }
+            if (current == setup.gameObject)
+                setup.SetBusy(session.Busy);
+            status.text = string.IsNullOrEmpty(session.MenuMessage) ? message : session.MenuMessage;
+        }
+
+        private void OnDestroy()
+        {
+            if (session != null && current == roomsPanel)
+                session.StopBrowsing();
         }
     }
 }

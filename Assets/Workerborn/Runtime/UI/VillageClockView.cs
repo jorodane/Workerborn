@@ -116,13 +116,13 @@ namespace Workerborn
                 shownMinute = minute;
                 shown24Hour = use24Hour;
                 timeText.text = TimeLabel(minute);
-                weatherText.text = $"{state.OutdoorTemperature:0.#}°C";
+                weatherText.text = TitleSettingsView.Temperature(state.OutdoorTemperature);
                 weatherIcon.Weather(game.WeatherName);
-                weatherIcon.GetComponent<UiHoverHint>().Text = $"{game.WeatherName} · {state.OutdoorTemperature:0.#}°C";
+                weatherIcon.GetComponent<UiHoverHint>().Text = $"{game.WeatherName} · {TitleSettingsView.Temperature(state.OutdoorTemperature)}";
                 var needs = state.Rules.Needs;
                 temperatureGauge.Temperature(state.OutdoorTemperature, needs.comfortLow, needs.comfortHigh);
-                temperatureGauge.GetComponent<UiHoverHint>().Text = $"추움 ↔ 더움 · {state.OutdoorTemperature:0.#}°C";
-                clockFace.GetComponent<UiHoverHint>().Text = $"{timeText.text} · 하루는 PM 09:00에 시작해요.";
+                temperatureGauge.GetComponent<UiHoverHint>().Text = $"추움 ↔ 더움 · {TitleSettingsView.Temperature(state.OutdoorTemperature)}";
+                clockFace.GetComponent<UiHoverHint>().Text = $"{timeText.text} · 하루는 {TimeLabel(VillageCalendar.DayStartMinute)}에 시작해요.";
             }
             if (shownDay != state.Day)
             {

@@ -144,7 +144,8 @@ namespace Workerborn
             }
             farmSites = mapRoot.GetComponentsInChildren<VillageFarmSite>(true);
             npcs.AddRange(mapRoot.GetComponentsInChildren<VillageInteractable>(true));
-            Session.InitializeAuthority(CreateVillageRules(), AuthoredSites(), spawnPoint.position, rebirthZone);
+            if (!Session.InitializeAuthority(CreateVillageRules(), AuthoredSites(), spawnPoint.position, rebirthZone))
+                return;
             ApplyMapEra(Session.AuthorityEra);
             Session.SeedHarvestSites(mapRoot.GetComponentsInChildren<HarvestableCrop>(true));
             InitializeMounts(headless: true);

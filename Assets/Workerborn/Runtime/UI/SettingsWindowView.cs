@@ -6,8 +6,8 @@ namespace Workerborn
 {
     public sealed class SettingsWindowView : VillageWindowView
     {
-        private const string VolumeKey = "Workerborn.Settings.MasterVolume";
-        private const string FullscreenKey = "Workerborn.Settings.Fullscreen";
+        internal const string VolumeKey = "Workerborn.Settings.MasterVolume";
+        internal const string FullscreenKey = "Workerborn.Settings.Fullscreen";
         internal const string Clock24HourKey = "Workerborn.Settings.Clock24Hour";
         internal static bool Use24HourClock => PlayerPrefs.GetInt(Clock24HourKey, 0) != 0;
         [SerializeField] private Slider volume;
@@ -23,6 +23,7 @@ namespace Workerborn
         {
             if (Application.isBatchMode || VillageSession.BootDedicated)
                 return;
+            TitleSettingsView.RestoreVideo();
             AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumeKey, AudioListener.volume));
             if (PlayerPrefs.HasKey(FullscreenKey))
                 Screen.fullScreen = PlayerPrefs.GetInt(FullscreenKey) != 0;

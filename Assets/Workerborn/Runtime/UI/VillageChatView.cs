@@ -46,6 +46,11 @@ namespace Workerborn
 
         internal void Bind(Func<string, bool> post, RectTransform chatLayer)
         {
+            if (TitleSettingsView.LargeChat && submit == null)
+            {
+                messages.fontSize *= 1.25f;
+                recentMessages.fontSize *= 1.25f;
+            }
             submit = post;
             chatPlaceholder = (input.placeholder as TMP_Text)?.text;
             layer = chatLayer;

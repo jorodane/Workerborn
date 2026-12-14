@@ -158,9 +158,32 @@ count=0
 for path in [*(CONTENT/'Prefabs').rglob('*.prefab'),*(CONTENT/'Data').rglob('*.asset')]:count+=validate(path)
 count+=validate(creation_scene)
 count+=validate(CONTENT/'Scenes/MainMenu.unity')
+menu_rows={row['_id']:row for row in documents(ui/'MainMenu.prefab')}
+def menu_ref(ref):
+    return body(menu_rows[ref['fileID']])
+def menu_views(script):
+    return [body(row) for row in menu_rows.values() if GUIDS.get(body(row).get('m_Script',{}).get('guid')) ==
+            CONTENT/f'Runtime/UI/{script}.cs']
+menu,=menu_views('FrontEndMenu')
+assert menu_ref(menu['startPanel'])['m_IsActive']==1
+assert all(menu_ref(menu[key])['m_IsActive']==0 for key in ('multiplayerPanel','roomsPanel','serverPanel','quitPanel'))
+assert len(menu_ref(menu['settings'])['categories'])==6
+assert len(menu_views('TitleListView'))==3
+for view in menu_views('TitleListView'):
+    assert menu_ref(menu_ref(view['template'])['m_GameObject'])['m_IsActive']==0
+for row in menu_rows.values():
+    graphic=body(row)
+    if 'm_RaycastTarget' in graphic:
+        owner=menu_ref(graphic['m_GameObject'])
+        assert any('CanvasRenderer' in menu_rows[c['component']['fileID']] for c in owner['m_Component']),owner['m_Name']
+forest,=[body(row) for row in documents(CONTENT/'Scenes/MainMenu.unity')
+         if GUIDS.get(body(row).get('m_Script',{}).get('guid'))==CONTENT/'Runtime/UI/TitleForest.cs']
+assert all(forest[key]['fileID'] for key in fields_for('TitleForest'))
+assert len({forest[key]['fileID'] for key in ('hearth','tannery','chair')})==3
 hud_rows={row['_id']:body(row) for row in documents(hud)}
-for image_id in (801040004,801040009):
-    assert hud_rows[image_id]['m_Color']['a']==0 and hud_rows[image_id]['m_RaycastTarget']==0
+# The transparent clock opens the calendar. The schedule backing is decorative.
+for image_id,clickable in ((801040004,1),(801040009,0)):
+    assert hud_rows[image_id]['m_Color']['a']==0 and hud_rows[image_id]['m_RaycastTarget']==clickable
 job_rows={row['_id']:body(row) for row in documents(ui/'PartTimeScheduleRow.prefab')}
 job_view=next(row for row in job_rows.values() if GUIDS.get(row.get('m_Script',{}).get('guid'))==
               CONTENT/'Runtime/UI/PartTimeScheduleRowView.cs')

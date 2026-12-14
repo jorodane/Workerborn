@@ -85,7 +85,7 @@
   },
   "MainMenu": {
     "path": "Assets/Workerborn/Prefabs/UI/MainMenu.prefab",
-    "component": 100293
+    "component": 100610
   },
   "EraWindow": {
     "path": "Assets/Workerborn/Prefabs/UI/EraWindow.prefab",

@@ -197,7 +197,9 @@ namespace Workerborn
                 {
                     IsOrbiting = true;
                     appearanceFocusZoom = false;
-                    Vector2 delta = WorkerbornInput.Look;
+                    Vector2 delta = WorkerbornInput.Look * TitleSettingsView.CameraSpeed;
+                    if (TitleSettingsView.InvertY)
+                        delta.y = -delta.y;
                     yaw += delta.x * orbitSensitivity;
                     pitch = Mathf.Clamp(pitch - delta.y * orbitSensitivity, pitchLimits.x, pitchLimits.y);
                 }

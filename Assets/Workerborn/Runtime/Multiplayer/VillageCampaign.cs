@@ -187,6 +187,7 @@ namespace Workerborn
                         profile.character.ClearAbandonedResources();
                     // No editor is connected when a saved campaign opens.
                     profile.character.DiscardAppearanceEdit();
+                    AlignSavedNutrition(profile.character);
                     ApplyWorld(profile.character);
                     if (VillageState.Restore(profile.character, rules).CampClearingFound)
                         World.campClearingFound = true;
@@ -722,6 +723,19 @@ namespace Workerborn
             profile.character.ArriveAtSpawn(rules, spawn.X, spawn.Z);
         }
 
+        // A profile captured after the shared clock was sampled can carry a
+        // later digestion tick. Check its own recorded time before ApplyWorld
+        // replaces that clock. Live checkpoints still use the server's time.
+        private void AlignSavedNutrition(VillageSave save)
+        {
+            if (save.day < 1 || save.day > 1000000 || !float.IsFinite(save.minute) ||
+                save.minute < 0 || save.minute >= VillageCalendar.MinutesPerDay)
+                return;
+            double capturedAt = VillageCalendar.Clock(save.day, save.minute);
+            if (save.nutritionAt > World.Clock && save.nutritionAt <= capturedAt + VillageCalendar.SaveClockTolerance)
+                save.nutritionAt = World.Clock;
+        }
+
         private void ApplyWorld(VillageSave save)
         {
             if (string.IsNullOrEmpty(save.mapId))
@@ -760,7 +774,10 @@ namespace Workerborn
         public CampaignRecord Export()
         {
             foreach (var profile in profiles.Values)
+            {
+                AlignSavedNutrition(profile.character);
                 ApplyWorld(profile.character);
+            }
             return new CampaignRecord
             {
                 schema = CampaignRecord.CurrentSchema, worldId = WorldId, firstArrivalRecorded = firstArrivalRecorded,

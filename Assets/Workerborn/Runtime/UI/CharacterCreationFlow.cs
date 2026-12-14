@@ -45,6 +45,7 @@ namespace Workerborn
         private static int resumeAfterFrame = -1;
         internal static bool IsOpen => current != null;
         internal static bool BlocksGameplay => IsOpen || Time.frameCount <= resumeAfterFrame;
+        internal static bool ShowingProfileStage => current?.View != null && current.View.AppearanceActor != null;
         internal static bool AllowsCamera => current?.View?.AllowsEditorInput == true && !current.Closing;
         internal static bool AllowsCameraFor(VillagePrototype game) => AllowsCamera && current.Owner == game;
         internal static bool AllowsInput(string action) => !BlocksGameplay || AllowsCamera &&

@@ -123,7 +123,7 @@ namespace Workerborn
         internal bool AwaitingAutomaticHarvest => waitingForRequest != 0 && waitingForAutomaticHarvest;
         public string SessionLabel => kind switch
         {
-            SessionKind.SteamFriends => "Steam 친구 방",
+            SessionKind.SteamFriends => "Steam 방",
             SessionKind.Dedicated => "데디케이티드 서버",
             _ => "싱글플레이"
         };
@@ -144,7 +144,7 @@ namespace Workerborn
         private TcpClient dialingClient;
         private Task dialing;
         private FileStream saveLock;
-        private string savePath, dedicatedWorldKey, joinName, localIdentity;
+        private string savePath, dedicatedWorldKey, joinName, localIdentity, visitKey;
         private LocalWorld selectedWorld;
         private float lastHostMessage, nextNetwork, nextSave, connectBy, requestBy, nextHello, leaveBy;
         private int requestSequence, waitingForRequest, operationGeneration;
@@ -215,49 +215,55 @@ namespace Workerborn
                 FailConnect("접속을 취소했어요.");
         }
 
-        public void HostFriends(LocalWorld world, PortableCharacter character)
+        public void HostRoom(LocalWorld world, PortableCharacter character, bool isPublic)
         {
-            if (Busy || Online || !RequireSteam())
+            if (Busy || Online || world == null || character == null || !RequireSteam())
                 return;
             Select(world, character);
-            BeginConnect(SessionKind.SteamFriends, "Steam 친구 방을 여는 중…");
+            BeginConnect(SessionKind.SteamFriends, isPublic ? "공개 방을 여는 중…" : "친구 방을 여는 중…");
             int generation = operationGeneration;
-            steam.Host(ProtocolVersion, success =>
+            steam.Host(world, isPublic, success =>
             {
                 if (generation != operationGeneration)
                     return;
                 if (!success)
                 {
-                    FailConnect("Steam 친구 방을 만들지 못했어요.");
+                    FailConnect("Steam 방을 만들지 못했어요.");
                     return;
                 }
-                inviteWhenReady = true;
+                inviteWhenReady = !isPublic;
                 OpenVillage();
             });
         }
 
-        public IReadOnlyList<SteamVillageRooms.FriendRoom> FriendRooms()
+        internal bool BrowseRooms(Action changed, ulong invitation = 0)
         {
             if (Busy || Online || !RequireSteam())
-                return Array.Empty<SteamVillageRooms.FriendRoom>();
+                return false;
             MenuMessage = "";
-            return steam.Friends();
+            steam.Browse(ProtocolVersion, changed, invitation);
+            return true;
         }
 
-        public void JoinFriend(ulong lobby, PortableCharacter character)
+        internal bool SearchingRooms => steam.Searching;
+        internal List<SteamVillageRooms.Room> Rooms() => steam.Rooms(ProtocolVersion);
+        internal void StopBrowsing() => steam.StopBrowsing();
+
+        public void JoinRoom(SteamVillageRooms.Room room, PortableCharacter character)
         {
-            if (Busy || Online || lobby == 0 || !RequireSteam())
+            if (Busy || Online || room.Lobby == 0 || character == null || !RequireSteam())
                 return;
             Select(null, character);
-            BeginConnect(SessionKind.SteamFriends, "Steam 친구 방에 접속하는 중…");
+            visitKey = room.Key;
+            BeginConnect(SessionKind.SteamFriends, "Steam 방에 접속하는 중…");
             int generation = operationGeneration;
-            steam.Join(lobby, ProtocolVersion, success =>
+            steam.Join(room.Lobby, ProtocolVersion, success =>
             {
                 if (generation != operationGeneration)
                     return;
                 if (!success || steam.Owner == 0 || steam.Owner == steam.User)
                 {
-                    FailConnect("친구 방을 열 수 없어요. 친구의 게임 버전과 방 상태를 확인해 주세요.");
+                    FailConnect("방에 입장할 수 없어요. 게임 버전과 방 상태를 확인해 주세요.");
                     return;
                 }
                 host = new Connection { Steam = steam.Owner };
@@ -267,7 +273,7 @@ namespace Workerborn
 
         public void JoinDedicated(string address, PortableCharacter character)
         {
-            if (Busy || Online)
+            if (Busy || Online || character == null)
                 return;
             if (!VillageTcpPeer.TryEndpoint(address, out string server, out int port))
             {
@@ -275,6 +281,7 @@ namespace Workerborn
                 return;
             }
             Select(null, character);
+            visitKey = $"tcp:{server}:{port}";
             BeginConnect(SessionKind.Dedicated, "데디케이티드 서버에 접속하는 중…");
             dialingClient = new TcpClient(AddressFamily.InterNetwork);
             try { dialing = dialingClient.ConnectAsync(server, port); }
@@ -340,7 +347,7 @@ namespace Workerborn
                 new SessionAvatar { x = position.x, y = position.y, z = position.z, yaw = spawn.eulerAngles.y });
         }
 
-        public void InitializeAuthority(VillageRules rules, IReadOnlyDictionary<string, string> sites, Vector3 spawn, RebirthZone cloudArea)
+        public bool InitializeAuthority(VillageRules rules, IReadOnlyDictionary<string, string> sites, Vector3 spawn, RebirthZone cloudArea)
         {
             try
             {
@@ -385,7 +392,8 @@ namespace Workerborn
                     if (!authority.Connect(localIdentity, joinName, out var profile, SelectedCharacter.look))
                     {
                         QueueExit(JoinFailure(localIdentity));
-                        return;
+                        Shutdown(save: false);
+                        return false;
                     }
                     if ((Online || newCharacter) && !SaveWorld())
                     {
@@ -395,18 +403,18 @@ namespace Workerborn
                     }
                     CommitInitial(profile, Online ? authority.Status(localIdentity, true) : null);
                 }
+                return true;
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is ArgumentException || ex is UnauthorizedAccessException ||
                 ex is SocketException || ex is InvalidOperationException || ex is TimeoutException)
             {
                 Debug.LogError("Workerborn could not start the session: " + ex.Message);
+                Shutdown(save: false);
                 if (IsDedicated)
-                {
-                    Shutdown(save: false);
                     Application.Quit(1);
-                }
                 else
                     QueueExit("선택한 월드의 저장 기록을 열지 못했어요.");
+                return false;
             }
         }
 
@@ -516,6 +524,15 @@ namespace Workerborn
         public void Attach(VillagePrototype game)
         {
             village = game;
+            if (SteamHost && !steam.Publish(ProtocolVersion))
+            {
+                QueueExit("Steam에 방을 열지 못했어요. 연결 상태를 확인해 주세요.");
+                return;
+            }
+            string key = selectedWorld?.Key ?? visitKey;
+            if (SelectedCharacter != null && key != null &&
+                !LaunchDirectory.Load().Store(selectedWorld, SelectedCharacter, out var error, !Online, key))
+                Debug.LogWarning("Workerborn could not remember this world selection: " + error);
             InitialCharacter = null;
             FirstWorldArrival = false;
             Busy = false;
@@ -1439,7 +1456,7 @@ namespace Workerborn
                 return false;
             }
             Debug.Log("월드를 저장하고 서버를 종료해요.");
-            QueueExit(IsDedicated ? "" : "월드를 저장하고 친구 방을 닫았어요.");
+            QueueExit(IsDedicated ? "" : "월드를 저장하고 Steam 방을 닫았어요.");
             return true;
         }
 
@@ -1517,6 +1534,7 @@ namespace Workerborn
             authority = null;
             localIdentity = null;
             selectedWorld = null;
+            visitKey = null;
             SelectedCharacter = null;
             joinName = null;
             dedicatedWorldKey = null;

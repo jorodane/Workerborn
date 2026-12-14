@@ -1077,12 +1077,15 @@ namespace Workerborn
                 throw new ArgumentException("Invalid village save.");
             var foundationStage = RestoreFoundationStage(save, rules);
             double worldMinute = VillageCalendar.Clock(save.day, save.minute);
-            if (save.grit < 0 || save.digestion < 0 ||
-                !double.IsFinite(save.nourishment) || save.nourishment < 0d || save.nourishment > FedNourishment ||
-                !double.IsFinite(save.nutritionAt) || save.nutritionAt < -1d || save.nutritionAt > worldMinute ||
-                !double.IsFinite(save.fullness) || save.fullness < 0d)
-                throw new ArgumentException("Invalid nutrition state.");
-            if (!double.IsFinite(save.lifeStartedAt) || save.lifeStartedAt < 0 || save.lifeStartedAt > worldMinute ||
+            if (save.grit < 0 || save.digestion < 0)
+                throw new ArgumentException("Invalid nutrition attributes.");
+            if (!double.IsFinite(save.nourishment) || save.nourishment < 0d || save.nourishment > FedNourishment + .000001d)
+                throw new ArgumentException($"Invalid nourishment: {save.nourishment:R}.");
+            if (!double.IsFinite(save.nutritionAt) || save.nutritionAt < -1d || save.nutritionAt > worldMinute + VillageCalendar.SaveClockTolerance)
+                throw new ArgumentException($"Invalid nutrition timestamp: {save.nutritionAt:R} at {worldMinute:R}.");
+            if (!double.IsFinite(save.fullness) || save.fullness < 0d)
+                throw new ArgumentException($"Invalid fullness: {save.fullness:R}.");
+            if (!double.IsFinite(save.lifeStartedAt) || save.lifeStartedAt < 0 || save.lifeStartedAt > worldMinute + VillageCalendar.SaveClockTolerance ||
                 save.era < 1 || save.era > 1000000 || save.health < 0 || save.health > 1000000 || save.attributePoints < 0 ||
                 save.strength < 0 || save.dexterity < 0 || save.knowledge < 0 ||
                 (long)save.attributePoints + save.strength + save.dexterity + save.knowledge + save.grit + save.digestion > save.level - 1 ||
@@ -1098,15 +1101,15 @@ namespace Workerborn
                 LifeDay = save.lifeDay,
                 Life = save.life,
                 Era = save.era,
-                lifeStartedAt = save.lifeStartedAt,
+                lifeStartedAt = Math.Min(save.lifeStartedAt, worldMinute),
                 AttributePoints = save.attributePoints,
                 Strength = save.strength,
                 Dexterity = save.dexterity,
                 Knowledge = save.knowledge,
                 Grit = save.grit,
                 Digestion = save.digestion,
-                nourishment = save.nourishment,
-                nutritionAt = save.nutritionAt >= 0d ? save.nutritionAt : worldMinute,
+                nourishment = Math.Min(save.nourishment, FedNourishment),
+                nutritionAt = save.nutritionAt >= 0d ? Math.Min(save.nutritionAt, worldMinute) : worldMinute,
                 lastMealAt = double.IsFinite(save.lastMealAt) ? Math.Clamp(save.lastMealAt, -1d, worldMinute) : -1d,
                 fullness = Math.Min(save.fullness, Math.Max(1, rules.Nutrition.fullnessCapacity)),
                 TimberDelivered = save.timberDelivered,

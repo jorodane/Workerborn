@@ -38,7 +38,7 @@ namespace Workerborn
                 view.Nameplate.gameObject.SetActive(false);
                 characterSpeech.Add(speaker, current = new CharacterSpeech { View = view });
             }
-            current.Until = Time.unscaledTime + ConversationInteraction.ReadingSeconds(remark);
+            current.Until = Time.unscaledTime + ConversationInteraction.ReadingSeconds(remark) * TitleSettingsView.SpeechDuration;
             current.View.SetScriptedSpeech(remark);
             LogCharacterSpeech(speaker, remark);
         }

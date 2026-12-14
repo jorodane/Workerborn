@@ -8,6 +8,36 @@ namespace Workerborn.Tests
     public sealed class VillageStateTests
     {
         [Test]
+        public void CampaignAcceptsRoundedNutritionAtAFractionalMinuteWithoutResettingTheProfile()
+        {
+            var rules = new VillageRules { MapId = "refugee_camp" };
+            var sites = new Dictionary<string, string>();
+            var campaign = new VillageCampaign(rules, sites, 0, 0);
+            Assert.That(campaign.Connect("local", "A", out _), Is.True);
+            var record = campaign.Export();
+            record.world.day = 8;
+            record.world.minute = 783.1234f;
+            var saved = record.profiles[0].character;
+            saved.lifeStartedAt = saved.nutritionAt = record.world.Clock + .000061d;
+            saved.nourishment = (float)VillageState.FedNourishment;
+            saved.fullness = 27;
+            var loaded = new VillageCampaign(rules, sites, 0, 0, record);
+            var state = VillageState.Restore(loaded.Profile("local").character, rules);
+            var next = state.Export();
+            Assert.That(next.nutritionAt, Is.EqualTo(loaded.World.Clock));
+            Assert.That(next.lifeStartedAt, Is.EqualTo(loaded.World.Clock));
+            Assert.That(next.nourishment, Is.EqualTo(VillageState.FedNourishment));
+            Assert.That(next.fullness, Is.EqualTo(27));
+            next.nutritionAt += 1;
+            Assert.Throws<ArgumentException>(() => VillageState.Restore(next, rules));
+            next.nutritionAt = double.NaN;
+            Assert.Throws<ArgumentException>(() => VillageState.Restore(next, rules));
+            next.nutritionAt = loaded.World.Clock;
+            next.nourishment = 2;
+            Assert.Throws<ArgumentException>(() => VillageState.Restore(next, rules));
+        }
+
+        [Test]
         public void HarvestDeliveryFailureLeavesStaminaAndProgressIntact()
         {
             var state = new VillageState();

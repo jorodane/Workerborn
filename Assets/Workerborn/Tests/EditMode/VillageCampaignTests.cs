@@ -27,6 +27,34 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void RestoringSeparateProfileAndWorldClocksKeepsFoodWithoutAcceptingFutureCheckpoints()
+        {
+            var rules = Rules();
+            var campaign = new VillageCampaign(rules, Sites, 0f, 0f);
+            Assert.That(campaign.Connect("local", "A", out var player), Is.True);
+            var record = campaign.Export();
+            var save = player.character;
+            VillageCalendar.FromClock(record.world.Clock + 2, out save.day, out save.minute);
+            save.nutritionAt = VillageCalendar.Clock(save.day, save.minute);
+            save.nourishment = .42d;
+            save.fullness = 24d;
+
+            var restored = new VillageCampaign(rules, Sites, 0f, 0f, record);
+            Assert.That(restored.Connect("local", "A", out var loaded), Is.True);
+            Assert.That(loaded.character.nutritionAt, Is.EqualTo(record.world.Clock));
+            Assert.That(loaded.character.fullness, Is.EqualTo(24d));
+            Assert.That(loaded.character.nourishment, Is.EqualTo(.42d));
+
+            var checkpoint = VillageState.Restore(loaded.character, rules).Export();
+            VillageCalendar.FromClock(record.world.Clock + 2, out checkpoint.day, out checkpoint.minute);
+            checkpoint.nutritionAt = VillageCalendar.Clock(checkpoint.day, checkpoint.minute);
+            Assert.That(restored.Checkpoint("local", checkpoint), Is.False);
+            Assert.That(loaded.character.nutritionAt, Is.EqualTo(record.world.Clock));
+            save.nutritionAt = record.world.Clock + 2;
+            Assert.Throws<ArgumentException>(() => new VillageCampaign(rules, Sites, 0f, 0f, record));
+        }
+
+        [Test]
         public void HomeBedsKeepUniqueOwnersAcrossCheckpointAndReload()
         {
             var rules = Rules();

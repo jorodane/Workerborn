@@ -229,7 +229,11 @@ namespace Workerborn
             {
                 if (IsOnline)
                     MarkOnline();
-                Session.InitializeAuthority(rules, AuthoredSites(), spawnPoint.position, rebirthZone);
+                if (!Session.InitializeAuthority(rules, AuthoredSites(), spawnPoint.position, rebirthZone))
+                {
+                    enabled = false;
+                    return;
+                }
                 restoredWorld = Session.InitialCharacter;
                 firstWorldArrival = restoredWorld != null && Session.FirstWorldArrival;
                 if (restoredWorld != null)
@@ -254,10 +258,12 @@ namespace Workerborn
             navigation.Activate(useBakedData: !HasEraGeometry && !plotBlocksNavigation && State.FarmAvailable && string.IsNullOrEmpty(State.FarmSiteId));
             rebirthZone?.Initialize(this);
             var agent = worker.GetComponent<NavMeshAgent>();
-            agent.enabled = true;
-            if (NavMesh.SamplePosition(SurfacePosition(spawnPoint.position.x, spawnPoint.position.z), out var initialPosition, 2f, NavMesh.AllAreas))
-                agent.Warp(initialPosition.position);
+            // Enabling an agent registers its current transform immediately.
+            // The authored spawn can be several metres below the terrain.
+            agent.enabled = false;
+            worker.transform.position = SurfacePosition(spawnPoint.position.x, spawnPoint.position.z);
             BindWorker(player, worker, State, LocalCharacterId, worldCamera, LegendPlayerId);
+            worker.EnsureNavigation();
             foreach (var npc in npcs)
             {
                 if (npc != null && npc.TryGetComponent<CharacterActor>(out var actor))
@@ -1327,7 +1333,7 @@ namespace Workerborn
         {
             EndAppearancePresentation();
             Session?.Detach(this);
-            if (worker != null)
+            if (worker != null && worker.Village == this)
             {
                 worker.Cancel();
                 worker.GetComponent<NavMeshAgent>().enabled = false;
