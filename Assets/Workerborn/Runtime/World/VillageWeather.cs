@@ -171,7 +171,7 @@ namespace Workerborn
                 "Cloudy" => "흐림",
                 "Overcast" => "흐림",
                 "Rain" => "비",
-                "Light Snow" or "Village Snow" => "눈",
+                "Light Snow" or "VillageSnow" => "눈",
                 _ => profile ?? ""
             };
         }

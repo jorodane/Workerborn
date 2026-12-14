@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: edc9e8ccf7e1f314da24a604c1a11094, type: 3}
-  m_Name: Village Snow
+  m_Name: VillageSnow
   m_EditorClassIdentifier:
   minWeatherTime: 0.125
   maxWeatherTime: 0.33333334

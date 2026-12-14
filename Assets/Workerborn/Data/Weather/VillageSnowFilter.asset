@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3aec3b970597e2c4590919a95c2c199a, type: 3}
-  m_Name: Village Snow Filter
+  m_Name: VillageSnowFilter
   m_EditorClassIdentifier:
   transitionTimeModifier:
     serializedVersion: 2
