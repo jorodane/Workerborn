@@ -84,6 +84,85 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void DeletingAWorldRemovesOnlyItsFilesAndDoesNotResurrectItFromBackup()
+        {
+            var catalog = new LaunchDirectory();
+            var keep = LocalWorld.New();
+            var remove = LocalWorld.New();
+            var hero = PortableCharacter.New();
+            Assert.That(catalog.Store(keep, null, out _), Is.True);
+            Assert.That(catalog.Store(remove, hero, out _, selectSolo: true, visitedWorld: remove.Key), Is.True);
+            Directory.CreateDirectory(VillageSaveStore.WorldFolder);
+            File.WriteAllText(keep.FilePath, "keep");
+            foreach (var suffix in new[] { "", ".bak", ".tmp" })
+                File.WriteAllText(remove.FilePath + suffix, "remove");
+            using (new FileStream(remove.FilePath + ".lock", FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                Assert.That(catalog.DeleteWorld(remove, out _), Is.False);
+            Assert.That(catalog.SoloWorld.id, Is.EqualTo(remove.id));
+            Assert.That(File.ReadAllText(remove.FilePath), Is.EqualTo("remove"));
+            Assert.That(catalog.DeleteWorld(remove, out _), Is.True);
+            Assert.That(catalog.DeleteWorld(remove, out _), Is.False);
+            Assert.That(Directory.GetFiles(VillageSaveStore.WorldFolder), Is.EquivalentTo(new[] { keep.FilePath }));
+            Assert.That(File.ReadAllText(keep.FilePath), Is.EqualTo("keep"));
+            File.Delete(Path.Combine(VillageSaveStore.Folder, "launch.json"));
+            var restored = LaunchDirectory.Load();
+            Assert.That(restored.worlds.Count, Is.EqualTo(1));
+            Assert.That(restored.SoloWorld.id, Is.EqualTo(keep.id));
+            Assert.That(restored.PreferredCharacter().id, Is.EqualTo(hero.id));
+        }
+
+        [Test]
+        public void CatalogWriteFailureRollsBackStagedWorldRecords()
+        {
+            var catalog = new LaunchDirectory();
+            var world = LocalWorld.New();
+            Assert.That(catalog.Store(world, null, out _), Is.True);
+            Directory.CreateDirectory(VillageSaveStore.WorldFolder);
+            File.WriteAllText(world.FilePath, "original");
+            File.WriteAllText(world.FilePath + ".bak", "backup");
+            Directory.CreateDirectory(Path.Combine(VillageSaveStore.Folder, "launch.json.tmp"));
+            Assert.That(catalog.DeleteWorld(world, out _), Is.False);
+            Assert.That(File.ReadAllText(world.FilePath), Is.EqualTo("original"));
+            Assert.That(File.ReadAllText(world.FilePath + ".bak"), Is.EqualTo("backup"));
+            Assert.That(LaunchDirectory.Load().SoloWorld.id, Is.EqualTo(world.id));
+            Assert.That(catalog.SoloWorld, Is.SameAs(world));
+        }
+
+        [Test]
+        public void RemovedCharactersReleaseOnlyTheirOwnLocalSlotsAndForgetVisitChoices()
+        {
+            var catalog = new LaunchDirectory();
+            var keep = PortableCharacter.New();
+            var remove = PortableCharacter.New();
+            var world = LocalWorld.New();
+            Assert.That(catalog.Store(world, keep, out _), Is.True);
+            Assert.That(catalog.Store(world, remove, out _, selectSolo: true, visitedWorld: world.Key), Is.True);
+            var record = new CampaignRecord
+            {
+                profiles = new[]
+                {
+                    new CampaignProfile { identity = "local:" + remove.id },
+                    new CampaignProfile { identity = "steam:" + remove.id },
+                    new CampaignProfile { identity = "local:" + keep.id }
+                }
+            };
+            new LaunchDirectory().RemoveRetiredProfiles(record);
+            Assert.That(record.profiles.Length, Is.EqualTo(3));
+            Assert.That(catalog.DeleteCharacter(remove, out _), Is.True);
+            Assert.That(catalog.DeleteCharacter(remove, out _), Is.False);
+            catalog = LaunchDirectory.Load();
+            Assert.That(catalog.PreferredCharacter(world.Key).id, Is.EqualTo(keep.id));
+            Assert.That(catalog.SoloWorld.id, Is.EqualTo(world.id));
+            catalog.RemoveRetiredProfiles(record);
+            Assert.That(Array.ConvertAll(record.profiles, p => p.identity),
+                Is.EqualTo(new[] { "steam:" + remove.id, "local:" + keep.id }));
+            Assert.That(catalog.DeleteCharacter(catalog.characters[0], out _), Is.True);
+            Assert.That(LaunchDirectory.Load().PreferredCharacter(world.Key), Is.Null);
+            Assert.That(catalog.DeleteWorld(catalog.worlds[0], out _), Is.True);
+            Assert.That(LaunchDirectory.Load().SoloWorld, Is.Null);
+        }
+
+        [Test]
         public void FractionalMinuteNutritionSurvivesUnityJsonRoundTrips()
         {
             var rules = new VillageRules { MapId = "refugee_camp" };

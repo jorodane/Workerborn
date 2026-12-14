@@ -447,7 +447,7 @@ namespace Workerborn
                 if (hint.button != null && hint.button.isActiveAndEnabled &&
                     RectTransformUtility.RectangleContainsScreenPoint((RectTransform)hint.button.transform, pointer) &&
                     game.Targeting?.UiAt(pointer) == hint.button.gameObject)
-                    return hint.label;
+                    return Locale.Text(hint.label);
             return null;
         }
 

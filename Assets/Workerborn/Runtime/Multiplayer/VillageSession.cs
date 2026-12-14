@@ -447,6 +447,8 @@ namespace Workerborn
                     var record = JsonUtility.FromJson<CampaignRecord>(File.ReadAllText(candidate));
                     if (record == null)
                         throw new InvalidDataException("Invalid world save.");
+                    if (!IsDedicated && selectedWorld != null)
+                        LaunchDirectory.Load().RemoveRetiredProfiles(record);
                     var restored = new VillageCampaign(rules, sites, spawn.x, spawn.z, record);
                     if (candidate != savePath && File.Exists(savePath))
                         File.Move(savePath, savePath + ".corrupt-" + DateTime.UtcNow.Ticks);

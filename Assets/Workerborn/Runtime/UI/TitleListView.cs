@@ -13,9 +13,15 @@ namespace Workerborn
         [SerializeField] private TMP_Text empty;
         private readonly List<Button> rows = new List<Button>();
 
+        private TitlePortraits portraits;
+        private void LateUpdate() => portraits?.Tick(scroll.viewport);
+        private void OnDisable() => portraits?.Cancel();
+        private void OnDestroy() => portraits?.Dispose();
+
         internal void Populate<T>(IReadOnlyList<T> entries, Func<T, string> name, Func<T, string> detail,
             Action<T> choose, string emptyMessage)
         {
+            portraits?.BeginList();
             foreach (var row in rows)
             {
                 row.gameObject.SetActive(false);
@@ -30,10 +36,16 @@ namespace Workerborn
                 var labels = row.GetComponentsInChildren<TMP_Text>(true);
                 labels[0].text = name(entry);
                 labels[1].text = detail(entry);
+                if (entry is PortableCharacter character)
+                {
+                    portraits ??= new TitlePortraits();
+                    portraits.Register(character, row.GetComponentInChildren<RawImage>(true));
+                }
                 row.onClick.AddListener(() => choose(entry));
                 row.gameObject.SetActive(true);
                 rows.Add(row);
             }
+            portraits?.EndList();
         }
 
         internal void Highlight(int index, bool reveal)

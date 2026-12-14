@@ -19,10 +19,10 @@ namespace Workerborn
         public InputActionAsset Actions => runtime;
 
         private InputAction Find(string name) => runtime != null ? runtime.FindAction(name, false) : null;
-        public static bool Pressed(string name) => CharacterCreationFlow.AllowsInput(name) && (Current?.Find(name)?.WasPressedThisFrame() ?? false);
-        public static bool Released(string name) => CharacterCreationFlow.AllowsInput(name) && (Current?.Find(name)?.WasReleasedThisFrame() ?? false);
-        public static bool Held(string name) => CharacterCreationFlow.AllowsInput(name) && (Current?.Find(name)?.IsPressed() ?? false);
-        public static Vector2 Move => !CharacterCreationFlow.AllowsInput("Gameplay/Move") ? Vector2.zero :
+        public static bool Pressed(string name) => !GameplayBindings.Capturing && CharacterCreationFlow.AllowsInput(name) && (Current?.Find(name)?.WasPressedThisFrame() ?? false);
+        public static bool Released(string name) => !GameplayBindings.Capturing && CharacterCreationFlow.AllowsInput(name) && (Current?.Find(name)?.WasReleasedThisFrame() ?? false);
+        public static bool Held(string name) => !GameplayBindings.Capturing && CharacterCreationFlow.AllowsInput(name) && (Current?.Find(name)?.IsPressed() ?? false);
+        public static Vector2 Move => GameplayBindings.Capturing || !CharacterCreationFlow.AllowsInput("Gameplay/Move") ? Vector2.zero :
             Current?.Find("Gameplay/Move")?.ReadValue<Vector2>() ?? Vector2.zero;
 
         public static Vector2 Point
@@ -87,6 +87,7 @@ namespace Workerborn
             }
 
             runtime = Instantiate(actions);
+            GameplayBindings.Restore(runtime);
         }
 
         private void OnEnable()

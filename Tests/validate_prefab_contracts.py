@@ -156,6 +156,7 @@ for instance in hud_instances:
 
 count=0
 for path in [*(CONTENT/'Prefabs').rglob('*.prefab'),*(CONTENT/'Data').rglob('*.asset')]:count+=validate(path)
+count+=validate(CONTENT/'Resources/ClientAudio.prefab')
 count+=validate(creation_scene)
 count+=validate(CONTENT/'Scenes/MainMenu.unity')
 menu_rows={row['_id']:row for row in documents(ui/'MainMenu.prefab')}
@@ -167,7 +168,19 @@ def menu_views(script):
 menu,=menu_views('FrontEndMenu')
 assert menu_ref(menu['startPanel'])['m_IsActive']==1
 assert all(menu_ref(menu[key])['m_IsActive']==0 for key in ('multiplayerPanel','roomsPanel','serverPanel','quitPanel'))
-assert len(menu_ref(menu['settings'])['categories'])==6
+prefs_path = ui/'Preferences.prefab'
+assert GUIDS[menu['preferences']['guid']] == prefs_path
+preferences = {row['_id']:body(row) for row in documents(prefs_path)}
+panel = preferences[menu['preferences']['fileID']]
+assert len(panel['categories'])==6
+assert GUIDS[panel['actions']['guid']]==CONTENT/'Input/Workerborn.inputactions'
+assert all(preferences[panel['template']['fileID']][name]['fileID'] for name in ('first','second','decrease','increase','value'))
+assert any(body(row).get('preferences')==menu['preferences'] for row in documents(ui/'SettingsWindow.prefab'))
+setup,=menu_views('LaunchSetupView')
+assert all(setup[name]['fileID'] for name in ('deleteWorld','deleteCharacter','cancelRemoval','confirmRemoval'))
+assert not menu_ref(setup['removalPanel'])['m_IsActive']
+assert any(menu_ref(graphic['m_GameObject'])['m_Name']=='Portrait' and graphic['m_Texture']['fileID']
+           for row in menu_rows.values() if 'm_Texture' in (graphic := body(row)))
 assert len(menu_views('TitleListView'))==3
 for view in menu_views('TitleListView'):
     assert menu_ref(menu_ref(view['template'])['m_GameObject'])['m_IsActive']==0
@@ -179,7 +192,7 @@ for row in menu_rows.values():
 forest,=[body(row) for row in documents(CONTENT/'Scenes/MainMenu.unity')
          if GUIDS.get(body(row).get('m_Script',{}).get('guid'))==CONTENT/'Runtime/UI/TitleForest.cs']
 assert all(forest[key]['fileID'] for key in fields_for('TitleForest'))
-assert len({forest[key]['fileID'] for key in ('hearth','tannery','chair')})==3
+assert len({forest[key]['fileID'] for key in ('hearth','workshop','camp')})==3
 hud_rows={row['_id']:body(row) for row in documents(hud)}
 # The transparent clock opens the calendar. The schedule backing is decorative.
 for image_id,clickable in ((801040004,1),(801040009,0)):

@@ -62,34 +62,30 @@ namespace Workerborn
                 return;
             if (part == AppearanceControl.Hair)
             {
-                if (value <= CharacterLook.NativeHairCount)
-                {
-                    preview.texture = nativeHairAtlas;
-                    int index = look.body * CharacterLook.NativeHairCount + value - 1;
-                    preview.uvRect = Cell(index % 7, index / 7, 7, 4);
-                }
-                else
-                {
-                    var atlas = P09StylizedHairLibrary.Shared?.Previews;
-                    if (atlas == null)
-                    {
-                        button.interactable = false;
-                        return;
-                    }
-                    preview.texture = atlas;
-                    int index = value - CharacterLook.NativeHairCount - 1;
-                    preview.uvRect = Cell(index % 8, index / 8, 8, 5);
-                }
+                button.interactable &= ShowHair(preview, nativeHairAtlas, look.body, value);
             }
             else
             {
                 int face = part == AppearanceControl.Face ? value : look.face;
                 int expression = part == AppearanceControl.Expression ? value : 0;
-                preview.uvRect = Cell(expression, look.body * CharacterLook.FaceCount + face - 1, 10, 6);
+                preview.uvRect = Cell(preview, expression, look.body * CharacterLook.FaceCount + face - 1, 10, 6);
             }
         }
 
-        private Rect Cell(int x, int y, int columns, int rows)
+        internal static bool ShowHair(RawImage image, Texture native, int body, int hair)
+        {
+            bool original = hair <= CharacterLook.NativeHairCount;
+            var atlas = original ? native : P09StylizedHairLibrary.Shared?.Previews;
+            if (atlas == null)
+                return false;
+            int index = original ? body * CharacterLook.NativeHairCount + hair - 1 : hair - CharacterLook.NativeHairCount - 1;
+            int columns = original ? 7 : 8;
+            image.texture = atlas;
+            image.uvRect = Cell(image, index % columns, index / columns, columns, original ? 4 : 5);
+            return true;
+        }
+
+        private static Rect Cell(RawImage preview, int x, int y, int columns, int rows)
         {
             // Inset half a texel to prevent the adjacent portrait bleeding.
             float sx = 1f / columns, sy = 1f / rows;

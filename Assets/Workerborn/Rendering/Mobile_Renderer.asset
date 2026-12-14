@@ -49,7 +49,8 @@ MonoBehaviour:
       fileID: 0
   m_RendererFeatures:
   - fileID: 7361452315859170001
-  m_RendererFeatureMap: d132c3ede0212966
+  - fileID: 2236447615407326529
+  m_RendererFeatureMap: d132c3ede021296641851fcb4175091f
   m_UseNativeRenderPass: 1
   postProcessData:
     fileID: 11400000
@@ -133,3 +134,22 @@ MonoBehaviour:
         z: 0
         w: 0
       cameraFieldOfView: 60
+--- !u!114 &2236447615407326529
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c483eb024c6b57caaaa91a0dc3afd330, type: 3}
+  m_Name: Color vision correction
+  m_EditorClassIdentifier: ''
+  m_Active: 1
+  injectionPoint: 600
+  fetchColorBuffer: 1
+  requirements: 0
+  passMaterial: {fileID: 2100000, guid: 8a1be735f6195130b9b21b8aa97c2bc9, type: 2}
+  passIndex: 0
+  bindDepthStencilAttachment: 0

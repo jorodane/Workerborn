@@ -1,5 +1,6 @@
 Shader "Workerborn/Title Embers"
 {
+    Properties { _Steam ("Pot steam", Range(0, 1)) = 1 }
     SubShader
     {
         Tags { "RenderType"="Transparent" "Queue"="Transparent" "RenderPipeline"="UniversalPipeline" }
@@ -12,6 +13,10 @@ Shader "Workerborn/Title Embers"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                float _Steam;
+            CBUFFER_END
 
             struct Varyings
             {
@@ -57,7 +62,7 @@ Shader "Workerborn/Title Embers"
                     float x = p.x - k * .094 - .035 * sin(p.y * 17 - t * 2.5 + k) - .16 * (p.y - .52);
                     steam += (1 - smoothstep(0, .064, abs(x))) * (.12 + .055 * sin(t * 3 - p.y * 16 + k));
                 }
-                steam *= smoothstep(.41, .52, p.y) * (1 - smoothstep(.54, .98, p.y));
+                steam *= _Steam * smoothstep(.41, .52, p.y) * (1 - smoothstep(.54, .98, p.y));
                 half3 tint = lerp(half3(1, .16, .025), half3(1, .81, .22), saturate(fire + sparks));
                 return half4(lerp(tint, half3(.92, .93, .87), saturate(steam * 24 - sparks * 8)),
                     saturate(fire + glow * .58 + sparks + steam));

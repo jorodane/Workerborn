@@ -11,7 +11,7 @@ namespace Workerborn
         [SerializeField] private TMP_Text weatherText;
         private VillagePrototype game;
         private int shownDay, shownMinute = -1;
-        private bool shown24Hour;
+        private bool shown24Hour, shownFahrenheit;
         private bool showingTimeless;
         private CalendarGlyph moon, clockFace, weatherIcon, temperatureGauge;
 
@@ -111,10 +111,12 @@ namespace Workerborn
             int minute = Mathf.FloorToInt(state.Minute / 10f) * 10;
             bool use24Hour = SettingsWindowView.Use24HourClock;
             clockFace.Clock(state.Minute);
-            if (shownMinute != minute || shownDay != state.Day || shown24Hour != use24Hour)
+            if (shownMinute != minute || shownDay != state.Day || shown24Hour != use24Hour ||
+                shownFahrenheit != TitleSettingsView.UseFahrenheit)
             {
                 shownMinute = minute;
                 shown24Hour = use24Hour;
+                shownFahrenheit = TitleSettingsView.UseFahrenheit;
                 timeText.text = TimeLabel(minute);
                 weatherText.text = TitleSettingsView.Temperature(state.OutdoorTemperature);
                 weatherIcon.Weather(game.WeatherName);

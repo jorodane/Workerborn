@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace Workerborn
@@ -31,7 +32,9 @@ namespace Workerborn
         [SerializeField] private TMP_Text status;
         [SerializeField] private TMP_Text heading;
         [SerializeField] private LaunchSetupView setup;
-        [SerializeField] private TitleSettingsView settings;
+        [SerializeField] private TitleSettingsView preferences;
+        [SerializeField] private RectTransform settingsHolder;
+        private TitleSettingsView settings;
 
         private VillageSession session;
         private TitleForest forest;
@@ -53,6 +56,9 @@ namespace Workerborn
             }
             forest = FindFirstObjectByType<TitleForest>();
             directory = LaunchDirectory.Load();
+            Locale.BindLabels(gameObject);
+            settings = Instantiate(preferences, settingsHolder);
+            Locale.Changed += RefreshHeading;
             singlePlayer.onClick.AddListener(() =>
             {
                 previous = startPanel;
@@ -91,6 +97,12 @@ namespace Workerborn
 #else
             Application.Quit();
 #endif
+        }
+
+        private void RefreshHeading()
+        {
+            if (current == settings.gameObject)
+                heading.text = Locale.Text("환경설정");
         }
 
         private void Back()
@@ -145,13 +157,13 @@ namespace Workerborn
             quitPanel.SetActive(panel == quitPanel);
             setup.gameObject.SetActive(panel == setup.gameObject);
             back.gameObject.SetActive(panel != startPanel && panel != quitPanel);
-            heading.text = title;
+            heading.text = Locale.Text(title);
             message = "";
             invitation = 0;
             forest?.ShowGuest(null);
             var shot = panel == startPanel || panel == settings.gameObject || panel == quitPanel
                 ? TitleForest.Shot.Hearth
-                : panel == setup.gameObject && previous == startPanel ? TitleForest.Shot.Tannery : TitleForest.Shot.Chair;
+                : panel == setup.gameObject && previous == startPanel ? TitleForest.Shot.Workshop : TitleForest.Shot.Camp;
             forest?.LookAt(shot);
         }
 
@@ -177,7 +189,7 @@ namespace Workerborn
             }
             string empty = invitation != 0 ? "초대받은 월드를 확인하는 중…" :
                 session.SearchingRooms ? "친구와 공개 월드를 찾는 중…" : "지금 입장할 수 있는 월드가 없어요.";
-            roomList.Populate(rooms, r => r.Name, r => r.Detail, SelectRoom, empty);
+            roomList.Populate(rooms, r => r.Name, r => r.Detail, SelectRoom, Locale.Text(empty));
             int index = rooms.FindIndex(r => r.Lobby == selectedRoom?.Lobby);
             selectedRoom = index >= 0 ? rooms[index] : null;
             roomList.Highlight(index, true);
@@ -217,7 +229,10 @@ namespace Workerborn
         {
             if (CharacterCreationFlow.BlocksGameplay)
                 return;
-            if (Keyboard.current?.escapeKey.wasPressedThisFrame == true && current != startPanel)
+            if (GameplayBindings.Capturing)
+                return;
+            if (current != startPanel && EventSystem.current?.currentInputModule is InputSystemUIInputModule ui &&
+                ui.cancel?.action?.WasPressedThisFrame() == true)
                 Back();
             if (session.TryTakeInvite(out ulong lobby))
                 Browse(lobby);
@@ -228,11 +243,12 @@ namespace Workerborn
             }
             if (current == setup.gameObject)
                 setup.SetBusy(session.Busy);
-            status.text = string.IsNullOrEmpty(session.MenuMessage) ? message : session.MenuMessage;
+            status.text = Locale.Text(string.IsNullOrEmpty(session.MenuMessage) ? message : session.MenuMessage);
         }
 
         private void OnDestroy()
         {
+            Locale.Changed -= RefreshHeading;
             if (session != null && current == roomsPanel)
                 session.StopBrowsing();
         }

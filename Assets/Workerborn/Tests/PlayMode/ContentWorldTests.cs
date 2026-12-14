@@ -64,7 +64,7 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator TitleOpensListsAndShowsOnlyTheSelectedMultiplayerGuest()
+        public IEnumerator TitlePreviewsSelectedTravelerAtWorkbenchAndCampfire()
         {
             var directory = new LaunchDirectory();
             var solo = PortableCharacter.New();
@@ -95,8 +95,21 @@ namespace Workerborn.Tests
             Click("게임 종료");
             Click("취소");
             Click("환경설정");
-            foreach (string category in new[] { "게임플레이", "오디오", "비디오", "조작", "접근성", "국가 및 지역" })
-                Click(category);
+            var settings = menu.GetComponentInChildren<TitleSettingsView>();
+            bool HasSetting(string label) => settings.GetComponentsInChildren<TMP_Text>().Any(text => text.text == label);
+            Assert.That(HasSetting("시간 표시") && HasSetting("온도 단위"), Is.True);
+            Click("오디오");
+            Assert.That(settings.GetComponentsInChildren<PreferenceRowView>().Length, Is.EqualTo(7));
+            Assert.That(HasSetting("자막 표시") && HasSetting("폐쇄 자막") && HasSetting("자막 크기"), Is.True);
+            Assert.That(HasSetting("On") && HasSetting("Off"), Is.True);
+            Click("비디오");
+            Assert.That(HasSetting("해상도") && HasSetting("프레임 제한"), Is.True);
+            Click("조작");
+            Assert.That(HasSetting("좌우 회전 반전") && HasSetting("앞으로") && HasSetting("단축키 1"), Is.True);
+            Click("접근성");
+            Assert.That(HasSetting("UI 읽어주기") && HasSetting("색약 보정"), Is.True);
+            Click("국가 및 지역");
+            Assert.That(HasSetting("표시 언어") && !HasSetting("시간 표시"), Is.True);
             Click("‹   뒤로");
             Assert.That(Quaternion.Angle(initial, camera.transform.rotation), Is.LessThan(.1f));
             Click("혼자서 플레이");
@@ -104,24 +117,42 @@ namespace Workerborn.Tests
             Assert.That(Find("이대로 시작").interactable, Is.True);
             Assert.That(menu.GetComponentsInChildren<TMP_Text>().Count(label => label.text == solo.name), Is.EqualTo(2));
             yield return Until(() => Quaternion.Angle(initial, camera.transform.rotation) > 80f, 5f);
+            Assert.That(menu.GetComponentsInChildren<RawImage>().Count(image => image.name == "Portrait" && image.texture != null), Is.EqualTo(2));
+            yield return Until(() => forest.Guest.CurrentAction == (int)WorkerMotion.Idle, 8f);
+            Click("캐릭터 삭제");
+            Assert.That(menu.GetComponentsInChildren<TMP_Text>().Any(label => label.text.Contains(solo.name) && label.text.Contains("삭제할까요")), Is.True);
+            Click("취소");
+            Assert.That(LaunchDirectory.Load().characters.Count, Is.EqualTo(2));
             Click("새 월드 만들기");
             menu.GetComponentInChildren<TMP_InputField>().SetTextWithoutNotify("두 번째 공터");
             Click("월드 만들기");
             Assert.That(LaunchDirectory.Load().SoloWorld.name, Is.EqualTo("두 번째 공터"));
+            Click("월드 삭제");
+            Click("삭제");
+            Assert.That(LaunchDirectory.Load().SoloWorld.id, Is.EqualTo(home.id));
             Click("‹   뒤로");
             Click("다 함께 플레이");
             Click("방 만들기");
             Assert.That(forest.Guest, Is.Null);
             Assert.That(Find("친구만").interactable, Is.True);
+            Click("공개");
+            Assert.That(menu.GetComponentInChildren<LaunchSetupView>().PublicRoom, Is.True);
             Click("친구만");
-            Assert.That(Find("공개").interactable, Is.True);
+            Assert.That(menu.GetComponentInChildren<LaunchSetupView>().PublicRoom, Is.False);
             Click(home.name);
             Click("다음");
             Assert.That(menu.GetComponentsInChildren<TMP_Text>().Count(label => label.text == host.name), Is.EqualTo(2));
             Assert.That(forest.Guest.CurrentAction, Is.EqualTo((int)WorkerMotion.Walk));
             Click(solo.name);
-            yield return Until(() => forest.Guest.CurrentAction == (int)WorkerMotion.SeatSit, 8f);
+            yield return Until(() => forest.Guest.CurrentAction == (int)WorkerMotion.GroundSit, 8f);
             Assert.That(Find("시작하기").interactable, Is.True);
+            Click("캐릭터 삭제");
+            Click("삭제");
+            Assert.That(LaunchDirectory.Load().characters.Single().id, Is.EqualTo(host.id));
+            Click("캐릭터 삭제");
+            Click("삭제");
+            Assert.That(forest.Guest, Is.Null);
+            Assert.That(Find("시작하기").interactable, Is.False);
             Click("‹   뒤로");
             Assert.That(forest.Guest, Is.Null);
             Assert.That(Find("다음").interactable, Is.True);

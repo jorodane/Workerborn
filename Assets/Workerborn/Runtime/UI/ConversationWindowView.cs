@@ -197,6 +197,8 @@ namespace Workerborn
             {
                 presentedText = text;
                 body.text = text;
+                if (!interaction.IsPeer)
+                    GameAudio.Speak(speaker.text, text);
                 if (publish)
                 {
                     interaction.PresentLine(interaction.Partner, text);

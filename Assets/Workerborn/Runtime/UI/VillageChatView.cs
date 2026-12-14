@@ -44,13 +44,27 @@ namespace Workerborn
 
         internal bool IsTyping => EventSystem.current != null && EventSystem.current.currentSelectedGameObject == input.gameObject;
 
+        private float normalSize, recentSize;
+
+        internal static void RefreshSize()
+        {
+            var view = FindFirstObjectByType<VillageChatView>();
+            if (view != null)
+                view.ApplySize();
+        }
+
+        private void ApplySize()
+        {
+            float scale = TitleSettingsView.LargeChat ? 1.25f : 1f;
+            messages.fontSize = normalSize * scale;
+            recentMessages.fontSize = recentSize * scale;
+        }
+
         internal void Bind(Func<string, bool> post, RectTransform chatLayer)
         {
-            if (TitleSettingsView.LargeChat && submit == null)
-            {
-                messages.fontSize *= 1.25f;
-                recentMessages.fontSize *= 1.25f;
-            }
+            normalSize = messages.fontSize;
+            recentSize = recentMessages.fontSize;
+            ApplySize();
             submit = post;
             chatPlaceholder = (input.placeholder as TMP_Text)?.text;
             layer = chatLayer;

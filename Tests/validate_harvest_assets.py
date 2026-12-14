@@ -10,6 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'Tools'))
 from unity_asset_geometry import documents
+from resolve_owned_prefabs import expand, nested_game_object
 CONTENT = ROOT / 'Assets/Workerborn'
 GUIDS = defaultdict(list)
 for folder in ('Assets', 'Packages'):
@@ -62,10 +63,13 @@ def resolve(pointer):
 def check_pointers(path):
     parsed=docs(path); local={d['_id'] for d in parsed};count=0
     override_targets=set()
+    removed_objects=set()
     for d in parsed:
         if 'PrefabInstance'in d:
             instance=d['PrefabInstance']
             assert instance.get('m_SourcePrefab',{}).get('fileID'), f'Broken prefab instance without a source: {path}:{d["_id"]}'
+            removed_objects.update(id(ref) for ref in instance['m_Modification'].get('m_RemovedGameObjects',[])
+                                   if ref.get('guid')==instance['m_SourcePrefab'].get('guid'))
             override_targets.update(id(mod['target']) for mod in instance['m_Modification'].get('m_Modifications',[])
                                     if mod['target'].get('guid')==instance['m_SourcePrefab'].get('guid'))
     raw=path.read_bytes()
@@ -96,6 +100,9 @@ def check_pointers(path):
             if ext in ('.prefab','.asset','.anim','.mat','.rendertexture','.terrainlayer','.shadervariants'):
                 if ext=='.prefab' and identifier==100100000: pass # Unity's prefab asset handle.
                 elif identifier not in {d['_id'] for d in docs(target)}:
+                    if ext=='.prefab' and id(pointer) in removed_objects:
+                        assert nested_game_object(docs(target),identifier),f'Missing nested GameObject {identifier} in {target}'
+                        continue
                     # Unity can override children inside a nested vendor prefab using a composed ID
                     # that doesn't appear as a local YAML document in the immediate source.
                     assert ext=='.prefab' and (id(pointer) in override_targets or not raw.startswith(b'%YAML')) and any('PrefabInstance' in d for d in docs(target)), f'Missing native ID {identifier} in {target}'
@@ -121,7 +128,6 @@ for path in [CONTENT,*CONTENT.rglob('*')]:
     if path.suffix in ('.unity','.prefab','.asset','.mat','.rendertexture','.shadervariants'): pointers+=check_pointers(path)
 
 scene_path=CONTENT/'Scenes/VillagePrototype.unity'
-from resolve_owned_prefabs import expand
 scene=expand(scene_path)
 ids=[d['_id'] for d in scene];assert len(ids)==len(set(ids)),'Duplicate scene IDs'
 transforms={d['_id']:d.get('Transform',d.get('RectTransform')) for d in scene if 'Transform'in d or 'RectTransform'in d}
@@ -147,7 +153,7 @@ for id,go in gos.items():
     for c in go['m_Component']: assert c['component']['fileID'] in ids,f'Missing component in {go["m_Name"]}'
 
 controller=behaviours(scene,'Village/VillagePrototype.cs');assert len(controller)==1
-for field in ['targeting','npcPortrait','npcPortraitTexture','settings','mapRoot','navigation','player','worker','worldCamera','cameraRig','hud','mapRegion','spawnPoint','restPoint','droppedItems','potato','lighting','effects','farm','rebirthZone']:
+for field in ['targeting','npcPortrait','npcPortraitTexture','settings','mapRoot','navigation','player','worker','worldCamera','cameraRig','hud','mapRegion','spawnPoint','restPoint','droppedItems','groundPickupTemplate','lighting','effects','farm','rebirthZone']:
     assert controller[0][field]['fileID'],f'Missing binding: {field}'
 map_region=next(d['MonoBehaviour'] for d in scene if d['_id']==controller[0]['mapRegion']['fileID'])
 assert map_region in behaviours(scene,'World/VillageMapRegion.cs')
@@ -202,8 +208,7 @@ sky_layers=[m for m in cozy['m_Modification']['m_Modifications'] if m['propertyP
 assert sky_layers and all(int(m['value'])==12 for m in sky_layers)
 effects=behaviours(scene,'World/VillageEffects.cs')[0]
 effect_library=documents(resolve(effects['library']))[0]['MonoBehaviour']
-assert {row['effect'] for row in effect_library['effects']}==set(range(7))
-assert len(effect_library['effects'])==7
+assert sorted(row['effect'] for row in effect_library['effects'])==list(range(11))
 assert all(resolve(row['prefab']).is_relative_to(CONTENT/'Prefabs/Effects') for row in effect_library['effects'])
 despawn = next(row for row in effect_library['effects'] if row['effect'] == 6)
 dust = next(row['PrefabInstance'] for row in docs(resolve(despawn['prefab'])) if 'PrefabInstance' in row)
@@ -295,7 +300,9 @@ assert all(p['sign']['fileID'] and p['frontMarker']['fileID'] for p in plots)
 facilities=[docs(resolve(p))[0]['MonoBehaviour'] for p in settings['plotFacilities']]
 assert {f['id']:(f['width'],f['depth'],f['ground']) for f in facilities}=={
     'potato_field':(1,1,0),'shop':(1,2,0),'inn':(1,2,0),'square':(2,2,0),'fishing_pond':(1,2,1)}
-assert [f['id'] for f in facilities if f['fieldCrop']['fileID']]==['potato_field']
+fields=[f for f in facilities if any(f.get(k,{}).get('fileID') for k in ('fieldPlant','fieldCrop','fieldDefinition'))]
+assert [f['id'] for f in fields]==['potato_field']
+assert fields[0]['fieldPlant']['fileID'] and fields[0]['fieldDefinition']['fileID']
 for facility in facilities:
     preview=behaviours(docs(resolve(facility['prefab'])),'World/PlotFacilityPreview.cs')[0]
     assert docs(resolve(preview['facility']))[0]['MonoBehaviour']['id']==facility['id']
@@ -379,7 +386,11 @@ for p in (CONTENT/'Prefabs/UI').glob('*.prefab'):
         v=d.get('MonoBehaviour',{})
         if v.get('m_Script',{}).get('guid')!='f4688fdb7df04437aeb418b961361dc5':continue
         assert v['m_fontAsset']['guid']==guid_for(CONTENT/'Fonts/WorkerbornKorean-SDF.asset')
-        assert v['m_sharedMaterial']['fileID'] and not v['m_RaycastTarget'];texts+=1
+        # The off-map navigation arrow doubles as an interactive map pin.
+        marker = behaviours(docs(p),'UI/QuestMapMarkerView.cs') if p.stem=='QuestMapMarker' else []
+        is_arrow = bool(marker and marker[0]['arrow']['fileID'] == d['_id'])
+        assert v['m_sharedMaterial']['fileID'] and bool(v['m_RaycastTarget'])==is_arrow,p
+        texts+=1
 
 library = docs(CONTENT / 'Data/VillageUI.asset')[0]['MonoBehaviour']
 nameplate = library['nameplate']
@@ -395,7 +406,7 @@ for field in ('fill', 'changeFill'):
 name_health_instance = next(row['PrefabInstance'] for row in nameplate_rows if row['_id'] == name_health['m_PrefabInstance']['fileID'])
 health_layout = {m['propertyPath']: float(m['value']) for m in name_health_instance['m_Modification']['m_Modifications']}
 assert health_layout['m_AnchoredPosition.y'] == -1.5 and health_layout['m_IsActive'] == 0
-for prefab, controller in [('VillageHUD', 'Village/VillageHud.cs'), ('CharacterWindow', 'UI/CharacterWindowView.cs')]:
+for prefab, controller in [('VillageHUD', 'UI/PlayerStatusView.cs'), ('CharacterWindow', 'UI/CharacterWindowView.cs')]:
     rows = docs(CONTENT / f'Prefabs/UI/{prefab}.prefab')
     reference = behaviours(rows, controller)[0]['healthBar']
     shared = next(row['MonoBehaviour'] for row in rows if row['_id'] == reference['fileID'])

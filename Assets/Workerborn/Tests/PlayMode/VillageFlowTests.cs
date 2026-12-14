@@ -4604,9 +4604,8 @@ namespace Workerborn.Tests
                 Assert.That(clock.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "PM 04:40"), Is.True);
                 var menu = game.Hud.OpenWindow("settings");
                 var settings = menu.GetComponentInChildren<SettingsWindowView>();
-                var toggle = settings.GetComponentsInChildren<Button>().Single(button => button.name == "Clock format");
-                toggle.onClick.Invoke();
-                FindButton(settings, "적용").onClick.Invoke();
+                Assert.That(FindButton(settings, "12시간제").interactable, Is.True);
+                FindButton(settings, "24시간제").onClick.Invoke();
                 yield return null;
                 Assert.That(PlayerPrefs.GetInt(key), Is.EqualTo(1));
                 Assert.That(clock.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "16:40"), Is.True);

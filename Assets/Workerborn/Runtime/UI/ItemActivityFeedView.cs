@@ -155,6 +155,8 @@ namespace Workerborn
                 entry.View.gameObject.SetActive(true);
                 cards.Insert(0, entry);
             }
+            if (delta > 0)
+                GameAudio.Item(sale || purchase);
             entry.Amount += delta;
             entry.Gold += gold;
             entry.Purchase |= purchase;

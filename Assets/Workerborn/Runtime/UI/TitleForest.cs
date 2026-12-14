@@ -7,28 +7,27 @@ namespace Workerborn
     [DefaultExecutionOrder(150)]
     public sealed class TitleForest : MonoBehaviour
     {
-        internal enum Shot { Hearth, Tannery, Chair }
+        internal enum Shot { Hearth, Workshop, Camp }
 
         [SerializeField] private Camera view;
         [SerializeField] private Transform hearth;
-        [SerializeField] private Transform tannery;
-        [SerializeField] private Transform chair;
+        [SerializeField] private Transform workshop;
+        [SerializeField] private Transform camp;
         [SerializeField] private CharacterDefinition cook;
-        [SerializeField] private CharacterDefinition tanner;
         [SerializeField] private WorkerAnimation cookPose;
-        [SerializeField] private WorkerAnimation tannerPose;
         [SerializeField] private Transform broth;
         [SerializeField] private Transform ladle;
         [SerializeField] private Light flame;
-        [SerializeField] private Transform hide;
-        [SerializeField] private Transform scraper;
-        [SerializeField] private SeatSlot guestSeat;
+        [SerializeField] private Transform workshopMark;
+        [SerializeField] private Transform campMark;
+        [SerializeField] private Light campFlame;
 
         private VillageSettings settings;
         private Transform target;
         private Quaternion from;
-        private float startedAt, firePower;
-        private Arm cookArm, scrapeArm, braceArm;
+        private float startedAt, firePower, campPower;
+        private Arm cookArm;
+        private Transform guestMark;
         private WorkerAnimation guest;
         private float arrivalDelay;
 
@@ -43,11 +42,9 @@ namespace Workerborn
             }
             settings = VillageStartup.Load().PlayerSettings;
             var cooking = Bind(cookPose, cook, cook.DefaultLook, settings.SeatSit);
-            var tanning = Bind(tannerPose, tanner, tanner.DefaultLook);
             cookArm = new Arm(cooking, true);
-            scrapeArm = new Arm(tanning, true);
-            braceArm = new Arm(tanning, false);
             firePower = flame.intensity;
+            campPower = campFlame.intensity;
             LookAt(Shot.Hearth);
             Frame(1f);
         }
@@ -63,7 +60,7 @@ namespace Workerborn
 
         internal void LookAt(Shot shot)
         {
-            var station = shot == Shot.Hearth ? hearth : shot == Shot.Tannery ? tannery : chair;
+            var station = shot == Shot.Hearth ? hearth : shot == Shot.Workshop ? workshop : camp;
             if (station == target)
                 return;
             from = target == null ? station.rotation : view.transform.rotation * Quaternion.Euler(-9f, 0f, 0f);
@@ -93,11 +90,13 @@ namespace Workerborn
                 return;
 
             var root = new GameObject("Arriving traveler").transform;
-            root.SetParent(chair, false);
-            var seat = guestSeat.AnimationRoot(guestSeat.Facing);
+            bool seated = target == camp;
+            guestMark = seated ? campMark : workshopMark;
+            root.SetParent(guestMark.parent, false);
+            Vector3 end = guestMark.position;
             // Begin outside the right edge of the final shot, also on ultrawide displays.
-            var approach = seat + chair.right * (1.04f + .82f * view.aspect) - chair.forward * .54f;
-            root.SetPositionAndRotation(approach, Quaternion.LookRotation(seat - approach));
+            var approach = end + guestMark.parent.right * (1.04f + .82f * view.aspect) - guestMark.parent.forward * .54f;
+            root.SetPositionAndRotation(approach, Quaternion.LookRotation(end - approach));
             guest = root.gameObject.AddComponent<WorkerAnimation>();
             Bind(guest, settings.Player, selected.look);
             guest.SetAction((int)WorkerMotion.Walk);
@@ -109,15 +108,15 @@ namespace Workerborn
             if (guest == null || (arrivalDelay -= dt) > 0f)
                 return;
             Transform actor = guest.transform;
-            Quaternion facing = guestSeat.Facing;
-            Vector3 end = guestSeat.AnimationRoot(facing);
+            Quaternion facing = guestMark.rotation;
+            Vector3 end = guestMark.position;
             actor.position = Vector3.MoveTowards(actor.position, end, 1.52f * dt);
             if ((actor.position - end).sqrMagnitude > .18f)
                 return;
             actor.rotation = Quaternion.RotateTowards(actor.rotation, facing, dt * 260f);
             if (actor.position == end && Quaternion.Angle(actor.rotation, facing) < 1f)
             {
-                guest.SetAction((int)WorkerMotion.SeatSit);
+                guest.SetAction((int)(guestMark == campMark ? WorkerMotion.GroundSit : WorkerMotion.Idle));
                 guest.SetGazeTarget(view.transform.position, .53f);
             }
         }
@@ -135,21 +134,13 @@ namespace Workerborn
             UpdateGuest(Time.unscaledDeltaTime);
 
             flame.intensity = firePower * (1f + .075f * Mathf.Sin(time * 9.1f) + .048f * Mathf.Sin(time * 17f));
+            campFlame.intensity = campPower * (1f + .09f * Mathf.Sin(time * 7.3f) + .06f * Mathf.Sin(time * 15f));
             float stir = time * 2.1f;
             Vector3 bowl = broth.TransformPoint(.114f * Mathf.Cos(stir), -.025f + .017f * Mathf.Sin(stir * 2f), .114f * Mathf.Sin(stir));
             Vector3 grip = bowl + hearth.TransformDirection(new Vector3(.116f, .333f, .119f));
             cookPose.SetGazeTarget(bowl);
             Vector3 hand = cookArm.Reach(grip, cookPose.transform.right - Vector3.up);
             ladle.SetPositionAndRotation(hand, Quaternion.LookRotation(bowl - hand));
-
-            // Scrape down under pressure and lift the tool clear on the return.
-            float stroke = time * 3.3f;
-            float lift = Mathf.Max(0f, -Mathf.Sin(stroke));
-            Vector3 contact = hide.TransformPoint(.19f + .045f * Mathf.Sin(time), .105f + .168f * Mathf.Cos(stroke), -.07f - .079f * lift);
-            tannerPose.SetGazeTarget(contact);
-            braceArm.Reach(hide.TransformPoint(.345f, .352f, -.05f), -tannerPose.transform.right - Vector3.up);
-            Vector3 gripPoint = scrapeArm.Reach(contact, tannerPose.transform.right - Vector3.up);
-            scraper.SetPositionAndRotation(gripPoint, hide.rotation * Quaternion.Euler(12f + lift * 23f, 0, -14f));
         }
 
         // Pose the animated arms against the authored props without stretching bones.

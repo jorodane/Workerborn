@@ -12,6 +12,8 @@ namespace Workerborn
         [SerializeField, Min(0f)] private float holdSeconds = .09f;
         [SerializeField, Min(.01f)] private float changeSeconds = .22f;
 
+        private int vision = -1;
+        private Color normalFill;
         private int capacity;
         private float from, target, changedAt;
         private bool animating, takingDamage;
@@ -43,7 +45,7 @@ namespace Workerborn
             target = next;
             changedAt = now;
             animating = true;
-            changeFill.color = takingDamage ? damageColor : healingColor;
+            ColorChange();
             Render(from);
         }
 
@@ -72,10 +74,33 @@ namespace Workerborn
             changeFill.fillAmount = animating ? (takingDamage ? displayed : target) : 0f;
         }
 
-        private void OnEnable() => Render(Sample(Time.unscaledTime));
+        private void ColorChange()
+        {
+            changeFill.color = takingDamage ? damageColor : healingColor;
+            if (vision > 0)
+                changeFill.color = takingDamage ? Color.white : VideoPreferences.StaminaColor;
+        }
+
+        private void UpdateColors()
+        {
+            if (vision == VideoPreferences.VisionMode)
+                return;
+            if (vision < 0)
+                normalFill = fill.color;
+            vision = VideoPreferences.VisionMode;
+            fill.color = vision == 0 ? normalFill : VideoPreferences.HealthColor;
+            ColorChange();
+        }
+
+        private void OnEnable()
+        {
+            UpdateColors();
+            Render(Sample(Time.unscaledTime));
+        }
 
         private void Update()
         {
+            UpdateColors();
             if (animating)
                 Render(Sample(Time.unscaledTime));
         }

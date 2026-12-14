@@ -105,6 +105,7 @@ namespace Workerborn
                     profileStatus.text = "캐릭터 편집 씬 구성을 확인해 주세요.";
                 return;
             }
+            Locale.BindLabels(gameObject);
             bindingsReady = true;
             if (request != null && request.Owner == null)
             {
@@ -141,8 +142,8 @@ namespace Workerborn
                 bool editing = request?.Mode == CharacterCreationMode.EditProfile;
                 profilePanel.SetActive(true);
                 cloudPanel.gameObject.SetActive(false);
-                profileHeading.text = editing ? "캐릭터 편집" : "새 캐릭터 만들기";
-                profileConfirmLabel.text = "외형 편집";
+                profileHeading.text = Locale.Text(editing ? "캐릭터 편집" : "새 캐릭터 만들기");
+                profileConfirmLabel.text = Locale.Text("외형 편집");
                 characterName.SetTextWithoutNotify(draftName);
                 profileStatus.text = request == null ? "독립 씬 미리보기" : "";
                 profileConfirm.onClick.AddListener(ConfirmProfile);
@@ -170,7 +171,8 @@ namespace Workerborn
             appearanceActor = actor;
             appearanceCamera = camera;
             profilePanel.SetActive(false);
-            heading.text = !UsesWorldActor ? "캐릭터 외형" : request.Life == 1 ? "첫 생의 모습" : $"{request.Life}번째 생의 모습";
+            heading.text = !UsesWorldActor ? Locale.Text("캐릭터 외형") : request.Life == 1 ? Locale.Text("첫 생의 모습") :
+                Locale.English ? $"Life {request.Life}" : $"{request.Life}번째 생의 모습";
             ShowCategory();
             confirm.onClick.AddListener(ConfirmAppearance);
             cancel.onClick.AddListener(Cancel);
@@ -441,7 +443,7 @@ namespace Workerborn
                 hairCells[i].SetHairOption(value <= last ? value : 0);
             }
             if (hairTitle != null)
-                hairTitle.text = $"머리  {hairPage + 1}/{lastHairPage + 1}";
+                hairTitle.text = Locale.Text("머리") + $"  {hairPage + 1}/{lastHairPage + 1}";
         }
 
         private bool CanEdit(AppearanceControl part) => AllowsEditorInput &&
@@ -499,11 +501,11 @@ namespace Workerborn
                 selector.control.Refresh(draft.ValueOf(selector.part), supported && CharacterLook.Available(selector.part, draft));
             bool beard = supported && CharacterLook.Available(AppearanceControl.Beard, draft);
             previousBeard.interactable = nextBeard.interactable = beard;
-            beardValue.text = beard ? CharacterLook.DisplayValue(AppearanceControl.Beard, draft.beard) : "해당 없음";
+            beardValue.text = Locale.Text(beard ? CharacterLook.DisplayValue(AppearanceControl.Beard, draft.beard) : "해당 없음");
             colorPicker.Refresh(draft, supported);
-            continuity.text = request.Life > 1
+            continuity.text = Locale.Text(request.Life > 1
                 ? draft.SameAppearance(original) ? "이전 생과 같은 모습이에요." : "이전 생과 달라진 모습이에요."
-                : "실제 모습을 보며 원하는 외형을 선택하세요.";
+                : "실제 모습을 보며 원하는 외형을 선택하세요.");
             if (UsesWorldActor)
                 world.ApplyAppearanceDraft(draft);
             else
@@ -565,7 +567,7 @@ namespace Workerborn
             world.Worker.Cancel();
             foreach (var page in pages) page.page.SetActive(false);
             tabBar.SetActive(false);
-            arrivalQuestion.text = request.Mode == CharacterCreationMode.Rebirth ? "이 모습으로 환생할까요?" : "이 모습으로 첫 생을 시작할까요?";
+            arrivalQuestion.text = Locale.Text(request.Mode == CharacterCreationMode.Rebirth ? "이 모습으로 환생할까요?" : "이 모습으로 첫 생을 시작할까요?");
             actionButtons.SetActive(false);
             arrivalConfirmation.SetActive(true);
             EventSystem.current?.SetSelectedGameObject(null);

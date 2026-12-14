@@ -119,6 +119,7 @@ namespace Workerborn
             string name = speaker == game.Worker ? game.LegendPlayerName :
                 speaker.TryGetComponent<VillageInteractable>(out var npc) ? npc.DisplayName : "일꾼";
             chat?.Append(name, message, id);
+            GameAudio.Speak(name, message);
         }
 
         internal WorldInteractable ChatHoverTarget()

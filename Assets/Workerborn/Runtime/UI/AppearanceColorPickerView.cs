@@ -130,7 +130,7 @@ namespace Workerborn
 
         private void ShowControls()
         {
-            channelTitle.text = CharacterLook.LabelOf(active);
+            channelTitle.text = Locale.Text(CharacterLook.LabelOf(active));
             foreach (var channel in channels)
             {
                 channel.swatch.color = P09TintMaterials.TintColor(DisplayTint(look, channel.part));
@@ -153,7 +153,7 @@ namespace Workerborn
                 : active == AppearanceControl.HairAccentColor && look.hairTint != 0
                     ? "머리 1과 동일"
                     : (active == AppearanceControl.BrowColor || look.ValueOf(active) == 0
-                        ? "기본 색상" : CharacterLook.DisplayValue(active, look.ValueOf(active)));
+                        ? Locale.Text("기본 색상") : Locale.Text(CharacterLook.DisplayValue(active, look.ValueOf(active))));
             defaultColor.interactable = supported;
             wheel.Show(hue, saturation, supported);
             brightness.Refresh(Mathf.RoundToInt(value * 100f), supported);

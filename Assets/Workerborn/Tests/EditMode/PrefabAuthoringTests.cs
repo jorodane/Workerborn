@@ -535,6 +535,74 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void KeyOverridesPersistPerBindingWithoutChangingTheAssetOrTheUiMap()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>("Assets/Workerborn/Input/Workerborn.inputactions");
+            var edit = Object.Instantiate(asset);
+            var restored = Object.Instantiate(asset);
+            string key = GameplayBindings.Key;
+            bool hadKey = PlayerPrefs.HasKey(key);
+            string previous = PlayerPrefs.GetString(key);
+            try
+            {
+                var gameplay = edit.FindActionMap("Gameplay", true);
+                var movement = gameplay.FindAction("Move", true);
+                var inventory = gameplay.FindAction("Inventory", true);
+                int forward = GameplayBindings.Keys(gameplay).Single(pair =>
+                    pair.action == movement && movement.bindings[pair.index].name == "up").index;
+                Assert.That(GameplayBindings.Assign(movement, forward, "<Keyboard>/escape", out string occupied), Is.False);
+                Assert.That(occupied, Is.Not.Empty);
+                Assert.That(GameplayBindings.Assign(movement, forward, "<Keyboard>/t", out _), Is.True);
+                Assert.That(GameplayBindings.Assign(inventory, 1, "<Keyboard>/t", out _), Is.False);
+                Assert.That(GameplayBindings.Assign(inventory, 1, "<Keyboard>/y", out _), Is.True);
+                Assert.That(GameplayBindings.Assign(gameplay.FindAction("Walk", true), 0, "<Keyboard>/leftShift", out _), Is.True);
+                PlayerPrefs.SetString(key, gameplay.SaveBindingOverridesAsJson());
+                GameplayBindings.Restore(restored);
+                Assert.That(restored.FindAction("Gameplay/Move").bindings[forward].effectivePath, Is.EqualTo("<Keyboard>/t"));
+                Assert.That(restored.FindAction("Gameplay/Inventory").bindings[0].effectivePath, Is.EqualTo("<Keyboard>/tab"));
+                Assert.That(restored.FindAction("Gameplay/Inventory").bindings[1].effectivePath, Is.EqualTo("<Keyboard>/y"));
+                Assert.That(asset.FindAction("Gameplay/Move").bindings[forward].effectivePath, Is.EqualTo("<Keyboard>/w"));
+                Assert.That(restored.FindActionMap("UI").bindings.All(b => b.overridePath == null), Is.True);
+            }
+            finally
+            {
+                if (hadKey) PlayerPrefs.SetString(key, previous);
+                else PlayerPrefs.DeleteKey(key);
+                Object.DestroyImmediate(edit);
+                Object.DestroyImmediate(restored);
+            }
+        }
+
+        [Test]
+        public void CountrySelectsADefaultLanguageWithoutChangingClockOrTemperature()
+        {
+            string languageKey = TitleSettingsView.Prefix + "Language";
+            string previous = PlayerPrefs.GetString(languageKey, "");
+            int country = PlayerPrefs.GetInt(Locale.CountryKey, -1);
+            bool clock = SettingsWindowView.Use24HourClock;
+            string temperature = TitleSettingsView.Temperature(10f);
+            try
+            {
+                PlayerPrefs.SetInt(Locale.CountryKey, 1);
+                Locale.UseCountry();
+                Assert.That(Locale.Region, Is.EqualTo("US"));
+                Assert.That(Locale.Text("환경설정"), Is.EqualTo("Settings"));
+                Locale.SetLanguage(0);
+                Assert.That(Locale.Region, Is.EqualTo("US"));
+                Assert.That(Locale.Text("환경설정"), Is.EqualTo("환경설정"));
+                Assert.That(SettingsWindowView.Use24HourClock, Is.EqualTo(clock));
+                Assert.That(TitleSettingsView.Temperature(10f), Is.EqualTo(temperature));
+            }
+            finally
+            {
+                if (country < 0) PlayerPrefs.DeleteKey(Locale.CountryKey);
+                else PlayerPrefs.SetInt(Locale.CountryKey, country);
+                if (previous.Length == 0) PlayerPrefs.DeleteKey(languageKey);
+                else PlayerPrefs.SetString(languageKey, previous);
+            }
+        }
+
+        [Test]
         public void InputAssetContainsCameraGameplayAndUiBindings()
         {
             var asset = AssetDatabase.LoadAssetAtPath<InputActionAsset>("Assets/Workerborn/Input/Workerborn.inputactions");

@@ -74,6 +74,7 @@ namespace Workerborn
                 panels[i].gameObject.SetActive(false);
                 tabs[i].Bind(titles[i],()=>Select(tab));
             }
+            Locale.BindLabels(art.gameObject);
             Fit();
         }
 
@@ -110,19 +111,20 @@ namespace Workerborn
         {
             var root=panels[(int)Tab.System];
             system=Embedded<SystemWindowView>("system",root,6f,0f,270f,560f);
-            settings=Embedded<SettingsWindowView>("settings",root,286f,0f,360f,300f);
-            var quit=VillageUiElements.Button(Hud,root,"Quit application",286f,280f,360f,36f);
-            quit.Bind("게임 종료",()=>quit.Bind("저장하고 게임 종료",()=>{Game.SaveGame(false);Application.Quit();}));
-            var box=VillageUiElements.Panel("System information",root,658f,0f,508f,570f,new Color(.90f,.84f,.68f));
+            settings=Embedded<SettingsWindowView>("settings",root,280f,0f,574f,530f);
+            var quit=VillageUiElements.Button(Hud,root,"Quit application",280f,492f,574f,42f);
+            quit.Bind("게임 종료",()=>quit.Bind(Locale.Text("저장하고 게임 종료"),()=>{Game.SaveGame(false);Application.Quit();}));
+            var box=VillageUiElements.Panel("System information",root,862f,0f,304f,570f,new Color(.90f,.84f,.68f));
             string[] labels={"참가자","가이드","크레딧"};
             for(int i=0;i<labels.Length;i++)
             {
                 int index=i;
-                var button=VillageUiElements.Button(Hud,box.transform,labels[i],12f+i*162f,12f,154f,34f);
+                var button=VillageUiElements.Button(Hud,box.transform,labels[i],6f+i*98f,12f,94f,34f);
                 button.Bind(labels[i],()=>{infoPage=index;RefreshInformation();});
             }
-            information=VillageUiElements.Label("Information",box.transform,style,20f,66f,466f,492f,18f,Ink,wrap:true);
+            information=VillageUiElements.Label("Information",box.transform,style,14f,60f,276f,496f,16f,Ink,wrap:true);
             information.richText=false;
+            Locale.BindLabels(root.gameObject);
         }
 
         private T Embedded<T>(string id,Transform parent,float x,float y,float width,float height) where T:VillageWindowView
@@ -143,11 +145,19 @@ namespace Workerborn
             if(information==null)return;
             information.text=infoPage switch
             {
-                0=>Game.SessionName+"\n\n현재 입장 인원 "+Game.PresentPlayerNames().Length+"명\n\n"+string.Join("\n",Game.PresentPlayerNames()),
-                1=>"이동: WASD 또는 바닥 클릭\n우클릭 드래그: 카메라 회전\n휠: 확대 / 축소\nCtrl: 가까운 대상 고정\nSpace: 앉기 / 탑승\nI 또는 Tab: 소지품\nShift: 보조 단축키\nEnter: 채팅\nEsc: 창 닫기 / 스킬 취소\n\n달력과 추적 표식에 마우스를 올려 정보를 확인할 수 있어요.",
+                0=>Locale.Text(Game.SessionName)+(Locale.English ? "\n\nPlayers online " : "\n\n현재 입장 인원 ")+Game.PresentPlayerNames().Length+(Locale.English ? "\n\n" : "명\n\n")+string.Join("\n",Game.PresentPlayerNames()),
+                1=>ControlGuide(),
                 _=>"Workerborn\n\n게임 디자인 및 제작: Workerborn 프로젝트\n\n사용 에셋\nP09 Modular Humanoid\nSynty Polygon Nature\nPureNature Meadows\nMagica Cloth 2\nlilToon\nCOZY Weather\nFlat Kit\n\nPowered by Unity"
             };
         }
+        private static string ControlGuide()
+        {
+            string Line(string name, string label) => Locale.Text(label) + "   " + GameplayBindings.Guide(name) + "\n";
+            return Line("Move", "이동") + Line("Target", "대상 고정") + Line("Sit", "앉기 · 탑승") +
+                Line("Inventory", "소지품") + Line("ShortcutBank", "보조 단축키") + Line("Chat", "채팅") +
+                Line("Cancel", "취소") + Locale.Text("바닥 클릭으로 이동, 우클릭 드래그로 회전, 휠로 확대하거나 축소할 수 있어요.");
+        }
+
         private void Fit()
         {
             Vector2 size=Hud.CanvasRect.rect.size;
@@ -159,7 +169,7 @@ namespace Workerborn
             if (Game == null || !IsOpen)
                 return;
             Fit();
-            if (Selected == Tab.System && infoPage == 0 && Time.unscaledTime >= nextInfoRefresh)
+            if (Selected == Tab.System && infoPage != 2 && Time.unscaledTime >= nextInfoRefresh)
             {
                 nextInfoRefresh = Time.unscaledTime + 1f;
                 RefreshInformation();

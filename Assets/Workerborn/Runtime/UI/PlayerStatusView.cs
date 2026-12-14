@@ -20,6 +20,9 @@ namespace Workerborn
         [SerializeField] private TMP_Text gold;
         [SerializeField] private TMP_Text ap;
         [SerializeField] private TMP_Text attributes;
+        private Color normalStamina;
+        private int vision = -1;
+        private bool english;
         private VillageState shownState;
         private int shownVersion = -1;
         private int shownInventoryVersion = -1;
@@ -31,14 +34,22 @@ namespace Workerborn
             characterName.text = name;
             healthBar.SetValue(state.Health, state.HealthLimit);
             health.SetText("{0:0} / {1:0}", state.Health, state.HealthLimit);
+            if (vision != VideoPreferences.VisionMode)
+            {
+                if (vision == -1)
+                    normalStamina = staminaFill.color;
+                vision = VideoPreferences.VisionMode;
+                staminaFill.color = vision == 0 ? normalStamina : VideoPreferences.StaminaColor;
+            }
             staminaFill.fillAmount = state.StaminaFill;
             stamina.SetText("{0:0} / {1:0}", state.Energy, state.StaminaLimit);
             fullnessFill.fillAmount = state.NormalFullnessFill;
             overeatingFill.fillAmount = state.Overeating;
             fullness.SetText("{0:0} / {1:0}", state.Fullness, state.FullnessLimit);
 
-            if (shownState == state && shownVersion == state.Version && shownInventoryVersion == state.Inventory.Version)
+            if (english == Locale.English && shownState == state && shownVersion == state.Version && shownInventoryVersion == state.Inventory.Version)
                 return;
+            english = Locale.English;
             shownState = state;
             shownVersion = state.Version;
             shownInventoryVersion = state.Inventory.Version;
@@ -49,7 +60,9 @@ namespace Workerborn
             experience.SetText("{0:0}%", progress * 100 / goal);
             gold.text = $"{state.Gold:N0} Gold";
             ap.text = $"AP {state.AP:N0}";
-            attributes.text = $"힘 {state.Strength}   솜씨 {state.Dexterity}   지능 {state.Knowledge}\n" +
+            attributes.text = english
+                ? $"STR {state.Strength}   DEX {state.Dexterity}   INT {state.Knowledge}\nGrit {state.Grit}   Digestion {state.Digestion}"
+                : $"힘 {state.Strength}   솜씨 {state.Dexterity}   지능 {state.Knowledge}\n" +
                 $"근성 {state.Grit}   소화 {state.Digestion}";
         }
     }

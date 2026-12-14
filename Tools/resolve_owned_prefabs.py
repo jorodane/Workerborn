@@ -13,6 +13,21 @@ def remap(value,ids):
     if isinstance(value,list):return [remap(v,ids)for v in value]
     return value
 
+def nested_game_object(source, identifier):
+    # The instance XOR source ID is how Unity addresses a nested GameObject
+    # in a removal override on the outer prefab.
+    for doc in source:
+        if 'PrefabInstance' not in doc:
+            continue
+        guid = doc['PrefabInstance']['m_SourcePrefab']['guid']
+        nested = GUIDS.get(guid)
+        if not nested or nested.suffix != '.prefab':
+            continue
+        for row in documents(nested):
+            if 'GameObject' in row and ((row['_id'] ^ doc['_id']) & ((1 << 63) - 1)) == identifier:
+                return doc['_id'], dict(fileID=row['_id'], guid=guid, type=3)
+    return None
+
 def expand(path, include_vendor_geometry=False):
     result=documents(path)
     for iteration in range(500):
@@ -67,10 +82,24 @@ def expand(path, include_vendor_geometry=False):
         for added in overrides.get('m_AddedGameObjects',[]):
             parent=indexed.get(ids.get(added['targetCorrespondingSourceObject']['fileID']))
             if parent and ('Transform' in parent or 'RectTransform' in parent):
+                # A stripped transform is an alias. Its child list is created
+                # only when the nested instance itself is expanded.
+                nested = indexed.get(body(parent).get('m_PrefabInstance', {}).get('fileID'))
+                if nested and 'PrefabInstance' in nested:
+                    child = dict(added, targetCorrespondingSourceObject=body(parent)['m_CorrespondingSourceObject'])
+                    body(nested)['m_Modification'].setdefault('m_AddedGameObjects', []).append(child)
+                    continue
                 children=body(parent).setdefault('m_Children',[])
                 at=added.get('insertIndex',-1)
                 children.insert(at if at>=0 else len(children),added['addedObject'])
         removed_gos={ids[p['fileID']] for p in overrides.get('m_RemovedGameObjects',[]) if p['fileID'] in ids}
+        for pointer in overrides.get('m_RemovedGameObjects', []):
+            if pointer['fileID'] in ids:
+                continue
+            match = nested_game_object(original, pointer['fileID'])
+            if match:
+                instance, target = match
+                body(indexed[ids[instance]])['m_Modification'].setdefault('m_RemovedGameObjects', []).append(target)
         removed_ids=set(removed_gos)
         if removed_gos:
             transforms={d['_id']:body(d) for d in cloned if 'Transform' in d or 'RectTransform' in d}

@@ -62,7 +62,8 @@ Shader "Workerborn/Title Clearing"
                 float light = MainLightRealtimeShadow(input.shadow) * (.35 + .65 * smoothstep(.65,.85,sun));
                 tint *= lerp(half3(.39,.49,.57), half3(1.39,1.22,.87), light);
                 float2 hearth = p - float2(.62, 3.01);
-                tint += half3(1,.26,.057) * exp(-3.6 * dot(hearth, hearth)) * (.37 + .03 * sin(_Time.y * 9.1));
+                float2 camp = p - float2(-2.91, .36);
+                tint += half3(1,.26,.057) * exp(-3.6 * min(dot(hearth, hearth), dot(camp, camp))) * (.37 + .03 * sin(_Time.y * 9.1));
                 return half4(MixFog(tint, input.fog), 1);
             }
             ENDHLSL

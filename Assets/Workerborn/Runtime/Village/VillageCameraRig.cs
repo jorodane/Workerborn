@@ -198,6 +198,8 @@ namespace Workerborn
                     IsOrbiting = true;
                     appearanceFocusZoom = false;
                     Vector2 delta = WorkerbornInput.Look * TitleSettingsView.CameraSpeed;
+                    if (TitleSettingsView.InvertX)
+                        delta.x = -delta.x;
                     if (TitleSettingsView.InvertY)
                         delta.y = -delta.y;
                     yaw += delta.x * orbitSensitivity;
