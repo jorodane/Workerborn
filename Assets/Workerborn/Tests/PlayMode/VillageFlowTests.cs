@@ -1527,6 +1527,48 @@ namespace Workerborn.Tests
 
 #if !UNITY_SERVER
         [UnityTest]
+        public IEnumerator LongHairStaysNearItsFittedPoseWhenClothStarts()
+        {
+            var look = new CharacterLook { body = 0, hair = 43, face = 1 };
+            var model = CharacterAssembler.Build(game.Settings.Player, null, look);
+            var baked = new Mesh();
+            try
+            {
+                // Keep the stationary rig in view so the cloth team is active.
+                var camera = game.WorldCamera.transform;
+                model.transform.position = camera.position + camera.forward * 3f - Vector3.up * 1.25f;
+                var hair = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(P09StylizedHair.Owns);
+                var rest = hair.sharedMesh;
+                hair.BakeMesh(baked);
+                var before = baked.vertices;
+                var clothName = "Cloth - " + hair.name;
+                MagicaCloth Team() => model.GetComponentsInChildren<MagicaCloth>().SingleOrDefault(c => c.name == clothName);
+                yield return Until(() => Team() is { } team && team.IsValid() && hair.sharedMesh != rest, 15f);
+                var settings = Team().SerializeData;
+                Assert.That(settings.animationPoseRatio, Is.EqualTo(1f));
+                Assert.That(settings.colliderCollisionConstraint.colliderList.Count,
+                    Is.EqualTo(P09HairDrape.ForBody(false).Length + 3), "Only the fitted body and the skull");
+                yield return new WaitForSeconds(.45f);
+                hair.BakeMesh(baked);
+                var after = baked.vertices;
+                Assert.That(after.Length, Is.EqualTo(before.Length));
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    var locks = Enumerable.Range(0, before.Length)
+                        .Where(i => before[i].y < 1.20f && before[i].z * side > .08f).ToArray();
+                    Assert.That(locks, Is.Not.Empty);
+                    float outward = locks.Average(i => (after[i].z - before[i].z) * side);
+                    Assert.That(outward, Is.LessThan(.015f), "A resting lock should not be ejected by a body collider");
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(baked);
+                UnityEngine.Object.Destroy(model);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator P09UsesMagicaClothForTheActiveHairAndEquippedClothMeshes()
         {
             var look = new CharacterLook { body = 0, hair = 9, face = 1 };

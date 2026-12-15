@@ -21,7 +21,12 @@ namespace Workerborn.Tests
             }
             Assert.That(distance, Is.EqualTo(OrbitZoom.FaceDistance));
             Assert.That(OrbitZoom.HeadBlend(distance), Is.EqualTo(1f));
-            Assert.That(OrbitZoom.HeadBlend(1.8f), Is.GreaterThan(.8f));
+            for (int step = 0; step <= 100; step++)
+            {
+                float progress = step / 100f;
+                float sample = OrbitZoom.AppearanceDistance + (OrbitZoom.FaceDistance - OrbitZoom.AppearanceDistance) * progress;
+                Assert.That(OrbitZoom.HeadBlend(sample), Is.EqualTo(progress).Within(.00001f));
+            }
             Assert.That(OrbitZoom.HeadBlend(22f), Is.Zero);
         }
 

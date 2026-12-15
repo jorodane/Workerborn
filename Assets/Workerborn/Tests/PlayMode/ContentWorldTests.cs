@@ -220,21 +220,50 @@ namespace Workerborn.Tests
             Assert.That(WorkerbornInput.TryGetPointerPosition(out _), Is.True);
             Assert.That(editor.AppearanceActor.transform.Find("Portrait studio floor").gameObject.activeInHierarchy, Is.True);
             var rig = camera.GetComponent<VillageCameraRig>();
+            var fullPosition = camera.transform.position;
+            var fullRotation = camera.transform.rotation;
+            rig.ZoomBy(240f);
+            yield return Until(() => rig.Distance < 3.15f, 2f);
+            var turnDistance = rig.Distance;
+            rig.ZoomBy(960f);
+            rig.ZoomBy(-120f);
+            yield return Until(() => rig.Distance > turnDistance, 2f);
+            // Retarget while the wheel is still moving. The pose at each
+            // sample must lie on the same path as one direct face-tab zoom.
+            var samples = new List<(float Distance, Vector3 Position, Quaternion Rotation)>();
             for (int i = 0; i < 16; i++)
                 rig.ZoomBy(120f);
-            yield return Until(() => Mathf.Abs(rig.Distance - OrbitZoom.FaceDistance) < .0001f, 2f);
+            yield return Until(() =>
+            {
+                samples.Add((rig.Distance, camera.transform.position, camera.transform.rotation));
+                return Mathf.Abs(rig.Distance - OrbitZoom.FaceDistance) < .0001f;
+            }, 2f);
+            var facePosition = camera.transform.position;
+            var faceRotation = camera.transform.rotation;
+            void AssertOnTrack(float distance, Vector3 position, Quaternion rotation)
+            {
+                float t = Mathf.InverseLerp(OrbitZoom.AppearanceDistance, OrbitZoom.FaceDistance, distance);
+                Assert.That(Vector3.Distance(position, Vector3.Lerp(fullPosition, facePosition, t)), Is.LessThan(.001f));
+                Assert.That(Quaternion.Angle(rotation, Quaternion.Slerp(fullRotation, faceRotation, t)), Is.LessThan(.1f));
+            }
+            foreach (var sample in samples)
+                AssertOnTrack(sample.Distance, sample.Position, sample.Rotation);
             Vector3 center = camera.WorldToViewportPoint(rig.AppearanceHeadFocus);
             Assert.That(center.x, Is.EqualTo(.5f).Within(.03f));
             Assert.That(center.y, Is.EqualTo(.5f).Within(.03f));
             float facePitch = rig.CaptureOrbit().Pitch;
             rig.ZoomBy(-480f);
             yield return Until(() => rig.Distance > 1.5f, 2f);
+            AssertOnTrack(rig.Distance, camera.transform.position, camera.transform.rotation);
             editor.GetComponentsInChildren<Button>().Single(button => button.name == "Face tab").onClick.Invoke();
             yield return Until(() => Mathf.Abs(rig.Distance - OrbitZoom.FaceDistance) < .0001f, 2f);
             Assert.That(rig.CaptureOrbit().Pitch, Is.EqualTo(facePitch).Within(.05f));
             Assert.That(camera.WorldToViewportPoint(rig.AppearanceHeadFocus).y, Is.EqualTo(.5f).Within(.03f));
             editor.GetComponentsInChildren<Button>().Single(button => button.name == "Basic tab").onClick.Invoke();
             yield return Until(() => Mathf.Abs(rig.Distance - OrbitZoom.AppearanceDistance) < .0001f, 2f);
+            rig.ZoomBy(-120f);
+            yield return null;
+            Assert.That(rig.Distance, Is.EqualTo(OrbitZoom.AppearanceDistance));
             editor.GetComponentsInChildren<Button>().Single(button => button.name == "Hair 4").onClick.Invoke();
             var chosen = editor.DraftLook;
             Assert.That(chosen.hair, Is.EqualTo(4));

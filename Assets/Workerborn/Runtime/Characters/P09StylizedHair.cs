@@ -38,7 +38,7 @@ namespace Workerborn
             }
             var head = animator.GetBoneTransform(HumanBodyBones.Head);
             var chest = animator.GetBoneTransform(HumanBodyBones.UpperChest) ?? animator.GetBoneTransform(HumanBodyBones.Chest);
-            if (head == null || chest == null || library.RiggedMesh(look.hair, head, chest) is not { } mesh)
+            if (head == null || chest == null || library.RiggedMesh(look.hair, look.Male, head, chest) is not { } mesh)
             {
                 if (attached != null)
                     attached.gameObject.SetActive(false);

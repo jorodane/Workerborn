@@ -43,7 +43,8 @@ namespace Workerborn
         private CharacterDeformation owner;
         private readonly Dictionary<SkinnedMeshRenderer, MagicaCloth> active = new Dictionary<SkinnedMeshRenderer, MagicaCloth>();
         private readonly List<ColliderComponent> colliders = new List<ColliderComponent>();
-        private readonly List<ColliderComponent> drapeColliders = new List<ColliderComponent>();
+        private readonly List<ColliderComponent> skullColliders = new List<ColliderComponent>();
+        private MagicaSphereCollider[] drapeColliders;
         private bool dirty = true, reset, inspectedAuthored, useAuthored;
 
         internal static bool IsHair(string name) =>
@@ -148,6 +149,8 @@ namespace Workerborn
                 // solvers on the same strand or renderer.
                 useAuthored = GetComponentsInChildren<MagicaCloth>(true).Length > 0;
             }
+            if (drapeColliders != null && (dirty || reset))
+                UpdateDrapeColliders();
             if (dirty)
             {
                 dirty = false;
@@ -233,7 +236,7 @@ namespace Workerborn
                 // braid, wisp or bun. Short crown details remain fully fixed.
                 bool underlayer = gradient.Length == vertices.Length && gradient[i].x == 0f;
                 Vector3 offset = vertices[i] - new Vector3(0f, 1.459f, -.012f);
-                bool onSkull = offset.y > -.086f && offset.sqrMagnitude < .113f * .113f;
+                bool onSkull = offset.y > -.096f && offset.sqrMagnitude < .113f * .113f;
                 bool movable = !underlayer && !onSkull && vertices[i].y < Mathf.Min(1.46f, tops[RootOf(i)] - .027f);
                 selection[i] = movable ? VertexAttribute.Move : VertexAttribute.Fixed;
                 moving |= movable;
@@ -301,19 +304,22 @@ namespace Workerborn
                 // The scalp is pinned by the selection. Allow progressively
                 // more inertia down long locks without loosening the fringe.
                 float length = DrapeLength(renderer.sharedMesh);
-                data.gravity = Mathf.Lerp(1.4f, 2.35f, length);
-                data.damping.SetValue(Mathf.Lerp(.18f, .095f, length));
-                data.radius.SetValue(.0065f);
-                data.angleRestorationConstraint.stiffness.SetValue(.62f, 1f, Mathf.Lerp(.35f, .16f, length));
-                data.angleRestorationConstraint.velocityAttenuation = Mathf.Lerp(.78f, .48f, length);
-                data.angleLimitConstraint.limitAngle.SetValue(Mathf.Lerp(22f, 44f, length), .52f, 1f);
-                data.motionConstraint.maxDistance.SetValue(Mathf.Lerp(.045f, .17f, length), .18f, 1f);
-                if (length > 0f)
-                {
-                    if (drapeColliders.Count == 0)
-                        CreateDrapeColliders();
-                    data.colliderCollisionConstraint.colliderList.AddRange(drapeColliders);
-                }
+                // Follow the animated head/chest skinning as the reference
+                // pose instead of restoring the pose sampled at build time.
+                data.animationPoseRatio = 1f;
+                data.stablizationTimeAfterReset = .22f;
+                data.gravity = Mathf.Lerp(1.4f, 2.1f, length);
+                data.damping.SetValue(Mathf.Lerp(.18f, .13f, length));
+                data.radius.SetValue(P09HairDrape.ParticleRadius);
+                data.angleRestorationConstraint.stiffness.SetValue(.65f, 1f, Mathf.Lerp(.35f, .21f, length));
+                data.angleRestorationConstraint.velocityAttenuation = Mathf.Lerp(.78f, .60f, length);
+                data.angleLimitConstraint.limitAngle.SetValue(Mathf.Lerp(22f, 38f, length), .52f, 1f);
+                data.motionConstraint.maxDistance.SetValue(Mathf.Lerp(.045f, .12f, length), .09f, 1f);
+                if (drapeColliders == null)
+                    UpdateDrapeColliders();
+                foreach (var sphere in drapeColliders)
+                    if (sphere != null)
+                        data.colliderCollisionConstraint.colliderList.Add(sphere);
             }
             else
             {
@@ -326,7 +332,9 @@ namespace Workerborn
                 data.motionConstraint.maxDistance.SetValue(hair ? .065f : .26f);
             }
             data.colliderCollisionConstraint.mode = boneHair ? ColliderCollisionConstraint.Mode.Edge : ColliderCollisionConstraint.Mode.Point;
-            data.colliderCollisionConstraint.colliderList.AddRange(colliders);
+            data.colliderCollisionConstraint.colliderList.AddRange(skullColliders);
+            if (!styledHair)
+                data.colliderCollisionConstraint.colliderList.AddRange(colliders);
             data.inertiaConstraint.particleSpeedLimit.SetValue(true, 3f);
             data.inertiaConstraint.teleportMode = InertiaConstraint.TeleportMode.Reset;
             data.inertiaConstraint.teleportDistance = 1.5f;
@@ -382,9 +390,9 @@ namespace Workerborn
             // The imported skull is wider and taller than the old one-sphere
             // proxy. Overlap crown, skull and brow so a moving strand
             // cannot pass through the gap between individual nodes.
-            Sphere(animator, library, HumanBodyBones.Head, new Vector3(0f, 1.455f, -.012f), .085f);
-            Sphere(animator, library, HumanBodyBones.Head, new Vector3(0f, 1.49f, -.026f), .077f);
-            Sphere(animator, library, HumanBodyBones.Head, new Vector3(0f, 1.465f, .028f), .067f);
+            Sphere(animator, library, HumanBodyBones.Head, new Vector3(0f, 1.455f, -.012f), .085f, skullColliders);
+            Sphere(animator, library, HumanBodyBones.Head, new Vector3(0f, 1.49f, -.026f), .077f, skullColliders);
+            Sphere(animator, library, HumanBodyBones.Head, new Vector3(0f, 1.465f, .028f), .067f, skullColliders);
             Sphere(animator, library, HumanBodyBones.Neck, new Vector3(0f, 1.30f, -.028f), .052f);
             Sphere(animator, library, HumanBodyBones.Chest, new Vector3(0f, 1.18f, -.015f), .105f);
             Sphere(animator, library, HumanBodyBones.Hips, new Vector3(0f, .94f, -.008f), .125f);
@@ -396,20 +404,35 @@ namespace Workerborn
             Capsule(animator, library, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, .045f);
         }
 
-        private void CreateDrapeColliders()
+        private void UpdateDrapeColliders()
         {
             var animator = GetComponentInChildren<Animator>();
             var library = P09AppearanceLibrary.Shared;
+            var look = owner.Look;
+            var volumes = P09HairDrape.ForBody(look.Male);
+            drapeColliders ??= new MagicaSphereCollider[volumes.Length];
             if (animator == null || !animator.isHuman || library == null)
                 return;
-            // Only the long styles see these extra volumes. The shoulder
-            // proxies also follow the width controls on the shoulder bones.
-            Sphere(animator, library, HumanBodyBones.LeftShoulder, new Vector3(-.105f, 1.237f, -.012f), .067f, drapeColliders);
-            Sphere(animator, library, HumanBodyBones.RightShoulder, new Vector3(.105f, 1.237f, -.012f), .067f, drapeColliders);
-            Sphere(animator, library, HumanBodyBones.Chest, new Vector3(-.066f, 1.168f, .083f), .077f, drapeColliders);
-            Sphere(animator, library, HumanBodyBones.Chest, new Vector3(.066f, 1.168f, .083f), .077f, drapeColliders);
-            Sphere(animator, library, HumanBodyBones.Chest, new Vector3(0f, 1.245f, -.035f), .077f, drapeColliders);
-            Sphere(animator, library, HumanBodyBones.Spine, new Vector3(0f, 1.067f, -.022f), .098f, drapeColliders);
+
+            // Retain the same live colliders when editing the body. Shoulders
+            // follow the width-adjusted bones; the torso follows the sliders.
+            for (int i = 0; i < volumes.Length; i++)
+            {
+                var volume = volumes[i];
+                var bone = animator.GetBoneTransform(volume.Joint);
+                if (volume.Joint == HumanBodyBones.UpperChest && bone == null)
+                    bone = animator.GetBoneTransform(HumanBodyBones.Chest);
+                if (bone == null || !library.TryRestBone(bone.name, out var rest))
+                    continue;
+                Vector3 local = rest.inverse.MultiplyPoint3x4(volume.Center);
+                var sphere = drapeColliders[i];
+                if (sphere == null)
+                    sphere = drapeColliders[i] = ColliderNode(bone, local).AddComponent<MagicaSphereCollider>();
+                else
+                    sphere.transform.localPosition = local;
+                sphere.SetSize(volume.RadiusFor(look.bodyShape));
+                sphere.UpdateParameters();
+            }
         }
 
         private void Sphere(Animator animator, P09AppearanceLibrary library, HumanBodyBones joint, Vector3 center, float radius,
@@ -482,8 +505,9 @@ namespace Workerborn
             foreach (var cloth in active.Values)
                 Retire(cloth);
             active.Clear();
-            colliders.AddRange(drapeColliders);
-            drapeColliders.Clear();
+            colliders.AddRange(skullColliders);
+            if (drapeColliders != null)
+                colliders.AddRange(drapeColliders);
             foreach (var collider in colliders)
                 if (collider != null)
                     Destroy(collider.gameObject);

@@ -274,6 +274,8 @@ namespace Workerborn.Tests
         }
 
         [TestCase(0, 14)]
+        [TestCase(0, 43)]
+        [TestCase(1, 43)]
         [TestCase(0, 51)]
         [TestCase(1, 51)]
         [TestCase(1, 53)]
@@ -326,6 +328,24 @@ namespace Workerborn.Tests
                 Assert.That(strands.Max(v => v.x) - strands.Min(v => v.x), Is.GreaterThan(.4f));
                 Assert.That(dye.Any(v => v.x == 0f && v.y == 0f), Is.True, "Fixed root layer");
                 Assert.That(dye.Any(v => v.y > .75f), Is.True, "Independently tinted ends");
+                var volumes = P09HairDrape.ForBody(look.Male);
+                float minGap = float.PositiveInfinity;
+                for (int i = 0; i < fitted.Length; i++)
+                {
+                    if (dye[i].x == 0f)
+                        continue;
+                    foreach (var volume in volumes)
+                        minGap = Mathf.Min(minGap, Vector3.Distance(fitted[i], volume.Center)
+                            - volume.RadiusFor(look.bodyShape) - P09HairDrape.ParticleRadius);
+                }
+                Assert.That(minGap, Is.GreaterThan(.001f), "Rest hair must clear the solver's body volumes");
+                if (style == 43)
+                {
+                    var rear = fitted.Where(v => v.y < 1.17f && v.z < 0f).ToArray();
+                    Assert.That(rear, Is.Not.Empty);
+                    Assert.That(rear.Average(v => -v.z), Is.InRange(.08f, .135f));
+                    Assert.That(fitted.Where(v => v.y < 1.18f).Max(v => v.z), Is.LessThan(.145f));
+                }
                 var cloth = P09ClothRig.StylizedHairSelection(mesh);
                 Assert.That(cloth, Is.Not.Null);
                 Assert.That(cloth.Length, Is.EqualTo(mesh.vertexCount));

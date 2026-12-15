@@ -18,15 +18,15 @@ namespace Workerborn
         internal int Count => styles?.Length ?? 0;
 
 #if !UNITY_SERVER
-        private readonly Dictionary<(int Style, string Head, string Chest), Mesh> rigged =
-            new Dictionary<(int, string, string), Mesh>();
+        private readonly Dictionary<(int Style, bool Male, string Head, string Chest), Mesh> rigged =
+            new Dictionary<(int, bool, string, string), Mesh>();
 
-        internal Mesh RiggedMesh(int hair, Transform head, Transform chest)
+        internal Mesh RiggedMesh(int hair, bool male, Transform head, Transform chest)
         {
             int style = hair - CharacterLook.NativeHairCount - 1;
             if (style < 0 || style >= Count || styles[style] == null)
                 return null;
-            var key = (style, head.name, chest.name);
+            var key = (style, male, head.name, chest.name);
             if (rigged.TryGetValue(key, out var cached) && cached != null)
                 return cached;
             var rig = P09AppearanceLibrary.Shared;
@@ -44,21 +44,8 @@ namespace Workerborn
             {
                 Vector3 p = vertices[i];
                 float fall = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.14f, 1.38f, p.y));
-                if (fall > 0f && gradient[i].x > 0f)
-                {
-                    // Keep the fitted cap intact. Tuck the swept-back ends
-                    // toward the spine, leaving room for the shoulders and
-                    // chest where the locks actually pass in front.
-                    float depth = Mathf.Abs(p.z);
-                    float center = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.08f, .19f, Mathf.Abs(p.x)));
-                    float side = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.018f, .075f, depth));
-                    float clearance = p.z < 0f ? .135f : .162f;
-                    float fit = .68f * Mathf.Max(0f, clearance - depth) * center * side;
-                    if (p.z < 0f)
-                        fit -= .55f * Mathf.Max(0f, depth - .145f);
-                    p.z += Mathf.Sign(p.z) * fall * fit;
-                    vertices[i] = p;
-                }
+                if (gradient[i].x > 0f)
+                    vertices[i] = p = P09HairDrape.Fit(p, male);
 
                 // Project the continuous root-to-tip field into the long
                 // hair strip on the right of the P09 atlas. Preserve each
