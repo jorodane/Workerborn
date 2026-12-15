@@ -170,7 +170,7 @@ namespace Workerborn
                 {
                     if (count == fireSites.Count)
                         fireSites.Add(new AimRing(game.GroundGuideRoot, material, "Fire site", .046f));
-                    fireSites[count++].Show(game, game.SurfacePosition(site.x, site.z), .49f, new Color(1f, .54f, .06f, 1f));
+                    fireSites[count++].Show(game, game.SurfacePosition(site.x, site.z), game.State.Rules.Story.fireRadius, new Color(1f, .54f, .06f, 1f));
                 }
             for (int i = count; i < fireSites.Count; i++)
                 fireSites[i].Hide();

@@ -12,6 +12,12 @@ namespace Workerborn
         [SerializeField]
         private float height = .9f;
         private CharacterActor actor;
+        internal void Initialize(Camera camera, CharacterActor target)
+        {
+            portraitCamera = camera;
+            Show(target);
+        }
+
         public void Show(CharacterActor target)
         {
             if (actor == target)

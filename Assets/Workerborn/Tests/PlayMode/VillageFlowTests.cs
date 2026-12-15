@@ -2458,13 +2458,13 @@ namespace Workerborn.Tests
                     Is.GreaterThan(bagBubble.TransformPoint(bagBubble.rect.max).x));
                 Assert.That(bar.Rect.position.y, Is.EqualTo(top).Within(.1f));
                 inventoryButton.onClick.Invoke();
-                yield return Until(() => !inventory.gameObject.activeSelf, 1f);
+                yield return Until(() => !inventory.gameObject.activeInHierarchy, 1f);
                 yield return Until(() => Mathf.Abs(bar.Rect.position.y - top) < .1f, 1f);
                 Assert.That(shiftRow.activeInHierarchy, Is.False);
                 game.Hud.OpenWindow("inventory");
                 Assert.That(equipmentBubble.gameObject.activeInHierarchy, Is.True);
                 game.Hud.CloseWindow("inventory");
-                yield return Until(() => !inventory.gameObject.activeSelf, 1f);
+                yield return Until(() => !inventory.gameObject.activeInHierarchy, 1f);
                 var shiftButton = GameObject.Find("Toggle Shift shortcuts").GetComponent<Button>();
                 shiftButton.onClick.Invoke();
                 yield return Until(() => first.Binding == VillageState.ItemShortcutCount, 1f);
@@ -4183,7 +4183,9 @@ namespace Workerborn.Tests
             Assert.That(game.ControlsBlocked, Is.True);
 
             var shop = UnityEngine.Object.FindFirstObjectByType<ShopWindowView>();
-            Assert.That(shop.transform.parent, Is.EqualTo(inventory.transform.parent));
+            var journal = inventory.GetComponentInParent<JournalWindowView>();
+            Assert.That(shop.transform.parent, Is.EqualTo(journal.transform.parent));
+            Assert.That(journal.Selected, Is.EqualTo(JournalWindowView.Tab.Inventory));
             var viewport = shop.GetComponentInChildren<ShopSellTarget>();
             Assert.That(viewport.name, Is.EqualTo("Stock viewport"));
             Assert.That(viewport.GetComponent<Image>().color.a, Is.Zero);
@@ -4205,8 +4207,7 @@ namespace Workerborn.Tests
             Assert.That(equipment.Find("Equipment contents/Equipment").GetComponent<Image>(), Is.Null);
             var title = (RectTransform)inventory.transform.Find("Dock content/Title bar/Title");
             Assert.That(title.TransformPoint(title.rect.center).x, Is.EqualTo(bag.TransformPoint(bag.rect.center).x).Within(.05f));
-            Assert.That(FindButton(inventory, "닫기").transform.position.y,
-                Is.LessThan(inventory.ItemViewport.TransformPoint(inventory.ItemViewport.rect.min).y));
+            Assert.That(FindButton(journal, "닫기").gameObject.activeInHierarchy, Is.True);
             Assert.That(shop.Rect.position.x, Is.EqualTo(bag.TransformPoint(bag.rect.center).x).Within(.05f));
             Assert.That(shop.Rect.TransformPoint(shop.Rect.rect.max).y, Is.LessThan(bag.TransformPoint(bag.rect.min).y));
 
@@ -4615,13 +4616,13 @@ namespace Workerborn.Tests
 
                 game.Hud.OpenDialogue(merchant, DialogueAction.Shop);
                 var inventory = UnityEngine.Object.FindFirstObjectByType<InventoryWindowView>();
-                FindButton(inventory, "닫기").onClick.Invoke();
+                FindButton(inventory.GetComponentInParent<JournalWindowView>(), "닫기").onClick.Invoke();
                 Assert.That(game.Hud.InventoryOpen, Is.False);
                 Assert.That(game.Hud.IsShopOpen, Is.False);
                 game.Worker.CommandMove(NearbyDestination(direct: true));
                 Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Moving));
                 Assert.That(game.Hud.IsDialogueOpen, Is.False);
-                Assert.That(quests.gameObject.activeSelf, Is.True);
+                Assert.That(quests.IsOpen, Is.False);
             }
             finally
             {
@@ -4781,49 +4782,25 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator InventoryRestoresTheLastPositionSavedByDraggingItsTitle()
+        public IEnumerator InventorySharesTheJournalAndOnlyRendersAPreviewWhileSelected()
         {
-            const string xKey = "Workerborn.UI.Position.inventory-top.x";
-            const string yKey = "Workerborn.UI.Position.inventory-top.y";
-            bool hadX = PlayerPrefs.HasKey(xKey), hadY = PlayerPrefs.HasKey(yKey);
-            float oldX = PlayerPrefs.GetFloat(xKey), oldY = PlayerPrefs.GetFloat(yKey);
-            VillageWindowView recreated = null;
-            try
-            {
-                PlayerPrefs.DeleteKey(xKey);
-                PlayerPrefs.DeleteKey(yKey);
-                var inventory = game.Hud.OpenWindow("inventory");
-                Canvas.ForceUpdateCanvases();
-                var startPosition = inventory.Rect.anchoredPosition;
-                var handle = inventory.GetComponentInChildren<WindowDragHandle>();
-                var startPointer = RectTransformUtility.WorldToScreenPoint(null, handle.transform.position);
-                var drag = new PointerEventData(EventSystem.current)
-                {
-                    button = PointerEventData.InputButton.Left,
-                    pressPosition = startPointer,
-                    position = startPointer
-                };
-                handle.OnBeginDrag(drag);
-                drag.position += new Vector2(-Screen.width * .06f, -Screen.height * .08f);
-                handle.OnDrag(drag);
-                handle.OnEndDrag(drag);
-                var moved = inventory.Rect.anchoredPosition;
-                Assert.That(moved, Is.Not.EqualTo(startPosition));
-                game.Hud.CloseWindow("inventory");
-
-                recreated = UnityEngine.Object.Instantiate(game.Hud.Library.Find("inventory"), game.Hud.CanvasRect);
-                recreated.Bind(game, game.Hud);
-                Assert.That(recreated.Rect.anchoredPosition, Is.EqualTo(moved));
-                yield return null;
-            }
-            finally
-            {
-                if (recreated != null)
-                    UnityEngine.Object.Destroy(recreated.gameObject);
-                if (hadX) PlayerPrefs.SetFloat(xKey, oldX); else PlayerPrefs.DeleteKey(xKey);
-                if (hadY) PlayerPrefs.SetFloat(yKey, oldY); else PlayerPrefs.DeleteKey(yKey);
-                PlayerPrefs.Save();
-            }
+            var inventory = (InventoryWindowView)game.Hud.OpenWindow("inventory");
+            var journal = inventory.GetComponentInParent<JournalWindowView>();
+            Assert.That(journal.Selected, Is.EqualTo(JournalWindowView.Tab.Inventory));
+            Assert.That(inventory.IsFloating, Is.False);
+            var portrait = journal.GetComponentInChildren<NpcPortrait>();
+            var preview = journal.GetComponentsInChildren<RawImage>().Single(i => i.name == "Equipped character");
+            Assert.That(portrait.GetComponent<Camera>().targetTexture, Is.SameAs(preview.texture));
+            Assert.That(preview.texture, Is.Not.Null);
+            yield return null;
+            Assert.That(game.Hud.OpenWindow("skills"), Is.SameAs(journal));
+            Assert.That(game.Hud.InventoryOpen, Is.False);
+            Assert.That(portrait.isActiveAndEnabled, Is.False);
+            Assert.That(game.Hud.OpenWindow("inventory"), Is.SameAs(inventory));
+            Assert.That(portrait.isActiveAndEnabled, Is.True);
+            game.Hud.CloseWindow("inventory");
+            Assert.That(game.Hud.InventoryOpen, Is.False);
+            yield return Until(() => !portrait.isActiveAndEnabled, 1f);
         }
 
         [UnityTest]

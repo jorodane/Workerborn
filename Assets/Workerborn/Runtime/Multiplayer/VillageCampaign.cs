@@ -18,7 +18,7 @@ namespace Workerborn
         AcceptFoundation, DeliverTimber, SelectFarmSite, DonateGold, DonateItems,
         Rebirth, VoteForEra, AnnounceEra, ParticipateInEra, CancelAnnouncement,
         RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation, CancelIncarnationDeparture,
-        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition
+        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth
     }
 
     [Serializable]
@@ -497,6 +497,7 @@ namespace Workerborn
                 if (state.CampClearingFound && !World.campClearingFound)
                 {
                     World.campClearingFound = save.campClearingFound = true;
+                    World.journal = save.journal = state.CaptureJournal();
                     SyncConnectedWorld();
                 }
                 profile.character = save;
@@ -640,6 +641,11 @@ namespace Workerborn
                 CampaignAction.BuildFacility => state.TryInstallFacility(argument, value),
                 CampaignAction.AcceptCampWork => state.TryAcceptCampWork(argument),
                 CampaignAction.LearnIgnition => state.TryLearnIgnition(argument),
+                CampaignAction.FuelFire => ignition != null && string.IsNullOrEmpty(profile.character.interior.id) &&
+                    state.TryFeedFire(ignition.target, FireActor(profile), value),
+                CampaignAction.SetCookingPot => state.TrySetCookingPot(),
+                CampaignAction.ServeSupper => state.TryServeSupper(argument),
+                CampaignAction.WakeAtHearth => string.IsNullOrEmpty(profile.character.interior.id) && state.TryWakeAtHearth(FireActor(profile)),
                 CampaignAction.BeginIgnition => StartFanning(profile, state, ignition),
                 CampaignAction.CompleteIgnition => FinishFanning(profile, state, ignition),
                 CampaignAction.ObserveCampShortage => state.TryObserveCampShortage(CountHungryRefugees(state, profile.character.characters)),
@@ -696,6 +702,14 @@ namespace Workerborn
                 return false;
             int day = World.day;
             World.AddMinutes(seconds * rules.MinutesPerSecond);
+            if (World.fires is { Length: > 0 } sources)
+                foreach (var fire in sources)
+                    if (!fire.cooking && fire.expiresAt <= World.Clock)
+                    {
+                        World.fires = Array.FindAll(sources, f => f.cooking || f.expiresAt > World.Clock);
+                        SyncConnectedWorld();
+                        break;
+                    }
             if (day != World.day)
                 timber?.StartDay(World.day);
             bool unanimous = connected.Count > 0 && connected.SetEquals(votes);
@@ -808,6 +822,8 @@ namespace Workerborn
             save.era = World.era;
             save.clockVersion = VillageCalendar.ClockVersion;
             save.fires = World.fires;
+            save.supper = World.supper;
+            save.journal = World.journal;
             save.campStage = World.campStage;
             save.campClearingFound = World.campClearingFound;
             save.campEstablishedAt = World.campEstablishedAt;

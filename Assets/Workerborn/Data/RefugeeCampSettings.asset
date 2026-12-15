@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: RefugeeCampSettings
   m_EditorClassIdentifier: ''
   items:
+  - {fileID: 11400000, guid: de4ba05e4dfc47b1b38561dbd735be1a, type: 2}
   - {fileID: 11400000, guid: 497667e08d365efaa02fcfb2a24ddfa3, type: 2}
   - {fileID: 11400000, guid: a3c5b0f9cb275299af02450e00d5b3b7, type: 2}
   - {fileID: 11400000, guid: 2a294e4ad2e957f0ae43c1278aef2493, type: 2}
@@ -30,7 +31,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a6775afb11c05a77a0b1f68fa97eebd7, type: 2}
   - {fileID: 11400000, guid: 5b72d31c7814522088957299ce39cc8f, type: 2}
   - {fileID: 11400000, guid: 4072aa1bd7185335a1b04d5db204b62a, type: 2}
-  - {fileID: 11400000, guid: 31bcf1891fbc563892440986af575a8d, type: 2}
   - {fileID: 11400000, guid: 0e4a86e8cf2a5fdaafc29902e47d30eb, type: 2}
   - {fileID: 11400000, guid: c8483cb65fa85278a4653ccb78981b83, type: 2}
   - {fileID: 11400000, guid: 608359c05769534d8eff00afb932220e, type: 2}
@@ -55,7 +55,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e0196159af1e5d33914c4904c904ed11, type: 2}
   - {fileID: 11400000, guid: ec04b81c38c6463ca10bf94faf759fc1, type: 2}
   - {fileID: 11400000, guid: dfc169102df54b0783329de2c6365f53, type: 2}
-  - {fileID: 11400000, guid: 30704cb38862467f948b5e49eda5b5e1, type: 2}
   - {fileID: 11400000, guid: d51d9248e1d04d8992f6d6baebe5be80, type: 2}
   - {fileID: 11400000, guid: 0a0109f5498041c7971e1ca9d5f43d4a, type: 2}
   skills:
@@ -76,7 +75,7 @@ MonoBehaviour:
   - id: sheltered-clearing
     category: 피난길
     title: 캠프를 짓기에 적합한 장소에 도달했다
-    condition: 눈보라를 뚫고 일행과 함께 바람을 피할 공터에 도착하세요.
+    condition: 눈보라를 뚫고 함께 걸은 끝에, 바람을 피할 수 있는 공터를 찾았다.
     unlocks: 공용 캠프 마련 · 모이라의 부탁을 받고 일행 사이에 불 피우기
     kind: 0
     entrySkills:
@@ -84,10 +83,11 @@ MonoBehaviour:
       rank: 1
       learnFrom: 나뭇가지 5개를 모아 모이라에게 배우기
   - id: first-camp
+    commemorate: 1
     category: 피난길
     title: 일행을 위한 모닥불을 피웠다
-    condition: 쓰러진 두 사람 사이에 표시된 자리 중 한 곳에서 작은 모닥불을 피우세요.
-    unlocks: 쓰러진 동료들의 회복과 캠프 생활
+    condition: 니브와 키어런이 쓰러졌다. 두 사람 사이에 작은 모닥불을 피웠다.
+    unlocks: 추위를 피할 불가와 첫 끼니 준비
     kind: 1
     phase: 2
     entrySkills: []
@@ -116,9 +116,15 @@ MonoBehaviour:
     minimum: 3
     entrySkills: []
   campfirePrefab: {fileID: 6263036474275010733, guid: 50b9e5061742dc04abc5b1f0bd8104d9, type: 3}
-  emberMaterial: {fileID: 2100000, guid: a9c1479d989c5171bec1db605874f945, type: 2}
+  fireEffect: {fileID: 9002380880433531131, guid: 30676f232a1876f40a16219b65af703f, type: 3}
+  cookingStand: {fileID: 662833090346014821, guid: d00eb4cd5f9da0c45b2817510dd80300, type: 3}
+  cookingPot: {fileID: 7295809412857762636, guid: 52291a752abb0fe4197371face4cd100, type: 3}
   ignitionRecipes:
   - id: small-fire
+    fuel: branch
+    initialMinutes: 240
+    fuelMinutes: 90
+    maximumMinutes: 1440
     title: 작은 모닥불
     rank: 1
     material: branch

@@ -22,8 +22,8 @@ MonoBehaviour:
     searchRequires: food-shortage
     joinRequest: 마침 잘 왔어. 니브랑 키어런이 추위에 쓰러졌어. 나무에서 나뭇가지 다섯 개를 모아 둘 사이에 불을 피워 줄래?
     gatherFuel: 나는 여기서 둘을 돌볼게. 근처 나무를 쳐서 나뭇가지 다섯 개만 모아 줘. 돌아오면 불 피우는 법을 알려 줄게.
-    teachIgnition: "잘했어. 그 나뭇가지는 네가 갖고 있어. 가는 것부터 엇갈리게 놓고, 옆에서 손으로 살살 바람을 넣어 봐.\n<page>\n불씨가 밝아지면 그 세기를 잠깐 유지하는 거야. 둘 사이에 자리를 표시해 둘게."
-    guideIgnition: 점화를 써서 두 사람 사이에 표시한 자리 중 한 곳을 골라 줘. 불씨가 살아난 뒤에도 계속 부쳐야 해.
+    teachIgnition: "잘했어. 그 나뭇가지는 네가 갖고 있어. 가는 것부터 엇갈리게 놓고, 옆에서 손으로 살살 바람을 넣어 봐.\n<page>\n불씨가 밝아지면 그 세기를 잠깐 유지하는 거야. 공터 한가운데, 저 원 안에 불을 피워 줘."
+    guideIgnition: 스킬에서 점화를 골라 봐. 저 원 안이라면 어디든 좋아. 불씨가 살아난 뒤에도 계속 부쳐야 해.
     teachAfterArrival: 나뭇가지를 모아 왔구나. 우리 다음에 또 흩어지면 네가 불을 피울 수 있게 알려 줄게. 가는 가지부터 엇갈리게 놓고 불씨가 자리 잡을 때까지 바람을 넣어 봐.
     survival: "손끝에 온기가 돌아왔어. 고마워. 둘이 기운을 차릴 때까지 불 곁에서 쉬자. 그다음엔 먹을 걸 구해야겠어."
     search: "아무리 아껴도 넷이 먹을 몫이 부족해. 눈이 너무 깊어 발자국조차 안 보여. 캠프 북쪽 숲을 조금 더 둘러봐야 할 것 같아."
@@ -32,19 +32,18 @@ MonoBehaviour:
     refugeeOutfit:
     - traveler_coat
     - traveler_gloves
-    - traveler_trousers
     - traveler_boots
     - traveler_belt
-    startingGoods:
-    - itemId: woodcutting_axe
-      quantity: 1
-    - itemId: camp_rabbit_stew
-      quantity: 2
+    startingGoods: []
     campFacilities: []
     campFireRecipe: small-fire
+    supperIngredient: mushroom
+    supperQuantity: 3
+    requestFood: "겨우 숨이 고르게 돌아왔어. 아직 둘 다 눈은 못 떠.\n<page>\n내가 여기 솥을 걸어 둘게. 저기 숲 가장자리에 버섯이 보이던데, 세 개만 따다 줄래?"
+    supperReady: "한 숟갈씩은 받아먹었어. 이제 내가 지킬 테니 넌 불 옆에서 눈 좀 붙여."
+    fireRadius: 1.25
     fireSites:
-    - {x: 0, z: -1.05}
-    - {x: 0, z: 0.15}
+    - {x: 0, z: 0}
     minimumSurvivalDays: 2
     hungryPeopleRequired: 3
     refugeeResidents:

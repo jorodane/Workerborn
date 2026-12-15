@@ -10,15 +10,18 @@ namespace Workerborn
     // existing authored functional views instead of a parallel UI implementation.
     public sealed class JournalWindowView : VillageWindowView
     {
-        internal enum Tab { Character, Map, Progress, System }
+        internal enum Tab { Character, Inventory, Map, Progress, System }
         private const float Width = 1200f, Height = 650f;
         private static readonly Color Ink = new Color(.10f,.18f,.23f);
         private static readonly Color Slate = new Color(.22f,.34f,.42f);
-        private readonly RectTransform[] panels = new RectTransform[4];
-        private readonly UiActionView[] tabs = new UiActionView[4];
+        private readonly RectTransform[] panels = new RectTransform[5];
+        private readonly UiActionView[] tabs = new UiActionView[5];
         private RectTransform art;
         private TMP_Text style;
         private CharacterWindowView stats;
+        internal InventoryWindowView Inventory { get; private set; }
+        private RenderTexture preview;
+        private TMP_Text equipmentHint;
         private MapWindowView map;
         private SystemWindowView system;
         private SettingsWindowView settings;
@@ -34,6 +37,7 @@ namespace Workerborn
             switch (id)
             {
                 case "character": case "skills": tab = Tab.Character; return true;
+                case "inventory": tab = Tab.Inventory; return true;
                 case "quests": case "map": tab = Tab.Map; return true;
                 case "progress": tab = Tab.Progress; return true;
                 case "system": case "settings": tab = Tab.System; return true;
@@ -67,11 +71,11 @@ namespace Workerborn
         {
             base.Bind(game,hud);
             style=hud.Library.ActionButton.GetComponentInChildren<TMP_Text>(true);
-            string[] titles={"스텟 · 스킬","퀘스트 · 지도","세계 진척도","시스템"};
+            string[] titles={"스텟 · 스킬","소지품","퀘스트 · 지도","세계 일지","시스템"};
             for(int i=0;i<tabs.Length;i++)
             {
                 Tab tab=(Tab)i;
-                tabs[i]=VillageUiElements.Button(hud,art,titles[i],233f+i*186f,12f,176f,34f);
+                tabs[i]=VillageUiElements.Button(hud,art,titles[i],135f+i*186f,12f,176f,34f);
                 panels[i]=VillageUiElements.Rect(titles[i]+" panel", art,16f,60f,Width-32f,Height-76f);
                 panels[i].gameObject.SetActive(false);
                 tabs[i].Bind(titles[i],()=>Select(tab));
@@ -82,9 +86,12 @@ namespace Workerborn
 
         internal void Select(Tab tab)
         {
+            if (Hud.IsShopOpen && tab != Tab.Inventory) return;
+            if (Selected == Tab.Inventory && tab != Tab.Inventory) Hud.LeaveInventory();
             Selected=tab;
             int index=(int)tab;
             if(tab==Tab.Character && stats==null)BuildCharacter();
+            else if(tab==Tab.Inventory && Inventory==null)BuildInventory();
             else if(tab==Tab.Map && map==null)BuildMap();
             else if(tab==Tab.Progress && progressView==null)
                 progressView=new WorldProgressView(Game,style,panels[index]);
@@ -95,6 +102,47 @@ namespace Workerborn
                 tabs[i].GetComponent<Button>().interactable=i!=index;
             }
             Refresh();
+        }
+
+        private void BuildInventory()
+        {
+            var root = panels[(int)Tab.Inventory];
+            Inventory = Embedded<InventoryWindowView>("inventory", root, 0, 70, 860, 350);
+            Hud.RegisterInventory(Inventory);
+            equipmentHint = VillageUiElements.Label("Item controls", root, style, 12, 452, 846, 64, 17, Slate,
+                TextAlignmentOptions.Center, wrap: true);
+            equipmentHint.text = "장비를 선택하면 착용한 모습을 확인할 수 있어요.\n아이템을 든 채로 모닥불이나 동료를 클릭하면 건넬 수 있어요.";
+            var frame = VillageUiElements.Panel("Dressing mirror", root, 866, 0, 302, 570, new Color(.28f,.38f,.41f));
+            var portrait = VillageUiElements.AddGraphic<RawImage>(VillageUiElements.Rect("Equipped character",
+                frame.transform, 2, 2, 298, 566));
+            portrait.raycastTarget = false;
+            preview = new RenderTexture(448, 850, 24) { name = "Equipment preview" };
+            portrait.texture = preview;
+            var cameraObject = new GameObject("Equipment portrait");
+            cameraObject.transform.SetParent(frame.transform, false);
+            var camera = cameraObject.AddComponent<Camera>();
+            camera.cullingMask = 1 << 10;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(.38f,.49f,.51f);
+            camera.orthographic = true;
+            camera.orthographicSize = 1.16f;
+            camera.nearClipPlane = .1f;
+            camera.farClipPlane = 7f;
+            camera.targetTexture = preview;
+            cameraObject.AddComponent<NpcPortrait>().Initialize(camera, Game.PlayerActor);
+        }
+
+        private void OnDestroy()
+        {
+            if (preview != null) Destroy(preview);
+        }
+
+        internal void SetTradeLayout(bool trading)
+        {
+            if (Inventory == null) return;
+            Inventory.Rect.localScale = Vector3.one * (trading ? .82f : .92f);
+            Inventory.Rect.anchoredPosition = new Vector2(trading ? 48 : 4, trading ? -4 : -70);
+            equipmentHint.gameObject.SetActive(!trading);
         }
 
         private void BuildCharacter()
@@ -183,6 +231,10 @@ namespace Workerborn
         {
             switch(Selected)
             {
+                case Tab.Inventory:
+                    SetTradeLayout(Hud.IsShopOpen);
+                    Inventory.Refresh();
+                    break;
                 case Tab.Character:stats?.Refresh();skills?.Refresh();break;
                 case Tab.Map:quests?.Refresh();break;
                 case Tab.Progress:progressView?.Refresh();break;
@@ -206,7 +258,7 @@ namespace Workerborn
             private readonly Image detailIcon;
             private readonly UiActionView step, grade, maximum, use;
             private readonly List<Cell> cells=new List<Cell>();
-            private readonly UiActionView[] filters=new UiActionView[4];
+            private readonly UiActionView[] filters=new UiActionView[5];
             private SkillId? selected;
             private int category;
             private int previewRank;

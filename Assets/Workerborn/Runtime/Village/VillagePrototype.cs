@@ -1075,6 +1075,15 @@ namespace Workerborn
                 InteriorAt(x, z) == null && rebirthZone?.Contains(x, z) != true;
         }
 
+        // Navigation polygons describe walkable space. Their voxelised Y can
+        // differ from the actual TerrainCollider even on level ground.
+        internal Vector3 NavigationPosition(Vector3 point)
+        {
+            if (IsOutdoorGround(point.x, point.z))
+                point.y = GroundTerrain.SampleHeight(point) + GroundTerrain.transform.position.y;
+            return point;
+        }
+
         internal Vector3 SurfacePosition(float x, float z)
         {
             var point = new Vector3(x, 0, z);
@@ -1326,7 +1335,7 @@ namespace Workerborn
             if (AwaitingWorldCommand)
                 return;
             float elapsed = Time.deltaTime;
-            if (!ClockPauses.IsPaused && !InRebirthZone && State.NeedsRest)
+            if (!InRebirthZone && State.NeedsRest)
             {
                 float delay = State.AwaitingIncarnation ? 0f : worker.BeginCollapse();
                 TryWorldTransition(() => TickClock(elapsed), coverDelay: delay);
@@ -1350,10 +1359,8 @@ namespace Workerborn
 
         private void TickClock(float elapsed)
         {
-            if (IsOnline && ClockPauses.IsPaused)
-                return;
             int day = State.Day;
-            bool rested = IsOnline ? State.RecoverInSharedWorld() : State.AdvanceTime(elapsed);
+            bool rested = IsOnline || ClockPauses.IsPaused ? State.RecoverInSharedWorld() : State.AdvanceTime(elapsed);
             if (!rested && State.Day != day)
             {
                 ResetDailyResources();

@@ -234,7 +234,7 @@ namespace Workerborn
         }
 
         private bool IsItemRecipient(WorldInteractable target) => target != null && target.CanInteract &&
-            target.gameObject.scene == game.gameObject.scene && (target is VillageFacilityStock ||
+            target.gameObject.scene == game.gameObject.scene && (target is VillageFacilityStock or CampfireView ||
                 target.TryGetComponent<HarvestWorker>(out var recipient) && recipient != game.Worker);
 
         private WorldInteractable PickReceiverCollider(Vector2 screen)
@@ -477,7 +477,7 @@ namespace Workerborn
                 var target = hit.collider.GetComponentInParent<WorldInteractable>();
                 if (target == null || !target.CanInteract || target.gameObject.scene != game.gameObject.scene ||
                     !game.SharesMap(target.transform.position) || fallbackOnly && target is not
-                        (VillageBuildingDoor or VillageBed or VillageMount or VillageInteractable { IsRemotePlayer: true }))
+                        (VillageBuildingDoor or VillageBed or VillageMount or CampfireView or VillageInteractable { IsRemotePlayer: true }))
                     continue;
 
                 target.GetComponentsInChildren(false, actorGeometry);

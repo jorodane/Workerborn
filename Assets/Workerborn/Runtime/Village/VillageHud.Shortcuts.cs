@@ -100,50 +100,20 @@ namespace Workerborn
             shortcutHome = new Vector2(center - canvas.center.x, top);
             itemShortcuts.Rect.localScale = shiftShortcuts.Rect.localScale = Vector3.one * shortcutScale;
             shortcutControls.localScale = Vector3.one * shortcutScale;
-            if (views.TryGetValue("inventory", out var panel) && panel is InventoryWindowView inventory && inventory.IsOpen)
-                PlaceInventory(inventory);
             UpdateTopShortcutPosition();
-        }
-
-        private void PlaceInventory(InventoryWindowView inventory)
-        {
-            if (!inventory.HasSavedPosition)
-                inventory.Rect.anchoredPosition = new Vector2(shortcutHome.x, InventoryDockTop);
-            FitInventory(inventory);
-        }
-
-        private void FitInventory(InventoryWindowView inventory, float shopHeight = 0f)
-        {
-            var canvas = CanvasRect.rect;
-            float height = canvas.height + InventoryDockTop - BottomMargin;
-            float stack = inventory.Rect.rect.height + shopHeight;
-            float fit = Mathf.Min(height / stack, (canvas.width - DockMargin * 2f) / inventory.Rect.rect.width);
-            inventory.Rect.localScale = Vector3.one * Mathf.Clamp(fit, .1f, shortcutScale);
-            var position = inventory.Rect.anchoredPosition;
-            float lowest = shopHeight > 0f ? -canvas.height + BottomMargin + stack * inventory.Rect.localScale.y : -canvas.height;
-            inventory.Rect.anchoredPosition = new Vector2(position.x,
-                Mathf.Clamp(position.y, Mathf.Min(lowest, InventoryDockTop), InventoryDockTop));
-            WindowDragHandle.KeepOnScreen(inventory.Rect);
         }
 
         internal void PlaceShopUnderInventory(ShopWindowView shop)
         {
             if (!InventoryOpen || views["inventory"] is not InventoryWindowView inventory)
                 return;
-            FitInventory(inventory, shop.Rect.rect.height + TradeGap);
+            inventory.GetComponentInParent<JournalWindowView>()?.SetTradeLayout(true);
             Rect bounds = BoundsOnCanvas(inventory.Rect);
-            float scale = inventory.Rect.localScale.x;
+            float scale = inventory.Rect.lossyScale.x / CanvasRect.lossyScale.x;
             shop.Rect.localScale = Vector3.one * scale;
             var center = new Vector2(bounds.xMin + inventory.BagWidth * scale * .5f,
                 bounds.yMin - (TradeGap + shop.Rect.rect.height * .5f) * scale);
             shop.Rect.anchoredPosition = center - CanvasRect.rect.center;
-        }
-
-        private void KeepInventoryBelowShortcuts(InventoryWindowView inventory)
-        {
-            var position = inventory.Rect.anchoredPosition;
-            if (position.y > InventoryDockTop)
-                inventory.Rect.anchoredPosition = new Vector2(position.x, InventoryDockTop);
         }
 
         private void UpdateTopShortcutPosition()
@@ -158,8 +128,6 @@ namespace Workerborn
             inventoryButton.targetGraphic.color = InventoryOpen ? ActiveShortcutControlColor : idleShortcutControlColor;
             shiftButton.targetGraphic.color = ShiftBankActive ? ActiveShortcutControlColor : idleShortcutControlColor;
             var inventory = InventoryOpen ? (InventoryWindowView)views["inventory"] : null;
-            if (inventory != null)
-                KeepInventoryBelowShortcuts(inventory);
             if (areaAnnouncement != null)
             {
                 float visibleRows = shiftShortcuts.gameObject.activeSelf ? ShortcutRowHeight * 2f + RowGap : ShortcutRowHeight;

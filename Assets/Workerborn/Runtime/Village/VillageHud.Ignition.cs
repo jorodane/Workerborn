@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,11 +8,26 @@ namespace Workerborn
 {
     public sealed partial class VillageHud
     {
+        private TMP_Text effectsLabel;
+        private void DisplayFireEffects(VillageState state)
+        {
+            if (effectsLabel == null)
+            {
+                if (!state.Warm && state.BurningSeconds <= 0 && state.RestedSeconds <= 0) return;
+                effectsLabel = Label("Status effects", CanvasRect, toastText, 18, 266, 330, 64, 17, Color.white,
+                    TextAlignmentOptions.Left, wrap: true);
+                effectsLabel.raycastTarget = false;
+            }
+            string warm = state.Warm ? "<color=#FFDD89>따뜻함</color>  " : "";
+            string rest = state.RestedSeconds > 0 ? $"<color=#95E9C9>휴식함 {Mathf.CeilToInt(state.RestedSeconds)}초</color>  " : "";
+            string burning = state.BurningSeconds > 0 ? $"<color=#FF8066>불이 붙음 {Mathf.CeilToInt(state.BurningSeconds)}초</color>" : "";
+            effectsLabel.text = warm + rest + burning;
+        }
+
         private GameObject firePanel;
         private TMP_Text fireTitle, fireHint;
         private Image chargeBar, holdBar;
         private EmberGlyph ember;
-        private UiActionView ignitionPrompt;
         private static readonly Color Amber = new(1f, .72f, .26f);
         private static readonly Color Smoke = new(.09f, .13f, .16f, .96f);
 
@@ -22,22 +36,9 @@ namespace Workerborn
             bool outside = game.CurrentInterior == null && !game.InRebirthZone && !game.IsWorldTransitioning;
             bool show = outside && game.State.NeedsCampFire && game.State.RankOf(SkillId.Ignition) > 0 && !IsDialogueOpen;
             trackingGuide?.DisplayFireSites(game, show && !pending, aim, valid);
-            bool prompt = show && !game.IgnitionInput && !game.AwaitingWorldCommand && !game.IsAppearanceEditing &&
-                !IsHoldingItem && !IsChatTyping && !WorldActionsLocked;
-            if (prompt && ignitionPrompt == null)
-            {
-                ignitionPrompt = VillageUiElements.Button(this, CanvasRect, "Light a fire", 0, 0, 176, 44);
-                var rect = (RectTransform)ignitionPrompt.transform;
-                rect.anchorMin = rect.anchorMax = new Vector2(.5f, 0);
-                rect.pivot = new Vector2(.5f, 0);
-                rect.anchoredPosition = new Vector2(0, 88);
-                ignitionPrompt.Bind("점화 사용", () => game.UseSkill(SkillId.Ignition));
-            }
-            if (ignitionPrompt != null && ignitionPrompt.gameObject.activeSelf != prompt)
-                ignitionPrompt.gameObject.SetActive(prompt);
         }
 
-        private RectTransform FirePanel(string title, float height, bool modal)
+        private RectTransform FirePanel(string title, float height)
         {
             CloseIgnition();
             var root = VillageUiElements.Rect("Ignition", CanvasRect, 0, 0, 0, 0);
@@ -45,40 +46,74 @@ namespace Workerborn
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
             root.offsetMin = root.offsetMax = Vector2.zero;
-            if (modal)
-                AddGraphic<Image>(root).color = new Color(0, 0, 0, .17f);
             var panel = Panel("Fire instructions", root, 0, 0, 440, height, Smoke);
             var rect = panel.rectTransform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, modal ? .5f : 0);
-            rect.anchoredPosition = new Vector2(0, modal ? 0 : 78);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, 0);
+            rect.anchoredPosition = new Vector2(0, 78);
             Panel("Accent", rect, 0, 0, 440, 3, Amber, false);
             fireTitle = Label("Action", rect, toastText, 18, 9, 404, 30, 21, Amber, TextAlignmentOptions.Center);
             fireTitle.text = title;
             return rect;
         }
 
-        internal void ChooseEmber(Action<IgnitionRecipe> select, Action cancel)
+        private SkillId? casting;
+        private Action cancelCast, cancelPlacement;
+        private GameObject choicesView;
+
+        internal void BeginChoice(SkillId skill, SkillChoice[] choices, Action cancel)
         {
-            var state = game.State;
-            var choices = state.Rules.IgnitionRecipes.Where(r => r != null && r.Valid &&
-                r.rank <= state.RankOf(SkillId.Ignition)).OrderBy(r => r.rank).ToArray();
-            var panel = FirePanel("점화  ·  불씨 선택", 144 + 54 * choices.Length, true);
-            Label("Cost", panel, toastText, 12, 42, 416, 24, 15, Color.white, TextAlignmentOptions.Center).text =
-                "부채질을 시작하면 성공 여부와 관계없이 재료가 소모돼요.";
-            for (int i = 0; i < choices.Length; i++)
+            if (choices.Length == 0)
             {
-                var choice = choices[i];
-                int owned = state.Inventory.AvailableCount(choice.material);
-                string text = $"{choice.title}     {ItemCatalog.Get(choice.material).Name}  {owned} / {choice.quantity}";
-                VillageUiElements.Button(this, panel, choice.id, 24, 77 + 54 * i, 392, 44)
-                    .Bind(text, () => select(choice), owned >= choice.quantity);
+                cancel();
+                return;
             }
-            VillageUiElements.Button(this, panel, "Cancel", 140, 84 + 54 * choices.Length, 160, 39).Bind("취소", cancel);
+            casting = skill;
+            cancelCast = cancel;
+            choicesView = SkillChoiceView.Show(this, CanvasRect, toastText, choices);
+        }
+
+        internal void CommitChoice()
+        {
+            cancelPlacement = null;
+            if (choicesView != null) choicesView.SetActive(false);
+        }
+
+        internal void EndChoice()
+        {
+            casting = null;
+            cancelCast = cancelPlacement = null;
+            if (choicesView == null) return;
+            choicesView.SetActive(false);
+            Destroy(choicesView);
+            choicesView = null;
+        }
+
+        internal void EnterPlacement(Action back)
+        {
+            cancelPlacement = back;
+            choicesView.SetActive(false);
+        }
+
+        internal void LeavePlacement()
+        {
+            cancelPlacement = null;
+            if (choicesView != null) choicesView.SetActive(true);
+        }
+
+        private bool CancelSkill(bool back)
+        {
+            if (back && cancelPlacement != null)
+                cancelPlacement();
+            else if (cancelCast != null)
+                cancelCast();
+            else
+                return game.Worker.TryCancelActiveSkill();
+            return true;
         }
 
         internal void AimEmber(IgnitionRecipe recipe)
         {
-            var panel = FirePanel(recipe.title + "  ·  위치 선택", 82, false);
+            var panel = FirePanel(recipe.title + "  ·  위치 선택", 82);
             fireHint = Label("Placement", panel, toastText, 8, 42, 424, 28, 16, Color.white, TextAlignmentOptions.Center);
         }
 
@@ -90,9 +125,10 @@ namespace Workerborn
 
         internal void BeginFanning(IgnitionRecipe recipe)
         {
-            var panel = FirePanel("손부채질", 162, false);
+            var panel = FirePanel("손부채질", 162);
             // Fanning accepts clicks anywhere without also pressing the underlying HUD.
             AddGraphic<Image>((RectTransform)firePanel.transform).color = Color.clear;
+            skillBubble.SetAsLastSibling();
             float mark = 24f + 392f * recipe.threshold;
             Panel("Charge track", panel, 24, 79, 392, 18, new Color(.26f, .3f, .33f), false);
             chargeBar = Panel("Charge", panel, 24, 79, 0, 18, Amber, false);
@@ -105,6 +141,9 @@ namespace Workerborn
             holdBar = Panel("Sustained", panel, 24, 108, 0, 5, Amber, false);
             fireHint = Label("Fanning", panel, toastText, 8, 120, 424, 30, 16, Color.white, TextAlignmentOptions.Center);
         }
+
+        internal bool OverSkillBubble(Vector2 pointer) => skillBubble.gameObject.activeInHierarchy &&
+            RectTransformUtility.RectangleContainsScreenPoint(skillBalloon.Icon.rectTransform, pointer);
 
         internal void DisplayFanning(IgnitionTrial trial)
         {

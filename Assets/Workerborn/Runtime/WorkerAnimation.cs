@@ -34,7 +34,6 @@ namespace Workerborn
         private Animator rig;
         private CharacterDeformation deformation;
         private HarvestWorker footingWorker;
-        private CharacterActor footingActor;
         private PlayableGraph graph;
         private AnimationMixerPlayable mixer;
         private AnimationPlayableOutput animationOutput;
@@ -121,7 +120,6 @@ namespace Workerborn
             rig = animator;
             deformation = CharacterDeformation.ForAnimator(animator);
             footingWorker = GetComponent<HarvestWorker>();
-            footingActor = GetComponent<CharacterActor>();
             mountFootPose = default;
             graph = PlayableGraph.Create("Workerborn existing character animations");
             graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
@@ -574,22 +572,34 @@ namespace Workerborn
 
         internal void SetOvereating(float amount) => deformation?.SetFullness(amount);
 
-        private float lastFan = float.NegativeInfinity;
+        private int fanTaps;
+        private float fanWeight, fanPhase, lastFan;
 
-        internal void FanEmbers() => lastFan = Time.unscaledTime;
+        internal void FanEmbers()
+        {
+            lastFan = Time.unscaledTime;
+            ++fanTaps;
+        }
 
         private void PoseFanningHand()
         {
-            float phase = (Time.unscaledTime - lastFan) / .26f;
-            if (phase >= 1 || !humanoid || rig == null || target != (int)WorkerMotion.GroundSit)
+            if (!humanoid || rig == null || target != (int)WorkerMotion.GroundSit)
+            {
+                fanTaps = 0;
+                fanPhase = fanWeight = 0;
                 return;
+            }
+            fanWeight = Mathf.MoveTowards(fanWeight, fanTaps > 0 && Time.unscaledTime - lastFan < .8f ? 1f : 0f,
+                Time.unscaledDeltaTime * 4);
+            if (fanWeight == 0) return;
+            fanPhase = Mathf.MoveTowards(fanPhase, (fanTaps / 2) % 2, Time.unscaledDeltaTime * 3.2f);
             var upper = rig.GetBoneTransform(HumanBodyBones.RightUpperArm);
             var lower = rig.GetBoneTransform(HumanBodyBones.RightLowerArm);
             var hand = rig.GetBoneTransform(HumanBodyBones.RightHand);
             if (upper == null || lower == null || hand == null)
                 return;
-            float weight = Mathf.SmoothStep(0, 1, Mathf.Min(phase * 6, (1 - phase) * 3));
-            float sweep = Mathf.SmoothStep(0, 1, phase * 1.6f);
+            float weight = Mathf.SmoothStep(0, 1, fanWeight);
+            float sweep = Mathf.SmoothStep(0, 1, fanPhase);
             Vector3 reach = transform.forward * .8f + transform.right * .24f - Vector3.up * (.35f + .5f * sweep);
             upper.rotation = Quaternion.Slerp(Quaternion.identity,
                 Quaternion.FromToRotation(lower.position - upper.position, reach), weight) * upper.rotation;
@@ -599,14 +609,51 @@ namespace Workerborn
             hand.rotation = Quaternion.AngleAxis((sweep * 65 - 28) * weight, transform.right) * hand.rotation;
         }
 
+        private float reachStarted, reachUntil;
+
+        internal void ReachWhileSeated(float seconds)
+        {
+            reachStarted = Time.time;
+            reachUntil = reachStarted + seconds;
+        }
+
+        private void PoseSeatedReach()
+        {
+            if (Time.time >= reachUntil) return;
+            if (target != (int)WorkerMotion.GroundSit)
+            {
+                reachUntil = 0;
+                return;
+            }
+            if (!humanoid || rig == null || IsSittingDown) return;
+            var spine = rig.GetBoneTransform(HumanBodyBones.Spine);
+            var head = rig.GetBoneTransform(HumanBodyBones.Head);
+            var arm = rig.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var elbow = rig.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            var hand = rig.GetBoneTransform(HumanBodyBones.RightHand);
+            if (spine == null || head == null || arm == null || elbow == null || hand == null) return;
+            float elapsed = Time.time - reachStarted;
+            float blend = Mathf.SmoothStep(0, 1, Mathf.Min(elapsed, reachUntil - Time.time) * 2f);
+            float reach = (.72f + .28f * Mathf.Sin(elapsed * 3.5f)) * blend;
+            spine.rotation = Quaternion.AngleAxis(21f * reach, transform.right) * spine.rotation;
+            head.rotation = Quaternion.AngleAxis(12f * reach, transform.right) * head.rotation;
+            Vector3 down = transform.forward * reach - transform.up;
+            arm.rotation = Quaternion.Slerp(Quaternion.identity,
+                Quaternion.FromToRotation(elbow.position - arm.position, down), blend) * arm.rotation;
+            Vector3 extended = transform.forward - transform.up * .45f - transform.right * .2f;
+            elbow.rotation = Quaternion.Slerp(Quaternion.identity,
+                Quaternion.FromToRotation(hand.position - elbow.position, extended), reach) * elbow.rotation;
+        }
+
         private void LateUpdate()
         {
+            PoseSeatedReach();
             PoseFanningHand();
             float trailSeconds = (target == (int)WorkerMotion.Walk || target == (int)WorkerMotion.Run) && graph.IsValid()
                 ? FootContact.TrailSeconds(lengths[target], (float)clips[target].GetSpeed()) : 0f;
             deformation?.SetMotionContext(!riding && !IsStandingUp &&
                 target < (int)WorkerMotion.GroundSit && RestPose == WorkerRestPose.None && Gesture != WorkerGesture.Jump,
-                (WorkerMotion)target, footingWorker, footingActor, trailSeconds);
+                (WorkerMotion)target, footingWorker, RestPose, trailSeconds);
         }
 
         internal void SetCarrying(AnimationClip clip, bool active)

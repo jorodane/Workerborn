@@ -38,7 +38,7 @@ namespace Workerborn
             return page switch
             {
                 VillageQuestPage.EraGoal => s.HasEraQuest && !s.EraGoalProposed,
-                VillageQuestPage.CampWork => s.IsPrologue && s.CampStage == CampPhase.Establish,
+                VillageQuestPage.CampWork => s.IsPrologue && (s.CampStage == CampPhase.Establish || s.PreparingSupper),
                 VillageQuestPage.FirstWork => s.Rules.HasIntroQuest && s.FarmAvailable && s.IntroAccepted && !s.IntroClaimed,
                 VillageQuestPage.Expansion => s.ExpansionQuestActive || s.FarmUpgradePending,
                 VillageQuestPage.FarmFoundation => !s.FarmAvailable,
@@ -73,6 +73,15 @@ namespace Workerborn
                 case VillageQuestPage.CampWork:
                     if (!s.HasJourneyStory || !s.IsPrologue)
                         return null;
+                    if (s.PreparingSupper)
+                    {
+                        if (s.Supper == CampSupper.Fed && s.HearthIndex >= 0 && s.HearthIndex < activeFires.Count)
+                            return activeFires[s.HearthIndex];
+                        var story = s.Rules.Story;
+                        if (s.Inventory.AvailableCount(story.supperIngredient) < story.supperQuantity)
+                            return HarvestTrackingTarget(story.supperIngredient);
+                        return CampLeader;
+                    }
                     if (s.Journey == SoulJourney.Refugee)
                         return CampLeader;
                     if (s.CampFire is { } fire)
@@ -168,7 +177,7 @@ namespace Workerborn
                 var mark = provider ? QuestProgress.MarkFor(State, page, LegendPlayerId) : QuestNpcMark.None;
                 DialogueAction action = page switch
                 {
-                    VillageQuestPage.CampWork => DialogueAction.Ignition,
+                    VillageQuestPage.CampWork => State.PreparingSupper ? DialogueAction.CampSurvival : DialogueAction.Ignition,
                     VillageQuestPage.FarmFoundation => DialogueAction.Foundation,
                     VillageQuestPage.FirstWork => DialogueAction.IntroQuest,
                     VillageQuestPage.Expansion => DialogueAction.Contribution,

@@ -82,6 +82,25 @@ namespace Workerborn
             return true;
         }
 
+        // Find space for the actor around a fixed interaction point. Only the
+        // approach moves when a seat is taken, never the target itself.
+        internal bool TryRestBeside(Vector3 center, Vector3 offset, float radius, out Vector3 spot, bool includeStanding = true)
+        {
+            for (int i = 0; i < 12; ++i)
+            {
+                float angle = (i % 2 == 0 ? -1 : 1) * ((i + 1) / 2) * 30;
+                var desired = center + Quaternion.Euler(0, angle, 0) * offset;
+                desired = village.SurfacePosition(desired.x, desired.z);
+                if (!SharesMap(desired) || !TryRestFooting(desired, radius, out spot)) continue;
+                if (InReach(spot, .28f)) spot = StandingPosition;
+                if ((spot - center).sqrMagnitude < (radius + .2f) * (radius + .2f) ||
+                    village.RestSpaceInUse(this, spot, radius, includeStanding)) continue;
+                return true;
+            }
+            spot = default;
+            return false;
+        }
+
         internal bool BeginGroundSleep(Quaternion facing)
         {
             var clip = village?.Settings.RestAnimation(WorkerRestPose.LieDown);

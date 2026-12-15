@@ -28,7 +28,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a6775afb11c05a77a0b1f68fa97eebd7, type: 2}
   - {fileID: 11400000, guid: 5b72d31c7814522088957299ce39cc8f, type: 2}
   - {fileID: 11400000, guid: 4072aa1bd7185335a1b04d5db204b62a, type: 2}
-  - {fileID: 11400000, guid: 31bcf1891fbc563892440986af575a8d, type: 2}
   - {fileID: 11400000, guid: 0e4a86e8cf2a5fdaafc29902e47d30eb, type: 2}
   - {fileID: 11400000, guid: c8483cb65fa85278a4653ccb78981b83, type: 2}
   - {fileID: 11400000, guid: 608359c05769534d8eff00afb932220e, type: 2}
@@ -53,7 +52,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e0196159af1e5d33914c4904c904ed11, type: 2}
   - {fileID: 11400000, guid: ec04b81c38c6463ca10bf94faf759fc1, type: 2}
   - {fileID: 11400000, guid: dfc169102df54b0783329de2c6365f53, type: 2}
-  - {fileID: 11400000, guid: 30704cb38862467f948b5e49eda5b5e1, type: 2}
   - {fileID: 11400000, guid: d51d9248e1d04d8992f6d6baebe5be80, type: 2}
   - {fileID: 11400000, guid: 0a0109f5498041c7971e1ca9d5f43d4a, type: 2}
   skills:
@@ -71,9 +69,13 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 39d575d3a32b58e08b78ad510cfa0ed2, type: 2}
   - {fileID: 11400000, guid: 2519854ec03f51f1a0f44a1884d67af8, type: 2}
   campfirePrefab: {fileID: 6263036474275010733, guid: 50b9e5061742dc04abc5b1f0bd8104d9, type: 3}
-  emberMaterial: {fileID: 2100000, guid: a9c1479d989c5171bec1db605874f945, type: 2}
+  fireEffect: {fileID: 9002380880433531131, guid: 30676f232a1876f40a16219b65af703f, type: 3}
   ignitionRecipes:
   - id: small-fire
+    fuel: branch
+    initialMinutes: 240
+    fuelMinutes: 90
+    maximumMinutes: 1440
     title: 작은 모닥불
     rank: 1
     material: branch

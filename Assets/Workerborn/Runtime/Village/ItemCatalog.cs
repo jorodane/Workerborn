@@ -104,6 +104,7 @@ namespace Workerborn
         public const string Gold = "gold";
         public const string Egg = "egg";
         public const string Timber = "timber";
+        public const string Mushroom = "mushroom";
         public const string Branch = "branch";
         public const string ScrapWood = "scrap_wood";
         public const string PineCone = "pine_cone";
@@ -194,6 +195,7 @@ namespace Workerborn
             new ItemSpec(ItemIds.Gold, "골드", "물건을 사고 일의 대가로 받는 금화.", 1, 1, 1000, 1),
             new ItemSpec(ItemIds.Egg, "달걀", "암탉 주변에서 맨손으로 모을 수 있습니다.", 1, 1, 999, 4),
             new ItemSpec(ItemIds.Timber, "목재", "통나무를 도끼로 패서 얻는 자재입니다.", 1, 1, 999, 3),
+            new ItemSpec(ItemIds.Mushroom, "숲버섯", "숲 가장자리에서 따온 식용 버섯입니다.", 1, 1, 50, 1),
             new ItemSpec(ItemIds.Branch, "나뭇가지", "나무를 때리면 떨어지는 작은 가지입니다.", 1, 1, 50, 1),
             new ItemSpec(ItemIds.ScrapWood, "못 쓰게 된 목재", "나무를 패다가 부서진 자투리입니다.", 1, 1, 999, 1),
             new ItemSpec(ItemIds.PineCone, "솔방울", "소나무에서 떨어진 열매입니다.", 1, 1, 99, 2),

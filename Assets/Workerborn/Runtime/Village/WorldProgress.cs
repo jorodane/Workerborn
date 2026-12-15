@@ -2,6 +2,13 @@ using System;
 
 namespace Workerborn
 {
+    [Serializable]
+    public struct WorldJournalEntry
+    {
+        public string id;
+        public int day;
+    }
+
     public enum WorldProgressKind { ClearingReached, CampStage, Era, FarmLevel }
 
     [Serializable]
@@ -19,6 +26,9 @@ namespace Workerborn
     {
         public string id, category, title, condition, unlocks;
         public WorldProgressKind kind;
+        public bool commemorate;
+        internal bool InJournal => commemorate || entrySkills is { Length: > 0 };
+        public bool Recorded(VillageState state) => InJournal && (state.RecordedDay(id) > 0 || Reached(state));
         public CampPhase phase;
         public int minimum = 1;
         public WorldSkillReward[] entrySkills = Array.Empty<WorldSkillReward>();
@@ -35,6 +45,27 @@ namespace Workerborn
 
     public sealed partial class VillageState
     {
+        private WorldJournalEntry[] journal = Array.Empty<WorldJournalEntry>();
+        internal int RecordedDay(string id)
+        {
+            foreach (var entry in journal)
+                if (entry.id == id) return entry.day;
+            return 0;
+        }
+
+        // Keep the original day even if a later era changes the qualifying conditions.
+        // The shared world owns this list. Opening the journal never grants a reward.
+        internal WorldJournalEntry[] CaptureJournal()
+        {
+            foreach (var milestone in Rules.WorldProgress)
+                if (milestone.InJournal && RecordedDay(milestone.id) == 0 && milestone.Reached(this))
+                {
+                    Array.Resize(ref journal, journal.Length + 1);
+                    journal[journal.Length - 1] = new WorldJournalEntry { id = milestone.id, day = Day };
+                }
+            return journal;
+        }
+
         public bool HasWorldProgress(string id)
         {
             if (!string.IsNullOrWhiteSpace(id))
@@ -51,7 +82,7 @@ namespace Workerborn
             bool changed = false;
             foreach (var milestone in Rules.WorldProgress)
             {
-                if (!milestone.Reached(this) || milestone.entrySkills == null)
+                if (milestone.entrySkills == null || !milestone.Recorded(this))
                     continue;
                 foreach (var reward in milestone.entrySkills)
                     if (!IsSkillLearned(reward.skill))

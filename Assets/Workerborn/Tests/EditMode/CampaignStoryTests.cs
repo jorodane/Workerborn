@@ -80,6 +80,168 @@ namespace Workerborn.Tests
             return rules;
         }
 
+        private static VillageState PrepareFire(VillageRules rules, FirePoint point)
+        {
+            rules.Story.startingGoods = Array.Empty<MaterialRequirement>();
+            var player = VillageState.CreatePlayer(rules, default);
+            int notices = player.NoticeSerial;
+            Assert.That(player.TryAcceptCampWork("leader"), Is.True);
+            Assert.That(player.NoticeSerial, Is.EqualTo(notices));
+            Assert.That(player.Inventory.Entries, Is.Empty);
+            Assert.That(player.Inventory.TryAdd(ItemIds.Branch, 5), Is.True);
+            Assert.That(player.TryLearnIgnition("leader"), Is.True);
+            Assert.That(player.TryStartIgnition(new HeatSource { point = point, recipe = "campfire" }, point, out var trial), Is.True);
+            for (int i = 0; i < 80 && trial.Result == IgnitionResult.Fanning; ++i)
+                trial.Fan(.18 * i);
+            Assert.That(player.TryLightFire(trial), Is.True);
+            Assert.That(player.Fires.Single().point, Is.EqualTo(point));
+            return player;
+        }
+
+        [TestCase(1.249f, true)]
+        [TestCase(1.25f, true)]
+        [TestCase(1.251f, false)]
+        public void QuestRadiusDoesNotMoveOrVetoFreePlacement(float x, bool inside)
+        {
+            var rules = FireRules();
+            rules.Story.fireSites = new[] { new FirePoint(0, 0) };
+            var state = PrepareFire(rules, new FirePoint(10 + x, 10));
+            Assert.That(state.CampFireLit, Is.EqualTo(inside));
+            Assert.That(state.HasWorldProgress("safe"), Is.EqualTo(inside));
+            Assert.That(rules.WorldProgress[1].Recorded(state), Is.False);
+            rules.WorldProgress[1].commemorate = true;
+            Assert.That(rules.WorldProgress[1].Recorded(state), Is.EqualTo(inside));
+            Assert.That(rules.WorldProgress[2].Recorded(state), Is.False);
+        }
+
+        [Test]
+        public void SupperAndCalendarHoldSurviveReconnectAndReleaseOnWake()
+        {
+            var rules = FireRules();
+            rules.InitialMinute = 780;
+            rules.Story.supperIngredient = ItemIds.Mushroom;
+            rules.Story.supperQuantity = 3;
+            rules.ClockPauseConditions.Add(state => state.PreparingSupper || state.CampStage == CampPhase.Establish);
+            var point = new FirePoint(10.5f, 9.4f);
+            var state = PrepareFire(rules, point);
+            Assert.That(state.Supper, Is.EqualTo(CampSupper.Gathering));
+            Assert.That(state.TryWakeAtHearth(point), Is.False);
+            Assert.That(state.TrySetCookingPot(), Is.True);
+            var guest = VillageState.CreatePlayer(rules, default);
+            guest.ApplyWorld(state.ExportWorld());
+            Assert.That(guest.Fires.Single().cooking, Is.True);
+            Assert.That(guest.RequestsClockPause, Is.True);
+            Assert.That(guest.Inventory.TryAdd(ItemIds.Mushroom, 3), Is.True);
+            Assert.That(guest.TryServeSupper("stranger"), Is.False);
+            Assert.That(guest.TryServeSupper("leader"), Is.True);
+            Assert.That(guest.Inventory.Count(ItemIds.Mushroom), Is.Zero);
+            Assert.That(guest.TryServeSupper("leader"), Is.False);
+            state.ApplyWorld(guest.ExportWorld());
+            state = VillageState.Restore(state.Export(), rules);
+            state.AdvanceTime(1800);
+            Assert.That(state.Minute, Is.EqualTo(780));
+            Assert.That(state.Supper, Is.EqualTo(CampSupper.Fed));
+            Assert.That(state.TryWakeAtHearth(default), Is.False);
+            Assert.That(state.TryWakeAtHearth(point), Is.True);
+            Assert.That(state.Day, Is.EqualTo(rules.InitialDay + 1));
+            Assert.That(state.Minute, Is.EqualTo(rules.WakeMinute));
+            guest.ApplyWorld(state.ExportWorld());
+            Assert.That(guest.RequestsClockPause, Is.False);
+            guest.AdvanceTime(1);
+            Assert.That(guest.Minute, Is.GreaterThan(rules.WakeMinute));
+            Assert.That(guest.TryWakeAtHearth(point), Is.False);
+        }
+
+        [Test]
+        public void JournalRetainsOnlyEarnedKeepsakesAndTheirOriginalDay()
+        {
+            var rules = FireRules();
+            rules.InitialDay = 8;
+            rules.InitialMinute = 780;
+            rules.WorldProgress[1].commemorate = true;
+            rules.WorldProgress[2].commemorate = true;
+            rules.Story.supperIngredient = ItemIds.Mushroom;
+            rules.Story.supperQuantity = 3;
+            var point = new FirePoint(10, 9);
+            var player = PrepareFire(rules, point);
+            var day = player.Day;
+            var first = player.ExportWorld();
+            Assert.That(first.journal.Select(e => e.id), Does.Contain("safe"));
+            Assert.That(first.journal.Select(e => e.id), Does.Not.Contain("farming"));
+            Assert.That(player.TrySetCookingPot(), Is.True);
+            Assert.That(player.Inventory.TryAdd(ItemIds.Mushroom, 3), Is.True);
+            Assert.That(player.TryServeSupper("leader"), Is.True);
+            Assert.That(player.TryWakeAtHearth(point), Is.True);
+            var guest = VillageState.CreatePlayer(rules, default);
+            guest.ApplyWorld(player.ExportWorld());
+            guest = VillageState.Restore(guest.Export(), rules);
+            Assert.That(guest.Day, Is.GreaterThan(day));
+            Assert.That(guest.RecordedDay("safe"), Is.EqualTo(day));
+            Assert.That(guest.RecordedDay("farming"), Is.Zero);
+            Assert.That(guest.CaptureJournal().Count(e => e.id == "safe"), Is.EqualTo(1));
+            var stove = guest.Fires.Single();
+            Assert.That(stove.cooking && !guest.IsLit(stove), Is.True);
+            Assert.That(guest.Inventory.TryAdd(ItemIds.Branch, 2), Is.True);
+            var fuel = guest.Inventory.Entries.Single(e => e.ItemId == ItemIds.Branch);
+            Assert.That(guest.TrySplitStack(fuel.Id, 1), Is.True);
+            Assert.That(guest.TryFeedFire(stove, point, 0), Is.True);
+            Assert.That(guest.CursorItem, Is.Null);
+            Assert.That(guest.RemainingMinutes(guest.Fires.Single()), Is.EqualTo(rules.IgnitionRecipes[0].fuelMinutes));
+        }
+
+        [Test]
+        public void FuelRequiresHeldStackAndProximityAndNeverConsumesAtCap()
+        {
+            var rules = FireRules();
+            var recipe = rules.IgnitionRecipes[0];
+            recipe.initialMinutes = 12;
+            recipe.fuelMinutes = 11;
+            recipe.maximumMinutes = 20;
+            var point = new FirePoint(12, 10);
+            var state = PrepareFire(rules, point);
+            var fire = state.Fires.Single();
+            var original = state.ExportWorld();
+            Assert.That(state.Inventory.TryAdd(ItemIds.Branch, 2), Is.True);
+            int id = state.Inventory.Entries.Single().Id;
+            Assert.That(state.TryFeedFire(fire, point, 0), Is.False);
+            Assert.That(state.TryFeedFire(fire, default, id), Is.False);
+            Assert.That(state.TryFeedFire(fire, point, id), Is.True);
+            Assert.That(state.RemainingMinutes(state.Fires.Single()), Is.EqualTo(20));
+            Assert.That(state.RemainingMinutes(original.fires.Single()), Is.EqualTo(12));
+            Assert.That(state.TryFeedFire(fire, point, id), Is.False);
+            Assert.That(state.Inventory.Count(ItemIds.Branch), Is.EqualTo(1));
+            state = VillageState.Restore(state.Export(), rules);
+            state.AdvanceTime(20f / rules.MinutesPerSecond);
+            Assert.That(state.Fires, Is.Empty);
+        }
+
+        [Test]
+        public void WarmthAndBurnsRunInPlayTimeWhileCalendarIsHeld()
+        {
+            var rules = FireRules();
+            rules.ClockPauseConditions.Add(_ => true);
+            var center = new FirePoint(10, 9);
+            var state = PrepareFire(rules, center);
+            var safe = new FirePoint(11, 9);
+            state.TakeHit(20);
+            state.SpendWorkStamina(25);
+            double before = state.Stamina;
+            state.UpdateFireEffects(state, safe, false, true, 2);
+            Assert.That(state.Warm, Is.True);
+            Assert.That(state.Stamina, Is.EqualTo(before + 4));
+            Assert.That(state.Health, Is.EqualTo(state.HealthLimit - 18));
+            state.UpdateFireEffects(state, safe, true, true, 4);
+            state.UpdateFireEffects(state, default, false, true, 10);
+            Assert.That(state.Warm && state.RestedSeconds > 0, Is.True);
+            state.UpdateFireEffects(state, default, false, true, 21);
+            Assert.That(state.Warm, Is.False);
+            int health = state.Health;
+            state.UpdateFireEffects(state, center, false, true, .1f);
+            state.UpdateFireEffects(state, default, false, true, 4.1f);
+            Assert.That(state.Health, Is.EqualTo(health - 16));
+            Assert.That(state.BurningSeconds, Is.Zero);
+        }
+
         [Test]
         public void IgnitionIsTaughtOnceAndOnlyPlacedAttemptsCostBranches()
         {
@@ -527,9 +689,9 @@ namespace Workerborn.Tests
             Assert.That(traveler.PassQuestWalkCheckpoint(progress, 0, true, true), Is.True);
             Assert.That(traveler.RequestsClockPause, Is.True);
             Assert.That(traveler.TryAcceptCampWork(rules.Story.campLeaderId), Is.True);
-            Assert.That(traveler.RequestsClockPause, Is.False);
+            Assert.That(traveler.RequestsClockPause, Is.True);
             Assert.That(observer.TryGetQuestWalk(quest.Id, out _), Is.False);
-            Assert.That(observer.RequestsClockPause, Is.False);
+            Assert.That(observer.RequestsClockPause, Is.True);
             Assert.That(quest.DialogueStage(observer), Is.EqualTo(DialogueQuestStage.InProgress));
             Assert.That(walk.CanStartAt(DialogueQuestStage.Available), Is.False);
             var destination = walk.CheckpointAt(0).Destination;

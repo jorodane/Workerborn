@@ -38,6 +38,9 @@ namespace Workerborn
         public string campFireRecipe;
         public string gatherFuel, teachIgnition, guideIgnition, teachAfterArrival, joinRequest;
         public string campWorkRequires, searchRequires;
+        public string supperIngredient, requestFood, supperReady;
+        public int supperQuantity;
+        public float fireRadius = 1.25f;
         public FirePoint[] fireSites;
         public int minimumSurvivalDays = 2;
         public int hungryPeopleRequired = 3;
@@ -45,7 +48,7 @@ namespace Workerborn
         public string[] refugeeResidents;
 
         internal bool IsConfigured => !string.IsNullOrWhiteSpace(campLeaderId) && !string.IsNullOrWhiteSpace(relicId) &&
-            (campFacilities is { Length: > 0 } || !string.IsNullOrWhiteSpace(campFireRecipe) && fireSites is { Length: > 0 }) &&
+            (campFacilities is { Length: > 0 } || !string.IsNullOrWhiteSpace(campFireRecipe) && fireRadius > 0 && fireSites is { Length: > 0 }) &&
             campFacilities != null && campFacilities.All(p => p != null &&
                 !string.IsNullOrWhiteSpace(p.plotId) && !string.IsNullOrWhiteSpace(p.facilityId)) &&
             ValidMaterials(startingGoods, allowEmpty: true) && (startingGoods == null || startingGoods.All(row => ItemCatalog.Contains(row.itemId)));
@@ -146,8 +149,7 @@ namespace Workerborn
             Inventory.ReplaceWith(inventory);
             Journey = SoulJourney.CampHelper;
             CheckCampConstruction();
-            return Result(true, !NeedsCampFire ? "캠프 마련을 돕기 시작했어요." :
-                IsSkillLearned(SkillId.Ignition) ? Rules.Story.guideIgnition : Rules.Story.gatherFuel);
+            return Result(true, NeedsCampFire ? null : "캠프 마련을 돕기 시작했어요.", announce: false);
         }
 
         private void CheckCampConstruction()
@@ -156,6 +158,8 @@ namespace Workerborn
             {
                 CampStage = CampPhase.Survival;
                 CampEstablishedAt = WorldMinute;
+                if (Rules.Story.supperQuantity > 0 && ItemCatalog.Contains(Rules.Story.supperIngredient))
+                    Supper = CampSupper.Gathering;
                 Version++;
             }
         }

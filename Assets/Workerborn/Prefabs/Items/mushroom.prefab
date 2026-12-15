@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 100007}
   - component: {fileID: 100008}
   m_Layer: 0
-  m_Name: 작업용 바지
+  m_Name: mushroom
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -43,9 +43,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 100004}
-  - component: {fileID: 100005}
-  - component: {fileID: 100006}
-  m_Layer: 2
+  m_Layer: 0
   m_Name: Visual
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -63,43 +61,57 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 100006}
   m_Father: {fileID: 100002}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   serializedVersion: 2
---- !u!33 &100005
-MeshFilter:
+--- !u!1001 &100005
+PrefabInstance:
   m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 100004}
+    m_Modifications:
+    - target: {fileID: 4254456058363084, guid: 23aa7813617e5be4983e5df6b139f5ea, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: '6.53e-05'
+      objectReference: {fileID: 0}
+    - target: {fileID: 4254456058363084, guid: 23aa7813617e5be4983e5df6b139f5ea, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: '0.02'
+      objectReference: {fileID: 0}
+    - target: {fileID: 4254456058363084, guid: 23aa7813617e5be4983e5df6b139f5ea, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: '0.1586997'
+      objectReference: {fileID: 0}
+    - target: {fileID: 4254456058363084, guid: 23aa7813617e5be4983e5df6b139f5ea, type: 3}
+      propertyPath: m_LocalScale.x
+      value: '0.4982531'
+      objectReference: {fileID: 0}
+    - target: {fileID: 4254456058363084, guid: 23aa7813617e5be4983e5df6b139f5ea, type: 3}
+      propertyPath: m_LocalScale.y
+      value: '0.4982531'
+      objectReference: {fileID: 0}
+    - target: {fileID: 4254456058363084, guid: 23aa7813617e5be4983e5df6b139f5ea, type: 3}
+      propertyPath: m_LocalScale.z
+      value: '0.4982531'
+      objectReference: {fileID: 0}
+    - target: {fileID: 1296379715616498, guid: 23aa7813617e5be4983e5df6b139f5ea, type: 3}
+      propertyPath: m_Layer
+      value: '2'
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 23aa7813617e5be4983e5df6b139f5ea, type: 3}
+--- !u!4 &100006 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4254456058363084, guid: 23aa7813617e5be4983e5df6b139f5ea, type: 3}
+  m_PrefabInstance: {fileID: 100005}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100003}
-  m_Mesh: {fileID: 4300000, guid: d26efe9b5dff5f95a459349edbd33e36, type: 2}
---- !u!23 &100006
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 100003}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 2e94bc95d12d6804c8eeda62828ab9d1, type: 2}
-  m_StaticBatchInfo: {firstSubMesh: 0, subMeshCount: 0}
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
 --- !u!136 &100007
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -114,11 +126,11 @@ CapsuleCollider:
   m_IsTrigger: 1
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 1
-  m_Radius: 0.32
-  m_Height: 0.64
+  serializedVersion: 2
+  m_Radius: 0.52
+  m_Height: 1.04
   m_Direction: 1
-  m_Center: {x: 0, y: 0.15, z: 0}
+  m_Center: {x: 0, y: 0.115, z: 0}
 --- !u!114 &100008
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -131,11 +143,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b396835ff9bd581eb4ac19180308d8f0, type: 3}
   m_Name: ''
   m_EditorClassIdentifier: ''
-  item: {fileID: 11400000, guid: 31bcf1891fbc563892440986af575a8d, type: 2}
+  nameOffset: {x: 0, y: 0.36, z: 0}
+  onInteractionRequested:
+    m_PersistentCalls:
+      m_Calls: []
+  persistentId: ''
+  onInteractionCompleted:
+    m_PersistentCalls:
+      m_Calls: []
+  interactionDistance: 0
+  item: {fileID: 11400000, guid: de4ba05e4dfc47b1b38561dbd735be1a, type: 2}
   definition: {fileID: 0}
   visual: {fileID: 100004}
   quantity: 1
   flightSeconds: 0.48
-  nameOffset: {x: 0, y: 0.45, z: 0}
-  interactionDistance: 0
-  persistentId: ''

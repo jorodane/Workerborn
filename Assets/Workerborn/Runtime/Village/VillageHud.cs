@@ -82,7 +82,9 @@ namespace Workerborn
         internal bool TradeQuantityOpen => views.TryGetValue("quantity", out var quantity) &&
             quantity is QuantityWindowView { IsOpen: true, IsTrade: true };
         public bool IsHoldingItem => draggedEntry != 0 || game?.State.CursorItem != null;
-        public bool InventoryOpen => views.TryGetValue("inventory", out var inventory) && inventory.IsOpen;
+        public bool InventoryOpen => views.TryGetValue("journal", out var journal) &&
+            journal is JournalWindowView { Selected: JournalWindowView.Tab.Inventory, IsOpen: true } &&
+            views.TryGetValue("inventory", out var inventory) && inventory.IsOpen;
 
         private struct FloatingText
         {
@@ -145,6 +147,10 @@ namespace Workerborn
             var balloon = Instantiate(library.SkillBalloon, transform);
             skillBubble = balloon.Rect;
             skillBalloon = balloon;
+            var cancel = skillBubble.gameObject.AddComponent<Button>();
+            cancel.transition = Selectable.Transition.None;
+            balloon.Icon.raycastTarget = true;
+            cancel.onClick.AddListener(() => CancelSkill(false));
             skillWorldHeight = balloon.WorldHeight;
             skillBubble.gameObject.SetActive(false);
             var tooltip = Instantiate(library.WorldTooltip, transform);
@@ -265,7 +271,7 @@ namespace Workerborn
 
         private void Update()
         {
-            if (AppearanceUiConcealed || CharacterCreationFlow.BlocksGameplay || WorkerbornInput.Current == null || game == null || game.IgnitionInput ||
+            if (AppearanceUiConcealed || CharacterCreationFlow.BlocksGameplay || WorkerbornInput.Current == null || game == null ||
                 game.State.HasDepartedForIncarnation || game.IsWorldTransitioning)
                 return;
             bool hasPointer = WorkerbornInput.TryGetPointerPosition(out var cursor);
@@ -282,12 +288,12 @@ namespace Workerborn
                 return;
             if (WorkerbornInput.Pressed("Gameplay/Cancel"))
             {
-                if (!CloseFocusedWindow() && !game.Worker.TryCancelActiveSkill())
+                if (!CloseFocusedWindow() && !CancelSkill(true) && !game.IgnitionInput)
                     OpenWindow("system")?.Refresh();
                 return;
             }
 
-            if (game.DialogueBlocksInput)
+            if (game.DialogueBlocksInput || game.IgnitionInput)
                 return;
             if (WorkerbornInput.Pressed("Gameplay/Inventory"))
                 ToggleWindow("inventory");
@@ -347,6 +353,7 @@ namespace Workerborn
             UpdateTracking();
             UpdateToast();
             UpdateAreaAnnouncement();
+            DisplayFireEffects(game.State);
             itemActivity?.UpdateCards(state);
 
             UpdateShortcutRows();
@@ -399,12 +406,12 @@ namespace Workerborn
         {
             var worker = game.Worker;
             var active = worker.ActiveCrop;
-            SkillId? skill = worker.TimberSkill ?? worker.DisplayedWorkSkill;
+            SkillId? skill = casting ?? worker.TimberSkill ?? worker.DisplayedWorkSkill;
             skillBubble.gameObject.SetActive(skill.HasValue);
             if (skill.HasValue)
             {
                 skillBalloon.SetIcon(game.Settings.FindSkill(skill.Value)?.Icon ?? active?.Definition.SkillIcon);
-                if (worker.TimberSkill.HasValue)
+                if (casting.HasValue || worker.TimberSkill.HasValue)
                     skillBalloon.SetProgress(1f);
                 else if (worker.DisplayedWorkSteps is { } steps)
                     skillBalloon.SetWorkSteps(steps.Confirmed, steps.Next, worker.WorkSequence);
@@ -494,6 +501,20 @@ namespace Workerborn
             rect.anchoredPosition = local - root.rect.min;
         }
 
+        internal void RegisterInventory(InventoryWindowView inventory)
+        {
+            views["inventory"] = inventory;
+            windows["inventory"] = inventory.Rect;
+        }
+
+        internal void LeaveInventory()
+        {
+            // A picked-up stack can be used in the world once the journal is out of the way.
+            if (releaseHeldOnMouseUp) CancelItemDrag();
+            CloseItemContext();
+            HideItemTooltip();
+        }
+
         public VillageWindowView OpenWindow(string id)
         {
             bool journal = JournalWindowView.TryTab(id, out var tab);
@@ -523,8 +544,6 @@ namespace Workerborn
             view.gameObject.SetActive(true);
             if (view is JournalWindowView menu)
                 menu.Select(tab);
-            if (opening && view is InventoryWindowView inventory)
-                PlaceInventory(inventory);
             if (view.IsFloating)
                 WindowDragHandle.KeepOnScreen(view.Rect);
             if (opening)
@@ -532,7 +551,7 @@ namespace Workerborn
             FocusWindow(view);
             if (id == "tooltip")
                 view.transform.SetAsLastSibling();
-            return view;
+            return journal && tab == JournalWindowView.Tab.Inventory ? ((JournalWindowView)view).Inventory : view;
         }
 
         private bool CanShowInCurrentLife(string id) => game == null || !game.State.AwaitingIncarnation ||
@@ -557,7 +576,14 @@ namespace Workerborn
             windowFocus.Remove(view);
             windowFocus.Add(view);
             view.transform.SetAsLastSibling();
-            if ((view.Id is "inventory" or "shop" or "conversation") && TradeQuantityOpen)
+            if (view.Id == "journal" && IsShopOpen)
+            {
+                var trade = views["shop"];
+                windowFocus.Remove(trade);
+                windowFocus.Add(trade);
+                trade.transform.SetAsLastSibling();
+            }
+            if ((view.Id is "journal" or "shop" or "conversation") && TradeQuantityOpen)
                 views["quantity"].transform.SetAsLastSibling();
             if (dragGhost != null)
                 dragGhost.SetAsLastSibling();
@@ -565,6 +591,21 @@ namespace Workerborn
 
         private bool CloseFocusedWindow()
         {
+            if (views.TryGetValue("worldcontext", out var menu) && menu.IsOpen)
+            {
+                CloseWorldContext();
+                return true;
+            }
+            if (skillShortcutGhost != null)
+            {
+                CancelSkillShortcutDrag();
+                return true;
+            }
+            if (IsHoldingItem && !HasQuantityPrompt)
+            {
+                CancelItemDrag();
+                return true;
+            }
             for (int index = windowFocus.Count - 1; index >= 0; index--)
             {
                 var view = windowFocus[index];
@@ -599,7 +640,7 @@ namespace Workerborn
                 TryLeaveDialogue();
                 return;
             }
-            if (id == "inventory" && IsShopOpen)
+            if (id == "journal" && InventoryOpen && IsShopOpen)
                 CloseDialogue(animate: true);
             HideWindow(id);
         }
@@ -613,11 +654,8 @@ namespace Workerborn
             HideItemTooltip();
             if (id == "quantity")
                 SetTradeSlotInput(true);
-            if (id == "inventory")
-            {
-                CancelItemDrag();
-                CloseItemContext();
-            }
+            if (view is JournalWindowView { Selected: JournalWindowView.Tab.Inventory })
+                LeaveInventory();
         }
 
         public void ToggleWindow(string id)
@@ -793,7 +831,7 @@ namespace Workerborn
             var canvas = CanvasRect.rect;
             float right = canvas.xMax - gap;
             if (views.TryGetValue("inventory", out var panel) && panel.IsOpen)
-                right = WindowDragHandle.BoundsInParent(panel.Rect).xMin - gap;
+                right = BoundsOnCanvas(panel.Rect).xMin - gap;
             var rect = prompt.Rect;
             rect.anchoredPosition = new Vector2(right - canvas.xMax, Mathf.Max(28f, (canvas.height - rect.rect.height) * .5f));
             WindowDragHandle.KeepOnScreen(rect);

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Workerborn
 {
-    public enum CharacterPartSlot { Hair, Outfit, Eyes, Eyebrows, Mouth, Headwear, RightHand, LeftHand, Top, Trousers, Boots, Gloves, Waist, Outerwear }
+    public enum CharacterPartSlot { Hair, Outfit, Eyes, Eyebrows, Mouth, Headwear, RightHand, LeftHand, Top, Trousers, Boots, Gloves, Waist, Outerwear, Bag }
 
     [CreateAssetMenu(menuName = "Workerborn/Characters/Part", fileName = "CharacterPart")]
     public sealed class CharacterPartDefinition : ScriptableObject

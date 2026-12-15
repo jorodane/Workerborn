@@ -586,7 +586,7 @@ namespace Workerborn
             else if (fell && !worker.HasTool(site.Tool))
                 message = "도끼를 주무기에 장착해 주세요.";
             else if (!fell && (available == 0 || site.TotalWeight == 0))
-                message = "나무에 남은 생산물이 없어요.";
+                message = "이제 더 이상 떨어질 게 없는 모양이다.";
             if (message != null)
                 return TimberResult.Rejected;
 
@@ -600,7 +600,7 @@ namespace Workerborn
                 tree.fellingCut = 0;
             }
             else if (!Succeeds(worker, site.StrikeChance))
-                return Finish(worker, false, 0, "이번에는 아무것도 떨어지지 않았어요.", out message);
+                return Finish(worker, false, 0, null, out message);
 
             var products = new List<TimberYield>();
             if (fell)
@@ -635,7 +635,7 @@ namespace Workerborn
             }
             trees[site.Id] = tree;
             Changed();
-            return Finish(worker, true, 0, fell ? "나무를 베었어요." : "나무에서 생산물이 떨어졌어요.", out message);
+            return Finish(worker, true, 0, fell ? "나무를 베었어요." : null, out message);
         }
 
         private TimberResult SplitPart(TimberPart part, VillageState worker, TimberSite site, TimberTreeSave tree,

@@ -50,7 +50,7 @@ namespace Workerborn
                 Completed = completed
             });
 
-        public bool CommandDepositItem(int entryId, VillageFacilityStock facility, Action<int> completed = null) =>
+        public bool CommandDepositItem(int entryId, WorldInteractable facility, Action<int> completed = null) =>
             StartItemTransfer(new ItemTransferAttempt
             {
                 Stack = CharacterState?.CarriedItem(entryId)?.Copy(),
@@ -78,8 +78,8 @@ namespace Workerborn
                 ? recipient != this && recipient.Village == village && recipient.isActiveAndEnabled &&
                     (!recipient.IsReplica ? recipient.CharacterState is { AwaitingIncarnation: false, Health: > 0 } :
                         CanGiveToPeer(recipient)) && SharesMap(recipient.StandingPosition)
-                : attempt.Facility is { } facility && facility.gameObject.scene == village.gameObject.scene &&
-                    SharesMap(facility.transform.position);
+                : attempt.Stock.Target is { } stock && (stock is VillageFacilityStock || stock is CampfireView && IsLocallyControlled) &&
+                    stock.gameObject.scene == village.gameObject.scene && SharesMap(stock.transform.position);
         }
 
         private bool CanGiveToPeer(HarvestWorker recipient) => IsLocallyControlled && HasPlayerOwner &&
@@ -91,6 +91,11 @@ namespace Workerborn
             {
                 if (IsLocallyControlled)
                     Message?.Invoke("지금은 이 대상에게 물품을 전달할 수 없어요.");
+                return false;
+            }
+            if (attempt.Stock.Target is CampfireView fire && fire.Fuel != attempt.Stack.ItemId)
+            {
+                Message?.Invoke($"{ItemCatalog.Get(fire.Fuel).Name}을 들고 넣어 주세요.");
                 return false;
             }
             if (attempt.Facility is { } facility && facility.Remaining(attempt.Stack.ItemId) <= 0)
@@ -121,7 +126,7 @@ namespace Workerborn
             // This is the same moving-target approach as conversation and other interactions.
             bool moving = attempt.Recipient != null
                 ? NavigateToCharacter(attempt.Recipient, ItemHandoffReach, null, walk: !IsLocallyControlled)
-                : NavigateToInteraction(attempt.Facility, null, null);
+                : NavigateToInteraction(attempt.Stock.Target, null, null);
             if (!moving)
             {
                 if (IsLocallyControlled)
@@ -134,7 +139,7 @@ namespace Workerborn
 
         private bool InTransferRange(ItemTransferAttempt attempt) => attempt.Recipient != null
             ? InReach(attempt.Recipient.StandingPosition, ItemHandoffReach) && HasDirectPathTo(attempt.Recipient)
-            : attempt.Facility != null && CanReachTarget(attempt.Facility);
+            : attempt.Stock.Target is { } stock && CanReachTarget(stock);
 
         private void FinishItemTransfer(ItemTransferAttempt attempt)
         {
@@ -146,14 +151,16 @@ namespace Workerborn
                 attempt.Completed?.Invoke(0);
                 return;
             }
-            Face(attempt.Recipient != null ? attempt.Recipient.StandingPosition : attempt.Facility.transform.position);
+            Face(attempt.Recipient != null ? attempt.Recipient.StandingPosition : attempt.Stock.Target.transform.position);
             if (attempt.Recipient != null && attempt.Recipient.IsReplica)
             {
                 if (!village.RequestPeerHandoff(this, attempt.Stack, attempt.Recipient, attempt.Completed))
                     attempt.Completed?.Invoke(0);
                 return;
             }
-            int amount = village.TransferItem(this, attempt.Stack, attempt.Recipient, attempt.Facility);
+            int amount = attempt.Stock.Target is CampfireView fire
+                ? fire.Supply(attempt.Stack.Id)
+                : village.TransferItem(this, attempt.Stack, attempt.Recipient, attempt.Facility);
             attempt.Completed?.Invoke(amount);
         }
     }

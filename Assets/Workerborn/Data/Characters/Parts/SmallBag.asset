@@ -10,16 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 601e3a2300d35dffa1007e799efd7de5, type: 3}
-  m_Name: FieldTrousers
+  m_Name: SmallBag
   m_EditorClassIdentifier: ''
-  slot: 9
-  prefab: {fileID: 0}
-  femalePrefab: {fileID: 0}
-  hideHair: 0
-  attachmentBone: ''
-  localPosition: {x: 0, y: 0, z: 0}
-  localEulerAngles: {x: 0, y: 0, z: 0}
-  localScale: {x: 1, y: 1, z: 1}
+  slot: 14
+  prefab: {fileID: 919132149155446097, guid: 1df7a436c7c8a9b41bfa1f2a256bf8a8, type: 3}
+  attachmentBone: Hips
+  localPosition: {x: -0.188, y: -0.045, z: -0.116}
+  localEulerAngles: {x: 0, y: 50, z: 0}
+  localScale: {x: 1.18, y: 1.18, z: 1.18}
   materials: []
   tint: {r: 1, g: 1, b: 1, a: 1}
-  p09ArmorSet: 4

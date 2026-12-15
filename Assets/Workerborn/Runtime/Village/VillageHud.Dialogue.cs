@@ -134,6 +134,8 @@ namespace Workerborn
                 CloseDialogue(animate: true);
         }
 
+        internal bool AwaitingDialogueReply => views.TryGetValue("conversation", out var panel) &&
+            panel is ConversationWindowView { AwaitingWorldReply: true };
         internal void FinishDialogueWorldReply(bool success, string message)
         {
             if (views.TryGetValue("conversation", out var panel) && panel is ConversationWindowView dialogue)
@@ -169,7 +171,7 @@ namespace Workerborn
                 HideWindow("shop", animate);
                 CancelItemDrag();
                 if (InventoryOpen && views["inventory"] is InventoryWindowView inventory)
-                    FitInventory(inventory);
+                    inventory.GetComponentInParent<JournalWindowView>()?.SetTradeLayout(false);
             }
             HideWindow("conversation", animate);
             if (saveWalk)

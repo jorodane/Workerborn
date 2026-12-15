@@ -155,7 +155,7 @@ namespace Workerborn
             VillageQuestPage.FarmJob => state.CurrentJobRule?.Title,
             VillageQuestPage.LegendFounding => "전설의 나무꾼 이야기",
             VillageQuestPage.EraGoal => state.EraGoal?.title,
-            VillageQuestPage.CampWork => "공용 캠프 마련",
+            VillageQuestPage.CampWork => state.PreparingSupper ? "따뜻한 한 끼" : "공용 캠프 마련",
             VillageQuestPage.LegendTrial => state.HasLegendGuidance(player) ? "나무꾼에게 돌아온 기회" : "전설의 나무꾼 시련",
             _ => null
         };
@@ -167,7 +167,7 @@ namespace Workerborn
             switch (DisplayPage(page))
             {
                 case VillageQuestPage.CampWork:
-                    return state.NeedsCampFire && state.CanLearnIgnition ? QuestNpcMark.TurnIn : QuestNpcMark.None;
+                    return state.CanServeSupper || state.NeedsCampFire && state.CanLearnIgnition ? QuestNpcMark.TurnIn : QuestNpcMark.None;
                 case VillageQuestPage.FarmFoundation:
                     var foundation = state.Rules.Foundation;
                     if (foundation == null)
@@ -206,6 +206,7 @@ namespace Workerborn
             VillageQuestPage.EraGoal when state.HasEraQuest =>
                 state.EraGoalProposed ? QuestProgressStatus.Completed : state.AwaitingIncarnation ? QuestProgressStatus.Inactive : QuestProgressStatus.Active,
             VillageQuestPage.CampWork when state.HasJourneyStory =>
+                state.PreparingSupper ? QuestProgressStatus.Active :
                 state.CampStage != CampPhase.Establish ? QuestProgressStatus.Completed :
                 state.IsPrologue ? QuestProgressStatus.Active : QuestProgressStatus.Inactive,
             VillageQuestPage.FarmFoundation when state.Rules.Foundation != null =>
@@ -245,10 +246,21 @@ namespace Workerborn
                 Add(eraStatus, materials, state.CanSubmitEraGoal ? QuestFinish.Delivery : QuestFinish.None,
                     $"{eraManager}에게 전달");
             }
-            if (Begin(VillageQuestPage.CampWork, "공용 캠프 마련", 190, out var campStatus))
+            if (Begin(VillageQuestPage.CampWork, state.PreparingSupper ? "따뜻한 한 끼" : "공용 캠프 마련", 190, out var campStatus))
             {
                 var tasks = new List<QuestObjective>();
-                if (state.Journey == SoulJourney.Refugee)
+                if (state.PreparingSupper)
+                {
+                    if (state.Supper == CampSupper.Fed)
+                        tasks.Add(new QuestObjective("간이 조리대 옆에서 잠들기"));
+                    else
+                    {
+                        var story = rules.Story;
+                        tasks.Add(QuestObjective.Item(story.supperIngredient, state.Inventory.AvailableCount(story.supperIngredient), story.supperQuantity));
+                        tasks.Add(new QuestObjective($"{campLeader}에게 버섯 건네기"));
+                    }
+                }
+                else if (state.Journey == SoulJourney.Refugee)
                 {
                     string objective = state.CampArrivalComplete ? $"{campLeader}에게 캠프 마련 요청 받기"
                         : "바람을 피할 공터 찾기";
@@ -265,7 +277,7 @@ namespace Workerborn
                     {
                         if (!state.CampFireLit && state.Inventory.AvailableCount(recipe.material) < recipe.quantity)
                             tasks.Add(QuestObjective.Item(recipe.material, state.Inventory.AvailableCount(recipe.material), recipe.quantity));
-                        tasks.Add(new QuestObjective($"일행 사이에 {recipe.title} 피우기", state.CampFireLit));
+                        tasks.Add(new QuestObjective($"스킬창 또는 퀵슬롯에서 점화 사용 · 원 안에 {recipe.title} 피우기", state.CampFireLit));
                     }
                 }
                 else

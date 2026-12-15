@@ -207,6 +207,8 @@ namespace Workerborn
                 if (questState.AllowsBasicNeeds && EatCarriedMeal() || ContinueRecovery(questState.Activity, canNavigate))
                     return;
                 ChangeState(RoutineState.Scheduled, questState.Activity, questState.Facility);
+                if (canNavigate && questState.Posture == QuestPosture.Tend && TendPatients())
+                    return;
                 if (canNavigate)
                     UpdateFacility();
                 return;
@@ -458,14 +460,6 @@ namespace Workerborn
                 if (questState?.Posture == QuestPosture.Collapse)
                 {
                     character.BeginCollapse();
-                    return true;
-                }
-                if (questState?.Posture == QuestPosture.Tend)
-                {
-                    var facing = -target.Facility.StandingPoint.forward;
-                    character.SetDutyDirection(facing);
-                    if (!PlayerEngaged && Vector3.Angle(character.transform.forward, facing) < 5f)
-                        character.SitOnGround();
                     return true;
                 }
                 character.SetDutyDirection(target.Facility.StandingDirection);

@@ -20,8 +20,8 @@ MonoBehaviour:
   rewardGold: 0
   rewardAP: 0
   rewardExperience: 0
-  pauseClockStages: 12
-  requireActiveWalk: 1
+  pauseClockStages: 44
+  requireActiveWalk: 0
   dialogueOffers: []
   npcStates:
   - characterId: campcook
@@ -43,7 +43,7 @@ MonoBehaviour:
     stages: 40
     activity: 5
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
-    standingOffset: {x: 2.15, y: -0.45}
+    standingOffset: {x: 3, y: 0}
     posture: 1
   - characterId: campwoodcutter
     stages: 4
@@ -54,7 +54,7 @@ MonoBehaviour:
     stages: 40
     activity: 5
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
-    standingOffset: {x: -2.15, y: -0.45}
+    standingOffset: {x: -3, y: 0}
     posture: 1
   walkAndTalk:
     characterId: campcook

@@ -16,10 +16,12 @@ namespace Workerborn
         [SerializeField] private WorldMilestone[] worldProgress;
         [Header("Ignition")]
         [SerializeField] private GameObject campfirePrefab;
-        [SerializeField] private Material emberMaterial;
+        [SerializeField] private GameObject fireEffect, cookingStand, cookingPot;
         [SerializeField] private IgnitionRecipe[] ignitionRecipes;
         internal GameObject CampfirePrefab => campfirePrefab;
-        internal Material EmberMaterial => emberMaterial;
+        internal GameObject FireEffect => fireEffect;
+        internal GameObject CookingStand => cookingStand;
+        internal GameObject CookingPot => cookingPot;
         [SerializeField]
         private PlotFacilityDefinition[] plotFacilities;
         [SerializeField]

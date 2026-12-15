@@ -60,11 +60,15 @@ namespace Workerborn
                 StoryRelic.gameObject.SetActive(relicRevealed.Value);
         }
 
+        private float lastNeedsTime;
+        private float needsSeconds;
         private void UpdateCharacterNeeds()
         {
             if (Time.unscaledTime < nextNeedScan)
                 return;
-            nextNeedScan = Time.unscaledTime + .4f;
+            needsSeconds = lastNeedsTime > 0 ? Mathf.Min(1f, Time.time - lastNeedsTime) : 0f;
+            lastNeedsTime = Time.time;
+            nextNeedScan = Time.unscaledTime + .2f;
             needsStocks = AuthoredFacilityStocks().Where(stock => stock != null && stock.isActiveAndEnabled).ToArray();
             UpdateNeeds(worker, needsStocks);
             foreach (var resident in villageCharacters.Values)
@@ -108,6 +112,8 @@ namespace Workerborn
                     break;
                 }
             state.UpdateThermalComfort(TemperatureAt(point), indoors, warming);
+            state.UpdateFireEffects(State, new FirePoint(point.x, point.z), person.Action == WorkerAction.Sitting,
+                !indoors && rebirthZone?.Contains(point.x, point.z) != true, needsSeconds);
             state.ClearSharedReserves();
             foreach (var rule in state.Rules.Needs.needs ?? Array.Empty<CharacterNeedRule>())
             {
@@ -162,7 +168,14 @@ namespace Workerborn
             {
                 if (!state.CampArrivalComplete)
                     yield break;
-                if (state.CanBeginCampWork)
+                if (state.PreparingSupper)
+                    yield return (new DialogueTopicDefinition
+                    {
+                        action = DialogueAction.CampSurvival,
+                        text = state.Supper == CampSupper.Fed ? story.supperReady : state.CanServeSupper
+                            ? "잘 다녀왔어? 마침 물이 끓기 시작했어. 버섯을 좀 줄래?" : story.requestFood
+                    }, true);
+                else if (state.CanBeginCampWork)
                     yield return (new DialogueTopicDefinition
                     {
                         action = DialogueAction.CampWork,

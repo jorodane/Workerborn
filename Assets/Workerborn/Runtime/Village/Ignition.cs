@@ -8,11 +8,15 @@ namespace Workerborn
     {
         public string id, title, material;
         public int rank = 1, quantity = 5;
+        public string fuel;
+        public int initialMinutes = 240, fuelMinutes = 90, maximumMinutes = 1440;
+        internal string Fuel => string.IsNullOrEmpty(fuel) ? material : fuel;
         public float radius = 4.5f, scale = 1f;
         public float threshold = .8f, gain = .055f, decay = .115f;
         public float duration = 12f, sustain = 2f, overtime = 2f;
         internal bool Valid => !string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(title) &&
             rank is >= 1 and <= SkillProgression.MaxRank && quantity > 0 && ItemCatalog.Contains(material) &&
+            initialMinutes > 0 && maximumMinutes >= initialMinutes && fuelMinutes > 0 && ItemCatalog.Contains(Fuel) &&
             radius > 0 && scale > 0 && threshold > 0 && threshold <= 1 && gain > 0 && decay > 0 &&
             duration > 0 && sustain > 0 && overtime >= 0 && float.IsFinite(radius + scale + gain + decay + duration + sustain + overtime);
     }
@@ -31,6 +35,8 @@ namespace Workerborn
     public struct HeatSource
     {
         public string recipe, facility;
+        public double expiresAt;
+        public bool cooking;
         public FirePoint point;
     }
 
@@ -107,8 +113,128 @@ namespace Workerborn
         }
     }
 
+    public enum CampSupper { None, Gathering, Cooking, Fed, Morning }
+
     public sealed partial class VillageState
     {
+        public CampSupper Supper { get; private set; }
+        internal bool PreparingSupper => Supper is CampSupper.Gathering or CampSupper.Cooking or CampSupper.Fed;
+        internal bool CanServeSupper => Supper == CampSupper.Cooking &&
+            Inventory.AvailableCount(Rules.Story.supperIngredient) >= Rules.Story.supperQuantity;
+        internal int HearthIndex => Array.FindIndex(fires, fire => string.IsNullOrEmpty(fire.facility) &&
+            fire.recipe == Rules.Story?.campFireRecipe && AtFireSite(fire.point));
+
+        internal bool TrySetCookingPot()
+        {
+            int index = HearthIndex;
+            if (Supper != CampSupper.Gathering || index < 0) return false;
+            fires = (HeatSource[])fires.Clone();
+            fires[index].cooking = true;
+            Supper = CampSupper.Cooking;
+            return Result(true, null, false);
+        }
+
+        internal bool TryServeSupper(string leader)
+        {
+            if (!CanServeSupper || leader != Rules.Story.campLeaderId || HearthIndex < 0 ||
+                !Inventory.TryRemove(Rules.Story.supperIngredient, Rules.Story.supperQuantity))
+                return Result(false, "솥에 넣을 버섯을 조금 더 모아 와 줘.");
+            Supper = CampSupper.Fed;
+            return Result(true, Rules.Story.supperReady, false);
+        }
+
+        internal bool TryWakeAtHearth(FirePoint point)
+        {
+            int index = HearthIndex;
+            if (Supper != CampSupper.Fed || index < 0 || !point.Within(fires[index].point, 3f))
+                return false;
+            Supper = CampSupper.Morning;
+            RestUntilWake(StaminaLimit, collapsed: false);
+            return Result(true, "밤을 무사히 넘겼다.", false);
+        }
+
+        internal bool IsLit(HeatSource fire) => fire.expiresAt > WorldMinute;
+        internal int RemainingMinutes(HeatSource fire) => Math.Max(0, (int)Math.Ceiling(fire.expiresAt - WorldMinute));
+
+        private void ExpireFires()
+        {
+            if (fires.Length == 0) return;
+            double now = WorldMinute;
+            foreach (var fire in fires)
+                if (!fire.cooking && fire.expiresAt <= now)
+                {
+                    fires = Array.FindAll(fires, f => f.cooking || f.expiresAt > now);
+                    Version++;
+                    break;
+                }
+        }
+
+        internal bool TryFeedFire(HeatSource target, FirePoint actor, int entry)
+        {
+            int i = Array.FindIndex(fires, f => f.recipe == target.recipe && f.point.Within(target.point, .01f));
+            if (i < 0 || !actor.Within(fires[i].point, 2.5f) || AwaitingIncarnation)
+                return Result(false, "불 가까이에서 넣어 주세요.");
+            var recipe = Rules.Recipe(target.recipe);
+            double maximum = WorldMinute + recipe.maximumMinutes;
+            if (fires[i].expiresAt >= maximum)
+                return Result(false, "이미 연료가 충분해요.");
+            if (entry < 0 || CarriedItem(entry)?.ItemId != recipe.Fuel || !TryRemoveCarriedItem(entry, 1))
+                return Result(false, $"{ItemCatalog.Get(recipe.Fuel).Name}을 들고 넣어 주세요.");
+            fires = (HeatSource[])fires.Clone();
+            fires[i].expiresAt = Math.Min(maximum, Math.Max(WorldMinute, fires[i].expiresAt) + recipe.fuelMinutes);
+            return Result(true, $"불에 연료를 넣었어요. 남은 시간 {RemainingMinutes(fires[i])}분");
+        }
+
+        public bool Warm { get; private set; }
+        public float RestedSeconds { get; private set; }
+        public float BurningSeconds { get; private set; }
+        private float seatedSeconds, burnTick, warmTick;
+
+        // Effect durations use elapsed play time, independent of calendar pauses.
+        internal void UpdateFireEffects(VillageState world, FirePoint point, bool sitting, bool outdoors, float seconds)
+        {
+            if (seconds <= 0 || !float.IsFinite(seconds) || AwaitingIncarnation || Health <= 0) return;
+            bool nearby = false, touching = false;
+            if (outdoors)
+                foreach (var fire in world.fires)
+                {
+                    var recipe = world.Rules.Recipe(fire.recipe);
+                    if (!world.IsLit(fire) || !point.Within(fire.point, recipe.radius)) continue;
+                    nearby = true;
+                    touching |= point.Within(fire.point, .38f * recipe.scale);
+                }
+            RestedSeconds = Math.Max(0, RestedSeconds - seconds);
+            if (touching) BurningSeconds = 4f;
+            if (BurningSeconds > 0)
+            {
+                burnTick += Math.Min(seconds, BurningSeconds);
+                while (burnTick >= .99999f)
+                {
+                    TakeHit(4);
+                    burnTick -= 1f;
+                }
+                if (!touching) BurningSeconds = Math.Max(0, BurningSeconds - seconds);
+            }
+            else burnTick = 0;
+            float temperature = nearby ? world.TemperatureAt(point) : 0;
+            bool comfortable = nearby && temperature >= Rules.Needs.comfortLow && temperature <= Rules.Needs.comfortHigh;
+            seatedSeconds = comfortable && sitting && BurningSeconds == 0 ? seatedSeconds + seconds : 0;
+            if (seatedSeconds >= 4) RestedSeconds = 30;
+            Warm = (comfortable || RestedSeconds > 0) && BurningSeconds == 0 && Health > 0;
+            warmTick = Warm ? warmTick + seconds : 0;
+            if (warmTick >= 1)
+            {
+                int ticks = (int)warmTick;
+                warmTick -= ticks;
+                if (Health < HealthLimit)
+                {
+                    Health = Math.Min(HealthLimit, Health + ticks);
+                    Version++;
+                }
+                if (!HasHeldWorkBudget) SetStamina(Stamina + ticks * 2);
+            }
+        }
+
         private HeatSource[] fires = Array.Empty<HeatSource>();
         internal IReadOnlyList<HeatSource> Fires => fires;
         internal IgnitionRecipe CampFire => Rules.Recipe(Rules.Story?.campFireRecipe);
@@ -135,7 +261,7 @@ namespace Workerborn
         internal bool AtFireSite(FirePoint point)
         {
             foreach (var site in CampFireSites())
-                if (point.Within(site, .38f))
+                if (point.Within(site, Rules.Story.fireRadius))
                     return true;
             return false;
         }
@@ -145,7 +271,7 @@ namespace Workerborn
             get
             {
                 foreach (var source in fires)
-                    if (string.IsNullOrEmpty(source.facility) && source.recipe == Rules.Story?.campFireRecipe && AtFireSite(source.point))
+                    if (IsLit(source) && string.IsNullOrEmpty(source.facility) && source.recipe == Rules.Story?.campFireRecipe && AtFireSite(source.point))
                         return true;
                 return false;
             }
@@ -155,7 +281,7 @@ namespace Workerborn
         {
             float outside = OutdoorTemperature;
             foreach (var fire in fires)
-                if (Rules.Recipe(fire.recipe) is { } recipe && point.Within(fire.point, recipe.radius))
+                if (IsLit(fire) && Rules.Recipe(fire.recipe) is { } recipe && point.Within(fire.point, recipe.radius))
                     return Math.Max(outside, (Rules.Needs.comfortLow + Rules.Needs.comfortHigh) * .5f);
             return outside;
         }
@@ -179,11 +305,6 @@ namespace Workerborn
                         return "시설을 직접 선택하세요.";
             if (rank < recipe.rank)
                 return $"점화 {recipe.rank}랭크부터 사용할 수 있어요.";
-            // Keep a nearby free placement from blocking the last objective site.
-            if (NeedsCampFire && (source.recipe != CampFire.id || !AtFireSite(source.point)))
-                foreach (var site in CampFireSites())
-                    if (source.point.Within(site, .9f))
-                        return "표시된 자리에는 지정된 불씨를 놓아 주세요.";
             if (fires.Length >= 128)
                 return "이 월드에는 더 이상 불을 놓을 수 없어요.";
             foreach (var fire in fires)
@@ -213,7 +334,10 @@ namespace Workerborn
             if (IgnitionObstacle(trial.Source) is { } reason)
                 return Result(false, reason);
             Array.Resize(ref fires, fires.Length + 1);
-            fires[fires.Length - 1] = trial.Source;
+            var lit = trial.Source;
+            lit.expiresAt = WorldMinute + trial.Recipe.initialMinutes;
+            lit.cooking = false;
+            fires[fires.Length - 1] = lit;
             if (HasJourneyStory)
                 CheckCampConstruction();
             return Result(true, "불이 붙었어요. 가까이 가면 몸을 녹일 수 있어요.");
@@ -225,7 +349,7 @@ namespace Workerborn
             if (fires.Length > 128)
                 throw new ArgumentException("Too many heat sources.");
             foreach (var source in fires)
-                if (!source.point.Valid || Rules.Recipe(source.recipe) == null)
+                if (!source.point.Valid || !double.IsFinite(source.expiresAt) || source.expiresAt < 0 || Rules.Recipe(source.recipe) == null)
                     throw new ArgumentException("Invalid heat source.");
         }
     }

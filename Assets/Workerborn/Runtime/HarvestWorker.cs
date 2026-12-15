@@ -175,6 +175,8 @@ namespace Workerborn
         internal void BindVillage(VillagePrototype game, VillageState state, string id, string playerId)
         {
             village = game;
+            if (agent != null && !IsReplica)
+                agent.updatePosition = game == null || game.GroundTerrain == null;
             CharacterId = id;
             PlayerId = playerId;
             SetCharacterState(state);
@@ -255,6 +257,7 @@ namespace Workerborn
             animationDriver = animations;
             actor = GetComponent<CharacterActor>();
             agent = GetComponent<NavMeshAgent>();
+            agent.updatePosition = village == null || village.GroundTerrain == null;
             agent.speed = runSpeed;
             agent.angularSpeed = 540f;
             agent.acceleration = 1000f;
@@ -265,10 +268,19 @@ namespace Workerborn
             agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
         }
 
+        // One simulation root for walking, sitting, resting and transitions.
+        // No animated bone is allowed to move the character's origin.
+        private void ReadNavigationPosition()
+        {
+            if (agent != null && !agent.updatePosition && agent.isOnNavMesh && village != null)
+                transform.position = agent.isOnOffMeshLink ? agent.nextPosition : village.NavigationPosition(agent.nextPosition);
+        }
+
         private void Update()
         {
             if (IsReplica)
                 return;
+            ReadNavigationPosition();
             if (IsResting)
                 return;
             if (WaitForPeerHandoff())
@@ -537,6 +549,7 @@ namespace Workerborn
                 }
             }
             agent.Move(step);
+            ReadNavigationPosition();
         }
 
         private Vector3 SweepMovement(Vector3 origin, Vector3 displacement, out RaycastHit hit)
@@ -1576,6 +1589,7 @@ namespace Workerborn
         {
             ResetLifeActivity();
             agent.Warp(spawn);
+            ReadNavigationPosition();
             transform.rotation = Quaternion.identity;
         }
 
@@ -1610,7 +1624,11 @@ namespace Workerborn
             ClearStandUp();
             StandUpFromBed();
             if (agent.isOnNavMesh)
-                return agent.Warp(position);
+            {
+                bool placed = agent.Warp(position);
+                if (placed) ReadNavigationPosition();
+                return placed;
+            }
             // A saved arrival may be usable even if the initial spawn was not.
             return NavMesh.SamplePosition(position, out var hit, .1f, NavigationFilter) && ActivateAt(hit.position);
         }

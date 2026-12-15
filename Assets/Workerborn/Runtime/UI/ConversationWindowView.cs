@@ -32,6 +32,7 @@ namespace Workerborn
         private ConversationInteraction interaction;
         private DialogueTopicDefinition topic;
         private bool atOpening, smallTalkOpen;
+        internal bool AwaitingWorldReply => waitingForWorldReply;
         private bool confirmingRebirth, confirmingEra, waitingForWorldReply, resumeGuideAfterReply;
         private UiActionView nextPage, goBack;
         private Sprite lockedIcon;
@@ -659,6 +660,8 @@ namespace Workerborn
                     Reply("점화를 배운다", () => RespondToWorld(CampaignAction.LearnIgnition, VillagePrototype.SubjectId(npc)));
                     return prose;
                 case DialogueAction.CampSurvival:
+                    if (s.CanServeSupper)
+                        Reply("버섯을 건넨다", () => RespondToWorld(CampaignAction.ServeSupper, VillagePrototype.SubjectId(npc)));
                     return prose;
                 case DialogueAction.Wish:
                     if (s.CanMakeWish)
@@ -838,7 +841,12 @@ namespace Workerborn
         {
             if (!IsOpen || !Hud.IsSpeakingWith(npc))
                 return;
-            followUp = string.IsNullOrEmpty(response) ? "그래. 또 이야기하자." : response;
+            if (string.IsNullOrEmpty(response))
+            {
+                Hud.CloseDialogue();
+                return;
+            }
+            followUp = response;
             Refresh();
         }
     }

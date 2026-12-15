@@ -5,6 +5,25 @@ namespace Workerborn.Tests
     public sealed class FootContactTests
     {
         [Test]
+        public void SurfaceCompressionFollowsActualSolePenetration()
+        {
+            Assert.That(FootContact.Compression(FootingSurface.Snow, .06f), Is.Zero);
+            Assert.That(FootContact.Compression(FootingSurface.Snow, .0225f), Is.EqualTo(.5f).Within(.001f));
+            Assert.That(FootContact.Compression(FootingSurface.Mud, .0225f), Is.Zero);
+            Assert.That(FootContact.Compression(FootingSurface.Mud, -.001f), Is.EqualTo(1f));
+            Assert.That(FootContact.Compression(FootingSurface.Firm, .0001f), Is.Zero);
+        }
+
+        [Test]
+        public void TheArchIsOnTheInsideAndTheOuterEdgeBearsWeight()
+        {
+            Assert.That(FootContact.SoleDistance(.03f, -.016f), Is.GreaterThan(0));
+            Assert.That(FootContact.SoleDistance(-.03f, -.016f), Is.LessThan(0));
+            Assert.That(FootContact.SoleDistance(.02f, .098f), Is.LessThan(0));
+            Assert.That(FootContact.SoleDistance(-.04f, .098f), Is.GreaterThan(0));
+        }
+
+        [Test]
         public void FeetLandIndependentlyAndRollingThroughTheToeDoesNotPrintTwice()
         {
             FootContact left = default, right = default;

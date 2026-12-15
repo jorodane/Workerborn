@@ -15,8 +15,9 @@ namespace Workerborn
         private static readonly Color Paper = new(.99f, .94f, .81f);
         private static readonly Color Selected = new(.67f, .86f, .79f);
         private readonly VillagePrototype game;
-        private readonly TMP_Text style, counter, status, title, condition, unlocks, rewardHint;
-        private readonly RectTransform meter, rewards;
+        private readonly TMP_Text style, empty, status, title, condition, unlocks, rewardHint;
+        private readonly RectTransform events, rewards;
+        private readonly Transform info;
         private readonly List<(WorldMilestone milestone, Image background, TMP_Text state)> rows = new();
         private readonly List<(Image icon, TMP_Text label, TMP_Text method, TMP_Text state)> rewardRows = new();
         private WorldMilestone selected;
@@ -26,13 +27,54 @@ namespace Workerborn
             this.game = game;
             this.style = style;
             var list = Panel("Milestones", parent, 0, 0, 472, 574, new Color(.9f, .85f, .73f)).transform;
-            Text(list, "Overview", 18, 13, 290, 32, 22).text = "세계 진척도";
-            counter = Text(list, "Completed", 313, 13, 140, 32, 17, right: true);
-            Panel("Progress track", list, 18, 55, 436, 6, new Color(0, 0, 0, .14f), false);
-            meter = Panel("Total progress", list, 18, 55, 0, 6, Teal, false).rectTransform;
-            var events = ScrollArea(list, "Events", 12, 74, 448, 484);
+            Text(list, "Overview", 18, 13, 290, 32, 22).text = "세계 일지";
+            events = ScrollArea(list, "Events", 12, 64, 448, 484);
+            empty = Text(events, "No events", 16, 22, 410, 56, 17);
+            empty.text = "아직 기록된 이야기가 없어요.";
+            info = Panel("Milestone details", parent, 486, 0, 682, 574, Paper).transform;
+            status = Text(info, "Category and state", 26, 18, 628, 28, 17);
+            title = Text(info, "Milestone title", 26, 49, 628, 66, 26);
+            Panel("Divider", info, 26, 119, 630, 2, new Color(0, 0, 0, .12f), false);
+            Text(info, "Condition heading", 26, 135, 628, 26, 17).text = "그날의 기록";
+            condition = Text(info, "Condition", 26, 163, 628, 68, 19);
+            Text(info, "Unlock heading", 26, 240, 628, 26, 17).text = "변화";
+            unlocks = Text(info, "Unlocks", 26, 268, 628, 64, 19);
+            var box = Panel("World rewards", info, 18, 346, 646, 210, new Color(.91f, .87f, .74f)).transform;
+            Text(box, "Reward heading", 20, 13, 96, 30, 20).text = "보상";
+            rewardHint = Text(box, "Reward timing", 112, 12, 514, 34, 15, right: true);
+            rewards = ScrollArea(box, "Rewards", 16, 56, 614, 140);
+            Refresh();
+        }
+
+        private TMP_Text Text(Transform parent, string name, float x, float y, float w, float h, float size, bool right = false)
+            => Label(name, parent, style, x, y, w, h, size, Ink,
+                right ? TextAlignmentOptions.Right : TextAlignmentOptions.Left, wrap: true);
+
+        private static RectTransform ScrollArea(Transform parent, string name, float x, float y, float width, float height)
+        {
+            var area = Panel(name, parent, x, y, width, height, Color.clear);
+            area.gameObject.AddComponent<RectMask2D>();
+            var scroll = area.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = area.rectTransform;
+            scroll.content = Rect(name + " content", area.transform, 0, 0, width, height);
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            return scroll.content;
+        }
+
+        private void Rebuild(WorldMilestone[] recorded)
+        {
+            foreach (Transform child in events)
+                if (child != empty.transform)
+                {
+                    child.gameObject.SetActive(false);
+                    UnityEngine.Object.Destroy(child.gameObject);
+                }
+            rows.Clear();
+            if (!recorded.Contains(selected))
+                selected = null;
             float y = 0f;
-            foreach (var category in game.State.Rules.WorldProgress.GroupBy(m => m.category))
+            foreach (var category in recorded.GroupBy(m => m.category))
             {
                 Text(events, "Category", 6, y, 432, 32, 16).text = category.Key;
                 y += 35;
@@ -56,61 +98,27 @@ namespace Workerborn
                 y += 8;
             }
             events.sizeDelta = new Vector2(448, Mathf.Max(484, y));
-            if (selected == null)
-            {
-                Text(events, "No events", 16, 22, 410, 56, 17).text = "이 세계에 등록된 진척도가 없어요.";
-                return;
-            }
-
-            var info = Panel("Milestone details", parent, 486, 0, 682, 574, Paper).transform;
-            status = Text(info, "Category and state", 26, 18, 628, 28, 17);
-            title = Text(info, "Milestone title", 26, 49, 628, 66, 26);
-            Panel("Divider", info, 26, 119, 630, 2, new Color(0, 0, 0, .12f), false);
-            Text(info, "Condition heading", 26, 135, 628, 26, 17).text = "달성 조건";
-            condition = Text(info, "Condition", 26, 163, 628, 68, 19);
-            Text(info, "Unlock heading", 26, 240, 628, 26, 17).text = "열리는 활동";
-            unlocks = Text(info, "Unlocks", 26, 268, 628, 64, 19);
-            var box = Panel("World rewards", info, 18, 346, 646, 210, new Color(.91f, .87f, .74f)).transform;
-            Text(box, "Reward heading", 20, 13, 96, 30, 20).text = "보상";
-            rewardHint = Text(box, "Reward timing", 112, 12, 514, 34, 15, right: true);
-            rewards = ScrollArea(box, "Rewards", 16, 56, 614, 140);
-        }
-
-        private TMP_Text Text(Transform parent, string name, float x, float y, float w, float h, float size, bool right = false)
-            => Label(name, parent, style, x, y, w, h, size, Ink,
-                right ? TextAlignmentOptions.Right : TextAlignmentOptions.Left, wrap: true);
-
-        private static RectTransform ScrollArea(Transform parent, string name, float x, float y, float width, float height)
-        {
-            var area = Panel(name, parent, x, y, width, height, Color.clear);
-            area.gameObject.AddComponent<RectMask2D>();
-            var scroll = area.gameObject.AddComponent<ScrollRect>();
-            scroll.viewport = area.rectTransform;
-            scroll.content = Rect(name + " content", area.transform, 0, 0, width, height);
-            scroll.horizontal = false;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            return scroll.content;
         }
 
         internal void Refresh()
         {
             var player = game.State;
-            int done = 0;
-            foreach (var row in rows)
-            {
-                bool reached = row.milestone.Reached(player);
-                if (reached) ++done;
-                row.background.color = row.milestone == selected ? Selected : Paper;
-                row.state.text = reached ? "달성" : "미달성";
-                row.state.color = reached ? Teal : Slate;
-            }
-            meter.sizeDelta = new Vector2(436f * done / Mathf.Max(1, rows.Count), 6);
-            counter.text = $"{done} / {rows.Count} 달성";
+            var recorded = player.Rules.WorldProgress.Where(m => m.Recorded(player)).ToArray();
+            if (rows.Count != recorded.Length || rows.Any(r => !recorded.Contains(r.milestone)))
+                Rebuild(recorded);
+            empty.gameObject.SetActive(selected == null);
+            info.gameObject.SetActive(selected != null);
             if (selected == null)
                 return;
-            bool complete = selected.Reached(player);
-            status.text = selected.category + (complete ? "   ·   달성" : "   ·   미달성");
-            status.color = complete ? Teal : Slate;
+            foreach (var row in rows)
+            {
+                row.background.color = row.milestone == selected ? Selected : Paper;
+                row.state.text = "달성";
+                row.state.color = Teal;
+            }
+            int day = player.RecordedDay(selected.id);
+            status.text = selected.category + "   ·   " + player.Rules.Calendar.DateAt(day == 0 ? player.Day : day).Title;
+            status.color = Teal;
             title.text = selected.title;
             condition.text = selected.condition;
             unlocks.text = selected.unlocks;
@@ -136,7 +144,7 @@ namespace Workerborn
                 bool learned = player.IsSkillLearned(reward.skill);
                 cell.state.color = learned ? Teal : Slate;
                 cell.state.text = learned ? $"습득함  ·  현재 {player.RankOf(reward.skill)}랭크" :
-                    complete ? "다음 접속 시 습득" : "달성 전";
+                    "다음 접속 시 습득";
             }
             for (int i = 0; i < rewardRows.Count; i++)
                 rewardRows[i].icon.transform.parent.gameObject.SetActive(i < count);

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   skill: 13
   displayName: 점화
-  icon: {fileID: 21300000, guid: c0ece6cb217a56559aa93d4ebf84809a, type: 3}
+  icon: {fileID: 21300000, guid: cf7c0d7b5cc9c48e8bbe436516401e61, type: 3}
   firstUpgradeCost: 1
   costIncreasePerGrade: 1
   rankEffects: []

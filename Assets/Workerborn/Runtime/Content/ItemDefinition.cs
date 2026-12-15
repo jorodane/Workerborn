@@ -57,12 +57,16 @@ namespace Workerborn
         public Sprite Icon => icon;
         public bool ConfirmQuickSale => confirmQuickSale;
         public GameObject WorldPrefab => worldPrefab;
-        public EquipmentSlot EquipmentSlot => equipmentSlot;
+        internal bool HasEquipmentVisual => equipmentPart != null &&
+            (equipmentPart.P09ArmorSet > 0 || equipmentPart.Prefab != null ||
+             !string.IsNullOrWhiteSpace(equipmentPart.MaterialRenderer) && equipmentPart.Materials is { Length: > 0 } &&
+             equipmentPart.Materials[0] != null);
+        public EquipmentSlot EquipmentSlot => HasEquipmentVisual ? equipmentSlot : EquipmentSlot.None;
         public CharacterPartDefinition EquipmentPart => equipmentPart;
         internal CharacterPartDefinition EatingPart => eatingPart;
 
         public ItemSpec ToSpec() => new ItemSpec(id, displayName, description, Mathf.Min(width, VillageState.InventoryColumns),
-            height, maxStack, price, equipmentSlot, healthRestore, teachesSkill ? taughtSkill : (SkillId?)null, maxDurability,
+            height, maxStack, price, EquipmentSlot, healthRestore, teachesSkill ? taughtSkill : (SkillId?)null, maxDurability,
             foodFullness, foodNourishment, DyeRegions.Select(definition => definition?.region));
     }
 }

@@ -165,7 +165,8 @@ namespace Workerborn
             return catalog;
         }
 
-        public bool PerformWorld(CampaignAction action, string argument = null, int value = 1, CharacterLook? incarnationLook = null)
+        public bool PerformWorld(CampaignAction action, string argument = null, int value = 1, CharacterLook? incarnationLook = null,
+            bool interruptPlayer = true)
         {
             if (CharacterCreationFlow.IsOpen || IsWorldTransitioning)
                 return false;
@@ -188,7 +189,7 @@ namespace Workerborn
             if (IsOnline)
             {
                 bool submitted = Session.Submit(action, argument, value, incarnationLook);
-                if (submitted && Session.Submitting)
+                if (submitted && Session.Submitting && interruptPlayer)
                     worker.Cancel();
                 return submitted;
             }
@@ -261,6 +262,9 @@ namespace Workerborn
                 case CampaignAction.RecordLegend: return Perform(() => State.TryRecordLegend(LegendPlayerId, LegendPlayerName));
                 case CampaignAction.ProveLegend: return Perform(() => State.TryProveLegend(LegendPlayerId));
                 case CampaignAction.BuildFacility: return InstallLocalFacility(argument, value);
+                case CampaignAction.SetCookingPot: return Perform(State.TrySetCookingPot);
+                case CampaignAction.ServeSupper: return Perform(() => State.TryServeSupper(argument));
+                case CampaignAction.WakeAtHearth: return Perform(() => State.TryWakeAtHearth(new FirePoint(worker.transform.position.x, worker.transform.position.z)));
                 case CampaignAction.LearnIgnition: return Perform(() => State.TryLearnIgnition(argument));
                 case CampaignAction.AcceptCampWork:
                     return Perform(() =>
@@ -416,7 +420,7 @@ namespace Workerborn
             if (harvests is { Length: > 0 } && save?.life == State.Life && !State.AwaitingIncarnation)
                 FinishAutomaticHarvestPickup(harvests);
             ResumeIncarnationDeparture();
-            hud.ShowToast(message);
+            if (!hud.AwaitingDialogueReply) hud.ShowToast(message);
         }
 
         private void SetPeers(IEnumerable<SessionAvatar> avatars)

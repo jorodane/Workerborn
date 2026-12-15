@@ -50,7 +50,16 @@ namespace Workerborn
             if (s.IsPrologue)
             {
                 heading = "첫 생 · 캠프 마련";
-                if (s.CanBeginCampWork)
+                if (s.PreparingSupper)
+                {
+                    heading = "따뜻한 한 끼";
+                    var story = s.Rules.Story;
+                    int count = s.Inventory.AvailableCount(story.supperIngredient);
+                    text.AppendLine(s.Supper == CampSupper.Fed ? "간이 조리대 옆에서 잠들기" :
+                        count < story.supperQuantity ? $"숲버섯 따기 ({count}/{story.supperQuantity})" :
+                        s.CanServeSupper ? "모이라에게 버섯 건네기" : "모이라가 솥을 걸 때까지 기다리기");
+                }
+                else if (s.CanBeginCampWork)
                     text.AppendLine((game.CampLeader?.DisplayName ?? "동료") + "와 이야기하기");
                 else if (s.NeedsCampFire && s.CampFire is { } recipe)
                 {
@@ -60,7 +69,7 @@ namespace Workerborn
                     else if (s.CanLearnIgnition)
                         text.AppendLine($"{game.CampLeader?.DisplayName}에게 점화 배우기");
                     else
-                        text.AppendLine($"일행 사이에 {recipe.title} 피우기");
+                        text.AppendLine($"점화 사용 · 원 안에 {recipe.title} 피우기");
                 }
                 else if (s.CampStage == CampPhase.Establish)
                     foreach (var planned in s.Rules.Story.campFacilities)

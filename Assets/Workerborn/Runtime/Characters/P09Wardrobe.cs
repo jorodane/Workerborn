@@ -20,8 +20,8 @@ namespace Workerborn
             int cap = Armor(EquipmentSlot.Head, 0, gear, settings);
             int torso = Armor(EquipmentSlot.Body, fallback, gear, settings);
             int arms = Armor(EquipmentSlot.Hands, fallback, gear, settings);
-            // The kit supplies trousers and footwear in a single Leg mesh.
-            int legs = Armor(EquipmentSlot.Legs, Armor(EquipmentSlot.Feet, fallback, gear, settings), gear, settings);
+            // A kit's Leg piece owns the boots. The separate Waist piece includes the skirt.
+            int legs = Armor(EquipmentSlot.Feet, fallback, gear, settings);
             int waist = Armor(EquipmentSlot.Waist, fallback, gear, settings);
             int outer = Armor(EquipmentSlot.Outerwear, fallback, gear, settings);
             string chestMesh = ResolvePart(parts, body, torso, "Chest");
@@ -95,7 +95,7 @@ namespace Workerborn
                     EquipmentSlot.Head => piece == "Head",
                     EquipmentSlot.Body => piece == "Chest",
                     EquipmentSlot.Hands => piece == "Arm",
-                    EquipmentSlot.Legs or EquipmentSlot.Feet => piece == "Leg",
+                    EquipmentSlot.Feet => piece == "Leg",
                     EquipmentSlot.Waist => piece == "Waist",
                     EquipmentSlot.Outerwear => piece is "Chest_Cloak" or "Chest_Cloth",
                     _ => false

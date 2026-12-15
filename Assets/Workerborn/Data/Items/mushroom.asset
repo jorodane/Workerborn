@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: mushroom
+  m_EditorClassIdentifier: ''
+  id: mushroom
+  displayName: 숲버섯
+  description: 눈밭 가장자리에 무리 지어 자라는 식용 버섯.
+  icon: {fileID: 21300000, guid: 54342ea484cf74806a6549ccfba577b2, type: 3}
+  worldPrefab: {fileID: 1296379715616498, guid: 23aa7813617e5be4983e5df6b139f5ea, type: 3}
+  width: 1
+  height: 1
+  maxStack: 50
+  price: 1
+  equipmentSlot: 0
+  equipmentPart: {fileID: 0}
+  groundPrefab: {fileID: 100008, guid: 6a6f97c235be493cbf42c64420053cb6, type: 3}

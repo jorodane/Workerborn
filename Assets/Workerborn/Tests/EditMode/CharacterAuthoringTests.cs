@@ -13,6 +13,59 @@ namespace Workerborn.Tests
 {
     public sealed class CharacterAuthoringTests
     {
+#if !UNITY_SERVER
+        [TestCase(0)]
+        [TestCase(1)]
+        public void SoleSensorsFollowTheWornLegMeshEvenWhenFeetCross(int body)
+        {
+            var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/RefugeeCampSettings.asset");
+            var look = new CharacterLook { body = body, face = 1, hair = 1 };
+            var model = CharacterAssembler.Build(definition, null, look);
+            try
+            {
+                var driver = CharacterDeformation.Attach(model.transform, definition, look);
+                var rig = model.GetComponentInChildren<Animator>();
+                var foot = rig.GetBoneTransform(HumanBodyBones.LeftFoot);
+                var shoes = new Dictionary<EquipmentSlot, string> { [EquipmentSlot.Feet] = "traveler_boots" };
+                for (int pass = 0; pass < 2; ++pass)
+                {
+                    P09Wardrobe.Apply(model.transform, look, shoes, settings, equipmentOnly: true);
+                    driver.RefreshWardrobe();
+                    Assert.That(driver.TrySampleSole(true, out var l, out var lt), Is.True);
+                    Assert.That(driver.TrySampleSole(false, out var r, out var rt), Is.True);
+                    Assert.That(Vector3.Distance(l, lt), Is.GreaterThan(.08f));
+                    Assert.That(Vector3.Distance(r, rt), Is.GreaterThan(.08f));
+                    Assert.That(Vector3.Distance(l, r), Is.GreaterThan(.06f));
+                    var offset = 1.4f * (r - l) + Vector3.up * .08f;
+                    foot.position += offset;
+                    Assert.That(driver.TrySampleSole(true, out var shifted, out _), Is.True);
+                    Assert.That(driver.TrySampleSole(false, out var planted, out _), Is.True);
+                    // The heel is also weighted to the shin. Only the moved foot
+                    // should cross the midpoint, without dragging the other sole.
+                    Assert.That(Vector3.Distance(shifted, r), Is.LessThan(Vector3.Distance(shifted, l)));
+                    Assert.That(Vector3.Distance(planted, r), Is.LessThan(.001f));
+                    foot.position -= offset;
+                    shoes.Clear();
+                }
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+#endif
+
+        [TestCase("VillageSettings")]
+        [TestCase("RefugeeCampSettings")]
+        public void AllEquippableItemsHaveVisuals(string asset)
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>($"Assets/Workerborn/Data/{asset}.asset");
+            foreach (var item in settings.Items)
+            {
+                var slot = new SerializedObject(item).FindProperty("equipmentSlot");
+                if (slot.intValue != 0)
+                    Assert.That(item.HasEquipmentVisual, Is.True, item.Id);
+            }
+        }
+
         [TestCase(0, "Fem", "Female")]
         [TestCase(1, "Male", "Male")]
         public void P09OutfitPiecesKeepTheirNativeBones(int body, string armor, string face)
@@ -80,7 +133,7 @@ namespace Workerborn.Tests
 
         [TestCase(0, "Female", "Fem")]
         [TestCase(1, "Male", "Male")]
-        public void WaistAndOuterwearAreIndependentOfTheTopAndTrousers(int body, string skin, string prefix)
+        public void WaistAndOuterwearAreIndependentOfTheTopAndBoots(int body, string skin, string prefix)
         {
             var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
             var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/VillageSettings.asset");
@@ -92,7 +145,7 @@ namespace Workerborn.Tests
                 var gear = new Dictionary<EquipmentSlot, string>
                 {
                     [EquipmentSlot.Body] = "field_coat",
-                    [EquipmentSlot.Legs] = "field_trousers",
+                    [EquipmentSlot.Feet] = "field_boots",
                     [EquipmentSlot.Waist] = "field_belt",
                     [EquipmentSlot.Outerwear] = "travel_cloak"
                 };
@@ -102,6 +155,10 @@ namespace Workerborn.Tests
                 Apply();
                 Assert.That(Visible(coat) && Visible(belt) && Visible(pants) && Visible(cape), Is.True);
                 Assert.That(Visible(prefix + "_Armor_012_Chest"), Is.False, "Do not draw the cape's original chest piece.");
+                gear.Remove(EquipmentSlot.Feet);
+                Apply();
+                Assert.That(Visible(belt) && Visible(skin + "_Body_Leg") && !Visible(pants), Is.True);
+                gear[EquipmentSlot.Feet] = "field_boots";
                 gear.Remove(EquipmentSlot.Waist);
                 Apply();
                 Assert.That(Visible(coat) && Visible(pants) && Visible(cape), Is.True);
@@ -254,23 +311,6 @@ namespace Workerborn.Tests
                 Assert.That(model.GetComponentsInChildren<SkinnedMeshRenderer>().Any(r => r.name == "Fem_Armor_012_Chest_Cloak"), Is.True);
             }
             finally { Object.DestroyImmediate(model); }
-        }
-
-        [TestCase(30)]
-        [TestCase(60)]
-        [TestCase(120)]
-        public void AirborneFeetDoNotPullTheWholeWalkingRigDown(int fps)
-        {
-            var support = new CharacterDeformation.FootSupport();
-            float delta = 1f / fps;
-            float stance = support.Advance(-.015f, false, false, delta);
-            for (int frame = 0; frame < fps * 3; frame++)
-            {
-                // Reproduce repeated lift and contact at 0.1 second intervals.
-                float sample = frame % (fps / 10) == 0 ? stance : stance - .085f;
-                Assert.That(support.Advance(sample, true, true, delta), Is.EqualTo(stance).Within(.0001f));
-            }
-            Assert.That(support.Advance(-.055f, false, false, delta), Is.EqualTo(-.055f));
         }
 
         [TestCase(0, 23)]

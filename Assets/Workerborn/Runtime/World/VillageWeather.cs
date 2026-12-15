@@ -224,8 +224,14 @@ namespace Workerborn
 
             SetClock(minute);
 
-            if (appliedDay == day || sphere.weatherModule?.ecosystem == null)
+            if (sphere.weatherModule?.ecosystem == null)
                 return;
+            // The world calendar owns the forecast, including a stopped clock.
+            if (appliedDay == day)
+            {
+                ApplyWeather(ProfileForDay(day));
+                return;
+            }
 
             appliedDay = day;
             var time = sphere.timeModule;

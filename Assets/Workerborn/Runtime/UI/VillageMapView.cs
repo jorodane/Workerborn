@@ -12,6 +12,7 @@ namespace Workerborn
         private RawImage map;
         [SerializeField]
         private RectTransform player;
+        private MapHeading heading;
         [SerializeField]
         private TMP_Text npcMarker;
         [SerializeField] private RectTransform jobMarker;
@@ -56,6 +57,13 @@ namespace Workerborn
             if (game != null)
                 return;
             game = owner;
+            if (player.TryGetComponent<Graphic>(out var dot))
+                dot.enabled = false;
+            var marker = VillageUiElements.Rect("Heading", player, 0, 0, 180, 180);
+            marker.anchorMin = marker.anchorMax = marker.pivot = new Vector2(.5f, .5f);
+            marker.anchoredPosition = Vector2.zero;
+            heading = VillageUiElements.AddGraphic<MapHeading>(marker);
+            heading.raycastTarget = false;
             var mapClick = GetComponent<VillageMapClick>();
             mapClick.Game = game;
             mapClick.Map = this;
@@ -205,6 +213,13 @@ namespace Workerborn
                 zoomOut.interactable = map.enabled && zoomLevel > -1;
             }
             Place(player, game.Worker.transform.position);
+            var camera = game.WorldCamera;
+            Vector2 MapDirection(Vector3 v) => new(v.x * imageSize.x / (area.width * visibleUv.width),
+                v.z * imageSize.y / (area.height * visibleUv.height));
+            float halfAngle = Mathf.Atan(Mathf.Tan(.5f * camera.fieldOfView * Mathf.Deg2Rad) * camera.aspect);
+            heading.Orient(MapDirection(game.Worker.transform.forward), MapDirection(camera.transform.forward),
+                Mathf.Clamp(Mathf.Min(imageSize.x, imageSize.y) * .35f, 40, 86), halfAngle);
+            if (player.GetSiblingIndex() != player.parent.childCount - 1) player.SetAsLastSibling();
             if (interior != null)
                 Place(interiorExit.Icon.rectTransform, interior.Exit.transform.position);
             else

@@ -252,7 +252,7 @@ namespace Workerborn
             ["좌클릭 · 우클릭 드래그로 회전   |   휠로 확대 / 축소"] = "Drag to rotate   ·   Scroll to zoom",
             ["스텟 · 스킬"] = "Stats & skills",
             ["퀘스트 · 지도"] = "Quests & map",
-            ["세계 진척도"] = "World progress",
+            ["세계 일지"] = "World journal",
             ["시스템"] = "System",
             ["메뉴"] = "Menu",
             ["싱글플레이"] = "Solo",

@@ -10,6 +10,7 @@ namespace Workerborn
         private QuestDefinition[] villageQuests = System.Array.Empty<QuestDefinition>();
         internal bool CanRunNpcSchedules => initialized;
 
+        internal IEnumerable<HarvestWorker> Residents => villageCharacters.Values;
         internal HarvestWorker FindCharacter(string id) => id == worker.CharacterId ? worker :
             villageCharacters.TryGetValue(id, out var character) ? character : null;
 

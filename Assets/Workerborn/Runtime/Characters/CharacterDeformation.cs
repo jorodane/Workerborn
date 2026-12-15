@@ -101,17 +101,26 @@ namespace Workerborn
                 applied.Clear();
             }
 
-            internal void ApplyExpression()
+            internal void ApplyExpression(float eyelids = 0f)
             {
-                if (Renderer == null || (!Renderer.enabled || !Renderer.gameObject.activeInHierarchy) || expression.Count == 0)
+                if (Renderer == null || (!Renderer.enabled || !Renderer.gameObject.activeInHierarchy) || !Face)
                     return;
                 RestoreExpression();
+                int blink = eyelids > 0 && Renderer.sharedMesh != null ? Renderer.sharedMesh.GetBlendShapeIndex("Eye_Blink") : -1;
                 foreach (var value in expression)
                 {
+                    if (value.Index == blink) continue;
                     float animated = Renderer.GetBlendShapeWeight(value.Index);
                     float combined = Mathf.Clamp(animated + value.Baseline, 0f, 100f);
                     Renderer.SetBlendShapeWeight(value.Index, combined);
                     applied.Add((value.Index, animated, combined));
+                }
+                if (blink >= 0)
+                {
+                    float before = Renderer.GetBlendShapeWeight(blink);
+                    float closed = Mathf.Lerp(before, 100, eyelids);
+                    Renderer.SetBlendShapeWeight(blink, closed);
+                    applied.Add((blink, before, closed));
                 }
             }
         }
@@ -137,6 +146,10 @@ namespace Workerborn
         private float eyeHeight;
         internal float StandingEyeHeight => eyeHeight * Mathf.Abs(transform.lossyScale.y);
         private Transform hips, waist, chest, head, leftFoot, rightFoot;
+        private float eyelids;
+#if !UNITY_SERVER
+        private bool closeEyes;
+#endif
         private bool configured, keepFeetGrounded = true;
         private float liveFullness, displayedFullness;
         private float appliedAbdomen = float.NaN;
@@ -343,14 +356,14 @@ namespace Workerborn
 
         internal void SetFullness(float value) => liveFullness = CharacterLook.UnitInterval(value);
 
-        internal void SetMotionContext(bool grounded, WorkerMotion motion, HarvestWorker worker, CharacterActor actor, float trailDuration)
+        internal void SetMotionContext(bool grounded, WorkerMotion motion, HarvestWorker worker, WorkerRestPose rest, float trailDuration)
         {
             keepFeetGrounded = grounded;
 #if !UNITY_SERVER
             trailSeconds = trailDuration;
             footingMotion = motion;
             footingWorker = worker;
-            footingActor = actor;
+            closeEyes = rest is WorkerRestPose.Collapse or WorkerRestPose.LieDown;
 #endif
         }
 
@@ -372,10 +385,11 @@ namespace Workerborn
             UpdateAbdomen();
             ApplyPose();
 #if !UNITY_SERVER
-            ApplyFooting(elapsed);
+            SampleSoles();
+            eyelids = Mathf.MoveTowards(eyelids, closeEyes ? 1 : 0, elapsed * 4);
 #endif
             foreach (var binding in visible)
-                binding.ApplyExpression();
+                binding.ApplyExpression(eyelids);
         }
 
         private void UpdateAbdomen()

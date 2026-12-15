@@ -367,7 +367,7 @@ namespace Workerborn.Tests
             Assert.That(game.WalkPace(game.Worker), Is.EqualTo(.43f));
             Assert.That(game.ClockPauses.IsPaused, Is.True);
             Assert.That(game.State.Equipment[EquipmentSlot.Body], Is.EqualTo("traveler_coat"));
-            Assert.That(game.State.Equipment[EquipmentSlot.Legs], Is.EqualTo("traveler_trousers"));
+            Assert.That(game.State.Equipment.ContainsKey(EquipmentSlot.Legs), Is.False);
             Assert.That(game.State.Equipment[EquipmentSlot.Feet], Is.EqualTo("traveler_boots"));
             Assert.That(game.State.Equipment[EquipmentSlot.Hands], Is.EqualTo("traveler_gloves"));
             Assert.That(game.State.Equipment[EquipmentSlot.Waist], Is.EqualTo("traveler_belt"));
@@ -571,7 +571,7 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator RefugeesCollapseUntilThePlayerLightsTheClearing()
+        public IEnumerator RefugeesReceiveCareUntilTheFirstMorning()
         {
             yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);
             scene = SceneManager.GetActiveScene();
@@ -604,7 +604,7 @@ namespace Workerborn.Tests
             var openingLine = conversation.Line;
             yield return Until(() => game.Hud.CurrentDialogue?.Line != openingLine, 12f);
             Assert.That(game.PresentedWalk, Is.Not.Null);
-            yield return Until(() => game.State.CampArrivalComplete, 32f);
+            yield return Until(() => game.State.CampArrivalComplete, 68f);
             Assert.That(game.PresentedWalk, Is.Null);
             Assert.That(game.Hud.CurrentDialogue, Is.SameAs(conversation));
             Assert.That(game.ClockPauses.IsPaused, Is.True);
@@ -637,7 +637,9 @@ namespace Workerborn.Tests
             dialogue.GetComponentsInChildren<Button>().Single(button =>
                 button.GetComponentInChildren<TMP_Text>()?.text == "나뭇가지를 가져올게").onClick.Invoke();
             Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.CampHelper));
-            Assert.That(game.ClockPauses.IsPaused, Is.False);
+            Assert.That(game.ClockPauses.IsPaused, Is.True);
+            Assert.That(game.State.Inventory.Count(ItemIds.Axe), Is.Zero);
+            Assert.That(game.State.Inventory.Count("camp_rabbit_stew"), Is.Zero);
             Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
             game.Hud.CloseDialogue();
             using (game.ClockPauses.Pause())
@@ -646,14 +648,14 @@ namespace Workerborn.Tests
                 yield return null;
                 Assert.That(game.State.WorldMinute, Is.EqualTo(startMinute));
             }
-            yield return Until(() => game.State.WorldMinute > startMinute, 2f);
+            Assert.That(game.State.WorldMinute, Is.EqualTo(startMinute));
             Assert.That(game.WeatherVisibility, Is.EqualTo(weather));
             var companions = game.Interactables.Where(n => n.Routine != null && n != game.CampLeader)
                 .Select(n => n.GetComponent<HarvestWorker>()).ToArray();
             Assert.That(companions.Length, Is.EqualTo(2));
             yield return Until(() => companions.All(n => n.IsCollapsed), 12f);
             Assert.That(Object.FindObjectsByType<AnimalNpc>(FindObjectsSortMode.None), Is.Empty);
-            Assert.That(game.State.CampFireSites().Count(), Is.EqualTo(2));
+            Assert.That(game.State.CampFireSites().Count(), Is.EqualTo(1));
             Assert.That(game.State.NeedsCampFire, Is.True);
             Assert.That(game.State.CanLearnIgnition, Is.False);
             Assert.That(game.State.HasWorldProgress("sheltered-clearing"), Is.True);
@@ -663,6 +665,8 @@ namespace Workerborn.Tests
             Assert.That(TextNamed("Milestone title").text, Does.Contain("적합한 장소"));
             Assert.That(TextNamed("Acquisition").text, Does.Contain("접속"));
             Assert.That(TextNamed("Reward").text, Does.Contain("점화"));
+            Assert.That(journal.GetComponentsInChildren<TMP_Text>(true).Any(t => t.text.Contains("식량이 바닥")), Is.False);
+            Assert.That(game.Hud.GetComponentsInChildren<Button>().Any(b => b.name == "Light a fire"), Is.False);
             Assert.That(game.State.Inventory.TryAdd(ItemIds.Branch, 5), Is.True);
             Assert.That(game.PerformWorld(CampaignAction.LearnIgnition, game.CampLeader.Definition.Id), Is.True);
             journal.Refresh();
@@ -696,7 +700,13 @@ namespace Workerborn.Tests
                 Assert.That(game.State.HasWorldProgress("first-camp"), Is.True);
             }
             finally { InputSystem.RemoveDevice(mouse); }
-            yield return Until(() => companions.All(n => !n.IsCollapsed), 8f);
+            yield return Until(() => game.State.Supper == CampSupper.Cooking, 26f);
+            Assert.That(companions.All(n => n.IsCollapsed), Is.True);
+            Assert.That(game.State.WorldMinute, Is.EqualTo(startMinute));
+            Assert.That(game.State.Fires.Single().cooking, Is.True);
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Mushroom, 3), Is.True);
+            Assert.That(game.PerformWorld(CampaignAction.ServeSupper, game.CampLeader.Definition.Id), Is.True);
+            Assert.That(game.ClockPauses.IsPaused, Is.True);
 
             IEnumerator Click()
             {
@@ -708,6 +718,15 @@ namespace Workerborn.Tests
             Assert.That(Object.FindObjectsByType<CampfireView>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
             Assert.That(game.State.CampStage, Is.EqualTo(CampPhase.Survival));
             Assert.That(game.Hud.GetComponentInChildren<EraObjectiveView>(true).isActiveAndEnabled, Is.False);
+            var hearth = Object.FindFirstObjectByType<CampfireView>();
+            Assert.That(hearth.CanInteract, Is.True);
+            Assert.That(hearth.GetComponentInChildren<ParticleSystem>(), Is.Not.Null);
+            hearth.RequestInteraction(game.Worker);
+            yield return Until(() => game.Worker.IsGroundSleeping, 12f);
+            Assert.That(game.ClockPauses.IsPaused, Is.True);
+            yield return Until(() => game.State.Supper == CampSupper.Morning, 16f);
+            Assert.That(game.ClockPauses.IsPaused, Is.False);
+            yield return Until(() => companions.All(n => !n.IsCollapsed), 8f);
         }
 
         private static void LightCamp(VillagePrototype game)
@@ -722,6 +741,10 @@ namespace Workerborn.Tests
                 trial.Fan(.18 * i);
             Assert.That(state.TryLightFire(trial), Is.True);
             Assert.That(state.Inventory.AvailableCount(ItemIds.Branch), Is.Zero);
+            Assert.That(state.TrySetCookingPot(), Is.True);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Mushroom, 3), Is.True);
+            Assert.That(state.TryServeSupper(state.Rules.Story.campLeaderId), Is.True);
+            Assert.That(state.TryWakeAtHearth(point), Is.True);
         }
 
         [UnityTest]
@@ -773,7 +796,8 @@ namespace Workerborn.Tests
             yield return Until(() => !game.State.AwaitingIncarnation && !game.IsWorldTransitioning && !game.InRebirthZone, 8f);
             Assert.That(game.State.HasStartedJourney, Is.True);
             Assert.That(game.State.EraGoal.id, Is.EqualTo("cultivate-food"));
-            Assert.That(game.State.CampFireLit, Is.True);
+            Assert.That(game.State.CampFireLit, Is.False);
+            Assert.That(game.State.HasWorldProgress("first-camp"), Is.True);
 
             IEnumerator Choose(string label)
             {

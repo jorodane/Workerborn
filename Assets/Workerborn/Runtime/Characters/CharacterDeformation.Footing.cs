@@ -5,203 +5,182 @@ namespace Workerborn
 {
     public sealed partial class CharacterDeformation
     {
-        private struct Sole
+        // Sample the same skin weights as the visible boot (or bare foot).
+        // Retargeted humanoid foot axes need not match the mesh's bind pose.
+        private readonly struct SkinPoint
         {
-            internal Transform Foot, Toes;
-            internal Vector3 HeelOffset, ToeOffset;
+            private readonly Transform a, b, c, d;
+            private readonly Vector3 pa, pb, pc, pd;
+            private readonly BoneWeight weight;
+
+            internal SkinPoint(Transform[] bones, Matrix4x4[] bind, Vector3 vertex, BoneWeight w)
+            {
+                weight = w;
+                a = bones[w.boneIndex0]; pa = bind[w.boneIndex0].MultiplyPoint3x4(vertex);
+                b = bones[w.boneIndex1]; pb = bind[w.boneIndex1].MultiplyPoint3x4(vertex);
+                c = bones[w.boneIndex2]; pc = bind[w.boneIndex2].MultiplyPoint3x4(vertex);
+                d = bones[w.boneIndex3]; pd = bind[w.boneIndex3].MultiplyPoint3x4(vertex);
+            }
+
+            internal Vector3 Position
+            {
+                get
+                {
+                    Vector3 p = a.TransformPoint(pa) * weight.weight0;
+                    if (weight.weight1 > 0) p += b.TransformPoint(pb) * weight.weight1;
+                    if (weight.weight2 > 0) p += c.TransformPoint(pc) * weight.weight2;
+                    if (weight.weight3 > 0) p += d.TransformPoint(pd) * weight.weight3;
+                    return p;
+                }
+            }
+        }
+
+        private sealed class Sole
+        {
+            internal SkinPoint RearA, RearB, FrontA, FrontB;
             internal Vector3 PreviousHeel, PreviousToe;
-            internal float HalfLength;
-            internal Vector3 Heel => Foot.TransformPoint(HeelOffset);
-            internal Vector3 Toe => Toes.TransformPoint(ToeOffset);
+            internal FootContact Contact;
+            internal float Length;
+            internal bool Left;
         }
 
         private Sole leftSole, rightSole;
         private HarvestWorker footingWorker;
-        private CharacterActor footingActor;
         private WorkerMotion footingMotion;
-        private FootSupport support;
         private Vector3 previousFootingOrigin;
         private bool hasFootingOrigin;
-        private FootContact leftContact, rightContact;
-        private float sink, trailSeconds;
-        private bool snowCover;
-        private FootingSurface surface;
-        private Vector3 surfaceSample;
+        private float trailSeconds;
 
         private void BindSoles()
         {
-            // The kit combines boots and trousers in the visible leg mesh.
-            bool boots = visible.Exists(b => b.Renderer != null && b.Renderer.name.EndsWith("_Armor_004_Leg",
-                System.StringComparison.Ordinal));
-            leftSole = BindSole(leftFoot, HumanBone(HumanBodyBones.LeftToes), boots);
-            rightSole = BindSole(rightFoot, HumanBone(HumanBodyBones.RightToes), boots);
-            ResetContacts();
-        }
-
-        private Sole BindSole(Transform foot, Transform toes, bool boots)
-        {
-            if (library == null || foot == null || !library.TryRestBone(foot.name, out var ankle))
-                return default;
-            if (toes == null || !library.TryRestBone(toes.name, out var toe))
+            ResetFooting();
+            leftSole = rightSole = null;
+            if (library == null || leftFoot == null || rightFoot == null) return;
+            foreach (var part in visible)
             {
-                toes = foot;
-                toe = ankle;
-            }
+                var renderer = part.Renderer;
+                if (renderer == null || !renderer.name.EndsWith("_Leg", System.StringComparison.Ordinal) ||
+                    renderer.sharedMesh is not { isReadable: true } mesh || !library.TryMeshFrame(renderer, false, out var frame))
+                    continue;
+                var vertices = mesh.vertices;
+                var weights = mesh.boneWeights;
+                if (weights.Length != vertices.Length) continue;
+                var bind = mesh.bindposes;
+                var joints = renderer.bones;
+                // A mirrored module or a crossed step must never exchange the feet.
+                // Use the dominant skin joint, including the toes, to partition the mesh.
+                var side = new int[joints.Length];
+                for (int i = 0; i < joints.Length; i++)
+                    if (joints[i] != null)
+                        side[i] = joints[i].IsChildOf(leftFoot) ? -1 : joints[i].IsChildOf(rightFoot) ? 1 : 0;
+                var rest = new Vector3[vertices.Length];
+                for (int i = 0; i < rest.Length; i++) rest[i] = frame.MultiplyPoint3x4(vertices[i]);
+                leftSole = Measure(true);
+                rightSole = Measure(false);
+                if (leftSole != null && rightSole != null) break;
 
-            // Sample the heel and forefoot pads of the measured P09 soles
-            // in their respective bone spaces. The field boots sit lower.
-            Vector3 ankleOrigin = ankle.MultiplyPoint3x4(Vector3.zero);
-            float heelZ = ankleOrigin.z - (boots ? .028f : .019f);
-            float toeZ = ankleOrigin.z + (boots ? .129f : .117f);
-            float soleY = boots ? .001f : .015f;
-            return new Sole
-            {
-                Foot = foot,
-                Toes = toes,
-                HalfLength = (toeZ - heelZ) * .5f,
-                HeelOffset = ankle.inverse.MultiplyPoint3x4(new Vector3(ankleOrigin.x, soleY, heelZ)),
-                ToeOffset = toe.inverse.MultiplyPoint3x4(new Vector3(ankleOrigin.x, soleY, toeZ))
-            };
-        }
-
-        private void ApplyFooting(float elapsed)
-        {
-            var village = footingWorker != null ? footingWorker.Village : null;
-            bool onStudioFloor = village == null && footingActor != null && footingActor.RenderLayer == 9;
-            if (!keepFeetGrounded || animator == null || footingMotion == WorkerMotion.Work ||
-                footingWorker != null && !footingWorker.HasGroundedTravel)
-            {
-                ResetFooting();
-                return;
-            }
-
-            Vector3 origin = village != null ? footingWorker.StandingPosition :
-                onStudioFloor ? footingActor.transform.position : transform.position;
-            float ground = origin.y;
-            if (!onStudioFloor && (village == null || !village.TryTerrainFooting(origin, out ground) ||
-                Mathf.Abs(origin.y - ground) > .65f))
-            {
-                ResetFooting();
-                return;
-            }
-
-            Vector3 moved = origin - previousFootingOrigin;
-            moved.y = 0f;
-            bool continuous = hasFootingOrigin && moved.sqrMagnitude < 1.8f;
-            bool running = footingMotion == WorkerMotion.Run;
-            bool traveling = running || footingMotion == WorkerMotion.Walk;
-            bool measured = leftSole.Foot != null && rightSole.Foot != null;
-            float left = measured ? Mathf.Min(leftSole.Heel.y, leftSole.Toe.y) - origin.y : 0f;
-            float right = measured ? Mathf.Min(rightSole.Heel.y, rightSole.Toe.y) - origin.y : 0f;
-
-            // Terrain follows the root immediately, independently of the gait.
-            // A lifted foot must never drag the entire skeleton down with it.
-            float lift = support.Advance(-Mathf.Min(left, right), traveling, continuous, elapsed);
-            float offset = ground - origin.y + lift;
-            if (Mathf.Abs(offset) > .8f)
-            {
-                ResetFooting();
-                return;
-            }
-            if (!onStudioFloor && (!continuous || (surfaceSample - origin).sqrMagnitude > .16f ||
-                snowCover != village.HasSnowCover))
-            {
-                snowCover = village.HasSnowCover;
-                surfaceSample = origin;
-                surface = village.FootingAt(origin);
-            }
-            // Lower only the animated body. The nav agent and its footing
-            // reference stay on the original terrain, even while stationary.
-            float depth = onStudioFloor ? 0f : FootContact.Depth(surface);
-            sink = continuous ? Mathf.MoveTowards(sink, depth, .32f * elapsed) : depth;
-            // Settle the contact pad one millimetre into the ground so a
-            // flat stance has a crossing despite animation sampling noise.
-            Vector3 adjustment = Vector3.up * (offset - sink - (traveling ? .001f : 0f));
-            var parent = animator.transform.parent;
-            Change(animator.transform, parent != null ? parent.InverseTransformVector(adjustment) : adjustment, Vector3.one);
-            previousFootingOrigin = origin;
-            hasFootingOrigin = true;
-
-            if (!continuous || !traveling || onStudioFloor || !measured)
-            {
-                ResetContacts();
-                return;
-            }
-            // The animator transform already includes this frame's lift.
-            // Sample each real sole at both ends against the local slope.
-            CheckSole(village, ref leftSole, ref leftContact, true);
-            CheckSole(village, ref rightSole, ref rightContact, false);
-        }
-
-        private void CheckSole(VillagePrototype village, ref Sole foot, ref FootContact contact, bool left)
-        {
-            Vector3 heel = foot.Heel, toe = foot.Toe;
-            if (!village.TryTerrainFooting(heel, out float rear) || !village.TryTerrainFooting(toe, out float front))
-            {
-                contact = default;
-                return;
-            }
-            if (contact.Land(heel.y - rear, toe.y - front, Time.time))
-            {
-                // Interpolate back to the instant of contact. Anchor the
-                // whole sole on the pad that touched, even with a raised toe.
-                var heelAtHit = Vector3.Lerp(foot.PreviousHeel, heel, contact.Fraction);
-                var toeAtHit = Vector3.Lerp(foot.PreviousToe, toe, contact.Fraction);
-                Vector3 forward = Vector3.ProjectOnPlane(toeAtHit - heelAtHit, Vector3.up).normalized;
-                Vector3 hit = contact.HeelFirst ? heelAtHit : toeAtHit;
-                float sign = contact.HeelFirst ? 1f : -1f;
-                Vector3 center = hit + forward * (sign * foot.HalfLength * HeightFactor);
-                village.LeaveFootprint(center, forward, HeightFactor, left, village.FootingAt(hit),
-                    GetInstanceID(), trailSeconds);
-            }
-            foot.PreviousHeel = heel;
-            foot.PreviousToe = toe;
-        }
-
-        private void ResetContacts()
-        {
-            leftContact = rightContact = default;
-        }
-
-        internal struct FootSupport
-        {
-            private float soleLift, stanceLift, lowestContactLift, stanceTime;
-
-            internal float Advance(float sample, bool traveling, bool continuous, float elapsed)
-            {
-                if (!continuous || !traveling)
+                Sole Measure(bool left)
                 {
-                    stanceTime = 0f;
-                    lowestContactLift = float.NegativeInfinity;
-                    if (!continuous)
-                        soleLift = traveling ? Mathf.Clamp(sample, -.035f, .035f) : sample;
-                    else
-                        soleLift = Mathf.Lerp(soleLift, sample, 1f - Mathf.Exp(-elapsed * 6f));
-                    stanceLift = soleLift;
-                }
-                if (traveling)
-                {
-                    // Calibrate from the lowest contact over a stride, never
-                    // from an individual airborne pose or from the previous offset.
-                    lowestContactLift = Mathf.Max(lowestContactLift, sample);
-                    stanceTime += elapsed;
-                    if (stanceTime >= .55f)
+                    var bounds = new Bounds();
+                    float floor = float.PositiveInfinity;
+                    bool OnFoot(int i) => side[weights[i].boneIndex0] == (left ? -1 : 1);
+                    for (int i = 0; i < rest.Length; i++)
+                        if (OnFoot(i)) floor = Mathf.Min(floor, rest[i].y);
+                    if (floor > .07f) return null;
+                    bool started = false;
+                    for (int i = 0; i < rest.Length; i++)
                     {
-                        stanceLift = lowestContactLift;
-                        stanceTime = 0f;
-                        lowestContactLift = float.NegativeInfinity;
+                        var p = rest[i];
+                        if (!OnFoot(i) || p.y >= floor + .016f) continue;
+                        if (!started) bounds = new Bounds(p, Vector3.zero);
+                        bounds.Encapsulate(p);
+                        started = true;
                     }
-                    soleLift = Mathf.MoveTowards(soleLift, stanceLift, .055f * elapsed);
+                    if (!started || bounds.size.z < .08f) return null;
+                    SkinPoint Nearest(float x, float z)
+                    {
+                        Vector3 target = new(Mathf.Lerp(bounds.min.x, bounds.max.x, x), floor,
+                            Mathf.Lerp(bounds.min.z, bounds.max.z, z));
+                        float best = float.PositiveInfinity;
+                        int index = 0;
+                        for (int i = 0; i < rest.Length; i++)
+                        {
+                            if (!OnFoot(i)) continue;
+                            Vector3 delta = rest[i] - target;
+                            delta.y *= 4f;
+                            if (delta.sqrMagnitude >= best) continue;
+                            best = delta.sqrMagnitude;
+                            index = i;
+                        }
+                        return new SkinPoint(joints, bind, vertices[index], weights[index]);
+                    }
+                    return new Sole
+                    {
+                        RearA = Nearest(.28f, .09f), RearB = Nearest(.72f, .09f),
+                        FrontA = Nearest(.28f, .91f), FrontB = Nearest(.72f, .91f),
+                        Length = bounds.size.z, Left = left
+                    };
                 }
-                return soleLift;
             }
+        }
+
+        private void SampleSoles()
+        {
+            if (!keepFeetGrounded || footingMotion is not (WorkerMotion.Walk or WorkerMotion.Run) ||
+                footingWorker == null || !footingWorker.HasGroundedTravel || footingWorker.Village == null ||
+                leftSole == null || rightSole == null)
+            {
+                ResetFooting();
+                return;
+            }
+            Vector3 origin = footingWorker.StandingPosition;
+            if ((origin - previousFootingOrigin).sqrMagnitude > 1.8f) ResetFooting();
+            previousFootingOrigin = origin;
+            Track(leftSole);
+            Track(rightSole);
+            hasFootingOrigin = true;
+        }
+
+        internal bool TrySampleSole(bool left, out Vector3 heel, out Vector3 toe)
+        {
+            var sole = left ? leftSole : rightSole;
+            heel = toe = default;
+            if (sole == null) return false;
+            heel = (sole.RearA.Position + sole.RearB.Position) * .5f;
+            toe = (sole.FrontA.Position + sole.FrontB.Position) * .5f;
+            return true;
+        }
+
+        private void Track(Sole sole)
+        {
+            var village = footingWorker.Village;
+            if (!TrySampleSole(sole.Left, out var heel, out var toe)) return;
+            if (!village.TrySoleContact(heel, out float rear, out var heelLoad) ||
+                !village.TrySoleContact(toe, out float front, out var toeLoad))
+            {
+                sole.Contact = default;
+                return;
+            }
+            if (sole.Contact.Land(heel.y - rear, toe.y - front, Time.time) && hasFootingOrigin)
+            {
+                Vector3 a = Vector3.Lerp(sole.PreviousHeel, heel, sole.Contact.Fraction);
+                Vector3 b = Vector3.Lerp(sole.PreviousToe, toe, sole.Contact.Fraction);
+                var center = (a + b) * .5f;
+                village.LeaveFootprint(center, b - a, HeightFactor * sole.Length / .20f, sole.Left,
+                    village.FootingAt(center), GetInstanceID(), trailSeconds);
+            }
+            if (sole.Contact.Planted)
+                village.PressFootprint(GetInstanceID(), sole.Left, heelLoad, toeLoad);
+            sole.PreviousHeel = heel;
+            sole.PreviousToe = toe;
         }
 
         private void ResetFooting()
         {
+            if (!hasFootingOrigin) return;
             hasFootingOrigin = false;
-            sink = 0f;
-            ResetContacts();
+            if (leftSole != null) leftSole.Contact = default;
+            if (rightSole != null) rightSole.Contact = default;
         }
     }
 }

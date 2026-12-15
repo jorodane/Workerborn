@@ -12,6 +12,14 @@ namespace Workerborn
         private float lastTime, previousHeel, previousToe;
         internal float Fraction { get; private set; }
         internal bool HeelFirst { get; private set; }
+        internal bool Planted => !lifted && lastTime > 0f;
+
+        internal static float Compression(FootingSurface surface, float aboveBase)
+        {
+            float depth = Depth(surface);
+            if (depth == 0f) return aboveBase <= 0f ? 1f : 0f;
+            return Math.Clamp(1f - aboveBase / depth, 0f, 1f);
+        }
 
         internal bool Land(float heel, float toe, float time)
         {
@@ -50,6 +58,19 @@ namespace Workerborn
                 return FootingSurface.Snow;
             return layer.Contains("mud", StringComparison.OrdinalIgnoreCase) ||
                 layer.Contains("soil", StringComparison.OrdinalIgnoreCase) ? FootingSurface.Mud : FootingSurface.Firm;
+        }
+
+        // Metres in sole space. The big toe points inward and the outer
+        // edge carries the load across the instep.
+        internal static float SoleDistance(float inward, float forward)
+        {
+            float Oval(float x, float z, float width, float length)
+            {
+                float dx = (inward - x) / width, dz = (forward - z) / length;
+                return (MathF.Sqrt(dx * dx + dz * dz) - 1) * width;
+            }
+            return Math.Min(Math.Min(Oval(-.002f, -.061f, .034f, .042f), Oval(-.018f, -.008f, .022f, .063f)),
+                Math.Min(Oval(.001f, .042f, .046f, .059f), Oval(.021f, .078f, .022f, .028f)));
         }
 
         internal static float Depth(FootingSurface ground) => ground switch

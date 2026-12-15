@@ -111,6 +111,7 @@ namespace Workerborn
 
         internal DialogueQuestStage DialogueStage(VillageState state) => kind switch
         {
+            QuestKind.CampArrival when state.PreparingSupper => DialogueQuestStage.Reported,
             QuestKind.CampArrival when !state.IsPrologue || state.CampStage != CampPhase.Establish => DialogueQuestStage.Completed,
             QuestKind.CampArrival when state.Journey == SoulJourney.CampHelper => DialogueQuestStage.Reported,
             QuestKind.CampArrival when state.CampArrivalComplete => DialogueQuestStage.ReadyToReport,

@@ -21,7 +21,7 @@ namespace Workerborn
             if (views.TryGetValue("worldcontext", out var context) && context is WorldContextView { IsItemMenu: true, ItemMenuValid: false })
                 CloseItemContext();
             foreach (var view in views.Values)
-                if (view != null && view.IsOpen)
+                if (view != null && view.IsOpen && view is not InventoryWindowView)
                     view.Refresh();
             questProgress?.Refresh();
             RefreshItemShortcutBar();
@@ -400,8 +400,8 @@ namespace Workerborn
             var target = game.Targeting.HeldItemTarget(screen);
             if (target != null)
             {
-                if (target is VillageFacilityStock facility)
-                    game.Worker.CommandDepositItem(draggedEntry, facility, _ => RefreshHeldStack());
+                if (target is CampfireView or VillageFacilityStock)
+                    game.Worker.CommandDepositItem(draggedEntry, target, _ => RefreshHeldStack());
                 else if (target.TryGetComponent<HarvestWorker>(out var recipient))
                     game.Worker.CommandGiveItem(draggedEntry, recipient, _ => RefreshHeldStack());
                 // A full/incompatible receiver is never treated as a click on the ground behind it.
@@ -422,6 +422,8 @@ namespace Workerborn
             var held = game.State.CarriedItem(draggedEntry);
             if (held == null || target == null)
                 return null;
+            if (target is CampfireView fire)
+                return held.ItemId == fire.Fuel ? "연료 넣기 (1개)" : $"{ItemCatalog.Get(fire.Fuel).Name} 필요";
             if (target is VillageFacilityStock stock)
             {
                 int capacity = stock.Capacity(held.ItemId);

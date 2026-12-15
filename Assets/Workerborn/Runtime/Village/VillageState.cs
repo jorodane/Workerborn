@@ -107,6 +107,9 @@ namespace Workerborn
         public CampPhase campStage;
         public bool campClearingFound;
         public HeatSource[] fires;
+        public CampSupper supper;
+        public WorldJournalEntry[] journal;
+        public float restedSeconds, burningSeconds, burnTick, warmTick;
         public SoulJourney journey;
         public double campEstablishedAt = -1d;
         public EraProjectSave eraProject;
@@ -955,6 +958,7 @@ namespace Workerborn
             VillageCalendar.FromClock(clock, out int day, out float minute);
             Day = day;
             Minute = minute;
+            ExpireFires();
             SyncNutrition();
             UpdateLifeDay();
             if (Job == JobStatus.Active && !ActiveJobWindow)
@@ -1014,7 +1018,9 @@ namespace Workerborn
                 lifeDay = LifeDay,
                 life = Life,
                 era = Era,
-                campStage = CampStage, campClearingFound = CampClearingFound, fires = fires, journey = Journey,
+                campStage = CampStage, campClearingFound = CampClearingFound, fires = fires, supper = Supper,
+                journal = CaptureJournal(), journey = Journey,
+                restedSeconds = RestedSeconds, burningSeconds = BurningSeconds, burnTick = burnTick, warmTick = warmTick,
                 campEstablishedAt = CampEstablishedAt, eraProject = eraProject, acceptedEraGoal = acceptedEraGoal,
                 thermalComfort = thermalComfort, thermalAt = thermalAt,
                 lifeStartedAt = lifeStartedAt,
@@ -1167,6 +1173,15 @@ namespace Workerborn
             };
             state.RestoreIncarnationState(save);
             state.ApplyHeatSources(save.fires);
+            state.Supper = save.supper;
+            if (!Enum.IsDefined(typeof(CampSupper), save.supper) ||
+                !float.IsFinite(save.restedSeconds + save.burningSeconds + save.burnTick + save.warmTick))
+                throw new ArgumentException("Invalid camp status.");
+            state.RestedSeconds = Math.Clamp(save.restedSeconds, 0, 30);
+            state.BurningSeconds = Math.Clamp(save.burningSeconds, 0, 4);
+            state.burnTick = Math.Clamp(save.burnTick, 0, 1);
+            state.warmTick = Math.Clamp(save.warmTick, 0, 1);
+            state.journal = save.journal ?? Array.Empty<WorldJournalEntry>();
             state.RestoreStory(save);
             state.ApplyHomeBedClaims(save.homeBedClaims);
             state.RestoreNeedState(save);
