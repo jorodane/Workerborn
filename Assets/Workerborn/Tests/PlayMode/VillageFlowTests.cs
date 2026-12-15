@@ -814,6 +814,7 @@ namespace Workerborn.Tests
             const string finalLine = "여기까지가 오늘 걸을 길이야.";
             var walk = new QuestWalkDefinition();
             SetField(walk, "characterId", leader.CharacterId);
+            SetField(walk, "pauseWorldClock", true);
             var first = new QuestWalkCheckpoint();
             SetField(first, "destination", firstType);
             SetField(first, "lines", new[] { Line(firstLine, ConversationGesture.Point), Line(resumeLine) });
@@ -844,6 +845,9 @@ namespace Workerborn.Tests
                 Assert.That((gesture.x, gesture.z), Is.EqualTo((midpoint.x, midpoint.z)));
                 var panel = UnityEngine.Object.FindFirstObjectByType<ConversationWindowView>();
                 yield return Until(() => leader.IsWalking && player.IsWalking, 3f);
+                Assert.That(game.ClockPauses.IsPaused, Is.True);
+                Assert.That(panel.CanLeave, Is.True);
+                Assert.That(player.AcceptsDirectMovement, Is.True);
                 var tracker = game.Hud.GetComponentInChildren<QuestProgressView>();
                 Assert.That(tracker.GetComponentsInChildren<TMP_Text>().Any(text => text.text.Contains("미라를 따라가며 대화하기")), Is.True);
                 yield return Until(NextIsVisible, 3f);
@@ -859,14 +863,24 @@ namespace Workerborn.Tests
                 Assert.That(game.Hud.CurrentDialogue.Line, Is.EqualTo(resumeLine));
                 FindButton(panel, "대화 끝내기").onClick.Invoke();
                 Assert.That(game.Hud.IsDialogueOpen, Is.False);
+                Assert.That(game.ClockPauses.IsPaused, Is.False);
                 var savedWorld = JsonUtility.FromJson<CampaignRecord>(File.ReadAllText(world.FilePath));
                 var restored = VillageState.Restore(savedWorld.profiles.Single().character, game.State.Rules);
                 Assert.That(restored.TryGetQuestWalk(quest.Id, out var saved), Is.True);
                 Assert.That(saved.nextLine, Is.EqualTo(1));
+                Assert.That(saved.suspended, Is.True);
 
+                SetField(walk, "pauseWorldClock", false);
+                SetField(walk, "preventExit", true);
                 Assert.That(player.WarpTo(leader.StandingPosition), Is.True);
                 farmer.RequestInteraction(player);
                 yield return Until(() => game.Hud.CurrentDialogue?.Line == resumeLine, 2f);
+                Assert.That(game.ClockPauses.IsPaused, Is.False);
+                Assert.That(player.AcceptsDirectMovement, Is.True);
+                Assert.That(panel.CanLeave, Is.False);
+                game.Hud.CloseDialogue();
+                Assert.That(game.Hud.IsDialogueOpen, Is.True);
+                SetField(walk, "preventExit", false);
                 yield return Until(() => leader.InReach(midpoint, .35f) && player.InReach(midpoint, 2f), 8f);
                 Assert.That(game.Hud.CurrentDialogue.WalkCheckpoint, Is.Zero);
                 Assert.That(game.State.TryGetQuestWalk(quest.Id, out var unread) && unread.nextLine == 1, Is.True);

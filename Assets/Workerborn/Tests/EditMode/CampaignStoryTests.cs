@@ -192,7 +192,7 @@ namespace Workerborn.Tests
         public void CampConstructionIsGatedByFindingTheClearingWithTheParty()
         {
             var rules = Rules();
-            rules.Story.campArrivalQuestId = "find-clearing";
+            ConfigureFirstWalk(rules, "find-clearing", checkpoints: 2);
             var state = VillageState.CreatePlayer(rules, default);
             Assert.That(state.CampArrivalComplete, Is.False);
             var progress = new List<QuestProgress>();
@@ -204,6 +204,9 @@ namespace Workerborn.Tests
             Assert.That(state.PassQuestWalkCheckpoint(arrival, 2, partyArrived: false, requirementsMet: true), Is.False);
             Assert.That(state.TryAcceptCampWork("leader"), Is.False);
             Assert.That(state.PassQuestWalkCheckpoint(arrival, 0, partyArrived: true, requirementsMet: true), Is.True);
+            Assert.That(state.CampArrivalComplete, Is.False);
+            Assert.That(state.TryGetQuestWalk(arrival.questId, out var next), Is.True);
+            Assert.That(state.PassQuestWalkCheckpoint(next, 0, partyArrived: true, requirementsMet: true), Is.True);
             Assert.That(state.CampArrivalComplete, Is.True);
             Assert.That(state.TryAcceptCampWork("leader"), Is.True);
             state = VillageState.Restore(state.Export(), rules);
@@ -251,8 +254,20 @@ namespace Workerborn.Tests
             var quest = UnityEditor.AssetDatabase.LoadAssetAtPath<QuestDefinition>("Assets/Workerborn/Data/Quests/FindCampClearing.asset");
             var rules = Rules();
             rules.Story.campArrivalQuestId = quest.Id;
+            quest.RegisterWalk(rules);
             var observer = VillageState.CreatePlayer(rules, default);
             var walk = quest.WalkAndTalk;
+            Assert.That(rules.FirstWalkId, Is.EqualTo(quest.Id));
+            Assert.That(walk.PauseClock && walk.PreventExit && walk.BlockPlayerInput, Is.True);
+            Assert.That(walk.FollowUpTopic, Is.EqualTo(DialogueAction.CampWork));
+            var traveler = VillageState.CreatePlayer(rules, default);
+            traveler.BeginFirstWalk();
+            Assert.That(traveler.WalkPausesClock, Is.True);
+            Assert.That(traveler.TryGetQuestWalk(quest.Id, out var progress), Is.True);
+            Assert.That(traveler.PassQuestWalkCheckpoint(progress, 0, true, true), Is.True);
+            Assert.That(traveler.WalkPausesClock, Is.True);
+            Assert.That(traveler.TryAcceptCampWork(rules.Story.campLeaderId), Is.True);
+            Assert.That(traveler.WalkPausesClock, Is.False);
             Assert.That(observer.TryGetQuestWalk(quest.Id, out _), Is.False);
             Assert.That(quest.DialogueStage(observer), Is.EqualTo(DialogueQuestStage.InProgress));
             Assert.That(walk.CanStartAt(DialogueQuestStage.Available), Is.False);
@@ -309,11 +324,24 @@ namespace Workerborn.Tests
             finally { ItemCatalog.ResetDefaults(); }
         }
 
+        private static void ConfigureFirstWalk(VillageRules rules, string id, int checkpoints = 1)
+        {
+            rules.Story.campArrivalQuestId = rules.FirstWalkId = id;
+            rules.Walks.Add(id, new QuestWalkRule
+            {
+                CheckpointCount = checkpoints,
+                PauseClock = true,
+                Phase = (state, progress) => !state.CampArrivalComplete && progress.checkpoint < checkpoints
+                    ? QuestWalkPhase.Walking : state.CanBeginCampWork && progress.checkpoint == checkpoints
+                    ? QuestWalkPhase.FollowUp : QuestWalkPhase.Inactive
+            });
+        }
+
         [Test]
         public void CampaignHoldsTheClockThroughTheOfferAndReleasesOnlyItsOwnPause()
         {
             var rules = Rules();
-            rules.Story.campArrivalQuestId = "road";
+            ConfigureFirstWalk(rules, "road");
             var campaign = new VillageCampaign(rules, new Dictionary<string, string>(), 0, 0);
             Assert.That(campaign.Connect("p", "First", out var profile), Is.True);
             double start = campaign.World.Clock;
@@ -360,7 +388,7 @@ namespace Workerborn.Tests
         {
             var rules = Rules();
             const string quest = "find-clearing";
-            rules.Story.campArrivalQuestId = quest;
+            ConfigureFirstWalk(rules, quest);
             var sites = new Dictionary<string, string>();
             var campaign = new VillageCampaign(rules, sites, 0, 0);
             Assert.That(campaign.Connect("first", "First", out var initial), Is.True);
@@ -370,7 +398,11 @@ namespace Workerborn.Tests
             campaign = new VillageCampaign(rules, sites, 0, 0, campaign.Export());
             Assert.That(campaign.Connect("later", "Later", out var later), Is.True);
             Assert.That(later.FirstWorldArrival, Is.False);
-            Assert.That(VillageState.Restore(later.character, rules).TryGetQuestWalk(quest, out _), Is.False);
+            var guest = VillageState.Restore(later.character, rules);
+            Assert.That(guest.TryGetQuestWalk(quest, out _), Is.False);
+            guest.BeginQuestWalk(quest);
+            Assert.That(campaign.Checkpoint("later", guest.Export()), Is.False);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
             Assert.That(campaign.Connect("first", "First", out var first), Is.True);
             Assert.That(first.FirstWorldArrival, Is.True);
 
@@ -387,7 +419,7 @@ namespace Workerborn.Tests
         {
             var rules = Rules();
             const string quest = "find-clearing";
-            rules.Story.campArrivalQuestId = quest;
+            ConfigureFirstWalk(rules, quest);
             rules.CampJoinPoint = (100f, 89f);
             var sites = new Dictionary<string, string>();
             var campaign = new VillageCampaign(rules, sites, 0, 0);

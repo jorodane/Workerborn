@@ -93,7 +93,7 @@ namespace Workerborn
                 availableQuestLabels.Push(label);
             }
             questWorldLabels.Clear();
-            if (!game.IsWorldTransitioning && !game.InRebirthZone && !game.InArrivalWalk)
+            if (!game.IsWorldTransitioning && !game.InRebirthZone && game.PresentedWalk?.HideHud != true)
             {
                 WorldInteractable target = trackedQuest.HasValue ? game.QuestTrackingTarget(trackedQuest.Value) : Jobs.PinnedProvider;
                 TrackedTarget = MapCueTarget(target);

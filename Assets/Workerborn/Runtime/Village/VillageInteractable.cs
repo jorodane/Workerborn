@@ -88,8 +88,7 @@ namespace Workerborn
             base.AddContextActions(village, actions);
             if (village.AvailableQuestWalk(this) is { } walk)
             {
-                string action = walk.Kind == QuestKind.CampArrival ? "일행과 대화 이어가기" : "퀘스트 따라가기";
-                actions.Add(new WorldContextAction(action, () =>
+                actions.Add(new WorldContextAction(walk.WalkAndTalk.ActionLabel, () =>
                 {
                     if (village.AvailableQuestWalk(this) != null && BeginInteraction(village.Worker))
                         village.Worker.CommandApproach(this, () => village.OpenConversation(this));

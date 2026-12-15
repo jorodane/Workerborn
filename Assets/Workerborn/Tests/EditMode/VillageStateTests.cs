@@ -7,6 +7,26 @@ namespace Workerborn.Tests
 {
     public sealed class VillageStateTests
     {
+        [TestCase(13f, 1f, 1.54f)]
+        [TestCase(8f, 1.1f, 1.72f)]
+        public void AppearanceOrbitPreservesTheStraightZoomTrackAtEveryDistance(float bodyPitch, float height, float eyes)
+        {
+            const float radians = MathF.PI / 180f;
+            var body = OrbitZoom.AppearanceDistance;
+            var face = OrbitZoom.FaceDistance;
+            for (int step = 0; step <= 100; ++step)
+            {
+                float t = step / 100f;
+                var orbit = OrbitZoom.AppearanceOrbit(body + (face - body) * t, height, eyes, bodyPitch, 1f);
+                float angle = (bodyPitch + (1f - bodyPitch) * t) * radians;
+                float expectedY = (height + body * MathF.Sin(bodyPitch * radians)) * (1f - t) +
+                    (eyes + face * MathF.Sin(radians)) * t;
+                float expectedDepth = body * MathF.Cos(bodyPitch * radians) * (1f - t) + face * MathF.Cos(radians) * t;
+                Assert.That(orbit.Height + orbit.Radius * MathF.Sin(angle), Is.EqualTo(expectedY).Within(.00001f));
+                Assert.That(orbit.Radius * MathF.Cos(angle), Is.EqualTo(expectedDepth).Within(.00001f));
+            }
+        }
+
         [Test]
         public void AppearanceWheelApproachesTheFaceWithoutPassingTheTabFraming()
         {
@@ -351,6 +371,44 @@ namespace Workerborn.Tests
             Assert.That(state.Inventory.Count(ItemIds.Potato), Is.EqualTo(6));
             Assert.That(state.Experience, Is.Zero);
             Assert.That(state.Level, Is.EqualTo(1));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ARegularQuestCanHoldTimeWhileOpenWithoutLockingTheWorldAfterClosing(bool pause)
+        {
+            const string id = "orchard-tour";
+            var rules = new VillageRules();
+            rules.Walks.Add(id, new QuestWalkRule
+            {
+                CheckpointCount = 1,
+                PauseClock = pause,
+                Phase = (state, progress) => progress.checkpoint == 0 ? QuestWalkPhase.Walking : QuestWalkPhase.Inactive
+            });
+            var campaign = new VillageCampaign(rules, new Dictionary<string, string>(), 0, 0);
+            Assert.That(campaign.Connect("owner", "One", out _), Is.True);
+            Assert.That(campaign.Connect("guest", "Two", out var traveler), Is.True);
+            var state = VillageState.Restore(traveler.character, rules);
+            Assert.That(state.TryGetQuestWalk(id, out _), Is.False);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+            var progress = state.BeginQuestWalk(id);
+            Assert.That(state.ConfirmQuestWalkLine(progress, 1), Is.True);
+            Assert.That(campaign.Checkpoint("guest", state.Export()), Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.EqualTo(pause));
+            state.SuspendQuestWalk(id);
+            Assert.That(campaign.Checkpoint("guest", state.Export()), Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+            campaign.Disconnect("guest");
+            Assert.That(campaign.Connect("guest", "Two", out traveler), Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+            state = VillageState.Restore(traveler.character, rules);
+            progress = state.BeginQuestWalk(id);
+            Assert.That(progress.nextLine, Is.EqualTo(1));
+            Assert.That(campaign.Checkpoint("guest", state.Export()), Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.EqualTo(pause));
+            Assert.That(state.PassQuestWalkCheckpoint(progress, 1, true, true), Is.True);
+            Assert.That(campaign.Checkpoint("guest", state.Export()), Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
         }
 
         [Test]

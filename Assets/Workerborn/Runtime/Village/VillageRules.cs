@@ -62,6 +62,8 @@ namespace Workerborn
         public CharacterNeedsRules Needs = new CharacterNeedsRules();
         public CampaignStoryRules Story;
         internal (float X, float Z)? CampJoinPoint;
+        internal string FirstWalkId;
+        internal readonly Dictionary<string, QuestWalkRule> Walks = new(StringComparer.Ordinal);
 
         // Content can address a unique resident by definition. Saves, network
         // packets and interactions always retain the individual instance ID.

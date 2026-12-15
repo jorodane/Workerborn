@@ -84,9 +84,7 @@ namespace Workerborn
         public bool EraGoalProposed => EraGoal != null && eraProject?.goalId == EraGoal.id && eraProject.proposed && EraMaterialsDelivered;
         public bool EraMaterialsDelivered => EraGoal != null && EraGoal.materials.All(row => DeliveredFor(row.itemId) >= RequiredFor(row));
         private bool CampIsOperating => CampStage is CampPhase.Survival or CampPhase.Searching or CampPhase.Journey;
-        internal bool CampClearingFound => campClearingFound || CampIsOperating ||
-            !string.IsNullOrEmpty(Rules.Story?.campArrivalQuestId) &&
-            TryGetQuestWalk(Rules.Story.campArrivalQuestId, out var arrival) && arrival.checkpoint > 0;
+        internal bool CampClearingFound => campClearingFound || CampIsOperating || FinishedWalk(Rules.Story?.campArrivalQuestId);
         internal bool CampArrivalComplete => Journey != SoulJourney.Refugee || string.IsNullOrEmpty(Rules.Story?.campArrivalQuestId) || CampClearingFound;
         internal bool CampConstructionSiteVisible(string plot) => !HasJourneyStory || CampIsOperating || Journey != SoulJourney.Refugee ||
             !Rules.Story.campFacilities.Any(placement => placement.plotId == plot);

@@ -20,7 +20,8 @@ namespace Workerborn
         Available = 2,
         InProgress = 4,
         ReadyToReport = 8,
-        Completed = 16
+        Completed = 16,
+        Reported = 32
     }
 
     [Serializable]

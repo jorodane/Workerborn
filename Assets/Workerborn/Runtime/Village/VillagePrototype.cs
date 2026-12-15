@@ -120,7 +120,7 @@ namespace Workerborn
         public IReadOnlyList<HarvestableCrop> Crops => crops;
         public IReadOnlyList<VillageInteractable> Interactables => npcs;
         internal int PrewarmGroundPickups => prewarmGroundPickups;
-        internal bool MovementBlocked => IsWorldTransitioning || InArrivalTutorial || (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
+        internal bool MovementBlocked => IsWorldTransitioning || DialogueBlocksInput || (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
             State?.HasDepartedForIncarnation == true || CharacterCreationFlow.IsOpen ||
             hud != null && (hud.WorldActionsLocked || hud.IsHoldingItem || hud.IsChatTyping);
         public bool ControlsBlocked => MovementBlocked || AwaitingWorldCommand;
@@ -258,10 +258,9 @@ namespace Workerborn
                 if (restoredWorld != null)
                     State = VillageState.Restore(restoredWorld, rules);
             }
-            if (firstWorldArrival && !State.CampArrivalComplete)
-                State.BeginQuestWalk(rules.Story.campArrivalQuestId);
-            bool arriving = State.Journey == SoulJourney.Refugee && State.CampStage == CampPhase.Establish &&
-                rules.Story?.campArrivalQuestId is { Length: > 0 } arrival && State.TryGetQuestWalk(arrival, out _);
+            if (firstWorldArrival)
+                State.BeginFirstWalk();
+            var resumeWalk = WalkToResume();
             if (!IsEditorTrial && State.LifeLook.HasValue)
                 player.ApplyProfileLook(State.LifeLook.Value);
 
@@ -328,11 +327,11 @@ namespace Workerborn
                 incarnationCovered = true;
                 hud.SetWorldFade(1f, true);
             }
-            else if (reloading && !arriving && !State.HasDepartedForIncarnation)
+            else if (reloading && resumeWalk == null && !State.HasDepartedForIncarnation)
                 TryWorldTransition(null);
             Session?.Attach(this);
-            if (arriving)
-                BindArrivalWalk(firstWorldArrival);
+            if (resumeWalk != null)
+                ResumeQuestWalk(resumeWalk, firstWorldArrival);
             nextSave = Time.unscaledTime + 15f;
             if (restoredWorld != null)
             {
@@ -786,6 +785,7 @@ namespace Workerborn
             int level = State.Level;
             int notice = State.NoticeSerial;
             bool success = operation();
+            RefreshDialogueEvent();
             ShowLevelUp(level);
             if (State.NoticeSerial != notice)
                 hud.ShowToast(State.LastNotice);
@@ -1357,7 +1357,7 @@ namespace Workerborn
 
         private void OnDestroy()
         {
-            ReleaseTutorialClock();
+            hud?.CurrentDialogue?.EndEvent();
             EndAppearancePresentation();
             Session?.Detach(this);
             if (worker != null && worker.Village == this)

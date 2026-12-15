@@ -278,10 +278,10 @@ namespace Workerborn
             }
 
             var ui = hoveredUi = UiAt(cursor);
-            if (game.IsAppearanceEditing || game.InArrivalTutorial)
+            if (game.IsAppearanceEditing || game.DialogueBlocksInput)
             {
                 // Keep the UI and camera live without highlighting targets
-                // behind the editor or during the guided arrival.
+                // behind the editor or during a scripted conversation.
                 currentTarget = pressTarget = rightTarget = default;
                 ShowCursor(game.CameraRig.IsOrbiting ? InteractionCursor.Orbit : InteractionCursor.Default);
                 return;

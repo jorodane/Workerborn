@@ -273,6 +273,31 @@ namespace Workerborn.Tests
             rig.ZoomBy(-480f);
             yield return Until(() => rig.Distance > 1.5f, 2f);
             AssertOnTrack(rig.Distance, camera.transform.position, camera.transform.rotation);
+            var middle = rig.CaptureOrbit();
+            Vector3 Pivot()
+            {
+                var view = camera.transform;
+                var axis = editor.AppearanceActor.transform.position;
+                float horizontal = Vector3.ProjectOnPlane(axis - view.position, Vector3.up).magnitude;
+                return view.position + view.forward * (horizontal / Vector3.ProjectOnPlane(view.forward, Vector3.up).magnitude);
+            }
+            var pivot = Pivot();
+            float radius = Vector3.Distance(camera.transform.position, pivot);
+            rig.RotateBy(new Vector2(0, 2000));
+            yield return null;
+            var low = camera.transform.position;
+            Assert.That(Vector3.Distance(Pivot(), pivot), Is.LessThan(.001f));
+            Assert.That(Vector3.Distance(low, pivot), Is.EqualTo(radius).Within(.001f));
+            rig.RotateBy(new Vector2(0, 80));
+            yield return null;
+            Assert.That(camera.transform.position, Is.EqualTo(low));
+            rig.RotateBy(new Vector2(120, 80));
+            yield return null;
+            Assert.That(camera.transform.position.y, Is.EqualTo(low.y).Within(.001f));
+            Assert.That(rig.CaptureOrbit().Yaw, Is.Not.EqualTo(middle.Yaw));
+            Assert.That(Vector3.Distance(Pivot(), pivot), Is.LessThan(.001f));
+            Assert.That(rig.Distance, Is.EqualTo(middle.Distance));
+            rig.BlendOrbit(middle, middle, 1f);
             editor.GetComponentsInChildren<Button>().Single(button => button.name == "Face tab").onClick.Invoke();
             yield return Until(() => Mathf.Abs(rig.Distance - OrbitZoom.FaceDistance) < .0001f, 2f);
             Assert.That(rig.CaptureOrbit().Pitch, Is.EqualTo(facePitch).Within(.05f));
@@ -336,7 +361,7 @@ namespace Workerborn.Tests
             Assert.That(party.Length, Is.EqualTo(3));
             Assert.That(party.All(n => game.NpcQuestState(n.CharacterId) != null && n.IsWalking), Is.True);
             Assert.That(game.Worker.IsWalking, Is.True);
-            Assert.That(game.InArrivalWalk, Is.True);
+            Assert.That(game.PresentedWalk, Is.Not.Null);
             Assert.That(game.WalkPace(game.Worker), Is.EqualTo(.43f));
             Assert.That(game.ClockPauses.IsPaused, Is.True);
             Assert.That(game.State.Equipment[EquipmentSlot.Body], Is.EqualTo("field_coat"));
@@ -392,7 +417,7 @@ namespace Workerborn.Tests
             game.OpenConversation(game.CampLeader);
             Assert.That(game.Hud.CurrentDialogue, Is.SameAs(ongoing));
             Assert.That(game.Worker.AcceptsDirectMovement, Is.False);
-            Assert.That(game.InArrivalWalk, Is.True);
+            Assert.That(game.PresentedWalk, Is.Not.Null);
             Assert.That(game.State.Minute, Is.EqualTo(780f));
 
             VillageSession.Instance.ReturnToMenu();
@@ -572,11 +597,13 @@ namespace Workerborn.Tests
             Assert.That(weather.Range, Is.GreaterThan(0f));
             Assert.That(weather.Snow, Is.True);
             var startMinute = game.State.WorldMinute;
-            var openingLine = game.Hud.CurrentDialogue.Line;
+            var conversation = game.Hud.CurrentDialogue;
+            var openingLine = conversation.Line;
             yield return Until(() => game.Hud.CurrentDialogue?.Line != openingLine, 12f);
-            Assert.That(game.InArrivalWalk, Is.True);
+            Assert.That(game.PresentedWalk, Is.Not.Null);
             yield return Until(() => game.State.CampArrivalComplete, 32f);
-            Assert.That(game.InArrivalWalk, Is.False);
+            Assert.That(game.PresentedWalk, Is.Null);
+            Assert.That(game.Hud.CurrentDialogue, Is.SameAs(conversation));
             Assert.That(game.ClockPauses.IsPaused, Is.True);
             Assert.That(game.WeatherVisibility, Is.EqualTo(weather));
             Assert.That(game.State.WorldMinute, Is.EqualTo(startMinute));

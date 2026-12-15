@@ -20,16 +20,7 @@ namespace Workerborn
                     foreach (var npc in facility.Prefab.GetComponentsInChildren<VillageInteractable>(true))
                         if (npc.Definition != null && !residents.Contains(npc.Definition))
                             residents.Add(npc.Definition);
-            var (intro, expansion, foundation) = settings.GetQuestsFor(residents);
-            var quests = new List<QuestDefinition> { intro, expansion, foundation };
-            if (settings.CampArrivalQuest != null)
-                quests.Add(settings.CampArrivalQuest);
-            foreach (var resident in residents)
-                foreach (var quest in resident.Quests ?? System.Array.Empty<QuestDefinition>())
-                    if (quest != null && !quests.Contains(quest))
-                        quests.Add(quest);
-            villageQuests = quests.ToArray();
-            var rules = settings.CreateRulesFor(residents);
+            var rules = settings.CreateRulesFor(residents, out villageQuests);
             foreach (var npc in npcs)
                 if (npc != null && npc.Definition != null)
                     rules.RegisterResident(npc.Definition.Id, npc.PersistentId);

@@ -27,7 +27,7 @@ MonoBehaviour:
     activity: 5
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
   - characterId: campcook
-    stages: 8
+    stages: 40
     activity: 5
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
     allowBasicNeeds: 1
@@ -37,7 +37,7 @@ MonoBehaviour:
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
     standingOffset: {x: 1.5, y: -0.8}
   - characterId: camphunter
-    stages: 8
+    stages: 40
     activity: 5
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
     standingOffset: {x: 1.5, y: -0.8}
@@ -48,7 +48,7 @@ MonoBehaviour:
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
     standingOffset: {x: -1.5, y: -0.8}
   - characterId: campwoodcutter
-    stages: 8
+    stages: 40
     activity: 5
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
     standingOffset: {x: -1.5, y: -0.8}
@@ -57,6 +57,19 @@ MonoBehaviour:
     characterId: campcook
     stages: 4
     privateConversation: 0
+    startOnFirstEntry: 1
+    pauseWorldClock: 1
+    preventExit: 1
+    blockPlayerInput: 1
+    autoAdvance: 1
+    walkPace: 0.43
+    hideHud: 1
+    cameraDistance: 5.65
+    cameraPitchOffset: -9
+    revealSeconds: 3.8
+    followUpStages: 8
+    followUpTopic: 12
+    actionLabel: 일행과 대화 이어가기
     companions:
     - camphunter
     - campwoodcutter

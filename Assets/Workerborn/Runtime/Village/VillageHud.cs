@@ -77,7 +77,7 @@ namespace Workerborn
         public bool IsDialogueOpen => dialogueTarget != null;
         public bool IsShopOpen => dialogueInteraction?.HasShop == true && views.TryGetValue("shop", out var shop) && shop.IsOpen;
         public bool WorldActionsLocked => IsShopOpen || HasQuantityPrompt;
-        public bool AllowsGroundItems => game != null && !game.InArrivalTutorial && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
+        public bool AllowsGroundItems => game != null && !game.DialogueBlocksInput && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
         public bool HasQuantityPrompt => views.TryGetValue("quantity", out var quantity) && quantity.IsOpen;
         internal bool TradeQuantityOpen => views.TryGetValue("quantity", out var quantity) &&
             quantity is QuantityWindowView { IsOpen: true, IsTrade: true };
@@ -187,9 +187,9 @@ namespace Workerborn
             toast.alpha = fadeIn * fadeOut;
         }
 
-        private readonly List<(CanvasGroup Group, float Alpha, bool Raycasts)> openingWidgets = new();
+        private readonly List<(CanvasGroup Group, float Alpha, bool Raycasts)> hiddenWalkWidgets = new();
 
-        internal void SetOpeningShot(bool active)
+        internal void SetWalkHudHidden(bool active)
         {
             if (active)
             {
@@ -200,19 +200,19 @@ namespace Workerborn
                         continue;
                     if (!widget.TryGetComponent<CanvasGroup>(out var group))
                         group = widget.gameObject.AddComponent<CanvasGroup>();
-                    openingWidgets.Add((group, group.alpha, group.blocksRaycasts));
+                    hiddenWalkWidgets.Add((group, group.alpha, group.blocksRaycasts));
                     group.alpha = 0f;
                     group.blocksRaycasts = false;
                 }
                 return;
             }
-            foreach (var original in openingWidgets)
+            foreach (var original in hiddenWalkWidgets)
                 if (original.Group != null)
                 {
                     original.Group.alpha = original.Alpha;
                     original.Group.blocksRaycasts = original.Raycasts;
                 }
-            openingWidgets.Clear();
+            hiddenWalkWidgets.Clear();
         }
 
         private void UpdateAreaAnnouncement()
@@ -220,7 +220,7 @@ namespace Workerborn
             if (areaAnnouncement == null)
                 return;
             float now = Time.unscaledTime;
-            if (!game.IsWorldTransitioning && !game.InArrivalWalk)
+            if (!game.IsWorldTransitioning && game.PresentedWalk?.HideHud != true)
             {
                 var area = game.CurrentArea;
                 bool newArea = area.Source != announcedArea;
@@ -287,7 +287,7 @@ namespace Workerborn
                 return;
             }
 
-            if (game.InArrivalTutorial)
+            if (game.DialogueBlocksInput)
                 return;
             if (WorkerbornInput.Pressed("Gameplay/Inventory"))
                 ToggleWindow("inventory");
@@ -575,8 +575,8 @@ namespace Workerborn
                 }
                 if (view.Id is "conversation" or "shop")
                 {
-                    // Escape may still open the system menu during the tutorial.
-                    if (TutorialDialogue)
+                    // Escape can still reach the system menu when dialogue cannot close.
+                    if (DialogueExitBlocked)
                         continue;
                     if (IsDialogueOpen)
                         CloseDialogue(animate: true);

@@ -10,8 +10,7 @@ namespace Workerborn
         private VillageInteractable dialogueTarget => dialogueInteraction?.Target;
         internal bool WalkLineVisible => views.TryGetValue("conversation", out var panel) &&
             panel is ConversationWindowView { WalkLineVisible: true };
-        internal bool TutorialDialogue => game.InArrivalTutorial && dialogueInteraction is { IsActive: true } &&
-            dialogueTarget == game.CampLeader;
+        internal bool DialogueExitBlocked => dialogueInteraction?.PreventsExit == true;
         internal bool DialogueStartedInReach { get; private set; }
         internal VillageInteractable ConversationTarget => dialogueTarget;
         internal ConversationInteraction CurrentDialogue => dialogueInteraction;
@@ -31,7 +30,7 @@ namespace Workerborn
             }
             if (IsCurrentDialogue(interaction))
                 return;
-            if (TutorialDialogue)
+            if (DialogueExitBlocked)
             {
                 game.SendConversation(ConversationCommand.End, interaction.Id);
                 return;
@@ -76,7 +75,7 @@ namespace Workerborn
         internal void OpenDialogueTopic(VillageInteractable target, DialogueTopicDefinition topic, QuestDefinition offeredWalk = null,
             bool ongoingWalk = false)
         {
-            if (TutorialDialogue || target == null || game.State.HasDepartedForIncarnation || game.Worker.IsResting ||
+            if (DialogueExitBlocked || target == null || game.State.HasDepartedForIncarnation || game.Worker.IsResting ||
                 IsSpeakingWith(target) && dialogueInteraction is { IsActive: true, WalkQuest: not null } ||
                 game.ReportUnavailableConversation(game.Worker, target))
                 return;
@@ -98,9 +97,19 @@ namespace Workerborn
             var selected = game.IsDialogueTopicAvailable(target, topic) ? topic : null;
             if (topic == null && DialogueStartedInReach)
                 game.TryOpenQuestWalk(dialogueInteraction, offeredWalk);
+            else if (offeredWalk != null && selected != null)
+                dialogueInteraction.BeginEvent(offeredWalk);
             (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(dialogueInteraction, selected, alreadySpeaking: ongoingWalk);
             if (selected?.action == DialogueAction.Shop)
                 OpenShop(target);
+            if (!ongoingWalk && dialogueInteraction.EventQuest?.WalkAndTalk.PauseClock == true)
+                game.SaveGame(false);
+        }
+
+        internal void ShowFollowUp(ConversationInteraction current, DialogueTopicDefinition topic)
+        {
+            if (IsCurrentDialogue(current))
+                (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(current, topic);
         }
 
         internal bool ConsumesSitInput => IsDialogueOpen || IsTextInputFocused;
@@ -135,9 +144,14 @@ namespace Workerborn
 
         internal void CloseDialogue(bool animate)
         {
-            if (dialogueInteraction == null || TutorialDialogue)
+            if (dialogueInteraction == null || DialogueExitBlocked)
                 return;
-            bool saveWalk = dialogueInteraction.WalkQuest != null;
+            bool saveWalk = dialogueInteraction.EventQuest != null;
+            if (saveWalk)
+            {
+                game.State.SuspendQuestWalk(dialogueInteraction.EventQuest.Id);
+                dialogueInteraction.EndEvent();
+            }
             bool wasTrading = views.TryGetValue("shop", out var shop) && shop.IsOpen;
             if (dialogueInteraction.IsPeer)
             {

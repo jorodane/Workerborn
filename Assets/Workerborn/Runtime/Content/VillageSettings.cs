@@ -195,9 +195,19 @@ namespace Workerborn
         public VillageRules CreateRules(NpcDefinition employer = null) =>
             CreateRulesFor(employer == null ? System.Array.Empty<NpcDefinition>() : new[] { employer });
 
-        internal VillageRules CreateRulesFor(IReadOnlyList<NpcDefinition> residents)
+        internal VillageRules CreateRulesFor(IReadOnlyList<NpcDefinition> residents) => CreateRulesFor(residents, out _);
+
+        internal VillageRules CreateRulesFor(IReadOnlyList<NpcDefinition> residents, out QuestDefinition[] villageQuests)
         {
             var (introduction, expansion, foundation) = GetQuestsFor(residents);
+            var quests = new List<QuestDefinition> { introduction, expansion, foundation };
+            if (CampArrivalQuest != null)
+                quests.Add(CampArrivalQuest);
+            foreach (var resident in residents)
+                foreach (var quest in resident.Quests ?? System.Array.Empty<QuestDefinition>())
+                    if (quest != null && !quests.Contains(quest))
+                        quests.Add(quest);
+            villageQuests = quests.ToArray();
 
             if (items != null)
             {
@@ -232,6 +242,9 @@ namespace Workerborn
                 LuckyChainRadius = Mathf.Clamp(luckyChainRadius, .1f, 30f),
                 LuckyChainStepSeconds = Mathf.Clamp(luckyChainStepSeconds, .08f, .4f)
             };
+            foreach (var quest in villageQuests)
+                if (quest != null)
+                    quest.RegisterWalk(rules);
             rules.PlotFacilities = new PlotFacilityRule[PlotFacilities.Count];
             var facilityIds = new System.Collections.Generic.HashSet<string>();
             for (int index = 0; index < PlotFacilities.Count; index++)

@@ -60,7 +60,7 @@ namespace Workerborn
         private const float VerticalPadding = 30f;
         private const float MaximumWidth = 504f;
         internal bool WalkLineVisible => IsOpen && !HasMorePages && body.maxVisibleCharacters >= pageEnd;
-        internal bool CanLeave => IsOpen && !Hud.TutorialDialogue && !waitingForWorldReply && (interaction?.WalkQuest != null ||
+        internal bool CanLeave => IsOpen && !Hud.DialogueExitBlocked && !waitingForWorldReply && (interaction?.WalkQuest != null ||
             !HasMorePages && interaction?.HasNextLine != true);
 
         public override void Bind(VillagePrototype game, VillageHud hud)
@@ -561,8 +561,8 @@ namespace Workerborn
 
         private void AddTopicChoices()
         {
-            if (Game.AvailableQuestWalk(npc) is { Kind: QuestKind.CampArrival })
-                Reply("일행과 대화 이어가기", () =>
+            if (Game.AvailableQuestWalk(npc) is { } walk)
+                Reply(walk.WalkAndTalk.ActionLabel, () =>
                 {
                     Hud.CloseDialogue();
                     npc.RequestInteraction(Game.Worker);

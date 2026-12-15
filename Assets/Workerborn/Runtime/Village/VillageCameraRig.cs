@@ -42,7 +42,7 @@ namespace Workerborn
         private bool leftPressed, leftDragged;
         private Vector2 pressPoint;
         private Vector2 leftPressPoint;
-        private float openingShot;
+        private float walkShot, walkCameraDistance, walkPitchOffset;
         private bool appearanceFocusZoom;
         private float focusDistanceTo, zoomVelocity;
         private bool EditingAppearance => profileEditor != null || game?.IsAppearanceEditing == true;
@@ -60,15 +60,11 @@ namespace Workerborn
         private float BodyPitch => Mathf.Clamp(profileEditor != null ? 13f : 8f, pitchLimits.x, pitchLimits.y);
         private float FacePitch => Mathf.Clamp(1f, pitchLimits.x, pitchLimits.y);
 
-        private void AppearanceAngles(out float body, out float face)
+        internal void RotateBy(Vector2 delta)
         {
-            // Express the player's drag as a fraction of the available tilt.
-            // Both endpoints then stay in bounds without clipping midway.
-            float baseline = Mathf.Lerp(BodyPitch, FacePitch, OrbitZoom.HeadBlend(distance));
-            float limit = pitch < baseline ? pitchLimits.x : pitchLimits.y;
-            float tilt = Mathf.InverseLerp(baseline, limit, pitch);
-            body = Mathf.Lerp(BodyPitch, limit, tilt);
-            face = Mathf.Lerp(FacePitch, limit, tilt);
+            ReturnAppearanceFocus();
+            yaw += delta.x * orbitSensitivity;
+            pitch = Mathf.Clamp(pitch - delta.y * orbitSensitivity, pitchLimits.x, pitchLimits.y);
         }
 
         internal void FocusAppearance(bool face)
@@ -151,7 +147,7 @@ namespace Workerborn
         public void Initialize(Transform follow, VillagePrototype owner = null)
         {
             ReturnAppearanceFocus();
-            openingShot = 0f;
+            walkShot = 0f;
             target = follow;
             game = owner;
             cameraComponent = GetComponent<Camera>();
@@ -231,14 +227,12 @@ namespace Workerborn
                 if ((rightPressed && rightDragged || middlePressed || leftPressed && leftDragged) && canOrbit)
                 {
                     IsOrbiting = true;
-                    ReturnAppearanceFocus();
                     Vector2 delta = WorkerbornInput.Look * TitleSettingsView.CameraSpeed;
                     if (TitleSettingsView.InvertX)
                         delta.x = -delta.x;
                     if (TitleSettingsView.InvertY)
                         delta.y = -delta.y;
-                    yaw += delta.x * orbitSensitivity;
-                    pitch = Mathf.Clamp(pitch - delta.y * orbitSensitivity, pitchLimits.x, pitchLimits.y);
+                    RotateBy(delta);
                 }
             }
 
@@ -271,7 +265,10 @@ namespace Workerborn
                 return;
             if (appearanceFocusZoom)
             {
-                AppearanceAngles(out float bodyPitch, out float facePitch);
+                // Preserve the fraction of available tilt when the zoom changes.
+                float baseline = Mathf.Lerp(BodyPitch, FacePitch, OrbitZoom.HeadBlend(distance));
+                float limit = pitch < baseline ? pitchLimits.x : pitchLimits.y;
+                float tilt = Mathf.InverseLerp(baseline, limit, pitch);
                 distance = Mathf.SmoothDamp(distance, focusDistanceTo, ref zoomVelocity, .105f,
                     Mathf.Infinity, Time.unscaledDeltaTime);
                 if (Mathf.Abs(distance - focusDistanceTo) < .0001f)
@@ -279,39 +276,39 @@ namespace Workerborn
                     distance = focusDistanceTo;
                     ReturnAppearanceFocus();
                 }
-                pitch = Mathf.Lerp(bodyPitch, facePitch, OrbitZoom.HeadBlend(distance));
+                pitch = Mathf.Lerp(Mathf.Lerp(BodyPitch, FacePitch, OrbitZoom.HeadBlend(distance)), limit, tilt);
             }
-            // The party is already in motion behind the black reveal.
-            // Ease back out to the player's own orbit as control returns.
-            openingShot = game != null && game.InArrivalWalk && !TitleSettingsView.ReducedMotion
-                ? 1f : Mathf.MoveTowards(openingShot, 0f, Time.unscaledDeltaTime * .55f);
+            // Keep the user's orbit intact while a walk frames the party.
+            if (game != null && game.PresentedWalk is { } walk && !TitleSettingsView.ReducedMotion)
+            {
+                walkShot = 1f;
+                walkCameraDistance = walk.CameraDistance;
+                walkPitchOffset = walk.CameraPitchOffset;
+            }
+            else
+                walkShot = Mathf.MoveTowards(walkShot, 0f, Time.unscaledDeltaTime * .55f);
             UpdatePose();
         }
 
         private void UpdatePose()
         {
             Vector3 anchor = target.position;
-            focus = anchor + Vector3.up * pivotHeight;
-            float shot = Mathf.SmoothStep(0f, 1f, openingShot);
-            float angle = Mathf.Max(pitchLimits.x, pitch - 9f * shot);
-            Quaternion rotation = Quaternion.Euler(angle, yaw, 0f);
-            float arm = Mathf.Lerp(distance, Mathf.Min(distance, 5.65f), shot);
-            Vector3 position = focus + rotation * Vector3.back * arm;
             if (EditingAppearance && AppearanceActor is { } actor)
             {
                 float heightScale = profileEditor == null ? actor.Deformation?.HeightFactor ?? 1f : 1f;
-                var bodyFocus = anchor + Vector3.up * pivotHeight * heightScale;
-                // Interpolate actual camera offsets, including the height
-                // from each orbit angle. Rotating a shrinking arm would dip
-                // partway through the shot. Drag rotates both endpoints.
-                AppearanceAngles(out float bodyPitch, out float facePitch);
-                var body = Quaternion.Euler(bodyPitch, yaw, 0f);
-                var face = Quaternion.Euler(facePitch, yaw, 0f);
-                var from = bodyFocus + body * Vector3.back * Mathf.Max(distance, OrbitZoom.AppearanceDistance);
-                var to = AppearanceHeadFocus + face * Vector3.back * OrbitZoom.FaceDistance;
-                position = Vector3.Lerp(from, to, OrbitZoom.HeadBlend(distance));
-                focus = position + rotation * Vector3.forward * distance;
+                var orbit = OrbitZoom.AppearanceOrbit(distance, pivotHeight * heightScale,
+                    AppearanceHeadFocus.y - anchor.y, BodyPitch, FacePitch);
+                focus = anchor + Vector3.up * orbit.Height;
+                var orientation = Quaternion.Euler(pitch, yaw, 0f);
+                transform.SetPositionAndRotation(focus + orientation * Vector3.back * orbit.Radius, orientation);
+                return;
             }
+            focus = anchor + Vector3.up * pivotHeight;
+            float shot = Mathf.SmoothStep(0f, 1f, walkShot);
+            float angle = Mathf.Clamp(pitch + walkPitchOffset * shot, pitchLimits.x, pitchLimits.y);
+            Quaternion rotation = Quaternion.Euler(angle, yaw, 0f);
+            float arm = walkCameraDistance > 0f ? Mathf.Lerp(distance, Mathf.Min(distance, walkCameraDistance), shot) : distance;
+            Vector3 position = focus + rotation * Vector3.back * arm;
             float floor = anchor.y + .2f;
             if (game?.CurrentInterior != null)
                 floor = game.CurrentInterior.Area.max.y + cameraComponent.nearClipPlane + .2f;

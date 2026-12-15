@@ -51,6 +51,36 @@ namespace Workerborn
         public ItemDefinition ContractItem => contractItem;
         internal DialogueOffer[] DialogueOffers => dialogueOffers ?? System.Array.Empty<DialogueOffer>();
         internal QuestWalkDefinition WalkAndTalk => walkAndTalk;
+        internal void RegisterWalk(VillageRules rules)
+        {
+            if (walkAndTalk?.IsConfigured != true || string.IsNullOrWhiteSpace(id))
+                return;
+            rules.Walks.Add(id, new QuestWalkRule
+            {
+                CheckpointCount = walkAndTalk.Count,
+                PauseClock = walkAndTalk.PauseClock,
+                Phase = WalkPhase
+            });
+            if (walkAndTalk.StartOnFirstEntry)
+            {
+                if (rules.FirstWalkId != null)
+                    throw new InvalidOperationException($"Both {rules.FirstWalkId} and {id} start on first world entry.");
+                rules.FirstWalkId = id;
+            }
+        }
+
+        internal QuestWalkPhase WalkPhase(VillageState state, QuestWalkSave progress)
+        {
+            if (state.AwaitingIncarnation || walkAndTalk == null)
+                return QuestWalkPhase.Inactive;
+            var stage = DialogueStage(state);
+            if (progress.checkpoint < walkAndTalk.Count && walkAndTalk.CanStartAt(stage))
+                return QuestWalkPhase.Walking;
+            if (progress.checkpoint == walkAndTalk.Count && walkAndTalk.CanFollowUpAt(stage))
+                return QuestWalkPhase.FollowUp;
+            return QuestWalkPhase.Inactive;
+        }
+
         internal VillageQuestPage Page => kind switch
         {
             QuestKind.WorldContribution => VillageQuestPage.Expansion,
@@ -73,6 +103,7 @@ namespace Workerborn
         internal DialogueQuestStage DialogueStage(VillageState state) => kind switch
         {
             QuestKind.CampArrival when !state.IsPrologue || state.CampStage != CampPhase.Establish => DialogueQuestStage.Completed,
+            QuestKind.CampArrival when state.Journey == SoulJourney.CampHelper => DialogueQuestStage.Reported,
             QuestKind.CampArrival when state.CampArrivalComplete => DialogueQuestStage.ReadyToReport,
             // The party is already traveling, even for an observer who has
             // never opened this conversation on their own character.
@@ -104,12 +135,42 @@ namespace Workerborn
         [SerializeField, Tooltip("Quest stages in which talking to this resident starts the walk.")]
         private DialogueQuestStage stages = DialogueQuestStage.InProgress;
         [SerializeField] private bool privateConversation;
+        [Header("Walk event")]
+        [SerializeField, Tooltip("Start in progress for the first player in a new world. Other players do not start this walk.")]
+        private bool startOnFirstEntry;
+        [SerializeField] private bool pauseWorldClock;
+        [SerializeField] private bool preventExit;
+        [SerializeField, Tooltip("Block direct movement and world commands. Dialogue, camera and system menu remain active.")]
+        private bool blockPlayerInput;
+        [SerializeField] private bool autoAdvance;
+        [SerializeField, Range(.1f, 1f)] private float walkPace = 1f;
+        [SerializeField] private bool hideHud;
+        [SerializeField, Min(0)] private float cameraDistance;
+        [SerializeField] private float cameraPitchOffset;
+        [SerializeField, Min(0)] private float revealSeconds;
+        [SerializeField, Tooltip("Keep the event active at the destination while this topic awaits a response. None ends the event on arrival.")]
+        private DialogueQuestStage followUpStages;
+        [SerializeField] private DialogueAction followUpTopic;
+        [SerializeField] private string actionLabel;
         [SerializeField, Tooltip("Other residents who must also arrive at the checkpoint. Their actual movement is driven by quest NPC states.")]
         private string[] companions;
         [SerializeField] private QuestWalkCheckpoint[] checkpoints;
 
         internal string CharacterId => characterId;
         internal bool Locked => privateConversation;
+        internal bool StartOnFirstEntry => startOnFirstEntry;
+        internal bool PauseClock => pauseWorldClock;
+        internal bool PreventExit => preventExit;
+        internal bool BlockPlayerInput => blockPlayerInput;
+        internal bool AutoAdvance => autoAdvance;
+        internal float Pace => walkPace > 0f ? walkPace : 1f;
+        internal bool HideHud => hideHud;
+        internal float CameraDistance => cameraDistance;
+        internal float CameraPitchOffset => cameraPitchOffset;
+        internal float RevealSeconds => revealSeconds;
+        internal bool CanFollowUpAt(DialogueQuestStage stage) => (followUpStages & stage) != 0;
+        internal DialogueAction FollowUpTopic => followUpTopic;
+        internal string ActionLabel => string.IsNullOrWhiteSpace(actionLabel) ? "퀘스트 따라가기" : actionLabel;
         internal string[] Companions => companions ?? Array.Empty<string>();
         internal int Count => checkpoints?.Length ?? 0;
         internal bool IsConfigured => !string.IsNullOrWhiteSpace(characterId) && Count > 0 &&

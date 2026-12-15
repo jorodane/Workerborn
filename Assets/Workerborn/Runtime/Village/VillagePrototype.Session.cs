@@ -266,7 +266,6 @@ namespace Workerborn
                     {
                         if (!State.TryAcceptCampWork(argument))
                             return false;
-                        ReleaseTutorialClock();
                         RefreshBuiltPlots();
                         return true;
                     });
@@ -391,8 +390,7 @@ namespace Workerborn
                 }
             }
             State.ApplyWorld(world);
-            if (State.Journey != SoulJourney.Refugee)
-                ReleaseTutorialClock();
+            RefreshDialogueEvent();
             bool reborn = life != State.Life;
             bool eraChanged = era != State.Era;
             bool returnedToClouds = !reborn && previousDeparture != IncarnationDeparture.None &&

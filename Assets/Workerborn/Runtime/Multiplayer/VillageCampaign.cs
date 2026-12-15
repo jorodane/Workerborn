@@ -125,7 +125,7 @@ namespace Workerborn
         // Only the authority advances shared time. Keep network traffic and
         // saves running, and release the hold if the traveler disconnects.
         internal WorldClockPauses ClockPauses { get; } = new();
-        private readonly Dictionary<string, IDisposable> arrivalPauses = new();
+        private readonly Dictionary<string, IDisposable> walkPauses = new();
         private double deadline;
         private readonly float spawnX, spawnZ;
         private Func<float, float, bool> isCloudPosition;
@@ -215,8 +215,8 @@ namespace Workerborn
                 state.BeginInWorld(World);
                 // The first snapshot is already on the road. A later arrival
                 // joins the actual world stage without starting another walk.
-                if (!firstArrivalRecorded && !state.CampArrivalComplete)
-                    state.BeginQuestWalk(rules.Story.campArrivalQuestId);
+                if (!firstArrivalRecorded)
+                    state.BeginFirstWalk();
                 profile = new CampaignProfile
                 {
                     identity = identity,
@@ -234,8 +234,8 @@ namespace Workerborn
                 firstArrivalRecorded = true;
             }
             else
-                profile.FirstWorldArrival = profile.id == firstArrivalCharacter && !World.campClearingFound &&
-                    !string.IsNullOrEmpty(rules.Story?.campArrivalQuestId);
+                profile.FirstWorldArrival = profile.id == firstArrivalCharacter && rules.FirstWalkId != null &&
+                    profile.character.questWalks?.Any(walk => walk.questId == rules.FirstWalkId) == true;
             if (profile.enteredEra != World.era)
                 SpawnAtStart(profile);
             profile.character.DiscardAppearanceEdit();
@@ -244,20 +244,20 @@ namespace Workerborn
             if (string.IsNullOrEmpty(profile.portableId))
                 profile.portableId = portableId;
             ApplyWorld(profile.character);
-            if (rules.HomeBeds.Count > 0 && !profile.character.awaitingIncarnation)
+            bool pauseClock = false;
+            bool assignHome = rules.HomeBeds.Count > 0 && !profile.character.awaitingIncarnation;
+            if (assignHome || profile.character.questWalks is { Length: > 0 })
             {
                 var resident = VillageState.Restore(profile.character, rules);
-                if (resident.AssignAutomaticHomeBed(profile.id, profile.name))
+                if (assignHome && resident.AssignAutomaticHomeBed(profile.id, profile.name))
                 {
                     World.homeBedClaims = resident.ExportWorld().homeBedClaims;
                     ApplyWorld(profile.character);
                 }
+                pauseClock = resident.WalkPausesClock;
             }
             connected.Add(identity);
-            if (profile.character.journey == SoulJourney.Refugee && World.campStage == CampPhase.Establish &&
-                rules.Story?.campArrivalQuestId is { Length: > 0 } arrival &&
-                profile.character.questWalks?.Any(walk => walk.questId == arrival) == true)
-                arrivalPauses.Add(identity, ClockPauses.Pause());
+            SetWalkPause(identity, pauseClock);
             var avatar = new SessionAvatar { id = profile.id, name = name, look = look.Validated() };
             SetAvatarStart(profile.character, avatar);
             avatars.Add(identity, avatar);
@@ -285,8 +285,8 @@ namespace Workerborn
                 LoadSoloGroundDrops(save);
             }
             profile.character = save;
-            if (save.journey != SoulJourney.Refugee)
-                EndArrival(identity);
+            if (walkPauses.ContainsKey(identity))
+                SetWalkPause(identity, VillageState.Restore(save, rules).WalkPausesClock);
             RecordArrival(profile);
         }
 
@@ -294,20 +294,24 @@ namespace Workerborn
         // from the bound client consumes the pending first presentation.
         private void RecordArrival(CampaignProfile profile)
         {
-            if (profile.id == firstArrivalCharacter && rules.Story?.campArrivalQuestId is { Length: > 0 } id &&
-                profile.character.questWalks?.Any(walk => walk.questId == id) == true)
+            if (profile.id == firstArrivalCharacter)
                 firstArrivalCharacter = null;
         }
 
-        private void EndArrival(string identity)
+        private void SetWalkPause(string identity, bool active)
         {
-            if (arrivalPauses.Remove(identity, out var pause))
+            if (active && connected.Contains(identity))
+            {
+                if (!walkPauses.ContainsKey(identity))
+                    walkPauses.Add(identity, ClockPauses.Pause());
+            }
+            else if (walkPauses.Remove(identity, out var pause))
                 pause.Dispose();
         }
 
         public void Disconnect(string identity)
         {
-            EndArrival(identity);
+            SetWalkPause(identity, false);
             harvestSites.Release(identity);
             if (avatars.TryGetValue(identity, out var avatar))
                 EndConversationsFor(avatar.id);
@@ -464,6 +468,10 @@ namespace Workerborn
                 double.IsNaN(save.lifeStartedAt) || Math.Abs(save.lifeStartedAt - profile.character.lifeStartedAt) > .001 ||
                 !FiniteCoordinate(save.playerX) || !FiniteCoordinate(save.playerZ) || isCloudPosition?.Invoke(save.playerX, save.playerZ) == true)
                 return false;
+            // Only the initial profile can carry a first-entry walk.
+            if (rules.FirstWalkId != null && save.questWalks?.Any(w => w.questId == rules.FirstWalkId) == true &&
+                profile.character.questWalks?.Any(w => w.questId == rules.FirstWalkId) != true)
+                return false;
             save.lifeStartedAt = profile.character.lifeStartedAt;
             save.hasLifeLook = profile.character.hasLifeLook;
             save.lifeLook = profile.character.lifeLook;
@@ -476,6 +484,7 @@ namespace Workerborn
                 if (state.CampClearingFound)
                     World.campClearingFound = save.campClearingFound = true;
                 profile.character = save;
+                SetWalkPause(identity, state.WalkPausesClock);
                 RecordArrival(profile);
                 return true;
             }
@@ -632,8 +641,6 @@ namespace Workerborn
             if (action is CampaignAction.BuildFacility or CampaignAction.Incarnate)
                 state.AssignAutomaticHomeBed(profile.id, profile.name);
             World = state.ExportWorld();
-            if (state.Journey != SoulJourney.Refugee)
-                EndArrival(identity);
             SaveCharacter(profile, state, action is CampaignAction.Rebirth or CampaignAction.Incarnate or CampaignAction.MakeWish);
             return true;
         }
@@ -703,6 +710,7 @@ namespace Workerborn
         private void SaveCharacter(CampaignProfile profile, VillageState state, bool teleport)
         {
             var previous = profile.character;
+            SetWalkPause(profile.identity, state.WalkPausesClock);
             profile.character = state.Export();
             profile.character.CopyPoseAndAction(previous, teleport);
             profile.character.characters = previous.characters;

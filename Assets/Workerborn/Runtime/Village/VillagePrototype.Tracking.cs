@@ -143,19 +143,19 @@ namespace Workerborn
             if (npc == null || npc.Definition == null || !npc.CanInteract || npc.IsRemotePlayer || State.AwaitingIncarnation)
                 yield break;
 
-            if (State.IsPrologue && npc == CampLeader && State.CampStage == CampPhase.Establish)
-                yield return (QuestProgress.KeyFor(VillageQuestPage.CampWork), "공용 캠프 마련", QuestNpcMark.None);
             if (State.CanSubmitEraGoal && npc == EraManager)
                 yield return (QuestProgress.KeyFor(VillageQuestPage.EraGoal), State.EraGoal.title, QuestNpcMark.TurnIn);
 
             var walkOffer = AvailableQuestWalk(npc);
             foreach (var quest in villageQuests)
             {
-                if (quest == null || quest.Kind == QuestKind.CampArrival)
+                if (quest == null)
                     continue;
                 var page = quest.Page;
                 bool walking = TryGetQuestWalkObjective(page, out var objective, out var leader) && !objective.Complete;
-                bool provider = SuppliesQuest(npc.Definition, quest);
+                bool provider = SuppliesQuest(npc.Definition, quest) ||
+                    quest.WalkAndTalk is { IsConfigured: true } route && QuestResident(route.CharacterId) is { } guide &&
+                    guide.gameObject == npc.gameObject;
                 if (!provider && !(walking && leader == npc))
                     continue;
 

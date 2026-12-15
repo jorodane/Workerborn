@@ -30,6 +30,35 @@ namespace Workerborn
         internal bool HasSequence => sequence != null;
         internal bool HasNextLine => sequence != null && nextLine < sequence.Length;
         internal QuestDefinition WalkQuest { get; private set; }
+        internal QuestDefinition EventQuest { get; private set; }
+        internal bool PreventsExit => EventQuest?.WalkAndTalk.PreventExit == true;
+        internal bool BlocksPlayerInput => EventQuest?.WalkAndTalk.BlockPlayerInput == true;
+        private IDisposable clockPause;
+
+        internal void BeginEvent(QuestDefinition quest)
+        {
+            EventQuest = quest;
+            if (quest.WalkAndTalk.PauseClock)
+                clockPause ??= game.ClockPauses.Pause();
+        }
+
+        internal void EndEvent()
+        {
+            EventQuest = null;
+            clockPause?.Dispose();
+            clockPause = null;
+        }
+
+        internal void FinishSequence()
+        {
+            StopLineGesture();
+            WalkQuest = null;
+            HasWalkLineToConfirm = false;
+            sequence = null;
+            nextLine = 0;
+            Version++;
+        }
+
         internal int WalkCheckpoint { get; private set; }
         internal bool HasWalkLineToConfirm { get; private set; }
         internal int SequenceLineRevision { get; private set; }
@@ -332,6 +361,7 @@ namespace Workerborn
             if (!IsActive)
                 return;
             IsActive = false;
+            EndEvent();
             StopLineGesture();
             DetachParticipants();
         }

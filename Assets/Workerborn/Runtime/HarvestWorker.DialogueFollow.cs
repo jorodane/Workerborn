@@ -40,10 +40,9 @@ namespace Workerborn
 
         internal void UpdateDialogueFollow()
         {
-            // The arrival reveal already has an active leader path. Keep
-            // following it under the fade, just as in the visible shot.
+            // Continue following a live walk during its reveal.
             if (CharacterCreationFlow.IsOpen || village == null || village.AwaitingWorldCommand ||
-                village.IsWorldTransitioning && !village.InArrivalWalk)
+                village.IsWorldTransitioning && village.PresentedWalk == null)
             {
                 StopDialogueFollow();
                 return;
