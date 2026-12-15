@@ -38,6 +38,9 @@ namespace Workerborn
         private int replyCount;
         private string presentedText, followUp;
         private string laidOutText;
+        private string[] passages = Array.Empty<string>();
+        private int passage;
+        private bool HasMorePages => page < pageCount || passage + 1 < passages.Length;
         private Vector2 measuredTextSize;
         private float preferredTextWidth, textWidth, textHeight;
         private float lineStarted, choicesOpenedAt;
@@ -57,7 +60,7 @@ namespace Workerborn
         private const float VerticalPadding = 30f;
         private const float MaximumWidth = 504f;
         internal bool CanLeave => IsOpen && !waitingForWorldReply && (interaction?.WalkQuest != null ||
-            page >= pageCount && interaction?.HasNextLine != true);
+            !HasMorePages && interaction?.HasNextLine != true);
 
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
@@ -149,7 +152,7 @@ namespace Workerborn
 
         internal bool TryAdvancePage(bool pagingOnly = false)
         {
-            if (npc == null || !IsOpen || Hud.HasQuantityPrompt || (pagingOnly && pageCount < 2))
+            if (npc == null || !IsOpen || Hud.HasQuantityPrompt || (pagingOnly && pageCount < 2 && passages.Length < 2))
                 return false;
             if (advancedFrame == Time.frameCount)
                 return true;
@@ -164,6 +167,12 @@ namespace Workerborn
             else if (page < pageCount)
             {
                 page++;
+                MeasurePage(restart: true);
+            }
+            else if (passage + 1 < passages.Length)
+            {
+                DisplayPassage(passage + 1);
+                LayoutBubble();
                 MeasurePage(restart: true);
             }
             else if (interaction.HasWalkLineToConfirm)
@@ -203,9 +212,13 @@ namespace Workerborn
             if (newLine)
             {
                 presentedText = text;
-                body.text = text;
-                if (!interaction.IsPeer)
-                    GameAudio.Speak(speaker.text, text);
+                // Give TMP one authored passage at a time. Its own overflow
+                // pages can change on resize without changing our sizing input.
+                string line = text ?? string.Empty;
+                passages = !interaction.IsPeer && line.Contains("<page>")
+                    ? line.Split(new[] { "<page>" }, StringSplitOptions.None)
+                    : new[] { line };
+                DisplayPassage(0);
                 if (publish)
                 {
                     interaction.PresentLine(interaction.Partner, text);
@@ -214,12 +227,21 @@ namespace Workerborn
                     else
                         interaction.StopLineGesture();
                 }
-                page = 1;
             }
             LayoutBubble();
             if (newLine || body.rectTransform.rect.size != measuredTextSize)
                 MeasurePage(restart: newLine);
             ShowPageChoices();
+        }
+
+        private void DisplayPassage(int index)
+        {
+            passage = index;
+            page = pageCount = 1;
+            body.pageToDisplay = 1;
+            body.text = passages.Length > 1 ? passages[index].Trim() : passages[index];
+            if (!interaction.IsPeer)
+                GameAudio.Speak(speaker.text, body.text);
         }
 
         private void MeasurePage(bool restart)
@@ -285,10 +307,7 @@ namespace Workerborn
         {
             Rect canvas = Hud.CanvasRect.rect;
             Rect space = canvas;
-            string pageText = presentedText ?? string.Empty;
-            var manualPages = pageText.Split(new[] { "<page>" }, StringSplitOptions.None);
-            if (manualPages.Length > 1 && pageCount == manualPages.Length)
-                pageText = manualPages[Mathf.Clamp(page - 1, 0, manualPages.Length - 1)].Trim();
+            string pageText = body.text ?? string.Empty;
             if (laidOutText != pageText)
             {
                 laidOutText = pageText;
@@ -405,7 +424,7 @@ namespace Workerborn
 
         private void ShowPageChoices()
         {
-            bool more = page < pageCount || interaction?.HasNextLine == true || interaction?.HasWalkLineToConfirm == true;
+            bool more = HasMorePages || interaction?.HasNextLine == true || interaction?.HasWalkLineToConfirm == true;
             bool finishedTyping = body.maxVisibleCharacters >= pageEnd;
             visibleChoices.Clear();
             visibleNavigation.Clear();

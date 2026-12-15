@@ -256,6 +256,23 @@ namespace Workerborn.Tests
             finally { Object.DestroyImmediate(model); }
         }
 
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void AirborneFeetDoNotPullTheWholeWalkingRigDown(int fps)
+        {
+            var support = new CharacterDeformation.FootSupport();
+            float delta = 1f / fps;
+            float stance = support.Advance(-.015f, false, false, delta);
+            for (int frame = 0; frame < fps * 3; frame++)
+            {
+                // Reproduce repeated lift and contact at 0.1 second intervals.
+                float sample = frame % (fps / 10) == 0 ? stance : stance - .085f;
+                Assert.That(support.Advance(sample, true, true, delta), Is.EqualTo(stance).Within(.0001f));
+            }
+            Assert.That(support.Advance(-.055f, false, false, delta), Is.EqualTo(-.055f));
+        }
+
         [TestCase(0, 14)]
         [TestCase(0, 51)]
         [TestCase(1, 51)]
@@ -272,14 +289,37 @@ namespace Workerborn.Tests
             try
             {
                 var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(P09StylizedHair.Owns);
-                Assert.That(skin.sharedMaterial, Is.SameAs(library.Material));
-                Assert.That(skin.sharedMaterial.shader.name, Is.EqualTo("Workerborn/Stylized Hair"));
+                var native = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == "Hair_01").sharedMaterial;
+                Assert.That(skin.sharedMaterial.shader, Is.SameAs(native.shader));
+                Assert.That(skin.sharedMaterial.GetTexture("_MainTex"), Is.SameAs(native.GetTexture("_MainTex")));
+                Assert.That(skin.sharedMaterial.GetColor("_ReflectionColor"), Is.EqualTo(native.GetColor("_ReflectionColor")));
+                var tinted = look.WithTint(AppearanceControl.HairColor, CharacterLook.PackTint(122, 24, 65))
+                    .WithTint(AppearanceControl.HairAccentColor, CharacterLook.PackTint(195, 82, 31));
+                P09Wardrobe.Apply(model.transform, tinted);
+                Assert.That(skin.sharedMaterial.GetColor("_Color2nd"), Is.EqualTo(P09TintMaterials.TintColor(tinted.hairTint)));
+                Assert.That(skin.sharedMaterial.GetColor("_Color3rd"), Is.EqualTo(P09TintMaterials.TintColor(tinted.hairAccentTint)));
+                Assert.That(skin.sharedMaterial.GetTexture("_Main3rdTex").name, Is.EqualTo("HairGradient"));
+                Assert.That(native.GetFloat("_UseMain2ndTex"), Is.Zero);
+                P09Wardrobe.Apply(model.transform, look);
+                Assert.That(skin.sharedMaterial.GetFloat("_UseMain2ndTex"), Is.Zero);
                 var mesh = skin.sharedMesh;
                 var source = AssetDatabase.LoadAssetAtPath<Mesh>(
                     $"Assets/Workerborn/Models/StylizedHair/AlmaHair_{style - CharacterLook.NativeHairCount:00}.asset");
-                Assert.That(mesh.vertices, Is.EqualTo(source.vertices), "Do not stretch fitted hair again during skinning.");
+                var fitted = mesh.vertices;
+                var original = source.vertices;
+                Assert.That(fitted.Length, Is.EqualTo(original.Length));
+                Assert.That(Enumerable.Range(0, original.Length).Where(i => original[i].y >= 1.38f)
+                    .All(i => original[i] == fitted[i]), Is.True, "Keep the fitted crown intact");
+                if (style == 51)
+                {
+                    Assert.That(P09ClothRig.DrapeLength(mesh), Is.GreaterThan(.8f));
+                    Assert.That(Enumerable.Range(0, original.Length).Any(i =>
+                        original[i].y < 1.2f && fitted[i].z > original[i].z + .025f), Is.True);
+                }
                 Assert.That(mesh.normals.Length, Is.EqualTo(mesh.vertexCount));
-                var strands = mesh.uv;
+                Assert.That(mesh.uv.All(v => v.x >= .57f && v.x <= .981f && v.y > .03f && v.y <= .981f), Is.True);
+                var strands = mesh.uv3;
+                Assert.That(strands, Is.EqualTo(source.uv));
                 var dye = mesh.uv2;
                 Assert.That(strands.Length, Is.EqualTo(mesh.vertexCount));
                 Assert.That(dye.Length, Is.EqualTo(mesh.vertexCount));

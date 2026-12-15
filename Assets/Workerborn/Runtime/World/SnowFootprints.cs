@@ -12,6 +12,7 @@ namespace Workerborn
         private static readonly int Clock = Shader.PropertyToID("_FootprintTime");
         private static readonly Vector2[] Corners = { new Vector2(-1f, -1f), new Vector2(-1f, 1f),
             new Vector2(1f, 1f), new Vector2(1f, -1f) };
+        private readonly int[] indices = new int[Capacity * 6];
         private readonly Vector3[] vertices = new Vector3[Capacity * 4];
         private readonly List<Vector2> born = new List<Vector2>(new Vector2[Capacity * 4]);
         private readonly Vector3[] quad = new Vector3[4];
@@ -33,7 +34,6 @@ namespace Workerborn
             renderer.shadowCastingMode = ShadowCastingMode.Off;
 
             var uv = new Vector2[vertices.Length];
-            var indices = new int[Capacity * 6];
             for (int i = 0; i < Capacity; i++)
             {
                 int v = i * 4, t = i * 6;
@@ -44,8 +44,6 @@ namespace Workerborn
             }
             mesh.vertices = vertices;
             mesh.uv = uv;
-            mesh.SetTriangles(indices, 0, false);
-            mesh.SetSubMesh(0, new SubMeshDescriptor(0, 0), MeshUpdateFlags.DontRecalculateBounds);
         }
 
         internal void Add(Vector3 center, Vector3 forward, float scale)
@@ -63,7 +61,7 @@ namespace Workerborn
                 Vector3 point = center + scale * (corner.x * .070f * across + corner.y * .132f * forward);
                 if (!world.TryTerrainFooting(point, out float height))
                     return;
-                point.y = height + .012f;
+                point.y = height + .022f;
                 quad[i] = transform.InverseTransformPoint(point);
             }
             int start = next * 4;
@@ -94,7 +92,14 @@ namespace Workerborn
             dirty = false;
             mesh.vertices = vertices;
             mesh.SetUVs(1, born);
-            mesh.SetSubMesh(0, new SubMeshDescriptor(0, count * 6));
+            mesh.SetTriangles(indices, 0, count * 6, 0, false);
+            // Mesh culling uses the overall bounds. Unused slots at the
+            // village origin must not determine visibility of distant trails.
+            Bounds bounds = count == 0 ? default : new Bounds(vertices[0], Vector3.zero);
+            for (int i = 1; i < count * 4; i++)
+                bounds.Encapsulate(vertices[i]);
+            bounds.Expand(.12f);
+            mesh.bounds = bounds;
         }
 
         private void OnDestroy()

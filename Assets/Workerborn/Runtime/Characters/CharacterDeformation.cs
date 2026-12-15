@@ -133,6 +133,7 @@ namespace Workerborn
         private P09AppearanceLibrary library;
         private CharacterLook look;
         private Vector3 baseVisualScale;
+        private float restLegSpan;
         private Transform hips, waist, chest, head, leftFoot, rightFoot;
         private bool configured, keepFeetGrounded = true;
         private float liveFullness, displayedFullness;
@@ -309,6 +310,13 @@ namespace Workerborn
                     ? EffectiveAbdomen : look.ValueOf(control) / 100f);
         }
 
+#if !UNITY_SERVER
+        // A hidden native renderer can still have a previous dye applied.
+        // Extra styles need the same undyed source as a native hair swap.
+        internal Material[] OriginalMaterialsOf(SkinnedMeshRenderer renderer) =>
+            known.TryGetValue(renderer, out var binding) ? binding.OriginalMaterials : renderer.sharedMaterials;
+#endif
+
         private void CollectVisible()
         {
             foreach (var binding in visible)
@@ -464,12 +472,13 @@ namespace Workerborn
             ScaleChain("Arm_R", "hand_R", arm);
             float leg = proportions.Legs;
             bool anchorFeet = keepFeetGrounded && hips != null && leftFoot != null && rightFoot != null && !Mathf.Approximately(leg, 1f);
-            float footHeight = anchorFeet ? Mathf.Min(leftFoot.position.y, rightFoot.position.y) : 0f;
             ScaleChain("Upper_Leg_L", "Foot_L", leg);
             ScaleChain("Upper_Leg_R", "Foot_R", leg);
             if (anchorFeet && hips.parent != null)
             {
-                float lift = footHeight - Mathf.Min(leftFoot.position.y, rightFoot.position.y);
+                // Leg length is a property of the rest rig. A bent knee
+                // during a step must not change the pelvis correction.
+                float lift = (leg - 1f) * restLegSpan * Mathf.Abs(transform.lossyScale.y);
                 Change(hips, hips.parent.InverseTransformVector(Vector3.up * lift), Vector3.one);
             }
             if (!look.Male && body.bust != 0)
@@ -495,6 +504,7 @@ namespace Workerborn
                 leg = upper.MultiplyPoint3x4(Vector3.zero).y - foot.MultiplyPoint3x4(Vector3.zero).y;
                 torso = skull.MultiplyPoint3x4(Vector3.zero).y - pelvis.MultiplyPoint3x4(Vector3.zero).y;
             }
+            restLegSpan = leg;
             return new CharacterProportions(shape, leg, torso);
         }
 
@@ -565,6 +575,9 @@ namespace Workerborn
 
         private void OnDisable()
         {
+#if !UNITY_SERVER
+            ResetFooting();
+#endif
             RestorePose();
             foreach (var binding in visible)
                 binding.RestoreExpression();

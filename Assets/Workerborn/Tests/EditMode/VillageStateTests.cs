@@ -8,6 +8,24 @@ namespace Workerborn.Tests
     public sealed class VillageStateTests
     {
         [Test]
+        public void AppearanceWheelApproachesTheFaceWithoutPassingTheTabFraming()
+        {
+            float distance = OrbitZoom.AppearanceDistance;
+            Assert.That(OrbitZoom.HeadBlend(distance), Is.Zero);
+            for (int i = 0; i < 24; i++)
+            {
+                float next = OrbitZoom.Apply(distance, i % 2 == 0 ? 120f : 1f, OrbitZoom.FaceDistance, 22f);
+                Assert.That(OrbitZoom.HeadBlend(next), Is.GreaterThanOrEqualTo(OrbitZoom.HeadBlend(distance)));
+                Assert.That(next, Is.GreaterThanOrEqualTo(OrbitZoom.FaceDistance));
+                distance = next;
+            }
+            Assert.That(distance, Is.EqualTo(OrbitZoom.FaceDistance));
+            Assert.That(OrbitZoom.HeadBlend(distance), Is.EqualTo(1f));
+            Assert.That(OrbitZoom.HeadBlend(1.8f), Is.GreaterThan(.8f));
+            Assert.That(OrbitZoom.HeadBlend(22f), Is.Zero);
+        }
+
+        [Test]
         public void CampaignAcceptsRoundedNutritionAtAFractionalMinuteWithoutResettingTheProfile()
         {
             var rules = new VillageRules { MapId = "refugee_camp" };

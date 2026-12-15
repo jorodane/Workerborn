@@ -42,8 +42,8 @@ namespace Workerborn
         private bool leftPressed, leftDragged;
         private Vector2 pressPoint;
         private Vector2 leftPressPoint;
-        private bool faceFocus, appearanceFocusZoom;
-        private float faceBlend, focusStarted, focusDistanceFrom, focusPitchFrom;
+        private bool appearanceFocusZoom;
+        private float focusElapsed, focusDistanceFrom, focusDistanceTo, focusPitchFrom;
         private bool EditingAppearance => profileEditor != null || game?.IsAppearanceEditing == true;
         private CharacterActor AppearanceActor => profileEditor != null ? profileEditor.AppearanceActor : game?.PlayerActor;
 
@@ -62,21 +62,38 @@ namespace Workerborn
 
         internal void FocusAppearance(bool face)
         {
-            if (!EditingAppearance || faceFocus == face)
-                return;
-            faceFocus = face;
-            appearanceFocusZoom = true;
-            focusStarted = Time.unscaledTime;
-            focusDistanceFrom = distance;
-            focusPitchFrom = pitch;
+            if (EditingAppearance)
+                ZoomAppearanceTo(face ? OrbitZoom.FaceDistance : OrbitZoom.AppearanceDistance);
         }
 
-        internal void ReturnAppearanceFocus(bool immediate = false)
+        internal void ZoomBy(float scroll)
         {
-            faceFocus = appearanceFocusZoom = false;
-            if (immediate)
-                faceBlend = 0f;
+            if (Mathf.Approximately(scroll, 0f))
+                return;
+            if (!EditingAppearance)
+            {
+                distance = OrbitZoom.Apply(distance, scroll, minimumDistance, maximumDistance, zoomSensitivity);
+                return;
+            }
+
+            // Accumulate fast wheel events even while the previous step is blending.
+            float start = appearanceFocusZoom ? focusDistanceTo : distance;
+            ZoomAppearanceTo(OrbitZoom.Apply(start, scroll, OrbitZoom.FaceDistance, maximumDistance, zoomSensitivity));
         }
+
+        private void ZoomAppearanceTo(float destination)
+        {
+            if (appearanceFocusZoom && Mathf.Approximately(focusDistanceTo, destination))
+                return;
+            focusDistanceTo = destination;
+            focusElapsed = 0f;
+            focusDistanceFrom = distance;
+            focusPitchFrom = pitch;
+            appearanceFocusZoom = true;
+        }
+
+        internal void ReturnAppearanceFocus() => appearanceFocusZoom = false;
+
         public bool RightClickThisFrame { get; private set; }
         internal bool IsOrbiting { get; private set; }
         public float Distance => distance;
@@ -95,7 +112,7 @@ namespace Workerborn
         internal OrbitPose CaptureOrbit() => new OrbitPose(yaw, pitch, distance);
         internal OrbitPose AppearanceFrontOrbit => new OrbitPose(
             target != null ? target.eulerAngles.y + 180f : yaw, Mathf.Clamp(profileEditor != null ? 13f : 8f, pitchLimits.x, pitchLimits.y),
-            Mathf.Clamp(3.4f, minimumDistance, maximumDistance));
+            OrbitZoom.AppearanceDistance);
 
         internal void BlendOrbit(OrbitPose from, OrbitPose to, float progress)
         {
@@ -208,14 +225,7 @@ namespace Workerborn
             }
 
             if (!transitioning && canAdjustView && !overUi)
-            {
-                float scroll = WorkerbornInput.Scroll;
-                if (!Mathf.Approximately(scroll, 0f))
-                    appearanceFocusZoom = false;
-                float near = faceFocus && editing ? .58f : minimumDistance;
-                if (!appearanceFocusZoom)
-                    distance = OrbitZoom.Apply(distance, scroll, near, maximumDistance, zoomSensitivity);
-            }
+                ZoomBy(WorkerbornInput.Scroll);
             if (rightPressed && (yaw != previousYaw || pitch != previousPitch || distance != previousDistance))
                 rightViewMoved = true;
 
@@ -241,13 +251,14 @@ namespace Workerborn
         {
             if (target == null)
                 return;
-            faceBlend = Mathf.MoveTowards(faceBlend, faceFocus ? 1f : 0f, Time.unscaledDeltaTime * 5f);
             if (appearanceFocusZoom)
             {
-                float progress = Mathf.Clamp01((Time.unscaledTime - focusStarted) / .28f);
+                focusElapsed += Time.unscaledDeltaTime;
+                float progress = Mathf.Clamp01(focusElapsed / .28f);
                 float blend = Mathf.SmoothStep(0f, 1f, progress);
-                distance = Mathf.Lerp(focusDistanceFrom, faceFocus ? .89f : 3.4f, blend);
-                pitch = Mathf.Lerp(focusPitchFrom, faceFocus ? 1f : profileEditor != null ? 13f : 8f, blend);
+                distance = Mathf.Lerp(focusDistanceFrom, focusDistanceTo, blend);
+                float targetPitch = Mathf.Lerp(AppearanceFrontOrbit.Pitch, 1f, OrbitZoom.HeadBlend(focusDistanceTo));
+                pitch = Mathf.Lerp(focusPitchFrom, Mathf.Clamp(targetPitch, pitchLimits.x, pitchLimits.y), blend);
                 appearanceFocusZoom = progress < 1f;
             }
             UpdatePose();
@@ -261,7 +272,7 @@ namespace Workerborn
             {
                 float heightScale = profileEditor == null ? actor.Deformation?.HeightFactor ?? 1f : 1f;
                 var bodyFocus = anchor + Vector3.up * pivotHeight * heightScale;
-                focus = Vector3.Lerp(bodyFocus, AppearanceHeadFocus, faceBlend);
+                focus = Vector3.Lerp(bodyFocus, AppearanceHeadFocus, OrbitZoom.HeadBlend(distance));
             }
             Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 direction = rotation * Vector3.back;

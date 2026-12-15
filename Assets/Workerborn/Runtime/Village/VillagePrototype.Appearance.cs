@@ -130,7 +130,7 @@ namespace Workerborn
                     visibility.enabled = visibilityWasEnabled;
                 if (game.cameraRig != null)
                 {
-                    game.cameraRig.ReturnAppearanceFocus(immediate: true);
+                    game.cameraRig.ReturnAppearanceFocus();
                     game.cameraRig.BlendOrbit(HomeOrbit, HomeOrbit, 1f);
                 }
                 if (game.hud != null)

@@ -10,7 +10,9 @@ Shader "Workerborn/Snow Footprint"
         Pass
         {
             ZWrite Off
-            Offset -1, -1
+            Cull Off
+            ZTest LEqual
+            Offset -2, -2
             Blend SrcAlpha OneMinusSrcAlpha
 
             HLSLPROGRAM
@@ -48,8 +50,8 @@ Shader "Workerborn/Snow Footprint"
                 float edge = 1 - smoothstep(.84, 1.07, shape);
                 float depth = 1 - smoothstep(.59, .95, shape);
                 float wear = 1 - smoothstep(24, 38, input.age);
-                return half4(lerp(half3(.72, .81, .91), half3(.25, .35, .45), depth),
-                    edge * lerp(.16, .39, depth) * wear);
+                return half4(lerp(half3(.87, .92, 1), half3(.19, .28, .39), depth),
+                    edge * lerp(.36, .64, depth) * wear);
             }
             ENDHLSL
         }

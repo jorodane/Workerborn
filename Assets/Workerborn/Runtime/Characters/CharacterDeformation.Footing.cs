@@ -17,7 +17,7 @@ namespace Workerborn
         private HarvestWorker footingWorker;
         private CharacterActor footingActor;
         private WorkerMotion footingMotion;
-        private float footingAdjustment;
+        private FootSupport support;
         private Vector3 previousFootingOrigin;
         private bool hasFootingOrigin;
         private float strideDistance;
@@ -55,10 +55,9 @@ namespace Workerborn
         private void ApplyFooting(float elapsed)
         {
             var village = footingWorker != null ? footingWorker.Village : null;
-            bool onStudioFloor = footingActor != null && footingActor.RenderLayer == 9;
+            bool onStudioFloor = village == null && footingActor != null && footingActor.RenderLayer == 9;
             if (!keepFeetGrounded || animator == null || footingMotion == WorkerMotion.Work ||
-                footingWorker != null && !footingWorker.HasGroundedTravel ||
-                leftSole.Foot == null || rightSole.Foot == null)
+                footingWorker != null && !footingWorker.HasGroundedTravel)
             {
                 ResetFooting();
                 return;
@@ -74,56 +73,96 @@ namespace Workerborn
                 return;
             }
 
-            Vector3 lh = leftSole.Heel, lt = leftSole.Toe;
-            Vector3 rh = rightSole.Heel, rt = rightSole.Toe;
-            float left = Mathf.Min(Clearance(lh), Clearance(lt));
-            float right = Mathf.Min(Clearance(rh), Clearance(rt));
-            float gap = Mathf.Min(left, right);
+            Vector3 moved = origin - previousFootingOrigin;
+            moved.y = 0f;
+            bool continuous = hasFootingOrigin && moved.sqrMagnitude < 1.8f;
             bool running = footingMotion == WorkerMotion.Run;
-            bool walking = footingMotion == WorkerMotion.Walk;
-            float air = running ? .039f : walking ? .015f : 0f;
-            // Bring the lower sole to the surface while keeping the small
-            // flight phase of the run. Only the presented rig is translated.
-            float target = -gap + Mathf.Clamp(gap - (origin.y - ground), 0f, air);
-            if (Mathf.Abs(target) > .8f)
+            bool traveling = running || footingMotion == WorkerMotion.Walk;
+            bool measured = leftSole.Foot != null && rightSole.Foot != null;
+            float left = measured ? Mathf.Min(leftSole.Heel.y, leftSole.Toe.y) - origin.y : 0f;
+            float right = measured ? Mathf.Min(rightSole.Heel.y, rightSole.Toe.y) - origin.y : 0f;
+
+            // Terrain follows the root immediately, independently of the gait.
+            // A lifted foot must never drag the entire skeleton down with it.
+            float lift = support.Advance(-Mathf.Min(left, right), traveling, continuous, elapsed);
+            float offset = ground - origin.y + lift;
+            if (Mathf.Abs(offset) > .8f)
             {
                 ResetFooting();
                 return;
             }
-
-            Vector3 moved = origin - previousFootingOrigin;
-            moved.y = 0f;
-            bool continuous = hasFootingOrigin && moved.sqrMagnitude < 1.8f;
-            footingAdjustment = continuous
-                ? Mathf.Lerp(footingAdjustment, target, 1f - Mathf.Exp(-elapsed * 20f)) : target;
-            var adjustment = Vector3.up * footingAdjustment;
+            Vector3 adjustment = Vector3.up * offset;
             var parent = animator.transform.parent;
             Change(animator.transform, parent != null ? parent.InverseTransformVector(adjustment) : adjustment, Vector3.one);
             previousFootingOrigin = origin;
             hasFootingOrigin = true;
 
-            if (!(continuous && (walking || running) && village != null && village.HasSnowCover))
+            if (!continuous || !traveling || village == null || !village.HasSnowCover)
             {
                 strideDistance = 0f;
                 nextLeft = null;
                 return;
             }
-            strideDistance += moved.magnitude;
+            float distance = moved.magnitude;
+            strideDistance += distance;
             float stride = (running ? .57f : .36f) * HeightFactor;
-            if (strideDistance < stride || moved.sqrMagnitude < .000004f)
+            if (strideDistance < stride || distance <= 0f)
                 return;
 
-            bool stampLeft = nextLeft ?? left <= right;
-            if ((stampLeft ? left : right) + footingAdjustment > .09f)
-                return;
-            Vector3 heel = stampLeft ? lh : rh;
-            Vector3 toe = stampLeft ? lt : rt;
-            village.LeaveSnowFootprint((heel + toe) * .5f + adjustment, toe - heel, HeightFactor);
-            strideDistance = Mathf.Max(0f, strideDistance - stride);
-            nextLeft = !stampLeft;
+            // A frame may miss sole contact entirely. Project that step onto
+            // the path instead of waiting indefinitely for the same foot.
+            Vector3 forward = moved / distance;
+            Vector3 across = Vector3.Cross(Vector3.up, forward);
+            while (strideDistance >= stride)
+            {
+                strideDistance -= stride;
+                bool stampLeft = nextLeft ?? left <= right;
+                float side = (stampLeft ? -.075f : .075f) * HeightFactor;
+                Vector3 center = origin - forward * strideDistance + across * side;
+                if (measured && strideDistance < stride * .5f && (stampLeft ? left : right) + lift < .055f)
+                {
+                    Sole foot = stampLeft ? leftSole : rightSole;
+                    Vector3 planted = (foot.Heel + foot.Toe) * .5f;
+                    if (Mathf.Abs(Vector3.Dot(planted - center, forward)) < stride * .4f)
+                        center = planted;
+                }
+                village.LeaveSnowFootprint(center, forward, HeightFactor);
+                nextLeft = !stampLeft;
+            }
+        }
 
-            float Clearance(Vector3 point) =>
-                point.y - (village != null && village.TryTerrainFooting(point, out float surface) ? surface : ground);
+        internal struct FootSupport
+        {
+            private float soleLift, stanceLift, lowestContactLift, stanceTime;
+
+            internal float Advance(float sample, bool traveling, bool continuous, float elapsed)
+            {
+                if (!continuous || !traveling)
+                {
+                    stanceTime = 0f;
+                    lowestContactLift = float.NegativeInfinity;
+                    if (!continuous)
+                        soleLift = traveling ? Mathf.Clamp(sample, -.035f, .035f) : sample;
+                    else
+                        soleLift = Mathf.Lerp(soleLift, sample, 1f - Mathf.Exp(-elapsed * 6f));
+                    stanceLift = soleLift;
+                }
+                if (traveling)
+                {
+                    // Calibrate from the lowest contact over a stride, never
+                    // from an individual airborne pose or from the previous offset.
+                    lowestContactLift = Mathf.Max(lowestContactLift, sample);
+                    stanceTime += elapsed;
+                    if (stanceTime >= .55f)
+                    {
+                        stanceLift = lowestContactLift;
+                        stanceTime = 0f;
+                        lowestContactLift = float.NegativeInfinity;
+                    }
+                    soleLift = Mathf.MoveTowards(soleLift, stanceLift, .055f * elapsed);
+                }
+                return soleLift;
+            }
         }
 
         private void ResetFooting()

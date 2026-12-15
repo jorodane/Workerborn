@@ -10,6 +10,8 @@ namespace Workerborn
         private SkinnedMeshRenderer hair;
         private Mesh sourceMesh;
         private MaterialPropertyBlock colors;
+        private readonly P09TintMaterials dyes = new P09TintMaterials();
+        private Material nativeHair, surface;
 
         internal static bool Owns(SkinnedMeshRenderer renderer) =>
             renderer.transform.parent != null && renderer.transform.parent.TryGetComponent<P09StylizedHair>(out var style) &&
@@ -50,6 +52,8 @@ namespace Workerborn
                 node.layer = animator.gameObject.layer;
                 attached = node.GetComponent<P09StylizedHair>();
             }
+            if (attached.nativeHair == null)
+                attached.nativeHair = FindNativeHair(root);
             if (attached.sourceMesh != mesh || attached.hair == null)
             {
                 // Magica retains a reference to its renderer and replaces
@@ -72,7 +76,7 @@ namespace Workerborn
                 skin.rootBone = animator.transform;
                 skin.bones = new[] { head, chest };
                 Bounds bounds = mesh.bounds;
-                bounds.Expand(.18f);
+                bounds.Expand(new Vector3(.38f, .18f, .38f));
                 skin.localBounds = bounds;
             }
             attached.gameObject.SetActive(true);
@@ -80,16 +84,61 @@ namespace Workerborn
             return true;
         }
 
+        private static Material FindNativeHair(Transform root)
+        {
+            var deformation = root.GetComponentInParent<CharacterDeformation>();
+            foreach (var renderer in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (!P09ClothRig.IsHair(renderer.name) || renderer.name == "Hair_10")
+                    continue;
+                var materials = deformation != null ? deformation.OriginalMaterialsOf(renderer) : renderer.sharedMaterials;
+                foreach (var material in materials)
+                    if (material != null && material.name.StartsWith("P09_Hair", System.StringComparison.Ordinal))
+                        return material;
+            }
+            return null;
+        }
+
         internal void ApplyColor(CharacterLook look)
         {
             if (hair == null)
                 return;
+            if (nativeHair != null)
+            {
+                // Use the P09 palette, tint masks, reflection and shadow setup
+                // together. Only the double-sided locks need different culling.
+                var selected = P09AppearanceLibrary.Shared.ColorMaterial(nativeHair, "Hair_01", look);
+                var dyed = dyes.Resolve(nativeHair, selected, "Hair_01", look);
+                if (surface == null)
+                    surface = new Material(dyed) { hideFlags = HideFlags.DontSave };
+                else
+                {
+                    if (surface.shader != dyed.shader)
+                        surface.shader = dyed.shader;
+                    surface.CopyPropertiesFromMaterial(dyed);
+                }
+                if (surface.HasProperty("_Cull")) surface.SetFloat("_Cull", 0f);
+                if (surface.HasProperty("_FlipNormal")) surface.SetFloat("_FlipNormal", 1f);
+                if (surface.HasProperty("_OutlineWidth")) surface.SetFloat("_OutlineWidth", 0f);
+                hair.sharedMaterial = surface;
+                return;
+            }
+            // Stripped rigs without the native hair set retain the fallback.
             colors ??= new MaterialPropertyBlock();
             Color main = P09TintMaterials.TintColor(P09TintMaterials.HairTint(look, accent: false));
             Color accent = P09TintMaterials.TintColor(P09TintMaterials.HairTint(look, accent: true));
             colors.SetColor(MainColor, main);
             colors.SetColor(AccentColor, accent);
             hair.SetPropertyBlock(colors);
+        }
+
+        private void OnDestroy()
+        {
+            dyes.Dispose();
+            if (surface == null)
+                return;
+            if (Application.isPlaying) Destroy(surface);
+            else DestroyImmediate(surface);
         }
     }
 }

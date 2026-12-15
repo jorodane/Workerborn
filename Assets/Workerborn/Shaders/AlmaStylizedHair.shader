@@ -32,7 +32,7 @@ Shader "Workerborn/Stylized Hair"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
-                float2 strand : TEXCOORD0;
+                float2 strand : TEXCOORD2;
                 float2 dyeUV : TEXCOORD1;
             };
 

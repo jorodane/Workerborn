@@ -219,6 +219,22 @@ namespace Workerborn.Tests
             Assert.That(WorkerbornInput.Current, Is.SameAs(camera.GetComponent<WorkerbornInput>()));
             Assert.That(WorkerbornInput.TryGetPointerPosition(out _), Is.True);
             Assert.That(editor.AppearanceActor.transform.Find("Portrait studio floor").gameObject.activeInHierarchy, Is.True);
+            var rig = camera.GetComponent<VillageCameraRig>();
+            for (int i = 0; i < 16; i++)
+                rig.ZoomBy(120f);
+            yield return Until(() => Mathf.Abs(rig.Distance - OrbitZoom.FaceDistance) < .0001f, 2f);
+            Vector3 center = camera.WorldToViewportPoint(rig.AppearanceHeadFocus);
+            Assert.That(center.x, Is.EqualTo(.5f).Within(.03f));
+            Assert.That(center.y, Is.EqualTo(.5f).Within(.03f));
+            float facePitch = rig.CaptureOrbit().Pitch;
+            rig.ZoomBy(-480f);
+            yield return Until(() => rig.Distance > 1.5f, 2f);
+            editor.GetComponentsInChildren<Button>().Single(button => button.name == "Face tab").onClick.Invoke();
+            yield return Until(() => Mathf.Abs(rig.Distance - OrbitZoom.FaceDistance) < .0001f, 2f);
+            Assert.That(rig.CaptureOrbit().Pitch, Is.EqualTo(facePitch).Within(.05f));
+            Assert.That(camera.WorldToViewportPoint(rig.AppearanceHeadFocus).y, Is.EqualTo(.5f).Within(.03f));
+            editor.GetComponentsInChildren<Button>().Single(button => button.name == "Basic tab").onClick.Invoke();
+            yield return Until(() => Mathf.Abs(rig.Distance - OrbitZoom.AppearanceDistance) < .0001f, 2f);
             editor.GetComponentsInChildren<Button>().Single(button => button.name == "Hair 4").onClick.Invoke();
             var chosen = editor.DraftLook;
             Assert.That(chosen.hair, Is.EqualTo(4));
@@ -284,6 +300,17 @@ namespace Workerborn.Tests
                 travelers.Select((actor, i) => actor.StandingPosition.z - startZ[i]).All(distance => distance > .2f), 5f);
             Assert.That(game.ControlsBlocked, Is.True);
             Assert.That(game.Worker.AcceptsDirectMovement, Is.False);
+#if !UNITY_SERVER
+            if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                Mesh Trail() => game.GetComponentInChildren<SnowFootprints>()?.GetComponent<MeshFilter>().sharedMesh;
+                yield return Until(() => Trail() is { subMeshCount: > 0 } path && path.GetIndexCount(0) >= 12, 3f);
+                var trail = Trail();
+                Assert.That(trail.bounds.Contains(trail.vertices[0]), Is.True);
+                Assert.That(trail.bounds.Contains(trail.vertices[7]), Is.True);
+                Assert.That(trail.uv2[0].x, Is.LessThanOrEqualTo(Time.time));
+            }
+#endif
             game.Hud.CloseDialogue();
             Assert.That(game.Hud.IsDialogueOpen, Is.False);
             Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
@@ -456,6 +483,26 @@ namespace Workerborn.Tests
             Assert.That(game.Hud.CurrentDialogue?.WalkQuest?.Kind, Is.EqualTo(QuestKind.CampArrival));
             yield return Until(() => game.State.CampArrivalComplete, 25f);
             Assert.That(game.State.CanBeginCampWork, Is.True);
+            var dialogue = Object.FindFirstObjectByType<ConversationWindowView>();
+            var prose = dialogue.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Dialogue");
+            Assert.That(prose.text, Does.Contain("바람이 좀 잦아드네"));
+            Assert.That(prose.text, Does.Not.Contain("|-"));
+            Assert.That(prose.text, Does.Not.Contain("<page>"));
+            yield return null;
+            var bubble = dialogue.GetComponent<RectTransform>();
+            Vector2 size = bubble.sizeDelta;
+            for (int i = 0; i < 12; i++)
+            {
+                yield return null;
+                Assert.That(bubble.sizeDelta, Is.EqualTo(size), "The current passage must not resize itself");
+            }
+            for (int i = 0; i < 8 && !prose.text.Contains("키어런"); i++)
+            {
+                Assert.That(dialogue.TryAdvancePage(), Is.True);
+                yield return null;
+            }
+            Assert.That(prose.text, Does.StartWith("키어런"));
+            Assert.That(prose.text, Does.Not.Contain("바람이 좀 잦아드네"));
             game.Hud.CloseDialogue();
             Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.True);
             Assert.That(game.BuildPlots.Single(plot => plot.Id == "refugee-shelter").IsRevealed, Is.True);
