@@ -42,15 +42,21 @@ namespace Workerborn
         private bool leftPressed, leftDragged;
         private Vector2 pressPoint;
         private Vector2 leftPressPoint;
+        private float openingShot;
         private bool appearanceFocusZoom;
         private float focusDistanceTo, zoomVelocity;
         private bool EditingAppearance => profileEditor != null || game?.IsAppearanceEditing == true;
         private CharacterActor AppearanceActor => profileEditor != null ? profileEditor.AppearanceActor : game?.PlayerActor;
 
-        // P09's eyes are at 91% of standing height. A stable offset keeps
-        // idle motion and the first physics update out of the camera path.
-        internal Vector3 AppearanceHeadFocus =>
-            target.position + Vector3.up * ((AppearanceActor?.VisualHeight ?? 1.7f) * .91f);
+        internal Vector3 AppearanceHeadFocus
+        {
+            get
+            {
+                var actor = AppearanceActor;
+                float eyes = actor?.Deformation?.StandingEyeHeight ?? 0f;
+                return target.position + Vector3.up * (eyes > 0f ? eyes : (actor?.VisualHeight ?? 1.7f) * .84f);
+            }
+        }
         private float BodyPitch => Mathf.Clamp(profileEditor != null ? 13f : 8f, pitchLimits.x, pitchLimits.y);
         private float FacePitch => Mathf.Clamp(1f, pitchLimits.x, pitchLimits.y);
 
@@ -145,6 +151,7 @@ namespace Workerborn
         public void Initialize(Transform follow, VillagePrototype owner = null)
         {
             ReturnAppearanceFocus();
+            openingShot = 0f;
             target = follow;
             game = owner;
             cameraComponent = GetComponent<Camera>();
@@ -274,6 +281,10 @@ namespace Workerborn
                 }
                 pitch = Mathf.Lerp(bodyPitch, facePitch, OrbitZoom.HeadBlend(distance));
             }
+            // The party is already in motion behind the black reveal.
+            // Ease back out to the player's own orbit as control returns.
+            openingShot = game != null && game.InOpeningStorm && !TitleSettingsView.ReducedMotion
+                ? 1f : Mathf.MoveTowards(openingShot, 0f, Time.unscaledDeltaTime * .55f);
             UpdatePose();
         }
 
@@ -281,8 +292,11 @@ namespace Workerborn
         {
             Vector3 anchor = target.position;
             focus = anchor + Vector3.up * pivotHeight;
-            Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
-            Vector3 position = focus + rotation * Vector3.back * distance;
+            float shot = Mathf.SmoothStep(0f, 1f, openingShot);
+            float angle = Mathf.Max(pitchLimits.x, pitch - 9f * shot);
+            Quaternion rotation = Quaternion.Euler(angle, yaw, 0f);
+            float arm = Mathf.Lerp(distance, Mathf.Min(distance, 5.65f), shot);
+            Vector3 position = focus + rotation * Vector3.back * arm;
             if (EditingAppearance && AppearanceActor is { } actor)
             {
                 float heightScale = profileEditor == null ? actor.Deformation?.HeightFactor ?? 1f : 1f;

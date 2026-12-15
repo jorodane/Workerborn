@@ -118,6 +118,12 @@ namespace Workerborn
             var look = character.look.Validated();
             var player = VillageStartup.Load().PlayerSettings.Player;
             model = CharacterAssembler.Build(player, null, look);
+            // Still portraits live for a single render. Never launch an
+            // asynchronous cloth build for a rig about to be released.
+#if !UNITY_SERVER
+            if (model.TryGetComponent<P09ClothRig>(out var cloth))
+                cloth.enabled = false;
+#endif
             model.transform.position = new Vector3(0f, -60f, 0f);
             var rig = model.GetComponentInChildren<Animator>(true);
             var head = rig != null && rig.isHuman ? rig.GetBoneTransform(HumanBodyBones.Head) : null;

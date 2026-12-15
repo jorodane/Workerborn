@@ -154,6 +154,12 @@ namespace Workerborn
             graph.Play();
         }
 
+        internal void SetWalkPace(float rate)
+        {
+            if (graph.IsValid())
+                clips[(int)WorkerMotion.Walk].SetSpeed(rate);
+        }
+
         // Use only when binding someone already walking at scene load.
         // Ordinary changes of pace continue to blend from the previous pose.
         internal void RestoreWalkCycle(float phase)
@@ -558,9 +564,11 @@ namespace Workerborn
 
         private void LateUpdate()
         {
+            float trailSeconds = (target == (int)WorkerMotion.Walk || target == (int)WorkerMotion.Run) && graph.IsValid()
+                ? FootContact.TrailSeconds(lengths[target], (float)clips[target].GetSpeed()) : 0f;
             deformation?.SetMotionContext(!riding && !IsStandingUp &&
                 target < (int)WorkerMotion.GroundSit && RestPose == WorkerRestPose.None && Gesture != WorkerGesture.Jump,
-                (WorkerMotion)target, footingWorker, footingActor);
+                (WorkerMotion)target, footingWorker, footingActor, trailSeconds);
         }
 
         internal void SetCarrying(AnimationClip clip, bool active)

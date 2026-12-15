@@ -332,6 +332,8 @@ namespace Workerborn
                 _ => WorkerMotion.Idle
             };
             animationDriver?.SetAction((int)motion);
+            if (motion == WorkerMotion.Walk)
+                animationDriver?.SetWalkPace(village?.WalkPace(this) ?? 1f);
             animationDriver?.SetOvereating(characterState?.Overeating ?? 0f);
             UpdateGazeTarget();
         }

@@ -41,9 +41,8 @@ namespace Workerborn
         {
             // The arrival reveal already has an active leader path. Keep
             // following it under the fade, just as in the visible shot.
-            if (village != null && village.IsWorldTransitioning && village.InArrivalDialogue && followingDialogue)
-                return;
-            if (CharacterCreationFlow.IsOpen || village == null || village.IsWorldTransitioning || village.AwaitingWorldCommand)
+            if (CharacterCreationFlow.IsOpen || village == null || village.AwaitingWorldCommand ||
+                village.IsWorldTransitioning && !village.InOpeningStorm)
             {
                 StopDialogueFollow();
                 return;

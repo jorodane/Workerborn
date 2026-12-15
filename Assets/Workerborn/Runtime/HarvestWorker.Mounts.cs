@@ -34,7 +34,7 @@ namespace Workerborn
             CharacterState is { AwaitingIncarnation: false, Health: > 0 };
 
         private float TravelSpeed(bool walking) => CurrentMount != null ? CurrentMount.Speed(walking) :
-            (walking ? walkSpeed : runSpeed) * CarrySpeed * (CharacterState?.ActionSpeed ?? 1f);
+            (walking ? walkSpeed * (village?.WalkPace(this) ?? 1f) : runSpeed) * CarrySpeed * (CharacterState?.ActionSpeed ?? 1f);
 
         internal void InteractWithMount(VillageMount mount)
         {

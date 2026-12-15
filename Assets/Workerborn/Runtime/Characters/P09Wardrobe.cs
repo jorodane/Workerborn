@@ -29,17 +29,20 @@ namespace Workerborn
             string legMesh = ResolvePart(parts, body, legs, "Leg");
             string waistMesh = ResolvePart(parts, body, waist, "Waist");
             string headMesh = cap == 0 ? null : ResolvePart(parts, body, cap, "Head");
+            string cloakMesh = ResolvePart(parts, body, outer, "Chest_Cloak");
+            string clothMesh = ResolvePart(parts, body, outer, "Chest_Cloth");
+            string outerChest = cloakMesh != null || clothMesh != null ? ResolvePart(parts, body, outer, "Chest") : null;
             int nativeHair = look.hair <= CharacterLook.NativeHairCount ? look.hair : 1;
 #if !UNITY_SERVER
             if (P09StylizedHair.Show(root, look, headMesh == null))
                 nativeHair = 0;
 #endif
-            string cloakMesh = ResolvePart(parts, body, outer, "Chest_Cloak");
-            string clothMesh = ResolvePart(parts, body, outer, "Chest_Cloth");
-            string outerChest = cloakMesh != null || clothMesh != null ? ResolvePart(parts, body, outer, "Chest") : null;
 
             foreach (var part in parts)
             {
+                // Swapping styles in Edit Mode immediately retires the old guide hierarchy.
+                if (part == null)
+                    continue;
                 string name = part.name;
                 switch (name)
                 {

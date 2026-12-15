@@ -273,6 +273,35 @@ namespace Workerborn.Tests
             Assert.That(support.Advance(-.055f, false, false, delta), Is.EqualTo(-.055f));
         }
 
+        [TestCase(0, 23)]
+        [TestCase(1, 26)]
+        [TestCase(0, 32)]
+        [TestCase(0, 33)]
+        [TestCase(0, 39)]
+        [TestCase(1, 39)]
+        public void CurledStylesUseBoundedBoneGuidesInsteadOfRenderingTheSolverMesh(int body, int hair)
+        {
+            var definition = AssetDatabase.LoadAssetAtPath<CharacterDefinition>("Assets/Workerborn/Data/Characters/Player_Default.asset");
+            var model = CharacterAssembler.Build(definition, null, new CharacterLook { body = body, hair = hair, face = 1 });
+            try
+            {
+                var renderer = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(P09StylizedHair.Owns);
+                var guides = renderer.GetComponentInParent<P09StylizedHair>().GuideRoots;
+                Assert.That(guides.Length, Is.EqualTo(8));
+                var mesh = renderer.sharedMesh;
+                Assert.That(mesh.bindposes.Length, Is.EqualTo(41));
+                Assert.That(renderer.bones.Length, Is.EqualTo(mesh.bindposes.Length));
+                Assert.That(renderer.bones.All(b => b != null), Is.True);
+                var weights = mesh.boneWeights;
+                Assert.That(weights.Length, Is.EqualTo(mesh.vertexCount));
+                Assert.That(weights.All(w => w.weight0 >= w.weight1 && w.weight1 >= w.weight2 && w.weight2 >= w.weight3 &&
+                    Mathf.Abs(w.weight0 + w.weight1 + w.weight2 + w.weight3 - 1f) < .0001f &&
+                    Mathf.Max(w.boneIndex0, w.boneIndex1, w.boneIndex2, w.boneIndex3) < 41), Is.True);
+                Assert.That(weights.Any(w => w.boneIndex0 > 0 && w.weight0 > .5f), Is.True);
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+
         [TestCase(0, 14)]
         [TestCase(0, 43)]
         [TestCase(1, 43)]

@@ -100,6 +100,83 @@ def normals(v, t):
     return unit(ns)
 
 
+# These curled styles are hundreds of independent tubes. Collapsing individual
+# triangles across a bend turns them into spikes. Thin the rings along each
+# lock instead, keeping the complete cross section and both tips.
+CURLS = {10: 6, 13: 6, 19: 4, 20: 4, 26: 4}
+
+
+def curl_mesh(index):
+    path = next(Path('Assets/AlmaHairStylized/Obj').glob(f'* {index}.obj'))
+    vertices, links = [], {}
+    for line in path.read_text().splitlines():
+        if line.startswith('v '):
+            vertices.append([float(x) for x in line.split()[1:]])
+        elif line.startswith('f '):
+            face = [int(x.split('/')[0]) - 1 for x in line.split()[1:]]
+            if len(face) == 4:
+                for j in range(4):
+                    a, b, c, d = face[j:] + face[:j]
+                    links[a, b] = (d, c)
+    boundary = {a: b for a, b in links if (b, a) not in links}
+    source = np.array(vertices)
+    v, t, uv = [], [], []
+    while boundary:
+        end = next(iter(boundary))
+        ring = [end]
+        while (other := boundary.pop(ring[-1], None)) != end and other in boundary:
+            ring.append(other)
+        width = len(ring)
+        if width != CURLS[index]:
+            continue  # Shared mannequin cap is replaced by the P09 hairline.
+        rows = [ring]
+        while (ring[0], ring[1]) in links:
+            following = [links.get((a, b)) for a, b in zip(ring, ring[1:] + ring[:1])]
+            if None in following or len(rows) > 512:
+                break
+            ring = [pair[0] for pair in following]
+            rows.append(ring)
+        for corner in ring:
+            boundary.pop(corner, None)
+        if len(rows) < 3:
+            continue
+        lock = source[rows]
+        # Select complete sections with the largest remaining chord error.
+        # Long, tightly coiled locks keep more samples than short flyaways.
+        selected = {0, len(lock) - 1}
+        def error(a, b):
+            if b - a < 2:
+                return 0., a
+            u = np.linspace(0., 1., b - a + 1)[:, None, None]
+            delta = lock[a:b + 1] - (lock[a] + u * (lock[b] - lock[a]))
+            dist = np.sum(delta ** 2, axis=2).max(axis=1)
+            return dist.max(), a + dist.argmax()
+        spans = {(0, len(lock) - 1): error(0, len(lock) - 1)}
+        while len(selected) < (21 if width == 4 else 14):
+            a, b = max(spans, key=spans.get)
+            deviation, mid = spans.pop((a, b))
+            if deviation < .22 ** 2:
+                break
+            selected.add(mid)
+            spans[a, mid] = error(a, mid)
+            spans[mid, b] = error(mid, b)
+        lock = lock[sorted(selected)]
+        start = len(v)
+        v.extend(lock.reshape(-1, 3))
+        for row in range(len(lock)):
+            uv.extend((.5 + .48 * np.cos(col * 2 * np.pi / width), row / (len(lock) - 1)) for col in range(width))
+            if row == 0:
+                continue
+            for col in range(width):
+                a = start + (row - 1) * width
+                b, c = a + col, a + (col + 1) % width
+                t.extend(((b, c, c + width), (c + width, b + width, b)))
+    # Weld collapsed tip rings, then make_mesh removes zero-area triangles.
+    v, original, remap = np.unique(np.array(v), axis=0, return_index=True, return_inverse=True)
+    t = remap[np.array(t)]
+    return dict(v=v, t=t, uv=np.array(uv)[original][t], source=v)
+
+
 def make_mesh(obj, skull):
     v = skull.fit(obj)
     t = obj['t']
@@ -223,7 +300,8 @@ def build(folder):
     head = preview_head(folder)
     atlas = Image.new('RGBA', (8 * 112, 5 * 112))
     for i in range(1, 41):
-        hair = make_mesh(np.load(folder / f'{i}.npz'), skull)
+        obj = curl_mesh(i) if i in CURLS else np.load(folder / f'{i}.npz')
+        hair = make_mesh(obj, skull)
         write_asset(i, *hair)
         atlas.paste(portrait(head, hair), ((i - 1) % 8 * 112, (i - 1) // 8 * 112))
     atlas.save(ROOT / 'Resources/P09Previews/StylizedHair.png')

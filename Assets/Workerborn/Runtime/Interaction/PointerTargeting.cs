@@ -278,10 +278,10 @@ namespace Workerborn
             }
 
             var ui = hoveredUi = UiAt(cursor);
-            if (game.IsAppearanceEditing)
+            if (game.IsAppearanceEditing || game.InOpeningStorm)
             {
-                // Editing is stationary. A left drag belongs to the camera,
-                // never to the hidden floor or any world interaction.
+                // Keep the UI and camera live without highlighting targets
+                // behind the editor or through the opening snowstorm.
                 currentTarget = pressTarget = rightTarget = default;
                 ShowCursor(game.CameraRig.IsOrbiting ? InteractionCursor.Orbit : InteractionCursor.Default);
                 return;

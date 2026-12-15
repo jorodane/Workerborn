@@ -3,12 +3,16 @@ using UnityEngine;
 
 namespace Workerborn
 {
+    [DefaultExecutionOrder(125)]
     internal sealed class P09StylizedHair : MonoBehaviour
     {
         private static readonly int MainColor = Shader.PropertyToID("_Color");
         private static readonly int AccentColor = Shader.PropertyToID("_Color3rd");
         private SkinnedMeshRenderer hair;
         private Mesh sourceMesh;
+        private P09CurlGuides guides;
+        internal Transform[] GuideRoots => guides?.Roots;
+        private void LateUpdate() => guides?.FollowPose();
         private MaterialPropertyBlock colors;
         private readonly P09TintMaterials dyes = new P09TintMaterials();
         private Material nativeHair, surface;
@@ -17,33 +21,32 @@ namespace Workerborn
             renderer.transform.parent != null && renderer.transform.parent.TryGetComponent<P09StylizedHair>(out var style) &&
             style.hair == renderer;
 
+        private static bool Hide(P09StylizedHair attached)
+        {
+            if (attached != null && attached.gameObject.activeSelf)
+            {
+                if (attached.hair != null)
+                    attached.GetComponentInParent<P09ClothRig>()?.ReleaseHair(attached.hair);
+                attached.gameObject.SetActive(false);
+            }
+            return false;
+        }
+
         internal static bool Show(Transform root, CharacterLook look, bool visible)
         {
             var attached = root.GetComponentInChildren<P09StylizedHair>(true);
             if (!visible || look.hair <= CharacterLook.NativeHairCount)
-            {
-                if (attached != null)
-                    attached.gameObject.SetActive(false);
-                return false;
-            }
+                return Hide(attached);
 
             var animator = root.GetComponentInChildren<Animator>(true);
             var library = P09StylizedHairLibrary.Shared;
             if (animator == null || !animator.isHuman || animator.avatar == null || !animator.avatar.isValid ||
                 library == null || library.Material == null)
-            {
-                if (attached != null)
-                    attached.gameObject.SetActive(false);
-                return false;
-            }
+                return Hide(attached);
             var head = animator.GetBoneTransform(HumanBodyBones.Head);
             var chest = animator.GetBoneTransform(HumanBodyBones.UpperChest) ?? animator.GetBoneTransform(HumanBodyBones.Chest);
             if (head == null || chest == null || library.RiggedMesh(look.hair, look.Male, head, chest) is not { } mesh)
-            {
-                if (attached != null)
-                    attached.gameObject.SetActive(false);
-                return false;
-            }
+                return Hide(attached);
 
             if (attached == null)
             {
@@ -61,6 +64,7 @@ namespace Workerborn
                 // with its team when changing style.
                 if (attached.hair != null)
                 {
+                    attached.GetComponentInParent<P09ClothRig>()?.ReleaseHair(attached.hair);
                     attached.hair.gameObject.SetActive(false);
                     if (Application.isPlaying)
                         Destroy(attached.hair.gameObject);
@@ -74,7 +78,9 @@ namespace Workerborn
                 skin.sharedMesh = mesh;
                 skin.sharedMaterial = library.Material;
                 skin.rootBone = animator.transform;
-                skin.bones = new[] { head, chest };
+                attached.guides = P09CurlGuides.Needed(mesh) ? new P09CurlGuides(skin, head, chest) : null;
+                if (attached.guides == null)
+                    skin.bones = new[] { head, chest };
                 Bounds bounds = mesh.bounds;
                 bounds.Expand(new Vector3(.38f, .18f, .38f));
                 skin.localBounds = bounds;

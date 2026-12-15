@@ -1527,6 +1527,53 @@ namespace Workerborn.Tests
 
 #if !UNITY_SERVER
         [UnityTest]
+        public IEnumerator Curl39CanMoveAndSwitchDuringAndAfterBuild()
+        {
+            var look = new CharacterLook { body = 0, hair = 39, face = 1 };
+            var model = CharacterAssembler.Build(game.Settings.Player, null, look);
+            try
+            {
+                var camera = game.WorldCamera.transform;
+                model.transform.position = camera.position + camera.forward * 3f - Vector3.up * 1.25f;
+                var deformation = model.GetComponent<CharacterDeformation>();
+                void Switch(int style)
+                {
+                    look = look.With(AppearanceControl.Hair, style);
+                    P09Wardrobe.Apply(model.transform, look);
+                    deformation.ApplyLook(look, true);
+                }
+                foreach (var style in new[] { 39, 33, 39, 6, 39 })
+                {
+                    Switch(style);
+                    yield return null;
+                    model.transform.position += camera.right * .075f;
+                    yield return null;
+                }
+                var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(P09StylizedHair.Owns);
+                var source = skin.sharedMesh;
+                MagicaCloth Team() => model.GetComponentsInChildren<MagicaCloth>()
+                    .SingleOrDefault(c => c.name == "Cloth - " + skin.name);
+                yield return Until(() => Team() is { } team && team.IsValid(), 10f);
+                var settings = Team().SerializeData;
+                Assert.That(settings.clothType, Is.EqualTo(ClothProcess.ClothType.BoneCloth));
+                Assert.That(settings.rootBones.Count, Is.EqualTo(8));
+                Assert.That(settings.sourceRenderers, Is.Empty);
+                for (int frame = 0; frame < 25; frame++)
+                {
+                    model.transform.Rotate(Vector3.up, 4f);
+                    model.transform.position -= camera.right * .015f;
+                    yield return null;
+                    Assert.That(skin.sharedMesh, Is.SameAs(source));
+                    Assert.That(skin.bones.All(b => b != null && float.IsFinite(b.position.y)), Is.True);
+                }
+                Switch(2);
+                yield return null;
+                Assert.That(model.GetComponentsInChildren<SkinnedMeshRenderer>().Any(P09StylizedHair.Owns), Is.False);
+            }
+            finally { UnityEngine.Object.Destroy(model); }
+        }
+
+        [UnityTest]
         public IEnumerator LongHairStaysNearItsFittedPoseWhenClothStarts()
         {
             var look = new CharacterLook { body = 0, hair = 43, face = 1 };

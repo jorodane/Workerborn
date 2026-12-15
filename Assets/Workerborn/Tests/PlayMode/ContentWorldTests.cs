@@ -120,16 +120,28 @@ namespace Workerborn.Tests
             Assert.That(menu.GetComponentsInChildren<RawImage>().Count(image => image.name == "Portrait" && image.texture != null), Is.EqualTo(2));
             yield return Until(() => forest.Guest.CurrentAction == (int)WorkerMotion.Idle, 8f);
             var atTable = forest.Guest;
+            var mark = atTable.transform.position;
             Click(solo.name);
             Assert.That(forest.Guest, Is.SameAs(atTable));
             Assert.That(Find("이대로 시작").interactable, Is.False);
-            yield return Until(() => atTable != null && atTable.CurrentAction == (int)WorkerMotion.Walk, 5f);
+            yield return Until(() => atTable != null && atTable.CurrentAction == (int)WorkerMotion.Walk &&
+                Vector3.Distance(atTable.transform.position, mark) > .3f, 5f);
+            Click(solo.name);
+            Assert.That(forest.Guest, Is.SameAs(atTable));
+            Assert.That(forest.TravelerCount, Is.EqualTo(1));
+            yield return Until(() => Vector3.Distance(atTable.transform.position, mark) < .02f, 2f);
+            Assert.That(forest.Guest, Is.SameAs(atTable), "Re-selecting must turn around the original traveler");
+            Click(solo.name);
             yield return Until(() => forest.Guest == null, 8f);
             Click(host.name);
             yield return Until(() => forest.Guest.CurrentAction == (int)WorkerMotion.Idle, 8f);
             var previous = forest.Guest;
             Click(solo.name);
-            Assert.That(forest.Guest, Is.SameAs(previous));
+            Assert.That(forest.TravelerCount, Is.EqualTo(2));
+            var incoming = forest.Guest;
+            Assert.That(incoming, Is.Not.SameAs(previous));
+            yield return Until(() => previous != null && previous.CurrentAction == (int)WorkerMotion.Walk &&
+                incoming.CurrentAction == (int)WorkerMotion.Walk, 2f);
             yield return Until(() => forest.Guest != null && forest.Guest != previous &&
                 forest.Guest.CurrentAction == (int)WorkerMotion.Idle, 10f);
             Click("캐릭터 삭제");
@@ -164,7 +176,9 @@ namespace Workerborn.Tests
             Assert.That(forest.Guest, Is.SameAs(atFire));
             Assert.That(atFire.IsStandingUp, Is.True);
             Click(solo.name);
-            Assert.That(forest.Guest, Is.SameAs(atFire));
+            Assert.That(forest.TravelerCount, Is.EqualTo(2));
+            Assert.That(forest.Guest, Is.Not.SameAs(atFire));
+            Assert.That(forest.Guest.CurrentAction, Is.EqualTo((int)WorkerMotion.Walk));
             yield return Until(() => atFire != null && atFire.CurrentAction == (int)WorkerMotion.Walk, 5f);
             yield return Until(() => forest.Guest != null && forest.Guest != atFire &&
                 forest.Guest.CurrentAction == (int)WorkerMotion.GroundSit, 10f);
@@ -251,6 +265,10 @@ namespace Workerborn.Tests
             Vector3 center = camera.WorldToViewportPoint(rig.AppearanceHeadFocus);
             Assert.That(center.x, Is.EqualTo(.5f).Within(.03f));
             Assert.That(center.y, Is.EqualTo(.5f).Within(.03f));
+            var eyes = editor.AppearanceActor.Animator.GetComponentsInChildren<Transform>()
+                .First(t => t.name == "eye_L");
+            Assert.That(camera.WorldToViewportPoint(eyes.position).y, Is.InRange(.39f, .61f),
+                "The actual eyes must be near the middle, even when the nominal character height differs");
             float facePitch = rig.CaptureOrbit().Pitch;
             rig.ZoomBy(-480f);
             yield return Until(() => rig.Distance > 1.5f, 2f);
@@ -318,6 +336,9 @@ namespace Workerborn.Tests
             Assert.That(party.Length, Is.EqualTo(3));
             Assert.That(party.All(n => game.NpcQuestState(n.CharacterId) != null && n.IsWalking), Is.True);
             Assert.That(game.Worker.IsWalking, Is.True);
+            Assert.That(game.InOpeningStorm, Is.True);
+            Assert.That(game.WalkPace(game.Worker), Is.LessThan(.55f));
+            Assert.That(party.All(n => game.WalkPace(n) == game.WalkPace(game.Worker)), Is.True);
             Assert.That(game.ControlsBlocked, Is.True);
             Assert.That(game.Hud.ConversationTarget, Is.SameAs(game.CampLeader));
             Assert.That(game.Hud.CurrentDialogue.LineActor, Is.SameAs(game.CampLeader.GetComponent<HarvestWorker>()));
@@ -337,12 +358,19 @@ namespace Workerborn.Tests
                 var trail = Trail();
                 Assert.That(trail.bounds.Contains(trail.vertices[0]), Is.True);
                 Assert.That(trail.bounds.Contains(trail.vertices[7]), Is.True);
-                Assert.That(trail.uv2[0].x, Is.LessThanOrEqualTo(Time.time));
+                var stamps = new List<Vector4>();
+                trail.GetUVs(1, stamps);
+                Assert.That(stamps[0].x, Is.LessThanOrEqualTo(Time.time));
+                Assert.That(stamps[0].y, Is.GreaterThan(0f));
+                Assert.That(stamps[0].z, Is.EqualTo((float)FootingSurface.Snow));
+                Assert.That(Mathf.Abs(stamps[0].w), Is.EqualTo(1f));
             }
 #endif
             game.Hud.CloseDialogue();
             Assert.That(game.Hud.IsDialogueOpen, Is.False);
             Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
+            Assert.That(game.InOpeningStorm, Is.False);
+            Assert.That(game.WalkPace(game.Worker), Is.EqualTo(1f));
 
             VillageSession.Instance.ReturnToMenu();
             yield return Until(() => SceneManager.GetActiveScene().path == menuPath && Object.FindFirstObjectByType<FrontEndMenu>() != null, 10f);
@@ -510,7 +538,11 @@ namespace Workerborn.Tests
             Assert.That(game.AvailableQuestWalk(game.CampLeader), Is.Not.Null);
             Assert.That(game.RelatedQuests(game.CampLeader).Any(quest => quest.Mark == QuestNpcMark.Available), Is.False);
             Assert.That(game.Hud.CurrentDialogue?.WalkQuest?.Kind, Is.EqualTo(QuestKind.CampArrival));
-            yield return Until(() => game.State.CampArrivalComplete, 25f);
+            var openingLine = game.Hud.CurrentDialogue.Line;
+            yield return Until(() => game.Hud.CurrentDialogue?.Line != openingLine, 12f);
+            Assert.That(game.InOpeningStorm, Is.True);
+            yield return Until(() => game.State.CampArrivalComplete, 32f);
+            Assert.That(game.InOpeningStorm, Is.False);
             Assert.That(game.State.CanBeginCampWork, Is.True);
             var dialogue = Object.FindFirstObjectByType<ConversationWindowView>();
             var prose = dialogue.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Dialogue");

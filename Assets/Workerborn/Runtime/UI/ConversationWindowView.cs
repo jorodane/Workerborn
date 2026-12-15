@@ -59,6 +59,7 @@ namespace Workerborn
         private const float HorizontalPadding = 16f;
         private const float VerticalPadding = 30f;
         private const float MaximumWidth = 504f;
+        internal bool WalkLineVisible => IsOpen && !HasMorePages && body.maxVisibleCharacters >= pageEnd;
         internal bool CanLeave => IsOpen && !waitingForWorldReply && (interaction?.WalkQuest != null ||
             !HasMorePages && interaction?.HasNextLine != true);
 
@@ -117,8 +118,8 @@ namespace Workerborn
             Refresh();
             if (alreadySpeaking)
             {
-                // The shot opens in the middle of this line. Leave it
-                // unconfirmed so the player still controls the next page.
+                // The shot opens mid-sentence. Start the reading timer
+                // after the reveal, with the whole line already visible.
                 body.maxVisibleCharacters = pageEnd;
                 ShowPageChoices();
             }

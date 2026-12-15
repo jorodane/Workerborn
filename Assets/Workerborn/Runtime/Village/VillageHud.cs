@@ -77,7 +77,7 @@ namespace Workerborn
         public bool IsDialogueOpen => dialogueTarget != null;
         public bool IsShopOpen => dialogueInteraction?.HasShop == true && views.TryGetValue("shop", out var shop) && shop.IsOpen;
         public bool WorldActionsLocked => IsShopOpen || HasQuantityPrompt;
-        public bool AllowsGroundItems => game != null && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
+        public bool AllowsGroundItems => game != null && !game.InOpeningStorm && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
         public bool HasQuantityPrompt => views.TryGetValue("quantity", out var quantity) && quantity.IsOpen;
         internal bool TradeQuantityOpen => views.TryGetValue("quantity", out var quantity) &&
             quantity is QuantityWindowView { IsOpen: true, IsTrade: true };
@@ -187,12 +187,40 @@ namespace Workerborn
             toast.alpha = fadeIn * fadeOut;
         }
 
+        private readonly List<(CanvasGroup Group, float Alpha, bool Raycasts)> openingWidgets = new();
+
+        internal void SetOpeningShot(bool active)
+        {
+            if (active)
+            {
+                foreach (Component widget in new Component[] { characterStatus, clock, minimap, questProgress,
+                    eraObjective, mapSchedule, shortcutControls, itemShortcuts, shiftShortcuts, pickupNames })
+                {
+                    if (widget == null)
+                        continue;
+                    if (!widget.TryGetComponent<CanvasGroup>(out var group))
+                        group = widget.gameObject.AddComponent<CanvasGroup>();
+                    openingWidgets.Add((group, group.alpha, group.blocksRaycasts));
+                    group.alpha = 0f;
+                    group.blocksRaycasts = false;
+                }
+                return;
+            }
+            foreach (var original in openingWidgets)
+                if (original.Group != null)
+                {
+                    original.Group.alpha = original.Alpha;
+                    original.Group.blocksRaycasts = original.Raycasts;
+                }
+            openingWidgets.Clear();
+        }
+
         private void UpdateAreaAnnouncement()
         {
             if (areaAnnouncement == null)
                 return;
             float now = Time.unscaledTime;
-            if (!game.IsWorldTransitioning)
+            if (!game.IsWorldTransitioning && !game.InOpeningStorm)
             {
                 var area = game.CurrentArea;
                 bool newArea = area.Source != announcedArea;
@@ -259,6 +287,8 @@ namespace Workerborn
                 return;
             }
 
+            if (game.InOpeningStorm)
+                return;
             if (WorkerbornInput.Pressed("Gameplay/Inventory"))
                 ToggleWindow("inventory");
             if (WorkerbornInput.Pressed("Gameplay/Quests"))

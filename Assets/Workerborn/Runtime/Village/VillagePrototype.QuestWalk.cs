@@ -7,6 +7,10 @@ namespace Workerborn
     {
         private const float WalkSpeechRange = 8f;
         private ConversationInteraction activeQuestWalk;
+        private HashSet<HarvestWorker> arrivalParty;
+        internal bool InOpeningStorm => arrivalParty != null && InArrivalDialogue;
+        internal float WalkPace(HarvestWorker traveler) =>
+            arrivalParty != null && arrivalParty.Contains(traveler) ? .43f : 1f;
         private float walkSpeechSeconds;
         private int walkSpeechRevision;
 
@@ -43,6 +47,12 @@ namespace Workerborn
 
             // Run the same quest assignments and navigation as subsequent
             // frames, including the companions' authored formation offsets.
+            arrivalParty = new HashSet<HarvestWorker> { worker, leader };
+            hud.SetOpeningShot(true);
+#if !UNITY_SERVER
+            if (HasSnowCover)
+                ArrivalSnowstorm.Begin(this);
+#endif
             target.Routine.TickSchedule();
             // Stagger the strides instead of starting everyone on the same foot.
             var companions = quest.WalkAndTalk.Companions;
@@ -53,12 +63,13 @@ namespace Workerborn
                 var companion = QuestResident(companions[i]);
                 if (companion == null)
                     continue;
+                arrivalParty.Add(companion);
                 companion.GetComponent<NpcRoutine>()?.TickSchedule();
                 companion.RestoreWalkPose((i + 1) * step);
             }
             worker.UpdateDialogueFollow();
             worker.RestoreWalkPose(1f - step);
-            TryWorldTransition(null);
+            TryWorldTransition(null, revealSeconds: TitleSettingsView.ReducedMotion ? .7f : 3.8f);
             SaveGame(false);
         }
 
@@ -106,6 +117,7 @@ namespace Workerborn
         {
             if (activeQuestWalk != interaction || !interaction.IsActive)
                 return false;
+            EndOpeningShot();
             interaction.DetachParticipants();
             ResetWalkSpeech(interaction);
             return true;
@@ -117,8 +129,17 @@ namespace Workerborn
             walkSpeechSeconds = 0f;
         }
 
+        private void EndOpeningShot()
+        {
+            if (arrivalParty == null)
+                return;
+            arrivalParty = null;
+            hud.SetOpeningShot(false);
+        }
+
         private void EndQuestWalk()
         {
+            EndOpeningShot();
             activeQuestWalk?.End();
             activeQuestWalk = null;
         }
@@ -234,7 +255,7 @@ namespace Workerborn
                     WalkCompanionsArrived(walk, interaction.Partner),
                     checkpoint.RequirementsMet(State, target.CurrentActivity, quest.DialogueStage(State))))
             {
-                if (NearbyWalkSpeech == interaction)
+                if (NearbyWalkSpeech == interaction || InOpeningStorm && interaction.HasWalkLineToConfirm)
                     AdvanceWalkSpeech(interaction);
                 return;
             }
@@ -271,7 +292,8 @@ namespace Workerborn
             if (walkSpeechRevision != interaction.SequenceLineRevision)
                 ResetWalkSpeech(interaction);
             walkSpeechSeconds += Time.unscaledDeltaTime;
-            if (walkSpeechSeconds < ConversationInteraction.ReadingSeconds(interaction.Line) || !interaction.ConfirmWalkLine())
+            if (walkSpeechSeconds < ConversationInteraction.ReadingSeconds(interaction.Line) ||
+                InOpeningStorm && !hud.WalkLineVisible || !interaction.ConfirmWalkLine())
                 return;
             if (interaction.TryAdvanceLine(out var actor, out var line))
                 interaction.PlayLineGesture(actor, line, ConversationInteraction.GestureSeconds(line));

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Workerborn
@@ -27,15 +28,23 @@ namespace Workerborn
         private Quaternion from;
         private float startedAt, firePower, campPower;
         private Arm cookArm;
-        private Transform guestMark;
-        private WorkerAnimation guest;
-        private float arrivalDelay, turnAngle;
-        private PortableCharacter shown, requested;
-        private bool departing;
-        private Vector3 ExitPoint => guestMark.position +
-            guestMark.parent.right * (1.04f + .82f * view.aspect) - guestMark.parent.forward * .54f;
+        private sealed class Traveler
+        {
+            internal PortableCharacter Profile;
+            internal WorkerAnimation Motion;
+            internal Transform Mark;
+            internal float Delay;
+            internal bool Leaving, Passing;
+        }
 
-        internal WorkerAnimation Guest => guest;
+        private readonly List<Traveler> travelers = new List<Traveler>(2);
+        private PortableCharacter requested;
+        private Transform GuestMark => target == camp ? campMark : workshopMark;
+        private Vector3 Edge(Transform mark, float depth) => mark.position +
+            mark.parent.right * (1.04f + .82f * view.aspect) + mark.parent.forward * depth;
+
+        internal WorkerAnimation Guest => travelers.Find(t => !t.Leaving)?.Motion ?? travelers.Find(t => t.Leaving)?.Motion;
+        internal int TravelerCount => travelers.Count;
 
         private void Awake()
         {
@@ -84,92 +93,104 @@ namespace Workerborn
 
         internal void ShowGuest(PortableCharacter selected)
         {
-            // Only the last request survives a rapid series of selections.
-            // The current traveler keeps their own mark until off camera.
             requested = selected;
-            if (guest == null)
+            foreach (var traveler in travelers)
             {
-                if (requested != null)
-                    Enter();
-                return;
-            }
-            if (departing || selected == shown && guestMark == (target == camp ? campMark : workshopMark))
-                return;
+                bool leaving = selected == null || traveler.Mark != GuestMark ||
+                    traveler.Profile.id != selected.id || !traveler.Profile.look.Equals(selected.look);
+                if (traveler.Leaving == leaving)
+                    continue;
 
-            departing = true;
-            guest.ClearGaze();
-            // Idle starts the matching rise clip, including reversing a
-            // partially played sit-down if the selection changes mid-motion.
-            guest.SetAction((int)WorkerMotion.Idle);
-            turnAngle = Vector3.SignedAngle(guest.transform.forward, ExitPoint - guest.transform.position, Vector3.up);
+                // Reverse from the current position, including an unfinished exit.
+                traveler.Leaving = leaving;
+                traveler.Delay = 0f;
+                traveler.Motion.ClearGaze();
+                traveler.Motion.StopStandingTurn();
+                traveler.Motion.SetAction((int)WorkerMotion.Idle);
+                var mark = traveler.Mark;
+                var local = mark.parent.InverseTransformDirection(traveler.Motion.transform.position - mark.position);
+                traveler.Passing = leaving && local.x < .78f;
+            }
+            TryEnter();
         }
 
-        private void Enter()
+        private void TryEnter()
         {
-            shown = requested;
-            departing = false;
+            // Keep at most two live rigs. Rapid clicks replace the pending
+            // selection, and either visible traveler can still turn back.
+            if (requested == null || travelers.Count >= 2 || travelers.Exists(t => !t.Leaving))
+                return;
+
             var root = new GameObject("Arriving traveler").transform;
-            bool seated = target == camp;
-            guestMark = seated ? campMark : workshopMark;
-            root.SetParent(guestMark.parent, false);
-            Vector3 end = guestMark.position;
-            // Begin outside the right edge of the final shot, also on ultrawide displays.
-            var approach = ExitPoint;
-            root.SetPositionAndRotation(approach, Quaternion.LookRotation(end - approach));
-            guest = root.gameObject.AddComponent<WorkerAnimation>();
-            Bind(guest, settings.Player, shown.look);
-            guest.SetAction((int)WorkerMotion.Walk);
-            arrivalDelay = Mathf.Max(0f, startedAt + .78f - Time.unscaledTime);
+            var mark = GuestMark;
+            root.SetParent(mark.parent, false);
+            Vector3 approach = Edge(mark, .12f);
+            root.SetPositionAndRotation(approach, Quaternion.LookRotation(mark.position - approach));
+            var motion = root.gameObject.AddComponent<WorkerAnimation>();
+            Bind(motion, settings.Player, requested.look);
+            motion.SetAction((int)WorkerMotion.Walk);
+            travelers.Add(new Traveler
+            {
+                Profile = requested, Mark = mark, Motion = motion,
+                Delay = TitleSettingsView.ReducedMotion ? 0f : Mathf.Max(0f, startedAt + .62f - Time.unscaledTime)
+            });
         }
 
-        private void UpdateGuest(float dt)
+        private void UpdateGuests(float dt)
         {
-            if (guest == null)
-                return;
-            Transform actor = guest.transform;
-            if (departing)
+            for (int i = travelers.Count - 1; i >= 0; i--)
             {
-                if (guest.IsStandingUp)
-                    return;
-                Vector3 exit = ExitPoint;
-                if ((exit - actor.position).sqrMagnitude > .0001f)
+                var traveler = travelers[i];
+                var motion = traveler.Motion;
+                if ((traveler.Delay -= dt) > 0f || motion.IsStandingUp)
+                    continue;
+                var actor = motion.transform;
+                var mark = traveler.Mark;
+                // Leave on the near side of the shot so the two walkers
+                // pass shoulder to shoulder instead of crossing at the mark.
+                Vector3 end = !traveler.Leaving ? mark.position : traveler.Passing ?
+                    mark.position + mark.parent.right * .78f - mark.parent.forward * .68f : Edge(mark, -.74f);
+                Vector3 delta = end - actor.position;
+                if (delta.sqrMagnitude > .0001f)
                 {
-                    var direction = Quaternion.LookRotation(exit - actor.position);
-                    actor.rotation = Quaternion.RotateTowards(actor.rotation, direction, dt * 320f);
-                    float remaining = Quaternion.Angle(actor.rotation, direction);
-                    if (remaining > 1f)
+                    var heading = Quaternion.LookRotation(delta);
+                    actor.rotation = Quaternion.RotateTowards(actor.rotation, heading, dt * 540f);
+                    if (Quaternion.Angle(actor.rotation, heading) > 48f)
+                        continue;
+                    // Let the seated traveler finish standing before occupying the spot.
+                    var other = travelers.Count == 2 ? travelers[1 - i] : null;
+                    if (!traveler.Leaving && delta.sqrMagnitude < .67f && other != null &&
+                        other.Mark == mark && (other.Motion.transform.position - mark.position).sqrMagnitude < .36f)
                     {
-                        guest.SampleStandingTurn(turnAngle, 1f - remaining / Mathf.Max(1f, Mathf.Abs(turnAngle)));
-                        return;
+                        motion.SetAction((int)WorkerMotion.Idle);
+                        continue;
                     }
-                    guest.StopStandingTurn();
-                    guest.SetAction((int)WorkerMotion.Walk);
-                    actor.position = Vector3.MoveTowards(actor.position, exit, 1.65f * dt);
-                    return;
+                    float speed = traveler.Leaving ? 2.28f : 2.08f;
+                    motion.SetWalkPace(speed / 1.65f);
+                    motion.SetAction((int)WorkerMotion.Walk);
+                    actor.position = Vector3.MoveTowards(actor.position, end, dt * speed);
+                    continue;
                 }
-
-                guest.gameObject.SetActive(false);
-                Destroy(guest.gameObject);
-                guest = null;
-                shown = null;
-                departing = false;
-                if (requested != null)
-                    Enter();
-                return;
+                if (traveler.Passing)
+                {
+                    traveler.Passing = false;
+                    continue;
+                }
+                if (traveler.Leaving)
+                {
+                    motion.gameObject.SetActive(false);
+                    Destroy(motion.gameObject);
+                    travelers.RemoveAt(i);
+                    continue;
+                }
+                actor.rotation = Quaternion.RotateTowards(actor.rotation, mark.rotation, 480f * dt);
+                if (Quaternion.Angle(actor.rotation, mark.rotation) < 1f)
+                {
+                    motion.SetAction((int)(mark == campMark ? WorkerMotion.GroundSit : WorkerMotion.Idle));
+                    motion.SetGazeTarget(view.transform.position, .53f);
+                }
             }
-            if ((arrivalDelay -= dt) > 0f)
-                return;
-            Quaternion facing = guestMark.rotation;
-            Vector3 end = guestMark.position;
-            actor.position = Vector3.MoveTowards(actor.position, end, 1.52f * dt);
-            if ((actor.position - end).sqrMagnitude > .18f)
-                return;
-            actor.rotation = Quaternion.RotateTowards(actor.rotation, facing, dt * 260f);
-            if (actor.position == end && Quaternion.Angle(actor.rotation, facing) < 1f)
-            {
-                guest.SetAction((int)(guestMark == campMark ? WorkerMotion.GroundSit : WorkerMotion.Idle));
-                guest.SetGazeTarget(view.transform.position, .53f);
-            }
+            TryEnter();
         }
 
         private void LateUpdate()
@@ -182,7 +203,7 @@ namespace Workerborn
                 return;
             float time = Time.unscaledTime;
             Frame(TitleSettingsView.ReducedMotion ? 1f : Mathf.Clamp01((time - startedAt) / .92f));
-            UpdateGuest(Time.unscaledDeltaTime);
+            UpdateGuests(Time.unscaledDeltaTime);
 
             flame.intensity = firePower * (1f + .075f * Mathf.Sin(time * 9.1f) + .048f * Mathf.Sin(time * 17f));
             campFlame.intensity = campPower * (1f + .09f * Mathf.Sin(time * 7.3f) + .06f * Mathf.Sin(time * 15f));

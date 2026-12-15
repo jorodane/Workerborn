@@ -71,6 +71,11 @@ namespace Workerborn
             {
                 if (!renderer.enabled)
                     continue;
+#if !UNITY_SERVER
+                // The dynamic halo around a moving lock is not part of stature.
+                if (renderer is SkinnedMeshRenderer skin && P09StylizedHair.Owns(skin))
+                    continue;
+#endif
                 var part = renderer.GetComponentInParent<CharacterPartInstance>();
                 if (part != null && (part.Definition.Slot == CharacterPartSlot.RightHand || part.Definition.Slot == CharacterPartSlot.LeftHand))
                     continue;

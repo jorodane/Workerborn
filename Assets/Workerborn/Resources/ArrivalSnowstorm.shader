@@ -1,0 +1,73 @@
+Shader "Workerborn/Arrival Snowstorm"
+{
+    Properties { _Storm ("Strength, focus, motion", Vector) = (1,7.5,1,0) }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent+420" "RenderType"="Transparent" "DisableBatching"="True" }
+        Pass
+        {
+            Cull Off ZWrite Off ZTest Always
+            Blend SrcAlpha OneMinusSrcAlpha
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+                float4 _Storm;
+            CBUFFER_END
+
+            float4 Vert(float3 vertex : POSITION) : SV_POSITION { return float4(vertex.xy, 0.5, 1); }
+
+            float2 hashCell(float2 p)
+            {
+                float3 n = frac(p.xyx * float3(.1031, .1030, .0973));
+                n += dot(n, n.yzx + 33.33);
+                return frac((n.xx + n.yz) * n.zy);
+            }
+
+            float squall(float2 p)
+            {
+                float2 q = floor(p), f = smoothstep(0, 1, frac(p));
+                return lerp(lerp(hashCell(q).x, hashCell(q + float2(1,0)).x, f.x),
+                            lerp(hashCell(q + float2(0,1)).x, hashCell(q + 1).x, f.x), f.y);
+            }
+
+            float flakes(float2 p, float size, float speed, float time)
+            {
+                // Long axis points downwind. Different speeds give the
+                // fine distant snow and the near streaks independent motion.
+                float2 wind = float2(.944, .330);
+                p = float2(dot(p, wind), dot(p, float2(-wind.y, wind.x))) * size;
+                p.x -= time * speed;
+                float2 id = floor(p);
+                float2 r = hashCell(id);
+                float2 d = frac(p) - (.21 + r * .58);
+                d.x *= .28;
+                float width = max(.025, fwidth(p.y) * .75);
+                return (1 - smoothstep(.012, width + .032, length(d))) * smoothstep(.35, .94, r.y);
+            }
+
+            half4 Frag(float4 position : SV_POSITION) : SV_Target
+            {
+                // Other cameras (including the minimap) share the scene.
+                clip(.01 - length(TransformObjectToWorld(float3(0, 0, 0)) - _WorldSpaceCameraPos));
+                float2 uv = GetNormalizedScreenSpaceUV(position);
+                float2 p = (uv - .5) * float2(_ScaledScreenParams.x / _ScaledScreenParams.y, 1);
+                float time = _Time.y * _Storm.z;
+                float gust = squall(p * float2(1.8, 4.8) - float2(time * .54, time * .15));
+                float depth = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
+                float behind = depth - _Storm.y;
+                float mist = smoothstep(-1, 10 - 4 * gust, behind);
+                float sweep = time + .19 * sin(time * 1.36);
+                float snow = flakes(p, 17, 17, sweep) * .66 + flakes(p + .3, 32, 20, sweep) * .5
+                    + flakes(p, 53, 14, sweep) * .32;
+                snow *= _Storm.z * (.5 + gust);
+                float alpha = saturate(.09 + gust * .15 + mist * .91 + snow);
+                half3 pale = lerp(half3(.28,.36,.46), half3(.66,.73,.78), gust * .42 + mist * .38);
+                return half4(lerp(pale, 1, saturate(snow * 1.5)), _Storm.x * alpha);
+            }
+            ENDHLSL
+        }
+    }
+}

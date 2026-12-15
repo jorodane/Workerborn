@@ -20,8 +20,11 @@ namespace Workerborn
         private FootSupport support;
         private Vector3 previousFootingOrigin;
         private bool hasFootingOrigin;
-        private float strideDistance;
-        private bool? nextLeft;
+        private FootContact leftContact, rightContact;
+        private float sink, trailSeconds;
+        private bool snowCover;
+        private FootingSurface surface;
+        private Vector3 surfaceSample;
 
         private void BindSoles()
         {
@@ -91,44 +94,55 @@ namespace Workerborn
                 ResetFooting();
                 return;
             }
-            Vector3 adjustment = Vector3.up * offset;
+            if (!onStudioFloor && (!continuous || (surfaceSample - origin).sqrMagnitude > .16f ||
+                snowCover != village.HasSnowCover))
+            {
+                snowCover = village.HasSnowCover;
+                surfaceSample = origin;
+                surface = village.FootingAt(origin);
+            }
+            // Lower only the animated body. The nav agent and its footing
+            // reference stay on the original terrain, even while stationary.
+            float depth = onStudioFloor ? 0f : FootContact.Depth(surface);
+            sink = continuous ? Mathf.MoveTowards(sink, depth, .32f * elapsed) : depth;
+            Vector3 adjustment = Vector3.up * (offset - sink);
             var parent = animator.transform.parent;
             Change(animator.transform, parent != null ? parent.InverseTransformVector(adjustment) : adjustment, Vector3.one);
             previousFootingOrigin = origin;
             hasFootingOrigin = true;
 
-            if (!continuous || !traveling || village == null || !village.HasSnowCover)
+            if (!continuous || !traveling || onStudioFloor || !measured)
             {
-                strideDistance = 0f;
-                nextLeft = null;
+                ResetContacts();
                 return;
             }
-            float distance = moved.magnitude;
-            strideDistance += distance;
-            float stride = (running ? .57f : .36f) * HeightFactor;
-            if (strideDistance < stride || distance <= 0f)
-                return;
+            // The animator transform already includes this frame's lift.
+            // Sample each real sole at both ends against the local slope.
+            CheckSole(village, leftSole, ref leftContact, true);
+            CheckSole(village, rightSole, ref rightContact, false);
+        }
 
-            // A frame may miss sole contact entirely. Project that step onto
-            // the path instead of waiting indefinitely for the same foot.
-            Vector3 forward = moved / distance;
-            Vector3 across = Vector3.Cross(Vector3.up, forward);
-            while (strideDistance >= stride)
+        private void CheckSole(VillagePrototype village, Sole foot, ref FootContact contact, bool left)
+        {
+            Vector3 heel = foot.Heel, toe = foot.Toe;
+            if (!village.TryTerrainFooting(heel, out float rear) || !village.TryTerrainFooting(toe, out float front))
             {
-                strideDistance -= stride;
-                bool stampLeft = nextLeft ?? left <= right;
-                float side = (stampLeft ? -.075f : .075f) * HeightFactor;
-                Vector3 center = origin - forward * strideDistance + across * side;
-                if (measured && strideDistance < stride * .5f && (stampLeft ? left : right) + lift < .055f)
-                {
-                    Sole foot = stampLeft ? leftSole : rightSole;
-                    Vector3 planted = (foot.Heel + foot.Toe) * .5f;
-                    if (Mathf.Abs(Vector3.Dot(planted - center, forward)) < stride * .4f)
-                        center = planted;
-                }
-                village.LeaveSnowFootprint(center, forward, HeightFactor);
-                nextLeft = !stampLeft;
+                contact = default;
+                return;
             }
+            float now = Time.time;
+            // Measure pressure from the compressed surface. Otherwise an
+            // ankle inside powder would never clear the release threshold.
+            if (!contact.Land(heel.y - rear + sink, toe.y - front + sink, now))
+                return;
+            Vector3 center = (heel + toe) * .5f;
+            village.LeaveFootprint(center, toe - heel, HeightFactor, left, village.FootingAt(center),
+                GetInstanceID(), trailSeconds);
+        }
+
+        private void ResetContacts()
+        {
+            leftContact = rightContact = default;
         }
 
         internal struct FootSupport
@@ -168,8 +182,8 @@ namespace Workerborn
         private void ResetFooting()
         {
             hasFootingOrigin = false;
-            strideDistance = 0f;
-            nextLeft = null;
+            sink = 0f;
+            ResetContacts();
         }
     }
 }

@@ -46,7 +46,8 @@ namespace Workerborn
         // needs separate front supports with a shallower profile on type 2.
         private static Volume[] CreateVolumes(bool isMale)
         {
-            float back = isMale ? -.012f : 0f;
+            float back = isMale ? -.014f : 0f;
+            float ribWidth = isMale ? .043f : .037f;
             float shoulderBlade = isMale ? -.026f : -.023f;
             float front = isMale ? .039f : .062f;
             float radius = isMale ? .043f : .052f;
@@ -63,9 +64,9 @@ namespace Workerborn
                 new Volume(HumanBodyBones.RightUpperArm, .208f, 1.242f, -.029f, isMale ? .038f : .035f),
                 new Volume(HumanBodyBones.UpperChest, -.042f, 1.195f, .016f, .058f),
                 new Volume(HumanBodyBones.UpperChest, .042f, 1.195f, .016f, .058f),
-                new Volume(HumanBodyBones.UpperChest, 0f, 1.224f, isMale ? -.027f : -.013f, isMale ? .073f : .071f),
-                new Volume(HumanBodyBones.Chest, -.037f, 1.167f, back, .073f),
-                new Volume(HumanBodyBones.Chest, .037f, 1.167f, back, .073f),
+                new Volume(HumanBodyBones.UpperChest, 0f, 1.224f, isMale ? -.027f : -.015f, .073f),
+                new Volume(HumanBodyBones.Chest, -ribWidth, 1.167f, back, isMale ? .076f : .073f),
+                new Volume(HumanBodyBones.Chest, ribWidth, 1.167f, back, isMale ? .076f : .073f),
                 new Volume(HumanBodyBones.Chest, -.055f, 1.161f, front, radius),
                 new Volume(HumanBodyBones.Chest, .055f, 1.161f, front, radius),
                 new Volume(HumanBodyBones.Spine, 0f, 1.087f, .014f + back * .5f, .067f - back * .5f),

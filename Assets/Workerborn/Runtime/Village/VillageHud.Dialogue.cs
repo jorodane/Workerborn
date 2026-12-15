@@ -8,6 +8,8 @@ namespace Workerborn
     {
         private ConversationInteraction dialogueInteraction;
         private VillageInteractable dialogueTarget => dialogueInteraction?.Target;
+        internal bool WalkLineVisible => views.TryGetValue("conversation", out var panel) &&
+            panel is ConversationWindowView { WalkLineVisible: true };
         internal bool DialogueStartedInReach { get; private set; }
         internal VillageInteractable ConversationTarget => dialogueTarget;
         internal ConversationInteraction CurrentDialogue => dialogueInteraction;

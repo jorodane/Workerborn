@@ -134,6 +134,8 @@ namespace Workerborn
         private CharacterLook look;
         private Vector3 baseVisualScale;
         private float restLegSpan;
+        private float eyeHeight;
+        internal float StandingEyeHeight => eyeHeight * Mathf.Abs(transform.lossyScale.y);
         private Transform hips, waist, chest, head, leftFoot, rightFoot;
         private bool configured, keepFeetGrounded = true;
         private float liveFullness, displayedFullness;
@@ -341,10 +343,11 @@ namespace Workerborn
 
         internal void SetFullness(float value) => liveFullness = CharacterLook.UnitInterval(value);
 
-        internal void SetMotionContext(bool grounded, WorkerMotion motion, HarvestWorker worker, CharacterActor actor)
+        internal void SetMotionContext(bool grounded, WorkerMotion motion, HarvestWorker worker, CharacterActor actor, float trailDuration)
         {
             keepFeetGrounded = grounded;
 #if !UNITY_SERVER
+            trailSeconds = trailDuration;
             footingMotion = motion;
             footingWorker = worker;
             footingActor = actor;
@@ -505,7 +508,14 @@ namespace Workerborn
                 torso = skull.MultiplyPoint3x4(Vector3.zero).y - pelvis.MultiplyPoint3x4(Vector3.zero).y;
             }
             restLegSpan = leg;
-            return new CharacterProportions(shape, leg, torso);
+            var sizes = new CharacterProportions(shape, leg, torso);
+            // Use the same sole plane as BindSole. Renderer bounds include
+            // hair and culling padding, and the live head bobs during idle.
+            eyeHeight = library != null && library.TryRestBone("eye_L", out var eye)
+                ? eye.MultiplyPoint3x4(Vector3.zero).y - .015f +
+                    leg * (sizes.Legs - 1f) + torso * (sizes.Torso - 1f)
+                : 0f;
+            return sizes;
         }
 
         private void FollowDeformedHead()

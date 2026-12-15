@@ -14,7 +14,7 @@ namespace Workerborn
 
         public bool IsWorldTransitioning { get; private set; }
 
-        private bool TryWorldTransition(Action commit, float coverDelay = 0f)
+        private bool TryWorldTransition(Action commit, float coverDelay = 0f, float revealSeconds = RevealDuration)
         {
             if (IsWorldTransitioning)
                 return false;
@@ -25,7 +25,7 @@ namespace Workerborn
             // Keep that cover when returning from the separate editor.
             bool alreadyCovered = incarnationCovered;
             hud.SetWorldFade(commit == null || alreadyCovered ? 1f : 0f, true);
-            StartCoroutine(PlayWorldTransition(commit, coverDelay, alreadyCovered));
+            StartCoroutine(PlayWorldTransition(commit, coverDelay, alreadyCovered, revealSeconds));
             return true;
         }
 
@@ -39,7 +39,7 @@ namespace Workerborn
                 apply();
         }
 
-        private IEnumerator PlayWorldTransition(Action commit, float coverDelay, bool alreadyCovered)
+        private IEnumerator PlayWorldTransition(Action commit, float coverDelay, bool alreadyCovered, float revealSeconds)
         {
             try
             {
@@ -62,7 +62,7 @@ namespace Workerborn
                 lighting?.SetDate(State.Day, State.Minute);
                 yield return null;
                 if (!incarnationCovered)
-                    yield return FadeWorld(1f, 0f, RevealDuration);
+                    yield return FadeWorld(1f, 0f, revealSeconds);
             }
             finally
             {

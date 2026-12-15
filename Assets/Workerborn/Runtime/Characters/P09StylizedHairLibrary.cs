@@ -39,6 +39,8 @@ namespace Workerborn
             var strands = source.uv;
             var gradient = source.uv2;
             var atlas = new Vector2[vertices.Length];
+            bool curls = P09CurlGuides.Needed(source);
+            float end = source.bounds.min.y;
             var weights = new BoneWeight[vertices.Length];
             for (int i = 0; i < vertices.Length; i++)
             {
@@ -61,6 +63,11 @@ namespace Workerborn
                     radial = -radial;
                 normals[i] = Vector3.Lerp(normals[i], radial, Mathf.Lerp(.56f, .32f, fall)).normalized;
 
+                if (curls)
+                {
+                    weights[i] = gradient[i].x == 0f ? new BoneWeight { weight0 = 1f } : P09CurlGuides.Weight(p, end);
+                    continue;
+                }
                 float headWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.16f, 1.39f, p.y));
                 weights[i] = headWeight >= .5f
                     ? new BoneWeight { boneIndex0 = 0, weight0 = headWeight, boneIndex1 = 1, weight1 = 1f - headWeight }
@@ -76,7 +83,7 @@ namespace Workerborn
             mesh.uv3 = strands;
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
-            mesh.bindposes = new[] { headRest.inverse, chestRest.inverse };
+            mesh.bindposes = curls ? P09CurlGuides.BindPoses(headRest, end, male) : new[] { headRest.inverse, chestRest.inverse };
             mesh.boneWeights = weights;
             rigged[key] = mesh;
             return mesh;

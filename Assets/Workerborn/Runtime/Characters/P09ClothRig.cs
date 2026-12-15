@@ -259,10 +259,11 @@ namespace Workerborn
 
         private MagicaCloth Build(SkinnedMeshRenderer renderer)
         {
-            bool boneHair = IsHair(renderer.name);
             bool styledHair = P09StylizedHair.Owns(renderer);
+            var guides = styledHair ? renderer.transform.parent.GetComponent<P09StylizedHair>().GuideRoots : null;
+            bool boneHair = guides != null || IsHair(renderer.name);
             bool hair = boneHair || styledHair;
-            var roots = boneHair ? StrandRoots(renderer) : null;
+            var roots = boneHair ? guides ?? StrandRoots(renderer) : null;
             var selection = boneHair ? null : styledHair ? StylizedHairSelection(renderer.sharedMesh) :
                 GarmentSelection(renderer, P09AppearanceLibrary.Shared);
             if (boneHair ? roots.Length == 0 : selection == null)
@@ -306,7 +307,7 @@ namespace Workerborn
                 float length = DrapeLength(renderer.sharedMesh);
                 // Follow the animated head/chest skinning as the reference
                 // pose instead of restoring the pose sampled at build time.
-                data.animationPoseRatio = 1f;
+                data.animationPoseRatio = boneHair ? 0f : 1f;
                 data.stablizationTimeAfterReset = .22f;
                 data.gravity = Mathf.Lerp(1.4f, 2.1f, length);
                 data.damping.SetValue(Mathf.Lerp(.18f, .13f, length));
@@ -473,6 +474,14 @@ namespace Workerborn
             node.transform.SetParent(parent, false);
             node.transform.localPosition = local;
             return node;
+        }
+
+        internal void ReleaseHair(SkinnedMeshRenderer hair)
+        {
+            // Suspend the team before destroying its renderer or guide hierarchy.
+            if (active.Remove(hair, out var team))
+                Retire(team);
+            dirty = true;
         }
 
         private static void Retire(MagicaCloth cloth)
