@@ -6,6 +6,21 @@ namespace Workerborn.Tests
     public sealed class VillageCalendarTests
     {
         [Test]
+        public void IndependentEventsCanEndOutOfOrderAndReleaseTheirOwnTimeHoldOnce()
+        {
+            var clock = new WorldClockPauses();
+            var first = clock.Pause();
+            using (clock.Pause())
+            {
+                first.Dispose();
+                first.Dispose();
+                Assert.That(clock.IsPaused, Is.True);
+                Assert.That(new WorldClockPauses().IsPaused, Is.False);
+            }
+            Assert.That(clock.IsPaused, Is.False);
+        }
+
+        [Test]
         public void OngoingRecurringRestStillExistsDuringTheWorldsFirstNight()
         {
             // The night began before the new world's first 21:00 boundary.

@@ -1,6 +1,10 @@
-Shader "Workerborn/Arrival Snowstorm"
+Shader "Workerborn/Weather Fog"
 {
-    Properties { _Storm ("Strength, focus, motion", Vector) = (1,7.5,1,0) }
+    Properties
+    {
+        _Storm ("Strength, range, motion, snow", Vector) = (0,12,1,0)
+        _Observer ("Observer XZ and light", Vector) = (0,0,1,0)
+    }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent+420" "RenderType"="Transparent" "DisableBatching"="True" }
@@ -14,7 +18,7 @@ Shader "Workerborn/Arrival Snowstorm"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                float4 _Storm;
+                float4 _Storm, _Observer;
             CBUFFER_END
 
             float4 Vert(float3 vertex : POSITION) : SV_POSITION { return float4(vertex.xy, 0.5, 1); }
@@ -56,15 +60,20 @@ Shader "Workerborn/Arrival Snowstorm"
                 float2 p = (uv - .5) * float2(_ScaledScreenParams.x / _ScaledScreenParams.y, 1);
                 float time = _Time.y * _Storm.z;
                 float gust = squall(p * float2(1.8, 4.8) - float2(time * .54, time * .15));
-                float depth = LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
-                float behind = depth - _Storm.y;
-                float mist = smoothstep(-1, 10 - 4 * gust, behind);
+                float depth = SampleSceneDepth(uv);
+                #if !UNITY_REVERSED_Z
+                    depth = lerp(UNITY_NEAR_CLIP_VALUE, 1, depth);
+                #endif
+                float3 surface = ComputeWorldSpacePosition(uv, depth, UNITY_MATRIX_I_VP);
+                float distanceXZ = length(surface.xz - _Observer.xy);
+                float mist = smoothstep(.19 - .1 * gust, 1, distanceXZ / max(1, _Storm.y));
                 float sweep = time + .19 * sin(time * 1.36);
                 float snow = flakes(p, 17, 17, sweep) * .66 + flakes(p + .3, 32, 20, sweep) * .5
                     + flakes(p, 53, 14, sweep) * .32;
-                snow *= _Storm.z * (.5 + gust);
-                float alpha = saturate(.09 + gust * .15 + mist * .91 + snow);
-                half3 pale = lerp(half3(.28,.36,.46), half3(.66,.73,.78), gust * .42 + mist * .38);
+                snow *= _Storm.w * _Storm.z * (.5 + gust);
+                float alpha = saturate(.035 + gust * .09 + mist * .965 + snow);
+                half3 pale = lerp(half3(.25,.33,.40), half3(.64,.73,.81), gust * .42 + mist * .38);
+                pale *= lerp(.55, 1, saturate(_Observer.z)) * lerp(.76, 1, _Storm.w);
                 return half4(lerp(pale, 1, saturate(snow * 1.5)), _Storm.x * alpha);
             }
             ENDHLSL

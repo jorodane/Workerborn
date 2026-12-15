@@ -250,8 +250,15 @@ MonoBehaviour:
   - profile: {fileID: 11400000, guid: f2d3f1cb4e3d78a4fb7f9853c2ec899a, type: 2}
     weight: 5
     seasons: 7
+  - profile: {fileID: 11400000, guid: 94bbf17d66f5c6b4ebcd9189ba34367d, type: 2}
+    weight: 4
+    seasons: 7
+    sightRange: 15
+    blowingSnow: 0
   - profile: {fileID: 11400000, guid: 917be02e98104898b5fe8f4927e7fdaa, type: 2}
     weight: 35
     seasons: 8
+    sightRange: 12
+    blowingSnow: 1
   timelessWeather: {fileID: 11400000, guid: 48908a08bbd076e4182bc3ca961b9c34, type: 2}
   openingWeather: {fileID: 0}

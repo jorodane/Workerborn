@@ -8,9 +8,11 @@ namespace Workerborn
         private const float WalkSpeechRange = 8f;
         private ConversationInteraction activeQuestWalk;
         private HashSet<HarvestWorker> arrivalParty;
-        internal bool InOpeningStorm => arrivalParty != null && InArrivalDialogue;
+        internal bool InArrivalWalk => arrivalParty != null && InArrivalDialogue;
         internal float WalkPace(HarvestWorker traveler) =>
             arrivalParty != null && arrivalParty.Contains(traveler) ? .43f : 1f;
+        private System.IDisposable tutorialPause;
+        internal bool InArrivalTutorial => tutorialPause != null && State.Journey == SoulJourney.Refugee;
         private float walkSpeechSeconds;
         private int walkSpeechRevision;
 
@@ -28,8 +30,15 @@ namespace Workerborn
 
         // Reconstruct the existing walk before the scene's first Update. There
         // is no approach command, idle greeting or interaction to accept here.
-        private void BindArrivalWalk()
+        private void BindArrivalWalk(bool firstReveal)
         {
+            if (State.CampArrivalComplete)
+            {
+                // A save between reaching the clearing and accepting supplies
+                // resumes at the offer without replaying the road.
+                OpenCampOffer(CampLeader);
+                return;
+            }
             var quest = settings.CampArrivalQuest;
             if (!TryGetWalkObjective(quest, out _) || QuestResident(quest.WalkAndTalk.CharacterId) is not { } leader ||
                 !leader.TryGetComponent<VillageInteractable>(out var target) || target.Routine == null)
@@ -49,10 +58,6 @@ namespace Workerborn
             // frames, including the companions' authored formation offsets.
             arrivalParty = new HashSet<HarvestWorker> { worker, leader };
             hud.SetOpeningShot(true);
-#if !UNITY_SERVER
-            if (HasSnowCover)
-                ArrivalSnowstorm.Begin(this);
-#endif
             target.Routine.TickSchedule();
             // Stagger the strides instead of starting everyone on the same foot.
             var companions = quest.WalkAndTalk.Companions;
@@ -69,7 +74,7 @@ namespace Workerborn
             }
             worker.UpdateDialogueFollow();
             worker.RestoreWalkPose(1f - step);
-            TryWorldTransition(null, revealSeconds: TitleSettingsView.ReducedMotion ? .7f : 3.8f);
+            TryWorldTransition(null, revealSeconds: firstReveal && !TitleSettingsView.ReducedMotion ? 3.8f : .7f);
             SaveGame(false);
         }
 
@@ -109,13 +114,15 @@ namespace Workerborn
                 return;
             EndQuestWalk();
             activeQuestWalk = interaction;
+            if (quest.Kind == QuestKind.CampArrival)
+                tutorialPause ??= ClockPauses.Pause();
             interaction.ShowWalkCheckpoint(quest, progress, checkpoint);
             ResetWalkSpeech(interaction);
         }
 
         internal bool SuspendWalkDialogue(ConversationInteraction interaction)
         {
-            if (activeQuestWalk != interaction || !interaction.IsActive)
+            if (interaction == null || activeQuestWalk != interaction || !interaction.IsActive)
                 return false;
             EndOpeningShot();
             interaction.DetachParticipants();
@@ -127,6 +134,22 @@ namespace Workerborn
         {
             walkSpeechRevision = interaction.SequenceLineRevision;
             walkSpeechSeconds = 0f;
+        }
+
+        private void OpenCampOffer(VillageInteractable leader)
+        {
+            if (leader == null || !State.CanBeginCampWork)
+                return;
+            tutorialPause ??= ClockPauses.Pause();
+            hud.OpenDialogueTopic(leader, FindDialogueTopic(leader, DialogueAction.CampWork));
+            if (!hud.IsSpeakingWith(leader))
+                ReleaseTutorialClock();
+        }
+
+        private void ReleaseTutorialClock()
+        {
+            tutorialPause?.Dispose();
+            tutorialPause = null;
         }
 
         private void EndOpeningShot()
@@ -233,19 +256,27 @@ namespace Workerborn
 
         private void UpdateQuestWalk()
         {
+            if (tutorialPause != null && (!InArrivalTutorial || activeQuestWalk == null && !hud.IsDialogueOpen))
+                ReleaseTutorialClock();
             if (activeQuestWalk == null || IsWorldTransitioning)
                 return;
             if (activeQuestWalk is not { IsActive: true, WalkQuest: { } quest, Target: { } target } interaction ||
-                target == null || interaction.Partner == null || State.AwaitingIncarnation ||
-                !State.TryGetQuestWalk(quest.Id, out var progress) || progress.checkpoint != interaction.WalkCheckpoint)
+                target == null || interaction.Partner == null || State.AwaitingIncarnation)
             {
                 EndQuestWalk();
+                ReleaseTutorialClock();
                 return;
             }
             var walk = quest.WalkAndTalk;
             if (quest.Kind == QuestKind.CampArrival && State.CampArrivalComplete)
             {
                 FinishQuestWalk(interaction);
+                return;
+            }
+            if (!State.TryGetQuestWalk(quest.Id, out var progress) || progress.checkpoint != interaction.WalkCheckpoint)
+            {
+                EndQuestWalk();
+                ReleaseTutorialClock();
                 return;
             }
             var checkpoint = walk.CheckpointAt(progress.checkpoint);
@@ -255,7 +286,7 @@ namespace Workerborn
                     WalkCompanionsArrived(walk, interaction.Partner),
                     checkpoint.RequirementsMet(State, target.CurrentActivity, quest.DialogueStage(State))))
             {
-                if (NearbyWalkSpeech == interaction || InOpeningStorm && interaction.HasWalkLineToConfirm)
+                if (NearbyWalkSpeech == interaction || InArrivalDialogue && interaction.HasWalkLineToConfirm)
                     AdvanceWalkSpeech(interaction);
                 return;
             }
@@ -281,7 +312,7 @@ namespace Workerborn
             if (foundCamp)
                 RefreshBuiltPlots();
             if (closeWindow && foundCamp && State.CanBeginCampWork)
-                hud.OpenDialogueTopic(recipient, FindDialogueTopic(recipient, DialogueAction.CampWork));
+                OpenCampOffer(recipient);
             else if (closeWindow)
                 hud.CloseDialogue(animate: true);
             SaveGame(false);
@@ -293,14 +324,22 @@ namespace Workerborn
                 ResetWalkSpeech(interaction);
             walkSpeechSeconds += Time.unscaledDeltaTime;
             if (walkSpeechSeconds < ConversationInteraction.ReadingSeconds(interaction.Line) ||
-                InOpeningStorm && !hud.WalkLineVisible || !interaction.ConfirmWalkLine())
+                InArrivalDialogue && !hud.WalkLineVisible)
                 return;
+            AdvanceWalkLine(interaction);
+        }
+
+        internal bool AdvanceWalkLine(ConversationInteraction interaction)
+        {
+            if (interaction == null || interaction != activeQuestWalk || !interaction.ConfirmWalkLine())
+                return false;
             if (interaction.TryAdvanceLine(out var actor, out var line))
                 interaction.PlayLineGesture(actor, line, ConversationInteraction.GestureSeconds(line));
             else
                 interaction.StopLineGesture();
             ResetWalkSpeech(interaction);
             SaveGame(false);
+            return true;
         }
     }
 }

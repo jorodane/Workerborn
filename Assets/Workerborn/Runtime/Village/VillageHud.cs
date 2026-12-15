@@ -77,7 +77,7 @@ namespace Workerborn
         public bool IsDialogueOpen => dialogueTarget != null;
         public bool IsShopOpen => dialogueInteraction?.HasShop == true && views.TryGetValue("shop", out var shop) && shop.IsOpen;
         public bool WorldActionsLocked => IsShopOpen || HasQuantityPrompt;
-        public bool AllowsGroundItems => game != null && !game.InOpeningStorm && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
+        public bool AllowsGroundItems => game != null && !game.InArrivalTutorial && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
         public bool HasQuantityPrompt => views.TryGetValue("quantity", out var quantity) && quantity.IsOpen;
         internal bool TradeQuantityOpen => views.TryGetValue("quantity", out var quantity) &&
             quantity is QuantityWindowView { IsOpen: true, IsTrade: true };
@@ -220,7 +220,7 @@ namespace Workerborn
             if (areaAnnouncement == null)
                 return;
             float now = Time.unscaledTime;
-            if (!game.IsWorldTransitioning && !game.InOpeningStorm)
+            if (!game.IsWorldTransitioning && !game.InArrivalWalk)
             {
                 var area = game.CurrentArea;
                 bool newArea = area.Source != announcedArea;
@@ -287,7 +287,7 @@ namespace Workerborn
                 return;
             }
 
-            if (game.InOpeningStorm)
+            if (game.InArrivalTutorial)
                 return;
             if (WorkerbornInput.Pressed("Gameplay/Inventory"))
                 ToggleWindow("inventory");
@@ -575,6 +575,9 @@ namespace Workerborn
                 }
                 if (view.Id is "conversation" or "shop")
                 {
+                    // Escape may still open the system menu during the tutorial.
+                    if (TutorialDialogue)
+                        continue;
                     if (IsDialogueOpen)
                         CloseDialogue(animate: true);
                     else

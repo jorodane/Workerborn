@@ -32,6 +32,7 @@ namespace Workerborn
     {
         public string campLeaderId, relicId, campArrivalQuestId;
         public string introduction, survival, search, wish, guide;
+        public string[] refugeeOutfit;
         public MaterialRequirement[] startingGoods;
         public PlotPlacement[] campFacilities;
         public int minimumSurvivalDays = 2;
@@ -112,6 +113,17 @@ namespace Workerborn
             AwaitingIncarnation = false;
             LifeLook = look.Validated();
             LastGuideLife = 0;
+            // Only a new character in this world gets a set. Restoring a save
+            // must preserve empty slots as well as wear and dye choices.
+            foreach (string id in Rules.Story.refugeeOutfit ?? Array.Empty<string>())
+            {
+                var item = ItemCatalog.Get(id);
+                if (item.EquipmentSlot is not (EquipmentSlot.Body or EquipmentSlot.Legs or EquipmentSlot.Feet or
+                    EquipmentSlot.Hands or EquipmentSlot.Head or EquipmentSlot.Waist or EquipmentSlot.Outerwear) ||
+                    equipment.ContainsKey(item.EquipmentSlot))
+                    throw new ArgumentException($"Invalid starting garment {id}.");
+                SetEquippedItem(item.EquipmentSlot, item);
+            }
         }
 
         internal bool TryAcceptCampWork(string leader)

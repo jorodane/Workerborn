@@ -9,21 +9,33 @@ namespace Workerborn
     internal struct FootContact
     {
         private bool lifted;
-        private float lastTime;
+        private float lastTime, previousHeel, previousToe;
+        internal float Fraction { get; private set; }
+        internal bool HeelFirst { get; private set; }
 
         internal bool Land(float heel, float toe, float time)
         {
-            float clearance = Math.Min(heel, toe);
-            if (clearance > .042f)
+            // Hysteresis only re-arms a lifted foot. A print requires an
+            // actual downward crossing of the surface, even in soft snow.
+            float heelHit = Crossing(previousHeel, heel);
+            float toeHit = Crossing(previousToe, toe);
+            previousHeel = heel;
+            previousToe = toe;
+            if (Math.Min(heel, toe) > .008f)
                 lifted = true;
-            if (!lifted || clearance > .012f)
+            if (!lifted || heelHit > 1f && toeHit > 1f)
                 return false;
             lifted = false;
             if (lastTime > 0f && time - lastTime < .16f)
                 return false;
             lastTime = time;
+            HeelFirst = heelHit <= toeHit;
+            Fraction = Math.Min(heelHit, toeHit);
             return true;
         }
+
+        private static float Crossing(float previous, float current) =>
+            previous > 0f && current <= 0f ? previous / (previous - current) : float.PositiveInfinity;
 
         // One animation cycle has two landings. The clip rate affects
         // fading only, never the side, position or timing of a contact.

@@ -189,9 +189,6 @@ namespace Workerborn
                 BindAnimator(GetComponentInChildren<Animator>() ?? GetComponentInChildren<Animator>(true));
             }
             library = appearance?.UsesP09 == true ? P09AppearanceLibrary.Shared : null;
-#if !UNITY_SERVER
-            BindSoles();
-#endif
             ApplyLook(initial, true);
         }
 
@@ -339,6 +336,9 @@ namespace Workerborn
                 }
                 visible.Add(binding);
             }
+#if !UNITY_SERVER
+            BindSoles();
+#endif
         }
 
         internal void SetFullness(float value) => liveFullness = CharacterLook.UnitInterval(value);

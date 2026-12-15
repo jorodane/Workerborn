@@ -138,6 +138,7 @@ namespace Workerborn
         private int pingSequence;
         private VillagePrototype village;
         private VillageCampaign authority;
+        internal WorldClockPauses AuthorityClock => authority?.ClockPauses;
         private SessionKind? kind;
         private Connection host;
         private TcpListener listener;

@@ -60,7 +60,7 @@ namespace Workerborn
         private const float VerticalPadding = 30f;
         private const float MaximumWidth = 504f;
         internal bool WalkLineVisible => IsOpen && !HasMorePages && body.maxVisibleCharacters >= pageEnd;
-        internal bool CanLeave => IsOpen && !waitingForWorldReply && (interaction?.WalkQuest != null ||
+        internal bool CanLeave => IsOpen && !Hud.TutorialDialogue && !waitingForWorldReply && (interaction?.WalkQuest != null ||
             !HasMorePages && interaction?.HasNextLine != true);
 
         public override void Bind(VillagePrototype game, VillageHud hud)
@@ -178,9 +178,8 @@ namespace Workerborn
             }
             else if (interaction.HasWalkLineToConfirm)
             {
-                if (!interaction.ConfirmWalkLine())
+                if (!Game.AdvanceWalkLine(interaction))
                     return false;
-                AdvanceSequence();
                 Refresh();
             }
             else if (AdvanceSequence())

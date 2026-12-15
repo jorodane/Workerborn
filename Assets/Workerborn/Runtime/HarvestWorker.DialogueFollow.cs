@@ -24,7 +24,8 @@ namespace Workerborn
 
         private void LeaveDialogueForMovement()
         {
-            if (IsLocallyControlled && village?.Hud.IsDialogueOpen == true)
+            // Manual steering replaces the route, not the walk conversation.
+            if (IsLocallyControlled && village?.Hud.CurrentDialogue is { WalkQuest: null })
                 village.Hud.CloseDialogue(animate: true);
         }
 
@@ -34,7 +35,7 @@ namespace Workerborn
                 return;
             if (agent.hasPath)
                 Face(agent.steeringTarget);
-            animationDriver?.RestoreWalkCycle(phase);
+            animationDriver?.RestoreWalkCycle(phase, village?.WalkPace(this) ?? 1f);
         }
 
         internal void UpdateDialogueFollow()
@@ -42,7 +43,7 @@ namespace Workerborn
             // The arrival reveal already has an active leader path. Keep
             // following it under the fade, just as in the visible shot.
             if (CharacterCreationFlow.IsOpen || village == null || village.AwaitingWorldCommand ||
-                village.IsWorldTransitioning && !village.InOpeningStorm)
+                village.IsWorldTransitioning && !village.InArrivalWalk)
             {
                 StopDialogueFollow();
                 return;
@@ -136,7 +137,7 @@ namespace Workerborn
                 else
                 {
                     StopDialogueFollow();
-                    if (!InReach(partner.StandingPosition, ConversationRange))
+                    if (hud.CurrentDialogue?.WalkQuest == null && !InReach(partner.StandingPosition, ConversationRange))
                         hud.CloseDialogue(animate: true);
                 }
             }

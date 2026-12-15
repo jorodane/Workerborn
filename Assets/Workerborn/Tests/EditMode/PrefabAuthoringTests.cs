@@ -68,6 +68,26 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void OnlySevereForecastsLimitOutdoorVisibility()
+        {
+            var weather = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Workerborn/Prefabs/World/VillageWeather.prefab")
+                .GetComponentInChildren<VillageWeather>(true);
+            var seen = new System.Collections.Generic.HashSet<string>();
+            for (int day = 1; day <= 500; day++)
+            {
+                var profile = weather.ProfileForDay(day);
+                if (!seen.Add(profile.name))
+                    continue;
+                var visibility = weather.VisibilityFor(profile);
+                Assert.That(visibility.Snow, Is.EqualTo(profile.name == "VillageSnow"));
+                Assert.That(visibility.Range > 0f, Is.EqualTo(profile.name is "VillageSnow" or "Heavy Rain"));
+            }
+            Assert.That(seen, Does.Contain("VillageSnow"));
+            Assert.That(seen, Does.Contain("Heavy Rain"));
+            Assert.That(seen, Does.Contain("Light Rain"));
+        }
+
+        [Test]
         public void RefugeeCampHasVariedContextualConversationsAndBatchWork()
         {
             var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/RefugeeCampSettings.asset");

@@ -278,10 +278,10 @@ namespace Workerborn
             }
 
             var ui = hoveredUi = UiAt(cursor);
-            if (game.IsAppearanceEditing || game.InOpeningStorm)
+            if (game.IsAppearanceEditing || game.InArrivalTutorial)
             {
                 // Keep the UI and camera live without highlighting targets
-                // behind the editor or through the opening snowstorm.
+                // behind the editor or during the guided arrival.
                 currentTarget = pressTarget = rightTarget = default;
                 ShowCursor(game.CameraRig.IsOrbiting ? InteractionCursor.Orbit : InteractionCursor.Default);
                 return;
@@ -313,7 +313,8 @@ namespace Workerborn
                     {
                         var found = plate != null && plate.Target != null && plate.Target.CanTarget
                             ? plate.Target : PickTarget(cursor, control: true);
-                        if (found != null && found.CanInteract && game.SharesMap(found.transform.position))
+                        if (found != null && found.CanInteract && game.SharesMap(found.transform.position) &&
+                            !game.ObscuredByWeather(found.transform.position))
                         {
                             controlTarget.TryAcquire(found);
                         }
@@ -328,6 +329,7 @@ namespace Workerborn
             }
 
             if (target != null && (!target.CanInteract || !game.SharesMap(target.transform.position) ||
+                game.ObscuredByWeather(target.transform.position) ||
                 game.ControlsBlocked && target is not GroundPickup && !(holding && worker.AcceptsItemTransferCommands)))
                 target = null;
             if (rightPressed)
@@ -435,7 +437,8 @@ namespace Workerborn
         private bool IsLivingTarget(int id)
         {
             var target = SnapshotTarget(id);
-            return target != null && target.CanTarget && target.CanInteract && game.SharesMap(target.transform.position);
+            return target != null && target.CanTarget && target.CanInteract && game.SharesMap(target.transform.position) &&
+                !game.ObscuredByWeather(target.transform.position);
         }
 
         private WorldInteractable PickHoverAssist(Vector2 cursor, bool fallbackOnly = false)

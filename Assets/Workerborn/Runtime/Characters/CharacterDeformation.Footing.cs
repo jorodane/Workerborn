@@ -9,6 +9,8 @@ namespace Workerborn
         {
             internal Transform Foot, Toes;
             internal Vector3 HeelOffset, ToeOffset;
+            internal Vector3 PreviousHeel, PreviousToe;
+            internal float HalfLength;
             internal Vector3 Heel => Foot.TransformPoint(HeelOffset);
             internal Vector3 Toe => Toes.TransformPoint(ToeOffset);
         }
@@ -28,11 +30,15 @@ namespace Workerborn
 
         private void BindSoles()
         {
-            leftSole = BindSole(leftFoot, HumanBone(HumanBodyBones.LeftToes));
-            rightSole = BindSole(rightFoot, HumanBone(HumanBodyBones.RightToes));
+            // The kit combines boots and trousers in the visible leg mesh.
+            bool boots = visible.Exists(b => b.Renderer != null && b.Renderer.name.EndsWith("_Armor_004_Leg",
+                System.StringComparison.Ordinal));
+            leftSole = BindSole(leftFoot, HumanBone(HumanBodyBones.LeftToes), boots);
+            rightSole = BindSole(rightFoot, HumanBone(HumanBodyBones.RightToes), boots);
+            ResetContacts();
         }
 
-        private Sole BindSole(Transform foot, Transform toes)
+        private Sole BindSole(Transform foot, Transform toes, bool boots)
         {
             if (library == null || foot == null || !library.TryRestBone(foot.name, out var ankle))
                 return default;
@@ -42,16 +48,19 @@ namespace Workerborn
                 toe = ankle;
             }
 
-            // The bare P09 feet share these sole heights and lengths in
-            // their measured bind pose. Retain separate heel and toe
-            // samples so a sloping ground plane and a rolling foot agree.
+            // Sample the heel and forefoot pads of the measured P09 soles
+            // in their respective bone spaces. The field boots sit lower.
             Vector3 ankleOrigin = ankle.MultiplyPoint3x4(Vector3.zero);
+            float heelZ = ankleOrigin.z - (boots ? .028f : .019f);
+            float toeZ = ankleOrigin.z + (boots ? .129f : .117f);
+            float soleY = boots ? .001f : .015f;
             return new Sole
             {
                 Foot = foot,
                 Toes = toes,
-                HeelOffset = ankle.inverse.MultiplyPoint3x4(new Vector3(ankleOrigin.x, .015f, ankleOrigin.z - .019f)),
-                ToeOffset = toe.inverse.MultiplyPoint3x4(new Vector3(ankleOrigin.x, .015f, ankleOrigin.z + .117f))
+                HalfLength = (toeZ - heelZ) * .5f,
+                HeelOffset = ankle.inverse.MultiplyPoint3x4(new Vector3(ankleOrigin.x, soleY, heelZ)),
+                ToeOffset = toe.inverse.MultiplyPoint3x4(new Vector3(ankleOrigin.x, soleY, toeZ))
             };
         }
 
@@ -105,7 +114,9 @@ namespace Workerborn
             // reference stay on the original terrain, even while stationary.
             float depth = onStudioFloor ? 0f : FootContact.Depth(surface);
             sink = continuous ? Mathf.MoveTowards(sink, depth, .32f * elapsed) : depth;
-            Vector3 adjustment = Vector3.up * (offset - sink);
+            // Settle the contact pad one millimetre into the ground so a
+            // flat stance has a crossing despite animation sampling noise.
+            Vector3 adjustment = Vector3.up * (offset - sink - (traveling ? .001f : 0f));
             var parent = animator.transform.parent;
             Change(animator.transform, parent != null ? parent.InverseTransformVector(adjustment) : adjustment, Vector3.one);
             previousFootingOrigin = origin;
@@ -118,11 +129,11 @@ namespace Workerborn
             }
             // The animator transform already includes this frame's lift.
             // Sample each real sole at both ends against the local slope.
-            CheckSole(village, leftSole, ref leftContact, true);
-            CheckSole(village, rightSole, ref rightContact, false);
+            CheckSole(village, ref leftSole, ref leftContact, true);
+            CheckSole(village, ref rightSole, ref rightContact, false);
         }
 
-        private void CheckSole(VillagePrototype village, Sole foot, ref FootContact contact, bool left)
+        private void CheckSole(VillagePrototype village, ref Sole foot, ref FootContact contact, bool left)
         {
             Vector3 heel = foot.Heel, toe = foot.Toe;
             if (!village.TryTerrainFooting(heel, out float rear) || !village.TryTerrainFooting(toe, out float front))
@@ -130,14 +141,21 @@ namespace Workerborn
                 contact = default;
                 return;
             }
-            float now = Time.time;
-            // Measure pressure from the compressed surface. Otherwise an
-            // ankle inside powder would never clear the release threshold.
-            if (!contact.Land(heel.y - rear + sink, toe.y - front + sink, now))
-                return;
-            Vector3 center = (heel + toe) * .5f;
-            village.LeaveFootprint(center, toe - heel, HeightFactor, left, village.FootingAt(center),
-                GetInstanceID(), trailSeconds);
+            if (contact.Land(heel.y - rear, toe.y - front, Time.time))
+            {
+                // Interpolate back to the instant of contact. Anchor the
+                // whole sole on the pad that touched, even with a raised toe.
+                var heelAtHit = Vector3.Lerp(foot.PreviousHeel, heel, contact.Fraction);
+                var toeAtHit = Vector3.Lerp(foot.PreviousToe, toe, contact.Fraction);
+                Vector3 forward = Vector3.ProjectOnPlane(toeAtHit - heelAtHit, Vector3.up).normalized;
+                Vector3 hit = contact.HeelFirst ? heelAtHit : toeAtHit;
+                float sign = contact.HeelFirst ? 1f : -1f;
+                Vector3 center = hit + forward * (sign * foot.HalfLength * HeightFactor);
+                village.LeaveFootprint(center, forward, HeightFactor, left, village.FootingAt(hit),
+                    GetInstanceID(), trailSeconds);
+            }
+            foot.PreviousHeel = heel;
+            foot.PreviousToe = toe;
         }
 
         private void ResetContacts()

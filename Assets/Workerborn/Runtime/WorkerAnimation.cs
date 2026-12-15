@@ -65,6 +65,9 @@ namespace Workerborn
         private float loopCycles, loopImpact, lastLoopPosition;
         private bool timedWork;
         private int target;
+        private float stride = 1f;
+        internal float WalkWeight => weights[(int)WorkerMotion.Walk];
+        internal double WalkRate => clips[(int)WorkerMotion.Walk].GetSpeed();
 
         internal void UseDefaultGestures(VillageSettings settings)
         {
@@ -107,6 +110,7 @@ namespace Workerborn
             workInput = Work;
             sitInput = -1;
             target = 0;
+            stride = 1f;
             StopStandingTurn();
             Gesture = WorkerGesture.None;
             RestPose = WorkerRestPose.None;
@@ -154,23 +158,30 @@ namespace Workerborn
             graph.Play();
         }
 
-        internal void SetWalkPace(float rate)
+        internal void SetWalkPace(float pace)
         {
+            // Below normal travel speed, shorten the step by blending the
+            // standing pose with the walk. Both clips retain their cadence.
+            stride = Mathf.Clamp01(pace);
             if (graph.IsValid())
-                clips[(int)WorkerMotion.Walk].SetSpeed(rate);
+                clips[(int)WorkerMotion.Walk].SetSpeed(Mathf.Max(1f, pace));
         }
+
+        private float StrideWeight(int input) => input == (int)WorkerMotion.Walk ? stride :
+            input == (int)WorkerMotion.Idle ? 1f - stride : 0f;
 
         // Use only when binding someone already walking at scene load.
         // Ordinary changes of pace continue to blend from the previous pose.
-        internal void RestoreWalkCycle(float phase)
+        internal void RestoreWalkCycle(float phase, float pace)
         {
             if (!graph.IsValid())
                 return;
             SetAction((int)WorkerMotion.Walk);
+            SetWalkPace(pace);
             clips[target].SetTime(Mathf.Repeat(phase, 1f) * lengths[target]);
             for (int i = 0; i < weights.Length; i++)
             {
-                weights[i] = i == target ? 1f : 0f;
+                weights[i] = StrideWeight(i);
                 mixer.SetInputWeight(i, weights[i]);
             }
         }
@@ -701,6 +712,7 @@ namespace Workerborn
                 if ((i != Work || !timedWork) && i < WorkBegin && clips[i].GetTime() >= lengths[i])
                     clips[i].SetTime(clips[i].GetTime() % lengths[i]);
                 float weight = activeInput == TurnInput ? (i == TurnInput ? turnWeight : i == 0 ? 1f - turnWeight : 0f)
+                    : activeInput == (int)WorkerMotion.Walk ? StrideWeight(i)
                     : i == activeInput ? 1f : 0f;
                 weights[i] = Mathf.MoveTowards(weights[i], weight, Time.deltaTime * 8f);
                 total += weights[i];

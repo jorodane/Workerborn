@@ -284,6 +284,78 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void RefugeesArriveEquippedAndReloadPreservesRemovedClothes()
+        {
+            var rules = Rules();
+            rules.Story.refugeeOutfit = new[] { "coat", "boots" };
+            ItemCatalog.Configure(new[]
+            {
+                new ItemSpec("coat", "Coat", "", 2, 2, 1, 0, EquipmentSlot.Body),
+                new ItemSpec("boots", "Boots", "", 1, 2, 1, 0, EquipmentSlot.Feet)
+            });
+            try
+            {
+                var state = VillageState.CreatePlayer(rules, default);
+                Assert.That(state.Equipment[EquipmentSlot.Body], Is.EqualTo("coat"));
+                Assert.That(state.EquippedCondition(EquipmentSlot.Body).durability, Is.EqualTo(100));
+                Assert.That(state.Equipment[EquipmentSlot.Feet], Is.EqualTo("boots"));
+                Assert.That(state.Inventory.Entries, Is.Empty);
+                Assert.That(state.TryUnequip(EquipmentSlot.Body), Is.True);
+                state = VillageState.Restore(state.Export(), rules);
+                Assert.That(state.Equipment.ContainsKey(EquipmentSlot.Body), Is.False);
+                Assert.That(state.Inventory.Count("coat"), Is.EqualTo(1));
+                Assert.That(state.Equipment[EquipmentSlot.Feet], Is.EqualTo("boots"));
+            }
+            finally { ItemCatalog.ResetDefaults(); }
+        }
+
+        [Test]
+        public void CampaignHoldsTheClockThroughTheOfferAndReleasesOnlyItsOwnPause()
+        {
+            var rules = Rules();
+            rules.Story.campArrivalQuestId = "road";
+            var campaign = new VillageCampaign(rules, new Dictionary<string, string>(), 0, 0);
+            Assert.That(campaign.Connect("p", "First", out var profile), Is.True);
+            double start = campaign.World.Clock;
+            Assert.That(campaign.ClockPauses.IsPaused, Is.True);
+            campaign.Tick(3000f);
+            Assert.That(campaign.World.Clock, Is.EqualTo(start));
+            var state = VillageState.Restore(profile.character, rules);
+            var walk = state.BeginQuestWalk("road");
+            Assert.That(state.ConfirmQuestWalkLine(walk, 1), Is.True);
+            Assert.That(campaign.Checkpoint("p", state.Export()), Is.True);
+            campaign.Disconnect("p");
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+            Assert.That(campaign.Connect("p", "First", out profile), Is.True);
+            Assert.That(profile.FirstWorldArrival, Is.False);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.True);
+            state = VillageState.Restore(profile.character, rules);
+            Assert.That(state.TryGetQuestWalk("road", out walk) && walk.nextLine == 1, Is.True);
+            Assert.That(state.PassQuestWalkCheckpoint(walk, 1, true, true), Is.True);
+            Assert.That(campaign.Checkpoint("p", state.Export()), Is.True);
+            campaign = new VillageCampaign(rules, new Dictionary<string, string>(), 0, 0, campaign.Export());
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+            Assert.That(campaign.Connect("p", "First", out profile), Is.True);
+            Assert.That(VillageState.Restore(profile.character, rules).CanBeginCampWork, Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.True);
+            campaign.Tick(10f);
+            Assert.That(campaign.World.Clock, Is.EqualTo(start));
+            Assert.That(campaign.Perform("p", CampaignAction.AcceptCampWork, "other", 0, false, out _), Is.False);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.True);
+            var otherEvent = campaign.ClockPauses.Pause();
+            Assert.That(campaign.Perform("p", CampaignAction.AcceptCampWork, "leader", 0, false, out _), Is.True);
+            campaign.Tick(1f);
+            Assert.That(campaign.World.Clock, Is.EqualTo(start));
+            otherEvent.Dispose();
+            otherEvent.Dispose();
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+            campaign.Tick(1f);
+            Assert.That(campaign.World.Clock, Is.EqualTo(start + rules.MinutesPerSecond).Within(.001d));
+            Assert.That(campaign.Connect("p2", "Later", out _), Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+        }
+
+        [Test]
         public void TheFirstSnapshotAlreadyContainsTheWalkAndOnlyItsOwnerCanResumeIt()
         {
             var rules = Rules();

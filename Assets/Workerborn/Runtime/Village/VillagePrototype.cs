@@ -88,6 +88,13 @@ namespace Workerborn
         private bool IsLayoutPreview => layoutPreviewEra > 0;
         private bool IsEditorTrial => IsAppearanceTrial || IsLayoutPreview;
         private bool usesSelectedWorld;
+        private readonly WorldClockPauses localClockPauses = new();
+        /// <summary>
+        /// Hold a pause for the lifetime of a timed event. In multiplayer,
+        /// shared time is controlled by the host, never by a remote client.
+        /// </summary>
+        public WorldClockPauses ClockPauses => IsOnline && Session != null
+            ? Session.AuthorityClock ?? localClockPauses : localClockPauses;
         public VillageState State { get; private set; }
         public VillageSettings Settings => settings;
         public CharacterActor PlayerActor => player;
@@ -96,12 +103,24 @@ namespace Workerborn
         public Camera WorldCamera => worldCamera;
         public VillageCameraRig CameraRig => cameraRig;
         public string WeatherName => !InRebirthZone && lighting != null ? lighting.WeatherName(State.Day) : "";
+        internal (float Range, bool Snow) WeatherVisibility =>
+            lighting != null && !IsAppearanceEditing && !InRebirthZone && CurrentInterior == null ? lighting.Visibility : default;
+
+        internal bool ObscuredByWeather(Vector3 point)
+        {
+            float range = WeatherVisibility.Range;
+            if (range <= 0f)
+                return false;
+            Vector3 delta = point - worker.StandingPosition;
+            return delta.x * delta.x + delta.z * delta.z > range * range;
+        }
+
         internal VillageMapRegion MapRegion => mapRegion;
         internal Transform FarmMapAnchor => farm;
         public IReadOnlyList<HarvestableCrop> Crops => crops;
         public IReadOnlyList<VillageInteractable> Interactables => npcs;
         internal int PrewarmGroundPickups => prewarmGroundPickups;
-        internal bool MovementBlocked => IsWorldTransitioning || InArrivalDialogue || (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
+        internal bool MovementBlocked => IsWorldTransitioning || InArrivalTutorial || (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
             State?.HasDepartedForIncarnation == true || CharacterCreationFlow.IsOpen ||
             hud != null && (hud.WorldActionsLocked || hud.IsHoldingItem || hud.IsChatTyping);
         public bool ControlsBlocked => MovementBlocked || AwaitingWorldCommand;
@@ -239,9 +258,10 @@ namespace Workerborn
                 if (restoredWorld != null)
                     State = VillageState.Restore(restoredWorld, rules);
             }
-            bool arriving = firstWorldArrival && !State.CampArrivalComplete;
-            if (arriving)
+            if (firstWorldArrival && !State.CampArrivalComplete)
                 State.BeginQuestWalk(rules.Story.campArrivalQuestId);
+            bool arriving = State.Journey == SoulJourney.Refugee && State.CampStage == CampPhase.Establish &&
+                rules.Story?.campArrivalQuestId is { Length: > 0 } arrival && State.TryGetQuestWalk(arrival, out _);
             if (!IsEditorTrial && State.LifeLook.HasValue)
                 player.ApplyProfileLook(State.LifeLook.Value);
 
@@ -292,6 +312,10 @@ namespace Workerborn
             cameraRig.Initialize(worker.transform, this);
             lighting?.SetCalendar(State.Rules, GroundTerrain, allCrops);
             lighting?.SetDate(State.Day, State.Minute);
+#if !UNITY_SERVER
+            if (lighting != null)
+                WeatherFog.Bind(this);
+#endif
             InitializeMounts();
             InitializeTimber();
             RestoreWorldObjects();
@@ -308,7 +332,7 @@ namespace Workerborn
                 TryWorldTransition(null);
             Session?.Attach(this);
             if (arriving)
-                BindArrivalWalk();
+                BindArrivalWalk(firstWorldArrival);
             nextSave = Time.unscaledTime + 15f;
             if (restoredWorld != null)
             {
@@ -1292,7 +1316,7 @@ namespace Workerborn
             if (AwaitingWorldCommand)
                 return;
             float elapsed = Time.deltaTime;
-            if (!InRebirthZone && State.NeedsRest)
+            if (!ClockPauses.IsPaused && !InRebirthZone && State.NeedsRest)
             {
                 float delay = State.AwaitingIncarnation ? 0f : worker.BeginCollapse();
                 TryWorldTransition(() => TickClock(elapsed), coverDelay: delay);
@@ -1312,6 +1336,8 @@ namespace Workerborn
 
         private void TickClock(float elapsed)
         {
+            if (ClockPauses.IsPaused)
+                return;
             int day = State.Day;
             bool rested = IsOnline ? State.RecoverInSharedWorld() : State.AdvanceTime(elapsed);
             if (!rested && State.Day != day)
@@ -1331,6 +1357,7 @@ namespace Workerborn
 
         private void OnDestroy()
         {
+            ReleaseTutorialClock();
             EndAppearancePresentation();
             Session?.Detach(this);
             if (worker != null && worker.Village == this)

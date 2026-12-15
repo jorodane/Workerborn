@@ -283,7 +283,7 @@ namespace Workerborn
             }
             // The party is already in motion behind the black reveal.
             // Ease back out to the player's own orbit as control returns.
-            openingShot = game != null && game.InOpeningStorm && !TitleSettingsView.ReducedMotion
+            openingShot = game != null && game.InArrivalWalk && !TitleSettingsView.ReducedMotion
                 ? 1f : Mathf.MoveTowards(openingShot, 0f, Time.unscaledDeltaTime * .55f);
             UpdatePose();
         }

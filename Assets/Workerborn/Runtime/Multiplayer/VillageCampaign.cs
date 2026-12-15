@@ -122,6 +122,10 @@ namespace Workerborn
         private readonly Dictionary<string, SessionAvatar> avatars = new Dictionary<string, SessionAvatar>();
         private bool firstArrivalRecorded;
         private string firstArrivalCharacter;
+        // Only the authority advances shared time. Keep network traffic and
+        // saves running, and release the hold if the traveler disconnects.
+        internal WorldClockPauses ClockPauses { get; } = new();
+        private readonly Dictionary<string, IDisposable> arrivalPauses = new();
         private double deadline;
         private readonly float spawnX, spawnZ;
         private Func<float, float, bool> isCloudPosition;
@@ -250,6 +254,10 @@ namespace Workerborn
                 }
             }
             connected.Add(identity);
+            if (profile.character.journey == SoulJourney.Refugee && World.campStage == CampPhase.Establish &&
+                rules.Story?.campArrivalQuestId is { Length: > 0 } arrival &&
+                profile.character.questWalks?.Any(walk => walk.questId == arrival) == true)
+                arrivalPauses.Add(identity, ClockPauses.Pause());
             var avatar = new SessionAvatar { id = profile.id, name = name, look = look.Validated() };
             SetAvatarStart(profile.character, avatar);
             avatars.Add(identity, avatar);
@@ -277,6 +285,8 @@ namespace Workerborn
                 LoadSoloGroundDrops(save);
             }
             profile.character = save;
+            if (save.journey != SoulJourney.Refugee)
+                EndArrival(identity);
             RecordArrival(profile);
         }
 
@@ -289,8 +299,15 @@ namespace Workerborn
                 firstArrivalCharacter = null;
         }
 
+        private void EndArrival(string identity)
+        {
+            if (arrivalPauses.Remove(identity, out var pause))
+                pause.Dispose();
+        }
+
         public void Disconnect(string identity)
         {
+            EndArrival(identity);
             harvestSites.Release(identity);
             if (avatars.TryGetValue(identity, out var avatar))
                 EndConversationsFor(avatar.id);
@@ -615,6 +632,8 @@ namespace Workerborn
             if (action is CampaignAction.BuildFacility or CampaignAction.Incarnate)
                 state.AssignAutomaticHomeBed(profile.id, profile.name);
             World = state.ExportWorld();
+            if (state.Journey != SoulJourney.Refugee)
+                EndArrival(identity);
             SaveCharacter(profile, state, action is CampaignAction.Rebirth or CampaignAction.Incarnate or CampaignAction.MakeWish);
             return true;
         }
@@ -640,11 +659,13 @@ namespace Workerborn
             return true;
         }
 
-        public bool WillAdvance(float seconds) => CanAdvance &&
+        public bool WillAdvance(float seconds) => !ClockPauses.IsPaused && CanAdvance &&
             (connected.Count > 0 && connected.SetEquals(votes) || deadline > 0 && World.Clock + seconds * rules.MinutesPerSecond >= deadline);
 
         public bool Tick(float seconds)
         {
+            if (ClockPauses.IsPaused)
+                return false;
             int day = World.day;
             World.AddMinutes(seconds * rules.MinutesPerSecond);
             if (day != World.day)

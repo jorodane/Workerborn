@@ -333,7 +333,7 @@ namespace Workerborn
             };
             animationDriver?.SetAction((int)motion);
             if (motion == WorkerMotion.Walk)
-                animationDriver?.SetWalkPace(village?.WalkPace(this) ?? 1f);
+                animationDriver?.SetWalkPace(agent.speed / Mathf.Max(.1f, walkSpeed));
             animationDriver?.SetOvereating(characterState?.Overeating ?? 0f);
             UpdateGazeTarget();
         }

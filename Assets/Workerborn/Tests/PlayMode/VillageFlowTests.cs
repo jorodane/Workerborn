@@ -849,6 +849,14 @@ namespace Workerborn.Tests
                 yield return Until(NextIsVisible, 3f);
                 FindButton(panel, "다음").onClick.Invoke();
                 Assert.That(game.Hud.CurrentDialogue.Line, Is.EqualTo(resumeLine));
+                var sameWalk = game.Hud.CurrentDialogue;
+                player.CommandMove(midpoint, walk: true);
+                yield return null;
+                Assert.That(game.Hud.CurrentDialogue, Is.SameAs(sameWalk));
+                game.OpenConversation(farmer);
+                Assert.That(game.Hud.CurrentDialogue, Is.SameAs(sameWalk));
+                Assert.That(panel.IsOpen, Is.True);
+                Assert.That(game.Hud.CurrentDialogue.Line, Is.EqualTo(resumeLine));
                 FindButton(panel, "대화 끝내기").onClick.Invoke();
                 Assert.That(game.Hud.IsDialogueOpen, Is.False);
                 var savedWorld = JsonUtility.FromJson<CampaignRecord>(File.ReadAllText(world.FilePath));

@@ -22,6 +22,12 @@ MonoBehaviour:
     search: "아무리 아껴도 넷이 먹을 몫이 부족해. 사냥터도 점점 조용해졌어. 캠프 북쪽 숲을 조금 더 둘러봐야 할 것 같아."
     wish: "차가운 돌 사이에서 낯선 빛이 솟아오른다. 어디선가 목소리가 들려온다.\n<page>\n그대여, 무엇을 바라는가?"
     guide: "그대가 바란 것은 부족함 없는 삶이구나. 그 마음만으로 이 세상의 결핍을 지워 줄 수는 없단다.\n<page>\n대신 익힌 솜씨와 영혼의 성장을 지니고 다음 삶으로 나아갈 수 있게 해 주마. 시대마다 필요한 것을 마련하고 이끌어 가렴."
+    refugeeOutfit:
+    - field_coat
+    - field_trousers
+    - field_gloves
+    - field_boots
+    - travel_cloak
     startingGoods:
     - itemId: woodcutting_axe
       quantity: 1

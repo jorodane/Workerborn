@@ -155,7 +155,7 @@ namespace Workerborn
         {
             point = default;
             depth = 0f;
-            if (!game.SharesMap(position))
+            if (!game.SharesMap(position) || game.ObscuredByWeather(position))
                 return false;
 
             var camera = game.WorldCamera;

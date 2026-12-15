@@ -25,6 +25,7 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Plots.cs" Link="VillageState.Plots.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageRules.cs" Link="VillageRules.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageCalendar.cs" Link="VillageCalendar.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/WorldClockPauses.cs" Link="WorldClockPauses.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/OrbitZoom.cs" Link="OrbitZoom.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/HarvestCycleTests.cs" Link="HarvestCycleTests.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/GridInventoryTests.cs" Link="GridInventoryTests.cs" />

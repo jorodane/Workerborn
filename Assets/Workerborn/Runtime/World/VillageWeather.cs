@@ -16,6 +16,9 @@ namespace Workerborn
             public WeatherProfile profile;
             [Min(0)] public int weight;
             public VillageSeasons seasons;
+            [Min(0), Tooltip("Outdoor visibility in metres. Zero leaves the view clear.")]
+            public float sightRange;
+            public bool blowingSnow;
         }
 
         [SerializeField] private CozyWeather sphere;
@@ -42,6 +45,26 @@ namespace Workerborn
             (choice.seasons & (VillageSeasons)(1 << (int)calendar.DateAt(day).Season)) != 0;
         private bool indoors;
         private bool timeless;
+        private WeatherProfile visibilityProfile;
+        private (float Range, bool Snow) visibility;
+        internal (float Range, bool Snow) Visibility => indoors || timeless ? default : visibility;
+
+        internal (float Range, bool Snow) VisibilityFor(WeatherProfile profile)
+        {
+            if (profile != null && forecast != null)
+                foreach (var choice in forecast)
+                    if (choice.profile == profile)
+                        return (choice.sightRange, choice.blowingSnow);
+            return default;
+        }
+
+        private void UpdateVisibility(WeatherProfile profile)
+        {
+            if (profile == visibilityProfile)
+                return;
+            visibilityProfile = profile;
+            visibility = VisibilityFor(profile);
+        }
 
         internal void SetPresentation(bool inside, bool outsideTime)
         {
@@ -66,7 +89,12 @@ namespace Workerborn
             ClassifyWeatherEffects();
         }
 
-        private void LateUpdate() => ClassifyWeatherEffects();
+        private void LateUpdate()
+        {
+            ClassifyWeatherEffects();
+            if (sphere != null && sphere.weatherModule?.ecosystem?.currentWeather is { } current)
+                UpdateVisibility(current);
+        }
 
         private void ApplySeason(VillageSeason season)
         {
@@ -171,6 +199,7 @@ namespace Workerborn
                 "Cloudy" => "흐림",
                 "Overcast" => "흐림",
                 "Rain" => "비",
+                "Heavy Rain" => "비바람",
                 "Light Snow" or "VillageSnow" => "눈",
                 _ => profile ?? ""
             };
@@ -234,6 +263,7 @@ namespace Workerborn
 
         private void ApplyWeather(WeatherProfile selected)
         {
+            UpdateVisibility(selected);
             var ecosystem = sphere.weatherModule?.ecosystem;
             if (ecosystem != null && selected != null && ecosystem.currentWeather != selected)
                 ecosystem.SetWeather(selected, 0f);

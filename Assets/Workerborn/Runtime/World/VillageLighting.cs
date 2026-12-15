@@ -77,6 +77,8 @@ namespace Workerborn
                 landscape = new VillageSeasonLandscape(terrain, shader, crops);
         }
 
+        internal (float Range, bool Snow) Visibility => weather != null ? weather.Visibility : default;
+
         public string WeatherName(int day) => weather != null ? weather.NameForDay(day) : "";
 
         internal void SetAreaBackground(bool inside, bool clouds)

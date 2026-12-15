@@ -8,6 +8,7 @@
     "Unity.InputSystem",
     "Unity.RenderPipelines.Universal.Runtime",
     "Unity.RenderPipelines.Core.Runtime",
+    "DistantLands.Cozy.Runtime",
     "MagicaClothV2"
   ],
   "includePlatforms": [

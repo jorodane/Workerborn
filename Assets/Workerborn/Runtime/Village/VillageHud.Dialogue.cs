@@ -10,6 +10,8 @@ namespace Workerborn
         private VillageInteractable dialogueTarget => dialogueInteraction?.Target;
         internal bool WalkLineVisible => views.TryGetValue("conversation", out var panel) &&
             panel is ConversationWindowView { WalkLineVisible: true };
+        internal bool TutorialDialogue => game.InArrivalTutorial && dialogueInteraction is { IsActive: true } &&
+            dialogueTarget == game.CampLeader;
         internal bool DialogueStartedInReach { get; private set; }
         internal VillageInteractable ConversationTarget => dialogueTarget;
         internal ConversationInteraction CurrentDialogue => dialogueInteraction;
@@ -29,6 +31,11 @@ namespace Workerborn
             }
             if (IsCurrentDialogue(interaction))
                 return;
+            if (TutorialDialogue)
+            {
+                game.SendConversation(ConversationCommand.End, interaction.Id);
+                return;
+            }
             CloseDialogue();
             CloseWorldContext();
             dialogueInteraction = interaction;
@@ -69,7 +76,8 @@ namespace Workerborn
         internal void OpenDialogueTopic(VillageInteractable target, DialogueTopicDefinition topic, QuestDefinition offeredWalk = null,
             bool ongoingWalk = false)
         {
-            if (target == null || game.State.HasDepartedForIncarnation || game.Worker.IsResting ||
+            if (TutorialDialogue || target == null || game.State.HasDepartedForIncarnation || game.Worker.IsResting ||
+                IsSpeakingWith(target) && dialogueInteraction is { IsActive: true, WalkQuest: not null } ||
                 game.ReportUnavailableConversation(game.Worker, target))
                 return;
             if (target.IsRemotePlayer)
@@ -127,7 +135,7 @@ namespace Workerborn
 
         internal void CloseDialogue(bool animate)
         {
-            if (dialogueInteraction == null)
+            if (dialogueInteraction == null || TutorialDialogue)
                 return;
             bool saveWalk = dialogueInteraction.WalkQuest != null;
             bool wasTrading = views.TryGetValue("shop", out var shop) && shop.IsOpen;
