@@ -55,6 +55,28 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void ASharedStageChangeClearsOtherPlayersClockConditions()
+        {
+            var rules = Rules();
+            rules.ClockPauseConditions.Add(state => !state.AwaitingIncarnation &&
+                state.FoundationStage == FarmFoundationStage.WaitingForContract);
+            var campaign = new VillageCampaign(rules, Sites, 0, 0);
+            Assert.That(campaign.Connect("a", "하나", out _), Is.True);
+            Assert.That(campaign.Connect("b", "둘", out _), Is.True);
+            Incarnate(campaign, "a");
+            Incarnate(campaign, "b");
+            Assert.That(campaign.ClockPauses.IsPaused, Is.True);
+            const long now = 100_000;
+            var draft = new GroundDropSave { itemId = ItemIds.Potato, quantity = 1 };
+            Assert.That(campaign.TryPublishGatheredDrops("b", campaign.Profile("b").character, new[] { draft }, now, out var drops), Is.True);
+            Assert.That(campaign.Perform("a", CampaignAction.AcceptFoundation, null, 1, true, out _), Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+            // The next inventory-only update must not restore the previous shared stage.
+            Assert.That(campaign.TryCollectGroundDrop("b", drops[0].id, now, out _, out _), Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+        }
+
+        [Test]
         public void HomeBedsKeepUniqueOwnersAcrossCheckpointAndReload()
         {
             var rules = Rules();

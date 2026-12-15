@@ -249,26 +249,52 @@ namespace Workerborn.Tests
 
 #if UNITY_EDITOR
         [Test]
+        public void AnAuthoredQuestStageCanPauseWithoutAWalkOrDialogue()
+        {
+            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath<QuestDefinition>("Assets/Workerborn/Data/Quests/FirstWork.asset");
+            var quest = UnityEngine.Object.Instantiate(asset);
+            try
+            {
+                typeof(QuestDefinition).GetField("pauseClockStages", System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.NonPublic).SetValue(quest, DialogueQuestStage.InProgress);
+                var rules = PrototypeTestContent.Rules();
+                quest.RegisterRules(rules);
+                Assert.That(rules.Walks, Is.Empty);
+                var player = new VillageState(rules);
+                Assert.That(player.RequestsClockPause, Is.False);
+                player.AcceptIntroQuest();
+                Assert.That(player.RequestsClockPause, Is.True);
+                var save = player.Export();
+                save.career = rules.IntroRequiredJobs;
+                var ready = VillageState.Restore(save, rules);
+                Assert.That(quest.DialogueStage(ready), Is.EqualTo(DialogueQuestStage.ReadyToReport));
+                Assert.That(ready.RequestsClockPause, Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(quest); }
+        }
+
+        [Test]
         public void RefugeesAreAlreadyOnTheRoadEvenWithoutAnOpenDialogue()
         {
             var quest = UnityEditor.AssetDatabase.LoadAssetAtPath<QuestDefinition>("Assets/Workerborn/Data/Quests/FindCampClearing.asset");
             var rules = Rules();
             rules.Story.campArrivalQuestId = quest.Id;
-            quest.RegisterWalk(rules);
+            quest.RegisterRules(rules);
             var observer = VillageState.CreatePlayer(rules, default);
             var walk = quest.WalkAndTalk;
             Assert.That(rules.FirstWalkId, Is.EqualTo(quest.Id));
-            Assert.That(walk.PauseClock && walk.PreventExit && walk.BlockPlayerInput, Is.True);
+            Assert.That(walk.PreventExit && walk.BlockPlayerInput, Is.True);
             Assert.That(walk.FollowUpTopic, Is.EqualTo(DialogueAction.CampWork));
             var traveler = VillageState.CreatePlayer(rules, default);
             traveler.BeginFirstWalk();
-            Assert.That(traveler.WalkPausesClock, Is.True);
+            Assert.That(traveler.RequestsClockPause, Is.True);
             Assert.That(traveler.TryGetQuestWalk(quest.Id, out var progress), Is.True);
             Assert.That(traveler.PassQuestWalkCheckpoint(progress, 0, true, true), Is.True);
-            Assert.That(traveler.WalkPausesClock, Is.True);
+            Assert.That(traveler.RequestsClockPause, Is.True);
             Assert.That(traveler.TryAcceptCampWork(rules.Story.campLeaderId), Is.True);
-            Assert.That(traveler.WalkPausesClock, Is.False);
+            Assert.That(traveler.RequestsClockPause, Is.False);
             Assert.That(observer.TryGetQuestWalk(quest.Id, out _), Is.False);
+            Assert.That(observer.RequestsClockPause, Is.False);
             Assert.That(quest.DialogueStage(observer), Is.EqualTo(DialogueQuestStage.InProgress));
             Assert.That(walk.CanStartAt(DialogueQuestStage.Available), Is.False);
             var destination = walk.CheckpointAt(0).Destination;
@@ -327,10 +353,10 @@ namespace Workerborn.Tests
         private static void ConfigureFirstWalk(VillageRules rules, string id, int checkpoints = 1)
         {
             rules.Story.campArrivalQuestId = rules.FirstWalkId = id;
+            rules.ClockPauseConditions.Add(state => state.IsQuestWalkActive(id));
             rules.Walks.Add(id, new QuestWalkRule
             {
                 CheckpointCount = checkpoints,
-                PauseClock = true,
                 Phase = (state, progress) => !state.CampArrivalComplete && progress.checkpoint < checkpoints
                     ? QuestWalkPhase.Walking : state.CanBeginCampWork && progress.checkpoint == checkpoints
                     ? QuestWalkPhase.FollowUp : QuestWalkPhase.Inactive

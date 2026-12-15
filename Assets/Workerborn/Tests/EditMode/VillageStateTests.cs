@@ -379,10 +379,11 @@ namespace Workerborn.Tests
         {
             const string id = "orchard-tour";
             var rules = new VillageRules();
+            if (pause)
+                rules.ClockPauseConditions.Add(state => state.IsQuestWalkActive(id));
             rules.Walks.Add(id, new QuestWalkRule
             {
                 CheckpointCount = 1,
-                PauseClock = pause,
                 Phase = (state, progress) => progress.checkpoint == 0 ? QuestWalkPhase.Walking : QuestWalkPhase.Inactive
             });
             var campaign = new VillageCampaign(rules, new Dictionary<string, string>(), 0, 0);

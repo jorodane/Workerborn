@@ -64,6 +64,7 @@ namespace Workerborn
         internal (float X, float Z)? CampJoinPoint;
         internal string FirstWalkId;
         internal readonly Dictionary<string, QuestWalkRule> Walks = new(StringComparer.Ordinal);
+        internal readonly List<Func<VillageState, bool>> ClockPauseConditions = new();
 
         // Content can address a unique resident by definition. Saves, network
         // packets and interactions always retain the individual instance ID.

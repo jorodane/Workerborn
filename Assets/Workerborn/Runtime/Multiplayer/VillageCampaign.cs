@@ -122,10 +122,10 @@ namespace Workerborn
         private readonly Dictionary<string, SessionAvatar> avatars = new Dictionary<string, SessionAvatar>();
         private bool firstArrivalRecorded;
         private string firstArrivalCharacter;
-        // Only the authority advances shared time. Keep network traffic and
-        // saves running, and release the hold if the traveler disconnects.
+        // Evaluate authored conditions against validated, connected characters.
+        // A checkpoint cannot request a pause directly.
         internal WorldClockPauses ClockPauses { get; } = new();
-        private readonly Dictionary<string, IDisposable> walkPauses = new();
+        private readonly Dictionary<string, VillageState> clockParticipants = new();
         private double deadline;
         private readonly float spawnX, spawnZ;
         private Func<float, float, bool> isCloudPosition;
@@ -149,6 +149,7 @@ namespace Workerborn
             if (initialCharacterLimit != 0 && !WorldCapacity.IsValid(initialCharacterLimit))
                 throw new ArgumentOutOfRangeException(nameof(initialCharacterLimit));
             this.rules = rules;
+            ClockPauses.PauseWhile(AnyParticipantRequestsPause);
             this.sites = sites;
             this.spawnX = spawnX;
             this.spawnZ = spawnZ;
@@ -244,9 +245,8 @@ namespace Workerborn
             if (string.IsNullOrEmpty(profile.portableId))
                 profile.portableId = portableId;
             ApplyWorld(profile.character);
-            bool pauseClock = false;
             bool assignHome = rules.HomeBeds.Count > 0 && !profile.character.awaitingIncarnation;
-            if (assignHome || profile.character.questWalks is { Length: > 0 })
+            if (assignHome || rules.ClockPauseConditions.Count != 0)
             {
                 var resident = VillageState.Restore(profile.character, rules);
                 if (assignHome && resident.AssignAutomaticHomeBed(profile.id, profile.name))
@@ -254,10 +254,10 @@ namespace Workerborn
                     World.homeBedClaims = resident.ExportWorld().homeBedClaims;
                     ApplyWorld(profile.character);
                 }
-                pauseClock = resident.WalkPausesClock;
+                if (rules.ClockPauseConditions.Count != 0)
+                    clockParticipants[identity] = resident;
             }
             connected.Add(identity);
-            SetWalkPause(identity, pauseClock);
             var avatar = new SessionAvatar { id = profile.id, name = name, look = look.Validated() };
             SetAvatarStart(profile.character, avatar);
             avatars.Add(identity, avatar);
@@ -285,8 +285,8 @@ namespace Workerborn
                 LoadSoloGroundDrops(save);
             }
             profile.character = save;
-            if (walkPauses.ContainsKey(identity))
-                SetWalkPause(identity, VillageState.Restore(save, rules).WalkPausesClock);
+            if (clockParticipants.ContainsKey(identity))
+                clockParticipants[identity] = VillageState.Restore(save, rules);
             RecordArrival(profile);
         }
 
@@ -298,20 +298,29 @@ namespace Workerborn
                 firstArrivalCharacter = null;
         }
 
-        private void SetWalkPause(string identity, bool active)
+        private bool AnyParticipantRequestsPause()
         {
-            if (active && connected.Contains(identity))
+            foreach (var state in clockParticipants.Values)
+                if (state.RequestsClockPause)
+                    return true;
+            return false;
+        }
+
+        // Keep both the next action's source record and the live quest
+        // conditions on the same shared stage when another player advances it.
+        private void SyncConnectedWorld()
+        {
+            foreach (var identity in connected)
             {
-                if (!walkPauses.ContainsKey(identity))
-                    walkPauses.Add(identity, ClockPauses.Pause());
+                ApplyWorld(profiles[identity].character);
+                if (clockParticipants.TryGetValue(identity, out var participant))
+                    participant.ApplyWorld(World);
             }
-            else if (walkPauses.Remove(identity, out var pause))
-                pause.Dispose();
         }
 
         public void Disconnect(string identity)
         {
-            SetWalkPause(identity, false);
+            clockParticipants.Remove(identity);
             harvestSites.Release(identity);
             if (avatars.TryGetValue(identity, out var avatar))
                 EndConversationsFor(avatar.id);
@@ -438,6 +447,7 @@ namespace Workerborn
             // Slots open immediately. Raising the requirements waits for the next era.
             World.characterLimit = limit;
             World.requirementCharacters = Math.Min(World.requirementCharacters, limit);
+            SyncConnectedWorld();
             message = $"월드 캐릭터 정원을 {limit}명으로 설정했어요.";
             return true;
         }
@@ -481,10 +491,14 @@ namespace Workerborn
             try
             {
                 state = VillageState.Restore(save, rules);
-                if (state.CampClearingFound)
+                if (state.CampClearingFound && !World.campClearingFound)
+                {
                     World.campClearingFound = save.campClearingFound = true;
+                    SyncConnectedWorld();
+                }
                 profile.character = save;
-                SetWalkPause(identity, state.WalkPausesClock);
+                if (clockParticipants.ContainsKey(identity))
+                    clockParticipants[identity] = state;
                 RecordArrival(profile);
                 return true;
             }
@@ -642,6 +656,7 @@ namespace Workerborn
                 state.AssignAutomaticHomeBed(profile.id, profile.name);
             World = state.ExportWorld();
             SaveCharacter(profile, state, action is CampaignAction.Rebirth or CampaignAction.Incarnate or CampaignAction.MakeWish);
+            SyncConnectedWorld();
             return true;
         }
 
@@ -710,7 +725,8 @@ namespace Workerborn
         private void SaveCharacter(CampaignProfile profile, VillageState state, bool teleport)
         {
             var previous = profile.character;
-            SetWalkPause(profile.identity, state.WalkPausesClock);
+            if (clockParticipants.ContainsKey(profile.identity))
+                clockParticipants[profile.identity] = state;
             profile.character = state.Export();
             profile.character.CopyPoseAndAction(previous, teleport);
             profile.character.characters = previous.characters;

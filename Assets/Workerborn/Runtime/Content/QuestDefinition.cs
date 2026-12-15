@@ -27,6 +27,11 @@ namespace Workerborn
         [SerializeField, Min(1)] private int resultingWorldStage = 2;
         [Header("Document")]
         [SerializeField] private ItemDefinition contractItem;
+        [Header("World clock")]
+        [SerializeField, Tooltip("Pause world time while a connected player is at any selected quest stage. None leaves it running.")]
+        private DialogueQuestStage pauseClockStages;
+        [SerializeField, Tooltip("Only count participants in this quest's active walk or follow-up. Observers and suspended participants do not count.")]
+        private bool requireActiveWalk;
         [Header("Dialogue")]
         [SerializeField] private DialogueOffer[] dialogueOffers;
         [Header("NPC routines")]
@@ -51,14 +56,18 @@ namespace Workerborn
         public ItemDefinition ContractItem => contractItem;
         internal DialogueOffer[] DialogueOffers => dialogueOffers ?? System.Array.Empty<DialogueOffer>();
         internal QuestWalkDefinition WalkAndTalk => walkAndTalk;
-        internal void RegisterWalk(VillageRules rules)
+        internal void RegisterRules(VillageRules rules)
         {
-            if (walkAndTalk?.IsConfigured != true || string.IsNullOrWhiteSpace(id))
+            if (string.IsNullOrWhiteSpace(id))
+                return;
+            if (pauseClockStages != DialogueQuestStage.None)
+                rules.ClockPauseConditions.Add(state => !state.AwaitingIncarnation &&
+                    (pauseClockStages & DialogueStage(state)) != 0 && (!requireActiveWalk || state.IsQuestWalkActive(id)));
+            if (walkAndTalk?.IsConfigured != true)
                 return;
             rules.Walks.Add(id, new QuestWalkRule
             {
                 CheckpointCount = walkAndTalk.Count,
-                PauseClock = walkAndTalk.PauseClock,
                 Phase = WalkPhase
             });
             if (walkAndTalk.StartOnFirstEntry)
@@ -138,7 +147,6 @@ namespace Workerborn
         [Header("Walk event")]
         [SerializeField, Tooltip("Start in progress for the first player in a new world. Other players do not start this walk.")]
         private bool startOnFirstEntry;
-        [SerializeField] private bool pauseWorldClock;
         [SerializeField] private bool preventExit;
         [SerializeField, Tooltip("Block direct movement and world commands. Dialogue, camera and system menu remain active.")]
         private bool blockPlayerInput;
@@ -159,7 +167,6 @@ namespace Workerborn
         internal string CharacterId => characterId;
         internal bool Locked => privateConversation;
         internal bool StartOnFirstEntry => startOnFirstEntry;
-        internal bool PauseClock => pauseWorldClock;
         internal bool PreventExit => preventExit;
         internal bool BlockPlayerInput => blockPlayerInput;
         internal bool AutoAdvance => autoAdvance;

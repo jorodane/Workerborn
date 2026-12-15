@@ -814,7 +814,6 @@ namespace Workerborn.Tests
             const string finalLine = "여기까지가 오늘 걸을 길이야.";
             var walk = new QuestWalkDefinition();
             SetField(walk, "characterId", leader.CharacterId);
-            SetField(walk, "pauseWorldClock", true);
             var first = new QuestWalkCheckpoint();
             SetField(first, "destination", firstType);
             SetField(first, "lines", new[] { Line(firstLine, ConversationGesture.Point), Line(resumeLine) });
@@ -830,10 +829,13 @@ namespace Workerborn.Tests
             SetField(walk, "checkpoints", new[] { first, last });
             var walkField = typeof(QuestDefinition).GetField("walkAndTalk", BindingFlags.Instance | BindingFlags.NonPublic);
             var original = walkField.GetValue(quest);
+            var rules = game.State.Rules;
+            using var pause = game.ClockPauses.PauseWhile(() => game.State.IsQuestWalkActive(quest.Id));
 
             try
             {
                 walkField.SetValue(quest, walk);
+                quest.RegisterRules(rules);
                 game.State.AcceptIntroQuest();
                 Assert.That(leader.WarpTo(start), Is.True);
                 farmer.Routine.enabled = true;
@@ -870,7 +872,7 @@ namespace Workerborn.Tests
                 Assert.That(saved.nextLine, Is.EqualTo(1));
                 Assert.That(saved.suspended, Is.True);
 
-                SetField(walk, "pauseWorldClock", false);
+                pause.Dispose();
                 SetField(walk, "preventExit", true);
                 Assert.That(player.WarpTo(leader.StandingPosition), Is.True);
                 farmer.RequestInteraction(player);
@@ -912,6 +914,7 @@ namespace Workerborn.Tests
             }
             finally
             {
+                rules.Walks.Remove(quest.Id);
                 walkField.SetValue(quest, original);
                 UnityEngine.Object.Destroy(firstPoint);
                 UnityEngine.Object.Destroy(lastPoint);

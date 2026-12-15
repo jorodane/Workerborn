@@ -102,7 +102,7 @@ namespace Workerborn
             (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(dialogueInteraction, selected, alreadySpeaking: ongoingWalk);
             if (selected?.action == DialogueAction.Shop)
                 OpenShop(target);
-            if (!ongoingWalk && dialogueInteraction.EventQuest?.WalkAndTalk.PauseClock == true)
+            if (!ongoingWalk && dialogueInteraction.EventQuest != null)
                 game.SaveGame(false);
         }
 

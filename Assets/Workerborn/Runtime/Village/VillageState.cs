@@ -479,9 +479,30 @@ namespace Workerborn
             return success;
         }
 
+        // Only the state driving solo world time owns a live clock. Network
+        // snapshots contribute conditions to the campaign's shared clock.
+        private WorldClockPauses localClock;
+        internal void BindLocalClock(WorldClockPauses clock)
+        {
+            localClock = clock;
+            clock.PauseWhile(() => RequestsClockPause);
+        }
+
+        private bool ClockStopped => localClock?.IsPaused ?? RequestsClockPause;
+        internal bool RequestsClockPause
+        {
+            get
+            {
+                foreach (var condition in Rules.ClockPauseConditions)
+                    if (condition(this))
+                        return true;
+                return false;
+            }
+        }
+
         internal bool WillAdvanceDay(float seconds, bool paused)
         {
-            if (paused)
+            if (paused || ClockStopped)
                 return false;
             return VillageCalendar.DayAt(WorldMinute + Math.Max(0d, seconds * (double)Rules.MinutesPerSecond)) > Day;
         }
@@ -490,7 +511,7 @@ namespace Workerborn
         {
             if (float.IsNaN(seconds) || float.IsInfinity(seconds) || seconds < 0f)
                 throw new ArgumentOutOfRangeException(nameof(seconds));
-            if (paused)
+            if (paused || ClockStopped)
                 return false;
             MoveClockTo(WorldMinute + seconds * (double)Rules.MinutesPerSecond, announceJobEnd: true);
             if (!NeedsRest)
@@ -910,6 +931,8 @@ namespace Workerborn
         {
             if (AwaitingIncarnation)
                 return false;
+            if (!sharedClock && ClockStopped)
+                return Result(false, "시간이 멈춰 있어 아침까지 잘 수 없어요.");
             if (paidRoom && Gold < Rules.RoomPrice)
                 return Result(false, "숙박비가 부족합니다.");
             if (paidRoom && Rules.RoomPrice > 0)
@@ -959,6 +982,8 @@ namespace Workerborn
 
         public bool TryWaitForWork()
         {
+            if (ClockStopped)
+                return Result(false, "시간이 멈춰 있어 업무 시작까지 기다릴 수 없어요.");
             if (CurrentJobRule == null)
                 return Result(false, "등록된 아르바이트가 없어요.");
             int start = CurrentJobRule.Start;

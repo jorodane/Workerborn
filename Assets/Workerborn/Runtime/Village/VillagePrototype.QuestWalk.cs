@@ -28,9 +28,7 @@ namespace Workerborn
         private QuestDefinition WalkToResume()
         {
             foreach (var quest in villageQuests)
-                if (quest != null && quest.WalkAndTalk?.IsConfigured == true &&
-                    State.TryGetQuestWalk(quest.Id, out var progress) && !progress.suspended &&
-                    quest.WalkPhase(State, progress) != QuestWalkPhase.Inactive)
+                if (quest != null && State.IsQuestWalkActive(quest.Id))
                     return quest;
             return null;
         }
@@ -49,7 +47,7 @@ namespace Workerborn
                 hud.OpenDialogueTopic(target, topic, quest, ongoingWalk: !followingUp);
             if (hud.CurrentDialogue?.EventQuest != quest)
             {
-                // An unavailable speaker or topic cannot hold the shared clock.
+                // Do not leave an event active if it cannot resume.
                 State.SuspendQuestWalk(quest.Id);
                 SaveGame(false);
                 Debug.LogWarning($"Could not resume the conversation for {quest.Id}.", quest);
@@ -147,8 +145,7 @@ namespace Workerborn
         {
             if (hud.CurrentDialogue is not { EventQuest: { } quest } current)
                 return;
-            if (!State.TryGetQuestWalk(quest.Id, out var progress) || progress.suspended ||
-                quest.WalkPhase(State, progress) == QuestWalkPhase.Inactive)
+            if (!State.IsQuestWalkActive(quest.Id))
                 current.EndEvent();
         }
 

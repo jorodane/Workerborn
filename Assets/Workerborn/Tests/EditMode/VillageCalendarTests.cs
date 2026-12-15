@@ -21,6 +21,90 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void LocalWorldEventsPreventTimeSkipsUntilEveryConditionClears()
+        {
+            var rules = PrototypeTestContent.Rules();
+            rules.InitialMinute = 420;
+            var state = new VillageState(rules);
+            var clock = new WorldClockPauses();
+            state.BindLocalClock(clock);
+            bool active = true;
+            using var worldEvent = clock.PauseWhile(() => active);
+            double start = state.WorldMinute;
+            Assert.That(state.TryWaitForWork(), Is.False);
+            Assert.That(state.TrySleep(false), Is.False);
+            using (clock.Pause())
+            {
+                active = false;
+                state.AdvanceTime(600);
+                Assert.That(state.WorldMinute, Is.EqualTo(start));
+            }
+            Assert.That(state.TryWaitForWork(), Is.True);
+            Assert.That(state.Minute, Is.EqualTo(rules.JobStart));
+        }
+
+        [Test]
+        public void QuestStageWithoutAWalkPausesOnlyForConnectedParticipantsAndSurvivesReload()
+        {
+            var rules = PrototypeTestContent.Rules();
+            rules.GuidedIncarnation = false;
+            rules.ClockPauseConditions.Add(state => state.IntroAccepted && !state.IntroClaimed && !state.CanClaimIntroQuest);
+            var sites = new Dictionary<string, string>();
+            var campaign = new VillageCampaign(rules, sites, 0, 0);
+            Assert.That(campaign.Connect("one", "One", out var profile), Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+            var player = VillageState.Restore(profile.character, rules);
+            double start = player.WorldMinute;
+            player.AcceptIntroQuest();
+            Assert.That(player.WillAdvanceDay(86400f, false), Is.False);
+            player.AdvanceTime(86400f);
+            Assert.That(player.WorldMinute, Is.EqualTo(start));
+            Assert.That(campaign.Checkpoint("one", player.Export()), Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.True);
+            campaign = new VillageCampaign(rules, sites, 0, 0, campaign.Export());
+            Assert.That(campaign.Connect("two", "Two", out _), Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+            Assert.That(campaign.Connect("one", "One", out profile), Is.True);
+            campaign.Tick(15f);
+            Assert.That(campaign.World.Clock, Is.EqualTo(start));
+            var ready = VillageState.Restore(profile.character, rules).Export();
+            ready.career = rules.IntroRequiredJobs;
+            Assert.That(campaign.Checkpoint("one", ready), Is.True);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+            campaign.Tick(1f);
+            Assert.That(campaign.World.Clock, Is.EqualTo(start + rules.MinutesPerSecond).Within(.001));
+        }
+
+        [Test]
+        public void WorldEventCanFreezeAnEmptyWorldAndRealTimePickupReservationsStillExpire()
+        {
+            var rules = new VillageRules();
+            var campaign = new VillageCampaign(rules, new Dictionary<string, string>(), 0, 0);
+            bool active = false;
+            using var registration = campaign.ClockPauses.PauseWhile(() => active);
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+            active = true;
+            double start = campaign.World.Clock;
+            campaign.Tick(60f);
+            Assert.That(campaign.World.Clock, Is.EqualTo(start));
+            Assert.That(campaign.Connect("one", "One", out var owner), Is.True);
+            Assert.That(campaign.Connect("two", "Two", out _), Is.True);
+            const long now = 100_000;
+            var draft = new GroundDropSave { itemId = ItemIds.Potato, quantity = 1 };
+            Assert.That(campaign.TryPublishGatheredDrops("one", owner.character, new[] { draft }, now, out var drops), Is.True);
+            long expires = now + GroundDropSave.ReservationMilliseconds;
+            Assert.That(campaign.TryCollectGroundDrop("two", drops[0].id, expires - 1, out _, out _), Is.False);
+            Assert.That(campaign.TryCollectGroundDrop("two", drops[0].id, expires, out _, out _), Is.True);
+            Assert.That(campaign.World.Clock, Is.EqualTo(start));
+            active = false;
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+            active = true;
+            Assert.That(campaign.ClockPauses.IsPaused, Is.True);
+            registration.Dispose();
+            Assert.That(campaign.ClockPauses.IsPaused, Is.False);
+        }
+
+        [Test]
         public void OngoingRecurringRestStillExistsDuringTheWorldsFirstNight()
         {
             // The night began before the new world's first 21:00 boundary.

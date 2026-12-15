@@ -33,21 +33,9 @@ namespace Workerborn
         internal QuestDefinition EventQuest { get; private set; }
         internal bool PreventsExit => EventQuest?.WalkAndTalk.PreventExit == true;
         internal bool BlocksPlayerInput => EventQuest?.WalkAndTalk.BlockPlayerInput == true;
-        private IDisposable clockPause;
 
-        internal void BeginEvent(QuestDefinition quest)
-        {
-            EventQuest = quest;
-            if (quest.WalkAndTalk.PauseClock)
-                clockPause ??= game.ClockPauses.Pause();
-        }
-
-        internal void EndEvent()
-        {
-            EventQuest = null;
-            clockPause?.Dispose();
-            clockPause = null;
-        }
+        internal void BeginEvent(QuestDefinition quest) => EventQuest = quest;
+        internal void EndEvent() => EventQuest = null;
 
         internal void FinishSequence()
         {

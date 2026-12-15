@@ -177,15 +177,18 @@ P09 머리카락과 별도 망토·천 메시는 `P09ClothRig`에서 설치된 *
 
 작물과 Scene에 놓은 아이템은 고유 ID로 저장합니다. 복제하면 Editor에서 새 ID를 부여해 서로 다른 개체의 수확 상태가 공유되지 않게 합니다. 새 외형·NPC·아이템 등의 데이터는 **Create → Workerborn**에서 생성합니다. NPC 프리팹의 CharacterActor와 VillageInteractable에 같은 NPC 에셋을 연결하세요. 현재 농장 일자리는 한 종류와 그 경력을 공유합니다.
 
+퀘스트 에셋의 **World Clock → Pause Clock Stages**에서 게임 시계를 멈출 단계를 고릅니다. 기본값 **None**이면 시간이 계속 흐릅니다. 대화나 동행이 없는 퀘스트에도 사용할 수 있습니다. **Require Active Walk**를 켜면 해당 단계에서 동행 중이거나 도착 후 응답하는 참가자만 시계를 멈춥니다. 예를 들어 **공용 캠프 마련**은 **In Progress**와 **Ready To Report**를 선택해 피난길부터 모이라의 제안에 답할 때까지 시계를 멈춥니다. 나중에 합류한 사람이나 동행을 중단한 사람은 이 조건에서 제외됩니다.
+
+월드 이벤트는 진행 중에 `game.ClockPauses.Pause()`로 시계를 멈추거나 `game.ClockPauses.PauseWhile(() => eventActive)`로 정지 조건을 등록할 수 있습니다. 두 메서드가 반환하는 핸들은 이벤트가 끝나면 `Dispose()`로 해제하세요. 정지 조건이 모두 풀려야 시간이 다시 흐릅니다. 멈춘 동안의 시간을 게임 시계에 더하지 않으며, 대사와 이동, 아이템의 실시간 소유권 제한은 계속 진행됩니다. 멀티플레이에서는 호스트나 전용 서버가 공유 시계를 관리하고, 접속 중인 캐릭터의 퀘스트 진행도로 정지 조건을 판단합니다.
+
 퀘스트 에셋의 **NPC Routines → Walk And Talk**에는 안내할 NPC의 **Persistent Id**와 동행을 시작할 퀘스트 단계를 지정합니다. **Checkpoints**를 순서대로 추가해 각 구간의 **Destination**, **Lines**, **Requirements**를 설정합니다. 목적지는 해당 시설 타입의 `VillageFacility`에 지정된 서는 위치입니다. 설정된 도착 위치와 이벤트 조건을 충족하면 다음 대사로 넘어갑니다. 마지막 줄까지 확인해야 하는 구간에는 **Require Dialogue Completion**을 켜세요. 목적지와 이벤트 조건이 모두 비어 있는 구간은 대사를 끝까지 확인하면 넘어갑니다.
 
 **Walk Event**에서 각 동행의 동작을 따로 정할 수 있습니다.
 
 - **Start On First Entry**를 켜면 새 월드의 첫 참가자가 해당 동행을 진행 중인 상태로 시작합니다. 이후 참가자는 월드 진행도에 맞춰 합류합니다.
-- **Pause World Clock**은 게임 안의 시계를 멈춥니다. **Prevent Exit**는 대화 종료를 막고 **Block Player Input**은 직접 이동과 월드 조작을 제한합니다. 세 설정은 독립적입니다. **Private Conversation**은 대화 공개 범위를 정합니다.
+- **Prevent Exit**는 대화 종료를 막고 **Block Player Input**은 직접 이동과 월드 조작을 제한합니다. 두 설정은 서로 독립적입니다. **Private Conversation**은 대화 공개 범위를 정합니다.
 - **Auto Advance**를 켜면 읽을 시간이 지난 뒤 다음 대사로 넘어갑니다. **Walk Pace**는 일행의 이동 속도 비율입니다. **Hide Hud**, **Camera Distance**, **Camera Pitch Offset**, **Reveal Seconds**로 이동 중 화면을 조정합니다.
-- 도착 후 응답이 필요하면 **Follow Up Stages**에 응답을 기다릴 퀘스트 단계를 지정하고 **Follow Up Topic**에서 주제를 고릅니다. 응답으로 해당 단계를 벗어나면 시간과 조작 제한이 풀립니다. **None**을 선택하면 도착과 함께 동행이 끝납니다.
-- 다른 이벤트에서도 `using (game.ClockPauses.Pause()) { … }`로 이벤트가 진행되는 동안 시간을 멈출 수 있습니다. 여러 이벤트가 겹치면 마지막 이벤트가 끝날 때 시간이 다시 흐릅니다. 멀티플레이의 공유 시계는 호스트나 전용 서버에서 관리합니다.
+- 도착 후 응답이 필요하면 **Follow Up Stages**에 응답을 기다릴 퀘스트 단계를 지정하고 **Follow Up Topic**에서 주제를 고릅니다. 응답으로 해당 단계를 벗어나면 동행의 조작 제한이 풀립니다. **None**을 선택하면 도착과 함께 동행이 끝납니다.
 
 **Partner Speaks**를 켠 줄은 NPC가 말하고, 나머지 줄은 플레이어가 말합니다. 각 줄의 **Gesture**에서 이모션을 지정합니다. **Point**에서 **Point Target Id**를 채우면 해당 ID의 사물을 가리킵니다. 동행 대사에서 이 칸을 비워 두면 현재 구간의 목적지를 가리킵니다.
 

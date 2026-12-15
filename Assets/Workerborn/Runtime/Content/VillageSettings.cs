@@ -244,7 +244,7 @@ namespace Workerborn
             };
             foreach (var quest in villageQuests)
                 if (quest != null)
-                    quest.RegisterWalk(rules);
+                    quest.RegisterRules(rules);
             rules.PlotFacilities = new PlotFacilityRule[PlotFacilities.Count];
             var facilityIds = new System.Collections.Generic.HashSet<string>();
             for (int index = 0; index < PlotFacilities.Count; index++)

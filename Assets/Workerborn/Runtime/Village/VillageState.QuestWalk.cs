@@ -5,12 +5,9 @@ namespace Workerborn
 {
     internal enum QuestWalkPhase { Inactive, Walking, FollowUp }
 
-    // Both the scene and the session authority evaluate the same authored
-    // conditions. A checkpoint never carries permission to pause a world.
     internal sealed class QuestWalkRule
     {
         internal int CheckpointCount;
-        internal bool PauseClock;
         internal Func<VillageState, QuestWalkSave, QuestWalkPhase> Phase;
     }
 
@@ -41,17 +38,9 @@ namespace Workerborn
                 BeginQuestWalk(id);
         }
 
-        internal bool WalkPausesClock
-        {
-            get
-            {
-                foreach (var progress in questWalks.Values)
-                    if (!progress.suspended && Rules.Walks.TryGetValue(progress.questId, out var rule) &&
-                        rule.PauseClock && rule.Phase(this, progress) != QuestWalkPhase.Inactive)
-                        return true;
-                return false;
-            }
-        }
+        internal bool IsQuestWalkActive(string id) => !string.IsNullOrEmpty(id) &&
+            TryGetQuestWalk(id, out var progress) && !progress.suspended && Rules.Walks.TryGetValue(id, out var rule) &&
+            rule.Phase(this, progress) != QuestWalkPhase.Inactive;
 
         internal void SuspendQuestWalk(string id)
         {

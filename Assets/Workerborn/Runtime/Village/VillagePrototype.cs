@@ -82,6 +82,7 @@ namespace Workerborn
         private VillageWorldStage[] stages;
         private VillageSave restoredWorld;
         private float nextSave;
+        private bool submittedClockPause;
         private bool initialized;
         private bool IsAppearanceTrial { get; set; }
         private int layoutPreviewEra;
@@ -258,6 +259,10 @@ namespace Workerborn
                 if (restoredWorld != null)
                     State = VillageState.Restore(restoredWorld, rules);
             }
+            if (IsOnline)
+                localClockPauses.PauseWhile(() => State?.RequestsClockPause == true);
+            else
+                State.BindLocalClock(localClockPauses);
             if (firstWorldArrival)
                 State.BeginFirstWalk();
             var resumeWalk = WalkToResume();
@@ -1214,6 +1219,8 @@ namespace Workerborn
             if (IsOnline)
             {
                 bool submitted = Session.Checkpoint(CaptureSave());
+                if (submitted)
+                    submittedClockPause = State.RequestsClockPause;
                 if (notify)
                     hud.ShowToast(submitted ? "방에 현재 진행을 보냈어요." : "저장 요청을 보내지 못했어요.");
                 nextSave = Time.unscaledTime + 15f;
@@ -1329,14 +1336,18 @@ namespace Workerborn
             UpdateCampaignStory();
             UpdateQuestWalk();
 
-            if (Time.unscaledTime >= nextSave && !HasLuckyHarvests && (IsOnline || usesSelectedWorld))
+            // Send the changed progress immediately, even for quest stages that
+            // change without a dialogue or a world command.
+            bool progressChanged = IsOnline && submittedClockPause != State.RequestsClockPause;
+            bool autosaveDue = (IsOnline || usesSelectedWorld) && Time.unscaledTime >= nextSave;
+            if (!HasLuckyHarvests && (progressChanged || autosaveDue))
                 SaveGame(false);
             lighting?.SetDate(State.Day, State.Minute);
         }
 
         private void TickClock(float elapsed)
         {
-            if (ClockPauses.IsPaused)
+            if (IsOnline && ClockPauses.IsPaused)
                 return;
             int day = State.Day;
             bool rested = IsOnline ? State.RecoverInSharedWorld() : State.AdvanceTime(elapsed);

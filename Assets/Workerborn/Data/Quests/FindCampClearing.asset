@@ -20,6 +20,8 @@ MonoBehaviour:
   rewardGold: 0
   rewardAP: 0
   rewardExperience: 0
+  pauseClockStages: 12
+  requireActiveWalk: 1
   dialogueOffers: []
   npcStates:
   - characterId: campcook
@@ -58,7 +60,6 @@ MonoBehaviour:
     stages: 4
     privateConversation: 0
     startOnFirstEntry: 1
-    pauseWorldClock: 1
     preventExit: 1
     blockPlayerInput: 1
     autoAdvance: 1
