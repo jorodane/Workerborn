@@ -12,6 +12,7 @@ namespace Workerborn
         public int clockVersion;
         public CampPhase campStage;
         public bool campClearingFound;
+        public HeatSource[] fires;
         public double campEstablishedAt = -1d;
         public EraProjectSave eraProject;
         public int day = 1;
@@ -246,7 +247,7 @@ namespace Workerborn
             mapId = Rules.MapId,
             era = Era,
             clockVersion = VillageCalendar.ClockVersion,
-            campStage = CampStage, campClearingFound = CampClearingFound, campEstablishedAt = CampEstablishedAt, eraProject = eraProject,
+            campStage = CampStage, campClearingFound = CampClearingFound, fires = fires, campEstablishedAt = CampEstablishedAt, eraProject = eraProject,
             day = Day,
             minute = Minute,
             farmLevel = FarmLevel,
@@ -274,6 +275,7 @@ namespace Workerborn
                 DonatedPotatoes != world.donatedItems || FarmUpgradePending != expansionPending ||
                 CharacterLimit != world.characterLimit || RequirementCharacters != requirementCharacters ||
                 Legend.founders.Length != world.legend.founders.Length || Legend.recognized.Length != world.legend.recognized.Length;
+            ApplyHeatSources(world.fires);
             Era = world.era;
             Day = world.day;
             Minute = world.minute;

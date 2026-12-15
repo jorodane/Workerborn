@@ -205,6 +205,8 @@ namespace Workerborn
             DialogueRequirement.AllMet(requirements, state, activity, stage);
     }
 
+    internal enum QuestPosture { Stand, Collapse, Tend }
+
     [Serializable]
     internal sealed class QuestNpcState
     {
@@ -218,6 +220,8 @@ namespace Workerborn
         private Vector2 standingOffset;
         [SerializeField, Tooltip("Let the resident sleep and eat carried food while waiting in this quest state.")]
         private bool allowBasicNeeds;
+        [SerializeField] private QuestPosture posture;
+        internal QuestPosture Posture => posture;
 
         internal NpcActivity Activity => activity;
         internal VillageFacilityType Facility => facility;

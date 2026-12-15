@@ -14,6 +14,15 @@ namespace Workerborn
         [SerializeField, Range(-180f, 180f), Tooltip("Adjust the facing direction without rotating the standing point or doorway.")]
         private float standingYawOffset;
 
+        [Header("Ignition")]
+        [SerializeField, Tooltip("Unique persistent ID. Leave empty for facilities that cannot be lit.")]
+        private string ignitionId;
+        [SerializeField, Min(1)] private int ignitionRank = 1;
+        [SerializeField] private Transform flameAnchor;
+        internal string IgnitionId => ignitionId;
+        internal int IgnitionRank => Mathf.Max(1, ignitionRank);
+        internal Transform FlameAnchor => flameAnchor != null ? flameAnchor : transform;
+
         internal VillageFacilityType FacilityType => facilityType;
         internal Transform StandingPoint => standingPoint != null ? standingPoint : transform;
         internal Vector3? StandingDirection => faceStandingForward

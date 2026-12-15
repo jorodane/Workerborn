@@ -17,27 +17,34 @@ MonoBehaviour:
     campLeaderId: campcook
     campArrivalQuestId: find-camp-clearing
     relicId: wish-relic
-    introduction: "여기서는 바람이 좀 잦아드네. 바위 가까이에 천막을 치고, 연기가 빠질 만한 곳에 불을 피우면 우리 넷이 지낼 수 있겠어.\n<page>\n키어런, 불 피울 자리를 봐 줄래? 니브는 근처에 짐승 발자국이 있는지 살펴봐 줘. 너는 나랑 천막이랑 불 피울 곳을 마련하자. 이 도끼랑 먹을 것 조금 챙겨."
-    survival: "이제 몸을 누일 곳과 음식을 만들 곳이 생겼어. 서로 가진 것을 나누면 이 추위도 조금씩 견딜 수 있을 거야."
-    search: "아무리 아껴도 넷이 먹을 몫이 부족해. 사냥터도 점점 조용해졌어. 캠프 북쪽 숲을 조금 더 둘러봐야 할 것 같아."
+    introduction: "니브! 키어런! …둘 다 숨은 쉬어. 내가 곁에 있을게.\n<page>\n부탁 하나만 할게. 주변 나무를 쳐서 나뭇가지 다섯 개만 가져와 줘. 둘 사이에 불을 피워야 해. 서둘러!"
+    campWorkRequires: sheltered-clearing
+    searchRequires: food-shortage
+    joinRequest: 마침 잘 왔어. 니브랑 키어런이 추위에 쓰러졌어. 나무에서 나뭇가지 다섯 개를 모아 둘 사이에 불을 피워 줄래?
+    gatherFuel: 나는 여기서 둘을 돌볼게. 근처 나무를 쳐서 나뭇가지 다섯 개만 모아 줘. 돌아오면 불 피우는 법을 알려 줄게.
+    teachIgnition: "잘했어. 그 나뭇가지는 네가 갖고 있어. 가는 것부터 엇갈리게 놓고, 옆에서 손으로 살살 바람을 넣어 봐.\n<page>\n불씨가 밝아지면 그 세기를 잠깐 유지하는 거야. 둘 사이에 자리를 표시해 둘게."
+    guideIgnition: 점화를 써서 두 사람 사이에 표시한 자리 중 한 곳을 골라 줘. 불씨가 살아난 뒤에도 계속 부쳐야 해.
+    teachAfterArrival: 나뭇가지를 모아 왔구나. 우리 다음에 또 흩어지면 네가 불을 피울 수 있게 알려 줄게. 가는 가지부터 엇갈리게 놓고 불씨가 자리 잡을 때까지 바람을 넣어 봐.
+    survival: "손끝에 온기가 돌아왔어. 고마워. 둘이 기운을 차릴 때까지 불 곁에서 쉬자. 그다음엔 먹을 걸 구해야겠어."
+    search: "아무리 아껴도 넷이 먹을 몫이 부족해. 눈이 너무 깊어 발자국조차 안 보여. 캠프 북쪽 숲을 조금 더 둘러봐야 할 것 같아."
     wish: "차가운 돌 사이에서 낯선 빛이 솟아오른다. 어디선가 목소리가 들려온다.\n<page>\n그대여, 무엇을 바라는가?"
     guide: "그대가 바란 것은 부족함 없는 삶이구나. 그 마음만으로 이 세상의 결핍을 지워 줄 수는 없단다.\n<page>\n대신 익힌 솜씨와 영혼의 성장을 지니고 다음 삶으로 나아갈 수 있게 해 주마. 시대마다 필요한 것을 마련하고 이끌어 가렴."
     refugeeOutfit:
-    - field_coat
-    - field_trousers
-    - field_gloves
-    - field_boots
-    - travel_cloak
+    - traveler_coat
+    - traveler_gloves
+    - traveler_trousers
+    - traveler_boots
+    - traveler_belt
     startingGoods:
     - itemId: woodcutting_axe
       quantity: 1
     - itemId: camp_rabbit_stew
       quantity: 2
-    campFacilities:
-    - plotId: refugee-shelter
-      facilityId: refugee_tent
-    - plotId: camp-kitchen
-      facilityId: camp_dining
+    campFacilities: []
+    campFireRecipe: small-fire
+    fireSites:
+    - {x: 0, z: -1.05}
+    - {x: 0, z: 0.15}
     minimumSurvivalDays: 2
     hungryPeopleRequired: 3
     refugeeResidents:
@@ -48,14 +55,14 @@ MonoBehaviour:
     - id: cultivate-food
       era: 1
       title: 사냥에만 의존하지 않는 삶
-      description: 사냥과 채집만으로는 다음 겨울을 버티기 어려워요. 울타리와 식량을 마련해 경작지를 일구는 계획을 최고 관리자에게 제안하세요.
+      description: 사냥과 채집만으로는 다음 겨울을 버티기 어려워요. 울타리와 장작을 마련해 경작지를 일구는 계획을 최고 관리자에게 제안하세요.
       proposal: 사냥만으로는 부족해. 다음 세대가 직접 먹을 것을 기를 땅이 필요하겠어. 준비할 재료를 모아 주면 경작지 계획을 함께 추진해 볼게.
       managerId: campcook
       yearsToNextEra: 1
       materials:
       - itemId: branch
         quantity: 8
-      - itemId: rabbit_meat
+      - itemId: firewood
         quantity: 8
       nextFacilities:
       - plotId: camp-cultivation

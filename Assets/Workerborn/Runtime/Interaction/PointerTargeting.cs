@@ -192,6 +192,18 @@ namespace Workerborn
             return null;
         }
 
+        internal bool TryIgnitionPoint(Vector2 screen, out Vector3 point, out VillageFacility facility)
+        {
+            facility = null;
+            point = default;
+            if (!WorkerbornInput.IsInView(game.WorldCamera, screen) || OverUi(screen) ||
+                !TryWorldHit(game.WorldCamera.ScreenPointToRay(screen), out var hit, includeFacilities: true))
+                return false;
+            point = hit.point;
+            facility = hit.collider.GetComponentInParent<VillageFacility>();
+            return facility != null || game.IsGround(hit.collider);
+        }
+
         public bool TryDropPoint(Vector2 screen, out Vector3 point)
         {
             point = default;
@@ -278,7 +290,7 @@ namespace Workerborn
             }
 
             var ui = hoveredUi = UiAt(cursor);
-            if (game.IsAppearanceEditing || game.DialogueBlocksInput)
+            if (game.IsAppearanceEditing || game.DialogueBlocksInput || game.IgnitionInput)
             {
                 // Keep the UI and camera live without highlighting targets
                 // behind the editor or during a scripted conversation.
@@ -542,7 +554,7 @@ namespace Workerborn
             return false;
         }
 
-        private bool TryWorldHit(Ray ray, out RaycastHit nearest)
+        private bool TryWorldHit(Ray ray, out RaycastHit nearest, bool includeFacilities = false)
         {
             int count = Physics.RaycastNonAlloc(ray, worldHits, PointerDistance, VillageMapProp.PointerLayers, QueryTriggerInteraction.Ignore);
             var hits = worldHits;
@@ -557,7 +569,9 @@ namespace Workerborn
             bool found = false;
             for (int i = 0; i < count; i++)
             {
-                if (hits[i].distance >= distance || hits[i].collider.GetComponentInParent<WorldInteractable>() != null ||
+                if (hits[i].distance >= distance ||
+                    (hits[i].collider.GetComponentInParent<WorldInteractable>() != null &&
+                     (!includeFacilities || hits[i].collider.GetComponentInParent<VillageFacility>() == null)) ||
                     visibility != null && visibility.IgnorePointerCollider(hits[i].collider))
                     continue;
                 nearest = hits[i];

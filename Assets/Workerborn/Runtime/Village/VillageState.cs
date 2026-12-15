@@ -106,6 +106,7 @@ namespace Workerborn
         public int era = 1;
         public CampPhase campStage;
         public bool campClearingFound;
+        public HeatSource[] fires;
         public SoulJourney journey;
         public double campEstablishedAt = -1d;
         public EraProjectSave eraProject;
@@ -1013,7 +1014,7 @@ namespace Workerborn
                 lifeDay = LifeDay,
                 life = Life,
                 era = Era,
-                campStage = CampStage, campClearingFound = CampClearingFound, journey = Journey,
+                campStage = CampStage, campClearingFound = CampClearingFound, fires = fires, journey = Journey,
                 campEstablishedAt = CampEstablishedAt, eraProject = eraProject, acceptedEraGoal = acceptedEraGoal,
                 thermalComfort = thermalComfort, thermalAt = thermalAt,
                 lifeStartedAt = lifeStartedAt,
@@ -1165,6 +1166,7 @@ namespace Workerborn
                 Inventory = inventory
             };
             state.RestoreIncarnationState(save);
+            state.ApplyHeatSources(save.fires);
             state.RestoreStory(save);
             state.ApplyHomeBedClaims(save.homeBedClaims);
             state.RestoreNeedState(save);

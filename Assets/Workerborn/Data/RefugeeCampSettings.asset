@@ -53,7 +53,13 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 25f7591c3ee35ea68a3ad7e84afb1521, type: 2}
   - {fileID: 11400000, guid: d52e693d78bd589ca664958768b8bff1, type: 2}
   - {fileID: 11400000, guid: e0196159af1e5d33914c4904c904ed11, type: 2}
+  - {fileID: 11400000, guid: ec04b81c38c6463ca10bf94faf759fc1, type: 2}
+  - {fileID: 11400000, guid: dfc169102df54b0783329de2c6365f53, type: 2}
+  - {fileID: 11400000, guid: 30704cb38862467f948b5e49eda5b5e1, type: 2}
+  - {fileID: 11400000, guid: d51d9248e1d04d8992f6d6baebe5be80, type: 2}
+  - {fileID: 11400000, guid: 0a0109f5498041c7971e1ca9d5f43d4a, type: 2}
   skills:
+  - {fileID: 11400000, guid: c65a983e2c1f4012a3d03bc7d26738a1, type: 2}
   - {fileID: 11400000, guid: 621d8bbd2e435add925d683cd1874aaf, type: 2}
   - {fileID: 11400000, guid: 5c5694c0fe18556f9615ee867a0e5668, type: 2}
   - {fileID: 11400000, guid: 55e3269551d55ae1812b37132d855af6, type: 2}
@@ -66,6 +72,65 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 0d926b31c45558049463906659b4e092, type: 2}
   - {fileID: 11400000, guid: 39d575d3a32b58e08b78ad510cfa0ed2, type: 2}
   - {fileID: 11400000, guid: 2519854ec03f51f1a0f44a1884d67af8, type: 2}
+  worldProgress:
+  - id: sheltered-clearing
+    category: 피난길
+    title: 캠프를 짓기에 적합한 장소에 도달했다
+    condition: 눈보라를 뚫고 일행과 함께 바람을 피할 공터에 도착하세요.
+    unlocks: 공용 캠프 마련 · 모이라의 부탁을 받고 일행 사이에 불 피우기
+    kind: 0
+    entrySkills:
+    - skill: 13
+      rank: 1
+      learnFrom: 나뭇가지 5개를 모아 모이라에게 배우기
+  - id: first-camp
+    category: 피난길
+    title: 일행을 위한 모닥불을 피웠다
+    condition: 쓰러진 두 사람 사이에 표시된 자리 중 한 곳에서 작은 모닥불을 피우세요.
+    unlocks: 쓰러진 동료들의 회복과 캠프 생활
+    kind: 1
+    phase: 2
+    entrySkills: []
+  - id: food-shortage
+    category: 생존
+    title: 식량이 바닥을 드러냈다
+    condition: 캠프에서 이틀 이상 지낸 뒤 식량이 부족한 일행이 세 명 이상이면 위기가 찾아옵니다.
+    unlocks: 식량을 찾아 북쪽 숲 탐색하기
+    kind: 1
+    phase: 3
+    entrySkills: []
+  - id: cultivation
+    category: 시대
+    title: 첫 경작지를 마련했다
+    condition: 경작지 계획을 실현하고 두 번째 시대에 도달하세요.
+    unlocks: 감자 재배와 경작지 확장 계획
+    kind: 2
+    minimum: 2
+    entrySkills: []
+  - id: expansion
+    category: 시대
+    title: 경작지를 넓혔다
+    condition: 경작지 확장 계획을 실현하고 세 번째 시대에 도달하세요.
+    unlocks: 두 번째 경작지에서 감자 재배
+    kind: 2
+    minimum: 3
+    entrySkills: []
+  campfirePrefab: {fileID: 6263036474275010733, guid: 50b9e5061742dc04abc5b1f0bd8104d9, type: 3}
+  emberMaterial: {fileID: 2100000, guid: a9c1479d989c5171bec1db605874f945, type: 2}
+  ignitionRecipes:
+  - id: small-fire
+    title: 작은 모닥불
+    rank: 1
+    material: branch
+    quantity: 5
+    radius: 4.5
+    scale: 1
+    threshold: 0.8
+    gain: 0.055
+    decay: 0.115
+    duration: 12
+    sustain: 2
+    overtime: 2
   plotFacilities:
   - {fileID: 11400000, guid: 489e1b5c8efb5eb7a797c318781bffc8, type: 2}
   - {fileID: 11400000, guid: 5542b0c59f5653fd982dffb375b35888, type: 2}

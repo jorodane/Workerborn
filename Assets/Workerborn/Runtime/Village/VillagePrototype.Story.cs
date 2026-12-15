@@ -76,6 +76,9 @@ namespace Workerborn
         // A routine can evaluate an actual destination before committing
         // to travel there; finding a warm/cool place does not give a buff
         // until the actor arrives.
+        internal float TemperatureAt(Vector3 point) => InteriorAt(point.x, point.z) != null
+            ? State.OutdoorTemperature : State.TemperatureAt(new FirePoint(point.x, point.z));
+
         internal float ExpectedComfortAt(HarvestWorker person, Vector3 point)
         {
             bool indoors = InteriorAt(point.x, point.z) != null;
@@ -87,7 +90,7 @@ namespace Workerborn
                     warming = true;
                     break;
                 }
-            return person.CharacterState.ExpectedThermalComfort(person.CharacterState.OutdoorTemperature, indoors, warming);
+            return person.CharacterState.ExpectedThermalComfort(TemperatureAt(point), indoors, warming);
         }
 
         private void UpdateNeeds(HarvestWorker person, VillageFacilityStock[] stocks)
@@ -104,7 +107,7 @@ namespace Workerborn
                     warming = true;
                     break;
                 }
-            state.UpdateThermalComfort(state.OutdoorTemperature, indoors, warming);
+            state.UpdateThermalComfort(TemperatureAt(point), indoors, warming);
             state.ClearSharedReserves();
             foreach (var rule in state.Rules.Needs.needs ?? Array.Empty<CharacterNeedRule>())
             {
@@ -160,7 +163,23 @@ namespace Workerborn
                 if (!state.CampArrivalComplete)
                     yield break;
                 if (state.CanBeginCampWork)
-                    yield return (new DialogueTopicDefinition { action = DialogueAction.CampWork, text = story.introduction }, true);
+                    yield return (new DialogueTopicDefinition
+                    {
+                        action = DialogueAction.CampWork,
+                        text = state.NeedsCampFire && state.IsSkillLearned(SkillId.Ignition) ? story.joinRequest : story.introduction
+                    }, true);
+                else if (state.CanLearnIgnition)
+                    yield return (new DialogueTopicDefinition
+                    {
+                        action = DialogueAction.Ignition,
+                        text = state.NeedsCampFire ? story.teachIgnition : story.teachAfterArrival
+                    }, true);
+                else if (state.NeedsCampFire)
+                    yield return (new DialogueTopicDefinition
+                    {
+                        action = DialogueAction.CampSurvival,
+                        text = state.IsSkillLearned(SkillId.Ignition) ? story.guideIgnition : story.gatherFuel
+                    }, true);
                 else
                     yield return (new DialogueTopicDefinition
                     {

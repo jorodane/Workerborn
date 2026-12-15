@@ -261,6 +261,7 @@ namespace Workerborn
                 case CampaignAction.RecordLegend: return Perform(() => State.TryRecordLegend(LegendPlayerId, LegendPlayerName));
                 case CampaignAction.ProveLegend: return Perform(() => State.TryProveLegend(LegendPlayerId));
                 case CampaignAction.BuildFacility: return InstallLocalFacility(argument, value);
+                case CampaignAction.LearnIgnition: return Perform(() => State.TryLearnIgnition(argument));
                 case CampaignAction.AcceptCampWork:
                     return Perform(() =>
                     {

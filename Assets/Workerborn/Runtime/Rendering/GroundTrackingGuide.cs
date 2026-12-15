@@ -139,6 +139,8 @@ namespace Workerborn
 
         private void OnDisable()
         {
+            foreach (var site in fireSites) site.Hide();
+            emberAim?.Hide();
             if (surfaceRenderer != null)
                 surfaceRenderer.enabled = false;
             throwRange?.Hide();
@@ -151,8 +153,34 @@ namespace Workerborn
                 Destroy(surfaceRenderer.gameObject);
             if (surface != null)
                 Destroy(surface);
+            foreach (var site in fireSites) site.Destroy();
+            emberAim?.Destroy();
             throwRange?.Destroy();
             throwDestination?.Destroy();
+        }
+
+        private readonly System.Collections.Generic.List<AimRing> fireSites = new();
+        private AimRing emberAim;
+
+        internal void DisplayFireSites(VillagePrototype game, bool showSites, Vector3? aim, bool valid)
+        {
+            int count = 0;
+            if (showSites && material != null)
+                foreach (var site in game.State.CampFireSites())
+                {
+                    if (count == fireSites.Count)
+                        fireSites.Add(new AimRing(game.GroundGuideRoot, material, "Fire site", .046f));
+                    fireSites[count++].Show(game, game.SurfacePosition(site.x, site.z), .49f, new Color(1f, .54f, .06f, 1f));
+                }
+            for (int i = count; i < fireSites.Count; i++)
+                fireSites[i].Hide();
+            if (aim.HasValue && material != null)
+            {
+                emberAim ??= new AimRing(game.GroundGuideRoot, material, "Ember placement", .045f);
+                emberAim.Show(game, aim.Value, .38f, valid ? new Color(.2f, 1f, .59f) : InvalidAimColor);
+            }
+            else
+                emberAim?.Hide();
         }
 
         private sealed class AimRing

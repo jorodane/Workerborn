@@ -44,6 +44,21 @@ namespace Workerborn
                         rules.CampJoinPoint = (position.x, position.z);
                         break;
                     }
+            foreach (var facility in mapRoot.GetComponentsInChildren<VillageFacility>(true))
+            {
+                if (string.IsNullOrWhiteSpace(facility.IgnitionId))
+                    continue;
+                var point = facility.FlameAnchor.position;
+                if (!fireFacilities.TryAdd(facility.IgnitionId, facility))
+                {
+                    Debug.LogError("Duplicate ignition facility ID " + facility.IgnitionId, facility);
+                    continue;
+                }
+                rules.IgnitionFacilities.Add(facility.IgnitionId, new IgnitionFacilityRule
+                {
+                    Point = new FirePoint(point.x, point.z), RequiredRank = facility.IgnitionRank
+                });
+            }
             foreach (var plot in mapRoot.GetComponentsInChildren<VillagePlot>(true))
             {
                 if (!plot.IsConfigured || !buildPlots.TryAdd(plot.Id, plot))

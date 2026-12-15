@@ -354,7 +354,7 @@ namespace Workerborn
 
         private void ReadLocalControls()
         {
-            if (IsLuckyHarvesting)
+            if (IsLuckyHarvesting || village?.IgnitionInput == true)
                 return;
             ReadInput();
             if (village != null && !village.IsAppearanceEditing && village.Hud.WorldActionsLocked && !followingDialogue && dialogueDoor == null &&

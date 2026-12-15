@@ -34,14 +34,19 @@ namespace Workerborn
         public string introduction, survival, search, wish, guide;
         public string[] refugeeOutfit;
         public MaterialRequirement[] startingGoods;
-        public PlotPlacement[] campFacilities;
+        public PlotPlacement[] campFacilities = Array.Empty<PlotPlacement>();
+        public string campFireRecipe;
+        public string gatherFuel, teachIgnition, guideIgnition, teachAfterArrival, joinRequest;
+        public string campWorkRequires, searchRequires;
+        public FirePoint[] fireSites;
         public int minimumSurvivalDays = 2;
         public int hungryPeopleRequired = 3;
         public EraGoalRule[] eraGoals;
         public string[] refugeeResidents;
 
         internal bool IsConfigured => !string.IsNullOrWhiteSpace(campLeaderId) && !string.IsNullOrWhiteSpace(relicId) &&
-            campFacilities is { Length: > 0 } && campFacilities.All(p => p != null &&
+            (campFacilities is { Length: > 0 } || !string.IsNullOrWhiteSpace(campFireRecipe) && fireSites is { Length: > 0 }) &&
+            campFacilities != null && campFacilities.All(p => p != null &&
                 !string.IsNullOrWhiteSpace(p.plotId) && !string.IsNullOrWhiteSpace(p.facilityId)) &&
             ValidMaterials(startingGoods, allowEmpty: true) && (startingGoods == null || startingGoods.All(row => ItemCatalog.Contains(row.itemId)));
 
@@ -78,14 +83,18 @@ namespace Workerborn
         public bool HasJourneyStory => Rules.Story != null;
         public bool HasStartedJourney => Journey == SoulJourney.Journey;
         internal bool IsPrologue => HasJourneyStory && Journey is SoulJourney.Refugee or SoulJourney.CampHelper;
-        internal bool IsCampSearch => CampStage is CampPhase.Searching or CampPhase.Journey;
+        internal bool IsCampSearch => string.IsNullOrEmpty(Rules.Story?.searchRequires)
+            ? CampStage is CampPhase.Searching or CampPhase.Journey : HasWorldProgress(Rules.Story.searchRequires);
         internal bool NeedsEraGoalFromGuide => HasJourneyStory && AwaitingIncarnation &&
             (Journey == SoulJourney.AwaitingGuide || acceptedEraGoal != EraGoal?.id);
         public bool EraGoalProposed => EraGoal != null && eraProject?.goalId == EraGoal.id && eraProject.proposed && EraMaterialsDelivered;
         public bool EraMaterialsDelivered => EraGoal != null && EraGoal.materials.All(row => DeliveredFor(row.itemId) >= RequiredFor(row));
         private bool CampIsOperating => CampStage is CampPhase.Survival or CampPhase.Searching or CampPhase.Journey;
         internal bool CampClearingFound => campClearingFound || CampIsOperating || FinishedWalk(Rules.Story?.campArrivalQuestId);
-        internal bool CampArrivalComplete => Journey != SoulJourney.Refugee || string.IsNullOrEmpty(Rules.Story?.campArrivalQuestId) || CampClearingFound;
+        internal bool CampArrivalComplete => Journey != SoulJourney.Refugee ||
+            (string.IsNullOrEmpty(Rules.Story?.campWorkRequires)
+                ? string.IsNullOrEmpty(Rules.Story?.campArrivalQuestId) || CampClearingFound
+                : HasWorldProgress(Rules.Story.campWorkRequires));
         internal bool CampConstructionSiteVisible(string plot) => !HasJourneyStory || CampIsOperating || Journey != SoulJourney.Refugee ||
             !Rules.Story.campFacilities.Any(placement => placement.plotId == plot);
         internal bool IsRefugeePartyBeforeCamp(string residentId) => CampStage == CampPhase.Establish &&
@@ -97,7 +106,9 @@ namespace Workerborn
         internal bool CanSubmitEraGoal => HasEraQuest && !AwaitingIncarnation && !EraGoalProposed &&
             EraGoal.materials.All(row => Inventory.AvailableCount(row.itemId) >= EraRemainingFor(row));
         internal bool CanMakeWish => Journey == SoulJourney.CampHelper && IsCampSearch && !AwaitingIncarnation && Rules.GuidedIncarnation;
-        internal bool IsCampEstablished => Rules.Story != null && Rules.Story.campFacilities.All(row => FacilityAt(row.plotId) == row.facilityId);
+        internal bool IsCampEstablished => Rules.Story != null &&
+            (string.IsNullOrEmpty(Rules.Story.campFireRecipe) || CampFireLit) &&
+            Rules.Story.campFacilities.All(row => FacilityAt(row.plotId) == row.facilityId);
 
         private void InitializeStory()
         {
@@ -135,7 +146,8 @@ namespace Workerborn
             Inventory.ReplaceWith(inventory);
             Journey = SoulJourney.CampHelper;
             CheckCampConstruction();
-            return Result(true, "캠프 마련을 돕기 시작했어요.");
+            return Result(true, !NeedsCampFire ? "캠프 마련을 돕기 시작했어요." :
+                IsSkillLearned(SkillId.Ignition) ? Rules.Story.guideIgnition : Rules.Story.gatherFuel);
         }
 
         private void CheckCampConstruction()

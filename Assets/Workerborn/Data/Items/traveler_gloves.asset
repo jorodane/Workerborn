@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: traveler_gloves
+  m_EditorClassIdentifier: ''
+  id: traveler_gloves
+  displayName: 피난길의 손목 보호대
+  description: 니브와 같은 차림으로 길을 나설 때 챙긴 손목 보호대.
+  icon: {fileID: 21300000, guid: 11db81a4f13e55a292f60a8d8d53a45d, type: 3}
+  worldPrefab: {fileID: 100001, guid: 05927e5f79365e5f824397a8b33f69b0, type: 3}
+  width: 1
+  height: 1
+  maxStack: 1
+  price: 12
+  equipmentSlot: 3
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: 80c74ab7714744b38a9644eb8da061a8, type: 2}
+  groundPrefab: {fileID: 100008, guid: 05927e5f79365e5f824397a8b33f69b0, type: 3}

@@ -187,6 +187,7 @@ namespace Workerborn
         }
 
         public int CurrentAction => target;
+        internal bool IsSittingDown => sitInput == SitBegin && graph.IsValid();
         internal bool IsStandingUp => sitInput == SitFinish && graph.IsValid();
         internal float SeatLiftWeight
         {
@@ -573,8 +574,34 @@ namespace Workerborn
 
         internal void SetOvereating(float amount) => deformation?.SetFullness(amount);
 
+        private float lastFan = float.NegativeInfinity;
+
+        internal void FanEmbers() => lastFan = Time.unscaledTime;
+
+        private void PoseFanningHand()
+        {
+            float phase = (Time.unscaledTime - lastFan) / .26f;
+            if (phase >= 1 || !humanoid || rig == null || target != (int)WorkerMotion.GroundSit)
+                return;
+            var upper = rig.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var lower = rig.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            var hand = rig.GetBoneTransform(HumanBodyBones.RightHand);
+            if (upper == null || lower == null || hand == null)
+                return;
+            float weight = Mathf.SmoothStep(0, 1, Mathf.Min(phase * 6, (1 - phase) * 3));
+            float sweep = Mathf.SmoothStep(0, 1, phase * 1.6f);
+            Vector3 reach = transform.forward * .8f + transform.right * .24f - Vector3.up * (.35f + .5f * sweep);
+            upper.rotation = Quaternion.Slerp(Quaternion.identity,
+                Quaternion.FromToRotation(lower.position - upper.position, reach), weight) * upper.rotation;
+            Vector3 push = transform.forward - transform.right * .43f + Vector3.up * (.75f - sweep * 1.4f);
+            lower.rotation = Quaternion.Slerp(Quaternion.identity,
+                Quaternion.FromToRotation(hand.position - lower.position, push), weight) * lower.rotation;
+            hand.rotation = Quaternion.AngleAxis((sweep * 65 - 28) * weight, transform.right) * hand.rotation;
+        }
+
         private void LateUpdate()
         {
+            PoseFanningHand();
             float trailSeconds = (target == (int)WorkerMotion.Walk || target == (int)WorkerMotion.Run) && graph.IsValid()
                 ? FootContact.TrailSeconds(lengths[target], (float)clips[target].GetSpeed()) : 0f;
             deformation?.SetMotionContext(!riding && !IsStandingUp &&

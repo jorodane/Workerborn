@@ -43,7 +43,7 @@ namespace Workerborn
                 return false;
             if (visitor.IsLocallyControlled)
             {
-                string message = resident.IsSleeping
+                string message = resident.IsCollapsed ? $"{target.DisplayName} · 쓰러져서 대답이 없어요." : resident.IsSleeping
                     ? $"{target.DisplayName} · 자고 있어서 대화할 수 없어요."
                     : resident.IsWaking ? $"{target.DisplayName} · 일어나는 중이에요." : "지금은 대화할 수 없어요.";
                 if (resident.IsSleeping && CanWakeResident(target))

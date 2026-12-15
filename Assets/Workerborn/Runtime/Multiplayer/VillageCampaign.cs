@@ -18,7 +18,7 @@ namespace Workerborn
         AcceptFoundation, DeliverTimber, SelectFarmSite, DonateGold, DonateItems,
         Rebirth, VoteForEra, AnnounceEra, ParticipateInEra, CancelAnnouncement,
         RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation, CancelIncarnationDeparture,
-        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed
+        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition
     }
 
     [Serializable]
@@ -246,9 +246,11 @@ namespace Workerborn
                 profile.portableId = portableId;
             ApplyWorld(profile.character);
             bool assignHome = rules.HomeBeds.Count > 0 && !profile.character.awaitingIncarnation;
-            if (assignHome || rules.ClockPauseConditions.Count != 0)
+            if (assignHome || rules.ClockPauseConditions.Count != 0 || rules.WorldProgress.Length != 0)
             {
                 var resident = VillageState.Restore(profile.character, rules);
+                if (resident.ApplyWorldEntryRewards())
+                    SaveCharacter(profile, resident, teleport: false);
                 if (assignHome && resident.AssignAutomaticHomeBed(profile.id, profile.name))
                 {
                     World.homeBedClaims = resident.ExportWorld().homeBedClaims;
@@ -320,6 +322,7 @@ namespace Workerborn
 
         public void Disconnect(string identity)
         {
+            ignitionAttempts.Remove(identity);
             clockParticipants.Remove(identity);
             harvestSites.Release(identity);
             if (avatars.TryGetValue(identity, out var avatar))
@@ -577,7 +580,7 @@ namespace Workerborn
 
         private static bool FiniteCoordinate(float value) => !float.IsNaN(value) && Math.Abs(value) <= 10000f;
 
-        public bool Perform(string identity, CampaignAction action, string argument, int value, bool operatorRights, out string message, CharacterLook? incarnationLook = null)
+        public bool Perform(string identity, CampaignAction action, string argument, int value, bool operatorRights, out string message, CharacterLook? incarnationLook = null, IgnitionCommand ignition = null)
         {
             message = null;
             var profile = profiles[identity];
@@ -636,6 +639,9 @@ namespace Workerborn
                 CampaignAction.ProveLegend => state.TryProveLegend(profile.id),
                 CampaignAction.BuildFacility => state.TryInstallFacility(argument, value),
                 CampaignAction.AcceptCampWork => state.TryAcceptCampWork(argument),
+                CampaignAction.LearnIgnition => state.TryLearnIgnition(argument),
+                CampaignAction.BeginIgnition => StartFanning(profile, state, ignition),
+                CampaignAction.CompleteIgnition => FinishFanning(profile, state, ignition),
                 CampaignAction.ObserveCampShortage => state.TryObserveCampShortage(CountHungryRefugees(state, profile.character.characters)),
                 CampaignAction.MakeWish => state.TryMakeWish(argument),
                 CampaignAction.ReceiveEraGoal => state.TryReceiveEraGoal(),
@@ -801,6 +807,7 @@ namespace Workerborn
                 save.mapId = World.mapId;
             save.era = World.era;
             save.clockVersion = VillageCalendar.ClockVersion;
+            save.fires = World.fires;
             save.campStage = World.campStage;
             save.campClearingFound = World.campClearingFound;
             save.campEstablishedAt = World.campEstablishedAt;

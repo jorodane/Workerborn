@@ -6,16 +6,16 @@ using UnityEngine.UI;
 
 namespace Workerborn
 {
-    // One window owns the three major tabs; the map and system reuse the
+    // One window owns the major tabs. The map and system reuse the
     // existing authored functional views instead of a parallel UI implementation.
     public sealed class JournalWindowView : VillageWindowView
     {
-        internal enum Tab { Character, Map, System }
+        internal enum Tab { Character, Map, Progress, System }
         private const float Width = 1200f, Height = 650f;
         private static readonly Color Ink = new Color(.10f,.18f,.23f);
         private static readonly Color Slate = new Color(.22f,.34f,.42f);
-        private readonly RectTransform[] panels = new RectTransform[3];
-        private readonly UiActionView[] tabs = new UiActionView[3];
+        private readonly RectTransform[] panels = new RectTransform[4];
+        private readonly UiActionView[] tabs = new UiActionView[4];
         private RectTransform art;
         private TMP_Text style;
         private CharacterWindowView stats;
@@ -24,6 +24,7 @@ namespace Workerborn
         private SettingsWindowView settings;
         private SkillGrid skills;
         private QuestList quests;
+        private WorldProgressView progressView;
         private TMP_Text information;
         private int infoPage;
         internal Tab Selected { get; private set; }
@@ -34,6 +35,7 @@ namespace Workerborn
             {
                 case "character": case "skills": tab = Tab.Character; return true;
                 case "quests": case "map": tab = Tab.Map; return true;
+                case "progress": tab = Tab.Progress; return true;
                 case "system": case "settings": tab = Tab.System; return true;
                 default: tab = Tab.Character; return id == "journal";
             }
@@ -65,11 +67,11 @@ namespace Workerborn
         {
             base.Bind(game,hud);
             style=hud.Library.ActionButton.GetComponentInChildren<TMP_Text>(true);
-            string[] titles={"스텟 · 스킬","퀘스트 · 지도","시스템"};
+            string[] titles={"스텟 · 스킬","퀘스트 · 지도","세계 진척도","시스템"};
             for(int i=0;i<tabs.Length;i++)
             {
                 Tab tab=(Tab)i;
-                tabs[i]=VillageUiElements.Button(hud,art,titles[i],306f+i*186f,12f,176f,34f);
+                tabs[i]=VillageUiElements.Button(hud,art,titles[i],233f+i*186f,12f,176f,34f);
                 panels[i]=VillageUiElements.Rect(titles[i]+" panel", art,16f,60f,Width-32f,Height-76f);
                 panels[i].gameObject.SetActive(false);
                 tabs[i].Bind(titles[i],()=>Select(tab));
@@ -84,6 +86,8 @@ namespace Workerborn
             int index=(int)tab;
             if(tab==Tab.Character && stats==null)BuildCharacter();
             else if(tab==Tab.Map && map==null)BuildMap();
+            else if(tab==Tab.Progress && progressView==null)
+                progressView=new WorldProgressView(Game,style,panels[index]);
             else if(tab==Tab.System && system==null)BuildSystem();
             for(int i=0;i<panels.Length;i++)
             {
@@ -181,6 +185,7 @@ namespace Workerborn
             {
                 case Tab.Character:stats?.Refresh();skills?.Refresh();break;
                 case Tab.Map:quests?.Refresh();break;
+                case Tab.Progress:progressView?.Refresh();break;
                 case Tab.System:system?.Refresh();settings?.Refresh();RefreshInformation();break;
             }
         }

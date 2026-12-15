@@ -23,6 +23,8 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/ItemTransfer.cs" Link="ItemTransfer.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/ItemTransferTests.cs" Link="ItemTransferTests.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Plots.cs" Link="VillageState.Plots.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/Ignition.cs" Link="Ignition.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/WorldProgress.cs" Link="WorldProgress.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageRules.cs" Link="VillageRules.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageCalendar.cs" Link="VillageCalendar.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/WorldClockPauses.cs" Link="WorldClockPauses.cs" />

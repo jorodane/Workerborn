@@ -86,8 +86,14 @@ namespace Workerborn
             pooledNameOffset = source.NamePosition - source.transform.position;
         }
 
-        internal void BindDrop(GroundDropSave record, bool shared = false)
+        internal void BindDrop(GroundDropSave record, bool shared = false, ItemDefinition droppedItem = null)
         {
+            // Items with the same ground model still have distinct equipment and names.
+            if (droppedItem != null && droppedItem != item)
+            {
+                item = droppedItem;
+                name = DisplayName;
+            }
             DropRecord = record;
             SharedDropId = shared ? record.id : null;
             if (shownDyes.SameDyes(record.condition))

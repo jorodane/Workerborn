@@ -166,6 +166,8 @@ namespace Workerborn
                 return QuestNpcMark.None;
             switch (DisplayPage(page))
             {
+                case VillageQuestPage.CampWork:
+                    return state.NeedsCampFire && state.CanLearnIgnition ? QuestNpcMark.TurnIn : QuestNpcMark.None;
                 case VillageQuestPage.FarmFoundation:
                     var foundation = state.Rules.Foundation;
                     if (foundation == null)
@@ -251,6 +253,20 @@ namespace Workerborn
                     string objective = state.CampArrivalComplete ? $"{campLeader}에게 캠프 마련 요청 받기"
                         : "바람을 피할 공터 찾기";
                     tasks.Add(new QuestObjective(objective));
+                }
+                else if (state.CampFire is { } recipe)
+                {
+                    if (state.RankOf(SkillId.Ignition) < 1 && !state.CampFireLit)
+                    {
+                        tasks.Add(QuestObjective.Item(recipe.material, state.Inventory.AvailableCount(recipe.material), recipe.quantity));
+                        tasks.Add(new QuestObjective($"{campLeader}에게 돌아가 점화 배우기"));
+                    }
+                    else
+                    {
+                        if (!state.CampFireLit && state.Inventory.AvailableCount(recipe.material) < recipe.quantity)
+                            tasks.Add(QuestObjective.Item(recipe.material, state.Inventory.AvailableCount(recipe.material), recipe.quantity));
+                        tasks.Add(new QuestObjective($"일행 사이에 {recipe.title} 피우기", state.CampFireLit));
+                    }
                 }
                 else
                 {

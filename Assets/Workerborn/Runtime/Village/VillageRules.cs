@@ -61,6 +61,17 @@ namespace Workerborn
         public SeasonalCalendarRules Calendar = new SeasonalCalendarRules();
         public CharacterNeedsRules Needs = new CharacterNeedsRules();
         public CampaignStoryRules Story;
+        public WorldMilestone[] WorldProgress = Array.Empty<WorldMilestone>();
+        public IgnitionRecipe[] IgnitionRecipes = Array.Empty<IgnitionRecipe>();
+        internal readonly Dictionary<string, IgnitionFacilityRule> IgnitionFacilities = new(StringComparer.Ordinal);
+        internal IgnitionRecipe Recipe(string id)
+        {
+            if (!string.IsNullOrEmpty(id))
+                foreach (var recipe in IgnitionRecipes)
+                    if (recipe != null && recipe.id == id && recipe.Valid)
+                        return recipe;
+            return null;
+        }
         internal (float X, float Z)? CampJoinPoint;
         internal string FirstWalkId;
         internal readonly Dictionary<string, QuestWalkRule> Walks = new(StringComparer.Ordinal);

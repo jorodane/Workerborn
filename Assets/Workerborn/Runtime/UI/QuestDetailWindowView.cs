@@ -56,12 +56,16 @@ namespace Workerborn
             }
             if (page == VillageQuestPage.CampWork && s.HasJourneyStory)
             {
-                description.text = "공용 캠프 마련\n\n모이라와 함께 공터를 찾아 모두가 쉴 천막과 식사 자리를 마련하세요.";
+                description.text = s.CampFire != null
+                    ? "공용 캠프 마련\n\n주변 나무에서 나뭇가지 다섯 개를 모으세요. " +
+                        (s.IsSkillLearned(SkillId.Ignition) ? "점화를 사용해 " : "모이라에게 돌아가 점화를 배운 뒤 ") +
+                        "쓰러진 두 사람 사이의 표시 위에 불을 피우세요."
+                    : "공용 캠프 마련\n\n모이라와 함께 공터를 찾아 모두가 쉴 천막과 식사 자리를 마련하세요.";
                 Game.ReadQuestProgress(progress);
                 var camp = progress.Find(row => row.Page == page);
                 objectives.text = camp.Objectives == null ? "" : string.Join("\n", System.Array.ConvertAll(
                     System.Array.FindAll(camp.Objectives, row => string.IsNullOrEmpty(row.ItemId)), row => row.Text));
-                rewards.text = "공용 천막과 식당";
+                rewards.text = s.CampFire != null ? "점화 1랭크 · 따뜻한 모닥불" : "공용 천막과 식당";
                 return;
             }
             bool configured = page switch

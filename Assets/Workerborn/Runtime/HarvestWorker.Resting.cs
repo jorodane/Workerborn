@@ -9,6 +9,13 @@ namespace Workerborn
         internal const float GroundSitRadius = .62f;
         internal const float GroundSleepRadius = 1.12f;
 
+        internal bool IsCollapsed => animationDriver?.RestPose == WorkerRestPose.Collapse;
+        internal void RiseFromCollapse()
+        {
+            var clip = village.Settings.RestAnimation(WorkerRestPose.Wake);
+            animationDriver.SetRestPose(clip == null ? WorkerRestPose.None : WorkerRestPose.Wake, clip);
+        }
+
         internal bool IsSleeping => animationDriver?.RestPose == WorkerRestPose.LieDown;
         internal bool IsWaking => animationDriver?.RestPose == WorkerRestPose.Wake;
         internal bool IsGroundSleeping => IsSleeping && animationDriver.CurrentBed == null;

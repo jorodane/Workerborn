@@ -6,7 +6,7 @@ namespace Workerborn
     public enum SkillId
     {
         Harvesting = 0, Woodcutting = 1, Carving = 2, UnarmedCombat = 3, EggGathering = 4, Fishing = 5,
-        HarvestAcquisition = 6, SoulGrowth = 8, CriticalHit = 9, Lifting = 10, Throwing = 11, RestMaster = 12
+        HarvestAcquisition = 6, SoulGrowth = 8, CriticalHit = 9, Lifting = 10, Throwing = 11, RestMaster = 12, Ignition = 13
     }
 
     public enum SkillEffect
@@ -56,12 +56,12 @@ namespace Workerborn
         public const int MaxRank = 100;
         public const int RanksPerGrade = 10;
         // Numeric IDs are a save contract, even when a skill is retired.
-        internal const int SlotCount = (int)SkillId.RestMaster + 1;
+        internal const int SlotCount = (int)SkillId.Ignition + 1;
         public static IReadOnlyList<SkillId> All { get; } = Array.AsReadOnly(new[]
         {
             SkillId.Harvesting, SkillId.Woodcutting, SkillId.Carving, SkillId.UnarmedCombat, SkillId.EggGathering, SkillId.Fishing,
             SkillId.HarvestAcquisition, SkillId.SoulGrowth, SkillId.CriticalHit,
-            SkillId.Lifting, SkillId.Throwing, SkillId.RestMaster
+            SkillId.Lifting, SkillId.Throwing, SkillId.RestMaster, SkillId.Ignition
         });
         private static readonly SkillProgression[] defaults =
         {
@@ -97,7 +97,8 @@ namespace Workerborn
             {
                 new SkillRankEffect(0, 0, SkillEffect.SeatedRecoveryPercent, 20),
                 new SkillRankEffect(1, MaxRank, SkillEffect.SeatedRecoveryPercent, 1)
-            })
+            }),
+            new SkillProgression(SkillId.Ignition, "점화", Array.Empty<SkillRankEffect>())
         };
 
         private readonly SkillRankEffect[] effects;
@@ -126,7 +127,7 @@ namespace Workerborn
         public static bool IsGathering(SkillId id) =>
             id == SkillId.Harvesting || id == SkillId.Woodcutting || id == SkillId.EggGathering || id == SkillId.Fishing;
         internal static bool IsTimberActive(SkillId id) => id is SkillId.Lifting or SkillId.Throwing;
-        internal static bool CanActivate(SkillId id) => IsGathering(id) || IsTimberActive(id);
+        internal static bool CanActivate(SkillId id) => IsGathering(id) || IsTimberActive(id) || id == SkillId.Ignition;
         public static int GradeAtRank(int rank) => (rank + RanksPerGrade - 1) / RanksPerGrade;
         public static string RankLabel(int rank) => $"{GradeAtRank(rank)}급 · 랭크 {rank}";
 

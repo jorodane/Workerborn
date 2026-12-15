@@ -265,7 +265,7 @@ namespace Workerborn
 
         private void Update()
         {
-            if (AppearanceUiConcealed || CharacterCreationFlow.BlocksGameplay || WorkerbornInput.Current == null || game == null ||
+            if (AppearanceUiConcealed || CharacterCreationFlow.BlocksGameplay || WorkerbornInput.Current == null || game == null || game.IgnitionInput ||
                 game.State.HasDepartedForIncarnation || game.IsWorldTransitioning)
                 return;
             bool hasPointer = WorkerbornInput.TryGetPointerPosition(out var cursor);

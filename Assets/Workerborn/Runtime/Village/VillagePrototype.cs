@@ -1012,7 +1012,9 @@ namespace Workerborn
 
         internal void UseSkill(SkillId skill)
         {
-            if (SkillProgression.IsTimberActive(skill))
+            if (skill == SkillId.Ignition)
+                OpenIgnition();
+            else if (SkillProgression.IsTimberActive(skill))
                 worker.PrepareTimberSkill(skill);
             else
                 UseGatheringSkill(skill);
@@ -1305,6 +1307,7 @@ namespace Workerborn
         {
             if (!initialized)
                 return;
+            UpdateIgnition();
             long now = PickupUtcNow;
             ReleaseLocalGroundDrops(now);
             hud.SetCommandPending(AwaitingWorldCommand);

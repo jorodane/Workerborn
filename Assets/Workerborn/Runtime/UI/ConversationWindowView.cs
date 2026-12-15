@@ -653,7 +653,10 @@ namespace Workerborn
             switch (action)
             {
                 case DialogueAction.CampWork:
-                    Reply("캠프 마련을 돕는다", () => RespondToWorld(CampaignAction.AcceptCampWork, VillagePrototype.SubjectId(npc)));
+                    Reply(s.CampFire != null ? "나뭇가지를 가져올게" : "캠프 마련을 돕는다", () => RespondToWorld(CampaignAction.AcceptCampWork, VillagePrototype.SubjectId(npc)));
+                    return prose;
+                case DialogueAction.Ignition:
+                    Reply("점화를 배운다", () => RespondToWorld(CampaignAction.LearnIgnition, VillagePrototype.SubjectId(npc)));
                     return prose;
                 case DialogueAction.CampSurvival:
                     return prose;

@@ -4,12 +4,12 @@ using UnityEngine.Serialization;
 
 namespace Workerborn
 {
-    public enum DialogueAction { Greeting, Job, IntroQuest, Contribution, Shop, Rest, Rebirth, Foundation, GuideAfter, Legend, PlainText, GuideSoulGrowth, CampWork, CampSurvival, Wish, EraGuidance, EraProposal }
+    public enum DialogueAction { Greeting, Job, IntroQuest, Contribution, Shop, Rest, Rebirth, Foundation, GuideAfter, Legend, PlainText, GuideSoulGrowth, CampWork, CampSurvival, Wish, EraGuidance, EraProposal, Ignition }
 
     public enum DialogueRequirementKind
     {
         QuestStage, FarmAvailable, JobWindowOpen, MinimumEra, MinimumLife, ItemCount, NpcActivity, FortnightDay, CalendarEvent,
-        AppearanceRetained, AppearanceChanged, Season, NeedBelow, FortnightPhase, FestivalSeason
+        AppearanceRetained, AppearanceChanged, Season, NeedBelow, FortnightPhase, FestivalSeason, WorldProgress
     }
 
     [Flags]
@@ -28,6 +28,7 @@ namespace Workerborn
     public sealed class DialogueRequirement
     {
         [SerializeField] private DialogueRequirementKind kind;
+        [SerializeField, Tooltip("Milestone ID in the map's World Progress list.")] private string worldProgressId;
         [SerializeField] private bool invert;
         [SerializeField, Tooltip("Stages of the quest that supplies this topic.")]
         private DialogueQuestStage questStages = DialogueQuestStage.InProgress;
@@ -51,6 +52,7 @@ namespace Workerborn
                 DialogueRequirementKind.QuestStage when questStage != DialogueQuestStage.None => (questStages & questStage) != 0,
                 DialogueRequirementKind.FarmAvailable => state.FarmAvailable,
                 DialogueRequirementKind.JobWindowOpen => (job ?? state.CurrentJobRule)?.IsOpen(state) == true,
+                DialogueRequirementKind.WorldProgress => state.HasWorldProgress(worldProgressId),
                 DialogueRequirementKind.MinimumEra => state.Era >= minimum,
                 DialogueRequirementKind.MinimumLife => state.Life >= minimum,
                 DialogueRequirementKind.ItemCount when item != null => state.Inventory.Count(item.Id) >= minimum,

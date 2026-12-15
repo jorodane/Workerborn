@@ -75,6 +75,12 @@ namespace Workerborn
                         return null;
                     if (s.Journey == SoulJourney.Refugee)
                         return CampLeader;
+                    if (s.CampFire is { } fire)
+                    {
+                        if (s.Inventory.AvailableCount(fire.material) < fire.quantity)
+                            return HarvestTrackingTarget(fire.material);
+                        return s.CanLearnIgnition ? CampLeader : null;
+                    }
                     foreach (var plot in s.Rules.Story.campFacilities)
                         if (s.FacilityAt(plot.plotId) != plot.facilityId && buildPlots.TryGetValue(plot.plotId, out var site))
                             return site.GetComponentInChildren<VillagePlotSign>(true);
@@ -162,6 +168,7 @@ namespace Workerborn
                 var mark = provider ? QuestProgress.MarkFor(State, page, LegendPlayerId) : QuestNpcMark.None;
                 DialogueAction action = page switch
                 {
+                    VillageQuestPage.CampWork => DialogueAction.Ignition,
                     VillageQuestPage.FarmFoundation => DialogueAction.Foundation,
                     VillageQuestPage.FirstWork => DialogueAction.IntroQuest,
                     VillageQuestPage.Expansion => DialogueAction.Contribution,

@@ -56,6 +56,241 @@ namespace Workerborn.Tests
             return rules;
         }
 
+        private static VillageRules FireRules()
+        {
+            var rules = Rules();
+            rules.Story.campFacilities = Array.Empty<PlotPlacement>();
+            rules.WorldProgress = new[]
+            {
+                new WorldMilestone
+                {
+                    id = "clearing", kind = WorldProgressKind.ClearingReached,
+                    entrySkills = new[] { new WorldSkillReward { skill = SkillId.Ignition, rank = 1 } }
+                },
+                new WorldMilestone { id = "safe", kind = WorldProgressKind.CampStage, phase = CampPhase.Survival },
+                new WorldMilestone { id = "farming", kind = WorldProgressKind.Era, minimum = 2 }
+            };
+            rules.Story.campFireRecipe = "campfire";
+            rules.Story.fireSites = new[] { new FirePoint(0, -1), new FirePoint(0, 1) };
+            rules.CampJoinPoint = (10, 10);
+            rules.IgnitionRecipes = new[]
+            {
+                new IgnitionRecipe { id = "campfire", title = "Campfire", material = ItemIds.Branch }
+            };
+            return rules;
+        }
+
+        [Test]
+        public void IgnitionIsTaughtOnceAndOnlyPlacedAttemptsCostBranches()
+        {
+            var rules = FireRules();
+            var state = VillageState.CreatePlayer(rules, default);
+            Assert.That(state.TryAcceptCampWork("leader"), Is.True);
+            Assert.That(state.NeedsCampFire, Is.True);
+            var point = state.CampFireSites().First();
+            var fire = new HeatSource { recipe = "campfire", point = point };
+            Assert.That(state.Inventory.TryAdd(ItemIds.Branch, 4), Is.True);
+            Assert.That(state.TryLearnIgnition("leader"), Is.False);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Branch, 1), Is.True);
+            Assert.That(state.TryStartIgnition(fire, point, out _), Is.False);
+            Assert.That(state.TryLearnIgnition("stranger"), Is.False);
+            Assert.That(state.TryLearnIgnition("leader"), Is.True);
+            Assert.That(state.TryLearnIgnition("leader"), Is.False);
+            Assert.That(state.RankOf(SkillId.Ignition), Is.EqualTo(1));
+            Assert.That(state.TryStartIgnition(fire, default, out _), Is.False);
+            Assert.That(state.Inventory.AvailableCount(ItemIds.Branch), Is.EqualTo(5));
+            Assert.That(state.TryStartIgnition(fire, point, out var failed), Is.True);
+            failed.AdvanceTo(20);
+            Assert.That(failed.Result, Is.EqualTo(IgnitionResult.Failed));
+            Assert.That(state.TryLightFire(failed), Is.False);
+            Assert.That(state.Fires, Is.Empty);
+            Assert.That(state.NeedsCampFire, Is.True);
+            Assert.That(state.Inventory.AvailableCount(ItemIds.Branch), Is.Zero);
+            Assert.That(state.TryStartIgnition(fire, point, out _), Is.False);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void HeatIsLocalAndOnlyDesignatedFiresAdvanceTheWorld(int index)
+        {
+            var rules = FireRules();
+            var state = VillageState.CreatePlayer(rules, default);
+            Assert.That(state.TryAcceptCampWork("leader"), Is.True);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Branch, 10), Is.True);
+            Assert.That(state.TryLearnIgnition("leader"), Is.True);
+            Light(new FirePoint(50, 50));
+            Assert.That(state.CampStage, Is.EqualTo(CampPhase.Establish));
+            Assert.That(state.TemperatureAt(new FirePoint(51, 50)), Is.GreaterThan(state.OutdoorTemperature));
+            Assert.That(state.TemperatureAt(new FirePoint(55, 50)), Is.EqualTo(state.OutdoorTemperature));
+            Light(state.CampFireSites().ElementAt(index));
+            Assert.That(state.CampStage, Is.EqualTo(CampPhase.Survival));
+            state = VillageState.Restore(state.Export(), rules);
+            Assert.That(state.CampFireLit, Is.True);
+            Assert.That(state.RankOf(SkillId.Ignition), Is.EqualTo(1));
+            Assert.That(state.Inventory.AvailableCount(ItemIds.Branch), Is.Zero);
+            var other = VillageState.CreatePlayer(rules, default);
+            other.ApplyWorld(state.ExportWorld());
+            Assert.That(other.Fires.Count, Is.EqualTo(2));
+            Assert.That(other.CampStage, Is.EqualTo(CampPhase.Survival));
+            foreach (int side in new[] { -1, 1 })
+                Assert.That(other.TemperatureAt(new FirePoint(10 + side * 2, 10)),
+                    Is.InRange(rules.Needs.comfortLow, rules.Needs.comfortHigh));
+
+            void Light(FirePoint point)
+            {
+                var fire = new HeatSource { recipe = "campfire", point = point };
+                Assert.That(state.TryStartIgnition(fire, point, out var trial), Is.True);
+                for (int i = 0; i < 80 && trial.Result == IgnitionResult.Fanning; ++i)
+                    trial.Fan(.18 * i);
+                Assert.That(trial.Result, Is.EqualTo(IgnitionResult.Success));
+                Assert.That(trial.Elapsed, Is.LessThan(trial.Recipe.duration));
+                Assert.That(state.TryLightFire(trial), Is.True);
+                Assert.That(state.TryLightFire(trial), Is.False);
+            }
+        }
+
+        [Test]
+        public void FacilitiesRequireMatchingAnchorAndRankBeforePayment()
+        {
+            var rules = FireRules();
+            var point = new FirePoint(30, 40);
+            rules.IgnitionFacilities["oven"] = new IgnitionFacilityRule { RequiredRank = 2, Point = point };
+            var state = VillageState.CreatePlayer(rules, default);
+            state.TryAcceptCampWork("leader");
+            state.Inventory.TryAdd(ItemIds.Branch, 5);
+            state.TryLearnIgnition("leader");
+            var fire = new HeatSource { recipe = "campfire", point = point };
+            Assert.That(state.TryStartIgnition(fire, point, out _), Is.False);
+            fire.facility = "oven";
+            Assert.That(state.TryStartIgnition(fire, point, out _), Is.False);
+            Assert.That(state.LastMessage, Does.Contain("2랭크"));
+            Assert.That(state.Inventory.AvailableCount(ItemIds.Branch), Is.EqualTo(5));
+            rules.IgnitionFacilities["oven"] = new IgnitionFacilityRule { RequiredRank = 1, Point = point };
+            Assert.That(state.TryStartIgnition(fire, point, out var trial), Is.True);
+            Assert.That(trial.Source.facility, Is.EqualTo("oven"));
+        }
+
+        [Test]
+        public void LiveEmbersGetOneExtensionAndKeepOnlyContinuousProgress()
+        {
+            var recipe = new IgnitionRecipe { gain = .5f, decay = .125f, duration = 3, sustain = 2, overtime = 2 };
+            var trial = new IgnitionTrial(recipe, default);
+            trial.Fan(0);
+            trial.Fan(.1);
+            trial.AdvanceTo(1);
+            Assert.That(trial.Held, Is.GreaterThan(0));
+            trial.AdvanceTo(2);
+            Assert.That(trial.Held, Is.Zero);
+            trial.Fan(2.5);
+            trial.AdvanceTo(3);
+            Assert.That(trial.Extended && trial.Glowing, Is.True);
+            trial.Fan(3.5);
+            trial.AdvanceTo(6);
+            Assert.That(trial.Result, Is.EqualTo(IgnitionResult.Success));
+            Assert.That(trial.Elapsed, Is.EqualTo(4.5).Within(.001));
+
+            recipe.threshold = .75f;
+            recipe.duration = 1;
+            recipe.decay = .25f;
+            recipe.gain = 1;
+            trial = new IgnitionTrial(recipe, default);
+            trial.Fan(0);
+            trial.AdvanceTo(1);
+            Assert.That(trial.Glowing && trial.Extended, Is.True, "Equality qualifies for overtime");
+            trial.AdvanceTo(1.1);
+            Assert.That(trial.Result, Is.EqualTo(IgnitionResult.Failed));
+            recipe.sustain = 5;
+            trial = new IgnitionTrial(recipe, default);
+            for (int i = 0; i < 12; ++i)
+                trial.Fan(i * .5);
+            Assert.That(trial.Result, Is.EqualTo(IgnitionResult.Failed));
+            Assert.That(trial.Elapsed, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void ClearingRewardsOnlyApplyOnEntryIncludingReconnectsBeforeTheFireIsLit()
+        {
+            var rules = FireRules();
+            ConfigureFirstWalk(rules, "road");
+            rules.Story.campWorkRequires = "clearing";
+            var sites = new Dictionary<string, string>();
+            var campaign = new VillageCampaign(rules, sites, 0, 0);
+            Assert.That(campaign.Connect("walker", "Walker", out var walker), Is.True);
+            Assert.That(campaign.Connect("early", "Early", out var early), Is.True);
+            var first = VillageState.Restore(walker.character, rules);
+            Assert.That(first.CanBeginCampWork || first.HasWorldProgress("clearing"), Is.False);
+            Assert.That(first.IsSkillLearned(SkillId.Ignition), Is.False);
+            var walk = first.BeginQuestWalk("road");
+            Assert.That(first.PassQuestWalkCheckpoint(walk, 0, true, true), Is.True);
+            Assert.That(campaign.Checkpoint("walker", first.Export()), Is.True);
+            Assert.That(campaign.World.campStage, Is.EqualTo(CampPhase.Establish));
+            foreach (var profile in new[] { walker, early })
+            {
+                var resident = VillageState.Restore(profile.character, rules);
+                resident.ApplyWorld(campaign.World);
+                Assert.That(resident.HasWorldProgress("clearing") && resident.CanBeginCampWork, Is.True);
+                Assert.That(resident.HasWorldProgress("safe"), Is.False);
+                Assert.That(resident.IsSkillLearned(SkillId.Ignition), Is.False);
+            }
+            Assert.That(campaign.Connect("late", "Late", out var late), Is.True);
+            var guest = VillageState.Restore(late.character, rules);
+            Assert.That(guest.RankOf(SkillId.Ignition), Is.EqualTo(1));
+            Assert.That(guest.Inventory.AvailableCount(ItemIds.Branch), Is.Zero);
+            Assert.That(guest.Fires, Is.Empty);
+            Assert.That(guest.LearnSkill(SkillId.Ignition, 7), Is.True);
+            Assert.That(campaign.Checkpoint("late", guest.Export()), Is.True);
+            campaign = new VillageCampaign(rules, sites, 0, 0, campaign.Export());
+            Assert.That(campaign.Connect("late", "Late", out late), Is.True);
+            Assert.That(VillageState.Restore(late.character, rules).RankOf(SkillId.Ignition), Is.EqualTo(7));
+            Assert.That(campaign.Connect("early", "Early", out early), Is.True);
+            Assert.That(VillageState.Restore(early.character, rules).RankOf(SkillId.Ignition), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void HostReplaysOnePaidAttemptAndPersistsSharedHeatForLateArrivals()
+        {
+            var rules = FireRules();
+            var sites = new Dictionary<string, string>();
+            double now = 100;
+            var campaign = new VillageCampaign(rules, sites, 10, 9) { IgnitionSeconds = () => now };
+            Assert.That(campaign.Connect("first", "First", out var first), Is.True);
+            Assert.That(campaign.Perform("first", CampaignAction.AcceptCampWork, "leader", 0, false, out _), Is.True);
+            var player = VillageState.Restore(first.character, rules);
+            player.Inventory.TryAdd(ItemIds.Branch, 10);
+            var save = player.Export();
+            save.playerX = 10;
+            save.playerZ = 9;
+            var target = new HeatSource { recipe = player.CampFire.id, point = player.CampFireSites().First() };
+            save.fires = new[] { target };
+            Assert.That(campaign.Checkpoint("first", save), Is.True);
+            Assert.That(campaign.Perform("first", CampaignAction.LearnIgnition, "leader", 0, false, out _), Is.True);
+            Assert.That(campaign.World.fires, Is.Empty);
+            var start = new IgnitionCommand { target = target };
+            var taps = new IgnitionCommand { taps = Enumerable.Range(0, 33).Select(i => i * .18f).ToArray() };
+            bool Request(CampaignAction action, IgnitionCommand command) =>
+                campaign.Perform("first", action, null, 0, false, out _, ignition: command);
+            Assert.That(Request(CampaignAction.CompleteIgnition, taps), Is.False);
+            Assert.That(Request(CampaignAction.BeginIgnition, start), Is.True);
+            Assert.That(Request(CampaignAction.CompleteIgnition, taps), Is.False, "Clicks in the future are invalid");
+            Assert.That(campaign.World.fires, Is.Empty);
+            Assert.That(Request(CampaignAction.BeginIgnition, start), Is.True);
+            now += 7;
+            Assert.That(Request(CampaignAction.CompleteIgnition, taps), Is.True);
+            Assert.That(Request(CampaignAction.CompleteIgnition, taps), Is.False);
+            Assert.That(campaign.World.campStage, Is.EqualTo(CampPhase.Survival));
+            Assert.That(VillageState.Restore(first.character, rules).Inventory.AvailableCount(ItemIds.Branch), Is.Zero);
+            campaign = new VillageCampaign(rules, sites, 10, 9, campaign.Export());
+            Assert.That(campaign.Connect("second", "Second", out var second), Is.True);
+            var guest = VillageState.Restore(second.character, rules);
+            Assert.That(guest.CampFireLit, Is.True);
+            Assert.That(guest.NeedsCampFire, Is.False);
+            Assert.That(guest.Inventory.TryAdd(ItemIds.Branch, 5), Is.True);
+            Assert.That(guest.HasWorldProgress("safe"), Is.True);
+            Assert.That(guest.HasWorldProgress("farming"), Is.False);
+            Assert.That(guest.CanLearnIgnition, Is.False);
+            Assert.That(guest.RankOf(SkillId.Ignition), Is.EqualTo(1));
+        }
+
         private static VillageState ReachGuide(VillageRules rules)
         {
             var state = VillageState.CreatePlayer(rules, default);

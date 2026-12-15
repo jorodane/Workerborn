@@ -74,6 +74,7 @@ namespace Workerborn
             {
                 SkillId.Harvesting => "첫 일자리 퀘스트를 완료하면 배울 수 있어요.",
                 SkillId.Woodcutting => "목재 납품을 마치거나 잡화점의 나무 약탈 입문서를 읽으면 배울 수 있어요.",
+                SkillId.Ignition => "모이라에게 나뭇가지를 가져가면 배울 수 있어요.",
                 SkillId.SoulGrowth => "운명의 인도자와 환생을 마치면 배울 수 있어요.",
                 _ => $"잡화점의 {state.Rules.Skill(selected).Name} 입문서를 읽으면 배울 수 있어요."
             };
@@ -86,6 +87,8 @@ namespace Workerborn
 
         internal static string Describe(VillageState state, SkillId skill)
         {
+            if (skill == SkillId.Ignition)
+                return "불씨와 위치를 고르고 손부채질로 불을 지핍니다. 표시선을 넘긴 채 불씨를 살려 두세요.";
             if (skill == SkillId.HarvestAcquisition)
             {
                 return state.HasInstantHarvestAcquisition

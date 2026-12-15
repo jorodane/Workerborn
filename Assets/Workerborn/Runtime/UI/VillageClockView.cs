@@ -10,6 +10,7 @@ namespace Workerborn
         [SerializeField] private TMP_Text dateText;
         [SerializeField] private TMP_Text weatherText;
         private VillagePrototype game;
+        private float shownTemperature = float.NaN;
         private int shownDay, shownMinute = -1;
         private bool shown24Hour, shownFahrenheit;
         private bool showingTimeless;
@@ -111,19 +112,21 @@ namespace Workerborn
             int minute = Mathf.FloorToInt(state.Minute / 10f) * 10;
             bool use24Hour = SettingsWindowView.Use24HourClock;
             clockFace.Clock(state.Minute);
-            if (shownMinute != minute || shownDay != state.Day || shown24Hour != use24Hour ||
+            float temperature = game.TemperatureAt(game.Worker.StandingPosition);
+            if (shownTemperature != temperature || shownMinute != minute || shownDay != state.Day || shown24Hour != use24Hour ||
                 shownFahrenheit != TitleSettingsView.UseFahrenheit)
             {
+                shownTemperature = temperature;
                 shownMinute = minute;
                 shown24Hour = use24Hour;
                 shownFahrenheit = TitleSettingsView.UseFahrenheit;
                 timeText.text = TimeLabel(minute);
-                weatherText.text = TitleSettingsView.Temperature(state.OutdoorTemperature);
+                weatherText.text = TitleSettingsView.Temperature(temperature);
                 weatherIcon.Weather(game.WeatherName);
-                weatherIcon.GetComponent<UiHoverHint>().Text = $"{game.WeatherName} · {TitleSettingsView.Temperature(state.OutdoorTemperature)}";
+                weatherIcon.GetComponent<UiHoverHint>().Text = $"{game.WeatherName} · {TitleSettingsView.Temperature(temperature)}";
                 var needs = state.Rules.Needs;
-                temperatureGauge.Temperature(state.OutdoorTemperature, needs.comfortLow, needs.comfortHigh);
-                temperatureGauge.GetComponent<UiHoverHint>().Text = $"추움 ↔ 더움 · {TitleSettingsView.Temperature(state.OutdoorTemperature)}";
+                temperatureGauge.Temperature(temperature, needs.comfortLow, needs.comfortHigh);
+                temperatureGauge.GetComponent<UiHoverHint>().Text = $"추움 ↔ 더움 · {TitleSettingsView.Temperature(temperature)}";
                 clockFace.GetComponent<UiHoverHint>().Text = $"{timeText.text} · 하루는 {TimeLabel(VillageCalendar.DayStartMinute)}에 시작해요.";
             }
             if (shownDay != state.Day)

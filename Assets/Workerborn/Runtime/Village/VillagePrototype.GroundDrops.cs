@@ -178,7 +178,7 @@ namespace Workerborn
 
         private void TrackGroundPickup(GroundPickup item, GroundDropSave drop, bool shared)
         {
-            item.BindDrop(drop, shared);
+            item.BindDrop(drop, shared, settings.FindItem(drop.itemId));
             dropViews.Add(drop.id, item);
         }
 

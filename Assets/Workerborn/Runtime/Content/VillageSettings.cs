@@ -12,6 +12,14 @@ namespace Workerborn
         private ItemDefinition[] items;
         [SerializeField]
         private SkillDefinition[] skills;
+        [Header("World progress")]
+        [SerializeField] private WorldMilestone[] worldProgress;
+        [Header("Ignition")]
+        [SerializeField] private GameObject campfirePrefab;
+        [SerializeField] private Material emberMaterial;
+        [SerializeField] private IgnitionRecipe[] ignitionRecipes;
+        internal GameObject CampfirePrefab => campfirePrefab;
+        internal Material EmberMaterial => emberMaterial;
         [SerializeField]
         private PlotFacilityDefinition[] plotFacilities;
         [SerializeField]
@@ -222,6 +230,7 @@ namespace Workerborn
             {
                 Calendar = calendar ?? new SeasonalCalendarRules(),
                 Needs = needs ?? new CharacterNeedsRules(),
+                IgnitionRecipes = ignitionRecipes ?? System.Array.Empty<IgnitionRecipe>(),
                 Story = campaignStory != null ? campaignStory.Rules : null,
                 MinutesPerSecond = minutesPerSecond,
                 InitialDay = Mathf.Max(1, startDay),
@@ -242,6 +251,32 @@ namespace Workerborn
                 LuckyChainRadius = Mathf.Clamp(luckyChainRadius, .1f, 30f),
                 LuckyChainStepSeconds = Mathf.Clamp(luckyChainStepSeconds, .08f, .4f)
             };
+            var recipeIds = new HashSet<string>();
+            foreach (var recipe in rules.IgnitionRecipes)
+                if (recipe == null || !recipe.Valid || !recipeIds.Add(recipe.id))
+                    Debug.LogError("Invalid or duplicate ignition recipe " + recipe?.id, this);
+            if (!string.IsNullOrEmpty(rules.Story?.campFireRecipe) && !recipeIds.Contains(rules.Story.campFireRecipe))
+                Debug.LogError("Unknown campfire recipe " + rules.Story.campFireRecipe, this);
+
+            var progressIds = new HashSet<string>();
+            var milestones = new List<WorldMilestone>();
+            foreach (var milestone in worldProgress ?? System.Array.Empty<WorldMilestone>())
+            {
+                if (milestone == null || string.IsNullOrWhiteSpace(milestone.id) ||
+                    System.Array.Exists(milestone.entrySkills ?? System.Array.Empty<WorldSkillReward>(), reward =>
+                        reward == null || !SkillProgression.IsDefined(reward.skill) || reward.rank < 0 || reward.rank > SkillProgression.MaxRank) ||
+                    !progressIds.Add(milestone.id))
+                {
+                    Debug.LogError("Invalid world milestone or entry reward " + milestone?.id, this);
+                    continue;
+                }
+                milestones.Add(milestone);
+            }
+            rules.WorldProgress = milestones.ToArray();
+            if (rules.Story != null)
+                foreach (var id in new[] { rules.Story.campWorkRequires, rules.Story.searchRequires })
+                    if (!string.IsNullOrEmpty(id) && !progressIds.Contains(id))
+                        Debug.LogError("Unknown story milestone " + id, this);
             foreach (var quest in villageQuests)
                 if (quest != null)
                     quest.RegisterRules(rules);

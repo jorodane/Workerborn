@@ -2069,9 +2069,9 @@ namespace Workerborn.Tests
             yield return null;
             RaycastMoon();
 
-            // All three tabs build additional native uGUI objects at
+            // All journal tabs build additional native uGUI objects at
             // runtime, including the large map's second clock.
-            foreach (string tab in new[] { "character", "map", "system" })
+            foreach (string tab in new[] { "character", "map", "progress", "system" })
             {
                 var journal = game.Hud.OpenWindow(tab);
                 CheckGraphics(journal.gameObject);

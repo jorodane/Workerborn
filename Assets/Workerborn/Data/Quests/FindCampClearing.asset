@@ -16,7 +16,7 @@ MonoBehaviour:
   title: 공용 캠프 마련
   kind: 3
   importance: 190
-  description: 모이라와 함께 바람을 피할 공터를 찾아 공용 천막과 식사 자리를 마련하세요.
+  description: 모이라와 공터를 찾고 쓰러진 일행 사이에 작은 모닥불을 피우세요.
   rewardGold: 0
   rewardAP: 0
   rewardExperience: 0
@@ -32,7 +32,8 @@ MonoBehaviour:
     stages: 40
     activity: 5
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
-    allowBasicNeeds: 1
+    standingOffset: {x: 0, y: 1.6}
+    posture: 2
   - characterId: camphunter
     stages: 4
     activity: 5
@@ -42,8 +43,8 @@ MonoBehaviour:
     stages: 40
     activity: 5
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
-    standingOffset: {x: 1.5, y: -0.8}
-    allowBasicNeeds: 1
+    standingOffset: {x: 2.15, y: -0.45}
+    posture: 1
   - characterId: campwoodcutter
     stages: 4
     activity: 5
@@ -53,8 +54,8 @@ MonoBehaviour:
     stages: 40
     activity: 5
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
-    standingOffset: {x: -1.5, y: -0.8}
-    allowBasicNeeds: 1
+    standingOffset: {x: -2.15, y: -0.45}
+    posture: 1
   walkAndTalk:
     characterId: campcook
     stages: 4

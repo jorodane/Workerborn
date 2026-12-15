@@ -27,6 +27,7 @@ namespace Workerborn
         public string message, token, player, name, argument, worldId;
         public int request, value;
         public CampaignAction action;
+        public IgnitionCommand ignition;
         public VillageSave character;
         public bool firstWorldArrival;
         public VillageWorldRecord world;
@@ -658,10 +659,10 @@ namespace Workerborn
                 Send(host, new SessionPacket { type = SessionMessage.Move, avatar = pose, conversations = conversations });
         }
 
-        public bool Submit(CampaignAction action, string argument = null, int value = 1, CharacterLook? incarnationLook = null) =>
+        public bool Submit(CampaignAction action, string argument = null, int value = 1, CharacterLook? incarnationLook = null, IgnitionCommand ignition = null) =>
             SubmitCommand(new SessionPacket
             {
-                type = SessionMessage.Command, action = action, argument = argument, value = value,
+                type = SessionMessage.Command, action = action, argument = argument, value = value, ignition = ignition,
                 hasIncarnationLook = incarnationLook.HasValue, incarnationLook = incarnationLook.GetValueOrDefault()
             });
 
@@ -1123,7 +1124,7 @@ namespace Workerborn
             string message = "시대 정보가 변경됐어요. 다시 시도해 주세요.";
             bool success = authority.Checkpoint(identity, packet.character) &&
                 authority.Perform(identity, packet.action, packet.argument, packet.value, CanManageProfile(identity), out message,
-                    packet.hasIncarnationLook ? packet.incarnationLook : (CharacterLook?)null);
+                    packet.hasIncarnationLook ? packet.incarnationLook : (CharacterLook?)null, packet.ignition);
             bool characterChanged = success && packet.action != CampaignAction.VoteForEra && packet.action != CampaignAction.AnnounceEra &&
                 packet.action != CampaignAction.CancelAnnouncement && packet.action != CampaignAction.ParticipateInEra && packet.action != CampaignAction.ObserveCampShortage;
             SendProfile(identity, connection, message, packet.request, characterChanged, transition: false);
@@ -1349,7 +1350,10 @@ namespace Workerborn
                 if (currentGroundEra && !string.IsNullOrEmpty(packet.collectedDropId))
                     ApplyGroundPickupReply(packet);
                 if (!packet.automaticHarvest && !handoffReply && packet.request != 0 && packet.request == requestSequence)
+                {
                     village.Hud.FinishDialogueWorldReply(packet.character != null, packet.message);
+                    village.IgnitionReply(packet.character != null);
+                }
             }
             else if (InitialCharacter != null && packet.character != null)
                 InitialCharacter = packet.character;

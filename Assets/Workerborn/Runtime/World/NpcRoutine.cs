@@ -128,6 +128,12 @@ namespace Workerborn
             if (game.IsWorldTransitioning || character.IsLuckyHarvesting)
                 return;
             var assignment = game.NpcQuestState(character.CharacterId);
+            if (questState?.Posture == QuestPosture.Collapse && assignment?.Posture != QuestPosture.Collapse &&
+                character.IsCollapsed)
+            {
+                character.RiseFromCollapse();
+                return;
+            }
             if (UpdateBedSchedule(assignment) || character.IsResting)
                 return;
             if (UpdateCombatReaction())
@@ -449,6 +455,19 @@ namespace Workerborn
             if (character.InReach(standing, .25f))
             {
                 waitingActivity = target.Activity;
+                if (questState?.Posture == QuestPosture.Collapse)
+                {
+                    character.BeginCollapse();
+                    return true;
+                }
+                if (questState?.Posture == QuestPosture.Tend)
+                {
+                    var facing = -target.Facility.StandingPoint.forward;
+                    character.SetDutyDirection(facing);
+                    if (!PlayerEngaged && Vector3.Angle(character.transform.forward, facing) < 5f)
+                        character.SitOnGround();
+                    return true;
+                }
                 character.SetDutyDirection(target.Facility.StandingDirection);
             }
             else

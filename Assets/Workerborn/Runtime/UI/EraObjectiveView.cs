@@ -52,6 +52,16 @@ namespace Workerborn
                 heading = "첫 생 · 캠프 마련";
                 if (s.CanBeginCampWork)
                     text.AppendLine((game.CampLeader?.DisplayName ?? "동료") + "와 이야기하기");
+                else if (s.NeedsCampFire && s.CampFire is { } recipe)
+                {
+                    int owned = s.Inventory.AvailableCount(recipe.material);
+                    if (owned < recipe.quantity)
+                        text.AppendLine($"{ItemCatalog.Get(recipe.material).Name} ({owned}/{recipe.quantity})");
+                    else if (s.CanLearnIgnition)
+                        text.AppendLine($"{game.CampLeader?.DisplayName}에게 점화 배우기");
+                    else
+                        text.AppendLine($"일행 사이에 {recipe.title} 피우기");
+                }
                 else if (s.CampStage == CampPhase.Establish)
                     foreach (var planned in s.Rules.Story.campFacilities)
                     {
