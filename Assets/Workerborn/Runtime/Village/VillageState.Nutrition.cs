@@ -122,12 +122,30 @@ namespace Workerborn
             message = null;
             if (AwaitingIncarnation || NeedsRest)
                 message = "지금은 음식을 먹을 수 없어요.";
-            else if (entry == null || entry.IsListed || !entry.Spec.IsFood)
+            else if (entry == null || entry.IsListed || !IsMeal(entry))
                 message = "가방에 먹을 음식이 없어요.";
-            else if (!CanFinishServing(entry.Spec, avoidOvereating))
+            else if (!CanFinishServing(entry, avoidOvereating))
                 message = "배가 불러요. 조금 소화한 뒤에 먹을 수 있어요.";
             return message == null;
         }
+
+        internal bool IsMeal(InventoryEntry entry) => entry.Spec.IsFood || Meal(entry) is { fullness: > 0 };
+
+        internal DishRecipe Meal(InventoryEntry entry) => entry.Condition.contents.Empty ? null :
+            Rules.Kitchen?.Dish(entry.Condition.contents.id);
+
+        private (double Fullness, float Nourishment) Serving(InventoryEntry entry)
+        {
+            var recipe = Meal(entry);
+            if (recipe == null) return Serving(entry.Spec);
+            var meal = entry.Condition.contents;
+            double portion = Math.Min(1d, (double)meal.ml / Rules.Kitchen.servingMl);
+            float quality = meal.Seasoning == Seasoning.Excessive ? .5f : 1f;
+            return (recipe.fullness * portion, (float)portion * recipe.nourishment * quality);
+        }
+
+        internal bool CanFinishServing(InventoryEntry entry, bool avoidOvereating = true) =>
+            fullness + Serving(entry).Fullness <= (avoidOvereating ? OvereatingThreshold : FullnessLimit) + .0001d;
 
         internal bool CanFinishServing(ItemSpec food, bool avoidOvereating = true) =>
             fullness + Serving(food).Fullness <= (avoidOvereating ? OvereatingThreshold : FullnessLimit) + .0001d;
@@ -138,15 +156,23 @@ namespace Workerborn
             if (!CanEatFood(entry, out string message))
                 return Result(false, message);
             var food = entry.Spec;
-            var serving = Serving(food);
-            if (!Inventory.TryRemoveAt(entryId, 1))
+            var serving = Serving(entry);
+            var dish = Meal(entry);
+            var contents = entry.Condition.contents;
+            string taste = contents.Taste;
+            if (dish != null)
+            {
+                contents.Take(Math.Min(contents.ml, Rules.Kitchen.servingMl));
+                Inventory.SetCondition(entry, new EquipmentCondition { contents = contents });
+            }
+            else if (!Inventory.TryRemoveAt(entryId, 1))
                 return Result(false, "가방에 먹을 음식이 없어요.");
             lastMealAt = WorldMinute;
             fullness = Math.Min(FullnessLimit, fullness + serving.Fullness);
             int previous = StaminaLimit;
             nourishment = Math.Min(FedNourishment, nourishment + serving.Nourishment);
             RefreshUsableStaminaLimit();
-            string ate = food.Id == ItemIds.Bread ? "빵을 먹었어요." : $"{food.Name} 1개를 먹었어요.";
+            string ate = dish != null ? $"{dish.title} 한 그릇을 먹었어요. ({taste})" : food.Id == ItemIds.Bread ? "빵을 먹었어요." : $"{food.Name} 1개를 먹었어요.";
             string effect = StaminaLimit > previous ? $" 최대 스태미나가 {StaminaLimit - previous} 올랐어요." : "";
             string overeating = Overeating > 0f ? " 너무 많이 먹은 듯해요." : "";
             return Result(true, ate + effect + overeating);

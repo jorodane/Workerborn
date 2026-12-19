@@ -24,6 +24,19 @@ namespace Workerborn
         public void Show(ItemSpec item, int quantity = 0, string trade = null, EquipmentCondition condition = default)
         {
             string info = item.Description;
+            var kitchen = Game?.State?.Rules.Kitchen;
+            var contents = condition.contents;
+            if (item.IngredientMl > 0) info += $"\n조리량  {item.IngredientMl} mL / 개";
+            if (item.CapacityMl > 0)
+                info += contents.Empty ? $"\n빈 용기  ·  {item.CapacityMl} mL" :
+                    $"\n{kitchen?.Name(contents.id) ?? contents.id}  {contents.ml} / {item.CapacityMl} mL" +
+                    (contents.id == VesselContents.Water ? "" : $"\n{contents.Taste}  ·  소금 {contents.saltMg / 1000f:0.##} g");
+            if (kitchen?.Dish(contents.id) is { } dish)
+            {
+                info += $"\n{dish.FlavorName}  ·  포만감 +{Mathf.CeilToInt(dish.fullness * Mathf.Min(1, (float)contents.ml / kitchen.servingMl))}";
+                if (contents.ingredients is { Length: > 0 })
+                    info += "\n재료  " + string.Join(", ", System.Array.ConvertAll(contents.ingredients, kitchen.Name));
+            }
             if (item.HealthRestore > 0)
                 info += $"\n생명력 회복량  {item.HealthRestore:N0}";
             if (item.MaxDurability > 0)

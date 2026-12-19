@@ -115,7 +115,7 @@ namespace Workerborn
                 OpenQuestDetail(page);
             else if ((!WorldActionsLocked || IsShopOpen) && item.Spec.EquipmentSlot != EquipmentSlot.None)
                 game.Perform(() => game.State.TryEquip(item.Id));
-            else if (!WorldActionsLocked && game.Worker.CanPerformWorldActions && item.Spec.IsFood)
+            else if (!WorldActionsLocked && game.Worker.CanPerformWorldActions && game.State.IsMeal(item))
                 game.Worker.CommandEat(item.Id);
             else if (!WorldActionsLocked && game.Worker.CanPerformWorldActions && item.Spec.HealthRestore > 0)
                 game.Perform(() => game.State.TryDrinkPotion(item.Id));
@@ -185,9 +185,11 @@ namespace Workerborn
                 bool document = game.State.TryGetDocumentPage(item.ItemId, out _);
                 var spec = item.Spec;
                 string use = document ? "펼치기" : spec.TaughtSkill.HasValue ? "읽기" :
-                    spec.EquipmentSlot != EquipmentSlot.None ? "장착" : spec.IsFood || spec.HealthRestore > 0 ? "사용" : null;
+                    spec.EquipmentSlot != EquipmentSlot.None ? "장착" : game.State.IsMeal(item) || spec.HealthRestore > 0 ? "사용" : null;
                 if (use != null)
                     actions.Add(new WorldContextAction(use, UseSelectedInventoryItem));
+                if (!WorldActionsLocked && item.Condition.contents.id == VesselContents.Water)
+                    actions.Add(new WorldContextAction("물 비우기", () => game.Perform(() => game.State.TryEmptyWater(item.Id))));
                 if (document || item.Quantity > 1)
                     actions.Add(new WorldContextAction(document ? "옮기기" : "아이템 나누기", SplitSelectedInventoryItem));
                 AddDyeAction(actions, new DyeSelection(item.Id, EquipmentSlot.None, spec.Id, item.Condition), screen);

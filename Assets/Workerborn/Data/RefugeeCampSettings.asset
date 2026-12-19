@@ -57,6 +57,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: dfc169102df54b0783329de2c6365f53, type: 2}
   - {fileID: 11400000, guid: d51d9248e1d04d8992f6d6baebe5be80, type: 2}
   - {fileID: 11400000, guid: 0a0109f5498041c7971e1ca9d5f43d4a, type: 2}
+  - {fileID: 11400000, guid: d1ed2367bfb147ec9408ee2ceaea79d4, type: 2}
+  - {fileID: 11400000, guid: 2cfd98001df240c9a778a5f1b7e2ec16, type: 2}
   skills:
   - {fileID: 11400000, guid: c65a983e2c1f4012a3d03bc7d26738a1, type: 2}
   - {fileID: 11400000, guid: 621d8bbd2e435add925d683cd1874aaf, type: 2}
@@ -119,6 +121,7 @@ MonoBehaviour:
   fireEffect: {fileID: 9002380880433531131, guid: 30676f232a1876f40a16219b65af703f, type: 3}
   cookingStand: {fileID: 662833090346014821, guid: d00eb4cd5f9da0c45b2817510dd80300, type: 3}
   cookingPot: {fileID: 7295809412857762636, guid: 52291a752abb0fe4197371face4cd100, type: 3}
+  kitchen: {fileID: 11400000, guid: 1c086d3d7e21412a963fe638425b2172, type: 2}
   ignitionRecipes:
   - id: small-fire
     fuel: branch

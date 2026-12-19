@@ -24,6 +24,8 @@
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/ItemTransferTests.cs" Link="ItemTransferTests.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Plots.cs" Link="VillageState.Plots.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/Ignition.cs" Link="Ignition.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Cooking.cs" Link="VillageState.Cooking.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/Cooking.cs" Link="Cooking.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/WorldProgress.cs" Link="WorldProgress.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageRules.cs" Link="VillageRules.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageCalendar.cs" Link="VillageCalendar.cs" />
@@ -81,5 +83,6 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/CampaignStory.cs" Link="CampaignStory.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.Story.cs" Link="VillageCampaign.Story.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/CampaignStoryTests.cs" Link="CampaignStoryTests.cs" />
+    <Compile Include="../../Assets/Workerborn/Tests/EditMode/CookingTests.cs" Link="CookingTests.cs" />
   </ItemGroup>
 </Project>

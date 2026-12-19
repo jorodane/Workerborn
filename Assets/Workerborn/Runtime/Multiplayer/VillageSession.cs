@@ -28,6 +28,7 @@ namespace Workerborn
         public int request, value;
         public CampaignAction action;
         public IgnitionCommand ignition;
+        public KitchenCommand kitchen;
         public VillageSave character;
         public bool firstWorldArrival;
         public VillageWorldRecord world;
@@ -659,10 +660,10 @@ namespace Workerborn
                 Send(host, new SessionPacket { type = SessionMessage.Move, avatar = pose, conversations = conversations });
         }
 
-        public bool Submit(CampaignAction action, string argument = null, int value = 1, CharacterLook? incarnationLook = null, IgnitionCommand ignition = null) =>
+        public bool Submit(CampaignAction action, string argument = null, int value = 1, CharacterLook? incarnationLook = null, IgnitionCommand ignition = null, KitchenCommand kitchen = null) =>
             SubmitCommand(new SessionPacket
             {
-                type = SessionMessage.Command, action = action, argument = argument, value = value, ignition = ignition,
+                type = SessionMessage.Command, action = action, argument = argument, value = value, ignition = ignition, kitchen = kitchen,
                 hasIncarnationLook = incarnationLook.HasValue, incarnationLook = incarnationLook.GetValueOrDefault()
             });
 
@@ -1124,7 +1125,7 @@ namespace Workerborn
             string message = "시대 정보가 변경됐어요. 다시 시도해 주세요.";
             bool success = authority.Checkpoint(identity, packet.character) &&
                 authority.Perform(identity, packet.action, packet.argument, packet.value, CanManageProfile(identity), out message,
-                    packet.hasIncarnationLook ? packet.incarnationLook : (CharacterLook?)null, packet.ignition);
+                    packet.hasIncarnationLook ? packet.incarnationLook : (CharacterLook?)null, packet.ignition, packet.kitchen);
             bool characterChanged = success && packet.action != CampaignAction.VoteForEra && packet.action != CampaignAction.AnnounceEra &&
                 packet.action != CampaignAction.CancelAnnouncement && packet.action != CampaignAction.ParticipateInEra && packet.action != CampaignAction.ObserveCampShortage;
             SendProfile(identity, connection, message, packet.request, characterChanged, transition: false);

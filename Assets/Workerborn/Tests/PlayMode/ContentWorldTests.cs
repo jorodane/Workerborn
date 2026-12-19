@@ -705,6 +705,48 @@ namespace Workerborn.Tests
             Assert.That(game.State.WorldMinute, Is.EqualTo(startMinute));
             Assert.That(game.State.Fires.Single().cooking, Is.True);
             Assert.That(game.State.Inventory.TryAdd(ItemIds.Mushroom, 3), Is.True);
+            yield return Until(() => Object.FindFirstObjectByType<CampfireView>()?.InteractionVerb == "조리하기", 3f);
+            Object.FindFirstObjectByType<CampfireView>().RequestInteraction(game.Worker);
+            yield return Until(() => game.Hud.CookingOpen, 12f);
+            var kitchen = game.Hud.GetComponentInChildren<CookingWindowView>();
+            var surface = kitchen.GetComponentInChildren<CookingSurface>();
+            Assert.That(game.ControlsBlocked, Is.True);
+            Assert.That(game.State.CanServeSupper, Is.False);
+            void Press(string label)
+            {
+                var button = kitchen.GetComponentsInChildren<Button>().First(b => b.interactable &&
+                    b.GetComponentInChildren<TMP_Text>()?.text == label);
+                button.onClick.Invoke();
+                kitchen.Refresh();
+            }
+            void Drag(IEnumerable<Vector2> path)
+            {
+                var rect = surface.rectTransform;
+                var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                bool start = true;
+                foreach (var p in path)
+                {
+                    data.position = RectTransformUtility.WorldToScreenPoint(null,
+                        rect.TransformPoint(rect.rect.center + p * (rect.rect.height * .45f)));
+                    if (start) surface.OnPointerDown(data);
+                    else surface.OnDrag(data);
+                    start = false;
+                }
+                surface.OnPointerUp(data);
+                kitchen.Refresh();
+            }
+            for (int i = 0; i < 3; i++) Press("+300 mL");
+            for (int i = 0; i < 3; i++) Press("넣기");
+            Press("조리 시작");
+            Drag(new[] { Vector2.up * .7f, Vector2.down * .7f });
+            Drag(Enumerable.Range(0, 17).Select(i => .7f * new Vector2(Mathf.Cos(i * Mathf.PI / 8), Mathf.Sin(i * Mathf.PI / 8))));
+            Press("모두 담기");
+            Assert.That(game.State.SupperBowls, Is.EqualTo(4));
+            var json = JsonUtility.ToJson(game.State.Export());
+            var saved = VillageState.Restore(JsonUtility.FromJson<VillageSave>(json), game.State.Rules);
+            Assert.That(saved.SupperBowls, Is.EqualTo(4));
+            game.Hud.CloseWindow("kitchen");
+            yield return Until(() => !game.Hud.CookingOpen, 3f);
             Assert.That(game.PerformWorld(CampaignAction.ServeSupper, game.CampLeader.Definition.Id), Is.True);
             Assert.That(game.ClockPauses.IsPaused, Is.True);
 
@@ -729,6 +771,26 @@ namespace Workerborn.Tests
             yield return Until(() => companions.All(n => !n.IsCollapsed), 8f);
         }
 
+        private static void MakeSoup(VillageState state)
+        {
+            var point = state.Fires[state.HearthIndex].point;
+            Assert.That(state.Rules.Kitchen.Valid, Is.True);
+            Assert.That(state.CanServeSupper, Is.False);
+            void Do(CookingAction action, int amount = 0, int entry = 0, CookingPoint[] path = null)
+            {
+                Assert.That(state.TryCook(new KitchenCommand { point = point, action = action,
+                    revision = state.KitchenAt(point).revision, amount = amount, entry = entry, path = path }, point), Is.True);
+            }
+            Do(CookingAction.PourWater, 900);
+            Do(CookingAction.Add, 3, state.Inventory.Entries.First(e => e.ItemId == ItemIds.Mushroom).Id);
+            Do(CookingAction.Begin);
+            Do(CookingAction.Gesture, path: new[] { new CookingPoint(0, .8f), new CookingPoint(0, -.8f) });
+            Do(CookingAction.Gesture, path: Enumerable.Range(0, 17).Select(i =>
+                new CookingPoint(.7f * Mathf.Cos(i * Mathf.PI / 8), .7f * Mathf.Sin(i * Mathf.PI / 8))).ToArray());
+            Do(CookingAction.PortionAll);
+            Assert.That(state.SupperBowls, Is.EqualTo(4));
+        }
+
         private static void LightCamp(VillagePrototype game)
         {
             var state = game.State;
@@ -743,6 +805,7 @@ namespace Workerborn.Tests
             Assert.That(state.Inventory.AvailableCount(ItemIds.Branch), Is.Zero);
             Assert.That(state.TrySetCookingPot(), Is.True);
             Assert.That(state.Inventory.TryAdd(ItemIds.Mushroom, 3), Is.True);
+            MakeSoup(state);
             Assert.That(state.TryServeSupper(state.Rules.Story.campLeaderId), Is.True);
             Assert.That(state.TryWakeAtHearth(point), Is.True);
         }

@@ -94,7 +94,7 @@ namespace Workerborn
             {
                 var item = listing.Spec;
                 int before = character.CharacterState.Inventory.AvailableCount(item.Id);
-                int amount = game.State.MaximumPersonalShopPurchase(character.CharacterState, listing, StockNeeded(item));
+                int amount = game.State.MaximumPersonalShopPurchase(character.CharacterState, listing, StockNeeded(listing));
                 if (amount == 0 || !shoppingInteraction.TryBuy(listing.ItemId, amount, listingId: listing.Id))
                     break;
                 bought = true;
@@ -102,10 +102,10 @@ namespace Workerborn
                     break;
                 if (requestedReserve != null)
                     listing = FindPlayerRequestedOffer(requestedReserve, eatingNow: false);
-                else if (item.IsFood)
+                else if (character.CharacterState.IsMeal(listing))
                     listing = FindPlayerMealOffer(eatingNow);
-                else if (StockNeeded(item) > 0)
-                    listing = game.State.FindPersonalShopOffer(character.CharacterState, wanted: offer => offer.Id == item.Id ? StockNeeded(offer) : 0);
+                else if (StockNeeded(listing) > 0)
+                    listing = game.State.FindPersonalShopOffer(character.CharacterState, wanted: offer => offer.ItemId == item.Id ? StockNeeded(offer) : 0);
                 else
                     break;
             }
@@ -125,7 +125,7 @@ namespace Workerborn
             var playerOffer = CanVisitPersonalShop ? FindPlayerRequestedOffer(reserveItem) : null;
             float bestCost = playerOffer != null &&
                 game.TryMeasureRoute(character, game.Worker.StandingPosition, PersonalShopReach * .6f, out _, out float playerDistance)
-                ? playerDistance + OfferCost(playerOffer.Spec, reserveItem) : float.PositiveInfinity;
+                ? playerDistance + OfferCost(playerOffer, reserveItem) : float.PositiveInfinity;
             chosen = null;
             foreach (var subject in WorldInteractable.Active)
             {
@@ -143,15 +143,18 @@ namespace Workerborn
             return !float.IsPositiveInfinity(bestCost);
         }
 
-        private float OfferCost(ItemSpec item, string reserveItem) =>
-            reserveItem == null ? npc.Definition.MealCost(item) : item.Price * .2f;
+        private float MealCost(InventoryEntry entry) => npc.Definition.MealCost(entry.Spec) -
+            (npc.Definition.Palate?.Score(entry.ItemId, character.CharacterState.Meal(entry), entry.Condition.contents) ?? 0);
+
+        private float OfferCost(InventoryEntry entry, string reserveItem) =>
+            reserveItem == null ? MealCost(entry) : entry.Spec.Price * .2f;
 
         private int MealStockNeeded()
         {
             int needed = FestivalStockTarget(npc.Definition.MealStockTarget);
             foreach (var entry in character.CharacterState.Inventory.Entries)
             {
-                if (entry.IsListed || !entry.Spec.IsFood)
+                if (entry.IsListed || !character.CharacterState.IsMeal(entry))
                     continue;
                 needed -= entry.Quantity;
                 if (needed <= 0)
@@ -160,34 +163,34 @@ namespace Workerborn
             return needed;
         }
 
-        private int StockNeeded(ItemSpec item)
+        private int StockNeeded(InventoryEntry entry)
         {
+            var item = entry.Spec;
             var resident = character.CharacterState;
             int personal = resident.PersonalReserveTarget(item.Id);
             int? authored = npc.Definition.StockTargetFor(item.Id);
             int held = resident.Inventory.AvailableCount(item.Id);
             int explicitNeed = Mathf.Max(0, Mathf.Max(personal, authored.HasValue ? FestivalStockTarget(authored.Value) : 0) - held);
-            int meals = item.IsFood ? MealStockNeeded() : 0;
-            if (!item.IsFood)
-                return explicitNeed;
+            if (!resident.IsMeal(entry)) return explicitNeed;
+            int meals = MealStockNeeded();
             int foodNeed = authored.HasValue ? Mathf.Min(meals, explicitNeed) : meals;
             return Mathf.Max(foodNeed, Mathf.Max(0, personal - held));
         }
 
         private InventoryEntry FindPlayerMealOffer(bool eatingNow = true) =>
-            MealStockNeeded() > 0 ? game.State.FindPersonalShopOffer(character.CharacterState, npc.Definition.MealCost, StockNeeded, eatingNow) : null;
+            MealStockNeeded() > 0 ? game.State.FindPersonalShopOffer(character.CharacterState, MealCost, StockNeeded, eatingNow) : null;
 
         private InventoryEntry FindPlayerRequestedOffer(string reserveItem, bool eatingNow = true) =>
             reserveItem == null ? FindPlayerMealOffer(eatingNow) :
                 game.State.FindPersonalShopOffer(character.CharacterState,
-                    wanted: item => item.Id == reserveItem ? StockNeeded(item) : 0, eatingNow: false);
+                    wanted: item => item.ItemId == reserveItem ? StockNeeded(item) : 0, eatingNow: false);
 
-        private bool PrefersMeal(ItemSpec candidate, ItemSpec current)
+        private bool PrefersMeal(InventoryEntry candidate, InventoryEntry current)
         {
             if (current == null)
                 return true;
-            int comparison = npc.Definition.MealCost(candidate).CompareTo(npc.Definition.MealCost(current));
-            return comparison < 0 || comparison == 0 && string.CompareOrdinal(candidate.Id, current.Id) < 0;
+            int comparison = MealCost(candidate).CompareTo(MealCost(current));
+            return comparison < 0 || comparison == 0 && string.CompareOrdinal(candidate.ItemId, current.ItemId) < 0;
         }
 
         private bool ContinuePlayerStockShopping()
@@ -267,18 +270,18 @@ namespace Workerborn
                 character.Cancel();
         }
 
-        private (ItemSpec Item, int Amount, int ListingId) FindStockOffer(VillageInteractable seller, string reserveItem)
+        private (InventoryEntry Item, int Amount, int ListingId) FindStockOffer(VillageInteractable seller, string reserveItem)
         {
             if (reserveItem == null && MealStockNeeded() == 0 || seller == null ||
                 !seller.TryGetComponent<HarvestWorker>(out var owner) || owner.IsReplica || owner.CharacterState == null)
                 return default;
             var source = owner.CharacterState;
-            System.Func<ItemSpec, int> wanted = reserveItem == null ? StockNeeded :
-                item => item.Id == reserveItem ? StockNeeded(item) : 0;
-            System.Func<ItemSpec, float> cost = reserveItem == null ? npc.Definition.MealCost : null;
+            System.Func<InventoryEntry, int> wanted = reserveItem == null ? StockNeeded :
+                item => item.ItemId == reserveItem ? StockNeeded(item) : 0;
+            System.Func<InventoryEntry, float> cost = reserveItem == null ? MealCost : null;
             var listing = source.FindPersonalShopOffer(character.CharacterState, cost, wanted);
-            return listing == null ? default : (listing.Spec,
-                source.MaximumPersonalShopPurchase(character.CharacterState, listing, wanted(listing.Spec)), listing.Id);
+            return listing == null ? default : (listing,
+                source.MaximumPersonalShopPurchase(character.CharacterState, listing, wanted(listing)), listing.Id);
         }
 
         private bool ContinueShopping()
@@ -348,7 +351,8 @@ namespace Workerborn
             // One trip can fill the requested reserve across several stacks.
             for (int attempt = 0; attempt < 16; attempt++)
             {
-                var (item, amount, listingId) = FindStockOffer(merchant, requestedReserve);
+                var (listing, amount, listingId) = FindStockOffer(merchant, requestedReserve);
+                var item = listing?.Spec;
                 if (item == null || amount <= 0)
                     break;
                 int before = character.CharacterState.Inventory.AvailableCount(item.Id);

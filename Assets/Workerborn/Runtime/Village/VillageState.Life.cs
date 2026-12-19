@@ -279,6 +279,12 @@ namespace Workerborn
                 CharacterLimit != world.characterLimit || RequirementCharacters != requirementCharacters ||
                 Legend.founders.Length != world.legend.founders.Length || Legend.recognized.Length != world.legend.recognized.Length;
             changed |= Supper != world.supper || journal.Length != (world.journal?.Length ?? 0);
+            if (!changed && world.fires != null)
+            {
+                changed = fires.Length != world.fires.Length;
+                for (int i = 0; !changed && i < fires.Length; i++)
+                    changed = (fires[i].kitchen?.revision ?? 0) != (world.fires[i].kitchen?.revision ?? 0);
+            }
             journal = world.journal ?? Array.Empty<WorldJournalEntry>();
             Supper = world.supper;
             ApplyHeatSources(world.fires);

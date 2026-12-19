@@ -14,6 +14,7 @@ namespace Workerborn
         private SkillDefinition[] skills;
         [Header("World progress")]
         [SerializeField] private WorldMilestone[] worldProgress;
+        [SerializeField] private KitchenDefinition kitchen;
         [Header("Ignition")]
         [SerializeField] private GameObject campfirePrefab;
         [SerializeField] private GameObject fireEffect, cookingStand, cookingPot;
@@ -232,6 +233,7 @@ namespace Workerborn
             {
                 Calendar = calendar ?? new SeasonalCalendarRules(),
                 Needs = needs ?? new CharacterNeedsRules(),
+                Kitchen = kitchen != null ? kitchen.Rules : null,
                 IgnitionRecipes = ignitionRecipes ?? System.Array.Empty<IgnitionRecipe>(),
                 Story = campaignStory != null ? campaignStory.Rules : null,
                 MinutesPerSecond = minutesPerSecond,
@@ -254,6 +256,12 @@ namespace Workerborn
                 LuckyChainStepSeconds = Mathf.Clamp(luckyChainStepSeconds, .08f, .4f)
             };
             var recipeIds = new HashSet<string>();
+            if (rules.Kitchen != null && !rules.Kitchen.Valid)
+                Debug.LogError("Invalid kitchen, vessel or recipe.", this);
+            if (rules.Story is { supperQuantity: > 0 } story && (rules.Kitchen?.Dish(story.supperDish) == null ||
+                story.supperServings <= 0 || story.supperServings > rules.Kitchen.bowlCount ||
+                !ItemCatalog.Contains(story.supperIngredient) || ItemCatalog.Get(story.supperIngredient).IngredientMl <= 0))
+                Debug.LogError("The shared meal needs a recipe, an ingredient and enough bowls.", this);
             foreach (var recipe in rules.IgnitionRecipes)
                 if (recipe == null || !recipe.Valid || !recipeIds.Add(recipe.id))
                     Debug.LogError("Invalid or duplicate ignition recipe " + recipe?.id, this);

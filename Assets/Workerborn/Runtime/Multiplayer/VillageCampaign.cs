@@ -18,7 +18,7 @@ namespace Workerborn
         AcceptFoundation, DeliverTimber, SelectFarmSite, DonateGold, DonateItems,
         Rebirth, VoteForEra, AnnounceEra, ParticipateInEra, CancelAnnouncement,
         RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation, CancelIncarnationDeparture,
-        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth
+        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth, Cook
     }
 
     [Serializable]
@@ -548,7 +548,8 @@ namespace Workerborn
                 var motion = (WorkerMotion)pose.motion;
                 if (!character.awaitingIncarnation && character.health > 0 &&
                     motion is WorkerMotion.Idle or WorkerMotion.GroundSit or WorkerMotion.SeatSit &&
-                    ItemCatalog.Contains(pose.foodItem) && ItemCatalog.Get(pose.foodItem).IsFood)
+                    ItemCatalog.Contains(pose.foodItem) && (ItemCatalog.Get(pose.foodItem).IsFood ||
+                        ItemCatalog.Get(pose.foodItem) is { CapacityMl: > 0, Cookware: false }))
                     target.foodItem = pose.foodItem;
                 else
                     target.gesture = (int)WorkerGesture.None;
@@ -581,7 +582,7 @@ namespace Workerborn
 
         private static bool FiniteCoordinate(float value) => !float.IsNaN(value) && Math.Abs(value) <= 10000f;
 
-        public bool Perform(string identity, CampaignAction action, string argument, int value, bool operatorRights, out string message, CharacterLook? incarnationLook = null, IgnitionCommand ignition = null)
+        public bool Perform(string identity, CampaignAction action, string argument, int value, bool operatorRights, out string message, CharacterLook? incarnationLook = null, IgnitionCommand ignition = null, KitchenCommand kitchen = null)
         {
             message = null;
             var profile = profiles[identity];
@@ -643,6 +644,7 @@ namespace Workerborn
                 CampaignAction.LearnIgnition => state.TryLearnIgnition(argument),
                 CampaignAction.FuelFire => ignition != null && string.IsNullOrEmpty(profile.character.interior.id) &&
                     state.TryFeedFire(ignition.target, FireActor(profile), value),
+                CampaignAction.Cook => string.IsNullOrEmpty(profile.character.interior.id) && state.TryCook(kitchen, FireActor(profile)),
                 CampaignAction.SetCookingPot => state.TrySetCookingPot(),
                 CampaignAction.ServeSupper => state.TryServeSupper(argument),
                 CampaignAction.WakeAtHearth => string.IsNullOrEmpty(profile.character.interior.id) && state.TryWakeAtHearth(FireActor(profile)),

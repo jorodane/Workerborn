@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: VillageSettings
   m_EditorClassIdentifier: ''
   items:
+  - {fileID: 11400000, guid: de4ba05e4dfc47b1b38561dbd735be1a, type: 2}
   - {fileID: 11400000, guid: 497667e08d365efaa02fcfb2a24ddfa3, type: 2}
   - {fileID: 11400000, guid: a3c5b0f9cb275299af02450e00d5b3b7, type: 2}
   - {fileID: 11400000, guid: 74aa858d8448591fb97f2aef6f2527f3, type: 2}
@@ -54,6 +55,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: dfc169102df54b0783329de2c6365f53, type: 2}
   - {fileID: 11400000, guid: d51d9248e1d04d8992f6d6baebe5be80, type: 2}
   - {fileID: 11400000, guid: 0a0109f5498041c7971e1ca9d5f43d4a, type: 2}
+  - {fileID: 11400000, guid: d1ed2367bfb147ec9408ee2ceaea79d4, type: 2}
+  - {fileID: 11400000, guid: 2cfd98001df240c9a778a5f1b7e2ec16, type: 2}
   skills:
   - {fileID: 11400000, guid: c65a983e2c1f4012a3d03bc7d26738a1, type: 2}
   - {fileID: 11400000, guid: 621d8bbd2e435add925d683cd1874aaf, type: 2}
@@ -70,6 +73,9 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2519854ec03f51f1a0f44a1884d67af8, type: 2}
   campfirePrefab: {fileID: 6263036474275010733, guid: 50b9e5061742dc04abc5b1f0bd8104d9, type: 3}
   fireEffect: {fileID: 9002380880433531131, guid: 30676f232a1876f40a16219b65af703f, type: 3}
+  cookingStand: {fileID: 662833090346014821, guid: d00eb4cd5f9da0c45b2817510dd80300, type: 3}
+  cookingPot: {fileID: 7295809412857762636, guid: 52291a752abb0fe4197371face4cd100, type: 3}
+  kitchen: {fileID: 11400000, guid: 1c086d3d7e21412a963fe638425b2172, type: 2}
   ignitionRecipes:
   - id: small-fire
     fuel: branch

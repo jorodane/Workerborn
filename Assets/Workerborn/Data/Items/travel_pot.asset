@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: travel_pot
+  m_EditorClassIdentifier: ''
+  id: travel_pot
+  displayName: 휴대용 솥
+  description: 모닥불에 걸어 요리합니다. 비운 뒤에는 다시 챙길 수 있습니다.
+  icon: {fileID: 21300000, guid: 9e6b2199e0c554953bcdae761b1bb125, type: 3}
+  worldPrefab: {fileID: 7295809412857762636, guid: 52291a752abb0fe4197371face4cd100, type: 3}
+  width: 2
+  height: 2
+  maxStack: 1
+  price: 12
+  equipmentSlot: 0
+  equipmentPart: {fileID: 0}
+  groundPrefab: {fileID: 100008, guid: c16fa235006842f28d4260a3457af047, type: 3}
+  capacityMl: 2400
+  cookware: 1

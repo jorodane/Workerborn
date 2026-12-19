@@ -256,8 +256,12 @@ namespace Workerborn
                     else
                     {
                         var story = rules.Story;
-                        tasks.Add(QuestObjective.Item(story.supperIngredient, state.Inventory.AvailableCount(story.supperIngredient), story.supperQuantity));
-                        tasks.Add(new QuestObjective($"{campLeader}에게 버섯 건네기"));
+                        if (state.NeedsSupperIngredients)
+                            tasks.Add(QuestObjective.Item(story.supperIngredient, state.SupperIngredients, story.supperQuantity));
+                        if (!state.CanServeSupper)
+                            tasks.Add(new QuestObjective(state.Supper == CampSupper.Gathering ? "동료가 솥을 걸 때까지 기다리기" :
+                                $"{rules.Kitchen.Name(story.supperDish)} 끓여 담기 ({state.SupperBowls}/{story.supperServings})"));
+                        tasks.Add(new QuestObjective($"{campLeader}에게 동료들 몫 건네기"));
                     }
                 }
                 else if (state.Journey == SoulJourney.Refugee)

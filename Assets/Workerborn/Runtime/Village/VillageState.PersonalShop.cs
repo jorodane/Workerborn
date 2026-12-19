@@ -50,8 +50,8 @@ namespace Workerborn
             return Result(true, $"{listing.Spec.Name} {listing.Quantity:N0}개의 판매 등록을 취소했어요.");
         }
 
-        internal InventoryEntry FindPersonalShopOffer(VillageState buyer, Func<ItemSpec, float> mealCost = null,
-            Func<ItemSpec, int> wanted = null, bool eatingNow = true)
+        internal InventoryEntry FindPersonalShopOffer(VillageState buyer, Func<InventoryEntry, float> mealCost = null,
+            Func<InventoryEntry, int> wanted = null, bool eatingNow = true)
         {
             if (AwaitingIncarnation || buyer == this || buyer.AwaitingIncarnation)
                 return null;
@@ -59,12 +59,12 @@ namespace Workerborn
             float bestCost = float.PositiveInfinity;
             foreach (var listing in Inventory.Entries)
             {
-                if (!listing.IsListed || mealCost != null && (!listing.Spec.IsFood || eatingNow && !buyer.CanFinishServing(listing.Spec)))
+                if (!listing.IsListed || mealCost != null && (!buyer.IsMeal(listing) || eatingNow && !buyer.CanFinishServing(listing)))
                     continue;
-                float cost = mealCost?.Invoke(listing.Spec) ?? listing.Spec.Price;
+                float cost = mealCost?.Invoke(listing) ?? listing.Spec.Price;
                 if (cost > bestCost || best != null && cost == bestCost &&
                     string.CompareOrdinal(listing.ItemId, best.ItemId) >= 0 ||
-                    MaximumPersonalShopPurchase(buyer, listing, wanted?.Invoke(listing.Spec) ?? 1) == 0)
+                    MaximumPersonalShopPurchase(buyer, listing, wanted?.Invoke(listing) ?? 1) == 0)
                     continue;
                 best = listing;
                 bestCost = cost;

@@ -81,6 +81,8 @@ namespace Workerborn
         [SerializeField, Min(0)] private int shoppingGold;
         [SerializeField, Tooltip("Foods in preference order, from most to least preferred.")]
         private ItemDefinition[] preferredFoods;
+        [SerializeField] private FoodPreference palate = new();
+        internal FoodPreference Palate => palate;
 
         [Header("Personality")]
         [SerializeField] private NpcPersonality personality = new NpcPersonality();

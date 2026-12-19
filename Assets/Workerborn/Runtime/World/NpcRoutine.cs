@@ -329,13 +329,13 @@ namespace Workerborn
             var resident = character.CharacterState;
             InventoryEntry best = null;
             foreach (var entry in resident.Inventory.Entries)
-                if (!entry.IsListed && entry.Spec.IsFood && resident.CanEatFood(entry, out _, avoidOvereating: true) &&
-                    PrefersMeal(entry.Spec, best?.Spec))
+                if (!entry.IsListed && resident.IsMeal(entry) && resident.CanEatFood(entry, out _, avoidOvereating: true) &&
+                    PrefersMeal(entry, best))
                     best = entry;
             if (best == null)
                 foreach (var entry in resident.Inventory.Entries)
-                    if (entry.IsListed && entry.Spec.IsFood && resident.CanFinishServing(entry.Spec) &&
-                        PrefersMeal(entry.Spec, best?.Spec))
+                    if (entry.IsListed && resident.IsMeal(entry) && resident.CanFinishServing(entry) &&
+                        PrefersMeal(entry, best))
                         best = entry;
             if (best?.IsListed == true)
             {

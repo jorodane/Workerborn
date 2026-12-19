@@ -27,6 +27,11 @@ MonoBehaviour:
   mealStockTarget: 2
   shoppingGold: 12
   interactionDistance: 1.8
+  palate:
+    favorites:
+    - pond_fish
+    flavor: 2
+    seasoning: 1
   preferredFoods:
   - {fileID: 11400000, guid: c4f8e31f38b352b8a65b30d4a2bf847d, type: 2}
   personality:

@@ -56,7 +56,7 @@ namespace Workerborn.Tests
             return rules;
         }
 
-        private static VillageRules FireRules()
+        internal static VillageRules FireRules()
         {
             var rules = Rules();
             rules.Story.campFacilities = Array.Empty<PlotPlacement>();
@@ -80,7 +80,7 @@ namespace Workerborn.Tests
             return rules;
         }
 
-        private static VillageState PrepareFire(VillageRules rules, FirePoint point)
+        internal static VillageState PrepareFire(VillageRules rules, FirePoint point)
         {
             rules.Story.startingGoods = Array.Empty<MaterialRequirement>();
             var player = VillageState.CreatePlayer(rules, default);
@@ -120,7 +120,7 @@ namespace Workerborn.Tests
             var rules = FireRules();
             rules.InitialMinute = 780;
             rules.Story.supperIngredient = ItemIds.Mushroom;
-            rules.Story.supperQuantity = 3;
+            CookingTests.Configure(rules);
             rules.ClockPauseConditions.Add(state => state.PreparingSupper || state.CampStage == CampPhase.Establish);
             var point = new FirePoint(10.5f, 9.4f);
             var state = PrepareFire(rules, point);
@@ -132,6 +132,8 @@ namespace Workerborn.Tests
             Assert.That(guest.Fires.Single().cooking, Is.True);
             Assert.That(guest.RequestsClockPause, Is.True);
             Assert.That(guest.Inventory.TryAdd(ItemIds.Mushroom, 3), Is.True);
+            Assert.That(guest.TryServeSupper("leader"), Is.False);
+            CookingTests.MakeSoup(guest);
             Assert.That(guest.TryServeSupper("stranger"), Is.False);
             Assert.That(guest.TryServeSupper("leader"), Is.True);
             Assert.That(guest.Inventory.Count(ItemIds.Mushroom), Is.Zero);
@@ -161,7 +163,7 @@ namespace Workerborn.Tests
             rules.WorldProgress[1].commemorate = true;
             rules.WorldProgress[2].commemorate = true;
             rules.Story.supperIngredient = ItemIds.Mushroom;
-            rules.Story.supperQuantity = 3;
+            CookingTests.Configure(rules);
             var point = new FirePoint(10, 9);
             var player = PrepareFire(rules, point);
             var day = player.Day;
@@ -170,6 +172,7 @@ namespace Workerborn.Tests
             Assert.That(first.journal.Select(e => e.id), Does.Not.Contain("farming"));
             Assert.That(player.TrySetCookingPot(), Is.True);
             Assert.That(player.Inventory.TryAdd(ItemIds.Mushroom, 3), Is.True);
+            CookingTests.MakeSoup(player);
             Assert.That(player.TryServeSupper("leader"), Is.True);
             Assert.That(player.TryWakeAtHearth(point), Is.True);
             var guest = VillageState.CreatePlayer(rules, default);

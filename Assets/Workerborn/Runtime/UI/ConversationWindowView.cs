@@ -661,7 +661,7 @@ namespace Workerborn
                     return prose;
                 case DialogueAction.CampSurvival:
                     if (s.CanServeSupper)
-                        Reply("버섯을 건넨다", () => RespondToWorld(CampaignAction.ServeSupper, VillagePrototype.SubjectId(npc)));
+                        Reply("수프를 나눠 준다", () => RespondToWorld(CampaignAction.ServeSupper, VillagePrototype.SubjectId(npc)));
                     return prose;
                 case DialogueAction.Wish:
                     if (s.CanMakeWish)

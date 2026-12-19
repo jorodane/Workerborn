@@ -173,7 +173,7 @@ namespace Workerborn
                     {
                         action = DialogueAction.CampSurvival,
                         text = state.Supper == CampSupper.Fed ? story.supperReady : state.CanServeSupper
-                            ? "잘 다녀왔어? 마침 물이 끓기 시작했어. 버섯을 좀 줄래?" : story.requestFood
+                            ? "냄새가 좋다. 네 몫은 챙겼지? 셋이 먹을 건 내게 줄래?" : story.requestFood
                     }, true);
                 else if (state.CanBeginCampWork)
                     yield return (new DialogueTopicDefinition

@@ -39,7 +39,8 @@ namespace Workerborn
         public string gatherFuel, teachIgnition, guideIgnition, teachAfterArrival, joinRequest;
         public string campWorkRequires, searchRequires;
         public string supperIngredient, requestFood, supperReady;
-        public int supperQuantity;
+        public int supperQuantity, supperServings;
+        public string supperDish;
         public float fireRadius = 1.25f;
         public FirePoint[] fireSites;
         public int minimumSurvivalDays = 2;

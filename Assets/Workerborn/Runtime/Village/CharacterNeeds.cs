@@ -96,7 +96,7 @@ namespace Workerborn
         private bool HasEdibleReserve()
         {
             foreach (var entry in Inventory.Entries)
-                if (entry.Spec.IsFood && entry.Quantity > 0)
+                if (IsMeal(entry) && entry.Quantity > 0)
                     return true;
             return false;
         }

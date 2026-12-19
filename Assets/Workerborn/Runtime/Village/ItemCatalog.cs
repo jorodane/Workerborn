@@ -12,6 +12,7 @@ namespace Workerborn
         public int durability;
         public int contamination;
         public ItemDyeChoice[] dyes;
+        public VesselContents contents;
 
         public EquipmentCondition(int durability, int contamination = 0)
         {
@@ -19,10 +20,17 @@ namespace Workerborn
             this.durability = durability;
             this.contamination = contamination;
             dyes = null;
+            contents = default;
         }
 
         internal EquipmentCondition ForItem(ItemSpec item)
         {
+            if (item.CapacityMl > 0)
+            {
+                if (contents.Empty) return default;
+                if (!contents.Valid(item.CapacityMl)) throw new ArgumentException("Invalid vessel contents.");
+                return new EquipmentCondition { contents = contents };
+            }
             if (item.EquipmentSlot == EquipmentSlot.None)
                 return default;
             // Uninitialized condition uses the item defaults. Zero durability is a valid equipment state.
@@ -73,12 +81,12 @@ namespace Workerborn
 
         public bool Equals(EquipmentCondition other) =>
             initialized == other.initialized && durability == other.durability && contamination == other.contamination &&
-            SameDyes(other);
+            contents.Equals(other.contents) && SameDyes(other);
 
         public override bool Equals(object obj) => obj is EquipmentCondition other && Equals(other);
         public override int GetHashCode()
         {
-            int hash = HashCode.Combine(initialized, durability, contamination);
+            int hash = HashCode.Combine(initialized, durability, contamination, contents);
             if (dyes != null)
                 foreach (var choice in dyes)
                     hash = HashCode.Combine(hash, choice);
@@ -104,6 +112,8 @@ namespace Workerborn
         public const string Gold = "gold";
         public const string Egg = "egg";
         public const string Timber = "timber";
+        public const string Bowl = "wooden_bowl";
+        public const string Pot = "travel_pot";
         public const string Mushroom = "mushroom";
         public const string Branch = "branch";
         public const string ScrapWood = "scrap_wood";
@@ -144,6 +154,9 @@ namespace Workerborn
         public SkillId? TaughtSkill { get; }
         public int FoodFullness { get; }
         public float FoodNourishment { get; }
+        public int CapacityMl { get; }
+        public int IngredientMl { get; }
+        public bool Cookware { get; }
         public bool IsFood => FoodFullness > 0 || Id == ItemIds.Bread;
         public IReadOnlyList<DyeRegion> DyeRegions { get; }
 
@@ -157,8 +170,16 @@ namespace Workerborn
 
         public ItemSpec(string id, string name, string description, int width, int height, int maxStack, int price,
             EquipmentSlot equipmentSlot = EquipmentSlot.None, int healthRestore = 0, SkillId? taughtSkill = null, int maxDurability = 100,
-            int foodFullness = 0, float foodNourishment = 0f, IEnumerable<DyeRegion> dyeRegions = null)
+            int foodFullness = 0, float foodNourishment = 0f, IEnumerable<DyeRegion> dyeRegions = null,
+            int capacityMl = 0, int ingredientMl = 0, bool cookware = false)
         {
+            if (capacityMl is < 0 or > KitchenRules.Limit || ingredientMl is < 0 or > KitchenRules.Limit ||
+                capacityMl > 0 && (ingredientMl > 0 || maxStack != 1 || equipmentSlot != EquipmentSlot.None) ||
+                cookware && capacityMl == 0)
+                throw new ArgumentException("Invalid vessel or ingredient " + id);
+            CapacityMl = capacityMl;
+            IngredientMl = ingredientMl;
+            Cookware = cookware;
             Id = id; Name = name; Description = description;
             Width = width; Height = height; MaxStack = maxStack; Price = price;
             EquipmentSlot = equipmentSlot;
@@ -187,15 +208,17 @@ namespace Workerborn
     {
         private static readonly ItemSpec[] items =
         {
-            new ItemSpec(ItemIds.Potato, "감자", "직접 수확한 감자. 농부에게 납품하거나 잡화점에서 개당 3G에 팔 수 있습니다.", 1, 1, 20, 3),
-            new ItemSpec(ItemIds.Bread, "갓 구운 빵", "만복도를 채우고 허기로 줄어든 최대 스태미나를 늘려 줍니다.", 1, 1, 10, 10),
+            new ItemSpec(ItemIds.Potato, "감자", "직접 수확한 감자. 농부에게 납품하거나 잡화점에서 개당 3G에 팔 수 있습니다.", 1, 1, 20, 3, ingredientMl: 150),
+            new ItemSpec(ItemIds.Bread, "갓 구운 빵", "만복도를 채우고 허기로 줄어든 최대 스태미나를 늘려 줍니다.", 1, 1, 10, 10, ingredientMl: 100),
             new ItemSpec(ItemIds.HealthPotion, "생명력 포션", "마시면 생명력을 회복합니다.", 1, 1, 10, 15, healthRestore: 30),
             new ItemSpec(ItemIds.Hoe, "튼튼한 괭이", "손에 장착하면 밭에서 작업할 때 스태미나 소모가 1 줄어듭니다.", 1, 3, 1, 60, EquipmentSlot.MainHand),
             new ItemSpec(ItemIds.Bag, "작은 여행 가방", "장착하면 소지품 공간이 2줄 늘어납니다.", 2, 2, 1, 100, EquipmentSlot.Bag),
             new ItemSpec(ItemIds.Gold, "골드", "물건을 사고 일의 대가로 받는 금화.", 1, 1, 1000, 1),
-            new ItemSpec(ItemIds.Egg, "달걀", "암탉 주변에서 맨손으로 모을 수 있습니다.", 1, 1, 999, 4),
+            new ItemSpec(ItemIds.Egg, "달걀", "암탉 주변에서 맨손으로 모을 수 있습니다.", 1, 1, 999, 4, ingredientMl: 50),
             new ItemSpec(ItemIds.Timber, "목재", "통나무를 도끼로 패서 얻는 자재입니다.", 1, 1, 999, 3),
-            new ItemSpec(ItemIds.Mushroom, "숲버섯", "숲 가장자리에서 따온 식용 버섯입니다.", 1, 1, 50, 1),
+            new ItemSpec(ItemIds.Bowl, "나무 그릇", "물이나 요리를 담습니다.", 1, 1, 1, 2, capacityMl: 300),
+            new ItemSpec(ItemIds.Pot, "휴대용 솥", "모닥불에 걸어 요리합니다.", 2, 2, 1, 12, capacityMl: 2400, cookware: true),
+            new ItemSpec(ItemIds.Mushroom, "숲버섯", "숲 가장자리에서 따온 식용 버섯입니다.", 1, 1, 50, 1, ingredientMl: 100),
             new ItemSpec(ItemIds.Branch, "나뭇가지", "나무를 때리면 떨어지는 작은 가지입니다.", 1, 1, 50, 1),
             new ItemSpec(ItemIds.ScrapWood, "못 쓰게 된 목재", "나무를 패다가 부서진 자투리입니다.", 1, 1, 999, 1),
             new ItemSpec(ItemIds.PineCone, "솔방울", "소나무에서 떨어진 열매입니다.", 1, 1, 99, 2),
@@ -205,7 +228,7 @@ namespace Workerborn
             new ItemSpec(ItemIds.TimberContract, "목재 납품 계약서", "클릭하면 농장 건설에 필요한 납품 내용을 펼칩니다.", 1, 1, 1, 0),
             new ItemSpec(ItemIds.FarmContract, "농장 아르바이트 계약서", "클릭하면 납품 시간, 요구량과 보수를 펼칩니다.", 1, 1, 1, 0),
             new ItemSpec(ItemIds.FishingRod, "나무 낚싯대", "주무기에 장착하면 낚시터에서 낚시할 수 있습니다.", 1, 3, 1, 12, EquipmentSlot.MainHand),
-            new ItemSpec(ItemIds.Fish, "연못 물고기", "연못에서 낚은 작은 물고기입니다.", 1, 1, 20, 5),
+            new ItemSpec(ItemIds.Fish, "연못 물고기", "연못에서 낚은 작은 물고기입니다.", 1, 1, 20, 5, ingredientMl: 100),
             new ItemSpec(ItemIds.WoodcuttingBook, "나무 약탈 입문서", "읽으면 나무 약탈 스킬을 배웁니다.", 1, 1, 1, 15, taughtSkill: SkillId.Woodcutting),
             new ItemSpec(ItemIds.CarvingBook, "갈무리 입문서", "읽으면 갈무리 스킬을 배웁니다.", 1, 1, 1, 15, taughtSkill: SkillId.Carving),
             new ItemSpec(ItemIds.CombatBook, "맨손전투 입문서", "읽으면 맨손전투 스킬을 배웁니다.", 1, 1, 1, 15, taughtSkill: SkillId.UnarmedCombat),

@@ -57,7 +57,7 @@ namespace Workerborn
             if (page == VillageQuestPage.CampWork && s.HasJourneyStory)
             {
                 description.text = s.Supper == CampSupper.Fed ? "따뜻한 한 끼\n\n모이라에게 밤을 맡기고 간이 조리대 옆에서 잠을 청하세요." :
-                    s.PreparingSupper ? $"따뜻한 한 끼\n\n모이라가 동료들을 돌보고 솥을 거는 동안 숲 가장자리에서 버섯 {s.Rules.Story.supperQuantity}개를 모아 건네세요." : s.CampFire != null
+                    s.PreparingSupper ? $"따뜻한 한 끼\n\n숲 가장자리에서 버섯 {s.Rules.Story.supperQuantity}개를 따세요.\n간이 조리대에서 물 900 mL와 함께 끓여 그릇에 담고 모이라에게 {s.Rules.Story.supperServings}그릇을 건네세요." : s.CampFire != null
                     ? "공용 캠프 마련\n\n주변 나무에서 나뭇가지 다섯 개를 모으세요. " +
                         (s.IsSkillLearned(SkillId.Ignition) ? "점화를 사용해 " : "모이라에게 돌아가 점화를 배운 뒤 ") +
                         "스킬창이나 퀵슬롯을 통해 공터 중앙 원 안에 불을 피우세요."

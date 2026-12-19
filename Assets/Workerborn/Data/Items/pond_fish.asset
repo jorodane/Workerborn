@@ -24,3 +24,4 @@ MonoBehaviour:
   equipmentSlot: 0
   equipmentPart: {fileID: 0}
   groundPrefab: {fileID: 100008, guid: 17a2a961edaf5ddbb554a12c1932e4bb, type: 3}
+  ingredientMl: 100

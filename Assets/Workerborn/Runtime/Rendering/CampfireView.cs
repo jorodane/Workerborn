@@ -16,11 +16,15 @@ namespace Workerborn
         public override string DisplayName => source.cooking ? "간이 조리대" : recipe?.title ?? "";
         public override Vector3 NamePosition => transform.position + Vector3.up * 1.22f;
         public override bool CanInteract => interactive && base.CanInteract;
-        private bool CanSleep => game.State.Supper == CampSupper.Fed && source.cooking;
-        public override string InteractionVerb => CanSleep ? "불 옆에서 잠들기" : "불 살펴보기";
+        private bool CanSleep => game.State.Supper == CampSupper.Fed && source.kitchen?.supplied == true;
+        private bool CanCook => game.State.Rules.Kitchen != null && string.IsNullOrEmpty(source.facility) &&
+            (source.cooking || game.State.CanMountPot);
+        private void OpenKitchen() => game.Hud.OpenKitchen(source.point);
+        public override string InteractionVerb => CanSleep ? "불 옆에서 잠들기" : CanCook ? "조리하기" : "불 살펴보기";
 
         internal bool Represents(HeatSource fire) => source.recipe == fire.recipe && source.facility == fire.facility &&
-            source.point.x == fire.point.x && source.point.z == fire.point.z && source.cooking == fire.cooking;
+            source.point.x == fire.point.x && source.point.z == fire.point.z && source.cooking == fire.cooking &&
+            (source.kitchen?.Mounted == true) == (fire.kitchen?.Mounted == true);
 
         internal static CampfireView Place(VillagePrototype game, HeatSource fire, Vector3 position)
         {
@@ -45,7 +49,7 @@ namespace Workerborn
             {
                 if (game.Settings.CookingStand != null)
                     Instantiate(game.Settings.CookingStand, view.transform, false);
-                if (game.Settings.CookingPot != null)
+                if (fire.kitchen?.Mounted == true && game.Settings.CookingPot != null)
                     Instantiate(game.Settings.CookingPot, view.transform, false).transform.localPosition = Vector3.up * .46f;
             }
             foreach (var collider in view.GetComponentsInChildren<Collider>(true))
@@ -105,7 +109,7 @@ namespace Workerborn
         {
             if (!CanSleep)
             {
-                worker.CommandApproach(this, Inspect);
+                worker.CommandApproach(this, CanCook ? OpenKitchen : Inspect);
                 return;
             }
             var side = Vector3.ProjectOnPlane(worker.StandingPosition - transform.position, Vector3.up);
@@ -119,7 +123,9 @@ namespace Workerborn
         public override void AddContextActions(VillagePrototype village, List<WorldContextAction> actions)
         {
             base.AddContextActions(village, actions);
-            if (CanSleep)
+            if (CanSleep && CanCook)
+                actions.Add(new WorldContextAction("조리하기", () => village.Worker.CommandApproach(this, OpenKitchen)));
+            if (CanSleep || CanCook)
                 actions.Add(new WorldContextAction("불 살펴보기", () => village.Worker.CommandApproach(this, Inspect)));
         }
 

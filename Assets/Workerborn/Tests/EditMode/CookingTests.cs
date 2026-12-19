@@ -1,0 +1,308 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+
+namespace Workerborn.Tests
+{
+    public sealed class CookingTests
+    {
+        private static readonly FirePoint Point = new(10, 9);
+        private static readonly CookingPoint[] Slice = { new(0, .8f), new(0, -.8f) };
+        private static readonly CookingPoint[] Stir = Enumerable.Range(0, 17).Select(i =>
+            new CookingPoint(.65f * MathF.Cos(i * MathF.PI / 8), .65f * MathF.Sin(i * MathF.PI / 8))).ToArray();
+
+        internal static void Configure(VillageRules rules)
+        {
+            rules.Story.supperIngredient = ItemIds.Mushroom;
+            rules.Story.supperQuantity = 3;
+            rules.Story.supperDish = "mushroom_soup";
+            rules.Story.supperServings = 3;
+            rules.Kitchen = new KitchenRules
+            {
+                pot = ItemIds.Pot, bowl = ItemIds.Bowl,
+                recipes = new[]
+                {
+                    new DishRecipe
+                    {
+                        id = "mushroom_soup", title = "Soup", minimumMl = 400, flavor = FoodFlavor.Earthy,
+                        ratios = new[] { new IngredientRatio { id = ItemIds.Mushroom },
+                            new IngredientRatio { id = VesselContents.Water, substitute = "stock", parts = 3 } },
+                        steps = new[] { new CookingStep { motion = CookingMotion.Slice }, new CookingStep { motion = CookingMotion.Stir } }
+                    },
+                    new DishRecipe
+                    {
+                        id = "stock", title = "Stock", minimumMl = 600,
+                        ratios = new[] { new IngredientRatio { id = VesselContents.Water, parts = 5 },
+                            new IngredientRatio { id = ItemIds.Mushroom } },
+                        steps = new[] { new CookingStep { motion = CookingMotion.Stir } }
+                    }
+                },
+                mixedDish = new DishRecipe { id = "mixed", title = "Mixed", steps = new[] { new CookingStep { motion = CookingMotion.Stir } } }
+            };
+            Assert.That(rules.Kitchen.Valid, Is.True);
+        }
+
+        private static VillageState Start()
+        {
+            var rules = CampaignStoryTests.FireRules();
+            Configure(rules);
+            var state = CampaignStoryTests.PrepareFire(rules, Point);
+            Assert.That(state.TrySetCookingPot(), Is.True);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Mushroom, 6), Is.True);
+            return state;
+        }
+
+        private static KitchenCommand Command(VillageState state, CookingAction action, int amount = 0, int entry = 0,
+            CookingPoint[] path = null)
+        {
+            var fire = state.Fires.Single();
+            if (action == CookingAction.Add && entry == 0)
+                entry = state.Inventory.Entries.First(e => e.ItemId == ItemIds.Mushroom).Id;
+            return new KitchenCommand { point = fire.point, revision = fire.kitchen?.revision ?? 0, action = action,
+                amount = amount, entry = entry, path = path };
+        }
+
+        private static void Do(VillageState state, CookingAction action, int amount = 0, int entry = 0, CookingPoint[] path = null)
+        {
+            var cmd = Command(state, action, amount, entry, path);
+            Assert.That(state.TryCook(cmd, cmd.point), Is.True, action + " " + state.LastMessage);
+        }
+
+        internal static void MakeSoup(VillageState state)
+        {
+            Do(state, CookingAction.Add, 3);
+            Do(state, CookingAction.PourWater, 900);
+            Do(state, CookingAction.Begin);
+            Do(state, CookingAction.Gesture, path: Slice);
+            Do(state, CookingAction.Gesture, path: Stir);
+            Do(state, CookingAction.PortionAll);
+            Assert.That(state.SupperBowls, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void GuestCanFinishSavedBatchWithoutMutatingPriorSnapshotOrDuplicatingPortions()
+        {
+            var state = Start();
+            Do(state, CookingAction.PourWater, 300);
+            var previous = state.ExportWorld();
+            Do(state, CookingAction.Add, 3);
+            Do(state, CookingAction.PourWater, 600);
+            Do(state, CookingAction.Begin);
+            Assert.That(state.TryCook(Command(state, CookingAction.Gesture, path: Stir), Point), Is.False);
+            Do(state, CookingAction.Gesture, path: Slice);
+            var guest = VillageState.CreatePlayer(state.Rules, default);
+            guest.ApplyWorld(state.ExportWorld());
+            guest = VillageState.Restore(guest.Export(), state.Rules);
+            Assert.That(previous.fires.Single().kitchen.Volume, Is.EqualTo(300));
+            Do(guest, CookingAction.Gesture, path: Stir.Reverse().ToArray());
+            Assert.That(guest.KitchenAt(Point).output.ml, Is.EqualTo(1200));
+            var cmd = Command(guest, CookingAction.PortionAll);
+            Assert.That(guest.TryCook(cmd, Point), Is.True);
+            Assert.That(guest.TryCook(cmd, Point), Is.False);
+            Assert.That(guest.TryServeSupper("leader"), Is.True);
+            guest = VillageState.Restore(guest.Export(), state.Rules);
+            var meal = guest.Inventory.Entries.Single(e => !e.Condition.contents.Empty);
+            int fullness = guest.Fullness;
+            Assert.That(guest.TryEatFood(meal.Id), Is.True);
+            Assert.That(guest.Fullness, Is.EqualTo(fullness + 20));
+            Assert.That(guest.Inventory.Count(ItemIds.Bowl), Is.EqualTo(4));
+            Assert.That(guest.TryEatFood(meal.Id), Is.False);
+        }
+
+        [Test]
+        public void DividedStockPreservesSeasoningAndFlavorAcrossPourSaveAndSecondRecipe()
+        {
+            var s = Start();
+            Do(s, CookingAction.FillWater, 300);
+            var water = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Bowl);
+            Do(s, CookingAction.Pour, 300, water.Id);
+            Do(s, CookingAction.PourWater, 200);
+            Do(s, CookingAction.Add, 1);
+            for (int i = 0; i < 3; ++i) Do(s, CookingAction.Season, 1);
+            Do(s, CookingAction.Begin);
+            Do(s, CookingAction.Gesture, path: Stir);
+            Do(s, CookingAction.PortionAll);
+            var bowls = s.Inventory.Entries.Where(e => e.ItemId == ItemIds.Bowl).ToArray();
+            Assert.That(bowls.Length, Is.EqualTo(2));
+            Assert.That(bowls[0].Condition.contents.id, Is.EqualTo("stock"));
+            Do(s, CookingAction.Pour, 101, bowls[0].Id);
+            s = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(s.Inventory.Find(bowls[0].Id).Condition.contents.ml, Is.EqualTo(199));
+            Do(s, CookingAction.Pour, 199, bowls[0].Id);
+            Do(s, CookingAction.Pour, 300, bowls[1].Id);
+            Do(s, CookingAction.Add, 2);
+            Do(s, CookingAction.Season, 1);
+            Do(s, CookingAction.Begin);
+            Do(s, CookingAction.Gesture, path: Slice);
+            Do(s, CookingAction.Gesture, path: Stir);
+            var soup = s.KitchenAt(Point).output;
+            Assert.That(soup.id, Is.EqualTo("mushroom_soup"));
+            Assert.That(soup.ml, Is.EqualTo(800));
+            Assert.That(soup.saltMg, Is.EqualTo(4000));
+            Assert.That(soup.Seasoning, Is.EqualTo(Seasoning.Balanced));
+            var taste = new FoodPreference { favorites = new[] { "stock" }, flavor = FoodFlavor.Earthy, seasoning = Seasoning.Balanced };
+            Assert.That(taste.Score(ItemIds.Bowl, s.Rules.Kitchen.Dish(soup.id), soup), Is.EqualTo(6));
+            Do(s, CookingAction.PortionAll);
+            var portions = s.Inventory.Entries.Select(e => e.Condition.contents).Where(c => !c.Empty).ToArray();
+            Assert.That(portions.Select(c => c.ml), Is.EquivalentTo(new[] { 300, 300, 200 }));
+            Assert.That(portions.Sum(c => c.saltMg), Is.EqualTo(4000));
+        }
+
+        [Test]
+        public void RemoteStaleOversizedAndWrongInputsNeverChargeInventory()
+        {
+            var state = Start();
+            var cmd = Command(state, CookingAction.Add, 3);
+            Assert.That(state.TryCook(cmd, default), Is.False);
+            Assert.That(state.TryCook(cmd, Point), Is.True);
+            Assert.That(state.TryCook(cmd, Point), Is.False);
+            Do(state, CookingAction.Undo);
+            Assert.That(state.Inventory.AvailableCount(ItemIds.Mushroom), Is.EqualTo(6));
+            Do(state, CookingAction.PourWater, 1800);
+            Do(state, CookingAction.RefillWater);
+            Do(state, CookingAction.PourWater, 600);
+            Assert.That(state.TryCook(Command(state, CookingAction.Add, 1), Point), Is.False);
+            Assert.That(state.TryCook(Command(state, CookingAction.Begin), Point), Is.False);
+            Assert.That(state.Inventory.AvailableCount(ItemIds.Mushroom), Is.EqualTo(6));
+            Assert.That(state.KitchenAt(Point).Volume, Is.EqualTo(2400));
+        }
+
+        [Test]
+        public void MinimaFallbackGestureAndColdHearth()
+        {
+            var s = Start();
+            Do(s, CookingAction.Add, 1);
+            Do(s, CookingAction.PourWater, 100);
+            Assert.That(s.TryCook(Command(s, CookingAction.Begin), Point), Is.False);
+            Do(s, CookingAction.PourWater, 100);
+            Assert.That(s.Rules.Kitchen.Match(s.KitchenAt(Point)).id, Is.EqualTo("mixed"));
+            Assert.That(CookingGesture.Completed(CookingMotion.Flip, Slice.Reverse().ToArray()), Is.True);
+            Assert.That(CookingGesture.Completed(CookingMotion.Stir, Slice), Is.False);
+            Assert.That(CookingGesture.Completed(CookingMotion.Stir, Stir.Concat(Stir.Reverse()).ToArray()), Is.False);
+            s.AdvanceTime(1500);
+            Assert.That(s.TryCook(Command(s, CookingAction.Begin), Point), Is.False);
+            Assert.That(s.KitchenAt(Point).Volume, Is.EqualTo(300));
+        }
+
+        [Test]
+        public void EmptyWaterReturnsABowlAndCannotEraseCookedFood()
+        {
+            var s = Start();
+            Do(s, CookingAction.FillWater, 300);
+            var id = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Bowl).Id;
+            Assert.That(s.IsMeal(s.Inventory.Find(id)), Is.False);
+            Assert.That(s.TryEmptyWater(id), Is.True);
+            MakeSoup(s);
+            Assert.That(s.TryEmptyWater(id), Is.False);
+            Assert.That(s.Inventory.Find(id).Condition.contents.ml, Is.EqualTo(300));
+        }
+
+        [Test]
+        public void PreferredSeasoningDistinguishesIdenticalContainersInAShop()
+        {
+            var s = Start();
+            var buyer = VillageState.CreatePlayer(s.Rules, default);
+            Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 10), Is.True);
+            var dish = s.Rules.Kitchen.Dish("mushroom_soup");
+            var preference = new FoodPreference { seasoning = Seasoning.Balanced };
+            foreach (int mg in new[] { 0, 2700, 1600 })
+            {
+                var meal = new VesselContents { id = dish.id, ml = 300, saltMg = mg };
+                Assert.That(s.Inventory.TryAdd(ItemIds.Bowl, 1, new EquipmentCondition { contents = meal }, listed: true), Is.True);
+            }
+            float Cost(InventoryEntry e) => -preference.Score(e.ItemId, s.Meal(e), e.Condition.contents);
+            var offer = s.FindPersonalShopOffer(buyer, Cost);
+            Assert.That(offer.Condition.contents.saltMg, Is.EqualTo(1600));
+            preference.seasoning = Seasoning.Mild;
+            Assert.That(s.FindPersonalShopOffer(buyer, Cost).Condition.contents.saltMg, Is.Zero);
+        }
+
+        [Test]
+        public void PortablePotCanBeTakenDownAndRemountedAtAnOrdinaryFireWithoutCreatingSupplies()
+        {
+            var rules = CampaignStoryTests.FireRules();
+            Configure(rules);
+            var outside = new FirePoint(15, 11);
+            var s = CampaignStoryTests.PrepareFire(rules, outside);
+            Assert.That(s.Inventory.TryAdd(ItemIds.Pot, 1), Is.True);
+            Do(s, CookingAction.Mount, entry: s.Inventory.Entries.Single().Id);
+            Assert.That(s.KitchenAt(outside).supplied, Is.False);
+            Assert.That(s.KitchenAt(outside).bowls, Is.Zero);
+            Assert.That(s.TryCook(Command(s, CookingAction.RefillWater), outside), Is.False);
+            Do(s, CookingAction.Pack);
+            s = VillageState.Restore(s.Export(), rules);
+            Do(s, CookingAction.Mount, entry: s.Inventory.Entries.Single().Id);
+            Assert.That(s.KitchenAt(outside).Mounted, Is.True);
+        }
+
+        [Test]
+        public void SharedHearthRejectsRacingCommandsAndRestoresTheInProgressGesture()
+        {
+            var s = Start();
+            var sites = new System.Collections.Generic.Dictionary<string, string>();
+            var game = new VillageCampaign(s.Rules, sites, Point.x, Point.z);
+            Assert.That(game.Connect("owner", "Cook", out var owner), Is.True);
+            var snapshot = s.Export();
+            snapshot.playerX = Point.x;
+            snapshot.playerZ = Point.z;
+            game.StoreSolo("owner", s.ExportWorld(), snapshot);
+            Assert.That(game.Connect("helper", "Guest", out var guest), Is.True);
+            guest.character.playerX = Point.x;
+            guest.character.playerZ = Point.z;
+            bool Submit(string who, KitchenCommand c) =>
+                game.Perform(who, CampaignAction.Cook, null, 1, false, out _, kitchen: c);
+            var add = Command(s, CookingAction.Add, 3);
+            var pour = Command(s, CookingAction.PourWater, 900);
+            Assert.That(Submit("owner", add), Is.True);
+            Assert.That(Submit("helper", pour), Is.False);
+            pour.revision++;
+            Assert.That(Submit("helper", pour), Is.True);
+            Assert.That(Submit("owner", Command(VillageState.Restore(owner.character, s.Rules), CookingAction.Begin)), Is.True);
+            Assert.That(Submit("owner", Command(VillageState.Restore(owner.character, s.Rules), CookingAction.Gesture, path: Slice)), Is.True);
+            game = new VillageCampaign(s.Rules, sites, Point.x, Point.z, game.Export());
+            Assert.That(game.Connect("helper", "Guest", out guest), Is.True);
+            var state = VillageState.Restore(guest.character, s.Rules);
+            Assert.That(state.KitchenAt(Point).step, Is.EqualTo(1));
+            Assert.That(Submit("helper", Command(state, CookingAction.Gesture, path: Stir)), Is.True);
+            Assert.That(game.World.fires.Single().kitchen.output.ml, Is.EqualTo(1200));
+        }
+
+        [Test]
+        public void FilledVesselsTransferWithContentsAndListedFoodCannotBeUsed()
+        {
+            var s = Start();
+            var other = VillageState.CreatePlayer(s.Rules, default);
+            MakeSoup(s);
+            var bowl = s.Inventory.Entries.First(e => e.ItemId == ItemIds.Bowl);
+            Assert.That(s.TryListPersonalShopItem(bowl.Id), Is.True);
+            Assert.That(s.TryEatFood(bowl.Id), Is.False);
+            Assert.That(s.TryCook(Command(s, CookingAction.Pour, 100, bowl.Id), Point), Is.False);
+            Assert.That(s.TryCancelPersonalShopListing(bowl.Id), Is.True);
+            Assert.That(ItemTransfer.Give(s, other, s.Inventory.Find(bowl.Id)), Is.EqualTo(1));
+            Assert.That(other.Inventory.Entries.Single(e => e.ItemId == ItemIds.Bowl).Condition.contents,
+                Is.EqualTo(bowl.Condition.contents));
+            Assert.That(other.SupperBowls, Is.EqualTo(1));
+            Assert.That(s.SupperBowls, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void VesselIsPortableAndBulkServingIsAtomicWhenBowlsRunOut()
+        {
+            var s = Start();
+            Do(s, CookingAction.Pack);
+            var pot = s.Inventory.Entries.Single(e => e.Spec.Cookware);
+            Do(s, CookingAction.Mount, entry: pot.Id);
+            Assert.That(s.Inventory.Count(ItemIds.Pot), Is.Zero);
+            Do(s, CookingAction.Add, 6);
+            Do(s, CookingAction.PourWater, 1800);
+            Do(s, CookingAction.Begin);
+            Do(s, CookingAction.Gesture, path: Slice);
+            Do(s, CookingAction.Gesture, path: Stir);
+            Assert.That(s.TryCook(Command(s, CookingAction.PortionAll), Point), Is.False);
+            Assert.That(s.KitchenAt(Point).bowls, Is.EqualTo(4));
+            Assert.That(s.Inventory.Count(ItemIds.Bowl), Is.Zero);
+            Do(s, CookingAction.Portion, 300);
+            Assert.That(s.KitchenAt(Point).Volume, Is.EqualTo(2100));
+        }
+    }
+}

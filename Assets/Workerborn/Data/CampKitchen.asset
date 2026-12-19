@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff99cc79d64e44aa84576ab788b58365, type: 3}
+  m_Name: CampKitchen
+  m_EditorClassIdentifier:
+  rules:
+    pot: travel_pot
+    bowl: wooden_bowl
+    servingMl: 300
+    waterCapacityMl: 1800
+    bowlCount: 4
+    recipes:
+    - id: mushroom_soup
+      title: 버섯 수프
+      flavor: 1
+      minimumMl: 400
+      tolerancePercent: 2
+      ratios:
+      - {id: mushroom, parts: 1}
+      - {id: water, substitute: mushroom_stock, parts: 3}
+      steps:
+      - {motion: 0}
+      - {motion: 1}
+      pourable: 1
+      fullness: 24
+      nourishment: 0.36
+    - id: mushroom_stock
+      title: 버섯 육수
+      flavor: 2
+      minimumMl: 600
+      tolerancePercent: 2
+      ratios:
+      - {id: mushroom, parts: 1}
+      - {id: water, parts: 5}
+      steps:
+      - {motion: 1}
+      pourable: 1
+      fullness: 6
+      nourishment: 0.08
+    - id: potato_hash
+      title: 감자 달걀 볶음
+      flavor: 2
+      minimumMl: 200
+      tolerancePercent: 2
+      ratios:
+      - {id: potato, parts: 3}
+      - {id: egg, parts: 1}
+      steps:
+      - {motion: 0}
+      - {motion: 2}
+      pourable: 0
+      fullness: 33
+      nourishment: 0.4
+    mixedDish:
+      id: mixed_soup
+      title: 모둠 수프
+      flavor: 2
+      minimumMl: 300
+      tolerancePercent: 0
+      ratios: []
+      steps:
+      - {motion: 1}
+      pourable: 1
+      fullness: 16
+      nourishment: 0.24

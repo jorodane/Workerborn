@@ -43,6 +43,13 @@ namespace Workerborn
         [Header("Dye regions")]
         [SerializeField, Tooltip("An item's named dyeable regions and UV bindings. Each region selects its material's permitted techniques/palette.")]
         private ItemDyeRegion[] dyeRegions;
+        [Header("Cooking")]
+        [SerializeField, Min(0), Tooltip("Maximum fill volume for a single non-stackable vessel.")]
+        private int capacityMl;
+        [SerializeField, Min(0), Tooltip("Volume contributed by one solid ingredient. Zero excludes the item.")]
+        private int ingredientMl;
+        [SerializeField, Tooltip("Can be mounted over a fire when empty.")]
+        private bool cookware;
         public IReadOnlyList<ItemDyeRegion> DyeRegions => dyeRegions ?? Array.Empty<ItemDyeRegion>();
         [Header("Food")]
         [SerializeField, Min(0), Tooltip("Fullness restored per serving. A zero value on bread uses the village nutrition settings.")]
@@ -67,6 +74,6 @@ namespace Workerborn
 
         public ItemSpec ToSpec() => new ItemSpec(id, displayName, description, Mathf.Min(width, VillageState.InventoryColumns),
             height, maxStack, price, EquipmentSlot, healthRestore, teachesSkill ? taughtSkill : (SkillId?)null, maxDurability,
-            foodFullness, foodNourishment, DyeRegions.Select(definition => definition?.region));
+            foodFullness, foodNourishment, DyeRegions.Select(definition => definition?.region), capacityMl, ingredientMl, cookware);
     }
 }

@@ -23,6 +23,17 @@ namespace Workerborn
         private WorkerAnimation fanAnimation;
         internal bool IgnitionInput => ignition != IgnitionStep.None || ignitionInputFrame == Time.frameCount;
 
+        internal void Cook(KitchenCommand command)
+        {
+            if (AwaitingWorldCommand || IsWorldTransitioning || !worker.CanPerformWorldActions) return;
+            if (IsOnline) VillageSession.Instance.Submit(CampaignAction.Cook, kitchen: command);
+            else
+            {
+                Vector3 actor = worker.StandingPosition;
+                Perform(() => State.TryCook(command, new FirePoint(actor.x, actor.z)));
+            }
+        }
+
         internal void RestAtHearth()
         {
             if (State.Supper != CampSupper.Fed || worker.IsResting || AwaitingWorldCommand) return;

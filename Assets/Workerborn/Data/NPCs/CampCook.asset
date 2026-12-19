@@ -28,6 +28,11 @@ MonoBehaviour:
   mealStockTarget: 2
   shoppingGold: 45
   interactionDistance: 1.8
+  palate:
+    favorites:
+    - mushroom
+    flavor: 1
+    seasoning: 2
   preferredFoods:
   - {fileID: 11400000, guid: c4f8e31f38b352b8a65b30d4a2bf847d, type: 2}
   salePolicies:

@@ -76,8 +76,9 @@ namespace Workerborn
         private bool suppressRightContext;
         public bool IsDialogueOpen => dialogueTarget != null;
         public bool IsShopOpen => dialogueInteraction?.HasShop == true && views.TryGetValue("shop", out var shop) && shop.IsOpen;
-        public bool WorldActionsLocked => IsShopOpen || HasQuantityPrompt;
-        public bool AllowsGroundItems => game != null && !game.DialogueBlocksInput && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
+        internal bool CookingOpen => views.TryGetValue("kitchen", out var kitchen) && kitchen.IsOpen;
+        public bool WorldActionsLocked => IsShopOpen || HasQuantityPrompt || CookingOpen;
+        public bool AllowsGroundItems => game != null && !CookingOpen && !game.DialogueBlocksInput && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
         public bool HasQuantityPrompt => views.TryGetValue("quantity", out var quantity) && quantity.IsOpen;
         internal bool TradeQuantityOpen => views.TryGetValue("quantity", out var quantity) &&
             quantity is QuantityWindowView { IsOpen: true, IsTrade: true };
@@ -293,7 +294,7 @@ namespace Workerborn
                 return;
             }
 
-            if (game.DialogueBlocksInput || game.IgnitionInput)
+            if (game.DialogueBlocksInput || game.IgnitionInput || CookingOpen)
                 return;
             if (WorkerbornInput.Pressed("Gameplay/Inventory"))
                 ToggleWindow("inventory");
@@ -515,6 +516,12 @@ namespace Workerborn
             HideItemTooltip();
         }
 
+        internal void OpenKitchen(FirePoint point)
+        {
+            if (!WorldActionsLocked && !IsHoldingItem && game.State.Rules.Kitchen != null)
+                (OpenWindow("kitchen") as CookingWindowView)?.Show(point);
+        }
+
         public VillageWindowView OpenWindow(string id)
         {
             bool journal = JournalWindowView.TryTab(id, out var tab);
@@ -526,13 +533,14 @@ namespace Workerborn
             if (!views.TryGetValue(id, out var view))
             {
                 var prefab = library != null ? library.Find(id) : null;
-                if (prefab == null && !journal)
+                if (prefab == null && !journal && id != "kitchen")
                 {
                     Debug.LogError("Assign the UI prefab for " + id, this);
                     return null;
                 }
 
-                view = journal ? JournalWindowView.Create(this) : Instantiate(prefab, transform);
+                view = journal ? JournalWindowView.Create(this) :
+                    id == "kitchen" ? CookingWindowView.Create(this) : Instantiate(prefab, transform);
                 views.Add(id, view);
                 windows.Add(id, view.Rect);
                 view.Bind(game, this);

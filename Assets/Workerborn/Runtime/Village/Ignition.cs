@@ -37,6 +37,7 @@ namespace Workerborn
         public string recipe, facility;
         public double expiresAt;
         public bool cooking;
+        public KitchenState kitchen;
         public FirePoint point;
     }
 
@@ -120,25 +121,33 @@ namespace Workerborn
         public CampSupper Supper { get; private set; }
         internal bool PreparingSupper => Supper is CampSupper.Gathering or CampSupper.Cooking or CampSupper.Fed;
         internal bool CanServeSupper => Supper == CampSupper.Cooking &&
-            Inventory.AvailableCount(Rules.Story.supperIngredient) >= Rules.Story.supperQuantity;
+            Rules.Story.supperServings > 0 && SupperBowls >= Rules.Story.supperServings;
         internal int HearthIndex => Array.FindIndex(fires, fire => string.IsNullOrEmpty(fire.facility) &&
             fire.recipe == Rules.Story?.campFireRecipe && AtFireSite(fire.point));
 
         internal bool TrySetCookingPot()
         {
             int index = HearthIndex;
-            if (Supper != CampSupper.Gathering || index < 0) return false;
+            if (Supper != CampSupper.Gathering || index < 0 || Rules.Kitchen == null) return false;
             fires = (HeatSource[])fires.Clone();
+            var supplies = Rules.Kitchen.NewStation();
+            var kitchen = KitchenAt(fires[index].point)?.Copy() ?? supplies;
+            if (!kitchen.Mounted) kitchen.vessel = supplies.vessel;
+            kitchen.supplied = true;
+            kitchen.waterMl = supplies.waterMl;
+            kitchen.bowls = supplies.bowls;
+            kitchen.revision++;
             fires[index].cooking = true;
+            fires[index].kitchen = kitchen;
             Supper = CampSupper.Cooking;
             return Result(true, null, false);
         }
 
         internal bool TryServeSupper(string leader)
         {
-            if (!CanServeSupper || leader != Rules.Story.campLeaderId || HearthIndex < 0 ||
-                !Inventory.TryRemove(Rules.Story.supperIngredient, Rules.Story.supperQuantity))
-                return Result(false, "솥에 넣을 버섯을 조금 더 모아 와 줘.");
+            if (!CanServeSupper || leader != Rules.Story.campLeaderId || HearthIndex < 0)
+                return Result(false, "동료들 몫을 그릇에 담아 와 줘.");
+            ServeBowls();
             Supper = CampSupper.Fed;
             return Result(true, Rules.Story.supperReady, false);
         }
@@ -337,6 +346,7 @@ namespace Workerborn
             var lit = trial.Source;
             lit.expiresAt = WorldMinute + trial.Recipe.initialMinutes;
             lit.cooking = false;
+            lit.kitchen = null;
             fires[fires.Length - 1] = lit;
             if (HasJourneyStory)
                 CheckCampConstruction();
@@ -345,12 +355,26 @@ namespace Workerborn
 
         private void ApplyHeatSources(HeatSource[] sources)
         {
-            fires = sources ?? Array.Empty<HeatSource>();
-            if (fires.Length > 128)
+            if (ReferenceEquals(fires, sources)) return;
+            var next = sources ?? Array.Empty<HeatSource>();
+            if (next.Length > 128)
                 throw new ArgumentException("Too many heat sources.");
-            foreach (var source in fires)
+            for (int i = 0; i < next.Length; i++)
+            {
+                var source = next[i];
                 if (!source.point.Valid || !double.IsFinite(source.expiresAt) || source.expiresAt < 0 || Rules.Recipe(source.recipe) == null)
                     throw new ArgumentException("Invalid heat source.");
+                if (!source.cooking) continue;
+                // An unused cooking stand can be authored with just the stand flag.
+                if (Rules.Kitchen != null && (source.kitchen == null || source.kitchen.Uninitialized))
+                {
+                    if (ReferenceEquals(next, sources)) next = (HeatSource[])sources.Clone();
+                    next[i].kitchen = Rules.Kitchen.NewStation();
+                }
+                if (next[i].kitchen == null || !next[i].kitchen.Valid(Rules.Kitchen))
+                    throw new ArgumentException("Invalid cooking station.");
+            }
+            fires = next;
         }
     }
 

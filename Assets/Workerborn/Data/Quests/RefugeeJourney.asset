@@ -39,7 +39,9 @@ MonoBehaviour:
     campFireRecipe: small-fire
     supperIngredient: mushroom
     supperQuantity: 3
-    requestFood: "겨우 숨이 고르게 돌아왔어. 아직 둘 다 눈은 못 떠.\n<page>\n내가 여기 솥을 걸어 둘게. 저기 숲 가장자리에 버섯이 보이던데, 세 개만 따다 줄래?"
+    supperServings: 3
+    supperDish: mushroom_soup
+    requestFood: "겨우 숨이 고르게 돌아왔어. 아직 둘 다 눈은 못 떠.\n<page>\n내가 솥을 걸어 둘게. 숲 가장자리에서 버섯 세 개만 따 와서 수프를 끓여 줄래?\n<page>\n물은 900 mL면 돼. 네 몫은 꼭 챙기고 나머지 세 그릇은 내가 먹일게."
     supperReady: "한 숟갈씩은 받아먹었어. 이제 내가 지킬 테니 넌 불 옆에서 눈 좀 붙여."
     fireRadius: 1.25
     fireSites:

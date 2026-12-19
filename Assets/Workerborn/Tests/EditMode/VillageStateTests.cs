@@ -941,7 +941,7 @@ namespace Workerborn.Tests
                 var buyer = new VillageState();
                 Assert.That(seller.Inventory.TryAdd(ItemIds.Egg, 1, default, listed: true), Is.True);
                 Assert.That(seller.Inventory.TryAdd(ItemIds.Bread, 1, default, listed: true), Is.True);
-                float Preference(ItemSpec food) => food.Id == ItemIds.Bread ? 0f : 1f;
+                float Preference(InventoryEntry food) => food.ItemId == ItemIds.Bread ? 0f : 1f;
                 Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 4), Is.True);
                 Assert.That(seller.FindPersonalShopOffer(buyer, Preference)?.ItemId, Is.EqualTo(ItemIds.Egg));
                 Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 6), Is.True);

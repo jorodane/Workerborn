@@ -54,10 +54,11 @@ namespace Workerborn
                 {
                     heading = "따뜻한 한 끼";
                     var story = s.Rules.Story;
-                    int count = s.Inventory.AvailableCount(story.supperIngredient);
+                    int count = s.SupperIngredients;
                     text.AppendLine(s.Supper == CampSupper.Fed ? "간이 조리대 옆에서 잠들기" :
-                        count < story.supperQuantity ? $"숲버섯 따기 ({count}/{story.supperQuantity})" :
-                        s.CanServeSupper ? "모이라에게 버섯 건네기" : "모이라가 솥을 걸 때까지 기다리기");
+                        s.NeedsSupperIngredients ? $"숲버섯 따기 ({count}/{story.supperQuantity})" :
+                        s.CanServeSupper ? "모이라에게 수프 건네기" : s.Supper == CampSupper.Gathering ?
+                        "모이라가 솥을 걸 때까지 기다리기" : $"{s.Rules.Kitchen.Name(story.supperDish)} 끓여 담기 ({s.SupperBowls}/{story.supperServings})");
                 }
                 else if (s.CanBeginCampWork)
                     text.AppendLine((game.CampLeader?.DisplayName ?? "동료") + "와 이야기하기");

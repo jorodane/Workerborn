@@ -75,11 +75,9 @@ namespace Workerborn
                         return null;
                     if (s.PreparingSupper)
                     {
-                        if (s.Supper == CampSupper.Fed && s.HearthIndex >= 0 && s.HearthIndex < activeFires.Count)
+                        if (s.NeedsSupperIngredients) return HarvestTrackingTarget(s.Rules.Story.supperIngredient);
+                        if (!s.CanServeSupper && s.HearthIndex >= 0 && s.HearthIndex < activeFires.Count)
                             return activeFires[s.HearthIndex];
-                        var story = s.Rules.Story;
-                        if (s.Inventory.AvailableCount(story.supperIngredient) < story.supperQuantity)
-                            return HarvestTrackingTarget(story.supperIngredient);
                         return CampLeader;
                     }
                     if (s.Journey == SoulJourney.Refugee)
