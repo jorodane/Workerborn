@@ -15,6 +15,7 @@ MonoBehaviour:
   rules:
     pot: travel_pot
     bowl: wooden_bowl
+    ladle: wooden_ladle
     servingMl: 300
     waterCapacityMl: 1800
     bowlCount: 4

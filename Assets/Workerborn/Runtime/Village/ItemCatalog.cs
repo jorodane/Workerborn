@@ -112,6 +112,7 @@ namespace Workerborn
         public const string Gold = "gold";
         public const string Egg = "egg";
         public const string Timber = "timber";
+        public const string Ladle = "wooden_ladle";
         public const string Bowl = "wooden_bowl";
         public const string Pot = "travel_pot";
         public const string Mushroom = "mushroom";
@@ -216,7 +217,8 @@ namespace Workerborn
             new ItemSpec(ItemIds.Gold, "골드", "물건을 사고 일의 대가로 받는 금화.", 1, 1, 1000, 1),
             new ItemSpec(ItemIds.Egg, "달걀", "암탉 주변에서 맨손으로 모을 수 있습니다.", 1, 1, 999, 4, ingredientMl: 50),
             new ItemSpec(ItemIds.Timber, "목재", "통나무를 도끼로 패서 얻는 자재입니다.", 1, 1, 999, 3),
-            new ItemSpec(ItemIds.Bowl, "나무 그릇", "물이나 요리를 담습니다.", 1, 1, 1, 2, capacityMl: 300),
+            new ItemSpec(ItemIds.Ladle, "나무 국자", "누르고 있는 동안 퍼내거나 붓습니다.", 1, 2, 1, 3, capacityMl: 150),
+            new ItemSpec(ItemIds.Bowl, "나무 그릇", "눈이나 물, 육수와 요리를 담습니다.", 1, 1, 1, 2, capacityMl: 300),
             new ItemSpec(ItemIds.Pot, "휴대용 솥", "모닥불에 걸어 요리합니다.", 2, 2, 1, 12, capacityMl: 2400, cookware: true),
             new ItemSpec(ItemIds.Mushroom, "숲버섯", "숲 가장자리에서 따온 식용 버섯입니다.", 1, 1, 50, 1, ingredientMl: 100),
             new ItemSpec(ItemIds.Branch, "나뭇가지", "나무를 때리면 떨어지는 작은 가지입니다.", 1, 1, 50, 1),

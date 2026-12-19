@@ -1,0 +1,186 @@
+using UnityEngine;
+
+namespace Workerborn
+{
+    public sealed partial class WorkerAnimation
+    {
+        private GameObject vesselProp;
+        private Vector3 vesselTarget, vesselGrip;
+        private bool reachingVessel, pouringVessel;
+        private double reachTime;
+        private float returnWeight;
+        private ParticleSystem stream;
+        private Material streamMaterial;
+        private double flowDuration;
+        private float drops;
+        private bool powder;
+
+        internal void ReachWithVessel(ItemDefinition item, Vector3 point, TransferMeasure measure, string material)
+        {
+            if (!humanoid || rig == null || item == null || item.WorldPrefab == null) return;
+            var hand = rig.GetBoneTransform(HumanBodyBones.RightHand);
+            if (hand == null) return;
+            ClearVessel();
+            vesselProp = Instantiate(item.WorldPrefab, hand, false);
+            foreach (var hit in vesselProp.GetComponentsInChildren<Collider>(true)) hit.enabled = false;
+            foreach (var part in vesselProp.GetComponentsInChildren<Transform>(true))
+                part.gameObject.layer = rig.gameObject.layer;
+            vesselGrip = item.VesselGrip;
+            vesselProp.transform.localPosition = vesselGrip;
+            vesselProp.transform.localScale *= item.HeldScale;
+            vesselTarget = point;
+            reachingVessel = true;
+            pouringVessel = measure.Pour;
+            if (pouringVessel)
+            {
+                powder = material == VesselContents.Snow;
+                flowDuration = (double)measure.Limit / measure.Rate;
+                PrepareStream(VesselGauge.Tint(material));
+            }
+            reachTime = Time.unscaledTimeAsDouble;
+        }
+
+        internal void StopVesselReach()
+        {
+            if (!reachingVessel) return;
+            returnWeight = ReachWeight();
+            reachingVessel = false;
+            reachTime = Time.unscaledTimeAsDouble;
+        }
+
+        private float ReachWeight()
+        {
+            double elapsed = Time.unscaledTimeAsDouble - reachTime;
+            return reachingVessel ? Mathf.SmoothStep(0, 1, (float)(elapsed / TransferMeasure.Preparation)) :
+                Mathf.SmoothStep(returnWeight, 0, (float)elapsed / .32f);
+        }
+
+        private void ClearVessel()
+        {
+            if (vesselProp != null)
+            {
+                vesselProp.SetActive(false);
+                Destroy(vesselProp);
+            }
+            if (streamMaterial != null) Destroy(streamMaterial);
+            stream = null;
+            streamMaterial = null;
+            vesselProp = null;
+            reachingVessel = false;
+        }
+
+        private void PoseVessel()
+        {
+            if (vesselProp == null) return;
+            float weight = ReachWeight();
+            if (rig == null || !humanoid || !reachingVessel && weight <= 0 || target != (int)WorkerMotion.Idle)
+            {
+                ClearVessel();
+                return;
+            }
+            Transform Bone(HumanBodyBones bone) => rig.GetBoneTransform(bone);
+            var hip = Bone(HumanBodyBones.Hips);
+            var spine = Bone(HumanBodyBones.Spine);
+            var shoulder = Bone(HumanBodyBones.RightUpperArm);
+            var elbow = Bone(HumanBodyBones.RightLowerArm);
+            var hand = Bone(HumanBodyBones.RightHand);
+            var left = Bone(HumanBodyBones.LeftFoot);
+            var right = Bone(HumanBodyBones.RightFoot);
+            if (hip == null || left == null || right == null || spine == null || shoulder == null || elbow == null || hand == null)
+                return;
+
+            // Keep both ankles at their animated contacts while lowering the hips.
+            var l = left.position;
+            var r = right.position;
+            var lr = left.rotation;
+            var rr = right.rotation;
+            float height = Mathf.Abs(hip.position.y - .5f * (l.y + r.y));
+            Vector3 forward = transform.forward;
+            float bend = weight * (pouringVessel ? .44f : 1) *
+                Mathf.Clamp01(1 - (vesselTarget.y - transform.position.y) * .8f);
+            hip.position -= height * bend * (Vector3.up * .45f + forward * .145f);
+            ReachLimb(Bone(HumanBodyBones.LeftUpperLeg), Bone(HumanBodyBones.LeftLowerLeg), left, l, forward - transform.right * .24f);
+            ReachLimb(Bone(HumanBodyBones.RightUpperLeg), Bone(HumanBodyBones.RightLowerLeg), right, r, forward + transform.right * .24f);
+            left.rotation = lr;
+            right.rotation = rr;
+            spine.rotation = Quaternion.AngleAxis(53 * bend, transform.right) * spine.rotation;
+            var grip = vesselTarget + Vector3.up * (pouringVessel ? .78f : .09f) + transform.right * .085f;
+            grip -= forward * vesselGrip.z;
+            ReachLimb(shoulder, elbow, hand, Vector3.Lerp(hand.position, grip, weight), transform.right - forward * .5f);
+            var prop = vesselProp.transform;
+            prop.rotation = Quaternion.LookRotation(forward) *
+                Quaternion.Euler(pouringVessel ? 112 * weight : 16 * (1 - weight), 0, -8);
+            prop.position = hand.position + prop.rotation * vesselGrip;
+            double pouringTime = Time.unscaledTimeAsDouble - reachTime - TransferMeasure.Preparation;
+            if (stream != null && reachingVessel && pouringTime >= 0 && pouringTime < flowDuration)
+                PourFrom(prop.position);
+        }
+
+        private void PrepareStream(Color color)
+        {
+            var shader = Resources.Load<Shader>("VesselStream");
+            if (shader == null) return;
+            var node = new GameObject("Pour");
+            node.transform.SetParent(vesselProp.transform, false);
+            node.layer = vesselProp.layer;
+            stream = node.AddComponent<ParticleSystem>();
+            stream.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = stream.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.scalingMode = ParticleSystemScalingMode.Shape;
+            main.useUnscaledTime = true;
+            main.startColor = color;
+            main.startSize = powder ? .044f : .033f;
+            main.gravityModifier = 1;
+            main.maxParticles = 96;
+            var emission = stream.emission;
+            emission.enabled = false;
+            var shape = stream.shape;
+            shape.enabled = false;
+            streamMaterial = new Material(shader);
+            stream.GetComponent<ParticleSystemRenderer>().sharedMaterial = streamMaterial;
+            drops = 0;
+            stream.Play();
+        }
+
+        private void PourFrom(Vector3 lip)
+        {
+            float height = Mathf.Max(0, lip.y - vesselTarget.y);
+            const float speed = .6f;
+            float gravity = Mathf.Max(.1f, -Physics.gravity.y);
+            float fallTime = (Mathf.Sqrt(speed * speed + 2 * gravity * height) - speed) / gravity;
+            if (fallTime < .01f) return;
+            float frequency = powder ? 38 : 125;
+            drops += frequency * Mathf.Min(Time.unscaledDeltaTime, .1f);
+            while (drops >= 1)
+            {
+                // Distribute samples along the same ballistic arc on slower frames.
+                float age = (drops - 1) / frequency;
+                drops--;
+                Vector3 drift = Vector3.ProjectOnPlane(vesselTarget - lip, Vector3.up) / fallTime;
+                if (powder) drift += transform.right * (.15f * Mathf.Sin((float)stream.particleCount * 4));
+                stream.Emit(new ParticleSystem.EmitParams
+                {
+                    position = lip + drift * age - Vector3.up * ((speed + .5f * gravity * age) * age),
+                    velocity = drift - Vector3.up * (speed + gravity * age),
+                    startLifetime = Mathf.Max(.01f, fallTime - age)
+                }, 1);
+            }
+        }
+
+        private static void ReachLimb(Transform upper, Transform lower, Transform tip, Vector3 goal, Vector3 pole)
+        {
+            if (upper == null || lower == null) return;
+            float a = Vector3.Distance(upper.position, lower.position);
+            float b = Vector3.Distance(lower.position, tip.position);
+            var axis = goal - upper.position;
+            if (a < .001f || b < .001f || axis.sqrMagnitude < .00001f) return;
+            float length = Mathf.Clamp(axis.magnitude, Mathf.Abs(a - b) + .0001f, a + b - .0001f);
+            axis.Normalize();
+            float along = (a * a - b * b + length * length) / (2 * length);
+            var bend = Vector3.ProjectOnPlane(pole, axis).normalized * Mathf.Sqrt(Mathf.Max(0, a * a - along * along));
+            upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, axis * along + bend) * upper.rotation;
+            lower.rotation = Quaternion.FromToRotation(tip.position - lower.position, goal - lower.position) * lower.rotation;
+        }
+    }
+}

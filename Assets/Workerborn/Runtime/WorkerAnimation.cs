@@ -649,6 +649,7 @@ namespace Workerborn
         {
             PoseSeatedReach();
             PoseFanningHand();
+            PoseVessel();
             float trailSeconds = (target == (int)WorkerMotion.Walk || target == (int)WorkerMotion.Run) && graph.IsValid()
                 ? FootContact.TrailSeconds(lengths[target], (float)clips[target].GetSpeed()) : 0f;
             deformation?.SetMotionContext(!riding && !IsStandingUp &&
@@ -837,6 +838,7 @@ namespace Workerborn
 
         private void OnDestroy()
         {
+            ClearVessel();
             if (graph.IsValid())
                 graph.Destroy();
             ClearUpperBodyLayers();

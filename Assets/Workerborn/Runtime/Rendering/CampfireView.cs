@@ -13,6 +13,7 @@ namespace Workerborn
         private float strength = -1;
         private bool interactive;
         internal string Fuel => recipe.Fuel;
+        internal FirePoint Point => source.point;
         public override string DisplayName => source.cooking ? "간이 조리대" : recipe?.title ?? "";
         public override Vector3 NamePosition => transform.position + Vector3.up * 1.22f;
         public override bool CanInteract => interactive && base.CanInteract;

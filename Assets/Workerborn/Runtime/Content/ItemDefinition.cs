@@ -48,8 +48,12 @@ namespace Workerborn
         private int capacityMl;
         [SerializeField, Min(0), Tooltip("Volume contributed by one solid ingredient. Zero excludes the item.")]
         private int ingredientMl;
-        [SerializeField, Tooltip("Can be mounted over a fire when empty.")]
+        [SerializeField, Tooltip("Can be mounted over a fire with its contents.")]
         private bool cookware;
+        [SerializeField] private Vector3 vesselGrip;
+        [SerializeField, Min(.01f)] private float heldScale = 1f;
+        internal Vector3 VesselGrip => vesselGrip;
+        internal float HeldScale => heldScale > 0 ? heldScale : 1f;
         public IReadOnlyList<ItemDyeRegion> DyeRegions => dyeRegions ?? Array.Empty<ItemDyeRegion>();
         [Header("Food")]
         [SerializeField, Min(0), Tooltip("Fullness restored per serving. A zero value on bread uses the village nutrition settings.")]

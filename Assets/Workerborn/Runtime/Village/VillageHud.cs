@@ -272,6 +272,7 @@ namespace Workerborn
 
         private void Update()
         {
+            if (UpdateMeasure()) return;
             if (AppearanceUiConcealed || CharacterCreationFlow.BlocksGameplay || WorkerbornInput.Current == null || game == null ||
                 game.State.HasDepartedForIncarnation || game.IsWorldTransitioning)
                 return;
@@ -326,6 +327,11 @@ namespace Workerborn
         {
             if (game == null || game.Worker == null || AppearanceUiConcealed)
                 return;
+            if (refreshAfterMeasure && !Measuring)
+            {
+                refreshAfterMeasure = false;
+                if (InventoryOpen) RefreshInventoryItems();
+            }
             RefreshHeldStack();
             if (!game.IsWorldTransitioning && !game.AwaitingWorldCommand)
                 ReleaseDraggedItem();
@@ -398,6 +404,7 @@ namespace Workerborn
         {
             if (focused)
                 return;
+            CancelMeasure();
             CancelSkillShortcutDrag();
             if (draggedEntry != 0)
                 CancelItemDrag();
@@ -446,7 +453,7 @@ namespace Workerborn
                     hoverTip.SetAsLastSibling();
             }
             if (IsHoldingItem)
-                verb = HeldTransferHint(target);
+                verb = Measuring ? null : HeldTransferHint(target);
             bool show = !string.IsNullOrEmpty(verb) && skillShortcutGhost == null;
             hoverTip.gameObject.SetActive(show);
             if (show)
@@ -911,6 +918,8 @@ namespace Workerborn
             local.y = Mathf.Clamp(local.y, bounds.yMin + view.Rect.rect.height, bounds.yMax);
             view.Rect.anchoredPosition = local;
         }
+
+        private void OnDisable() => CancelMeasure();
 
         private void OnDestroy()
         {

@@ -35,6 +35,7 @@ namespace Workerborn
     public struct VesselContents : IEquatable<VesselContents>
     {
         public const string Water = "water";
+        public const string Snow = "snow";
         public string id;
         public int ml, saltMg;
         public string[] ingredients;
@@ -108,7 +109,7 @@ namespace Workerborn
             FoodFlavor.Fresh => "산뜻한 맛", _ => "순한 맛"
         };
 
-        internal bool ValidFor(bool mixed = false) => !string.IsNullOrWhiteSpace(id) && id.Length <= 80 && id != VesselContents.Water &&
+        internal bool ValidFor(bool mixed = false) => !string.IsNullOrWhiteSpace(id) && id.Length <= 80 && id != VesselContents.Water && id != VesselContents.Snow &&
             !string.IsNullOrWhiteSpace(title) && minimumMl is > 0 and <= KitchenRules.Limit &&
             tolerancePercent is >= 0 and < 100 && fullness >= 0 && float.IsFinite(nourishment) && nourishment >= 0 &&
             steps is { Length: > 0 } && steps.All(step => step != null && Enum.IsDefined(typeof(CookingMotion), step.motion)) &&
@@ -140,7 +141,7 @@ namespace Workerborn
     public sealed class KitchenRules
     {
         public const int Limit = 100000;
-        public string pot, bowl;
+        public string pot, bowl, ladle = ItemIds.Ladle;
         public int servingMl = 300, waterCapacityMl = 1800, bowlCount = 4;
         public DishRecipe[] recipes = Array.Empty<DishRecipe>();
         public DishRecipe mixedDish;
@@ -156,6 +157,7 @@ namespace Workerborn
             get
             {
                 if (recipes == null || recipes.Length == 0 || !ItemCatalog.Contains(pot) || !ItemCatalog.Contains(bowl) ||
+                    !ItemCatalog.Contains(ladle) || ItemCatalog.Get(ladle).CapacityMl <= 0 || ItemCatalog.Get(ladle).Cookware ||
                     !ItemCatalog.Get(pot).Cookware || ItemCatalog.Get(bowl).Cookware || ItemCatalog.Get(bowl).CapacityMl < servingMl ||
                     servingMl is < 1 or > Limit || bowlCount is < 1 or > 64 || waterCapacityMl is < 1 or > Limit) return false;
                 var ids = new HashSet<string>();
@@ -175,7 +177,9 @@ namespace Workerborn
 
         internal bool Liquid(string id) => id == VesselContents.Water || Dish(id)?.pourable == true;
 
-        internal string Name(string id) => id == VesselContents.Water ? "물" : Dish(id)?.title ??
+        internal bool CanPour(string id) => id == VesselContents.Snow || Liquid(id);
+
+        internal string Name(string id) => id == VesselContents.Water ? "물" : id == VesselContents.Snow ? "눈" : Dish(id)?.title ??
             (ItemCatalog.Contains(id) ? ItemCatalog.Get(id).Name : id);
 
         internal DishRecipe Match(KitchenState pot)
@@ -201,7 +205,7 @@ namespace Workerborn
     {
         public string vessel, recipe;
         public int revision, step, waterMl, bowls, addedSaltMg;
-        public bool supplied;
+        public bool supplied, ladleTaken;
         internal bool Uninitialized => revision == 0 && !Mounted && !supplied && !Ready && !Cooking &&
             (inputs == null || inputs.Length == 0) && bowls == 0 && waterMl == 0 && addedSaltMg == 0 && step == 0;
         public VesselContents[] inputs = Array.Empty<VesselContents>();
@@ -213,12 +217,14 @@ namespace Workerborn
         internal bool Ready => !output.Empty;
         internal KitchenState Copy() => (KitchenState)MemberwiseClone();
         internal int Count(string id) => inputs.Where(x => x.id == id).Sum(x => x.ml);
+        internal bool Drawable(KitchenRules rules) => !Ready && !Cooking && inputs.Length > 0 &&
+            rules.CanPour(inputs[0].id) && inputs.All(i => i.id == inputs[0].id);
         internal int Salt => addedSaltMg + inputs.Sum(x => x.saltMg);
         internal VesselContents Mixture(string result) => new VesselContents
         {
             id = result, ml = Volume, saltMg = Salt,
             ingredients = inputs.SelectMany(x => (x.ingredients ?? Array.Empty<string>()).Append(x.id))
-                .Where(id => id != VesselContents.Water).Distinct().OrderBy(id => id, StringComparer.Ordinal).ToArray()
+                .Where(id => id != VesselContents.Water && id != result).Distinct().OrderBy(id => id, StringComparer.Ordinal).ToArray()
         };
 
         internal bool Valid(KitchenRules rules)
@@ -231,7 +237,7 @@ namespace Workerborn
             foreach (var input in inputs)
             {
                 if (!input.Valid(Capacity)) return false;
-                if (rules.Liquid(input.id)) continue;
+                if (rules.CanPour(input.id)) continue;
                 if (!ItemCatalog.Contains(input.id) || ItemCatalog.Get(input.id).IngredientMl <= 0 ||
                     input.ml % ItemCatalog.Get(input.id).IngredientMl != 0) return false;
             }

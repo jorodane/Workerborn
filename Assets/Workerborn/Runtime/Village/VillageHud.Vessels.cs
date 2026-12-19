@@ -1,0 +1,230 @@
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Workerborn
+{
+    public sealed partial class VillageHud
+    {
+        private TransferView transferView;
+        private TransferMeasure transfer;
+        private double pressTime, hideReadingAt;
+        private Action<int> applyTransfer;
+        private Component pressOwner;
+        private bool fromKitchen, refreshAfterMeasure;
+        private WorkerAnimation transferActor;
+        private bool Measuring => applyTransfer != null;
+
+        internal bool BeginMeasure(Component owner, TransferMeasure measure, string tool, string material,
+            Action<int> commit, bool kitchen, Vector3? ground = null, string label = null)
+        {
+            if (Measuring || game.AwaitingWorldCommand || game.IsWorldTransitioning || game.DialogueBlocksInput ||
+                game.Worker.IsResting || measure.Limit <= 0 || commit == null)
+                return false;
+            var actor = game.Worker;
+            if (ground.HasValue && (WorldActionsLocked || actor.Action != WorkerAction.Idle || actor.CurrentMount != null ||
+                actor.IsEating || actor.CarriedLogs > 0 || actor.IsStandingUp))
+            {
+                ShowToast("멈춰 서서 손을 비워 주세요.");
+                return false;
+            }
+            HideItemTooltip();
+            transfer = measure;
+            fromKitchen = kitchen;
+            pressOwner = owner;
+            applyTransfer = commit;
+            hideReadingAt = 0;
+            pressTime = Time.unscaledTimeAsDouble;
+            var definition = game.Settings.FindItem(tool);
+            var name = game.State.Rules.Kitchen?.Name(material) ?? material;
+            transferView ??= new TransferView(this);
+            transferView.Show(CanvasRect.rect.size, kitchen, $"{label ?? ItemCatalog.Get(tool).Name}  ·  {name}", material, definition?.Icon);
+            transferView.Draw(measure, 0);
+            if (ground.HasValue)
+            {
+                game.Worker.FaceVesselTarget(ground.Value);
+                transferActor = game.Worker.GetComponent<WorkerAnimation>();
+                transferActor?.ReachWithVessel(definition, ground.Value, measure, material);
+            }
+            return true;
+        }
+
+        // Preview continuously, then commit exactly once on release. UI holds
+        // receive pointer-up even outside their button. Terrain uses the binding.
+        private bool UpdateMeasure()
+        {
+            if (!Measuring)
+            {
+                if (hideReadingAt > 0 && Time.unscaledTimeAsDouble >= hideReadingAt) CancelMeasure();
+                return false;
+            }
+            if (game == null || !isActiveAndEnabled || game.IsWorldTransitioning ||
+                game.AwaitingWorldCommand || game.DialogueBlocksInput || game.State.NeedsRest ||
+                game.State.AwaitingIncarnation || game.Worker.IsResting || CharacterCreationFlow.BlocksGameplay ||
+                (fromKitchen ? !CookingOpen : !IsHoldingItem) ||
+                WorkerbornInput.Pressed("Gameplay/Cancel") || WorkerbornInput.Pressed("Camera/OrbitRight"))
+            {
+                CancelMeasure();
+                return true;
+            }
+            if (ReferenceEquals(pressOwner, null) && !WorkerbornInput.Held("Gameplay/Interact"))
+            {
+                if (WorkerbornInput.Released("Gameplay/Interact")) ReleaseMeasure(null);
+                else CancelMeasure();
+                return true;
+            }
+            if (!ReferenceEquals(pressOwner, null) && (pressOwner == null || !pressOwner.gameObject.activeInHierarchy))
+            {
+                CancelMeasure();
+                return true;
+            }
+            transferView.Draw(transfer, Time.unscaledTimeAsDouble - pressTime);
+            return true;
+        }
+
+        internal void ReleaseMeasure(Component owner)
+        {
+            if (!Measuring || !ReferenceEquals(owner, pressOwner)) return;
+            var submit = applyTransfer;
+            double elapsed = Time.unscaledTimeAsDouble - pressTime;
+            int amount = transfer.Amount(elapsed);
+            if (amount == 0 || game == null || game.IsWorldTransitioning || game.AwaitingWorldCommand ||
+                game.DialogueBlocksInput || game.Worker.IsResting || (fromKitchen ? !CookingOpen : !IsHoldingItem))
+            {
+                CancelMeasure();
+                return;
+            }
+            transferView.Draw(transfer, elapsed, stopped: true);
+            CancelMeasure(keepReading: true);
+            submit(amount);
+        }
+
+        private void CancelMeasure(bool keepReading = false)
+        {
+            applyTransfer = null;
+            if (pressOwner is MeasureButton button && button != null) button.ResetPointer();
+            pressOwner = null;
+            hideReadingAt = keepReading ? Time.unscaledTimeAsDouble + .65 : 0;
+            if (!keepReading) transferView?.Hide();
+            if (transferActor != null) transferActor.StopVesselReach();
+            transferActor = null;
+        }
+
+        internal bool TryMeasureInto(InventoryItemDrag other)
+        {
+            if (releaseHeldOnMouseUp || draggedEntry <= 0 || HasQuantityPrompt || WorldActionsLocked) return false;
+            var target = game.State.Inventory.Find(other.EntryId);
+            var held = game.State.Inventory.Find(draggedEntry);
+            if (target == null || held == null || target.IsListed || held.Spec.CapacityMl <= 0 ||
+                target.Spec.CapacityMl <= 0 || held.Condition.contents.Empty && target.Condition.contents.Empty)
+                return false;
+            StartVesselTransfer(held, target, other, null);
+            return true;
+        }
+
+        private bool TryMeasurePot(CampfireView fire)
+        {
+            var entry = game.State.Inventory.Find(draggedEntry);
+            var pot = game.State.KitchenAt(fire.Point);
+            if (entry == null || entry.Spec.CapacityMl <= 0 || pot?.Mounted != true) return false;
+            var rules = game.State.Rules.Kitchen;
+            var held = entry.Condition.contents;
+            bool pour = !held.Empty;
+            var actor = game.Worker.StandingPosition;
+            if (!fire.Point.Within(new FirePoint(actor.x, actor.z), 2.5f))
+            {
+                ShowToast("솥에 가까이 다가가 주세요.");
+                return true;
+            }
+            if (pot.Cooking || (pour ? pot.Ready || !rules.CanPour(held.id) : !pot.Ready && !pot.Drawable(rules)))
+            {
+                ShowToast(pour ? "지금은 솥에 부을 수 없어요." : "지금은 솥에서 덜어낼 수 없어요.");
+                return true;
+            }
+            var measure = new TransferMeasure(entry.Spec.CapacityMl, held.ml,
+                pour ? pot.Capacity - pot.Volume : pot.Volume, pour);
+            if (measure.Limit == 0)
+            {
+                ShowToast("솥에 더 들어갈 자리가 없어요.");
+                return true;
+            }
+            var command = new KitchenCommand
+            {
+                point = fire.Point, revision = pot.revision, measured = true, expected = held, entry = entry.Id,
+                action = pour ? CookingAction.Pour : pot.Ready ? CookingAction.Portion : CookingAction.Draw
+            };
+            BeginMeasure(null, measure, entry.ItemId, pour ? held.id : pot.Ready ? pot.output.id : pot.inputs[0].id,
+                amount => { command.amount = amount; game.Cook(command); }, false, fire.transform.position + Vector3.up * .65f);
+            return true;
+        }
+
+        private bool TryMeasureGround(Vector3 ground)
+        {
+            if (draggedEntry <= 0) return false;
+            var entry = game.State.Inventory.Find(draggedEntry);
+            if (entry == null || entry.Spec.CapacityMl == 0) return false;
+            if (game.CurrentInterior != null || WorldActionsLocked || entry.Condition.contents.Empty && !game.State.SnowOnGround)
+            {
+                ShowToast("이곳에서는 퍼내거나 부을 수 없어요. 물건을 놓으려면 가방에서 끌어 놓으세요.");
+                return true;
+            }
+            StartVesselTransfer(entry, null, null, ground);
+            return true;
+        }
+
+        private void StartVesselTransfer(InventoryEntry hand, InventoryEntry other, Component owner, Vector3? ground)
+        {
+            var cmd = new VesselCommand
+            {
+                hand = hand.Id, target = other?.Id ?? 0, held = hand.Condition.contents,
+                other = other?.Condition.contents ?? default,
+                ground = ground.HasValue ? new FirePoint(ground.Value.x, ground.Value.z) : default
+            };
+            FirePoint Actor() => new(game.Worker.StandingPosition.x, game.Worker.StandingPosition.z);
+            if (!game.State.PlanTransfer(cmd, Actor(), out var measure, out string material, out string error))
+            {
+                ShowToast(error);
+                return;
+            }
+            BeginMeasure(owner, measure, hand.ItemId, material, amount =>
+            {
+                cmd.amount = amount;
+                if (game.IsOnline) VillageSession.Instance.Submit(CampaignAction.TransferContents, vessel: cmd);
+                else game.Perform(() => game.State.TryTransfer(cmd, Actor()));
+            }, false, ground);
+        }
+    }
+
+    // OnPointerDown starts the preparation phase. Button.onClick must never
+    // add another portion after pointer-up, even for a very short click.
+    internal sealed class MeasureButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+    {
+        private VillageHud hud;
+        internal Action<MeasureButton> Begin;
+        private int? activePointer;
+
+        internal void Bind(VillageHud owner, Action<MeasureButton> begin)
+        {
+            hud = owner;
+            Begin = begin;
+        }
+
+        public void OnPointerDown(PointerEventData data)
+        {
+            if (data.button != PointerEventData.InputButton.Left || activePointer.HasValue || !GetComponent<Button>().IsInteractable()) return;
+            activePointer = data.pointerId;
+            Begin?.Invoke(this);
+        }
+
+        public void OnPointerUp(PointerEventData data)
+        {
+            if (data.pointerId != activePointer) return;
+            activePointer = null;
+            hud.ReleaseMeasure(this);
+        }
+
+        internal void ResetPointer() => activePointer = null;
+        private void OnDisable() => ResetPointer();
+    }
+}

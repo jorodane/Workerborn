@@ -12,8 +12,10 @@ namespace Workerborn
         private const int Width = 1080, Height = 620, Rows = 4;
         private static readonly Color Ink = new(.11f, .19f, .22f), Sage = new(.15f, .38f, .36f),
             Rust = new(.57f, .25f, .11f), Paper = new(.93f, .91f, .83f);
-        private readonly UiActionView[] ingredients = new UiActionView[Rows], water = new UiActionView[3];
-        private readonly UiActionView[] pourAll = new UiActionView[Rows];
+        private readonly UiActionView[] ingredients = new UiActionView[Rows];
+        private readonly VesselGauge[] rowGauge = new VesselGauge[Rows];
+        private VesselGauge jugGauge, potGauge;
+        private UiActionView water, ladle;
         private readonly Image[] icons = new Image[Rows];
         private readonly TMP_Text[] labels = new TMP_Text[Rows];
         private TMP_Text style, title, jug, bagPage, stage, instruction, contents, quantity, salt, recipeTitle, recipeInfo, portions, bookPage;
@@ -68,8 +70,9 @@ namespace Workerborn
             Panel("Pantry", Rect, 28, 60, 310, 518, Paper, false);
             Panel("Recipe book", Rect, 742, 60, 310, 518, Paper, false);
             jug = Text("Water", 44, 73, 278, 34, 19, Sage, true);
-            for (int i = 0; i < water.Length; i++)
-                water[i] = ActionButton("Pour water", 42 + 95 * i, 116, 90);
+            jugGauge = new VesselGauge(Rect, 44, 105, 278, 9);
+            water = ActionButton("Pour water", 42, 118, 134);
+            ladle = ActionButton("Take ladle", 183, 118, 140);
             refill = ActionButton("Refill", 42, 160, 134);
             fill = ActionButton("Fill vessel", 183, 160, 140);
             Text("Bag", 44, 214, 278, 28, 19, Sage, true).text = "가방에서 꺼내기";
@@ -81,7 +84,7 @@ namespace Workerborn
                 icons[i].preserveAspect = true;
                 labels[i] = Text("Ingredient", 94, y + 3, 130, 54, 16, Ink, true);
                 ingredients[i] = ActionButton("Add", 225, y + 10, 94, 40);
-                pourAll[i] = ActionButton("Pour all", 265, y + 10, 54, 40);
+                rowGauge[i] = new VesselGauge(Rect, 94, y + 49, 123, 8);
             }
             previous = ActionButton("Previous", 65, 527, 54, 32);
             next = ActionButton("Next", 246, 527, 54, 32);
@@ -93,6 +96,7 @@ namespace Workerborn
             surface.Finish = path => Send(CookingAction.Gesture, path: path);
             surface.Miss = () => Hud.ShowToast("흰색 안내선을 따라 한 번에 움직여 주세요.");
             quantity = Text("Volume", 344, 424, 392, 30, 19, Ink);
+            potGauge = new VesselGauge(Rect, 386, 452, 308, 8);
             less = ActionButton("Less salt", 362, 462, 62);
             more = ActionButton("More salt", 656, 462, 62);
             salt = Text("Seasoning", 426, 457, 228, 44, 16, Rust);
@@ -184,7 +188,8 @@ namespace Workerborn
             var pot = state.KitchenAt(target) ?? new KitchenState();
             bool adding = pot.Mounted && !busy && !pot.Cooking && !pot.Ready;
             int volume = pot.Volume;
-            var dish = pot.Ready ? Rules.Dish(pot.output.id) : pot.Cooking ? Rules.Dish(pot.recipe) : Rules.Match(pot);
+            bool melting = pot.Count(VesselContents.Snow) > 0;
+            var dish = melting ? null : pot.Ready ? Rules.Dish(pot.output.id) : pot.Cooking ? Rules.Dish(pot.recipe) : Rules.Match(pot);
             var mixture = pot.Ready ? pot.output : pot.Mixture(dish?.id);
             title.text = (pot.Mounted ? Rules.Name(pot.vessel) : "모닥불") + (lit ? "   ·   불이 타고 있어요" : "   ·   불이 꺼졌어요. 연료를 넣어 주세요.");
             if (lastMatch != dish)
@@ -195,28 +200,31 @@ namespace Workerborn
             ChangeRecipe(0);
             Pantry(pot, adding);
             CookingMotion? motion = pot.Cooking ? dish.steps[pot.step].motion : null;
-            stage.text = !pot.Mounted ? "솥 걸기" : pot.Ready ? dish.title + " 완성" : motion.HasValue ?
+            stage.text = !pot.Mounted ? "솥 걸기" : melting ? "눈 녹이기" : pot.Ready ? dish.title + " 완성" : motion.HasValue ?
                 $"{pot.step + 1} / {dish.steps.Length}   {Verb(motion.Value)}" : dish?.title ?? "재료 넣기";
-            instruction.text = !pot.Mounted ? "가방에서 빈 솥을 꺼내 걸어 주세요." :
-                pot.Ready ? "가방의 빈 용기부터 채워요." : motion switch
+            instruction.text = !pot.Mounted ? "가방에서 솥을 꺼내 걸어 주세요." :
+                melting ? "불 위에서 눈을 녹여 물로 쓸 수 있어요." :
+                pot.Ready ? "가방의 용기를 길게 눌러 원하는 양만 덜어 보세요." : motion switch
                 {
                     CookingMotion.Slice => "위에서 아래로 한 번 그어 주세요.",
                     CookingMotion.Flip => "아래에서 위로 밀어 올려 주세요.",
                     CookingMotion.Stir => "흰색 원을 따라 한 바퀴 저어 주세요.",
-                    _ => dish != null ? "간을 맞춘 뒤 조리를 시작하세요." : "재료를 넣으면 만들 수 있는 요리가 보여요."
+                    _ => dish != null ? "간을 맞춘 뒤 조리를 시작하세요." : "붓기나 푸기를 길게 누르고 원하는 양에서 놓으세요."
                 };
             var sprites = (mixture.ingredients ?? Array.Empty<string>()).Where(ItemCatalog.Contains)
                 .Select(id => Game.Settings.FindItem(id)?.Icon).Where(s => s != null).ToArray();
             surface.Display(mixture, pot.Capacity, motion, !busy && lit && motion.HasValue, sprites);
-            quantity.text = pot.Mounted ? $"{volume:N0} / {pot.Capacity:N0} mL" : "솥 없음";
+            quantity.text = pot.Mounted ? $"{volume:N0} / {pot.Capacity:N0} mL  ·  {VesselGauge.Percent(volume, pot.Capacity)}" : "솥 없음";
+            if (pot.Mounted) potGauge.Show(melting ? VesselContents.Snow : volume > 0 && pot.Count(VesselContents.Water) == volume ?
+                VesselContents.Water : dish?.id, volume, pot.Capacity);
+            else potGauge.Hide();
             salt.text = volume > 0 ? $"소금 {mixture.saltMg / 1000f:0.##} g  ·  {mixture.Taste}" : "소금 한 꼬집  ·  1 g";
             less.Bind("−", () => Send(CookingAction.Season, -1), adding && pot.addedSaltMg > 0);
             more.Bind("+", () => Send(CookingAction.Season, 1), adding && mixture.saltMg + 1000 <= 20 * volume);
             contents.text = pot.Ready ? string.Join(", ", (pot.output.ingredients ?? Array.Empty<string>()).Select(Rules.Name)) :
                 volume == 0 ? "아직 비어 있어요." : string.Join("\n", pot.inputs.GroupBy(i => i.id)
                     .Select(g => $"{Rules.Name(g.Key)}   {g.Sum(i => i.ml)} mL"));
-            int empty = inventory.Entries.Count(e => !e.IsListed && e.Spec.CapacityMl >= Rules.servingMl &&
-                !e.Spec.Cookware && e.Condition.contents.Empty);
+            int empty = inventory.Entries.Count(e => !e.IsListed && e.ItemId == Rules.bowl && e.Condition.contents.Empty);
             int remainder = volume % Rules.servingMl;
             portions.text = $"한 그릇 {Rules.servingMl} mL  ·  {volume / Rules.servingMl}그릇" +
                 (remainder == 0 ? "" : $" + {remainder} mL") + $"\n빈 그릇   가방 {empty}개   조리대 {pot.bowls}개";
@@ -229,14 +237,20 @@ namespace Workerborn
                 portions.text += "\n" + dish.FlavorName +
                     (favorites.Length > 0 ? "  ·  선호  " + string.Join(", ", favorites) : "");
             }
+            ResetMeasure(primary);
             if (pot.Ready)
             {
-                primary.Bind("한 그릇 담기", () => Send(CookingAction.Portion, Math.Min(volume, Rules.servingMl)), !busy);
-                secondary.Bind("모두 담기", () => Send(CookingAction.PortionAll), !busy);
+                Hold(primary, "길게 눌러 덜기", CookingAction.Portion, pot.output.id,
+                    new TransferMeasure(ItemCatalog.Get(Rules.bowl).CapacityMl, 0, volume, false), empty + pot.bowls > 0);
+                int plates = Math.Min(empty + pot.bowls, volume / Rules.servingMl);
+                bool limited = (empty + pot.bowls) * Rules.servingMl < volume;
+                secondary.Bind(limited ? $"{plates}그릇 담기" : "모두 담기",
+                    () => Send(CookingAction.PortionAll, limited ? plates : 0), !busy && empty + pot.bowls > 0);
             }
             else
             {
-                primary.Bind(pot.Cooking ? "조리 중" : "조리 시작", () => Send(CookingAction.Begin), adding && lit && dish != null);
+                if (melting) primary.Bind("눈 녹이기", () => Send(CookingAction.Melt), adding && lit);
+                else primary.Bind(pot.Cooking ? "조리 중" : "조리 시작", () => Send(CookingAction.Begin), adding && lit && dish != null);
                 if (volume == 0) secondary.Bind("솥 챙기기", () => Send(CookingAction.Pack), adding);
                 else secondary.Bind("마지막 재료 빼기", () => Send(CookingAction.Undo), adding);
             }
@@ -247,23 +261,48 @@ namespace Workerborn
             }, !busy && volume > 0);
         }
 
+        private static void ResetMeasure(UiActionView button)
+        {
+            if (button.TryGetComponent<MeasureButton>(out var press)) press.Begin = null;
+        }
+
+        private void Hold(UiActionView button, string title, CookingAction action, string material, TransferMeasure measure,
+            bool enabled, InventoryEntry entry = null)
+        {
+            button.Bind(title, () => { }, enabled && !busy && measure.Limit > 0);
+            if (!button.TryGetComponent<MeasureButton>(out var press)) press = button.gameObject.AddComponent<MeasureButton>();
+            int original = revision;
+            var point = target;
+            var previous = entry?.Condition.contents ?? default;
+            press.Bind(Hud, owner => Hud.BeginMeasure(owner, measure, entry?.ItemId ?? Rules.bowl, material, amount =>
+            {
+                if (!IsOpen || !target.Within(point, .01f)) return;
+                Game.Cook(new KitchenCommand { action = action, point = point, amount = amount, revision = original,
+                    entry = entry?.Id ?? 0, expected = previous, measured = true });
+                dirty = true;
+            }, true, label: action == CookingAction.PourWater ? "물통" : null));
+        }
+
         private void Pantry(KitchenState pot, bool adding)
         {
             jug.text = pot.supplied ? $"물통   {pot.waterMl:N0} / {Rules.waterCapacityMl:N0} mL" : "가방의 물과 육수를 부어 보세요.";
-            for (int i = 0; i < water.Length; i++)
-            {
-                int ml = i == 0 ? 50 : i == 1 ? 100 : Rules.servingMl;
-                water[i].gameObject.SetActive(pot.supplied);
-                water[i].Bind($"+{ml} mL", () => Send(CookingAction.PourWater, ml),
-                    adding && pot.waterMl >= ml && pot.Volume + ml <= pot.Capacity);
-            }
+            water.gameObject.SetActive(pot.supplied);
+            ladle.gameObject.SetActive(pot.supplied);
             fill.gameObject.SetActive(pot.supplied);
             refill.gameObject.SetActive(pot.supplied);
-            fill.Bind("물 담아 가기", () => Send(CookingAction.FillWater, Rules.servingMl),
-                !busy && pot.waterMl >= Rules.servingMl);
-            refill.Bind("물통 채우기", () => Send(CookingAction.RefillWater), !busy && pot.waterMl < Rules.waterCapacityMl);
+            if (pot.supplied)
+            {
+                jugGauge.Show(VesselContents.Water, pot.waterMl, Rules.waterCapacityMl);
+                Hold(water, "물 붓기 · 길게", CookingAction.PourWater, VesselContents.Water,
+                    new TransferMeasure(Rules.waterCapacityMl, pot.waterMl, pot.Capacity - pot.Volume, true), adding);
+                ladle.Bind(pot.ladleTaken ? "국자 꺼냄" : "국자 꺼내기", () => Send(CookingAction.TakeLadle), !busy && !pot.ladleTaken);
+                Hold(fill, "물 담기 · 길게", CookingAction.FillWater, VesselContents.Water,
+                    new TransferMeasure(ItemCatalog.Get(Rules.bowl).CapacityMl, 0, pot.waterMl, false), true);
+                refill.Bind("물통 채우기", () => Send(CookingAction.RefillWater), !busy && pot.waterMl < Rules.waterCapacityMl);
+            }
+            else jugGauge.Hide();
             var entries = inventory.Entries.Where(e => !e.IsListed && (!pot.Mounted ? e.Spec.Cookware :
-                e.Spec.IngredientMl > 0 || Rules.Liquid(e.Condition.contents.id))).ToArray();
+                e.Spec.IngredientMl > 0 || e.Spec.CapacityMl > 0)).ToArray();
             int pages = Math.Max(1, (entries.Length + Rows - 1) / Rows);
             page = Math.Min(page, pages - 1);
             previous.Bind("‹", () => { --page; dirty = true; }, page > 0);
@@ -274,7 +313,8 @@ namespace Workerborn
                 int n = page * Rows + i;
                 var button = ingredients[i];
                 button.gameObject.SetActive(n < entries.Length);
-                pourAll[i].gameObject.SetActive(false);
+                ResetMeasure(button);
+                rowGauge[i].Hide();
                 if (n >= entries.Length)
                 {
                     icons[i].enabled = false;
@@ -285,22 +325,27 @@ namespace Workerborn
                 var liquid = e.Condition.contents;
                 icons[i].sprite = Game.Settings.FindItem(e.ItemId)?.Icon;
                 icons[i].enabled = icons[i].sprite != null;
-                int y = 260 + i * 67;
-                bool split = pot.Mounted && liquid.ml > 100;
-                Place((RectTransform)button.transform, split ? 204 : 225, y, split ? 58 : 94, 40);
-                labels[i].rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, split ? 106 : 130);
-                if (!pot.Mounted)
+                if (e.Spec.CapacityMl > 0)
                 {
-                    labels[i].text = e.Spec.Name;
-                    button.Bind("걸기", () => Send(CookingAction.Mount, entry: e.Id), !busy && liquid.Empty);
-                }
-                else if (!liquid.Empty)
-                {
-                    int pour = Math.Min(100, liquid.ml);
-                    labels[i].text = $"{Rules.Name(liquid.id)}\n{liquid.ml} mL";
-                    button.Bind(split ? "100" : $"{pour} 붓기", () => Send(CookingAction.Pour, pour, e.Id), adding && pot.Volume + pour <= pot.Capacity);
-                    pourAll[i].gameObject.SetActive(split);
-                    pourAll[i].Bind("전부", () => Send(CookingAction.Pour, liquid.ml, e.Id), adding && pot.Volume + liquid.ml <= pot.Capacity);
+                    string content = liquid.Empty ? "비어 있음" : $"{Rules.Name(liquid.id)} {liquid.ml} mL";
+                    labels[i].text = $"{e.Spec.Name}\n{content}";
+                    rowGauge[i].Show(liquid.id, liquid.ml, e.Spec.CapacityMl);
+                    if (!pot.Mounted)
+                        button.Bind("걸기", () => Send(CookingAction.Mount, entry: e.Id), !busy);
+                    else if (pot.Ready)
+                        Hold(button, "덜어 담기", CookingAction.Portion, pot.output.id,
+                            new TransferMeasure(e.Spec.CapacityMl, liquid.ml, pot.Volume, false),
+                            VesselTransfer.Compatible(pot.output, liquid), e);
+                    else if (!liquid.Empty)
+                        Hold(button, "붓기", CookingAction.Pour, liquid.id,
+                            new TransferMeasure(e.Spec.CapacityMl, liquid.ml, pot.Capacity - pot.Volume, true),
+                            adding && Rules.CanPour(liquid.id), e);
+                    else if (pot.Drawable(Rules))
+                        Hold(button, "솥에서 푸기", CookingAction.Draw, pot.inputs[0].id,
+                            new TransferMeasure(e.Spec.CapacityMl, 0, pot.Volume, false), adding, e);
+                    else
+                        Hold(button, "물 푸기", CookingAction.FillWater, VesselContents.Water,
+                            new TransferMeasure(e.Spec.CapacityMl, 0, pot.waterMl, false), pot.supplied, e);
                 }
                 else
                 {

@@ -21,6 +21,7 @@ namespace Workerborn
                         if (npc.Definition != null && !residents.Contains(npc.Definition))
                             residents.Add(npc.Definition);
             var rules = settings.CreateRulesFor(residents, out villageQuests);
+            rules.OutdoorGround = IsOutdoorGround;
             foreach (var npc in npcs)
                 if (npc != null && npc.Definition != null)
                     rules.RegisterResident(npc.Definition.Id, npc.PersistentId);

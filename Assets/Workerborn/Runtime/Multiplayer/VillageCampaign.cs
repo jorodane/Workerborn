@@ -18,7 +18,7 @@ namespace Workerborn
         AcceptFoundation, DeliverTimber, SelectFarmSite, DonateGold, DonateItems,
         Rebirth, VoteForEra, AnnounceEra, ParticipateInEra, CancelAnnouncement,
         RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation, CancelIncarnationDeparture,
-        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth, Cook
+        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth, Cook, TransferContents
     }
 
     [Serializable]
@@ -582,7 +582,7 @@ namespace Workerborn
 
         private static bool FiniteCoordinate(float value) => !float.IsNaN(value) && Math.Abs(value) <= 10000f;
 
-        public bool Perform(string identity, CampaignAction action, string argument, int value, bool operatorRights, out string message, CharacterLook? incarnationLook = null, IgnitionCommand ignition = null, KitchenCommand kitchen = null)
+        public bool Perform(string identity, CampaignAction action, string argument, int value, bool operatorRights, out string message, CharacterLook? incarnationLook = null, IgnitionCommand ignition = null, KitchenCommand kitchen = null, VesselCommand vessel = null)
         {
             message = null;
             var profile = profiles[identity];
@@ -644,6 +644,8 @@ namespace Workerborn
                 CampaignAction.LearnIgnition => state.TryLearnIgnition(argument),
                 CampaignAction.FuelFire => ignition != null && string.IsNullOrEmpty(profile.character.interior.id) &&
                     state.TryFeedFire(ignition.target, FireActor(profile), value),
+                CampaignAction.TransferContents => vessel != null &&
+                    (vessel.target != 0 || string.IsNullOrEmpty(profile.character.interior.id)) && state.TryTransfer(vessel, FireActor(profile)),
                 CampaignAction.Cook => string.IsNullOrEmpty(profile.character.interior.id) && state.TryCook(kitchen, FireActor(profile)),
                 CampaignAction.SetCookingPot => state.TrySetCookingPot(),
                 CampaignAction.ServeSupper => state.TryServeSupper(argument),

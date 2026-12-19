@@ -191,9 +191,12 @@ namespace Workerborn.Tests
             Do(s, CookingAction.FillWater, 300);
             var id = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Bowl).Id;
             Assert.That(s.IsMeal(s.Inventory.Find(id)), Is.False);
-            Assert.That(s.TryEmptyWater(id), Is.True);
+            s.Rules.OutdoorGround = (_, _) => true;
+            var empty = new VesselCommand { hand = id, held = s.Inventory.Find(id).Condition.contents,
+                amount = 300, ground = Point };
+            Assert.That(s.TryTransfer(empty, Point), Is.True);
             MakeSoup(s);
-            Assert.That(s.TryEmptyWater(id), Is.False);
+            Assert.That(s.TryTransfer(empty, Point), Is.False);
             Assert.That(s.Inventory.Find(id).Condition.contents.ml, Is.EqualTo(300));
         }
 

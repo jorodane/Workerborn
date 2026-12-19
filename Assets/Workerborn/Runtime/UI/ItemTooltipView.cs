@@ -12,6 +12,7 @@ namespace Workerborn
         private float defaultHeight;
         private float defaultTextHeight;
         private float frameHeight;
+        private VesselGauge gauge;
 
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
@@ -28,9 +29,12 @@ namespace Workerborn
             var contents = condition.contents;
             if (item.IngredientMl > 0) info += $"\n조리량  {item.IngredientMl} mL / 개";
             if (item.CapacityMl > 0)
-                info += contents.Empty ? $"\n빈 용기  ·  {item.CapacityMl} mL" :
-                    $"\n{kitchen?.Name(contents.id) ?? contents.id}  {contents.ml} / {item.CapacityMl} mL" +
-                    (contents.id == VesselContents.Water ? "" : $"\n{contents.Taste}  ·  소금 {contents.saltMg / 1000f:0.##} g");
+            {
+                string material = contents.Empty ? "비어 있음" : kitchen?.Name(contents.id) ?? contents.id;
+                info += $"\n{material}   {contents.ml:N0} / {item.CapacityMl:N0} mL  ({VesselGauge.Percent(contents.ml, item.CapacityMl)})";
+                if (contents.saltMg > 0 || kitchen?.Dish(contents.id) != null)
+                    info += $"\n{contents.Taste}  ·  소금 {contents.saltMg / 1000f:0.##} g";
+            }
             if (kitchen?.Dish(contents.id) is { } dish)
             {
                 info += $"\n{dish.FlavorName}  ·  포만감 +{Mathf.CeilToInt(dish.fullness * Mathf.Min(1, (float)contents.ml / kitchen.servingMl))}";
@@ -57,10 +61,19 @@ namespace Workerborn
             if (!string.IsNullOrEmpty(trade))
                 info += "\n\n" + trade;
             Show(item.Name, info);
+            if (item.CapacityMl > 0)
+            {
+                var area = description.rectTransform;
+                gauge ??= new VesselGauge(area, 0, 0, area.rect.width, 14);
+                gauge.Below(area);
+                gauge.Show(contents.id, contents.ml, item.CapacityMl);
+                SetExpandedHeight(frameHeight + area.rect.height + 22);
+            }
         }
 
         internal void Show(string name, string info)
         {
+            gauge?.Hide();
             title.text = name;
             description.text = info;
             float height = description.GetPreferredValues(description.text, description.rectTransform.rect.width, Mathf.Infinity).y;

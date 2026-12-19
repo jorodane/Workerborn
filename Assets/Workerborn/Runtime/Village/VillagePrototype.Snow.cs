@@ -11,7 +11,7 @@ namespace Workerborn
         private TerrainData footingData;
         private FootingSurface[] footingLayers;
         private readonly Dictionary<int, FootingSurface> footingCells = new();
-        internal bool HasSnowCover => State?.Rules.Calendar.DateAt(State.Day).Season == VillageSeason.Samhain &&
+        internal bool HasSnowCover => State?.SnowOnGround == true &&
             GroundTerrain != null;
 
         private TerrainCollider footprintGround;

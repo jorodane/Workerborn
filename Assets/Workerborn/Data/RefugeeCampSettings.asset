@@ -59,6 +59,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 0a0109f5498041c7971e1ca9d5f43d4a, type: 2}
   - {fileID: 11400000, guid: d1ed2367bfb147ec9408ee2ceaea79d4, type: 2}
   - {fileID: 11400000, guid: 2cfd98001df240c9a778a5f1b7e2ec16, type: 2}
+  - {fileID: 11400000, guid: 564224fa9ed44ecd9aa85136face1223, type: 2}
   skills:
   - {fileID: 11400000, guid: c65a983e2c1f4012a3d03bc7d26738a1, type: 2}
   - {fileID: 11400000, guid: 621d8bbd2e435add925d683cd1874aaf, type: 2}

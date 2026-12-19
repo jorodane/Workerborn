@@ -1359,6 +1359,8 @@ namespace Workerborn
             return delta.sqrMagnitude <= range * range;
         }
 
+        internal void FaceVesselTarget(Vector3 point) => Face(point);
+
         private void Face(Vector3 position)
         {
             Vector3 direction = position - transform.position;

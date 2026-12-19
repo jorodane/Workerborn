@@ -6,7 +6,7 @@ namespace Workerborn
     public enum CookingAction
     {
         PourWater, RefillWater, Add, Pour, Season, Undo, Begin, Gesture,
-        Portion, PortionAll, FillWater, Pack, Mount, Discard
+        Portion, PortionAll, FillWater, Pack, Mount, Discard, TakeLadle, Melt, Draw
     }
 
     [Serializable]
@@ -16,6 +16,8 @@ namespace Workerborn
         public int revision, entry, amount;
         public CookingAction action;
         public CookingPoint[] path;
+        public bool measured;
+        public VesselContents expected;
     }
 
     public sealed partial class VillageState
@@ -30,7 +32,7 @@ namespace Workerborn
         }
 
         internal bool CanMountPot => Inventory.Entries.Any(e =>
-            !e.IsListed && e.Spec.Cookware && e.Condition.contents.Empty);
+            !e.IsListed && e.Spec.Cookware);
 
         // Commit the inventory and hearth together. A second cook cannot replay
         // an input, serve a batch twice or finish a different cook's gesture.
@@ -63,13 +65,25 @@ namespace Workerborn
             const string cold = "불이 꺼졌어요. 연료를 더 넣어 주세요.";
             const string missing = "재료와 양을 다시 확인해 주세요.";
             var item = bag.Find(cmd.entry);
-            if (item?.IsListed == true) return missing;
+            if (item?.IsListed == true || cmd.measured && cmd.entry != 0 &&
+                (item == null || !item.Condition.contents.Equals(cmd.expected))) return missing;
             int amount = cmd.amount;
             if (cmd.action == CookingAction.Mount)
             {
-                if (pot.Mounted || item == null || !item.Spec.Cookware || !item.Condition.contents.Empty ||
-                    !bag.TryRemoveAt(item.Id, 1)) return "빈 솥을 준비해 주세요.";
+                if (pot.Mounted || item == null || !item.Spec.Cookware || !bag.TryRemoveAt(item.Id, 1))
+                    return "걸 수 있는 솥을 준비해 주세요.";
                 pot.vessel = item.ItemId;
+                if (!item.Condition.contents.Empty)
+                {
+                    if (rules.CanPour(item.Condition.contents.id)) pot.inputs = new[] { item.Condition.contents };
+                    else pot.output = item.Condition.contents;
+                }
+                return null;
+            }
+            if (cmd.action == CookingAction.TakeLadle && pot.supplied && !pot.ladleTaken)
+            {
+                if (!bag.TryAdd(rules.ladle, 1)) return "가방에 국자를 놓을 자리가 없어요.";
+                pot.ladleTaken = true;
                 return null;
             }
             if (cmd.action == CookingAction.RefillWater && pot.supplied)
@@ -85,6 +99,15 @@ namespace Workerborn
                 return null;
             }
             if (!pot.Mounted) return "먼저 솥을 걸어 주세요.";
+            if (cmd.action == CookingAction.Draw && pot.Drawable(rules))
+            {
+                if (amount < 1 || amount > pot.Volume) return missing;
+                var liquid = pot.Mixture(pot.inputs[0].id);
+                if (!Fill(liquid.Take(amount), cmd.entry)) return noSpace;
+                pot.inputs = liquid.Empty ? Array.Empty<VesselContents>() : new[] { liquid };
+                pot.addedSaltMg = 0;
+                return null;
+            }
             if (cmd.action == CookingAction.Pack)
             {
                 if (pot.Volume != 0) return "솥을 비운 뒤에 챙겨 주세요.";
@@ -109,7 +132,9 @@ namespace Workerborn
                     if (amount < 1 || amount > pot.output.ml) return missing;
                     return Fill(pot.output.Take(amount), cmd.entry) ? null : noSpace;
                 }
-                while (pot.Ready)
+                // An explicit count fills that many whole bowls and leaves the rest in the pot.
+                if (amount < 0 || amount > pot.output.ml / rules.servingMl) return missing;
+                for (int i = 0; pot.Ready && (amount == 0 || i < amount); i++)
                     if (!Fill(pot.output.Take(Math.Min(rules.servingMl, pot.output.ml)), 0)) return noSpace;
                 return null;
             }
@@ -139,7 +164,7 @@ namespace Workerborn
                         amount > pot.Capacity / item.Spec.IngredientMl || !bag.TryRemoveAt(item.Id, amount)) return missing;
                     return Add(new VesselContents { id = item.ItemId, ml = item.Spec.IngredientMl * amount });
                 case CookingAction.Pour:
-                    if (item == null || !rules.Liquid(item.Condition.contents.id) || amount <= 0 || amount > item.Condition.contents.ml) return missing;
+                    if (item == null || !rules.CanPour(item.Condition.contents.id) || amount <= 0 || amount > item.Condition.contents.ml) return missing;
                     var contents = item.Condition.contents;
                     var part = contents.Take(amount);
                     bag.SetCondition(item, new EquipmentCondition { contents = contents });
@@ -154,7 +179,7 @@ namespace Workerborn
                     var last = pot.inputs[pot.inputs.Length - 1];
                     if (last.id == VesselContents.Water && pot.supplied && pot.waterMl + last.ml <= rules.waterCapacityMl)
                         pot.waterMl += last.ml;
-                    else if (last.id == VesselContents.Water || rules.Dish(last.id) != null)
+                    else if (rules.CanPour(last.id))
                     {
                         if (!Fill(last, 0)) return noSpace;
                     }
@@ -162,7 +187,17 @@ namespace Workerborn
                     pot.inputs = pot.inputs.Take(pot.inputs.Length - 1).ToArray();
                     if (pot.Volume == 0) pot.addedSaltMg = 0;
                     return null;
+                case CookingAction.Melt:
+                    if (!lit) return cold;
+                    if (pot.Count(VesselContents.Snow) == 0) return missing;
+                    pot.inputs = pot.inputs.Select(input =>
+                    {
+                        if (input.id == VesselContents.Snow) input.id = VesselContents.Water;
+                        return input;
+                    }).ToArray();
+                    return null;
                 case CookingAction.Begin:
+                    if (pot.Count(VesselContents.Snow) > 0) return "먼저 눈을 녹여 주세요.";
                     if (!lit) return cold;
                     var dish = rules.Match(pot);
                     if (dish == null) return "재료의 비율과 최소량을 확인해 주세요.";
@@ -180,32 +215,28 @@ namespace Workerborn
 
             bool Fill(VesselContents portion, int entryId)
             {
-                var empty = bag.Entries.FirstOrDefault(e => (entryId == 0 || entryId == e.Id) &&
-                    !e.IsListed && !e.Spec.Cookware && e.Spec.CapacityMl >= portion.ml && e.Condition.contents.Empty);
-                var condition = new EquipmentCondition { contents = portion };
-                if (empty != null) bag.SetCondition(empty, condition);
+                var vessel = entryId != 0 ? bag.Find(entryId) : bag.Entries.FirstOrDefault(e =>
+                    !e.IsListed && e.ItemId == rules.bowl && e.Condition.contents.Empty);
+                if (vessel != null)
+                {
+                    var fill = vessel.Condition.contents;
+                    if (vessel.IsListed || !VesselTransfer.Move(ref portion, ref fill, vessel.Spec.CapacityMl, portion.ml))
+                        return false;
+                    bag.SetCondition(vessel, new EquipmentCondition { contents = fill });
+                }
                 else
                 {
                     if (entryId != 0 || pot.bowls < 1 || ItemCatalog.Get(rules.bowl).CapacityMl < portion.ml ||
-                        !bag.TryAdd(rules.bowl, 1, condition)) return false;
+                        !bag.TryAdd(rules.bowl, 1, new EquipmentCondition { contents = portion })) return false;
                     pot.bowls--;
                 }
                 return true;
             }
         }
 
-        internal bool TryEmptyWater(int entryId)
-        {
-            var container = Inventory.Find(entryId);
-            if (container == null || container.IsListed || container.Condition.contents.id != VesselContents.Water)
-                return Result(false, "비울 물이 없어요.");
-            Inventory.SetCondition(container, default);
-            return Result(true, "물을 비웠어요.");
-        }
-
         internal int SupperBowls => Inventory.Entries.Count(IsSupper);
         private bool IsSupper(InventoryEntry e) => !e.IsListed && Rules.Kitchen != null &&
-            e.Condition.contents.id == Rules.Story?.supperDish && e.Condition.contents.ml >= Rules.Kitchen.servingMl;
+            e.ItemId == Rules.Kitchen.bowl && e.Condition.contents.id == Rules.Story?.supperDish && e.Condition.contents.ml >= Rules.Kitchen.servingMl;
 
         internal int SupperIngredients
         {

@@ -735,7 +735,28 @@ namespace Workerborn.Tests
                 surface.OnPointerUp(data);
                 kitchen.Refresh();
             }
-            for (int i = 0; i < 3; i++) Press("+300 mL");
+            IEnumerator Hold(string label, bool early = false)
+            {
+                var button = kitchen.GetComponentsInChildren<Button>().First(b => b.interactable &&
+                    b.GetComponentInChildren<TMP_Text>()?.text == label);
+                var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                var measure = button.GetComponent<MeasureButton>();
+                measure.OnPointerDown(data);
+                if (!early) yield return new WaitForSecondsRealtime(2.6f);
+                measure.OnPointerUp(data);
+                button.onClick.Invoke();
+                kitchen.Refresh();
+            }
+            yield return Hold("물 붓기 · 길게", true);
+            Assert.That(game.State.Fires.Single().kitchen.Volume, Is.Zero);
+            Press("국자 꺼내기");
+            Assert.That(game.State.Inventory.Count(ItemIds.Ladle), Is.EqualTo(1));
+            for (int i = 0; i < 3; i++)
+            {
+                yield return Hold("물 담기 · 길게");
+                yield return Hold("붓기");
+            }
+            Assert.That(game.State.Fires.Single().kitchen.Volume, Is.EqualTo(900));
             for (int i = 0; i < 3; i++) Press("넣기");
             Press("조리 시작");
             Drag(new[] { Vector2.up * .7f, Vector2.down * .7f });

@@ -10,6 +10,7 @@ namespace Workerborn
         private int selectedEntry;
         private int draggedEntry;
         private int shownHeldQuantity;
+        private VesselContents shownContents;
         private bool releaseHeldOnMouseUp;
         private float CellX => views.TryGetValue("inventory", out var view) ? ((InventoryWindowView)view).CellSize.x : 32f;
         private float CellY => views.TryGetValue("inventory", out var view) ? ((InventoryWindowView)view).CellSize.y : 32f;
@@ -35,6 +36,12 @@ namespace Workerborn
 
         public void RenderInventoryItems(InventoryWindowView view)
         {
+            // Rebuilding a pressed item's GameObject loses its pointer-up event.
+            if (Measuring && pressOwner is InventoryItemDrag)
+            {
+                refreshAfterMeasure = true;
+                return;
+            }
             inventoryGrid = view.ItemLayer;
             if (draggedEntry != 0 && game.State.Inventory.Find(draggedEntry) == null)
             {
@@ -188,8 +195,9 @@ namespace Workerborn
                     spec.EquipmentSlot != EquipmentSlot.None ? "장착" : game.State.IsMeal(item) || spec.HealthRestore > 0 ? "사용" : null;
                 if (use != null)
                     actions.Add(new WorldContextAction(use, UseSelectedInventoryItem));
-                if (!WorldActionsLocked && item.Condition.contents.id == VesselContents.Water)
-                    actions.Add(new WorldContextAction("물 비우기", () => game.Perform(() => game.State.TryEmptyWater(item.Id))));
+                if (!WorldActionsLocked && spec.CapacityMl > 0)
+                    actions.Add(new WorldContextAction(item.Condition.contents.Empty ? "퍼내기" : "붓기",
+                        () => BeginItemDrag(item.Id, WorkerbornInput.Point)));
                 if (document || item.Quantity > 1)
                     actions.Add(new WorldContextAction(document ? "옮기기" : "아이템 나누기", SplitSelectedInventoryItem));
                 AddDyeAction(actions, new DyeSelection(item.Id, EquipmentSlot.None, spec.Id, item.Condition), screen);
@@ -330,6 +338,7 @@ namespace Workerborn
             dragGhost.sizeDelta = new Vector2(item.Spec.Width * CellX, item.Spec.Height * CellY);
             visual.Display(game.Settings.FindItem(item.ItemId), item.ItemId, item.Quantity, item.Condition);
             shownHeldQuantity = item.Quantity;
+            shownContents = item.Condition.contents;
             visual.ShowIconOnly(showQuantity: true);
             MoveItemDrag(screen);
         }
@@ -391,7 +400,7 @@ namespace Workerborn
         }
 
         // The held stack can be handed to an actor, supplied to a facility, or put on the ground.
-        public void DropHeldOnGround(Vector2 screen)
+        public void DropHeldOnGround(Vector2 screen, bool droppedByDrag = false)
         {
             if (HasQuantityPrompt || !IsHoldingItem || releaseHeldOnMouseUp || game.Targeting == null ||
                 game.AwaitingWorldCommand || (!game.Worker.CanPerformWorldActions && !IsShopOpen) ||
@@ -402,6 +411,7 @@ namespace Workerborn
             var target = game.Targeting.HeldItemTarget(screen);
             if (target != null)
             {
+                if (target is CampfireView hearth && !droppedByDrag && TryMeasurePot(hearth)) return;
                 if (target is CampfireView or VillageFacilityStock)
                     game.Worker.CommandDepositItem(draggedEntry, target, _ => RefreshHeldStack());
                 else if (target.TryGetComponent<HarvestWorker>(out var recipient))
@@ -415,6 +425,7 @@ namespace Workerborn
                 ShowToast("아이템을 놓을 바닥이나 받을 대상을 선택해 주세요.");
                 return;
             }
+            if (!droppedByDrag && TryMeasureGround(ground)) return;
             if (game.Worker.CommandDrop(draggedEntry, ground) && (draggedEntry != 0 || game.State.CursorItem == null))
                 CancelItemDrag();
         }
@@ -422,10 +433,23 @@ namespace Workerborn
         private string HeldTransferHint(WorldInteractable target)
         {
             var held = game.State.CarriedItem(draggedEntry);
-            if (held == null || target == null)
-                return null;
+            if (held == null) return null;
+            if (target == null)
+            {
+                if (held.Spec.CapacityMl <= 0 || releaseHeldOnMouseUp || draggedEntry <= 0) return null;
+                if (game.Targeting.HoveredUi?.GetComponentInParent<InventoryItemDrag>() is { } cell &&
+                    game.State.Inventory.Find(cell.EntryId) is { IsListed: false } destination && destination.Spec.CapacityMl > 0)
+                    return held.Condition.contents.Empty ? "길게 눌러 퍼내기" : "길게 눌러 붓기";
+                if (game.CurrentInterior != null || !game.Targeting.TryDropPoint(WorkerbornInput.Point, out _)) return null;
+                if (!held.Condition.contents.Empty) return "길게 눌러 바닥에 붓기  ·  드래그로 물건 놓기";
+                return game.State.SnowOnGround ? "길게 눌러 눈 퍼내기  ·  드래그로 물건 놓기" : null;
+            }
             if (target is CampfireView fire)
+            {
+                if (held.Spec.CapacityMl > 0 && game.State.KitchenAt(fire.Point)?.Mounted == true)
+                    return held.Condition.contents.Empty ? "길게 눌러 솥에서 퍼내기" : "길게 눌러 솥에 붓기";
                 return held.ItemId == fire.Fuel ? "연료 넣기 (1개)" : $"{ItemCatalog.Get(fire.Fuel).Name} 필요";
+            }
             if (target is VillageFacilityStock stock)
             {
                 int capacity = stock.Capacity(held.ItemId);
@@ -450,7 +474,7 @@ namespace Workerborn
                 return;
             }
             var current = game.State.CarriedItem(draggedEntry);
-            if (current == null || dragGhost == null || current.Quantity != shownHeldQuantity)
+            if (current == null || dragGhost == null || current.Quantity != shownHeldQuantity || !shownContents.Equals(current.Condition.contents))
                 ShowHeldItem(WorkerbornInput.Point);
         }
 
@@ -463,7 +487,7 @@ namespace Workerborn
                 return;
             GameObject hit = game.Targeting.UiAt(screen);
             if (hit == null || hit.GetComponentInParent<WorldNameplateView>() != null)
-                DropHeldOnGround(screen);
+                DropHeldOnGround(screen, droppedByDrag: true);
             else if (hit.GetComponentInParent<ShopSellTarget>() != null)
                 SellHeldItem(screen);
             else if (hit.GetComponentInParent<EquipmentSlotPointer>() is EquipmentSlotPointer equipment)
@@ -476,6 +500,7 @@ namespace Workerborn
 
         public void CancelItemDrag()
         {
+            CancelMeasure();
             game?.Worker?.CancelPendingItemTransfer();
             bool wasHolding = IsHoldingItem;
             if (game?.State.CursorItem != null)
