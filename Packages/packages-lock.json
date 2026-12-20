@@ -7,11 +7,10 @@
       "dependencies": {}
     },
     "com.rlabrecque.steamworks.net": {
-      "version": "https://github.com/rlabrecque/Steamworks.NET.git?path=/com.rlabrecque.steamworks.net#c21a8f0e31c56ae8707130967faf491f7dd7c0d8",
+      "version": "file:com.rlabrecque.steamworks.net-2025.164.1.tgz",
       "depth": 0,
-      "source": "git",
-      "dependencies": {},
-      "hash": "c21a8f0e31c56ae8707130967faf491f7dd7c0d8"
+      "source": "local-tarball",
+      "dependencies": {}
     },
     "com.unity.ai.navigation": {
       "version": "2.0.9",

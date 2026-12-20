@@ -20,6 +20,8 @@ Unity **6000.3.9f1**, URP **17.3.0**, Input System **1.17.0**을 사용합니다
 
 ### 접속과 저장
 
+Unity는 저장소에 포함된 `Packages/com.rlabrecque.steamworks.net-2025.164.1.tgz`에서 Steamworks.NET을 설치합니다. 이 파일은 [공식 2025.164.1 버전의 Unity 패키지](https://github.com/rlabrecque/Steamworks.NET/tree/c21a8f0e31c56ae8707130967faf491f7dd7c0d8/com.rlabrecque.steamworks.net)와 라이선스를 그대로 담고 있어 Unity가 Git을 실행할 필요가 없습니다.
+
 Steam 방에는 실행 중인 Steam 클라이언트와 게임에 접근할 수 있는 Steam App ID가 필요합니다. Steam 밖에서 개발 빌드를 실행할 때는 권한이 있는 App ID를 담은 `steam_appid.txt`를 실행 작업 폴더에 둡니다. 혼자서 플레이와 서버 주소 접속은 Steam 세션 없이 실행됩니다. 참가자와 서버는 같은 게임 빌드를 사용합니다.
 
 월드와 캐릭터는 따로 만들 수 있습니다. 캐릭터의 이름과 기본 외형은 **새 캐릭터 만들기** 또는 **외형 편집**에서 `Scenes/CharacterCreation.unity`를 열어 정합니다. 목록과 선택 기록은 Unity 영구 데이터 폴더의 `saves/launch.json`에 저장합니다. 최초 입장 시 `saves/worlds/`에 월드 기록을 만들고 캐릭터의 생애, 레벨, 장비와 소지품을 월드별로 저장합니다. 혼자서 플레이하던 월드로 Steam 방을 열 수 있습니다.

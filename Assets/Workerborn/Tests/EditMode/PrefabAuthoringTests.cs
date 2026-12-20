@@ -413,6 +413,8 @@ namespace Workerborn.Tests
             var list = serialized.FindProperty("m_RendererDataList");
             Assert.That(index, Is.InRange(0, list.arraySize - 1));
             Assert.That(list.GetArrayElementAtIndex(index).objectReferenceValue, Is.SameAs(renderer));
+            Assert.That(renderer.rendererFeatures.All(feature => feature != null), Is.True, platform + " has a missing renderer feature");
+            Assert.That(renderer.rendererFeatures.OfType<ColorVisionFeature>().Count(), Is.EqualTo(1), platform);
             Assert.That(pipeline.GetRenderer(-1), Is.Not.Null);
             LogAssert.NoUnexpectedReceived();
         }
