@@ -27,6 +27,92 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void PlacementTapChoosesAdjacentGridAndHoldKeepsItsExactAngle()
+        {
+            var yaw = new PlacementRotation();
+            yaw.Update(0, true, false, false, false);
+            Assert.That(yaw.Yaw, Is.EqualTo(315));
+            yaw.Update(1, false, true, false, true);
+            yaw.Update(1.1, false, false, false, false);
+            Assert.That(yaw.Yaw, Is.Zero);
+            yaw.Update(2, false, true, false, true);
+            yaw.Update(2.1, false, false, false, true);
+            Assert.That(yaw.Yaw, Is.Zero);
+            yaw.Update(2.5, false, false, false, true);
+            Assert.That(yaw.Yaw, Is.EqualTo(27).Within(.01));
+            yaw.Update(2.6, false, false, false, false);
+            Assert.That(yaw.Yaw, Is.EqualTo(36).Within(.01));
+            yaw.Update(3, false, true, false, false);
+            Assert.That(yaw.Yaw, Is.EqualTo(45));
+            yaw.Update(4, true, false, true, false);
+            yaw.Update(4.4, false, false, false, false);
+            yaw.Update(5, true, false, false, false);
+            Assert.That(yaw.Yaw, Is.Zero);
+        }
+
+        [Test]
+        public void CarryNeedsConsentFromThatPassengerInReachAndEitherSideCanEndIt()
+        {
+            var campaign = new VillageCampaign(Rules(), Sites, 0f, 0f);
+            Assert.That(campaign.Connect("a", "하나", out var helper), Is.True);
+            Assert.That(campaign.Connect("b", "둘", out var passenger), Is.True);
+            Assert.That(campaign.Connect("c", "셋", out var third), Is.True);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Offer, passenger.id), Is.False);
+            Incarnate(campaign, "a");
+            Incarnate(campaign, "b");
+            Incarnate(campaign, "c");
+            SessionAvatar Rider() => campaign.Avatars().Single(a => a.id == passenger.id);
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Accept, helper.id), Is.False);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Offer, helper.id), Is.False);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Offer, passenger.id), Is.True);
+            Assert.That(campaign.RequestCarry("c", CarryRequest.Accept, helper.id), Is.False);
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Decline, helper.id), Is.True);
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Accept, helper.id), Is.False);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Offer, passenger.id), Is.True);
+            campaign.Move("b", new SessionAvatar { x = 8, carrierId = helper.id });
+            Assert.That(Rider().carrierId, Is.Null.Or.Empty);
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Accept, helper.id), Is.False);
+            campaign.Move("b", new SessionAvatar { x = 1 });
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Accept, helper.id), Is.True);
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Offer, third.id), Is.False);
+            Assert.That(campaign.RequestCarry("c", CarryRequest.Offer, helper.id), Is.False);
+            campaign.Move("a", new SessionAvatar { x = 7, z = 3, yaw = 70 });
+            campaign.Move("b", new SessionAvatar { x = 20 });
+            var pose = Rider();
+            Assert.That((pose.x, pose.z, pose.yaw, pose.carrierId), Is.EqualTo((7f, 3f, 70f, helper.id)));
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Release, null), Is.True);
+            Assert.That(Rider().carrierId, Is.Null);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Offer, passenger.id), Is.True);
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Accept, helper.id), Is.True);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Release, null), Is.True);
+            Assert.That(Rider().carrierId, Is.Null);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Offer, passenger.id), Is.True);
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Accept, helper.id), Is.True);
+            campaign.Disconnect("a");
+            Assert.That(Rider().carrierId, Is.Null);
+        }
+
+        [Test]
+        public void OnlyACollapsedPassengerCanBePickedUpWithoutAnAnswer()
+        {
+            var campaign = new VillageCampaign(Rules(), Sites, 0f, 0f);
+            campaign.Connect("a", "하나", out var helper);
+            campaign.Connect("b", "둘", out var passenger);
+            Incarnate(campaign, "a");
+            Incarnate(campaign, "b");
+            campaign.Move("b", new SessionAvatar { restPose = (int)WorkerRestPose.LieDown });
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Offer, passenger.id), Is.False);
+            campaign.Move("b", new SessionAvatar { restPose = (int)WorkerRestPose.Collapse });
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Offer, helper.id), Is.False);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Offer, passenger.id), Is.True);
+            var rider = campaign.Avatars().Single(a => a.id == passenger.id);
+            Assert.That(rider.carrierId, Is.EqualTo(helper.id));
+            Assert.That(rider.carryOffer, Is.Null.Or.Empty);
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Release, null), Is.True);
+            Assert.That(campaign.Avatars().Single(a => a.id == passenger.id).carrierId, Is.Null.Or.Empty);
+        }
+
+        [Test]
         public void MissingGarmentStaysInStorageAcrossReconnectionWithoutAllowingUnknownLiveEquipment()
         {
             var rules = Rules();

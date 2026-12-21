@@ -196,7 +196,7 @@ namespace Workerborn
             return null;
         }
 
-        internal bool TryIgnitionPoint(Vector2 screen, out Vector3 point, out VillageFacility facility)
+        internal bool TryPlacementPoint(Vector2 screen, out Vector3 point, out VillageFacility facility)
         {
             facility = null;
             point = default;
@@ -294,7 +294,7 @@ namespace Workerborn
             }
 
             var ui = hoveredUi = UiAt(cursor);
-            if (game.IsAppearanceEditing || game.DialogueBlocksInput || game.IgnitionInput)
+            if (game.IsAppearanceEditing || game.DialogueBlocksInput || game.WorldToolInput)
             {
                 // Keep the UI and camera live without highlighting targets
                 // behind the editor or during a scripted conversation.
@@ -388,6 +388,11 @@ namespace Workerborn
 
             if (ui == null || ui.GetComponentInParent<WorldContextView>() == null)
                 game.Hud.CloseWorldContext();
+            if (worker.RidingPerson && !overUi && TryMovementPoint(cursor, out _))
+            {
+                worker.LeavePiggyback();
+                return;
+            }
             if (!game.Hud.AllowsGroundItems)
                 return;
             if (game.Hud.IsHoldingItem)

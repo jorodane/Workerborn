@@ -151,7 +151,7 @@ namespace Workerborn
             var cancel = skillBubble.gameObject.AddComponent<Button>();
             cancel.transition = Selectable.Transition.None;
             balloon.Icon.raycastTarget = true;
-            cancel.onClick.AddListener(() => CancelSkill(false));
+            cancel.onClick.AddListener(() => CancelSkill());
             skillWorldHeight = balloon.WorldHeight;
             skillBubble.gameObject.SetActive(false);
             var tooltip = Instantiate(library.WorldTooltip, transform);
@@ -290,12 +290,12 @@ namespace Workerborn
                 return;
             if (WorkerbornInput.Pressed("Gameplay/Cancel"))
             {
-                if (!CloseFocusedWindow() && !CancelSkill(true) && !game.IgnitionInput)
+                if (!CloseFocusedWindow() && !game.CancelPlacement() && !CancelSkill() && !game.WorldToolInput)
                     OpenWindow("system")?.Refresh();
                 return;
             }
 
-            if (game.DialogueBlocksInput || game.IgnitionInput || CookingOpen)
+            if (game.DialogueBlocksInput || game.WorldToolInput || CookingOpen)
                 return;
             if (WorkerbornInput.Pressed("Gameplay/Inventory"))
                 ToggleWindow("inventory");
@@ -624,6 +624,7 @@ namespace Workerborn
             for (int index = windowFocus.Count - 1; index >= 0; index--)
             {
                 var view = windowFocus[index];
+                if (view is CookingWindowView kitchen && kitchen.IsOpen && kitchen.CloseBook()) return true;
                 if (view == null || !view.IsOpen)
                 {
                     windowFocus.RemoveAt(index);

@@ -19,14 +19,25 @@ MonoBehaviour:
     servingMl: 300
     waterCapacityMl: 1800
     bowlCount: 4
+    categories: 00000000
     recipes:
     - id: mushroom_soup
       title: 버섯 수프
+      undercookedNote: 버섯이 조금 우러난 것 같다.
+      idealNote: 버섯 향이 국물에 깊이 배었다.
+      knownByDefault: 1
+      category: 0
+      heatPerPass: 60
+      instructions:
+      - 숲버섯 한 개를 깨끗이 손질합니다.
+      - 손질한 숲버섯과 물 300 mL를 솥에 넣고 끓입니다.
+      - 바닥에 눌어붙지 않도록 저어 가며 뭉근하게 익힙니다.
+      - 버섯 향이 충분히 우러나면 그릇에 담습니다.
       flavor: 1
       minimumMl: 400
       tolerancePercent: 2
       ratios:
-      - {id: mushroom, parts: 1}
+      - {id: mushroom, parts: 1, checkDoneness: 1, minCooked: 88, maxCooked: 100, heatRate: 1}
       - {id: water, substitute: mushroom_stock, parts: 3}
       steps:
       - {motion: 0}
@@ -36,11 +47,14 @@ MonoBehaviour:
       nourishment: 0.36
     - id: mushroom_stock
       title: 버섯 육수
+      instructions:
+      - 숲버섯 한 개에 물 500 mL를 붓습니다.
+      - 향이 우러나도록 끓이고 국자로 떠냅니다.
       flavor: 2
       minimumMl: 600
       tolerancePercent: 2
       ratios:
-      - {id: mushroom, parts: 1}
+      - {id: mushroom, parts: 1, checkDoneness: 1, minCooked: 88, maxCooked: 100, heatRate: 1}
       - {id: water, parts: 5}
       steps:
       - {motion: 1}
@@ -49,6 +63,10 @@ MonoBehaviour:
       nourishment: 0.08
     - id: potato_hash
       title: 감자 달걀 볶음
+      category: 1
+      instructions:
+      - 감자를 한입 크기로 썹니다.
+      - 달걀을 풀어 넣고 노릇해질 때까지 뒤집어 줍니다.
       flavor: 2
       minimumMl: 200
       tolerancePercent: 2

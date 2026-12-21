@@ -79,6 +79,13 @@ MonoBehaviour:
     - destination: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
       requirements: []
       requireDialogueCompletion: 1
+      rescues:
+      - afterLines: 2
+        passenger: campwoodcutter
+        carrier: campcook
+      - afterLines: 4
+        passenger: camphunter
+        carrier: ''
       lines:
       - partnerSpeaks: 1
         text: ……그래도 멈추면 안 돼. 내 발자국 보여? 거기만 보고 와.
@@ -87,13 +94,13 @@ MonoBehaviour:
         text: 네 뒤에 바로 붙어 있는데도…… 자꾸 네가 안 보여.
         gesture: 0
       - partnerSpeaks: 1
-        text: 내 목소리는 들리지? 하나, 둘…… 한 발만 더.
+        text: 키어런! ……내가 업을게. 넌 니브 곁에 있어 줘.
         gesture: 0
       - partnerSpeaks: 0
-        text: 모이라, 우리 아까도 저 나무 옆을 지나지 않았어?
+        text: 모이라, 니브도 발을 자꾸 헛디뎌. 이러다간……
         gesture: 0
       - partnerSpeaks: 1
-        text: ……나도 모르겠어. 이젠 돌아갈 길도 눈에 다 덮였어.
+        text: 니브! ……네가 니브를 업어 줘. 내가 앞장설게.
         gesture: 0
       - partnerSpeaks: 1
         text: 잠깐. 저기 나뭇가지가 안 흔들려. 바위 뒤로 가 보자.

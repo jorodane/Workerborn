@@ -122,7 +122,7 @@ namespace Workerborn
                 OpenQuestDetail(page);
             else if ((!WorldActionsLocked || IsShopOpen) && item.Spec.EquipmentSlot != EquipmentSlot.None)
                 game.Perform(() => game.State.TryEquip(item.Id));
-            else if (!WorldActionsLocked && game.Worker.CanPerformWorldActions && game.State.IsMeal(item))
+            else if (!WorldActionsLocked && game.Worker.CanPerformWorldActions && game.State.CanConsume(item))
                 game.Worker.CommandEat(item.Id);
             else if (!WorldActionsLocked && game.Worker.CanPerformWorldActions && item.Spec.HealthRestore > 0)
                 game.Perform(() => game.State.TryDrinkPotion(item.Id));
@@ -192,7 +192,7 @@ namespace Workerborn
                 bool document = game.State.TryGetDocumentPage(item.ItemId, out _);
                 var spec = item.Spec;
                 string use = document ? "펼치기" : spec.TaughtSkill.HasValue ? "읽기" :
-                    spec.EquipmentSlot != EquipmentSlot.None ? "장착" : game.State.IsMeal(item) || spec.HealthRestore > 0 ? "사용" : null;
+                    spec.EquipmentSlot != EquipmentSlot.None ? "장착" : game.State.CanConsume(item) ? (item.Condition.contents.id == VesselContents.Water ? "마시기" : "먹기") : spec.HealthRestore > 0 ? "사용" : null;
                 if (use != null)
                     actions.Add(new WorldContextAction(use, UseSelectedInventoryItem));
                 if (!WorldActionsLocked && spec.CapacityMl > 0)

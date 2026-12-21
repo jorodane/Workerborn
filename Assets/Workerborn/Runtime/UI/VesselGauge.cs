@@ -59,7 +59,20 @@ namespace Workerborn
         private readonly Image icon, flow;
         private readonly VesselGauge gauge;
         private readonly TMP_Text heading, progress, verb;
-        private string material;
+        private string material, targetName;
+        private int targetInitial, targetCapacity;
+        private readonly TMP_Text targetReading;
+        private readonly VesselGauge targetGauge;
+
+        internal void Counterpart(string name, int initial, int capacity)
+        {
+            targetName = name;
+            targetInitial = initial;
+            targetCapacity = capacity;
+            targetReading.enabled = capacity > 0;
+            root.sizeDelta = new Vector2(Width, capacity > 0 ? 197 : 146);
+            if (capacity == 0) targetGauge.Hide();
+        }
 
         internal TransferView(VillageHud hud)
         {
@@ -71,6 +84,8 @@ namespace Workerborn
             bg.raycastTarget = false;
             var font = hud.Library.ActionButton.GetComponentInChildren<TMP_Text>(true);
             Color ink = new Color32(29, 52, 61, 255);
+            targetReading = Label("Other vessel", root, font, 24, 131, Width - 48, 25, 17, ink, TextAlignmentOptions.Center);
+            targetGauge = new VesselGauge(root, 24, 160, Width - 48, 14);
             heading = Label("Material", root, font, 22, 13, 286, 28, 19, ink, TextAlignmentOptions.MidlineLeft);
             progress = Label("Reading", root, font, 303, 13, 204, 28, 18, ink, TextAlignmentOptions.MidlineRight);
             progress.enableAutoSizing = true;
@@ -93,8 +108,9 @@ namespace Workerborn
         {
             root.gameObject.SetActive(true);
             root.SetAsLastSibling();
-            root.localScale = Vector3.one * Mathf.Min(1, (size.x - 20) / Width, size.y / 220);
-            root.anchoredPosition = kitchen ? Vector2.zero : new Vector2(0, -size.y * .24f);
+            float width = kitchen ? size.x * .42f : size.x - 20;
+            root.localScale = Vector3.one * Mathf.Min(1, width / Width, size.y / 220);
+            root.anchoredPosition = kitchen ? new Vector2(-size.x * .28f, size.y * .06f) : new Vector2(0, -size.y * .24f);
             heading.text = title;
             material = id;
             icon.sprite = sprite;
@@ -106,6 +122,12 @@ namespace Workerborn
         {
             int moved = measure.Amount(elapsed);
             int ml = measure.Remaining(moved);
+            if (targetCapacity > 0)
+            {
+                int other = targetInitial + (measure.Pour ? moved : -moved);
+                targetGauge.Show(material, other, targetCapacity);
+                targetReading.text = $"{targetName}   {other:N0} / {targetCapacity:N0} mL   ·   {VesselGauge.Percent(other, targetCapacity)}";
+            }
             float approach = Mathf.Clamp01((float)(elapsed / TransferMeasure.Preparation));
             float fraction = (float)ml / measure.Capacity;
             float contact = Start + Span * (measure.Pour ? 1 - fraction : fraction);

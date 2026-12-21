@@ -5,6 +5,16 @@ namespace Workerborn
     public sealed partial class WorkerAnimation
     {
         private GameObject vesselProp;
+        private ItemDefinition heldVessel;
+        private VesselFill vesselFill;
+        private TransferMeasure vesselMeasure;
+        private string vesselMaterial;
+        private bool overVessel;
+
+        internal void AimVessel(Vector3 point)
+        {
+            vesselTarget = point;
+        }
         private Vector3 vesselTarget, vesselGrip;
         private bool reachingVessel, pouringVessel;
         private double reachTime;
@@ -15,11 +25,11 @@ namespace Workerborn
         private float drops;
         private bool powder;
 
-        internal void ReachWithVessel(ItemDefinition item, Vector3 point, TransferMeasure measure, string material)
+        private bool EquipVessel(ItemDefinition item)
         {
-            if (!humanoid || rig == null || item == null || item.WorldPrefab == null) return;
+            if (!humanoid || rig == null || item == null || item.WorldPrefab == null) return false;
             var hand = rig.GetBoneTransform(HumanBodyBones.RightHand);
-            if (hand == null) return;
+            if (hand == null) return false;
             ClearVessel();
             vesselProp = Instantiate(item.WorldPrefab, hand, false);
             foreach (var hit in vesselProp.GetComponentsInChildren<Collider>(true)) hit.enabled = false;
@@ -28,6 +38,16 @@ namespace Workerborn
             vesselGrip = item.VesselGrip;
             vesselProp.transform.localPosition = vesselGrip;
             vesselProp.transform.localScale *= item.HeldScale;
+            vesselFill = VesselFill.Attach(vesselProp, item, footingWorker?.Village?.Settings?.VesselLiquid);
+            return true;
+        }
+
+        internal void ReachWithVessel(ItemDefinition item, Vector3 point, TransferMeasure measure, string material, bool station = false)
+        {
+            if (!EquipVessel(item)) return;
+            overVessel = station;
+            vesselMeasure = measure;
+            vesselMaterial = material;
             vesselTarget = point;
             reachingVessel = true;
             pouringVessel = measure.Pour;
@@ -65,12 +85,42 @@ namespace Workerborn
             if (streamMaterial != null) Destroy(streamMaterial);
             stream = null;
             streamMaterial = null;
+            heldVessel = null;
+            vesselFill = null;
             vesselProp = null;
             reachingVessel = false;
         }
 
         private void PoseVessel()
         {
+            if (!reachingVessel && (vesselProp == null || heldVessel != null) &&
+                footingWorker != null && footingWorker.IsLocallyControlled)
+            {
+                var village = footingWorker.Village;
+                var entry = !riding && Gesture == WorkerGesture.None && RestPose == WorkerRestPose.None &&
+                    target == (int)WorkerMotion.Idle ? village?.Hud?.HeldVessel : null;
+                if (entry == null)
+                {
+                    if (heldVessel != null) ClearVessel();
+                    return;
+                }
+                var item = village.Settings.FindItem(entry.ItemId);
+                if (heldVessel == null || heldVessel != item || vesselProp == null)
+                {
+                    if (!EquipVessel(item)) return;
+                    heldVessel = item;
+                }
+                var handBone = rig.GetBoneTransform(HumanBodyBones.RightHand);
+                var direction = transform.forward;
+                ReachLimb(rig.GetBoneTransform(HumanBodyBones.RightUpperArm),
+                    rig.GetBoneTransform(HumanBodyBones.RightLowerArm), handBone,
+                    rig.GetBoneTransform(HumanBodyBones.Hips).position + direction * .3f +
+                        Vector3.up * .18f + transform.right * .22f, transform.right - direction * .5f);
+                vesselProp.transform.rotation = Quaternion.LookRotation(direction);
+                vesselProp.transform.position = handBone.position + vesselProp.transform.rotation * vesselGrip;
+                vesselFill?.Show(entry.Condition.contents.id, entry.Condition.contents.ml, entry.Spec.CapacityMl);
+                return;
+            }
             if (vesselProp == null) return;
             float weight = ReachWeight();
             if (rig == null || !humanoid || !reachingVessel && weight <= 0 || target != (int)WorkerMotion.Idle)
@@ -104,13 +154,27 @@ namespace Workerborn
             left.rotation = lr;
             right.rotation = rr;
             spine.rotation = Quaternion.AngleAxis(53 * bend, transform.right) * spine.rotation;
-            var grip = vesselTarget + Vector3.up * (pouringVessel ? .78f : .09f) + transform.right * .085f;
+            if (reachingVessel && vesselFill != null)
+            {
+                int moved = vesselMeasure.Amount(Time.unscaledTimeAsDouble - reachTime);
+                vesselFill.Show(vesselMaterial, vesselMeasure.Remaining(moved), vesselMeasure.Capacity);
+            }
+            var grip = overVessel ? vesselTarget + Vector3.up * (pouringVessel ? .31f : -.025f) :
+                vesselTarget + Vector3.up * (pouringVessel ? .78f : .09f) + transform.right * .085f;
             grip -= forward * vesselGrip.z;
             ReachLimb(shoulder, elbow, hand, Vector3.Lerp(hand.position, grip, weight), transform.right - forward * .5f);
             var prop = vesselProp.transform;
             prop.rotation = Quaternion.LookRotation(forward) *
                 Quaternion.Euler(pouringVessel ? 112 * weight : 16 * (1 - weight), 0, -8);
             prop.position = hand.position + prop.rotation * vesselGrip;
+            if (overVessel && !pouringVessel)
+            {
+                // Dip the bowl of the utensil through the surface, keeping the
+                // handle at the grasp point during the approach.
+                var contact = vesselTarget - Vector3.up * .022f;
+                prop.position = Vector3.Lerp(prop.position, contact, weight);
+                ReachLimb(shoulder, elbow, hand, prop.position - prop.rotation * vesselGrip, transform.right - forward * .5f);
+            }
             double pouringTime = Time.unscaledTimeAsDouble - reachTime - TransferMeasure.Preparation;
             if (stream != null && reachingVessel && pouringTime >= 0 && pouringTime < flowDuration)
                 PourFrom(prop.position);

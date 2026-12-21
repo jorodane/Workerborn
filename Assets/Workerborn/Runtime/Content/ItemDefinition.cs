@@ -50,7 +50,16 @@ namespace Workerborn
         private int ingredientMl;
         [SerializeField, Tooltip("Can be mounted over a fire with its contents.")]
         private bool cookware;
+        [SerializeField, Tooltip("Supported recipes when mounted. Leave empty to use the kitchen defaults.")]
+        private CookingCategory[] cookingCategories;
         [SerializeField] private Vector3 vesselGrip;
+        [SerializeField, Tooltip("Inside bottom, rim height, base radius and rim radius in prefab space.")]
+        private Vector4 vesselProfile;
+        [SerializeField] private Vector2 vesselCenter;
+        [SerializeField] private int fixedFoodSlot = -1;
+        internal Vector4 VesselProfile => vesselProfile;
+        internal Vector2 VesselCenter => vesselCenter;
+        internal int FixedFoodSlot => fixedFoodSlot;
         [SerializeField, Min(.01f)] private float heldScale = 1f;
         internal Vector3 VesselGrip => vesselGrip;
         internal float HeldScale => heldScale > 0 ? heldScale : 1f;
@@ -78,6 +87,6 @@ namespace Workerborn
 
         public ItemSpec ToSpec() => new ItemSpec(id, displayName, description, Mathf.Min(width, VillageState.InventoryColumns),
             height, maxStack, price, EquipmentSlot, healthRestore, teachesSkill ? taughtSkill : (SkillId?)null, maxDurability,
-            foodFullness, foodNourishment, DyeRegions.Select(definition => definition?.region), capacityMl, ingredientMl, cookware);
+            foodFullness, foodNourishment, DyeRegions.Select(definition => definition?.region), capacityMl, ingredientMl, cookware, cookingCategories);
     }
 }

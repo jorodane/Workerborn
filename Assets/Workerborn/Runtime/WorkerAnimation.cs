@@ -503,16 +503,29 @@ namespace Workerborn
             foodInHand = null;
         }
 
-        internal void SetRiding(VillageMount mount, Transform riderVisual = null)
+        private AnimationClip SetRidePose(bool active, AnimationClip pose)
         {
-            riding = mount != null;
-            if (!riding || !graph.IsValid())
-                return;
+            riding = active;
+            if (!riding || !graph.IsValid()) return null;
             SkipStandUp();
+            StopEmote();
             SetGesture(WorkerGesture.None);
-            AnimationClip pose = mount.RiderPose != null ? mount.RiderPose : clips[0].GetAnimationClip();
+            if (pose == null) pose = clips[0].GetAnimationClip();
             BindClip(RideInput, pose, sampled: true);
             clips[RideInput].SetTime(0d);
+            if (mountFootPose.IsValid())
+            {
+                var feet = mountFootPose.GetJobData<MountFootPose>();
+                feet.Enabled = 0;
+                mountFootPose.SetJobData(feet);
+            }
+            return pose;
+        }
+
+        internal void SetRiding(VillageMount mount, Transform riderVisual = null)
+        {
+            var pose = SetRidePose(mount != null, mount != null ? mount.RiderPose : null);
+            if (pose == null) return;
             if (!humanoid || !pose.isHumanMotion || riderVisual == null)
                 return;
 
@@ -611,6 +624,7 @@ namespace Workerborn
 
         private void LateUpdate()
         {
+            PosePiggyback();
             PoseSeatedReach();
             PoseFanningHand();
             PoseVessel();
@@ -725,6 +739,7 @@ namespace Workerborn
 
         private void Update()
         {
+            RestorePassengerHips();
             RestoreSeatedSpine();
             if (!graph.IsValid())
                 return;
@@ -801,7 +816,12 @@ namespace Workerborn
             emote = default;
         }
 
-        private void OnDisable() => RestoreSeatedSpine();
+        private void OnDisable()
+        {
+            RestorePassengerHips();
+            RestoreSeatedSpine();
+            ClearVessel();
+        }
 
         private void OnDestroy()
         {

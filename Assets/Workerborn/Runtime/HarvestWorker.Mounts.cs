@@ -30,7 +30,7 @@ namespace Workerborn
         internal bool CanDismountForWork => workAfterDismount is { } work && CanRideToWork(work);
         private WorldInteractable MountedWorkTarget => mountedApproach?.Target.Target ?? workAfterDismount?.Target.Target;
 
-        internal bool CanMount => CurrentMount == null && CarriedLogs == 0 &&
+        internal bool CanMount => !RidingPerson && Passenger == null && CurrentMount == null && CarriedLogs == 0 &&
             CharacterState is { AwaitingIncarnation: false, Health: > 0 };
 
         private float TravelSpeed(bool walking) => CurrentMount != null ? CurrentMount.Speed(walking) :

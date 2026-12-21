@@ -141,6 +141,7 @@ namespace Workerborn
         public long experience;
         public long totalLevel = 1;
         public int ap;
+        public string[] learnedRecipes;
         public SkillRankSave[] skillRanks = Array.Empty<SkillRankSave>();
         public int career;
         public int lifetimeHarvests;
@@ -1049,6 +1050,7 @@ namespace Workerborn
                 experience = Experience,
                 totalLevel = TotalLevel,
                 ap = AP,
+                learnedRecipes = new List<string>(learnedRecipes).ToArray(),
                 skillRanks = ExportSkills(),
                 career = Career,
                 lifetimeHarvests = LifetimeHarvests,
@@ -1186,6 +1188,8 @@ namespace Workerborn
             state.ApplyHomeBedClaims(save.homeBedClaims);
             state.RestoreNeedState(save);
             state.RestoreSkills(save);
+            foreach (var id in save.learnedRecipes ?? Array.Empty<string>())
+                state.LearnRecipe(id);
             state.RestoreHarvestAcquisitions(save);
             if (save.itemShortcuts != null)
                 for (int index = 0; index < Math.Min(save.itemShortcuts.Length, ShortcutCount); index++)

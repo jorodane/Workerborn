@@ -57,7 +57,7 @@ namespace Workerborn
 
         private void OpenIgnition()
         {
-            if (IgnitionInput || IsWorldTransitioning || AwaitingWorldCommand || State.RankOf(SkillId.Ignition) < 1 ||
+            if (WorldToolInput || IsWorldTransitioning || AwaitingWorldCommand || State.RankOf(SkillId.Ignition) < 1 ||
                 !worker.AcceptsInteractionCommands || !worker.CanPerformWorldActions || worker.CarriedLogs > 0 ||
                 hud.WorldActionsLocked || hud.IsHoldingItem || hud.IsChatTyping)
                 return;
@@ -75,8 +75,8 @@ namespace Workerborn
                 .OrderBy(r => r.rank).Select(r =>
                 {
                     int count = State.Inventory.AvailableCount(r.material);
-                    return new SkillChoice(r.id, r.title, Settings.FindSkill(SkillId.Ignition)?.Icon,
-                        $"{ItemCatalog.Get(r.material).Name}   {count} / {r.quantity}", "배치하기", count >= r.quantity,
+                    return new SkillChoice(r.id, r.title, Settings.FindSkill(SkillId.Ignition)?.ChoiceIcon(r.id),
+                        new[] { QuestObjective.Item(r.material, count, r.quantity) }, "배치하기", count >= r.quantity,
                         () => AimFire(r));
                 }).ToArray();
             hud.BeginChoice(SkillId.Ignition, choices, CancelIgnition);
@@ -86,20 +86,41 @@ namespace Workerborn
         {
             selectedEmber = recipe;
             ignition = IgnitionStep.Aim;
-            hud.EnterPlacement(() =>
+            hud.CommitChoice();
+            hud.AimEmber(recipe);
+            HeatSource candidate = default;
+            BeginPlacement(Settings.CampfirePrefab, recipe.scale, (point, fixture, yaw) =>
+            {
+                string reason = SelectFireTarget(point, fixture, out candidate);
+                candidate.yaw = fixture == null ? yaw : fixture.transform.eulerAngles.y;
+                return new PlacementPose(FirePosition(candidate), candidate.yaw, reason, fixture != null);
+            }, pose => ApproachFire(candidate), () =>
             {
                 ignition = IgnitionStep.Choose;
                 hud.CloseIgnition();
                 hud.LeavePlacement();
+            }, pose =>
+            {
+                aimedPose = pose;
+                hud.FireHint(pose == null ? "평평한 땅이나 시설을 고르세요.  ·  Esc 취소" :
+                    pose.Value.Obstacle ?? (pose.Value.Socket ? "클릭해서 시설에 불붙이기  ·  Esc 취소" :
+                    $"클릭 배치  ·  Q / E 회전 {pose.Value.Yaw:0}°  ·  Esc 취소"));
             });
-            hud.AimEmber(recipe);
         }
+
+        private PlacementPose? aimedPose;
 
         private Vector3 FirePosition(HeatSource source)
         {
             if (!string.IsNullOrEmpty(source.facility) && fireFacilities.TryGetValue(source.facility, out var fixture) && fixture != null)
                 return fixture.FlameAnchor.position;
             return SurfacePosition(source.point.x, source.point.z);
+        }
+
+        internal CampfireView FireView(FirePoint point)
+        {
+            int index = State.KitchenIndex(point);
+            return index >= 0 && index < activeFires.Count ? activeFires[index] : null;
         }
 
         private void UpdateIgnition()
@@ -116,6 +137,7 @@ namespace Workerborn
                 var fire = State.Fires[i];
                 if (i < activeFires.Count && activeFires[i].Represents(fire))
                 {
+                    activeFires[i].RefreshContents(fire.kitchen);
                     activeFires[i].Burn(State.IsLit(fire) ? 1f : 0f);
                     continue;
                 }
@@ -141,19 +163,8 @@ namespace Workerborn
             switch (ignition)
             {
                 case IgnitionStep.Aim:
-                    if (WorkerbornInput.TryGetPointerPosition(out var cursor) &&
-                        targeting.TryIgnitionPoint(cursor, out var point, out var facility))
-                    {
-                        var reason = SelectFireTarget(point, facility, out var source);
-                        valid = reason == null;
-                        aim = valid ? FirePosition(source) : point;
-                        hud.FireHint(reason ?? (string.IsNullOrEmpty(source.facility)
-                            ? "클릭해서 모닥불 놓기   ·   Esc 취소" : "클릭해서 시설에 불붙이기   ·   Esc 취소"));
-                        if (valid && WorkerbornInput.Pressed("Gameplay/Interact"))
-                            ApproachFire(source);
-                    }
-                    else
-                        hud.FireHint("평평한 땅이나 불을 붙일 시설을 고르세요.  ·  Esc 취소");
+                    aim = aimedPose?.Position;
+                    valid = aimedPose.HasValue && aimedPose.Value.Obstacle == null;
                     break;
                 case IgnitionStep.Approach:
                     aim = FirePosition(fireTarget);
@@ -204,13 +215,13 @@ namespace Workerborn
             return State.IgnitionObstacle(source);
         }
 
-        private void ApproachFire(HeatSource source)
+        private bool ApproachFire(HeatSource source)
         {
             var center = FirePosition(source);
             if (string.IsNullOrEmpty(source.facility) && !worker.TryRestFooting(center, .5f, out _))
             {
                 hud.ShowToast("이곳은 모닥불을 놓기 어려워요.");
-                return;
+                return false;
             }
             Vector3 toward = worker.StandingPosition - center;
             toward.y = 0;
@@ -219,13 +230,14 @@ namespace Workerborn
             if (!worker.TryRestBeside(center, toward.normalized * 1.08f, HarvestWorker.GroundSitRadius, out fireSeat))
             {
                 hud.ShowToast("불 앞에 앉을 공간이 필요해요.");
-                return;
+                return false;
             }
             fireTarget = source;
-            hud.CommitChoice();
             ignition = IgnitionStep.Approach;
+            worker.Cancel();
             worker.CommandMove(fireSeat);
             hud.FireHint("불을 피울 자리로 이동 중  ·  Esc 취소");
+            return true;
         }
 
         private FirePoint PlayerPoint => new(worker.StandingPosition.x, worker.StandingPosition.z);
@@ -316,6 +328,7 @@ namespace Workerborn
                 worker.Cancel();
             if (previewFire != null)
                 Destroy(previewFire.gameObject);
+            if (ignition == IgnitionStep.Aim) CancelPlacement(false);
             hud.EndChoice();
             hud.CloseIgnition();
             fanning = null;

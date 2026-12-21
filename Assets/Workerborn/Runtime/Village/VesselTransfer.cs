@@ -53,6 +53,8 @@ namespace Workerborn
             var portion = remaining.Take(amount);
             if (!destination.Empty)
             {
+                if (portion.preparation?.Length > 0 || destination.preparation?.Length > 0)
+                    portion.preparation = IngredientState.Combine(new[] { destination, portion });
                 portion.ml += destination.ml;
                 portion.saltMg += destination.saltMg;
                 portion.ingredients = (destination.ingredients ?? Array.Empty<string>())

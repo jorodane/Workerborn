@@ -15,7 +15,7 @@ namespace Workerborn
     internal enum SessionMessage
     {
         Hello = 1, Welcome, Checkpoint, Move, Command, World, Profile, Error, Leave, Chat, Ping, Pong,
-        RemoveClient, DiscoverWorld, Administration, GroundTransfer, GatheredDrops, GroundItems, TimberWork, TimberImpact, TimberLanding, Mount, Conversation, ItemHandoff, ItemHandoffOffer, ItemHandoffReady, HarvestLease
+        RemoveClient, DiscoverWorld, Administration, GroundTransfer, GatheredDrops, GroundItems, TimberWork, TimberImpact, TimberLanding, Mount, Conversation, ItemHandoff, ItemHandoffOffer, ItemHandoffReady, HarvestLease, Carry
     }
 
     [Serializable]
@@ -71,7 +71,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 50;
+        public const int ProtocolVersion = 51;
         public const string MenuScene = "MainMenu";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;
@@ -1016,6 +1016,9 @@ namespace Workerborn
                     break;
                 case SessionMessage.TimberWork:
                     TimberCommand(connection.Identity, packet, connection);
+                    break;
+                case SessionMessage.Carry:
+                    authority.RequestCarry(connection.Identity, (CarryRequest)packet.value, packet.argument);
                     break;
                 case SessionMessage.Mount:
                     MountCommand(connection.Identity, packet, connection);

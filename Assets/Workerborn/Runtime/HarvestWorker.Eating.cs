@@ -14,7 +14,8 @@ namespace Workerborn
 
         internal bool CommandEat(int entryId)
         {
-            if (IsEating || village == null || village.IsWorldTransitioning || !CanPerformWorldActions || !AcceptsMovementCommands ||
+            if (IsEating || village == null || village.IsWorldTransitioning || !CanPerformWorldActions ||
+                (!AcceptsMovementCommands && !(IsLocallyControlled && village.Hud.CookingOpen && !village.AwaitingWorldCommand && !IsReplica)) ||
                 CarriedLogs > 0 || IsResting)
                 return false;
             var entry = CharacterState.Inventory.Find(entryId);

@@ -56,6 +56,8 @@ namespace Workerborn.Tests
             CookingPoint[] path = null)
         {
             var fire = state.Fires.Single();
+            if (action == CookingAction.Season && entry == 0)
+                entry = state.Inventory.Entries.FirstOrDefault(e => e.ItemId == ItemIds.Salt)?.Id ?? 0;
             if (action == CookingAction.Add && entry == 0)
                 entry = state.Inventory.Entries.First(e => e.ItemId == ItemIds.Mushroom).Id;
             return new KitchenCommand { point = fire.point, revision = fire.kitchen?.revision ?? 0, action = action,
@@ -77,6 +79,102 @@ namespace Workerborn.Tests
             Do(state, CookingAction.Gesture, path: Stir);
             Do(state, CookingAction.PortionAll);
             Assert.That(state.SupperBowls, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void SuppliesBecomeAnInventoryVesselOnlyOnceAndLiquidIsConserved()
+        {
+            var state = Start();
+            Do(state, CookingAction.TakeJug);
+            var jug = state.Inventory.Entries.Single(e => e.ItemId == ItemIds.WaterJug);
+            Assert.That(jug.Condition.contents.ml, Is.EqualTo(1800));
+            Assert.That(state.TryCook(Command(state, CookingAction.RefillWater), Point), Is.False);
+            Assert.That(state.TryCook(Command(state, CookingAction.TakeJug), Point), Is.False);
+            Assert.That(state.TryCook(Command(state, CookingAction.PourWater, 50), Point), Is.False);
+            Do(state, CookingAction.Pour, 375, jug.Id);
+            Do(state, CookingAction.TakeLadle);
+            int ladle = state.Inventory.Entries.Single(e => e.ItemId == ItemIds.Ladle).Id;
+            Do(state, CookingAction.Draw, 70, ladle);
+            var saved = VillageState.Restore(state.Export(), state.Rules);
+            Assert.That(saved.KitchenAt(Point).Volume, Is.EqualTo(305));
+            Assert.That(saved.Inventory.Find(ladle).Condition.contents.ml, Is.EqualTo(70));
+            Assert.That(saved.Inventory.Find(jug.Id).Condition.contents.ml, Is.EqualTo(1425));
+            Assert.That(saved.TryCook(Command(saved, CookingAction.TakeJug), Point), Is.False);
+            Assert.That(saved.TryEatFood(ladle), Is.True);
+            Assert.That(saved.Inventory.Find(ladle).Condition.contents.Empty, Is.True);
+            Assert.That(saved.Inventory.Count(ItemIds.Ladle), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CookingAndTastingUseTheRecipesOwnDonenessAndActualVesselVolume()
+        {
+            var state = Start();
+            var rules = state.Rules.Kitchen;
+            var dish = rules.recipes[0];
+            var mushroom = dish.ratios[0];
+            dish.heatPerPass = 48;
+            dish.undercookedNote = "버섯이 조금 우러난 것 같다.";
+            mushroom.checkDoneness = true;
+            mushroom.minCooked = 90;
+            Assert.That(state.KnowsRecipe(dish), Is.False);
+            Assert.That(dish.Directions(rules), Does.Contain("물 300 mL"));
+            Assert.That(dish.Ingredients(rules), Does.Contain("숲버섯 1개"));
+            Do(state, CookingAction.Add, 3);
+            Do(state, CookingAction.PourWater, 900);
+            Assert.That(dish.Percentages(rules, state.KitchenAt(Point)), Does.Contain("75% / 75%"));
+            Do(state, CookingAction.Begin);
+            Do(state, CookingAction.Gesture, path: Slice);
+            Do(state, CookingAction.Gesture, path: Stir);
+            var pot = state.KitchenAt(Point);
+            Assert.That(new Tasting(dish, pot.output).Result, Is.EqualTo(CookingResult.Raw));
+            Do(state, CookingAction.TakeLadle);
+            int ladle = state.Inventory.Entries.Single(e => e.ItemId == ItemIds.Ladle).Id;
+            Do(state, CookingAction.Portion, 150, ladle);
+            int start = state.Fullness;
+            Assert.That(state.TryEatFood(ladle), Is.True);
+            Assert.That(state.LastMessage, Does.Contain("조금 우러난").And.Contain("싱거운"));
+            Assert.That(state.Fullness, Is.EqualTo(start + 10));
+            Assert.That(state.Inventory.Find(ladle).Condition.contents.Empty, Is.True);
+            Do(state, CookingAction.CookLonger, path: Stir);
+            var restored = VillageState.Restore(state.Export(), state.Rules);
+            Assert.That(restored.KnowsRecipe(dish), Is.True);
+            Assert.That(restored.KnowsRecipe(rules.recipes[1]), Is.False);
+            var portion = restored.KitchenAt(Point).output;
+            Assert.That(new Tasting(dish, portion).Result, Is.EqualTo(CookingResult.Ideal));
+            mushroom.minCooked = 0;
+            mushroom.maxCooked = 10;
+            Assert.That(new Tasting(dish, portion).Result, Is.EqualTo(CookingResult.Overdone));
+            dish.category = CookingCategory.Cold;
+            var fresh = dish.Finish(new KitchenState { inputs = new[] { new VesselContents { id = ItemIds.Mushroom, ml = 100 } } });
+            Assert.That(new Tasting(dish, fresh).Result, Is.EqualTo(CookingResult.Ideal));
+            rules.categories = new[] { CookingCategory.Boil };
+            Assert.That(rules.Supports(dish), Is.False);
+            var pan = new ItemSpec("pan", "Pan", "", 1, 1, 1, 1, capacityMl: 200,
+                cookware: true, cookingCategories: new[] { CookingCategory.Fry });
+            Assert.That(pan.SupportsCooking(CookingCategory.Fry, rules.categories), Is.True);
+            Assert.That(pan.SupportsCooking(CookingCategory.Boil, rules.categories), Is.False);
+        }
+
+        [Test]
+        public void DecantingKeepsTheDonenessOfEachIngredientThroughTheNextRecipe()
+        {
+            var pot = new KitchenState
+            {
+                inputs = new[]
+                {
+                    new VesselContents { id = "stock", ml = 100, preparation = new[] { new IngredientState { id = "mushroom", cooked = 40 } } },
+                    new VesselContents { id = "stock", ml = 200, preparation = new[] { new IngredientState { id = "mushroom", cooked = 100 } } }
+                }
+            };
+            var mixture = pot.Mixture("stock");
+            Assert.That(mixture.preparation.Single().cooked, Is.EqualTo(80));
+            var ladle = default(VesselContents);
+            Assert.That(VesselTransfer.Move(ref mixture, ref ladle, 150, 100), Is.True);
+            pot.inputs = new[] { ladle, new VesselContents { id = "potato", ml = 150 } };
+            var result = new DishRecipe { id = "stew", heatPerPass = 15 }.Finish(pot);
+            Assert.That(result.preparation.Single(s => s.id == "mushroom").cooked, Is.EqualTo(95));
+            Assert.That(result.preparation.Single(s => s.id == "potato").cooked, Is.EqualTo(15));
+            Assert.That(mixture.preparation.Single().cooked, Is.EqualTo(80));
         }
 
         [Test]
@@ -118,6 +216,8 @@ namespace Workerborn.Tests
             Do(s, CookingAction.Pour, 300, water.Id);
             Do(s, CookingAction.PourWater, 200);
             Do(s, CookingAction.Add, 1);
+            Assert.That(s.TryCook(Command(s, CookingAction.Season, 1), Point), Is.False);
+            Assert.That(s.Inventory.TryAdd(ItemIds.Salt, 4), Is.True);
             for (int i = 0; i < 3; ++i) Do(s, CookingAction.Season, 1);
             Do(s, CookingAction.Begin);
             Do(s, CookingAction.Gesture, path: Stir);
@@ -159,8 +259,10 @@ namespace Workerborn.Tests
             Do(state, CookingAction.Undo);
             Assert.That(state.Inventory.AvailableCount(ItemIds.Mushroom), Is.EqualTo(6));
             Do(state, CookingAction.PourWater, 1800);
-            Do(state, CookingAction.RefillWater);
-            Do(state, CookingAction.PourWater, 600);
+            Assert.That(state.TryCook(Command(state, CookingAction.RefillWater), Point), Is.False);
+            Assert.That(state.Inventory.TryAdd(ItemIds.WaterJug, 1, new EquipmentCondition
+                { contents = new VesselContents { id = VesselContents.Water, ml = 600 } }), Is.True);
+            Do(state, CookingAction.Pour, 600, state.Inventory.Entries.Single(i => i.ItemId == ItemIds.WaterJug).Id);
             Assert.That(state.TryCook(Command(state, CookingAction.Add, 1), Point), Is.False);
             Assert.That(state.TryCook(Command(state, CookingAction.Begin), Point), Is.False);
             Assert.That(state.Inventory.AvailableCount(ItemIds.Mushroom), Is.EqualTo(6));

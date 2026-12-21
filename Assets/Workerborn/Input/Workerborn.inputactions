@@ -256,6 +256,24 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "PlacementLeft",
+                    "type": "Button",
+                    "id": "a411b1b9-50b7-491b-a8f1-1a018b15aa74",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "PlacementRight",
+                    "type": "Button",
+                    "id": "704f6aa4-dc2b-4477-93ca-417f49421b67",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -685,6 +703,28 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Shortcut0",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e8603d8d-2d2f-444e-85dd-5d7d30b2d4ae",
+                    "path": "<Keyboard>/q",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "PlacementLeft",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "62eee960-e016-4d10-a853-447d0ca2ec5e",
+                    "path": "<Keyboard>/e",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "PlacementRight",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

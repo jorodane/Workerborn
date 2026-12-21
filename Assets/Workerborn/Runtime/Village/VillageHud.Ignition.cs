@@ -59,7 +59,7 @@ namespace Workerborn
         }
 
         private SkillId? casting;
-        private Action cancelCast, cancelPlacement;
+        private Action cancelCast;
         private GameObject choicesView;
 
         internal void BeginChoice(SkillId skill, SkillChoice[] choices, Action cancel)
@@ -76,37 +76,27 @@ namespace Workerborn
 
         internal void CommitChoice()
         {
-            cancelPlacement = null;
             if (choicesView != null) choicesView.SetActive(false);
         }
 
         internal void EndChoice()
         {
             casting = null;
-            cancelCast = cancelPlacement = null;
+            cancelCast = null;
             if (choicesView == null) return;
             choicesView.SetActive(false);
             Destroy(choicesView);
             choicesView = null;
         }
 
-        internal void EnterPlacement(Action back)
-        {
-            cancelPlacement = back;
-            choicesView.SetActive(false);
-        }
-
         internal void LeavePlacement()
         {
-            cancelPlacement = null;
             if (choicesView != null) choicesView.SetActive(true);
         }
 
-        private bool CancelSkill(bool back)
+        private bool CancelSkill()
         {
-            if (back && cancelPlacement != null)
-                cancelPlacement();
-            else if (cancelCast != null)
+            if (cancelCast != null)
                 cancelCast();
             else
                 return game.Worker.TryCancelActiveSkill();

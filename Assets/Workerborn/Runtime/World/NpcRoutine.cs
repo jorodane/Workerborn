@@ -118,7 +118,7 @@ namespace Workerborn
 
         internal void TickSchedule()
         {
-            if (game == null || !game.CanRunNpcSchedules)
+            if (game == null || !game.CanRunNpcSchedules || character != null && (character.RidingPerson || game.HoldingWalk(character)))
                 return;
             if (!IsAvailableResident)
             {
@@ -597,6 +597,24 @@ namespace Workerborn
             follower.SharesMap(character.StandingPosition) &&
             follower.InReach(character.StandingPosition, npc.InteractionDistance + .25f) &&
             follower.HasDirectPathTo(character);
+
+        internal Vector3? AssignedRestSite(Vector3 origin)
+        {
+            questState = game.NpcQuestState(character.CharacterId);
+            if (questState?.Posture != QuestPosture.Collapse) return null;
+            Vector3? best = null;
+            float limit = 6f;
+            foreach (var facility in FindObjectsByType<VillageFacility>(FindObjectsSortMode.None))
+            {
+                if (!MatchesFacility(facility, questState.Facility)) continue;
+                var point = new FacilityTarget(facility, questState.Activity, standingOffset: questState.StandingOffset).Position;
+                float distance = Vector3.Distance(origin, point);
+                if (distance >= limit) continue;
+                best = point;
+                limit = distance;
+            }
+            return best;
+        }
 
         internal void EnterWalkCheckpoint(QuestWalkCheckpoint checkpoint)
         {

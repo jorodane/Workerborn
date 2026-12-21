@@ -28,3 +28,4 @@ MonoBehaviour:
   cookware: 0
   vesselGrip: {x: 0, y: 0, z: 0.21}
   heldScale: 1.4
+  vesselProfile: {x: 0.01, y: 0.038, z: 0.016, w: 0.032}

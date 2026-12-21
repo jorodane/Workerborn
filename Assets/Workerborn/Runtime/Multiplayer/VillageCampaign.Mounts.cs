@@ -4,6 +4,8 @@ using System.Linq;
 
 namespace Workerborn
 {
+    internal enum CarryRequest { Offer, Accept, Decline, Release }
+
     [Serializable]
     public sealed class MountSave
     {
@@ -40,6 +42,87 @@ namespace Workerborn
         private MountSave[] CaptureParkedMounts() => mountGround == null ? savedMounts :
             mounts.Values.Select(entry => entry.Pose.ParkedCopy()).ToArray();
 
+        private bool BusyCarrying(SessionAvatar avatar) => !string.IsNullOrEmpty(avatar.carrierId) ||
+            avatars.Values.Any(other => other.carrierId == avatar.id);
+
+        private void ClearCarry(SessionAvatar avatar)
+        {
+            avatar.carrierId = avatar.carryOffer = null;
+            foreach (var other in avatars.Values)
+            {
+                if (other.carrierId == avatar.id) other.carrierId = null;
+                if (other.carryOffer == avatar.id) other.carryOffer = null;
+            }
+        }
+
+        private bool AvailableForCarry(SessionAvatar avatar, bool asPassenger = false)
+        {
+            var profile = FindCharacter(avatar.id);
+            return profile != null && !profile.character.awaitingIncarnation && profile.character.health > 0 &&
+                string.IsNullOrEmpty(profile.character.interior.id) && RiddenMount(avatar.id) == null &&
+                !(timber?.CountCarried(avatar.id) > 0) && !avatar.hasSeat &&
+                (avatar.restPose == (int)WorkerRestPose.None || asPassenger && avatar.restPose == (int)WorkerRestPose.Collapse);
+        }
+
+        internal bool RequestCarry(string identity, CarryRequest action, string otherId)
+        {
+            if (!avatars.TryGetValue(identity, out var self)) return false;
+            if (action == CarryRequest.Release)
+            {
+                ClearCarry(self);
+                return true;
+            }
+            var other = avatars.Values.FirstOrDefault(a => a.id == otherId);
+            if (other == null || other == self) return false;
+            if (action == CarryRequest.Decline && self.carryOffer == otherId)
+            {
+                self.carryOffer = null;
+                return true;
+            }
+            float dx = other.x - self.x, dz = other.z - self.z;
+            bool offer = action == CarryRequest.Offer;
+            if (BusyCarrying(self) || BusyCarrying(other) || !AvailableForCarry(self) || !AvailableForCarry(other, asPassenger: offer) ||
+                dx * dx + dz * dz > 1.8f * 1.8f || Math.Abs(self.y - other.y) > 1.5f) return false;
+            if (offer)
+            {
+                // Only the passenger's own replicated posture can waive the question.
+                if (other.restPose == (int)WorkerRestPose.Collapse)
+                {
+                    ClearCarry(self);
+                    ClearCarry(other);
+                    other.carrierId = self.id;
+                    return true;
+                }
+                if (!string.IsNullOrEmpty(other.carryOffer)) return false;
+                other.carryOffer = self.id;
+                other.offerEnds = DateTime.UtcNow.AddSeconds(20);
+                return true;
+            }
+            if (action != CarryRequest.Accept || self.carryOffer != otherId || self.offerEnds < DateTime.UtcNow)
+                return false;
+            ClearCarry(self);
+            ClearCarry(other);
+            self.carrierId = otherId;
+            return true;
+        }
+
+        private void RefreshPassenger(SessionAvatar passenger)
+        {
+            if (passenger.carryOffer != null && passenger.offerEnds < DateTime.UtcNow) passenger.carryOffer = null;
+            if (string.IsNullOrEmpty(passenger.carrierId)) return;
+            var carrier = avatars.Values.FirstOrDefault(a => a.id == passenger.carrierId);
+            if (carrier == null || !AvailableForCarry(carrier) || !AvailableForCarry(passenger, asPassenger: true))
+            {
+                ClearCarry(passenger);
+                return;
+            }
+            passenger.x = carrier.x;
+            passenger.y = carrier.y;
+            passenger.z = carrier.z;
+            passenger.yaw = carrier.yaw;
+            passenger.motion = (int)WorkerMotion.Idle;
+        }
+
         internal bool TryChangeMount(string identity, string id, out string message)
         {
             message = "지금은 탑승할 수 없어요.";
@@ -58,7 +141,7 @@ namespace Workerborn
                 return true;
             }
 
-            if (current != null || !mounts.TryGetValue(id, out var site) || character.health <= 0 ||
+            if (BusyCarrying(avatars[identity]) || current != null || !mounts.TryGetValue(id, out var site) || character.health <= 0 ||
                 !string.IsNullOrEmpty(character.interior.id) || !mountGround(character.playerX, character.playerZ) ||
                 timber?.CountCarried(profile.id) > 0)
                 return false;

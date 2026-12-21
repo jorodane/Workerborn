@@ -188,6 +188,15 @@ namespace Workerborn
     }
 
     [Serializable]
+    internal sealed class WalkRescue
+    {
+        [Min(0)] public int afterLines;
+        public string passenger;
+        [Tooltip("Leave empty for the player to carry this companion.")]
+        public string carrier;
+    }
+
+    [Serializable]
     internal sealed class QuestWalkCheckpoint
     {
         [SerializeField, Tooltip("Both characters must reach this facility. Leave empty for a checkpoint based on dialogue or conditions.")]
@@ -198,6 +207,8 @@ namespace Workerborn
         private bool requireDialogueCompletion;
         [SerializeField] private NpcConversationLine[] lines;
 
+        [SerializeField] private WalkRescue[] rescues;
+        internal WalkRescue[] Rescues => rescues ?? Array.Empty<WalkRescue>();
         internal VillageFacilityType Destination => destination;
         internal NpcConversationLine[] Lines => lines ?? Array.Empty<NpcConversationLine>();
         internal int RequiredLineCount => requireDialogueCompletion || destination == null && (requirements?.Length ?? 0) == 0

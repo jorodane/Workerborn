@@ -1316,6 +1316,7 @@ namespace Workerborn
         {
             if (!initialized)
                 return;
+            UpdatePlacement();
             UpdateIgnition();
             long now = PickupUtcNow;
             ReleaseLocalGroundDrops(now);
@@ -1378,6 +1379,7 @@ namespace Workerborn
 
         private void OnDestroy()
         {
+            CancelPlacement(false);
             hud?.CurrentDialogue?.EndEvent();
             EndAppearancePresentation();
             Session?.Detach(this);

@@ -29,3 +29,4 @@ MonoBehaviour:
   eatingPart: {fileID: 11400000, guid: f4425c097a62444c93398b3815f1a092, type: 2}
   vesselGrip: {x: 0, y: 0, z: 0.055}
   heldScale: 0.85
+  vesselProfile: {x: 0.017, y: 0.094, z: 0.073, w: 0.122}

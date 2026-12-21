@@ -12,6 +12,15 @@ namespace Workerborn
         internal void ConfigureMounts(IEnumerable<(MountSave Pose, float Reach)> sites, Func<float, float, bool> ground) =>
             authority?.ConfigureMounts(sites, ground);
 
+        internal bool SendCarry(CarryRequest action, string target = null)
+        {
+            if (!Online || village == null || leaveBy > 0f) return false;
+            PublishLocalPresence();
+            if (authority != null && localIdentity != null)
+                return authority.RequestCarry(localIdentity, action, target);
+            return host != null && Send(host, new SessionPacket { type = SessionMessage.Carry, value = (int)action, argument = target });
+        }
+
         internal bool SubmitMount(string id) => SubmitCommand(new SessionPacket { type = SessionMessage.Mount, argument = id });
 
         private void MountCommand(string identity, SessionPacket packet, Connection connection)

@@ -6,7 +6,7 @@ namespace Workerborn
     public enum CookingAction
     {
         PourWater, RefillWater, Add, Pour, Season, Undo, Begin, Gesture,
-        Portion, PortionAll, FillWater, Pack, Mount, Discard, TakeLadle, Melt, Draw
+        Portion, PortionAll, FillWater, Pack, Mount, Discard, TakeLadle, Melt, Draw, TakeJug, CookLonger
     }
 
     [Serializable]
@@ -22,6 +22,11 @@ namespace Workerborn
 
     public sealed partial class VillageState
     {
+        private readonly System.Collections.Generic.HashSet<string> learnedRecipes = new(StringComparer.Ordinal);
+        internal bool KnowsRecipe(DishRecipe dish) => dish != null && (dish.knownByDefault || learnedRecipes.Contains(dish.id));
+        internal bool LearnRecipe(string id) => Rules.Kitchen?.Dish(id) is { } dish &&
+            dish != Rules.Kitchen.mixedDish && learnedRecipes.Add(id);
+
         internal int KitchenIndex(FirePoint point) => Array.FindIndex(fires, f =>
             string.IsNullOrEmpty(f.facility) && f.point.Within(point, .01f));
 
@@ -51,6 +56,7 @@ namespace Workerborn
             string error = Cook(rules, cmd, pot, bag, IsLit(fires[index]));
             if (error != null) return Result(false, error);
             if (!pot.Valid(rules)) return Result(false, "솥의 용량이나 재료를 확인해 주세요.");
+            if (cmd.action == CookingAction.Gesture && pot.Ready) LearnRecipe(pot.output.id);
             pot.revision++;
             fires = (HeatSource[])fires.Clone();
             fires[index].cooking = pot.Mounted || pot.supplied;
@@ -86,9 +92,12 @@ namespace Workerborn
                 pot.ladleTaken = true;
                 return null;
             }
-            if (cmd.action == CookingAction.RefillWater && pot.supplied)
+            if (cmd.action == CookingAction.TakeJug && pot.supplied && !pot.jugTaken)
             {
-                pot.waterMl = rules.waterCapacityMl;
+                var water = pot.waterMl == 0 ? default : new VesselContents { id = VesselContents.Water, ml = pot.waterMl };
+                if (!bag.TryAdd(ItemIds.WaterJug, 1, new EquipmentCondition { contents = water })) return noSpace;
+                pot.waterMl = 0;
+                pot.jugTaken = true;
                 return null;
             }
             if (cmd.action == CookingAction.FillWater && pot.supplied)
@@ -125,6 +134,15 @@ namespace Workerborn
             }
             if (pot.Ready)
             {
+                if (cmd.action == CookingAction.CookLonger)
+                {
+                    var dish = rules.Dish(pot.output.id);
+                    if (!lit) return cold;
+                    if (dish.category == CookingCategory.Cold || !CookingGesture.Completed(dish.steps.Last().motion, cmd.path))
+                        return missing;
+                    dish.CookLonger(ref pot.output);
+                    return null;
+                }
                 if (cmd.action != CookingAction.Portion && cmd.action != CookingAction.PortionAll)
                     return "완성된 요리를 먼저 담아 주세요.";
                 if (cmd.action == CookingAction.Portion)
@@ -146,7 +164,7 @@ namespace Workerborn
                     return "표시된 방향을 따라 다시 움직여 주세요.";
                 if (++pot.step == recipe.steps.Length)
                 {
-                    pot.output = pot.Mixture(pot.recipe);
+                    pot.output = recipe.Finish(pot);
                     pot.inputs = Array.Empty<VesselContents>();
                     pot.step = pot.addedSaltMg = 0;
                     pot.recipe = null;
@@ -170,14 +188,14 @@ namespace Workerborn
                     bag.SetCondition(item, new EquipmentCondition { contents = contents });
                     return Add(part);
                 case CookingAction.Season:
-                    if (amount != 1 && amount != -1 || pot.Volume == 0 || amount < 0 && pot.addedSaltMg == 0 ||
-                        amount > 0 && pot.Salt + 1000 > 20 * pot.Volume) return "간을 더 조절할 수 없어요.";
+                    if (amount != 1 || pot.Volume == 0 || pot.Salt + 1000 > 20 * pot.Volume ||
+                        item?.ItemId != ItemIds.Salt || !bag.TryRemoveAt(item.Id, amount)) return missing;
                     pot.addedSaltMg += amount * 1000;
                     return null;
                 case CookingAction.Undo:
                     if (pot.inputs.Length == 0) return missing;
                     var last = pot.inputs[pot.inputs.Length - 1];
-                    if (last.id == VesselContents.Water && pot.supplied && pot.waterMl + last.ml <= rules.waterCapacityMl)
+                    if (last.id == VesselContents.Water && pot.supplied && !pot.jugTaken && pot.waterMl + last.ml <= rules.waterCapacityMl)
                         pot.waterMl += last.ml;
                     else if (rules.CanPour(last.id))
                     {

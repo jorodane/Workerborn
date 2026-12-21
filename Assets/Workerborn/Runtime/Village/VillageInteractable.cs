@@ -55,6 +55,7 @@ namespace Workerborn
         {
             if (TryGetComponent<HarvestWorker>(out var resident))
             {
+                if (resident.IsCollapsed && worker.CanLift(resident)) return "업기";
                 if (resident.IsSleeping)
                     return "잠자는 중";
                 if (resident.IsWaking)
@@ -65,6 +66,11 @@ namespace Workerborn
 
         protected override void Interact(HarvestWorker worker)
         {
+            if (TryGetComponent<HarvestWorker>(out var person) && person.IsCollapsed && worker.CanLift(person))
+            {
+                worker.Village?.OfferCarry(person);
+                return;
+            }
             if (worker.Village?.ReportUnavailableConversation(worker, this) != true)
                 worker.CommandInteract(this);
         }
@@ -77,7 +83,12 @@ namespace Workerborn
 
         public override void AddContextActions(VillagePrototype village, List<WorldContextAction> actions)
         {
-            if (TryGetComponent<HarvestWorker>(out var resident) && resident.IsResting)
+            if (TryGetComponent<HarvestWorker>(out var resident) && village.Worker.CanLift(resident))
+            {
+                actions.Add(new WorldContextAction("업기", () => village.OfferCarry(resident)));
+                if (resident.IsCollapsed) return;
+            }
+            if (resident != null && resident.IsResting)
             {
                 actions.Add(new WorldContextAction(InteractionVerbFor(village.Worker), () =>
                     village.ReportUnavailableConversation(village.Worker, this)));

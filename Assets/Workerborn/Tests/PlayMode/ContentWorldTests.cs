@@ -604,7 +604,17 @@ namespace Workerborn.Tests
             var openingLine = conversation.Line;
             yield return Until(() => game.Hud.CurrentDialogue?.Line != openingLine, 12f);
             Assert.That(game.PresentedWalk, Is.Not.Null);
-            yield return Until(() => game.State.CampArrivalComplete, 68f);
+            yield return Until(() => game.WaitingForPassenger, 60f);
+            var leader = game.CampLeader.GetComponent<HarvestWorker>();
+            Assert.That(leader.Passenger, Is.Not.Null);
+            Assert.That(game.State.CampArrivalComplete, Is.False);
+            var patient = game.Interactables.Single(n => game.IsCarryTarget(n));
+            Assert.That(patient.InteractionVerbFor(game.Worker), Is.EqualTo("업기"));
+            patient.RequestInteraction(game.Worker);
+            yield return Until(() => game.Worker.Passenger != null, 12f);
+            yield return Until(() => game.State.CampArrivalComplete && game.PresentedWalk == null, 84f);
+            Assert.That(leader.Passenger, Is.Null);
+            Assert.That(game.Worker.Passenger, Is.Null);
             Assert.That(game.PresentedWalk, Is.Null);
             Assert.That(game.Hud.CurrentDialogue, Is.SameAs(conversation));
             Assert.That(game.ClockPauses.IsPaused, Is.True);
@@ -745,15 +755,41 @@ namespace Workerborn.Tests
             yield return null;
             var recipe = game.State.CampFire;
             var choice = game.Hud.GetComponentsInChildren<Button>().Single(b => b.name == recipe.id);
+            var selection = choice.transform.parent;
+            var targetArt = selection.Find("Target").GetComponent<UnityEngine.UI.Image>().sprite;
+            Assert.That(targetArt, Is.Not.Null.And.Not.EqualTo(game.Settings.FindSkill(SkillId.Ignition).Icon));
+            var material = selection.Find("Required materials/Material/Item icon").GetComponent<UnityEngine.UI.Image>();
+            Assert.That(material.sprite, Is.EqualTo(game.Settings.FindItem(recipe.material).Icon));
             Assert.That(choice.interactable, Is.True);
             choice.onClick.Invoke();
             yield return null;
             var target = game.State.CampFireSites().First();
             Vector2 screen = game.WorldCamera.WorldToScreenPoint(game.SurfacePosition(target.x, target.z));
-            Assert.That(game.Targeting.TryIgnitionPoint(screen, out _, out _), Is.True);
+            Assert.That(game.Targeting.TryPlacementPoint(screen, out _, out _), Is.True);
             var mouse = InputSystem.AddDevice<Mouse>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
             try
             {
+                var preview = game.GroundGuideRoot.Find("Placement preview");
+                Assert.That(preview, Is.Not.Null);
+                Assert.That(preview.GetComponentsInChildren<MeshFilter>(true), Is.Not.Empty);
+                Assert.That(preview.GetComponentsInChildren<Collider>(true), Is.Empty);
+                Assert.That(game.MovementBlocked, Is.False);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                yield return null;
+                yield return null;
+                Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Moving));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                screen = game.WorldCamera.WorldToScreenPoint(game.SurfacePosition(target.x, target.z));
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = screen });
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.E));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return null;
+                yield return null;
+                Assert.That(preview.gameObject.activeInHierarchy, Is.True);
+                Assert.That(preview.eulerAngles.y, Is.EqualTo(45f).Within(.01f));
+                screen = game.WorldCamera.WorldToScreenPoint(game.SurfacePosition(target.x, target.z));
                 yield return Click();
                 yield return Until(() => game.Hud.GetComponentInChildren<EmberGlyph>() != null, 10f);
                 Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Sitting));
@@ -767,7 +803,12 @@ namespace Workerborn.Tests
                 }
                 Assert.That(game.State.HasWorldProgress("first-camp"), Is.True);
             }
-            finally { InputSystem.RemoveDevice(mouse); }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+            }
+            Assert.That(game.State.Fires.Single().yaw, Is.EqualTo(45f).Within(.01f));
             yield return Until(() => game.State.Supper == CampSupper.Cooking, 26f);
             Assert.That(companions.All(n => n.IsCollapsed), Is.True);
             Assert.That(game.State.WorldMinute, Is.EqualTo(startMinute));
@@ -803,29 +844,44 @@ namespace Workerborn.Tests
                 surface.OnPointerUp(data);
                 kitchen.Refresh();
             }
-            IEnumerator Hold(string label, bool early = false)
+            Button EntryButton(string itemId)
             {
-                var button = kitchen.GetComponentsInChildren<Button>().First(b => b.interactable &&
-                    b.GetComponentInChildren<TMP_Text>()?.text == label);
-                var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
-                var measure = button.GetComponent<MeasureButton>();
-                measure.OnPointerDown(data);
-                if (!early) yield return new WaitForSecondsRealtime(2.6f);
-                measure.OnPointerUp(data);
-                button.onClick.Invoke();
-                kitchen.Refresh();
+                int id = game.State.Inventory.Entries.First(e => e.ItemId == itemId).Id;
+                return kitchen.GetComponentsInChildren<Button>().Single(b => b.name == "Entry " + id);
             }
-            yield return Hold("물 붓기 · 길게", true);
-            Assert.That(game.State.Fires.Single().kitchen.Volume, Is.Zero);
+            Assert.That(game.CameraRig.KitchenFocus, Is.Not.Null);
+            var focus = game.CameraRig.KitchenFocus;
+            var emptyLevel = focus.Surface.y;
+            Press("물통 챙기기");
             Press("국자 꺼내기");
             Assert.That(game.State.Inventory.Count(ItemIds.Ladle), Is.EqualTo(1));
+            var jugButton = EntryButton(ItemIds.WaterJug);
+            var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+            var measure = jugButton.GetComponent<MeasureButton>();
+            measure.OnPointerDown(data);
+            measure.OnPointerUp(data);
+            Assert.That(game.State.Fires.Single().kitchen.Volume, Is.Zero);
+            kitchen.Refresh();
+            measure.OnPointerDown(data);
+            yield return new WaitForSecondsRealtime(1.25f);
+            Assert.That(focus.Surface.y, Is.GreaterThan(emptyLevel));
+            Assert.That(game.State.Fires.Single().kitchen.Volume, Is.Zero);
+            Assert.That(game.Worker.GetComponentInChildren<VesselFill>(), Is.Not.Null);
+            measure.OnPointerUp(data);
+            kitchen.Refresh();
+            int poured = game.State.Fires.Single().kitchen.Volume;
+            Assert.That(poured, Is.GreaterThan(0));
+            var jug = game.State.Inventory.Entries.Single(e => e.ItemId == ItemIds.WaterJug);
+            Assert.That(jug.Condition.contents.ml, Is.EqualTo(1800 - poured));
+            var currentPot = game.State.Fires.Single().kitchen;
+            game.Cook(new KitchenCommand { action = CookingAction.Pour, point = focus.Point, entry = jug.Id,
+                amount = 900 - poured, revision = currentPot.revision });
+            Assert.That(game.State.Fires.Single().kitchen.Volume, Is.EqualTo(900));
             for (int i = 0; i < 3; i++)
             {
-                yield return Hold("물 담기 · 길게");
-                yield return Hold("붓기");
+                EntryButton(ItemIds.Mushroom).onClick.Invoke();
+                kitchen.Refresh();
             }
-            Assert.That(game.State.Fires.Single().kitchen.Volume, Is.EqualTo(900));
-            for (int i = 0; i < 3; i++) Press("넣기");
             Press("조리 시작");
             Drag(new[] { Vector2.up * .7f, Vector2.down * .7f });
             Drag(Enumerable.Range(0, 17).Select(i => .7f * new Vector2(Mathf.Cos(i * Mathf.PI / 8), Mathf.Sin(i * Mathf.PI / 8))));
@@ -834,6 +890,7 @@ namespace Workerborn.Tests
             var json = JsonUtility.ToJson(game.State.Export());
             var saved = VillageState.Restore(JsonUtility.FromJson<VillageSave>(json), game.State.Rules);
             Assert.That(saved.SupperBowls, Is.EqualTo(4));
+            Assert.That(saved.Fires.Single().yaw, Is.EqualTo(45f).Within(.01f));
             game.Hud.CloseWindow("kitchen");
             yield return Until(() => !game.Hud.CookingOpen, 3f);
             Assert.That(game.PerformWorld(CampaignAction.ServeSupper, game.CampLeader.Definition.Id), Is.True);

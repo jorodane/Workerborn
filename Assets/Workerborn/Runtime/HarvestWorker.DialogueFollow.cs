@@ -40,6 +40,7 @@ namespace Workerborn
 
         internal void UpdateDialogueFollow()
         {
+            if (village != null && village.HoldingWalk(this)) return;
             // Continue following a live walk during its reveal.
             if (CharacterCreationFlow.IsOpen || village == null || village.AwaitingWorldCommand ||
                 village.IsWorldTransitioning && village.PresentedWalk == null)

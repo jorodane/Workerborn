@@ -4,6 +4,94 @@ using System.Linq;
 
 namespace Workerborn
 {
+    public enum CookingCategory { Boil, Fry, Cold }
+
+    [Serializable]
+    public struct IngredientState : IEquatable<IngredientState>
+    {
+        public string id;
+        public int cooked;
+        public bool Equals(IngredientState other) => id == other.id && cooked == other.cooked;
+
+        // Only the portions containing this ingredient contribute to its doneness.
+        // Moving a stock between containers must not turn its contents raw again.
+        internal static IngredientState[] Combine(VesselContents[] portions, bool includeInputs = false)
+        {
+            var amounts = new Dictionary<string, (int heat, int volume)>();
+            void Add(string id, int cooked, int ml)
+            {
+                amounts.TryGetValue(id, out var total);
+                amounts[id] = (total.heat + cooked * ml, total.volume + ml);
+            }
+            foreach (var portion in portions)
+            {
+                bool prepared = false;
+                foreach (var state in portion.preparation ?? Array.Empty<IngredientState>())
+                {
+                    prepared |= state.id == portion.id;
+                    Add(state.id, state.cooked, portion.ml);
+                }
+                if (includeInputs && !prepared) Add(portion.id, 0, portion.ml);
+            }
+            return amounts.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new IngredientState
+            {
+                id = p.Key, cooked = p.Value.heat / p.Value.volume
+            }).ToArray();
+        }
+    }
+
+    internal enum CookingResult { Raw, Ideal, Overdone }
+
+    internal readonly struct Tasting
+    {
+        internal readonly FoodFlavor Flavor;
+        internal readonly Seasoning Seasoning;
+        internal readonly CookingResult Result;
+        internal readonly string Ingredient;
+        private readonly string recipeNote;
+
+        internal Tasting(DishRecipe dish, VesselContents contents)
+        {
+            Flavor = dish.flavor;
+            Seasoning = contents.Seasoning;
+            Result = CookingResult.Ideal;
+            Ingredient = null;
+            foreach (var actual in contents.preparation ?? Array.Empty<IngredientState>())
+            {
+                var rule = Array.Find(dish.ratios, r => r.Accepts(actual.id));
+                if (rule == null || !rule.checkDoneness) continue;
+                Ingredient = actual.id;
+                if (actual.cooked < rule.minCooked) { Result = CookingResult.Raw; break; }
+                if (actual.cooked > rule.maxCooked) { Result = CookingResult.Overdone; break; }
+            }
+            recipeNote = Result == CookingResult.Raw ? dish.undercookedNote :
+                Result == CookingResult.Ideal ? dish.idealNote : null;
+        }
+
+        internal string Describe(KitchenRules rules)
+        {
+            string note = !string.IsNullOrWhiteSpace(recipeNote) ? recipeNote : Result switch
+            {
+                CookingResult.Raw => $"{rules.Name(Ingredient)}은 아직 덜 익은 것 같다.",
+                CookingResult.Overdone => $"{rules.Name(Ingredient)}의 식감이 너무 물러졌다.",
+                _ when Flavor == FoodFlavor.Earthy => "구수한 향이 입안에 감돈다.",
+                _ when Flavor == FoodFlavor.Fresh => "아삭하고 신선하다.",
+                _ when Flavor == FoodFlavor.Savory => "입안에 감칠맛이 남는다.",
+                _ when Flavor == FoodFlavor.Sweet => "은은한 단맛이 난다.",
+                _ when Flavor == FoodFlavor.Spicy => "입안이 얼얼하다.",
+                _ => "재료의 맛이 잘 어우러졌다."
+            };
+            return note + (Seasoning switch
+            {
+                Seasoning.Mild => " 간은 싱거운 것 같다.",
+                Seasoning.Balanced => " 간이 알맞다.",
+                Seasoning.Salty => " 간이 조금 세다.",
+                Seasoning.Excessive => " 너무 짜다.",
+                _ => ""
+            });
+        }
+    }
+
     public enum CookingMotion { Slice, Stir, Flip }
     public enum FoodFlavor { None, Earthy, Savory, Sweet, Spicy, Fresh }
     public enum Seasoning { None, Mild, Balanced, Salty, Excessive }
@@ -25,6 +113,7 @@ namespace Workerborn
             if (seasoning != Seasoning.None)
                 score += seasoning == serving.Seasoning ? 2 : -1;
             if (serving.Seasoning == Seasoning.Excessive) score -= 4;
+            if (new Tasting(dish, serving).Result != CookingResult.Ideal) score -= 2;
             return score;
         }
     }
@@ -39,6 +128,7 @@ namespace Workerborn
         public string id;
         public int ml, saltMg;
         public string[] ingredients;
+        public IngredientState[] preparation;
         internal bool Empty => ml == 0;
         internal bool HasIngredient(string item) => id == item || Array.IndexOf(ingredients ?? Array.Empty<string>(), item) >= 0;
         internal Seasoning Seasoning => ml <= 0 ? Seasoning.None :
@@ -55,6 +145,8 @@ namespace Workerborn
         };
 
         internal bool Valid(int capacity) => ml > 0 && ml <= capacity && !string.IsNullOrWhiteSpace(id) &&
+            (preparation == null || preparation.Length <= 64 && Array.TrueForAll(preparation, r =>
+                !string.IsNullOrEmpty(r.id) && r.id.Length <= 80 && r.cooked is >= 0 and <= 100)) &&
             id.Length <= 80 && saltMg >= 0 && saltMg <= 100L * ml && (ingredients?.Length ?? 0) <= 64 &&
             (ingredients == null || Array.TrueForAll(ingredients, x => !string.IsNullOrEmpty(x) && x.Length <= 80));
 
@@ -72,6 +164,7 @@ namespace Workerborn
 
         public bool Equals(VesselContents other) => ml == other.ml && (ml == 0 ||
             id == other.id && saltMg == other.saltMg &&
+            (preparation ?? Array.Empty<IngredientState>()).SequenceEqual(other.preparation ?? Array.Empty<IngredientState>()) &&
             (ingredients ?? Array.Empty<string>()).SequenceEqual(other.ingredients ?? Array.Empty<string>()));
         public override bool Equals(object obj) => obj is VesselContents other && Equals(other);
         public override int GetHashCode() => ml == 0 ? 0 : HashCode.Combine(id, ml, saltMg);
@@ -83,6 +176,9 @@ namespace Workerborn
         public string id;
         public string substitute;
         public int parts = 1;
+        public bool checkDoneness;
+        public int minCooked, maxCooked = 100;
+        public float heatRate = 1;
         internal bool Accepts(string item) => id == item || !string.IsNullOrEmpty(substitute) && substitute == item;
     }
 
@@ -93,6 +189,66 @@ namespace Workerborn
     public sealed class DishRecipe
     {
         public string id, title;
+        public string undercookedNote, idealNote;
+        public CookingCategory category;
+        public bool knownByDefault;
+        public string[] instructions = Array.Empty<string>();
+        public int batchMl;
+        public int heatPerPass = 35;
+        internal string Method => category switch
+        {
+            CookingCategory.Fry => "볶기", CookingCategory.Cold => "무치기", _ => "끓이기"
+        };
+
+        internal int RecipeAmount(IngredientRatio ingredient) =>
+            (int)Math.Round((double)(batchMl > 0 ? batchMl : minimumMl) * ingredient.parts / ratios.Sum(r => r.parts));
+
+        internal string Ingredients(KitchenRules rules) => string.Join("  ·  ", ratios.Select(r =>
+        {
+            int ml = RecipeAmount(r);
+            int unit = ItemCatalog.Contains(r.id) ? ItemCatalog.Get(r.id).IngredientMl : 0;
+            return rules.Name(r.id) + (unit > 0 && ml % unit == 0 ? $" {ml / unit}개" : $" {ml} mL");
+        }));
+
+        internal string Directions(KitchenRules rules)
+        {
+            var lines = instructions is { Length: > 0 } ? instructions :
+                steps.Select(step => step.motion switch
+                {
+                    CookingMotion.Slice => "재료를 손질합니다.",
+                    CookingMotion.Flip => "양면이 고르게 익도록 뒤집습니다.",
+                    _ => "재료를 넣고 천천히 저어 줍니다."
+                }).ToArray();
+            return Ingredients(rules) + "\n\n" + string.Join("\n", lines.Select((line, i) => $"{i + 1}. {line}"));
+        }
+
+        internal string Percentages(KitchenRules rules, KitchenState pot)
+        {
+            int total = ratios.Sum(r => r.parts);
+            return string.Join("   ", ratios.Select(r =>
+            {
+                int actual = pot.inputs.Where(x => r.Accepts(x.id)).Sum(x => x.ml);
+                return $"{rules.Name(r.id)}  {(pot.Volume == 0 ? 0 : 100f * actual / pot.Volume):0.#}% / {100f * r.parts / total:0.#}%";
+            }));
+        }
+
+        internal VesselContents Finish(KitchenState pot)
+        {
+            var result = pot.Mixture(id, includeInputs: true);
+            if (category != CookingCategory.Cold) CookLonger(ref result);
+            return result;
+        }
+
+        internal void CookLonger(ref VesselContents dish)
+        {
+            dish.preparation = (dish.preparation ?? Array.Empty<IngredientState>()).Select(state =>
+            {
+                var ratio = Array.Find(ratios, r => r.Accepts(state.id));
+                state.cooked = Math.Clamp(state.cooked + (int)(heatPerPass * (ratio?.heatRate ?? 1f)), 0, 100);
+                return state;
+            }).ToArray();
+        }
+
         public FoodFlavor flavor;
         public int minimumMl = 300;
         public int tolerancePercent = 3;
@@ -110,10 +266,13 @@ namespace Workerborn
         };
 
         internal bool ValidFor(bool mixed = false) => !string.IsNullOrWhiteSpace(id) && id.Length <= 80 && id != VesselContents.Water && id != VesselContents.Snow &&
+            Enum.IsDefined(typeof(CookingCategory), category) && heatPerPass is >= 0 and <= 100 &&
+            batchMl is >= 0 and <= KitchenRules.Limit &&
             !string.IsNullOrWhiteSpace(title) && minimumMl is > 0 and <= KitchenRules.Limit &&
             tolerancePercent is >= 0 and < 100 && fullness >= 0 && float.IsFinite(nourishment) && nourishment >= 0 &&
             steps is { Length: > 0 } && steps.All(step => step != null && Enum.IsDefined(typeof(CookingMotion), step.motion)) &&
-            ratios is { Length: <= 32 } && (mixed || ratios.Length > 0) && ratios.All(r => r != null && !string.IsNullOrWhiteSpace(r.id) && r.parts is > 0 and <= 1000);
+            ratios is { Length: <= 32 } && (mixed || ratios.Length > 0) && ratios.All(r => r != null && !string.IsNullOrWhiteSpace(r.id) && r.parts is > 0 and <= 1000 &&
+                r.heatRate is >= 0 and <= 10 && r.minCooked >= 0 && r.maxCooked <= 100 && r.minCooked <= r.maxCooked);
 
         // Compare shares by volume, independent of add order or number of pours.
         // A missing component never matches, even inside the configured tolerance.
@@ -143,6 +302,12 @@ namespace Workerborn
         public const int Limit = 100000;
         public string pot, bowl, ladle = ItemIds.Ladle;
         public int servingMl = 300, waterCapacityMl = 1800, bowlCount = 4;
+        public CookingCategory[] categories = { CookingCategory.Boil, CookingCategory.Fry, CookingCategory.Cold };
+        internal bool Supports(DishRecipe dish, string vessel = null)
+        {
+            string tool = string.IsNullOrEmpty(vessel) ? pot : vessel;
+            return dish != null && ItemCatalog.Contains(tool) && ItemCatalog.Get(tool).SupportsCooking(dish.category, categories);
+        }
         public DishRecipe[] recipes = Array.Empty<DishRecipe>();
         public DishRecipe mixedDish;
         internal DishRecipe Dish(string id)
@@ -185,9 +350,9 @@ namespace Workerborn
         internal DishRecipe Match(KitchenState pot)
         {
             foreach (var recipe in recipes)
-                if (recipe.Matches(pot)) return recipe;
+                if (Supports(recipe, pot.vessel) && recipe.Matches(pot)) return recipe;
             // A mixed soup needs at least one liquid and one solid ingredient.
-            if (mixedDish != null && pot.Volume >= mixedDish.minimumMl &&
+            if (Supports(mixedDish, pot.vessel) && pot.Volume >= mixedDish.minimumMl &&
                 pot.inputs.Any(x => Liquid(x.id)) &&
                 pot.inputs.Any(x => ItemCatalog.Contains(x.id) && ItemCatalog.Get(x.id).IngredientMl > 0))
                 return mixedDish;
@@ -205,7 +370,7 @@ namespace Workerborn
     {
         public string vessel, recipe;
         public int revision, step, waterMl, bowls, addedSaltMg;
-        public bool supplied, ladleTaken;
+        public bool supplied, ladleTaken, jugTaken;
         internal bool Uninitialized => revision == 0 && !Mounted && !supplied && !Ready && !Cooking &&
             (inputs == null || inputs.Length == 0) && bowls == 0 && waterMl == 0 && addedSaltMg == 0 && step == 0;
         public VesselContents[] inputs = Array.Empty<VesselContents>();
@@ -220,9 +385,10 @@ namespace Workerborn
         internal bool Drawable(KitchenRules rules) => !Ready && !Cooking && inputs.Length > 0 &&
             rules.CanPour(inputs[0].id) && inputs.All(i => i.id == inputs[0].id);
         internal int Salt => addedSaltMg + inputs.Sum(x => x.saltMg);
-        internal VesselContents Mixture(string result) => new VesselContents
+        internal VesselContents Mixture(string result, bool includeInputs = false) => new VesselContents
         {
             id = result, ml = Volume, saltMg = Salt,
+            preparation = IngredientState.Combine(inputs, includeInputs),
             ingredients = inputs.SelectMany(x => (x.ingredients ?? Array.Empty<string>()).Append(x.id))
                 .Where(id => id != VesselContents.Water && id != result).Distinct().OrderBy(id => id, StringComparer.Ordinal).ToArray()
         };
@@ -230,7 +396,7 @@ namespace Workerborn
         internal bool Valid(KitchenRules rules)
         {
             if (rules == null || revision < 0 || step < 0 || bowls < 0 || bowls > rules.bowlCount ||
-                waterMl < 0 || waterMl > rules.waterCapacityMl ||
+                waterMl < 0 || waterMl > rules.waterCapacityMl || jugTaken && waterMl > 0 ||
                 Mounted && (!ItemCatalog.Contains(vessel) || !ItemCatalog.Get(vessel).Cookware) ||
                 inputs == null || inputs.Length > 64 || addedSaltMg < 0 || addedSaltMg > KitchenRules.Limit * 100)
                 return false;
@@ -243,10 +409,18 @@ namespace Workerborn
             }
             if (Ready) return output.Valid(Capacity) && rules.Dish(output.id) != null && !Cooking &&
                 inputs.Length == 0 && step == 0 && addedSaltMg == 0;
-            if (Volume > Capacity || Salt > 100L * Volume || inputs.Length > 0 && Mixture(recipe).ingredients.Length > 64) return false;
+            if (Volume > Capacity || Salt > 100L * Volume) return false;
+            if (inputs.Length > 0)
+            {
+                var blend = Mixture(recipe, includeInputs: true);
+                if (blend.ingredients.Length > 64 || blend.preparation.Length > 64) return false;
+            }
             if (!Cooking) return step == 0;
             var dish = rules.Dish(recipe);
-            return dish != null && step < dish.steps.Length && rules.Match(this) == dish;
+            // A previously started batch can finish if new equipment restrictions
+            // were introduced between saves. New batches always use Match.
+            return dish != null && step < dish.steps.Length &&
+                (dish == rules.mixedDish ? rules.Match(this) == dish : dish.Matches(this));
         }
     }
 

@@ -35,6 +35,7 @@ namespace Workerborn
     public struct HeatSource
     {
         public string recipe, facility;
+        public float yaw;
         public double expiresAt;
         public bool cooking;
         public KitchenState kitchen;
@@ -298,7 +299,7 @@ namespace Workerborn
         internal string IgnitionObstacle(HeatSource source)
         {
             var recipe = Rules.Recipe(source.recipe);
-            if (AwaitingIncarnation || !source.point.Valid || recipe == null)
+            if (AwaitingIncarnation || !source.point.Valid || !float.IsFinite(source.yaw) || recipe == null)
                 return "여기에는 불을 피울 수 없어요.";
             int rank = RankOf(SkillId.Ignition);
             if (!string.IsNullOrEmpty(source.facility))
@@ -362,7 +363,7 @@ namespace Workerborn
             for (int i = 0; i < next.Length; i++)
             {
                 var source = next[i];
-                if (!source.point.Valid || !double.IsFinite(source.expiresAt) || source.expiresAt < 0 || Rules.Recipe(source.recipe) == null)
+                if (!source.point.Valid || !float.IsFinite(source.yaw) || !double.IsFinite(source.expiresAt) || source.expiresAt < 0 || Rules.Recipe(source.recipe) == null)
                     throw new ArgumentException("Invalid heat source.");
                 if (!source.cooking) continue;
                 // An unused cooking stand can be authored with just the stand flag.

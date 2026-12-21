@@ -10,7 +10,7 @@ namespace Workerborn
         private readonly HashSet<HarvestWorker> walkParty = new();
         internal QuestWalkDefinition PresentedWalk => activeQuestWalk != null && hud.IsCurrentDialogue(activeQuestWalk)
             ? activeQuestWalk.WalkQuest?.WalkAndTalk : null;
-        internal bool DialogueBlocksInput => hud?.CurrentDialogue?.BlocksPlayerInput == true;
+        internal bool DialogueBlocksInput => !WaitingForPassenger && hud?.CurrentDialogue?.BlocksPlayerInput == true;
         internal float WalkPace(HarvestWorker traveler) =>
             walkParty.Contains(traveler) ? PresentedWalk?.Pace ?? 1f : 1f;
         private float walkSpeechSeconds;
@@ -151,6 +151,7 @@ namespace Workerborn
 
         private void EndWalkPresentation()
         {
+            ReleaseWalkPassengers();
             walkParty.Clear();
             hud.SetWalkHudHidden(false);
         }
@@ -264,6 +265,11 @@ namespace Workerborn
                 EndQuestWalk();
                 return;
             }
+            if (dropOffs.Count > 0)
+            {
+                if (ReachedRestSites()) FinishQuestWalk(interaction);
+                return;
+            }
             var walk = quest.WalkAndTalk;
             if (!State.TryGetQuestWalk(quest.Id, out var progress) ||
                 quest.WalkPhase(State, progress) != QuestWalkPhase.Walking || progress.checkpoint != interaction.WalkCheckpoint)
@@ -272,6 +278,7 @@ namespace Workerborn
                 return;
             }
             var checkpoint = walk.CheckpointAt(progress.checkpoint);
+            if (checkpoint != null && AwaitWalkRescue(checkpoint, progress.nextLine)) return;
             if (checkpoint == null || progress.nextLine < checkpoint.RequiredLineCount ||
                 !State.PassQuestWalkCheckpoint(progress, checkpoint.RequiredLineCount,
                     target.Routine != null && target.Routine.WalkPartyArrived(checkpoint, worker) &&
@@ -291,7 +298,7 @@ namespace Workerborn
                 ResetWalkSpeech(interaction);
                 SaveGame(false);
             }
-            else
+            else if (!ApproachRestSites())
                 FinishQuestWalk(interaction);
         }
 
@@ -333,7 +340,7 @@ namespace Workerborn
 
         internal bool AdvanceWalkLine(ConversationInteraction interaction)
         {
-            if (interaction == null || interaction != activeQuestWalk || !interaction.ConfirmWalkLine())
+            if (pausedFor != null || interaction == null || interaction != activeQuestWalk || !interaction.ConfirmWalkLine())
                 return false;
             if (interaction.TryAdvanceLine(out var actor, out var line))
                 interaction.PlayLineGesture(actor, line, ConversationInteraction.GestureSeconds(line));

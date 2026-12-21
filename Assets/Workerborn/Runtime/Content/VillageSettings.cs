@@ -22,6 +22,8 @@ namespace Workerborn
         internal GameObject CampfirePrefab => campfirePrefab;
         internal GameObject FireEffect => fireEffect;
         internal GameObject CookingStand => cookingStand;
+        [SerializeField] private Material vesselLiquid;
+        internal Material VesselLiquid => vesselLiquid;
         internal GameObject CookingPot => cookingPot;
         [SerializeField]
         private PlotFacilityDefinition[] plotFacilities;

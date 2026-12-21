@@ -92,17 +92,17 @@ namespace Workerborn
         internal Vector3 ConversationNamePosition => actor != null ? actor.NamePosition :
             TryGetComponent<VillageInteractable>(out var subject) ? subject.NamePosition : StandingPosition + Vector3.up * 1.8f;
         internal bool IsLocallyControlled => worldCamera != null;
-        internal bool AcceptsMovementCommands => !IsReplica && !IsResting && !IsLuckyHarvesting && characterState?.NeedsRest != true &&
+        internal bool AcceptsMovementCommands => !IsReplica && !RidingPerson && !IsResting && !IsLuckyHarvesting && characterState?.NeedsRest != true &&
             (village == null || !IsLocallyControlled || !village.ControlsBlocked);
         public bool AcceptsInteractionCommands => CurrentMount == null && AcceptsMovementCommands &&
             (!IsLocallyControlled || village?.IsAppearanceEditing != true);
-        internal bool CanPerformWorldActions => !IsLuckyHarvesting && (!IsLocallyControlled || village?.IsAppearanceEditing != true && village?.Hud.IsDialogueOpen != true);
-        public bool AcceptsGroundItemCommands => !IsReplica && !IsResting && !IsLuckyHarvesting && (village == null || !CharacterState.AwaitingIncarnation &&
+        internal bool CanPerformWorldActions => Passenger == null && !RidingPerson && !IsLuckyHarvesting && (!IsLocallyControlled || village?.IsAppearanceEditing != true && village?.Hud.IsDialogueOpen != true);
+        public bool AcceptsGroundItemCommands => !IsReplica && !RidingPerson && !IsResting && !IsLuckyHarvesting && (village == null || !CharacterState.AwaitingIncarnation &&
             (!IsLocallyControlled || !village.AwaitingWorldCommand && village.Hud.AllowsGroundItems &&
                 (CanPerformWorldActions || village.Hud.IsShopOpen)));
         internal bool CanRequestInteraction(WorldInteractable target) =>
             target is GroundPickup ? AcceptsGroundItemCommands : AcceptsMovementCommands &&
-                (CanPerformWorldActions || target is VillageBuildingDoor door && door == dialogueDoor && dialoguePartner != null);
+                (CanPerformWorldActions || village?.IsCarryTarget(target) == true || target is VillageBuildingDoor door && door == dialogueDoor && dialoguePartner != null);
         internal bool CanInteractWith(WorldInteractable target) => CanRequestInteraction(target) &&
             (target is GroundPickup || CurrentMount == null ||
                 target is VillageInteractable { CanTarget: true } ||
@@ -282,6 +282,7 @@ namespace Workerborn
         {
             if (IsReplica)
                 return;
+            if (UpdatePiggyback()) return;
             ReadNavigationPosition();
             if (IsResting)
                 return;
@@ -354,6 +355,7 @@ namespace Workerborn
 
         private void LateUpdate()
         {
+            if (RidingPerson) AlignPassenger();
             if (seatVisual != null)
                 seatVisual.localPosition = seatVisualBase + Vector3.up * (SeatLift * (animationDriver?.SeatLiftWeight ?? 1f));
         }
@@ -368,11 +370,15 @@ namespace Workerborn
 
         private void ReadLocalControls()
         {
-            if (IsLuckyHarvesting || village?.IgnitionInput == true)
+            if (IsLuckyHarvesting) return;
+            if (village?.WorldToolInput == true)
+            {
+                if (village.CanMoveDuringTool) UpdateManualMovement();
                 return;
+            }
             ReadInput();
             if (village != null && !village.IsAppearanceEditing && village.Hud.WorldActionsLocked && !followingDialogue && dialogueDoor == null &&
-                (Action is not (WorkerAction.Idle or WorkerAction.Sitting) || IsEating))
+                (Action is not (WorkerAction.Idle or WorkerAction.Sitting) || IsEating && !village.Hud.CookingOpen))
                 Cancel();
             if (WorkerbornInput.Pressed("Gameplay/Sit") && village?.Hud?.ConsumesSitInput != true)
                 ToggleSitOrRide();
@@ -574,7 +580,7 @@ namespace Workerborn
         // The prompt and the repeating key must always identify the same drop.
         internal GroundPickup NearbyPickup()
         {
-            if (!AcceptsGroundItemCommands || village?.IgnitionInput == true) return null;
+            if (!AcceptsGroundItemCommands || village?.WorldToolInput == true) return null;
             GroundPickup nearest = null;
             float bestDistance = float.MaxValue;
             foreach (var candidate in WorldInteractable.Active)
@@ -1627,6 +1633,8 @@ namespace Workerborn
 
         internal void ResetLifeActivity()
         {
+            if (Carrier != null) Carrier.PutDown();
+            PutDown();
             ClearGazeFocus();
             EndRiding(false, parkForTravel: true);
             FinishTimberTravel();
@@ -1719,6 +1727,8 @@ namespace Workerborn
 
         private void OnDisable()
         {
+            if (Carrier != null) Carrier.PutDown();
+            PutDown();
             ClearGazeFocus();
             Cancel();
             ClearStandUp();

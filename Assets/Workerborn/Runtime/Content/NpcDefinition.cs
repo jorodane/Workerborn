@@ -103,6 +103,8 @@ namespace Workerborn
         internal string CombatRetreat => combatRetreat;
         internal string CombatEnd => combatEnd;
 
+        [SerializeField] private bool acceptsCarry = true;
+        internal bool AcceptsCarry => acceptsCarry;
         public string Id => id;
         public string DisplayName => displayName;
         public string Occupation => occupation;

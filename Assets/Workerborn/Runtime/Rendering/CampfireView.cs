@@ -9,11 +9,89 @@ namespace Workerborn
         private HeatSource source;
         private IgnitionRecipe recipe;
         private Transform flame;
+        private VesselFill contents;
+        private GameObject jug;
+        private VesselFill jugContents;
+        private int displayedRevision = -1;
+        private readonly List<GameObject> pieces = new();
+        private string solids;
+        internal void Swirl(Vector3 point)
+        {
+            var center = Surface;
+            for (int i = 0; i < pieces.Count; ++i)
+            {
+                float angle = Mathf.Atan2(point.z - center.z, point.x - center.x) + i * 2.4f;
+                pieces[i].transform.position = center + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) *
+                    (.055f + .019f * (i % 3)) * transform.lossyScale.x;
+            }
+        }
+
+        private void ShowIngredients(KitchenState kitchen)
+        {
+            var inputs = kitchen.Ready ? kitchen.output.ingredients : System.Array.ConvertAll(kitchen.inputs, x => x.id);
+            string key = string.Join("|", inputs ?? System.Array.Empty<string>());
+            if (solids != key)
+            {
+                solids = key;
+                foreach (var piece in pieces) Destroy(piece);
+                pieces.Clear();
+                if (inputs == null || contents == null) return;
+                foreach (string id in inputs)
+                {
+                    if (pieces.Count == 6) break;
+                    if (!ItemCatalog.Contains(id) || ItemCatalog.Get(id).IngredientMl <= 0 ||
+                        game.Settings.FindItem(id)?.WorldPrefab is not { } prefab) continue;
+                    var piece = Instantiate(prefab, transform, false);
+                    foreach (var collider in piece.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+                    if (piece.GetComponentInChildren<Renderer>() is { } part)
+                    {
+                        float size = part.bounds.size.magnitude;
+                        if (size > .0001f) piece.transform.localScale *= .085f * transform.lossyScale.x / size;
+                    }
+                    pieces.Add(piece);
+                }
+            }
+            Swirl(Surface + transform.forward);
+        }
+        private int previewFrame = -1;
+        private int dryVolume;
+        internal Vector3 Rim => contents != null ? contents.Rim : transform.TransformPoint(Vector3.up * .79f);
+        internal Vector3 Surface => contents != null ? contents.Surface : Rim;
+        internal void PreviewVolume(string material, int ml, int capacity)
+        {
+            previewFrame = Time.frameCount;
+            displayedRevision = -1;
+            contents?.Show(pieces.Count == 0 ? material : null, ml > dryVolume ? ml : 0, capacity);
+            Swirl(Surface + transform.forward);
+        }
+
+        internal void RefreshContents(KitchenState pot)
+        {
+            if (pot == null || previewFrame == Time.frameCount || displayedRevision == pot.revision) return;
+            displayedRevision = pot.revision;
+            if (jug != null)
+            {
+                jug.SetActive(!pot.jugTaken);
+                jugContents?.Show(VesselContents.Water, pot.waterMl, game.State.Rules.Kitchen.waterCapacityMl);
+            }
+            string material = pot.Ready ? pot.output.id : pot.inputs.Length == 1 ? pot.inputs[0].id :
+                pot.Drawable(game.State.Rules.Kitchen) ? pot.inputs[0].id : pot.recipe;
+            var rules = game.State.Rules.Kitchen;
+            dryVolume = 0;
+            foreach (var input in pot.inputs)
+                if (!rules.CanPour(input.id)) dryVolume += input.ml;
+            if (pot.Ready && !rules.Liquid(pot.output.id)) dryVolume = pot.Volume;
+            // Solids sit on the bottom until liquid lifts them. Once submerged
+            // their displacement contributes to the same level as the gauge.
+            contents?.Show(material, pot.Volume > dryVolume ? pot.Volume : 0, pot.Capacity);
+            ShowIngredients(pot);
+        }
         private Light glow;
         private float strength = -1;
         private bool interactive;
         internal string Fuel => recipe.Fuel;
         internal FirePoint Point => source.point;
+        protected override float DefaultDistance => CanCook ? 1.05f : base.DefaultDistance;
         public override string DisplayName => source.cooking ? "간이 조리대" : recipe?.title ?? "";
         public override Vector3 NamePosition => transform.position + Vector3.up * 1.22f;
         public override bool CanInteract => interactive && base.CanInteract;
@@ -23,8 +101,8 @@ namespace Workerborn
         private void OpenKitchen() => game.Hud.OpenKitchen(source.point);
         public override string InteractionVerb => CanSleep ? "불 옆에서 잠들기" : CanCook ? "조리하기" : "불 살펴보기";
 
-        internal bool Represents(HeatSource fire) => source.recipe == fire.recipe && source.facility == fire.facility &&
-            source.point.x == fire.point.x && source.point.z == fire.point.z && source.cooking == fire.cooking &&
+        internal bool Represents(HeatSource fire) => source.yaw == fire.yaw && source.recipe == fire.recipe && source.facility == fire.facility &&
+            source.point.x == fire.point.x && source.point.z == fire.point.z && source.cooking == fire.cooking && source.kitchen?.vessel == fire.kitchen?.vessel &&
             (source.kitchen?.Mounted == true) == (fire.kitchen?.Mounted == true);
 
         internal static CampfireView Place(VillagePrototype game, HeatSource fire, Vector3 position)
@@ -34,7 +112,7 @@ namespace Workerborn
             view.game = game;
             view.recipe = recipe;
             view.transform.SetParent(game.GroundGuideRoot, false);
-            view.transform.position = position;
+            view.transform.SetPositionAndRotation(position, Quaternion.Euler(0, fire.yaw, 0));
             view.transform.localScale = Vector3.one * recipe.scale;
             view.source = fire;
             bool outdoor = string.IsNullOrEmpty(fire.facility);
@@ -51,7 +129,20 @@ namespace Workerborn
                 if (game.Settings.CookingStand != null)
                     Instantiate(game.Settings.CookingStand, view.transform, false);
                 if (fire.kitchen?.Mounted == true && game.Settings.CookingPot != null)
-                    Instantiate(game.Settings.CookingPot, view.transform, false).transform.localPosition = Vector3.up * .46f;
+                {
+                    var item = game.Settings.FindItem(fire.kitchen.vessel);
+                    var model = Instantiate(item?.WorldPrefab ?? game.Settings.CookingPot, view.transform, false);
+                    model.transform.localPosition = Vector3.up * .46f;
+                    view.contents = VesselFill.Attach(model, item, game.Settings.VesselLiquid);
+                }
+                if (fire.kitchen?.supplied == true && game.Settings.FindItem(ItemIds.WaterJug) is { WorldPrefab: { } bucket } jug)
+                {
+                    view.jug = Instantiate(bucket, view.transform, false);
+                    view.jug.transform.localPosition = new Vector3(.93f, 0, .28f);
+                    view.jug.transform.localScale *= jug.HeldScale;
+                    view.jugContents = VesselFill.Attach(view.jug, jug, game.Settings.VesselLiquid);
+                }
+                view.RefreshContents(fire.kitchen);
             }
             foreach (var collider in view.GetComponentsInChildren<Collider>(true))
                 collider.enabled = false;

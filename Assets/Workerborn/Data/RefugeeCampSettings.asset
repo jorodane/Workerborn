@@ -60,6 +60,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: d1ed2367bfb147ec9408ee2ceaea79d4, type: 2}
   - {fileID: 11400000, guid: 2cfd98001df240c9a778a5f1b7e2ec16, type: 2}
   - {fileID: 11400000, guid: 564224fa9ed44ecd9aa85136face1223, type: 2}
+  - {fileID: 11400000, guid: 6e5d80d638664b5b83e58e122a27009a, type: 2}
+  - {fileID: 11400000, guid: 9ef4febfd0e64541b5785147b0e9d33d, type: 2}
   skills:
   - {fileID: 11400000, guid: c65a983e2c1f4012a3d03bc7d26738a1, type: 2}
   - {fileID: 11400000, guid: 621d8bbd2e435add925d683cd1874aaf, type: 2}
@@ -121,6 +123,7 @@ MonoBehaviour:
   campfirePrefab: {fileID: 6263036474275010733, guid: 50b9e5061742dc04abc5b1f0bd8104d9, type: 3}
   fireEffect: {fileID: 9002380880433531131, guid: 30676f232a1876f40a16219b65af703f, type: 3}
   cookingStand: {fileID: 662833090346014821, guid: d00eb4cd5f9da0c45b2817510dd80300, type: 3}
+  vesselLiquid: {fileID: 2100000, guid: 50e3b5f57d63f2642bea0aeee765da8e, type: 2}
   cookingPot: {fileID: 7295809412857762636, guid: 52291a752abb0fe4197371face4cd100, type: 3}
   kitchen: {fileID: 11400000, guid: 1c086d3d7e21412a963fe638425b2172, type: 2}
   ignitionRecipes:

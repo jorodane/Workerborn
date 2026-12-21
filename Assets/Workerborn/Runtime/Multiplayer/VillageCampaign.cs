@@ -29,6 +29,8 @@ namespace Workerborn
         public string mapId;
         public int era;
         public string mountId, parkedMountId;
+        public string carrierId, carryOffer;
+        [NonSerialized] internal DateTime offerEnds;
         public string foodItem;
         public CharacterLook look;
         public EquipmentEntrySave[] equipment = Array.Empty<EquipmentEntrySave>();
@@ -349,7 +351,10 @@ namespace Workerborn
             clockParticipants.Remove(identity);
             harvestSites.Release(identity);
             if (avatars.TryGetValue(identity, out var avatar))
+            {
+                ClearCarry(avatar);
                 EndConversationsFor(avatar.id);
+            }
             if (connected.Remove(identity) && profiles.TryGetValue(identity, out var profile))
             {
                 profile.character.DiscardAppearanceEdit();
@@ -382,6 +387,7 @@ namespace Workerborn
             .Select(pair =>
             {
                 var character = profiles[pair.Key].character;
+                RefreshPassenger(pair.Value);
                 // Cosmetic inventory presentation is sourced from the
                 // authoritative character, never from a client movement pose.
                 pair.Value.equipment = character.awaitingIncarnation
@@ -547,6 +553,7 @@ namespace Workerborn
             if (isCloudPosition != null && isCloudPosition(pose.x, pose.z) != character.awaitingIncarnation)
                 return;
             var target = avatars[identity];
+            if (!string.IsNullOrEmpty(target.carrierId)) return;
             target.x = pose.x;
             target.y = pose.y;
             target.z = pose.z;

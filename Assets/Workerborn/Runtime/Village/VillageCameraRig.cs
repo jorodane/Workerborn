@@ -290,6 +290,9 @@ namespace Workerborn
             UpdatePose();
         }
 
+        internal CampfireView KitchenFocus { get; set; }
+        private float cookingShot;
+
         private void UpdatePose()
         {
             Vector3 anchor = target.position;
@@ -308,6 +311,19 @@ namespace Workerborn
             float angle = Mathf.Clamp(pitch + walkPitchOffset * shot, pitchLimits.x, pitchLimits.y);
             Quaternion rotation = Quaternion.Euler(angle, yaw, 0f);
             float arm = walkCameraDistance > 0f ? Mathf.Lerp(distance, Mathf.Min(distance, walkCameraDistance), shot) : distance;
+            if (KitchenFocus != null)
+            {
+                cookingShot = TitleSettingsView.ReducedMotion ? 1 : Mathf.MoveTowards(cookingShot, 1, Time.unscaledDeltaTime * 3);
+                var point = KitchenFocus.Rim;
+                var heading = Vector3.ProjectOnPlane(anchor - point, Vector3.up);
+                if (heading.sqrMagnitude < .01f) heading = Vector3.forward;
+                Quaternion overhead = Quaternion.LookRotation(Quaternion.AngleAxis(24, Vector3.up) * heading.normalized, Vector3.up) *
+                    Quaternion.Euler(61, 0, 0);
+                rotation = Quaternion.Slerp(rotation, overhead, cookingShot);
+                arm = Mathf.Lerp(arm, 1.32f, cookingShot);
+                focus = Vector3.Lerp(focus, point - overhead * Vector3.up * .11f, cookingShot);
+            }
+            else cookingShot = 0;
             Vector3 position = focus + rotation * Vector3.back * arm;
             float floor = anchor.y + .2f;
             if (game?.CurrentInterior != null)

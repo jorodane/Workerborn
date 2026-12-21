@@ -447,6 +447,7 @@ namespace Workerborn
                 peer.ShowTimberCarry(settings.Timber, CarriedLogCount(avatar.id) > 0);
                 peer.SetPose(avatar, SurfacePosition(avatar.x, avatar.z).y);
             }
+            PresentPassengers(avatars);
             departedPeers.Clear();
             foreach (var pair in peers)
                 if (!currentPeers.Contains(pair.Key))

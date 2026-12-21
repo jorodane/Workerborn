@@ -26,5 +26,8 @@ MonoBehaviour:
   groundPrefab: {fileID: 100008, guid: c16fa235006842f28d4260a3457af047, type: 3}
   capacityMl: 2400
   cookware: 1
+  cookingCategories: 00000000
   vesselGrip: {x: 0, y: 0, z: 0.14}
   heldScale: 0.7
+  vesselProfile: {x: 0.06, y: 0.331, z: 0.17, w: 0.153}
+  fixedFoodSlot: 1

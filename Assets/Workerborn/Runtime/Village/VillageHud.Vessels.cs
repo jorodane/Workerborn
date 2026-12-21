@@ -7,6 +7,19 @@ namespace Workerborn
 {
     public sealed partial class VillageHud
     {
+        internal InventoryEntry HeldVessel
+        {
+            get
+            {
+                if (game == null || game.State == null || Measuring) return null;
+                int id = views.TryGetValue("kitchen", out var view) && view is CookingWindowView { IsOpen: true } kitchen ?
+                    kitchen.SelectedEntry : draggedEntry;
+                if (id <= 0) return null;
+                var entry = game.State.Inventory.Find(id);
+                return entry != null && !entry.IsListed && entry.Spec.CapacityMl > 0 ? entry : null;
+            }
+        }
+
         private TransferView transferView;
         private TransferMeasure transfer;
         private double pressTime, hideReadingAt;
@@ -14,16 +27,20 @@ namespace Workerborn
         private Component pressOwner;
         private bool fromKitchen, refreshAfterMeasure;
         private WorkerAnimation transferActor;
+        private CampfireView measuredFire;
+        private KitchenState measuredPot;
+        private string measuredMaterial;
+        internal bool MeasuringVessel => Measuring;
         private bool Measuring => applyTransfer != null;
 
         internal bool BeginMeasure(Component owner, TransferMeasure measure, string tool, string material,
-            Action<int> commit, bool kitchen, Vector3? ground = null, string label = null)
+            Action<int> commit, bool kitchen, Vector3? ground = null, string label = null, CampfireView station = null, InventoryEntry other = null)
         {
             if (Measuring || game.AwaitingWorldCommand || game.IsWorldTransitioning || game.DialogueBlocksInput ||
                 game.Worker.IsResting || measure.Limit <= 0 || commit == null)
                 return false;
             var actor = game.Worker;
-            if (ground.HasValue && (WorldActionsLocked || actor.Action != WorkerAction.Idle || actor.CurrentMount != null ||
+            if (ground.HasValue && (WorldActionsLocked && !kitchen || actor.Action != WorkerAction.Idle || actor.CurrentMount != null ||
                 actor.IsEating || actor.CarriedLogs > 0 || actor.IsStandingUp))
             {
                 ShowToast("멈춰 서서 손을 비워 주세요.");
@@ -40,12 +57,17 @@ namespace Workerborn
             var name = game.State.Rules.Kitchen?.Name(material) ?? material;
             transferView ??= new TransferView(this);
             transferView.Show(CanvasRect.rect.size, kitchen, $"{label ?? ItemCatalog.Get(tool).Name}  ·  {name}", material, definition?.Icon);
+            measuredFire = station;
+            measuredPot = station != null ? game.State.KitchenAt(station.Point) : null;
+            measuredMaterial = material;
+            transferView.Counterpart(measuredPot != null ? ItemCatalog.Get(measuredPot.vessel).Name : other?.Spec.Name,
+                measuredPot?.Volume ?? other?.Condition.contents.ml ?? 0, measuredPot?.Capacity ?? other?.Spec.CapacityMl ?? 0);
             transferView.Draw(measure, 0);
             if (ground.HasValue)
             {
                 game.Worker.FaceVesselTarget(ground.Value);
                 transferActor = game.Worker.GetComponent<WorkerAnimation>();
-                transferActor?.ReachWithVessel(definition, ground.Value, measure, material);
+                transferActor?.ReachWithVessel(definition, ground.Value, measure, material, station != null);
             }
             return true;
         }
@@ -79,6 +101,17 @@ namespace Workerborn
                 CancelMeasure();
                 return true;
             }
+            if (measuredPot != null)
+            {
+                if (measuredFire == null || game.State.KitchenAt(measuredFire.Point)?.revision != measuredPot.revision)
+                {
+                    CancelMeasure();
+                    return true;
+                }
+                int change = transfer.Amount(Time.unscaledTimeAsDouble - pressTime) * (transfer.Pour ? 1 : -1);
+                measuredFire.PreviewVolume(measuredMaterial, measuredPot.Volume + change, measuredPot.Capacity);
+                transferActor?.AimVessel(transfer.Pour ? measuredFire.Rim : measuredFire.Surface);
+            }
             transferView.Draw(transfer, Time.unscaledTimeAsDouble - pressTime);
             return true;
         }
@@ -109,6 +142,8 @@ namespace Workerborn
             if (!keepReading) transferView?.Hide();
             if (transferActor != null) transferActor.StopVesselReach();
             transferActor = null;
+            measuredFire = null;
+            measuredPot = null;
         }
 
         internal bool TryMeasureInto(InventoryItemDrag other)
@@ -155,7 +190,7 @@ namespace Workerborn
                 action = pour ? CookingAction.Pour : pot.Ready ? CookingAction.Portion : CookingAction.Draw
             };
             BeginMeasure(null, measure, entry.ItemId, pour ? held.id : pot.Ready ? pot.output.id : pot.inputs[0].id,
-                amount => { command.amount = amount; game.Cook(command); }, false, fire.transform.position + Vector3.up * .65f);
+                amount => { command.amount = amount; game.Cook(command); }, false, pour ? fire.Rim : fire.Surface, station: fire);
             return true;
         }
 
@@ -192,7 +227,7 @@ namespace Workerborn
                 cmd.amount = amount;
                 if (game.IsOnline) VillageSession.Instance.Submit(CampaignAction.TransferContents, vessel: cmd);
                 else game.Perform(() => game.State.TryTransfer(cmd, Actor()));
-            }, false, ground);
+            }, false, ground, other: other);
         }
     }
 

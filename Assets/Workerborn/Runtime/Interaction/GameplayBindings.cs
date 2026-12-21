@@ -88,6 +88,7 @@ namespace Workerborn
                 "ShortcutBank" => "보조 단축키", "Inventory" => "소지품", "Character" => "캐릭터",
                 "Quests" => "퀘스트", "Skills" => "스킬", "Emotes" => "감정 표현", "Sit" => "앉기 · 탑승",
                 "Map" => "지도", "Walk" => "걷기", "Target" => "대상 고정", "Names" => "이름 표시",
+                "PlacementLeft" => "배치 왼쪽 회전", "PlacementRight" => "배치 오른쪽 회전",
                 "ResetFarm" => "농장 초기화", "CollectNearby" => "주변 줍기", "Chat" => "채팅", "Cancel" => "취소",
                 _ => action.name
             };

@@ -112,6 +112,8 @@ namespace Workerborn
         public const string Gold = "gold";
         public const string Egg = "egg";
         public const string Timber = "timber";
+        public const string WaterJug = "water_bucket";
+        public const string Salt = "salt";
         public const string Ladle = "wooden_ladle";
         public const string Bowl = "wooden_bowl";
         public const string Pot = "travel_pot";
@@ -158,6 +160,12 @@ namespace Workerborn
         public int CapacityMl { get; }
         public int IngredientMl { get; }
         public bool Cookware { get; }
+        private readonly CookingCategory[] cookingCategories;
+        internal bool SupportsCooking(CookingCategory category, CookingCategory[] defaults)
+        {
+            var allowed = cookingCategories is { Length: > 0 } ? cookingCategories : defaults;
+            return Cookware && allowed != null && System.Array.IndexOf(allowed, category) >= 0;
+        }
         public bool IsFood => FoodFullness > 0 || Id == ItemIds.Bread;
         public IReadOnlyList<DyeRegion> DyeRegions { get; }
 
@@ -172,7 +180,7 @@ namespace Workerborn
         public ItemSpec(string id, string name, string description, int width, int height, int maxStack, int price,
             EquipmentSlot equipmentSlot = EquipmentSlot.None, int healthRestore = 0, SkillId? taughtSkill = null, int maxDurability = 100,
             int foodFullness = 0, float foodNourishment = 0f, IEnumerable<DyeRegion> dyeRegions = null,
-            int capacityMl = 0, int ingredientMl = 0, bool cookware = false)
+            int capacityMl = 0, int ingredientMl = 0, bool cookware = false, CookingCategory[] cookingCategories = null)
         {
             if (capacityMl is < 0 or > KitchenRules.Limit || ingredientMl is < 0 or > KitchenRules.Limit ||
                 capacityMl > 0 && (ingredientMl > 0 || maxStack != 1 || equipmentSlot != EquipmentSlot.None) ||
@@ -181,6 +189,7 @@ namespace Workerborn
             CapacityMl = capacityMl;
             IngredientMl = ingredientMl;
             Cookware = cookware;
+            this.cookingCategories = cookingCategories;
             Id = id; Name = name; Description = description;
             Width = width; Height = height; MaxStack = maxStack; Price = price;
             EquipmentSlot = equipmentSlot;
@@ -217,6 +226,8 @@ namespace Workerborn
             new ItemSpec(ItemIds.Gold, "골드", "물건을 사고 일의 대가로 받는 금화.", 1, 1, 1000, 1),
             new ItemSpec(ItemIds.Egg, "달걀", "암탉 주변에서 맨손으로 모을 수 있습니다.", 1, 1, 999, 4, ingredientMl: 50),
             new ItemSpec(ItemIds.Timber, "목재", "통나무를 도끼로 패서 얻는 자재입니다.", 1, 1, 999, 3),
+            new ItemSpec(ItemIds.WaterJug, "나무 물통", "물을 나르거나 눈을 담을 수 있습니다.", 2, 2, 1, 5, capacityMl: 1800),
+            new ItemSpec(ItemIds.Salt, "소금", "한 꼬집씩 간을 맞춥니다. 한 꼬집은 1 mL입니다.", 1, 1, 99, 1),
             new ItemSpec(ItemIds.Ladle, "나무 국자", "누르고 있는 동안 퍼내거나 붓습니다.", 1, 2, 1, 3, capacityMl: 150),
             new ItemSpec(ItemIds.Bowl, "나무 그릇", "눈이나 물, 육수와 요리를 담습니다.", 1, 1, 1, 2, capacityMl: 300),
             new ItemSpec(ItemIds.Pot, "휴대용 솥", "모닥불에 걸어 요리합니다.", 2, 2, 1, 12, capacityMl: 2400, cookware: true),
