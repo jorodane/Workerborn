@@ -569,6 +569,28 @@ namespace Workerborn
                 ? direction * Mathf.Clamp(hit.distance - skin, 0f, distance) : displacement;
         }
 
+        // The prompt and the repeating key must always identify the same drop.
+        internal GroundPickup NearbyPickup()
+        {
+            if (!AcceptsGroundItemCommands || village?.IgnitionInput == true) return null;
+            GroundPickup nearest = null;
+            float bestDistance = float.MaxValue;
+            foreach (var candidate in WorldInteractable.Active)
+            {
+                if (!(candidate is GroundPickup item) || item.IsInFlight || !IsInPickupRange(item) ||
+                    !SharesMap(item.LandingPosition) || !item.CanCollectFor(this))
+                    continue;
+                Vector3 offset = item.LandingPosition - transform.position;
+                offset.y = 0f;
+                if (offset.sqrMagnitude < bestDistance)
+                {
+                    nearest = item;
+                    bestDistance = offset.sqrMagnitude;
+                }
+            }
+            return nearest;
+        }
+
         private void UpdateNearbyCollection()
         {
             const string action = "Gameplay/CollectNearby";
@@ -584,21 +606,7 @@ namespace Workerborn
             else if (now < nextCollect)
                 return;
 
-            GroundPickup nearest = null;
-            float bestDistance = float.MaxValue;
-            foreach (var candidate in WorldInteractable.Active)
-            {
-                if (!(candidate is GroundPickup item) || !item.CanCollectFor(this) || item.IsInFlight || !IsInPickupRange(item))
-                    continue;
-                Vector3 offset = item.LandingPosition - transform.position;
-                offset.y = 0f;
-                if (offset.sqrMagnitude < bestDistance)
-                {
-                    nearest = item;
-                    bestDistance = offset.sqrMagnitude;
-                }
-            }
-
+            var nearest = NearbyPickup();
             if (nearest != null && nearest == pickupTarget.Target)
                 Cancel();
             bool collected = nearest != null && CollectPickup(nearest);

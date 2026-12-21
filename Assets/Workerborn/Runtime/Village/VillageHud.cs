@@ -634,10 +634,12 @@ namespace Workerborn
                     // Escape can still reach the system menu when dialogue cannot close.
                     if (DialogueExitBlocked)
                         continue;
-                    if (IsDialogueOpen)
-                        CloseDialogue(animate: true);
-                    else
+                    if (!IsDialogueOpen)
                         HideWindow(view.Id);
+                    else if (view is ConversationWindowView { CanLeave: true })
+                        TryLeaveDialogue();
+                    else if (!AwaitingDialogueReply)
+                        CloseDialogue(animate: true);
                 }
                 else
                     CloseWindow(view.Id);

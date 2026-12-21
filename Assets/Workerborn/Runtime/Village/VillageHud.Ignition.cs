@@ -34,7 +34,9 @@ namespace Workerborn
         internal void UpdateFireGuide(bool pending, Vector3? aim, bool valid)
         {
             bool outside = game.CurrentInterior == null && !game.InRebirthZone && !game.IsWorldTransitioning;
-            bool show = outside && game.State.NeedsCampFire && game.State.RankOf(SkillId.Ignition) > 0 && !IsDialogueOpen;
+            bool teaching = IsDialogueOpen && views.TryGetValue("conversation", out var panel) &&
+                panel is ConversationWindowView { ShowingFireLocation: true };
+            bool show = outside && game.State.NeedsCampFire && (teaching || game.State.IsSkillLearned(SkillId.Ignition));
             trackingGuide?.DisplayFireSites(game, show && !pending, aim, valid);
         }
 

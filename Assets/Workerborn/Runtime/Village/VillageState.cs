@@ -442,7 +442,7 @@ namespace Workerborn
         private bool OwnsEquippedItem(string id, EquipmentSlot slot) =>
             equipment.TryGetValue(slot, out var equipped) && equipped == id;
 
-        private static bool ValidEquipmentSlot(EquipmentSlot slot) => slot is > EquipmentSlot.None and <= EquipmentSlot.Outerwear;
+        internal static bool ValidEquipmentSlot(EquipmentSlot slot) => slot is > EquipmentSlot.None and <= EquipmentSlot.Outerwear;
 
         private sealed class EquipmentLoadout
         {
@@ -463,10 +463,10 @@ namespace Workerborn
                 foreach (var entry in saved ?? Array.Empty<EquipmentEntrySave>())
                 {
                     if (entry == null || !ValidEquipmentSlot(entry.slot) || !ItemCatalog.Contains(entry.itemId))
-                        throw new ArgumentException("Invalid equipped item.");
+                        throw new ArgumentException($"Invalid equipped item '{entry?.itemId}' in slot {entry?.slot}.");
                     var item = ItemCatalog.Get(entry.itemId);
                     if (item.EquipmentSlot != entry.slot || !Items.TryAdd(entry.slot, (entry.itemId, entry.condition.ForItem(item))))
-                        throw new ArgumentException("Invalid equipped item.");
+                        throw new ArgumentException($"Invalid or duplicate slot {entry.slot} for equipped item '{entry.itemId}'.");
                 }
             }
         }

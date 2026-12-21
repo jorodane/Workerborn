@@ -640,6 +640,7 @@ namespace Workerborn
                 character.Action != WorkerAction.Idle && !(keepSeat && character.Action == WorkerAction.Sitting)))
                 character.Cancel();
 
+            ResetTending();
             state = next;
             scheduledActivity = activity;
             scheduledFacility = facility;

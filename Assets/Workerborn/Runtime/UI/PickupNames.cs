@@ -60,6 +60,7 @@ namespace Workerborn
                 names.Add(target, view);
             }
 
+            var nearby = game.Worker.NearbyPickup();
             foreach (var pair in names)
             {
                 var target = pair.Key;
@@ -79,6 +80,7 @@ namespace Workerborn
                         targeting != null && (targeting.CurrentTarget == monster || targeting.IsOverNameplate(view));
                     view.SetHealth(showHealth, monster.Health, monster.Combat.Health);
                 }
+                view.SetCollectKey(target == nearby);
                 view.SetTracked(target == tracked);
                 view.SetQuestCue(quest);
                 view.SetBox(alt);

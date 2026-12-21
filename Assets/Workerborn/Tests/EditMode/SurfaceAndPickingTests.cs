@@ -94,6 +94,7 @@ namespace Workerborn.Tests
         }
 
         private static void Invoke(CameraVisibility target, string method, params object[] args) => typeof(CameraVisibility).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(target, args);
+        [TestCase("TargetMask.shader")]
         [TestCase("CameraFadeSurface.shader")]
         [TestCase("CameraFadeTrees.shadergraph")]
         [TestCase("CameraFadeMoss.shadergraph")]
@@ -103,6 +104,45 @@ namespace Workerborn.Tests
             var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/Workerborn/Shaders/" + filename);
             Assert.That(shader, Is.Not.Null);
             Assert.That(ShaderUtil.ShaderHasError(shader), Is.False, filename);
+        }
+
+        [Test]
+        public void SelectionVisibilityOnlyDimsTheOuterEdge()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Needs a graphics device.");
+            var material = new Material(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Workerborn/Shaders/TargetMask.shader"));
+            var coverage = new Texture2D(16, 16, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point };
+            var output = RenderTexture.GetTemporary(16, 16, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var samples = new Texture2D(16, 16, TextureFormat.RGBA32, false, true);
+            var previous = RenderTexture.active;
+            try
+            {
+                Assert.That(material.FindPass("SelectionOccluder"), Is.EqualTo(2));
+                // The right half is one mesh. Its bottom half lies behind a wall.
+                for (int y = 0; y < 16; y++)
+                    for (int x = 0; x < 16; x++)
+                        coverage.SetPixel(x, y, x < 8 ? Color.clear : new Color(1, 1, 1, y < 8 ? 0 : 1));
+                coverage.Apply();
+                material.SetTexture("_SelectionCoverage", coverage);
+                material.SetVector("_SelectionOffsets", new Vector4(-1, 2, 0, 0));
+                Graphics.Blit(Texture2D.whiteTexture, output, material, material.FindPass("CompositeFlatKitOutline"));
+                RenderTexture.active = output;
+                samples.ReadPixels(new Rect(0, 0, 16, 16), 0, 0);
+                var lower = samples.GetPixel(7, 4);
+                var upper = samples.GetPixel(7, 11);
+                Assert.That(Mathf.Min(lower.a, upper.a), Is.GreaterThan(.95f));
+                Assert.That(Mathf.Max(lower.r, upper.r), Is.GreaterThan(.95f));
+                Assert.That(Mathf.Min(lower.r, upper.r), Is.InRange(.45f, .8f));
+                Assert.That(samples.GetPixel(9, 7).a, Is.LessThan(.05f), "No edge where the wall crosses the mesh");
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(output);
+                Object.DestroyImmediate(samples);
+                Object.DestroyImmediate(coverage);
+                Object.DestroyImmediate(material);
+            }
         }
 
         [TestCase("Cottage")]

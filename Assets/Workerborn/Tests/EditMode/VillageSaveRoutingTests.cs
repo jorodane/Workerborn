@@ -163,6 +163,33 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void RemovedOutfitSurvivesUnityJsonInStorageWithoutBlockingWorldLoad()
+        {
+            var rules = PrototypeTestContent.Rules();
+            var sites = new Dictionary<string, string>();
+            var campaign = new VillageCampaign(rules, sites, 0, 0);
+            Assert.That(campaign.Connect("local", "일꾼", out _), Is.True);
+            var state = VillageState.BeforeFirstLife(rules);
+            Assert.That(state.TryIncarnate(new CharacterLook { body = 1, hair = 3, face = 2 }), Is.True);
+            var save = state.Export();
+            save.equipment = new[] { new EquipmentEntrySave
+            {
+                slot = EquipmentSlot.Legs, itemId = "field_trousers", condition = new EquipmentCondition(47, 2)
+            } };
+            campaign.StoreSolo("local", state.ExportWorld(), save);
+            for (int i = 0; i < 2; ++i)
+            {
+                var disk = JsonUtility.FromJson<CampaignRecord>(JsonUtility.ToJson(campaign.Export()));
+                campaign = new VillageCampaign(rules, sites, 0, 0, disk);
+                var profile = campaign.Profile("local");
+                Assert.That(profile.character.equipment, Is.Empty);
+                Assert.That(profile.unavailableEquipment, Has.Length.EqualTo(1));
+                Assert.That(profile.unavailableEquipment[0].itemId, Is.EqualTo("field_trousers"));
+                Assert.That(profile.unavailableEquipment[0].condition.contamination, Is.EqualTo(2));
+            }
+        }
+
+        [Test]
         public void FractionalMinuteNutritionSurvivesUnityJsonRoundTrips()
         {
             var rules = new VillageRules { MapId = "refugee_camp" };

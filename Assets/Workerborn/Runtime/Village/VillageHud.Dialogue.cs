@@ -14,7 +14,7 @@ namespace Workerborn
         internal bool DialogueStartedInReach { get; private set; }
         internal VillageInteractable ConversationTarget => dialogueTarget;
         internal ConversationInteraction CurrentDialogue => dialogueInteraction;
-        internal bool IsSpeakingWith(VillageInteractable target) => target != null && dialogueTarget == target;
+        internal bool IsSpeakingWith(VillageInteractable target) => target != null && dialogueInteraction is { IsActive: true } && dialogueTarget == target;
         internal bool DialogueDisplaysSpeaker(HarvestWorker actor) =>
             actor != null && IsDialogueOpen && !IsShopOpen && dialogueInteraction.LineActor == actor;
         internal bool IsCurrentDialogue(ConversationInteraction interaction) =>
@@ -130,8 +130,10 @@ namespace Workerborn
 
         internal void TryLeaveDialogue()
         {
-            if (IsShopOpen || views.TryGetValue("conversation", out var panel) && panel is ConversationWindowView { CanLeave: true })
+            if (IsShopOpen)
                 CloseDialogue(animate: true);
+            else if (views.TryGetValue("conversation", out var panel) && panel is ConversationWindowView dialogue)
+                dialogue.Leave();
         }
 
         internal bool AwaitingDialogueReply => views.TryGetValue("conversation", out var panel) &&

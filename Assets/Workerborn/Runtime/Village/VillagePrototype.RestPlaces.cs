@@ -33,7 +33,7 @@ namespace Workerborn
             {
                 if (resident == requesting)
                     continue;
-                if (resident.TryRestFootprint(out var rest, out float space) &&
+                if (resident.TryRestFootprint(out var rest, out float space, position) &&
                     RestSpacesOverlap(position, HarvestWorker.SeatSpaceRadius, rest, space))
                     return true;
                 if (resident.ReservedSeat is { } pending &&
@@ -56,7 +56,7 @@ namespace Workerborn
             {
                 if (resident == requesting)
                     continue;
-                if (resident.TryRestFootprint(out var rest, out float space))
+                if (resident.TryRestFootprint(out var rest, out float space, point))
                 {
                     if (RestSpacesOverlap(point, radius, rest, space))
                         return true;

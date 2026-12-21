@@ -56,6 +56,10 @@ namespace Workerborn
         private readonly Dictionary<Renderer, int> targetIds = new Dictionary<Renderer, int>();
         private readonly List<Material> materials = new List<Material>();
         private CommandBuffer drawCommands;
+        private MaterialPropertyBlock windOverrides;
+        private static readonly int BigWind = Shader.PropertyToID("_Big_Wind_Amount");
+        private static readonly int SmallWind = Shader.PropertyToID("_Small_Wind_Amount");
+        private static readonly int SelectionWind = Shader.PropertyToID("_SelectionWind");
         private AsyncGPUReadbackRequest request;
         private bool waiting;
         private bool useAsyncReadback;
@@ -647,6 +651,9 @@ namespace Workerborn
             draw.SetGlobalVector("_SourceSize", Shader.GetGlobalVector("_SourceSize"));
             Graphics.ExecuteCommandBuffer(draw);
             silhouetteMaterial.SetColor("_OutlineTint", tint);
+            silhouetteMaterial.SetTexture("_SelectionCoverage", silhouette);
+            silhouetteMaterial.SetVector("_SelectionOffsets", new Vector4(-Mathf.Floor(outlinePixels * .5f),
+                Mathf.Ceil(outlinePixels * .5f), 0, 0));
             Graphics.Blit(edges, outline, silhouetteMaterial, 1);
         }
 
@@ -751,28 +758,40 @@ namespace Workerborn
                         targetIds[renderer] = id;
             }
 
-            var command = PrepareMask(destination, forOutline ? "Visible selected silhouette" : "Workerborn visible target mask");
+            var command = PrepareMask(destination, forOutline ? "Selection coverage and visibility" : "Workerborn visible target mask");
+            // Flat Kit detects edges in RGB. Draw the entire subject first,
+            // then let nearer surfaces erase only its visibility in alpha.
+            int occluderPass = forOutline ? 2 : 0;
+            if (forOutline)
+                foreach (var pair in targetIds)
+                    if (pair.Value == 1)
+                        Draw(command, pair.Key, Vector4.one, includeFaded: true);
+
             if (terrainMask != null && terrain != null)
             {
                 command.SetGlobalTexture("_SelectionBaseMap", Texture2D.whiteTexture);
                 command.SetGlobalVector("_SelectionMapST", new Vector4(1, 1, 0, 0));
                 command.SetGlobalFloat("_SelectionCutoff", 0);
                 command.SetGlobalVector("_SelectionId", Vector4.zero);
-                command.DrawMesh(terrainMask, terrain.transform.localToWorldMatrix, maskMaterial, 0, 0);
+                command.SetGlobalVector(SelectionWind, Vector4.zero);
+                command.DrawMesh(terrainMask, terrain.transform.localToWorldMatrix, maskMaterial, 0, occluderPass);
             }
 
             foreach (var renderer in staticGeometry)
-                Draw(command, renderer, Vector4.zero);
+                if (renderer != null && !targetIds.ContainsKey(renderer))
+                    Draw(command, renderer, Vector4.zero, occluderPass);
             game.Worker.GetComponentsInChildren(false, actorGeometry);
             foreach (var renderer in actorGeometry)
-                Draw(command, renderer, Vector4.zero);
+                if (!targetIds.ContainsKey(renderer))
+                    Draw(command, renderer, Vector4.zero, occluderPass);
             foreach (var pair in targetIds)
             {
                 int id = pair.Value;
-                var color = forOutline ? (id != 0 ? Vector4.one : Vector4.zero)
+                if (forOutline && id != 0) continue;
+                var color = forOutline ? Vector4.zero
                     : new Vector4((id & 255) / 255f, ((id >> 8) & 255) / 255f, ((id >> 16) & 255) / 255f,
                         id > 0 && frameTargets[id].Target?.CanTarget == true ? 1f : 0f);
-                Draw(command, pair.Key, color);
+                Draw(command, pair.Key, color, occluderPass);
             }
             Graphics.ExecuteCommandBuffer(command);
         }
@@ -871,16 +890,16 @@ namespace Workerborn
             flipReadback = flip;
         }
 
-        private bool IsPickVisible(Renderer renderer) => renderer != null && renderer.enabled && !renderer.forceRenderingOff &&
+        private bool IsPickVisible(Renderer renderer, bool includeFaded = false) => renderer != null && renderer.enabled && !renderer.forceRenderingOff &&
             renderer.gameObject.activeInHierarchy && (renderer is MeshRenderer || renderer is SkinnedMeshRenderer) &&
             renderer.shadowCastingMode != ShadowCastingMode.ShadowsOnly &&
             renderer.gameObject.layer != VillageWeather.SkyLayer && renderer.gameObject.layer != HoverAssistLayer &&
             (game.WorldCamera.cullingMask & (1 << renderer.gameObject.layer)) != 0 &&
-            (visibility == null || visibility.Opacity(renderer) > .2f);
+            (includeFaded || visibility == null || visibility.Opacity(renderer) > .2f);
 
-        private void Draw(CommandBuffer command, Renderer renderer, Vector4 idColor)
+        private void Draw(CommandBuffer command, Renderer renderer, Vector4 idColor, int pass = 0, bool includeFaded = false)
         {
-            if (!IsPickVisible(renderer) || !GeometryUtility.TestPlanesAABB(maskFrustum, renderer.bounds))
+            if (!IsPickVisible(renderer, includeFaded) || !GeometryUtility.TestPlanesAABB(maskFrustum, renderer.bounds))
                 return;
             renderer.GetSharedMaterials(materials);
             for (int index = 0; index < materials.Count; index++)
@@ -912,8 +931,38 @@ namespace Workerborn
                 command.SetGlobalVector("_SelectionMapST", new Vector4(scale.x, scale.y, offset.x, offset.y));
                 command.SetGlobalFloat("_SelectionCutoff", cutoff);
                 command.SetGlobalVector("_SelectionId", idColor);
-                command.DrawRenderer(renderer, maskMaterial, index, 0);
+                ApplySelectionWind(command, renderer, material, index);
+                command.DrawRenderer(renderer, maskMaterial, index, pass);
             }
+        }
+
+        // Match the two vertex offsets of CameraFadeTrees at the same frame
+        // time, including the disabled wind on sawn timber.
+        private void ApplySelectionWind(CommandBuffer command, Renderer renderer, Material material, int index)
+        {
+            if (!material.HasProperty(BigWind) || !material.HasProperty(SmallWind) ||
+                !material.HasProperty("_Tree_Noise_Texture") || !material.HasProperty("_Leaves_Noise_Texture"))
+            {
+                command.SetGlobalVector(SelectionWind, Vector4.zero);
+                return;
+            }
+            var overrides = windOverrides ??= new MaterialPropertyBlock();
+            overrides.Clear();
+            if (renderer.HasPropertyBlock())
+            {
+                renderer.GetPropertyBlock(overrides, index);
+                if (overrides.isEmpty) renderer.GetPropertyBlock(overrides);
+            }
+            float Amount(int id) => overrides.HasFloat(id) ? overrides.GetFloat(id) : material.GetFloat(id);
+            float Phase(string speed, string wave)
+            {
+                float period = 1f - material.GetFloat(wave);
+                return Mathf.Abs(period) < .00001f ? 0f : Time.time * material.GetFloat(speed) / period;
+            }
+            command.SetGlobalTexture("_SelectionTreeNoise", material.GetTexture("_Tree_Noise_Texture") ?? Texture2D.whiteTexture);
+            command.SetGlobalTexture("_SelectionLeafNoise", material.GetTexture("_Leaves_Noise_Texture") ?? Texture2D.whiteTexture);
+            command.SetGlobalVector(SelectionWind, new Vector4(Amount(BigWind), Amount(SmallWind),
+                Phase("_Big_Wind_Speed", "_Big_Wave"), Phase("_Small_Wind_Speed", "_Small_Wave")));
         }
 
         private static readonly string[] SurfaceTextures =
@@ -926,6 +975,7 @@ namespace Workerborn
         public static float SelectionCutoff(Material material)
         {
             if (material == null || !(material.IsKeywordEnabled("_ALPHATEST_ON") ||
+                material.HasProperty(BigWind) && material.HasProperty("_Cutoff") ||
                 material.HasProperty("_AlphaClip") && material.GetFloat("_AlphaClip") > .5f ||
                 material.GetTag("RenderType", false) == "TransparentCutout"))
                 return 0;

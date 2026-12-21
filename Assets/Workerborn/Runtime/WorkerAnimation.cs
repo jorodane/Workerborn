@@ -609,42 +609,6 @@ namespace Workerborn
             hand.rotation = Quaternion.AngleAxis((sweep * 65 - 28) * weight, transform.right) * hand.rotation;
         }
 
-        private float reachStarted, reachUntil;
-
-        internal void ReachWhileSeated(float seconds)
-        {
-            reachStarted = Time.time;
-            reachUntil = reachStarted + seconds;
-        }
-
-        private void PoseSeatedReach()
-        {
-            if (Time.time >= reachUntil) return;
-            if (target != (int)WorkerMotion.GroundSit)
-            {
-                reachUntil = 0;
-                return;
-            }
-            if (!humanoid || rig == null || IsSittingDown) return;
-            var spine = rig.GetBoneTransform(HumanBodyBones.Spine);
-            var head = rig.GetBoneTransform(HumanBodyBones.Head);
-            var arm = rig.GetBoneTransform(HumanBodyBones.RightUpperArm);
-            var elbow = rig.GetBoneTransform(HumanBodyBones.RightLowerArm);
-            var hand = rig.GetBoneTransform(HumanBodyBones.RightHand);
-            if (spine == null || head == null || arm == null || elbow == null || hand == null) return;
-            float elapsed = Time.time - reachStarted;
-            float blend = Mathf.SmoothStep(0, 1, Mathf.Min(elapsed, reachUntil - Time.time) * 2f);
-            float reach = (.72f + .28f * Mathf.Sin(elapsed * 3.5f)) * blend;
-            spine.rotation = Quaternion.AngleAxis(21f * reach, transform.right) * spine.rotation;
-            head.rotation = Quaternion.AngleAxis(12f * reach, transform.right) * head.rotation;
-            Vector3 down = transform.forward * reach - transform.up;
-            arm.rotation = Quaternion.Slerp(Quaternion.identity,
-                Quaternion.FromToRotation(elbow.position - arm.position, down), blend) * arm.rotation;
-            Vector3 extended = transform.forward - transform.up * .45f - transform.right * .2f;
-            elbow.rotation = Quaternion.Slerp(Quaternion.identity,
-                Quaternion.FromToRotation(hand.position - elbow.position, extended), reach) * elbow.rotation;
-        }
-
         private void LateUpdate()
         {
             PoseSeatedReach();

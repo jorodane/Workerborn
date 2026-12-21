@@ -258,7 +258,7 @@ namespace Workerborn
             private readonly Image detailIcon;
             private readonly UiActionView step, grade, maximum, use;
             private readonly List<Cell> cells=new List<Cell>();
-            private readonly UiActionView[] filters=new UiActionView[5];
+            private readonly UiActionView[] filters;
             private SkillId? selected;
             private int category;
             private int previewRank;
@@ -270,7 +270,8 @@ namespace Workerborn
                 VillageUiElements.Label("Skill header",list.transform,style,12f,8f,410f,28f,22f,Ink).text="스킬";
                 ap=VillageUiElements.Label("AP",list.transform,style,12f,10f,410f,28f,17f,Ink,TextAlignmentOptions.TopRight);
                 string[] labels={"전체","생활","전투","성장"};
-                for(int i=0;i<4;i++)
+                filters = new UiActionView[labels.Length];
+                for (int i = 0; i < labels.Length; i++)
                 {
                     int value=i;
                     filters[i]=VillageUiElements.Button(hud,list.transform,labels[i],10f+i*104f,44f,100f,34f);

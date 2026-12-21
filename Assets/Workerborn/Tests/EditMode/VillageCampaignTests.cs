@@ -27,6 +27,35 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void MissingGarmentStaysInStorageAcrossReconnectionWithoutAllowingUnknownLiveEquipment()
+        {
+            var rules = Rules();
+            var campaign = new VillageCampaign(rules, Sites, 0, 0);
+            Assert.That(campaign.Connect("one", "A", out var profile), Is.True);
+            Incarnate(campaign, "one");
+            var missing = new EquipmentEntrySave { itemId = "traveler_trousers", slot = EquipmentSlot.Legs, condition = new EquipmentCondition(41) };
+            var axe = new EquipmentEntrySave { itemId = ItemIds.Axe, slot = EquipmentSlot.MainHand, condition = new EquipmentCondition(57) };
+            profile.character.equipment = new[] { missing, axe };
+            var stored = campaign.Export();
+            var reopened = new VillageCampaign(rules, Sites, 0, 0, stored);
+            Assert.That(reopened.Connect("one", "A", out var live), Is.True);
+            var character = VillageState.Restore(live.character, rules);
+            Assert.That(character.Equipment.ContainsKey(EquipmentSlot.Legs), Is.False);
+            Assert.That(character.EquippedCondition(EquipmentSlot.MainHand).durability, Is.EqualTo(57));
+            var bad = character.Export();
+            bad.equipment = new[] { missing };
+            Assert.That(reopened.Checkpoint("one", bad), Is.False);
+            reopened.StoreSolo("one", character.ExportWorld(), character.Export());
+            var resaved = reopened.Export();
+            Assert.That(resaved.worldId, Is.EqualTo(stored.worldId));
+            var retained = resaved.profiles.Single().unavailableEquipment.Single();
+            Assert.That(retained.itemId, Is.EqualTo(missing.itemId));
+            Assert.That(retained.condition.durability, Is.EqualTo(41));
+            resaved.profiles.Single().character.equipment = new[] { axe, axe };
+            Assert.Throws<ArgumentException>(() => new VillageCampaign(rules, Sites, 0, 0, resaved));
+        }
+
+        [Test]
         public void RestoringSeparateProfileAndWorldClocksKeepsFoodWithoutAcceptingFutureCheckpoints()
         {
             var rules = Rules();

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 
 namespace Workerborn
@@ -7,6 +8,10 @@ namespace Workerborn
     {
         [SerializeField] private QuestProgressCellView[] cells;
         private readonly List<QuestProgress> progress = new List<QuestProgress>();
+        private readonly List<QuestProgress> previous = new();
+        private CanvasGroup updateBanner;
+        private TMP_Text collected, nextObjective;
+        private float bannerUntil;
         private readonly List<QuestProgress> visible = new List<QuestProgress>();
         private readonly HashSet<VillageQuestPage> activeQuests = new HashSet<VillageQuestPage>();
         private readonly Dictionary<VillageQuestPage, float> completedUntil = new Dictionary<VillageQuestPage, float>();
@@ -18,6 +23,7 @@ namespace Workerborn
         internal void Bind(VillagePrototype village)
         {
             game = village;
+            progress.Clear();
             activeQuests.Clear();
             completedUntil.Clear();
             foreach (var cell in cells)
@@ -27,6 +33,12 @@ namespace Workerborn
 
         private void LateUpdate()
         {
+            if (updateBanner != null && updateBanner.gameObject.activeSelf)
+            {
+                float remaining = bannerUntil - Time.unscaledTime;
+                updateBanner.alpha = Mathf.SmoothStep(0f, 1f, remaining / .45f);
+                if (remaining <= 0f) updateBanner.gameObject.SetActive(false);
+            }
             if (game != null && (Time.unscaledTime >= nextExpiry || legendPlaces != game.State.LegendPlacesAvailable))
                 Refresh();
         }
@@ -37,6 +49,8 @@ namespace Workerborn
                 return;
             var state = game.State;
             legendPlaces = state.LegendPlacesAvailable;
+            previous.Clear();
+            previous.AddRange(progress);
             game.ReadQuestProgress(progress);
 
             visible.Clear();
@@ -66,6 +80,7 @@ namespace Workerborn
             // Failed or otherwise withdrawn quests must not be treated as completed later.
             activeQuests.RemoveWhere(page => game.QuestStatus(page) != QuestProgressStatus.Active);
             visible.Sort(CompareImportance);
+            ShowGatheringUpdate();
             for (int i = 0; i < cells.Length; i++)
             {
                 if (i < visible.Count)
@@ -81,6 +96,44 @@ namespace Workerborn
             return importance != 0 ? importance : left.Page.CompareTo(right.Page);
         }
 
-        private string ProviderName(VillageQuestPage page) => game.QuestProvider(page)?.DisplayName ?? "의뢰인";
+        private void ShowGatheringUpdate()
+        {
+            foreach (var quest in visible)
+                foreach (var old in previous)
+                    if (quest.NextAfterGathering(old) is { } next)
+                    {
+                        ShowUpdate(quest.Title, next);
+                        return;
+                    }
+        }
+
+        private void ShowUpdate(string title, string next)
+        {
+            if (updateBanner == null)
+            {
+                var panel = VillageUiElements.Panel("Quest update", game.Hud.transform, 0, 110, 580, 74,
+                    new Color(.055f, .09f, .12f, .86f), false);
+                panel.rectTransform.anchorMin = panel.rectTransform.anchorMax = panel.rectTransform.pivot = new Vector2(.5f, 1f);
+                updateBanner = panel.gameObject.AddComponent<CanvasGroup>();
+                updateBanner.blocksRaycasts = false;
+                var style = game.Hud.Library.ActionButton.GetComponentInChildren<TMP_Text>(true);
+                collected = VillageUiElements.Label("Materials gathered", panel.transform, style, 12, 6, 556, 28,
+                    18, new Color(1f, .84f, .53f), TextAlignmentOptions.Center);
+                nextObjective = VillageUiElements.Label("Next objective", panel.transform, style, 12, 34, 556, 32,
+                    21, Color.white, TextAlignmentOptions.Center);
+                foreach (var label in new[] { collected, nextObjective })
+                {
+                    label.enableAutoSizing = true;
+                    label.fontSizeMin = 12;
+                    label.fontSizeMax = label.fontSize;
+                    label.richText = false;
+                }
+            }
+            collected.text = $"{title}에 필요한 아이템을 모두 모았다.";
+            nextObjective.text = next;
+            updateBanner.alpha = 1;
+            updateBanner.gameObject.SetActive(true);
+            bannerUntil = Time.unscaledTime + CompletionSeconds;
+        }
     }
 }

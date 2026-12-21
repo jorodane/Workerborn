@@ -250,14 +250,16 @@ namespace Workerborn
             }
         }
 
-        internal bool NeedsSupperIngredients
+        internal bool NeedsSupperIngredients => GatheringSupperIngredients && SupperIngredients < Rules.Story.supperQuantity;
+
+        internal bool GatheringSupperIngredients
         {
             get
             {
                 if (CanServeSupper || Supper == CampSupper.Fed) return false;
                 int hearth = HearthIndex;
                 var pot = hearth >= 0 ? fires[hearth].kitchen : null;
-                return pot?.Ready != true && pot?.Cooking != true && SupperIngredients < Rules.Story.supperQuantity;
+                return pot?.Ready != true && pot?.Cooking != true;
             }
         }
 

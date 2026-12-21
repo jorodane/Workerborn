@@ -125,6 +125,34 @@ namespace Workerborn
             FinishText = finishText;
         }
 
+        // Compare two observations of the same requirements. Entering a stage
+        // with a full pack or consuming ingredients must not look like a pickup.
+        internal string NextAfterGathering(QuestProgress previous)
+        {
+            if (Status != QuestProgressStatus.Active || previous.Status != Status ||
+                previous.Page != Page || previous.Title != Title) return null;
+            bool collected = false;
+            foreach (var old in previous.Objectives)
+            {
+                if (old.ItemId == null || old.Complete) continue;
+                bool met = false;
+                foreach (var objective in Objectives)
+                    if (objective.ItemId == old.ItemId && objective.Required == old.Required && objective.Complete)
+                        met = true;
+                if (!met) return null;
+                collected = true;
+            }
+            if (!collected) return null;
+            string next = null;
+            foreach (var objective in Objectives)
+            {
+                if (objective.Complete) continue;
+                if (objective.ItemId != null) return null;
+                next ??= objective.Text;
+            }
+            return Finish != QuestFinish.None ? FinishText : next;
+        }
+
         internal QuestProgress WithWalkObjective(QuestObjective walk)
         {
             if (Status == QuestProgressStatus.Completed && walk.Complete)
@@ -256,7 +284,7 @@ namespace Workerborn
                     else
                     {
                         var story = rules.Story;
-                        if (state.NeedsSupperIngredients)
+                        if (state.GatheringSupperIngredients)
                             tasks.Add(QuestObjective.Item(story.supperIngredient, state.SupperIngredients, story.supperQuantity));
                         if (!state.CanServeSupper)
                             tasks.Add(new QuestObjective(state.Supper == CampSupper.Gathering ? "동료가 솥을 걸 때까지 기다리기" :
@@ -275,11 +303,12 @@ namespace Workerborn
                     if (state.RankOf(SkillId.Ignition) < 1 && !state.CampFireLit)
                     {
                         tasks.Add(QuestObjective.Item(recipe.material, state.Inventory.AvailableCount(recipe.material), recipe.quantity));
-                        tasks.Add(new QuestObjective($"{campLeader}에게 돌아가 점화 배우기"));
+                        if (state.CanLearnIgnition)
+                            tasks.Add(new QuestObjective($"{campLeader}에게 돌아가 점화 배우기"));
                     }
                     else
                     {
-                        if (!state.CampFireLit && state.Inventory.AvailableCount(recipe.material) < recipe.quantity)
+                        if (!state.CampFireLit)
                             tasks.Add(QuestObjective.Item(recipe.material, state.Inventory.AvailableCount(recipe.material), recipe.quantity));
                         tasks.Add(new QuestObjective($"스킬창 또는 퀵슬롯에서 점화 사용 · 원 안에 {recipe.title} 피우기", state.CampFireLit));
                     }

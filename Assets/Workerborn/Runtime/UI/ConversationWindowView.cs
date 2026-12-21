@@ -41,6 +41,19 @@ namespace Workerborn
         private string laidOutText;
         private string[] passages = Array.Empty<string>();
         private int passage;
+        // Completion belongs to a deliberate exit on the last page. A forced
+        // close (lost target, scene change, interrupted conversation) is not consent.
+        private Action completeOnLeave;
+        internal bool ShowingFireLocation => IsOpen && topic?.action == DialogueAction.Ignition &&
+            completeOnLeave != null && !HasMorePages;
+
+        internal void Leave()
+        {
+            if (!CanLeave) return;
+            if (completeOnLeave != null) completeOnLeave();
+            else Hud.CloseDialogue(animate: true);
+        }
+
         private bool HasMorePages => page < pageCount || passage + 1 < passages.Length;
         private Vector2 measuredTextSize;
         private float preferredTextWidth, textWidth, textHeight;
@@ -475,6 +488,7 @@ namespace Workerborn
             if (npc == null)
                 return;
             replyCount = 0;
+            completeOnLeave = null;
             speaker.text = npc.DisplayName;
             speaker.richText = false;
             body.richText = !interaction.IsPeer;
@@ -555,7 +569,7 @@ namespace Workerborn
             }
 
             string response = TopicResponse(action, state, prose);
-            if (atOpening)
+            if (atOpening && completeOnLeave == null)
                 AddTopicChoices();
             ShowLine(response);
         }
@@ -657,7 +671,8 @@ namespace Workerborn
                     Reply(s.CampFire != null ? "나뭇가지를 가져올게" : "캠프 마련을 돕는다", () => RespondToWorld(CampaignAction.AcceptCampWork, VillagePrototype.SubjectId(npc)));
                     return prose;
                 case DialogueAction.Ignition:
-                    Reply("점화를 배운다", () => RespondToWorld(CampaignAction.LearnIgnition, VillagePrototype.SubjectId(npc)));
+                    if (s.CanLearnIgnition)
+                        completeOnLeave = () => RespondToWorld(CampaignAction.LearnIgnition, VillagePrototype.SubjectId(npc));
                     return prose;
                 case DialogueAction.CampSurvival:
                     if (s.CanServeSupper)

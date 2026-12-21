@@ -9,68 +9,132 @@ namespace Workerborn
         private int visit;
         private float careUntil;
         private bool atPot;
+        private HarvestWorker patient;
+        private Transform shoulder;
+        private Vector3 workPoint;
 
-        // The caregiver visits actual fallen characters. The round runs on play
-        // time so it can continue while the world clock is held by an event.
+        private void ResetTending()
+        {
+            if (careUntil > 0 && character != null) character.GetComponent<WorkerAnimation>()?.StopSeatedReach();
+            careUntil = 0;
+            patient = null;
+            shoulder = null;
+            atPot = false;
+        }
+
+        // The player can talk and follow while a round continues. Only an
+        // actual interruption of the seated action invalidates its timer.
         private bool TendPatients()
         {
-            if (PlayerEngaged || character.IsStandingUp || character.Action == WorkerAction.Moving)
-                return true;
             if (careUntil > 0)
             {
+                if (character.Action != WorkerAction.Sitting ||
+                    !atPot && (patient == null || !patient.IsCollapsed || shoulder == null))
+                {
+                    if (character.Action == WorkerAction.Sitting) character.Cancel();
+                    ResetTending();
+                    return true;
+                }
                 if (Time.time < careUntil) return true;
                 if (atPot && game.State.Supper == CampSupper.Gathering)
                 {
                     if (game.AwaitingWorldCommand || !game.PerformWorld(CampaignAction.SetCookingPot, interruptPlayer: false)) return true;
                 }
-                else visit++;
+                else if (!atPot) visit++;
                 character.Cancel();
-                careUntil = 0;
-                atPot = false;
+                ResetTending();
                 return true;
             }
-            patients.Clear();
-            foreach (var resident in game.Residents)
-                if (resident != null && resident != character && resident.IsCollapsed && resident.isActiveAndEnabled &&
-                    character.SharesMap(resident.StandingPosition) &&
-                    game.NpcQuestState(resident.CharacterId)?.Posture == QuestPosture.Collapse)
-                    patients.Add(resident);
+            if (character.IsStandingUp || character.Action == WorkerAction.Moving) return true;
+            if (character.Action == WorkerAction.Sitting)
+            {
+                character.Cancel();
+                return true;
+            }
 
             int hearth = game.State.HearthIndex;
             atPot = game.State.Supper == CampSupper.Gathering && hearth >= 0;
-            if (!atPot && patients.Count == 0) return false;
-            Vector3 patient;
+            Vector3 stand;
             if (atPot)
             {
                 var point = game.State.Fires[hearth].point;
-                patient = game.SurfacePosition(point.x, point.z);
+                var center = game.SurfacePosition(point.x, point.z);
+                if (!character.TryRestBeside(center, Vector3.forward * 1.45f, HarvestWorker.GroundSitRadius,
+                    out stand, includeStanding: false)) return true;
+                shoulder = null;
+                workPoint = center + Vector3.up * .6f + (stand - center).normalized * .42f;
             }
-            else patient = patients[visit % patients.Count].StandingPosition;
-
-            var offset = Vector3.forward * (atPot ? 1.45f : 1.9f);
-            if (!character.TryRestBeside(patient, offset, HarvestWorker.GroundSitRadius, out var stand, includeStanding: false))
+            else
             {
-                if (!atPot) visit++;
-                return true;
+                patients.Clear();
+                foreach (var resident in game.Residents)
+                    if (resident != null && resident != character && resident.IsCollapsed && resident.isActiveAndEnabled &&
+                        character.SharesMap(resident.StandingPosition) &&
+                        game.NpcQuestState(resident.CharacterId)?.Posture == QuestPosture.Collapse)
+                        patients.Add(resident);
+                if (patients.Count == 0) return false;
+                patient = patients[visit % patients.Count];
+                if (!TryCarePosition(patient, out stand, out shoulder))
+                {
+                    visit++;
+                    return true;
+                }
+                workPoint = shoulder.position;
             }
-            if (!character.InReach(stand, .28f))
+
+            if (!character.InReach(stand, .16f))
             {
                 character.SetDutyDirection(null);
                 character.CommandMove(stand, walk: true);
+                if (!atPot && character.Action != WorkerAction.Moving) visit++;
                 return true;
             }
-            Vector3 facing = Vector3.ProjectOnPlane(patient - character.StandingPosition, Vector3.up);
+            var facing = Vector3.ProjectOnPlane(workPoint - character.StandingPosition, Vector3.up);
             character.SetDutyDirection(facing);
-            if (Vector3.Angle(character.transform.forward, facing) > 8f) return true;
+            if (Vector3.Angle(character.transform.forward, facing) > 8f)
+            {
+                character.TurnInPlace(facing);
+                return true;
+            }
             if (character.SitOnGround())
             {
                 float duration = atPot ? 3f : 5f;
                 careUntil = Time.time + duration;
-                character.GetComponent<WorkerAnimation>()?.ReachWhileSeated(duration);
+                character.GetComponent<WorkerAnimation>()?.ReachWhileSeated(duration, shoulder, workPoint);
             }
-            else
-                visit++;
+            else if (!atPot) visit++;
             return true;
+        }
+
+        private bool TryCarePosition(HarvestWorker fallen, out Vector3 stand, out Transform anchor)
+        {
+            stand = default;
+            anchor = null;
+            if (!fallen.TryGetComponent<WorkerAnimation>(out var pose) || !pose.TryShoulders(out var a, out var b)) return false;
+            Vector3 center = (a.position + b.position) * .5f;
+            Vector3 across = Vector3.ProjectOnPlane(a.position - b.position, Vector3.up);
+            if (across.sqrMagnitude < .001f || !pose.TryLyingFootprint(center, out _, out float width)) return false;
+            if (Vector3.Dot(across, character.StandingPosition - center) < 0) (a, b) = (b, a);
+            const float radius = HarvestWorker.GroundSitRadius;
+            for (int side = 0; side < 2; side++)
+            {
+                var near = side == 0 ? a : b;
+                var outward = Vector3.ProjectOnPlane(near.position - center, Vector3.up).normalized;
+                var point = center + outward * (radius + width + .055f);
+                point = game.SurfacePosition(point.x, point.z);
+                if (!character.TryRestFooting(point, radius, out var spot) ||
+                    Vector3.ProjectOnPlane(spot - point, Vector3.up).sqrMagnitude > .01f ||
+                    game.RestSpaceInUse(character, spot, radius, includeStanding: false)) continue;
+                // An agent coming from inside the footprint can stop short
+                // of the clearance boundary. Finish that approach first.
+                if (character.InReach(spot, .16f) &&
+                    game.RestSpaceInUse(character, character.StandingPosition, radius, includeStanding: false))
+                    spot += outward * .16f;
+                anchor = near;
+                stand = spot;
+                return true;
+            }
+            return false;
         }
     }
 }

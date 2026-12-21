@@ -3716,6 +3716,10 @@ namespace Workerborn.Tests
                 var visibleNames = UnityEngine.Object.FindObjectsByType<WorldNameplateView>(FindObjectsSortMode.None)
                     .Where(view => view.Target is GroundPickup pickup && pile.Contains(pickup)).ToArray();
                 Assert.That(visibleNames, Has.Length.EqualTo(pile.Length));
+                var marked = visibleNames.Single(view => view.transform.Find("Collect key")?.gameObject.activeSelf == true);
+                Assert.That(marked.Target, Is.SameAs(game.Worker.NearbyPickup()));
+                Assert.That(marked.transform.Find("Collect key").GetComponentInChildren<TMP_Text>().text,
+                    Is.EqualTo(GameplayBindings.Display(WorkerbornInput.Current.Actions.FindAction("Gameplay/CollectNearby"), 0)));
                 foreach (var name in visibleNames)
                 {
                     var projected = (Vector2)game.WorldCamera.WorldToScreenPoint(name.Target.NamePosition);

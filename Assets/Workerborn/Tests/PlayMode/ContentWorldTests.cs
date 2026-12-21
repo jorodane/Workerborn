@@ -661,14 +661,61 @@ namespace Workerborn.Tests
             Assert.That(game.State.HasWorldProgress("sheltered-clearing"), Is.True);
             var journal = (JournalWindowView)game.Hud.OpenWindow("progress");
             Assert.That(journal.Selected, Is.EqualTo(JournalWindowView.Tab.Progress));
+            journal.Select(JournalWindowView.Tab.Character);
+            foreach (string filter in new[] { "생활", "전투", "성장", "전체" })
+                journal.GetComponentsInChildren<Button>().Single(button => button.name == filter).onClick.Invoke();
+            journal.Select(JournalWindowView.Tab.Progress);
             TMP_Text TextNamed(string id) => journal.GetComponentsInChildren<TMP_Text>().Single(text => text.name == id);
             Assert.That(TextNamed("Milestone title").text, Does.Contain("적합한 장소"));
             Assert.That(TextNamed("Acquisition").text, Does.Contain("접속"));
             Assert.That(TextNamed("Reward").text, Does.Contain("점화"));
             Assert.That(journal.GetComponentsInChildren<TMP_Text>(true).Any(t => t.text.Contains("식량이 바닥")), Is.False);
             Assert.That(game.Hud.GetComponentsInChildren<Button>().Any(b => b.name == "Light a fire"), Is.False);
+            game.Hud.CloseWindow("progress");
+            yield return Until(() => !journal.gameObject.activeInHierarchy, 3f);
+
+            var caregiver = game.CampLeader.GetComponent<HarvestWorker>();
+            var hand = caregiver.Actor.Animator.GetBoneTransform(HumanBodyBones.RightHand);
+            bool Touching(HarvestWorker resident)
+            {
+                if (caregiver.Action != WorkerAction.Sitting || !resident.IsCollapsed) return false;
+                var pose = resident.GetComponent<WorkerAnimation>();
+                return pose.TryShoulders(out var left, out var right) &&
+                    Mathf.Min(Vector3.Distance(hand.position, left.position), Vector3.Distance(hand.position, right.position)) < .28f;
+            }
+            yield return Until(() => companions.Any(Touching), 18f);
+            var first = companions.First(Touching);
+            game.Hud.OpenDialogue(game.CampLeader);
+            yield return Until(() => caregiver.Action == WorkerAction.Moving, 10f);
+            Assert.That(game.Hud.IsDialogueOpen, Is.True);
+            game.Hud.CloseDialogue();
+            yield return Until(() => companions.Any(n => n != first && Touching(n)), 20f);
+
             Assert.That(game.State.Inventory.TryAdd(ItemIds.Branch, 5), Is.True);
-            Assert.That(game.PerformWorld(CampaignAction.LearnIgnition, game.CampLeader.Definition.Id), Is.True);
+            game.Hud.RefreshWindows();
+            string UpdateLine(string id) => game.Hud.GetComponentsInChildren<TMP_Text>().Single(t => t.name == id).text;
+            Assert.That(UpdateLine("Materials gathered"), Is.EqualTo("공용 캠프 마련에 필요한 아이템을 모두 모았다."));
+            Assert.That(UpdateLine("Next objective"), Is.EqualTo("모이라에게 돌아가 점화 배우기"));
+            game.Hud.OpenDialogue(game.CampLeader);
+            yield return null;
+            Assert.That(dialogue.CanLeave, Is.False);
+            game.Hud.CloseDialogue();
+            Assert.That(game.State.IsSkillLearned(SkillId.Ignition), Is.False);
+            game.Hud.OpenDialogue(game.CampLeader);
+            yield return null;
+            for (int i = 0; i < 12 && !dialogue.CanLeave; i++)
+            {
+                Assert.That(dialogue.TryAdvancePage(), Is.True);
+                yield return null;
+            }
+            Assert.That(dialogue.ShowingFireLocation, Is.True);
+            Assert.That(prose.text, Does.Contain("저 원 안에 모닥불"));
+            Assert.That(game.GroundGuideRoot.GetComponentsInChildren<MeshRenderer>().Any(r => r.enabled && r.name == "Fire site"), Is.True);
+            Assert.That(dialogue.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "점화를 배운다"), Is.False);
+            game.Hud.TryLeaveDialogue();
+            Assert.That(game.Hud.IsDialogueOpen, Is.False);
+            Assert.That(game.State.RankOf(SkillId.Ignition), Is.EqualTo(1));
+            journal = (JournalWindowView)game.Hud.OpenWindow("progress");
             journal.Refresh();
             Assert.That(TextNamed("Acquisition").text, Does.Contain("습득함"));
             game.Hud.CloseWindow("progress");

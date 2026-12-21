@@ -246,6 +246,46 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void GatheringUpdateWaitsForAllMaterialsAndPrioritizesDelivery()
+        {
+            QuestProgress Task(int wood, int food, QuestFinish finish = QuestFinish.None) =>
+                new QuestProgress(VillageQuestPage.CampWork, "장보기", 1, QuestProgressStatus.Active,
+                    new[] { QuestObjective.Item(ItemIds.Branch, wood, 3), QuestObjective.Item(ItemIds.Potato, food, 2),
+                        new QuestObjective("요리하기") }, finish, "의뢰인에게 전달");
+            var collecting = Task(2, 1);
+            var partial = Task(3, 1);
+            Assert.That(partial.NextAfterGathering(collecting), Is.Null);
+            Assert.That(Task(3, 2, QuestFinish.Delivery).NextAfterGathering(partial), Is.EqualTo("의뢰인에게 전달"));
+            Assert.That(Task(3, 2).NextAfterGathering(partial), Is.EqualTo("요리하기"));
+            Assert.That(collecting.NextAfterGathering(partial), Is.Null);
+        }
+
+        [Test]
+        public void LastMaterialRevealsNextObjectiveOnlyOnCrossingTheRequirement()
+        {
+            var state = VillageState.CreatePlayer(FireRules(), default);
+            Assert.That(state.TryAcceptCampWork("leader"), Is.True);
+            QuestProgress Read()
+            {
+                var quests = new List<QuestProgress>();
+                QuestProgress.Read(state, "player", "farmer", "well", quests, campLeader: "모이라");
+                return quests.Single(q => q.Page == VillageQuestPage.CampWork);
+            }
+            var start = Read();
+            state.Inventory.TryAdd(ItemIds.Branch, 4);
+            var almost = Read();
+            Assert.That(almost.NextAfterGathering(start), Is.Null);
+            state.Inventory.TryAdd(ItemIds.Branch, 1);
+            var ready = Read();
+            Assert.That(ready.NextAfterGathering(almost), Is.EqualTo("모이라에게 돌아가 점화 배우기"));
+            Assert.That(ready.NextAfterGathering(default), Is.Null);
+            Assert.That(Read().NextAfterGathering(ready), Is.Null);
+            Assert.That(state.TryLearnIgnition("leader"), Is.True);
+            Assert.That(state.LastMessage, Is.Null.Or.Empty);
+            Assert.That(Read().NextAfterGathering(ready), Is.Null);
+        }
+
+        [Test]
         public void IgnitionIsTaughtOnceAndOnlyPlacedAttemptsCostBranches()
         {
             var rules = FireRules();

@@ -20,7 +20,7 @@ namespace Workerborn
         internal bool IsWaking => animationDriver?.RestPose == WorkerRestPose.Wake;
         internal bool IsGroundSleeping => IsSleeping && animationDriver.CurrentBed == null;
 
-        internal bool TryRestFootprint(out Vector3 point, out float radius)
+        internal bool TryRestFootprint(out Vector3 point, out float radius, Vector3? neighbor = null)
         {
             point = StandingPosition;
             radius = GroundSitRadius;
@@ -41,6 +41,12 @@ namespace Workerborn
                 if (animationDriver.CurrentBed is { } bed)
                     point = bed.Pose.position;
                 radius = GroundSleepRadius;
+                if (neighbor.HasValue && (IsCollapsed || IsGroundSleeping) &&
+                    animationDriver.TryLyingFootprint(neighbor.Value, out var nearest, out float width))
+                {
+                    point = nearest;
+                    radius = width;
+                }
                 return true;
             }
             return Action == WorkerAction.Sitting || IsStandingUp;

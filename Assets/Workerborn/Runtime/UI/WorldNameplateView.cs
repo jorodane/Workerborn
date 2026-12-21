@@ -37,6 +37,41 @@ namespace Workerborn
         [SerializeField] private Color enemyName = new Color(1f, .63f, .35f);
         private bool boxVisible, pointerInside, pointerDown;
         private int shownPickupQuantity;
+        private RectTransform collectKey;
+        private TMP_Text collectLabel;
+        private string bindingPath;
+
+        internal void SetCollectKey(bool show)
+        {
+            var action = show ? WorkerbornInput.Current?.Actions.FindAction("Gameplay/CollectNearby", false) : null;
+            string path = action != null && action.bindings.Count > 0 ? action.bindings[0].effectivePath : null;
+            if (string.IsNullOrEmpty(path))
+            {
+                if (collectKey != null && collectKey.gameObject.activeSelf) collectKey.gameObject.SetActive(false);
+                return;
+            }
+            if (collectKey == null)
+            {
+                var rim = VillageUiElements.Panel("Collect key", transform, 0, 0, 32, 31, new Color32(29, 41, 52, 248), false);
+                collectKey = rim.rectTransform;
+                collectKey.anchorMin = collectKey.anchorMax = new Vector2(.5f, 1);
+                collectKey.pivot = new Vector2(.5f, 0);
+                collectKey.anchoredPosition = new Vector2(0, 3);
+                var face = VillageUiElements.Panel("Keycap", collectKey, 2, 2, 28, 25, new Color32(255, 232, 164, 255), false);
+                collectLabel = VillageUiElements.Label("Binding", face.transform, label, 0, 0, 28, 25, 18,
+                    new Color32(29, 41, 52, 255), TextAlignmentOptions.Center);
+            }
+            if (bindingPath != path)
+            {
+                bindingPath = path;
+                collectLabel.text = GameplayBindings.Display(action, 0);
+                float width = Mathf.Max(28, collectLabel.preferredWidth + 12);
+                collectLabel.rectTransform.sizeDelta = new Vector2(width, 25);
+                ((RectTransform)collectLabel.transform.parent).sizeDelta = new Vector2(width, 25);
+                collectKey.sizeDelta = new Vector2(width + 4, 31);
+            }
+            if (!collectKey.gameObject.activeSelf) collectKey.gameObject.SetActive(true);
+        }
         private PointerTargeting targeting;
         private WorldTargetReference target;
         public WorldInteractable Target => target.Target;
@@ -78,6 +113,7 @@ namespace Workerborn
         {
             target = default;
             targeting = null;
+            SetCollectKey(false);
             SetHealth(false);
             SetTracked(false);
             SetQuestCue(null);

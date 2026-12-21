@@ -256,7 +256,7 @@ namespace Workerborn
         {
             if (!CanLearnIgnition || teacher != Rules.Story.campLeaderId || !LearnSkill(SkillId.Ignition, 1))
                 return Result(false, "나뭇가지를 모아 모이라에게 가져가세요.");
-            return Result(true, "점화 1랭크를 배웠어요. 불씨를 고르고 위치를 지정하세요.");
+            return Result(true, null, announce: false);
         }
 
         internal IEnumerable<FirePoint> CampFireSites()

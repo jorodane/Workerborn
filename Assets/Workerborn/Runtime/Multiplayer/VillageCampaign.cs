@@ -61,10 +61,32 @@ namespace Workerborn
         public bool banned;
         public bool canManage;
         public VillageSave character;
+        // Retain the original records on disk without putting missing definitions
+        // in the live loadout or trusting a client to submit unknown items.
+        public EquipmentEntrySave[] unavailableEquipment = Array.Empty<EquipmentEntrySave>();
         public int enteredEra;
         public bool optedIn;
         internal long NextHarvestPickupAt { get; set; }
         internal bool FirstWorldArrival { get; set; }
+
+        internal void ResolveStoredEquipment()
+        {
+            var worn = character.equipment;
+            if (worn == null || !Array.Exists(worn, e => e != null && !ItemCatalog.Contains(e.itemId))) return;
+            var slots = new HashSet<EquipmentSlot>();
+            var available = new List<EquipmentEntrySave>();
+            var unavailable = new List<EquipmentEntrySave>(unavailableEquipment ?? Array.Empty<EquipmentEntrySave>());
+            foreach (var entry in worn)
+            {
+                if (entry == null || string.IsNullOrWhiteSpace(entry.itemId) || !VillageState.ValidEquipmentSlot(entry.slot) ||
+                    !slots.Add(entry.slot) || character.awaitingIncarnation)
+                    throw new ArgumentException($"Invalid equipped item '{entry?.itemId}' in slot {entry?.slot}.");
+                if (ItemCatalog.Contains(entry.itemId)) available.Add(entry);
+                else unavailable.Add(entry);
+            }
+            character.equipment = available.ToArray();
+            unavailableEquipment = unavailable.ToArray();
+        }
 
         internal CampaignProfile ForStorage()
         {
@@ -192,6 +214,7 @@ namespace Workerborn
                         profile.character.ClearAbandonedResources();
                     // No editor is connected when a saved campaign opens.
                     profile.character.DiscardAppearanceEdit();
+                    profile.ResolveStoredEquipment();
                     AlignSavedNutrition(profile.character);
                     ApplyWorld(profile.character);
                     if (VillageState.Restore(profile.character, rules).CampClearingFound)
