@@ -313,6 +313,32 @@ namespace Workerborn.Tests
             finally { Object.DestroyImmediate(model); }
         }
 
+        [Test]
+        public void FittedHairFollowsTheLockAroundBendsAndKeepsTheVendorUVSeams()
+        {
+            // This side-swept style is made entirely of quad tubes. Each
+            // triangle still has a lengthwise edge after reduction.
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Workerborn/Models/StylizedHair/AlmaHair_12.asset");
+            var strand = mesh.uv2;
+            var indices = mesh.triangles;
+            int sections = 0;
+            for (int i = 0; i < indices.Length; i += 3)
+            {
+                float a = strand[indices[i]].x, b = strand[indices[i + 1]].x, c = strand[indices[i + 2]].x;
+                if (a == 0 && b == 0 && c == 0) continue;
+                if (a != b && b != c && c != a)
+                    Assert.Fail($"Triangle {i / 3} stretches the texture across a bend.");
+                ++sections;
+            }
+            Assert.That(sections, Is.GreaterThan(0));
+            var vendor = mesh.uv;
+            var points = mesh.vertices;
+            Assert.That(Enumerable.Range(0, points.Length).GroupBy(i => points[i]).Any(group =>
+                group.Select(i => vendor[i]).Distinct().Count() > 1 &&
+                group.Select(i => strand[i]).Distinct().Count() == 1), Is.True, "UV seam with continuous dye coordinates");
+            Assert.That(P09CurlGuides.Needed(mesh), Is.False);
+        }
+
         [TestCase(0, 23)]
         [TestCase(1, 26)]
         [TestCase(0, 32)]
@@ -343,6 +369,7 @@ namespace Workerborn.Tests
         }
 
         [TestCase(0, 14)]
+        [TestCase(0, 25)]
         [TestCase(0, 43)]
         [TestCase(1, 43)]
         [TestCase(0, 51)]
@@ -362,6 +389,9 @@ namespace Workerborn.Tests
                 var skin = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(P09StylizedHair.Owns);
                 var native = model.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single(r => r.name == "Hair_01").sharedMaterial;
                 Assert.That(skin.sharedMaterial.shader, Is.SameAs(native.shader));
+                Assert.That(skin.sharedMaterial.renderQueue, Is.EqualTo(native.renderQueue));
+                Assert.That(skin.sharedMaterial.GetFloat("_ZWrite"), Is.EqualTo(native.GetFloat("_ZWrite")));
+                Assert.That(skin.sharedMaterial.GetFloat("_ShadowBlur"), Is.GreaterThanOrEqualTo(native.GetFloat("_ShadowBlur")));
                 Assert.That(skin.sharedMaterial.GetTexture("_MainTex"), Is.SameAs(native.GetTexture("_MainTex")));
                 Assert.That(skin.sharedMaterial.GetColor("_ReflectionColor"), Is.EqualTo(native.GetColor("_ReflectionColor")));
                 var tinted = look.WithTint(AppearanceControl.HairColor, CharacterLook.PackTint(122, 24, 65))
@@ -392,6 +422,12 @@ namespace Workerborn.Tests
                 var strands = mesh.uv3;
                 Assert.That(strands, Is.EqualTo(source.uv));
                 var dye = mesh.uv2;
+                var uv = mesh.uv;
+                var normals = mesh.normals;
+                var originalNormals = source.normals;
+                Assert.That(Enumerable.Range(0, original.Length).All(i =>
+                    Mathf.Abs(uv[i].x - Mathf.Lerp(.57f, .98f, dye[i].x)) < .0001f &&
+                    Vector3.Dot(normals[i], originalNormals[i]) > .98f), Is.True);
                 Assert.That(strands.Length, Is.EqualTo(mesh.vertexCount));
                 Assert.That(dye.Length, Is.EqualTo(mesh.vertexCount));
                 Assert.That(strands.Max(v => v.x) - strands.Min(v => v.x), Is.GreaterThan(.4f));

@@ -14,8 +14,8 @@ namespace Workerborn
         private readonly Transform anchor, follow;
         internal readonly Transform[] Roots = new Transform[Sectors];
 
-        // The resampled tubes emitted by build_stylized_hair.py all exceed
-        // the normal 12,500-face budget. Guard future dense imports as well.
+        // The dense set emitted by build_stylized_hair.py stays above this
+        // triangle limit, including after removal of degenerate tips.
         internal static bool Needed(Mesh mesh) => mesh.GetIndexCount(0) > 3 * 20000;
 
         private static float Crown(float end) => Mathf.Max(1.345f, end + .076f);

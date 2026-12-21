@@ -112,7 +112,7 @@ namespace Workerborn
             if (nativeHair != null)
             {
                 // Use the P09 palette, tint masks, reflection and shadow setup
-                // together. Only the double-sided locks need different culling.
+                // together. Keep opaque depth and shadow passes on the solid locks.
                 var selected = P09AppearanceLibrary.Shared.ColorMaterial(nativeHair, "Hair_01", look);
                 var dyed = dyes.Resolve(nativeHair, selected, "Hair_01", look);
                 if (surface == null)
@@ -126,6 +126,10 @@ namespace Workerborn
                 if (surface.HasProperty("_Cull")) surface.SetFloat("_Cull", 0f);
                 if (surface.HasProperty("_FlipNormal")) surface.SetFloat("_FlipNormal", 1f);
                 if (surface.HasProperty("_OutlineWidth")) surface.SetFloat("_OutlineWidth", 0f);
+                // The many narrow ridges cross the toon shadow boundary in a
+                // few pixels. Soften that transition on the instance only.
+                if (surface.HasProperty("_ShadowBlur"))
+                    surface.SetFloat("_ShadowBlur", Mathf.Max(.16f, surface.GetFloat("_ShadowBlur")));
                 hair.sharedMaterial = surface;
                 return;
             }

@@ -49,19 +49,17 @@ namespace Workerborn
                 if (gradient[i].x > 0f)
                     vertices[i] = p = P09HairDrape.Fit(p, male);
 
-                // Project the continuous root-to-tip field into the long
-                // hair strip on the right of the P09 atlas. Preserve each
-                // lock's fine UV variation and store the source UVs in UV3.
-                float across = Mathf.Lerp(gradient[i].x, strands[i].x, .16f);
-                float down = gradient[i].x == 0f ? .49f : gradient[i].y;
+                // UV1.x follows a column of the same lock through every bend.
+                // Keep the vendor islands in UV2 for the fallback material.
+                float across = gradient[i].x;
+                float down = across == 0f ? .49f : gradient[i].y;
                 atlas[i] = new Vector2(Mathf.Lerp(.57f, .98f, across), Mathf.Lerp(.98f, .035f, down));
 
-                // Share the broad highlight across neighbouring ridges
-                // while retaining the original strand detail and winding.
+                // Add a broad highlight without flipping the radial direction
+                // abruptly at a tangent. Preserve the fitted strand normals.
                 Vector3 radial = new Vector3(p.x, Mathf.Max(-.04f, p.y - 1.459f), p.z + .012f).normalized;
-                if (Vector3.Dot(normals[i], radial) < 0f)
-                    radial = -radial;
-                normals[i] = Vector3.Lerp(normals[i], radial, Mathf.Lerp(.56f, .32f, fall)).normalized;
+                float alignment = Vector3.Dot(normals[i], radial);
+                normals[i] = (normals[i] + radial * (alignment * Mathf.Lerp(.34f, .12f, fall))).normalized;
 
                 if (curls)
                 {

@@ -3,6 +3,7 @@
 Run from the project root with Blender, NumPy, SciPy, Pillow and PyYAML.
 No Blender or Python dependency at runtime. The original FBX and OBJs are read only.
 """
+import heapq
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -40,13 +41,12 @@ class Skull:
     def radius(self, direction):
         return 1 / np.max(direction @ self.planes, axis=1, keepdims=True)
 
-    def fit(self, obj):
-        v = obj['v']
+    def fit(self, v, source=None):
         # A collapsed triangle can put its new vertex far beyond either end
         # of the strand. Snap only these outliers back to the source surface.
-        source = obj['source']
-        distance, nearest = cKDTree(source).query(v)
-        v[distance > 1.4] = source[nearest[distance > 1.4]]
+        if source is not None:
+            distance, nearest = cKDTree(source).query(v)
+            v[distance > 1.4] = source[nearest[distance > 1.4]]
         # The source mannequin is in centimetres and has a longer forehead.
         radial = (v - [0., 181., -24.5]) / [9.45, 10.5, 11.45]
         direction = unit(radial)
@@ -100,93 +100,135 @@ def normals(v, t):
     return unit(ns)
 
 
-# These curled styles are hundreds of independent tubes. Collapsing individual
-# triangles across a bend turns them into spikes. Thin the rings along each
-# lock instead, keeping the complete cross section and both tips.
-CURLS = {10: 6, 13: 6, 19: 4, 20: 4, 26: 4}
+def rings_to_keep(locks, budget):
+    """Spend triangles on bends across the hairstyle, always retaining complete sections."""
+    keep = [{0, len(lock) - 1} for lock in locks]
+    spans = []
 
+    def enqueue(i, a, b):
+        if b - a < 2:
+            return
+        lock = locks[i]
+        u = np.arange(1, b - a)[:, None, None] / (b - a)
+        delta = lock[a + 1:b] - (lock[a] + u * (lock[b] - lock[a]))
+        error = np.sum(delta ** 2, axis=2).max(axis=1)
+        mid = error.argmax()
+        heapq.heappush(spans, (-error[mid], i, a, b, a + 1 + mid))
 
-def curl_mesh(index):
-    path = next(Path('Assets/AlmaHairStylized/Obj').glob(f'* {index}.obj'))
-    vertices, links = [], {}
-    for line in path.read_text().splitlines():
-        if line.startswith('v '):
-            vertices.append([float(x) for x in line.split()[1:]])
-        elif line.startswith('f '):
-            face = [int(x.split('/')[0]) - 1 for x in line.split()[1:]]
-            if len(face) == 4:
-                for j in range(4):
-                    a, b, c, d = face[j:] + face[:j]
-                    links[a, b] = (d, c)
-    boundary = {a: b for a, b in links if (b, a) not in links}
-    source = np.array(vertices)
-    v, t, uv = [], [], []
-    while boundary:
-        end = next(iter(boundary))
-        ring = [end]
-        while (other := boundary.pop(ring[-1], None)) != end and other in boundary:
-            ring.append(other)
-        width = len(ring)
-        if width != CURLS[index]:
-            continue  # Shared mannequin cap is replaced by the P09 hairline.
-        rows = [ring]
-        while (ring[0], ring[1]) in links:
-            following = [links.get((a, b)) for a, b in zip(ring, ring[1:] + ring[:1])]
-            if None in following or len(rows) > 512:
-                break
-            ring = [pair[0] for pair in following]
-            rows.append(ring)
-        for corner in ring:
-            boundary.pop(corner, None)
-        if len(rows) < 3:
+    for i, lock in enumerate(locks):
+        # Keep a middle section even on a straight lock with tapered tips.
+        mid = len(lock) // 2
+        keep[i].add(mid)
+        budget -= 4 * lock.shape[1]
+        enqueue(i, 0, mid)
+        enqueue(i, mid, len(lock) - 1)
+    while spans and budget > 0:
+        error, i, a, b, mid = heapq.heappop(spans)
+        if -error < .0003 ** 2:
+            break
+        cost = 2 * locks[i].shape[1]
+        if cost > budget:
             continue
-        lock = source[rows]
-        # Select complete sections with the largest remaining chord error.
-        # Long, tightly coiled locks keep more samples than short flyaways.
-        selected = {0, len(lock) - 1}
-        def error(a, b):
-            if b - a < 2:
-                return 0., a
-            u = np.linspace(0., 1., b - a + 1)[:, None, None]
-            delta = lock[a:b + 1] - (lock[a] + u * (lock[b] - lock[a]))
-            dist = np.sum(delta ** 2, axis=2).max(axis=1)
-            return dist.max(), a + dist.argmax()
-        spans = {(0, len(lock) - 1): error(0, len(lock) - 1)}
-        while len(selected) < (21 if width == 4 else 14):
-            a, b = max(spans, key=spans.get)
-            deviation, mid = spans.pop((a, b))
-            if deviation < .22 ** 2:
-                break
-            selected.add(mid)
-            spans[a, mid] = error(a, mid)
-            spans[mid, b] = error(mid, b)
-        lock = lock[sorted(selected)]
+        budget -= cost
+        keep[i].add(mid)
+        enqueue(i, a, mid)
+        enqueue(i, mid, b)
+    return [np.array(sorted(rows)) for rows in keep]
+
+
+def profile_columns(lock, count):
+    # Fine flyaways need more samples along their length than around them.
+    # Simplify the same profile corners on every row so the edges still flow
+    # along the lock. Keep corners with the largest silhouette contribution.
+    columns = np.arange(lock.shape[1])
+    while len(columns) > count:
+        p = lock[:, columns]
+        a = np.roll(p, 1, axis=1)
+        edge = unit(np.roll(p, -1, axis=1) - a)
+        height = np.cross(p - a, edge)
+        columns = np.delete(columns, np.sum(height ** 2, axis=(0, 2)).argmin())
+    return columns
+
+
+def sections(lock):
+    grid = np.arange(len(lock) * lock.shape[1]).reshape(lock.shape[:2])
+    following = np.roll(grid, -1, axis=1)
+    quad = np.stack([grid[:-1], following[:-1], following[1:], grid[1:]], axis=-1)
+    return quad[..., [[0, 1, 2], [2, 3, 0]]].reshape(-1, 3)
+
+
+def strand_coordinates(lock, i):
+    # Project the widest part across the P09 texture strip. Each column
+    # follows the same fibres from root to tip, including around braids.
+    centered = lock - lock.mean(axis=1, keepdims=True)
+    profile = centered[np.argmax(np.sum(centered ** 2, axis=(1, 2)))]
+    axis = np.linalg.svd(profile, full_matrices=False)[2][0]
+    u = profile @ axis
+    if u[np.argmax(abs(u))] < 0:  # SVD axis signs vary between implementations.
+        u = -u
+    span = np.clip(np.ptp(u) * 5., .045, .29)
+    offset = .025 + (.95 - span) * ((i * .61803398875) % 1.)
+    return offset + span * (u - u.min()) / max(np.ptp(u), 1e-8)
+
+
+def reduced_geometry(obj, skull):
+    # Free-form ornaments retain the OBJ UVs and the Blender reduction.
+    vertices, triangles, texcoords, shading, across = [], [], [], [], []
+    budget = int(obj['budget'])
+    start = 0
+    if 't' in obj:
+        v = skull.fit(obj['v'], obj['source'])
+        t = obj['t']
+        vertices.append(v)
+        triangles.append(t)
+        texcoords.append(obj['uv'])
+        shading.append(normals(v, t))
+        across.append(np.clip(.5 + v[:, 0] * 3, .02, .98))
+        budget -= len(t)
         start = len(v)
-        v.extend(lock.reshape(-1, 3))
-        for row in range(len(lock)):
-            uv.extend((.5 + .48 * np.cos(col * 2 * np.pi / width), row / (len(lock) - 1)) for col in range(width))
-            if row == 0:
-                continue
-            for col in range(width):
-                a = start + (row - 1) * width
-                b, c = a + col, a + (col + 1) % width
-                t.extend(((b, c, c + width), (c + width, b + width, b)))
-    # Weld collapsed tip rings, then make_mesh removes zero-area triangles.
-    v, original, remap = np.unique(np.array(v), axis=0, return_index=True, return_inverse=True)
-    t = remap[np.array(t)]
-    return dict(v=v, t=t, uv=np.array(uv)[original][t], source=v)
+
+    raw = [obj[f'lock{i}'] for i in range(sum(k.startswith('lock') for k in obj.files))]
+    if raw:
+        dense = np.vstack([lock.reshape(-1, 3) for lock in raw])
+        fitted = skull.fit(dense)
+        lengths = [lock.size // 3 for lock in raw]
+        locks = [v.reshape(lock.shape) for v, lock in zip(np.split(fitted, np.cumsum(lengths)[:-1]), raw)]
+        # Aim for ten intervals along each lock before adding more sides.
+        detail = max(4, round(budget / (len(locks) * 2 * 10)))
+        profiles = [profile_columns(lock, detail) for lock in locks]
+        sampled = [lock[:, cols] for lock, cols in zip(locks, profiles)]
+        for i, (lock, cols, rows) in enumerate(zip(locks, profiles, rings_to_keep(sampled, budget))):
+            # Sample the normals of the original fitted surface, before any
+            # sections disappear. Preserve OBJ loop UVs on both sides of a seam.
+            full = lock.reshape(-1, 3)
+            n = normals(full, sections(lock)).reshape(lock.shape)
+            kept = sampled[i][rows]
+            v = kept.reshape(-1, 3)
+            uv = obj[f'uv{i}']
+            following = np.roll(cols, -1) - 1
+            first, last = uv[rows[:-1]], uv[rows[1:] - 1]
+            quad = np.stack([first[:, cols, 0], first[:, following, 1],
+                             last[:, following, 2], last[:, cols, 3]], axis=2)
+            texcoords.append(quad[:, :, [[0, 1, 2], [2, 3, 0]]].reshape(-1, 3, 2))
+            vertices.append(v)
+            triangles.append(sections(kept) + start)
+            shading.append(n[rows][:, cols].reshape(-1, 3))
+            across.append(np.tile(strand_coordinates(lock, i)[cols], len(rows)))
+            start += len(v)
+    return (np.vstack(vertices), np.vstack(triangles), np.vstack(texcoords),
+            np.vstack(shading), np.concatenate(across))
 
 
 def make_mesh(obj, skull):
-    v = skull.fit(obj)
-    t = obj['t']
-    a, b, c = v[t].transpose(1, 0, 2)
+    v, t, corner_uv, n, across = reduced_geometry(obj, skull)
+    # Test in Unity's stored precision. Narrow tip rings can still collapse
+    # when the double-precision fit is rounded to float.
+    a, b, c = v.astype('<f4')[t].transpose(1, 0, 2)
     valid = np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1.e-10
     t = t[valid]
-    n = normals(v, t)
     # UV0 retains per-loop strand islands and their seams. Repair invalid
     # coordinates on the affected corners only. UV1 is seamless across islands.
-    uv = obj['uv'][valid].reshape(-1, 2)
+    uv = corner_uv[valid].reshape(-1, 2)
     broken = ~np.isfinite(uv).all(axis=1) | (abs(uv - .5) > .52).any(axis=1)
     uv[broken] = .5 + .8 * (v[t.ravel()[broken]][:, :2] - CENTER[:2])
     corners, inverse = np.unique(np.column_stack([t.ravel(), np.clip(uv, 0, 1)]), axis=0, return_inverse=True)
@@ -204,10 +246,12 @@ def make_mesh(obj, skull):
     length = np.linalg.norm(delta * [.6, 1., .65], axis=1)
     root_tip = np.clip(length / max(.17, np.percentile(length, 99)), 0, 1)
     root_tip[-len(cap):] = 0.
-    across = .5 + .48 * v[:, 0] / max(.1, abs(v[:, 0]).max())
-    across[-len(cap):] = 0.
+    across = np.concatenate([across[indices], np.zeros(len(cap))])
     data = np.column_stack([v, n, uv, across, root_tip]).astype('<f4')
     assert len(v) < 65536 and np.isfinite(data).all() and t.max() < len(v)
+    assert np.allclose(np.linalg.norm(n, axis=1), 1.)
+    # P09CurlGuides routes only the dense set away from mesh cloth.
+    assert (len(t) > 20000) == (int(obj['budget']) > 20000)
     return data, t.astype('<u2')
 
 
@@ -300,8 +344,8 @@ def build(folder):
     head = preview_head(folder)
     atlas = Image.new('RGBA', (8 * 112, 5 * 112))
     for i in range(1, 41):
-        obj = curl_mesh(i) if i in CURLS else np.load(folder / f'{i}.npz')
-        hair = make_mesh(obj, skull)
+        with np.load(folder / f'{i}.npz') as obj:
+            hair = make_mesh(obj, skull)
         write_asset(i, *hair)
         atlas.paste(portrait(head, hair), ((i - 1) % 8 * 112, (i - 1) // 8 * 112))
     atlas.save(ROOT / 'Resources/P09Previews/StylizedHair.png')
