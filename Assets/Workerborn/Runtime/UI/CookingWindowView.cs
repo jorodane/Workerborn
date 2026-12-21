@@ -293,7 +293,7 @@ namespace Workerborn
                 var button = slots[i];
                 button.gameObject.SetActive(entry != null);
                 names[i].enabled = entry != null;
-                if (button.TryGetComponent<MeasureButton>(out var press)) press.Begin = null;
+                if (button.TryGetComponent<HoldButton>(out var press)) press.Begin = null;
                 amounts[i].Hide();
                 if (entry == null) continue;
                 var liquid = entry.Condition.contents;
@@ -315,7 +315,7 @@ namespace Workerborn
                     string material = pour ? liquid.id : pot.Ready ? pot.output.id : pot.inputs.FirstOrDefault().id;
                     names[i].text = entry.Spec.Name + "\n" + (pour ? $"{Rules.Name(material)} {liquid.ml} mL" : "비어 있음");
                     amounts[i].Show(liquid.id, liquid.ml, entry.Spec.CapacityMl);
-                    if (press == null) press = button.gameObject.AddComponent<MeasureButton>();
+                    if (press == null) press = button.gameObject.AddComponent<HoldButton>();
                     var action = pour ? CookingAction.Pour : pot.Ready ? CookingAction.Portion : CookingAction.Draw;
                     bool CanTransfer() => transfer && fire != null && measure.Limit > 0;
                     bool Begin(Component owner)
@@ -333,12 +333,12 @@ namespace Workerborn
                         }, true, pour ? fire.Rim : fire.Surface, station: fire);
                     }
                     if (held == entry && CanTransfer()) surface.Measure = Begin;
-                    press.Bind(Hud, owner =>
+                    press.Bind(owner =>
                     {
                         selected = selected == entry.Id ? 0 : entry.Id;
                         dirty = true;
                         Begin(owner);
-                    });
+                    }, Hud.ReleaseMeasure);
                 }
                 else
                 {

@@ -29,6 +29,14 @@ namespace Workerborn
             label.rectTransform.offsetMin = new Vector2(left.x + 25f, left.y);
         }
 
+        internal void BindHold(string title, Action<Component> press, Action<Component> release)
+        {
+            label.text = title;
+            button.interactable = true;
+            button.onClick.RemoveAllListeners();
+            button.gameObject.AddComponent<HoldButton>().Bind(press, release);
+        }
+
         public void Bind(string title, Action action, bool enabled = true, VillageQuestPage? page = null)
         {
             questPage = page;

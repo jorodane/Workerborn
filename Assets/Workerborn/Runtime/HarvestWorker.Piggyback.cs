@@ -51,7 +51,7 @@ namespace Workerborn
             }
             if (IsLocallyControlled)
                 village.Hud.ShowActionBubble(this, village.Hud.Library.PutDownIcon, LeavePiggyback,
-                    "여기에 내려놓기  ·  Space로 자리 선택", .26f, () => CarryPhase);
+                    "여기에 내려놓기  ·  바닥 우클릭으로 자리 선택", .26f, () => CarryPhase);
             return true;
         }
 
@@ -209,14 +209,10 @@ namespace Workerborn
                 LeavePiggyback();
                 return true;
             }
-            if (IsLocallyControlled && !village.MovementBlocked)
-            {
-                bool sit = WorkerbornInput.Pressed("Gameplay/Sit") && !VillageHud.IsTextInputFocused;
-                if (RidingPerson && (sit || WorkerbornInput.Move.sqrMagnitude > .001f))
-                    LeavePiggyback();
-                else if (!RidingPerson && sit && !village.WorldToolInput)
-                    village.BeginPassengerPlacement();
-            }
+            if (RidingPerson && IsLocallyControlled && !village.MovementBlocked &&
+                (WorkerbornInput.Move.sqrMagnitude > .001f ||
+                 WorkerbornInput.Pressed("Gameplay/Sit") && !VillageHud.IsTextInputFocused))
+                LeavePiggyback();
             return RidingPerson;
         }
     }

@@ -34,6 +34,7 @@ namespace Workerborn
         private float yaw;
         private float pitch;
         private float distance;
+        private const float DragThresholdSquared = 25f;
         private bool rightPressed;
         private bool rightDragged;
         private bool rightViewMoved;
@@ -215,15 +216,16 @@ namespace Workerborn
             }
             if (!editing || WorkerbornInput.Released("Camera/OrbitLeft"))
                 leftPressed = leftDragged = false;
-            if (leftPressed && (position - leftPressPoint).sqrMagnitude > 25f)
+            if (leftPressed && (position - leftPressPoint).sqrMagnitude > DragThresholdSquared)
                 leftDragged = true;
+            // Include the release sample even if there was no intervening frame.
+            if (rightPressed && (position - pressPoint).sqrMagnitude > DragThresholdSquared)
+                rightDragged = true;
             float previousYaw = yaw, previousPitch = pitch, previousDistance = distance;
             if ((rightPressed && WorkerbornInput.Held("Camera/OrbitRight")) ||
                 (middlePressed && WorkerbornInput.Held("Camera/OrbitMiddle")) ||
                 (leftPressed && WorkerbornInput.Held("Camera/OrbitLeft")))
             {
-                if (rightPressed && (position - pressPoint).sqrMagnitude > 25f)
-                    rightDragged = true;
                 if ((rightPressed && rightDragged || middlePressed || leftPressed && leftDragged) && canOrbit)
                 {
                     IsOrbiting = true;
@@ -243,8 +245,9 @@ namespace Workerborn
 
             if (WorkerbornInput.Released("Camera/OrbitRight"))
             {
-                RightClickThisFrame = rightPressed && rightClickAllowed && !rightViewMoved &&
-                    (!blocked || !rightDragged && game?.Hud.AllowsGroundItems == true) && !overUi;
+                // Dragging against the pitch limit may leave the view unchanged.
+                RightClickThisFrame = rightPressed && rightClickAllowed && !rightDragged && !rightViewMoved &&
+                    (!blocked || game?.Hud.AllowsGroundItems == true) && !overUi;
                 rightPressed = false;
             }
         }

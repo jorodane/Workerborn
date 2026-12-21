@@ -33,10 +33,12 @@ namespace Workerborn
 
         internal void BeginPlacement(GameObject prefab, float scale,
             Func<Vector3, VillageFacility, float, PlacementPose> resolve, Func<PlacementPose, bool> confirm,
-            Action cancel, Action<PlacementPose?> display, Action<WorldPlacement> buildPreview = null)
+            Action cancel, Action<PlacementPose?> display, Action<WorldPlacement> buildPreview = null,
+            Vector3? initialPoint = null)
         {
             CancelPlacement();
             placement = new WorldPlacement(GroundGuideRoot, prefab, scale, resolve, confirm, cancel, display, buildPreview);
+            if (initialPoint.HasValue) placement.StartAt(initialPoint.Value);
         }
 
         internal bool CancelPlacement(bool notify = true)
@@ -141,18 +143,39 @@ namespace Workerborn
             }
         }
 
+        private Vector3? initialGround;
+        private Vector2 selectionCursor;
+
+        // Choosing a menu row moves the pointer away from the original click.
+        // Keep that spot through rotation until the user moves the pointer again.
+        internal void StartAt(Vector3 ground)
+        {
+            if (WorkerbornInput.TryGetPointerPosition(out selectionCursor)) initialGround = ground;
+            Present(ground, null, false);
+        }
+
         internal bool Tick(PointerTargeting targeting)
         {
             const string left = "Gameplay/PlacementLeft", right = "Gameplay/PlacementRight";
             rotation.Update(Time.unscaledTimeAsDouble, WorkerbornInput.Pressed(left), WorkerbornInput.Pressed(right),
                 WorkerbornInput.Held(left), WorkerbornInput.Held(right));
-            if (!WorkerbornInput.TryGetPointerPosition(out var cursor) ||
-                !targeting.TryPlacementPoint(cursor, out var point, out var socket))
+            bool hasPointer = WorkerbornInput.TryGetPointerPosition(out var cursor);
+            bool submit = opened != Time.frameCount && WorkerbornInput.Pressed("Gameplay/Interact");
+            if (initialGround.HasValue && hasPointer && (cursor - selectionCursor).sqrMagnitude <= 9f)
+                return Present(initialGround.Value, null, submit && !targeting.OverUi(cursor));
+
+            initialGround = null;
+            if (!hasPointer || !targeting.TryPlacementPoint(cursor, out var point, out var socket))
             {
                 ghost.gameObject.SetActive(false);
                 display?.Invoke(null);
                 return false;
             }
+            return Present(point, socket, submit);
+        }
+
+        private bool Present(Vector3 point, VillageFacility socket, bool submit)
+        {
             var pose = resolve(point, socket, rotation.Yaw);
             ghost.gameObject.SetActive(!pose.Socket);
             ghost.SetPositionAndRotation(pose.Position, Quaternion.Euler(0, pose.Yaw, 0));
@@ -167,7 +190,7 @@ namespace Workerborn
                 foreach (var renderer in parts) renderer.SetPropertyBlock(block);
             }
             display?.Invoke(pose);
-            return allowed && opened != Time.frameCount && WorkerbornInput.Pressed("Gameplay/Interact") && confirm(pose);
+            return allowed && submit && confirm(pose);
         }
 
         internal void Close(bool notify)

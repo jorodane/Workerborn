@@ -119,7 +119,6 @@ namespace Workerborn
             if (!IsDialogueOpen || game.AwaitingWorldCommand || game.IsWorldTransitioning || IsChatTyping || HasQuantityPrompt)
                 return false;
             bool space = WorkerbornInput.Pressed("Gameplay/Sit");
-            if (space && game.WaitingForDrop) return false;
             if (!space && !WorkerbornInput.Pressed("Gameplay/Chat"))
                 return false;
             var selected = EventSystem.current?.currentSelectedGameObject;

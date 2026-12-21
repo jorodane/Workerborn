@@ -18,17 +18,19 @@ namespace Workerborn
         private int shownDay;
         private bool shownJobHours;
         private bool emoteMenu;
-        private Func<bool> itemMenuValid;
-        internal bool ItemMenuValid => itemMenuValid?.Invoke() ?? true;
+        private bool inventoryMenu;
+        private Func<bool> menuValid;
+        internal bool MenuValid => menuValid?.Invoke() ?? true;
         internal WorldInteractable Target => target.Target;
-        internal bool IsItemMenu => IsOpen && !emoteMenu && !target.IsAssigned;
+        private bool IsActionMenu => IsOpen && !emoteMenu && !target.IsAssigned;
+        internal bool IsItemMenu => IsActionMenu && inventoryMenu;
         internal bool IsEmoteMenu => IsOpen && emoteMenu;
 
         internal bool Show(WorldInteractable subject, Ray pointerRay)
         {
             target = new WorldTargetReference(subject);
             emoteMenu = false;
-            itemMenuValid = null;
+            menuValid = null;
             this.pointerRay = pointerRay;
             if (subject is VillageInteractable npc)
             {
@@ -41,26 +43,27 @@ namespace Workerborn
             return ShowChoices(subject.DisplayName, choices);
         }
 
-        internal bool Show(string itemName, IReadOnlyList<WorldContextAction> itemActions, Func<bool> valid = null)
+        internal bool Show(string title, IReadOnlyList<WorldContextAction> options, Func<bool> valid, bool inventory)
         {
             target = default;
             emoteMenu = false;
-            itemMenuValid = valid;
-            return ShowChoices(itemName, itemActions);
+            inventoryMenu = inventory;
+            menuValid = valid;
+            return ShowChoices(title, options);
         }
 
         internal void ShowEmotes(IReadOnlyList<WorldContextAction> options)
         {
             target = default;
             emoteMenu = true;
-            itemMenuValid = null;
+            menuValid = null;
             ShowChoices("이모션", options);
         }
 
         private bool ShowChoices(string title, IReadOnlyList<WorldContextAction> options)
         {
             var shownTarget = target;
-            var valid = itemMenuValid;
+            var valid = menuValid;
             targetName.text = title;
             InventoryWindowView.Clear(actions);
             if (options.Count == 0)
@@ -69,9 +72,19 @@ namespace Workerborn
             {
                 var selected = choice;
                 var button = Instantiate(Hud.Library.ActionButton, actions);
+                bool Allowed() => (valid?.Invoke() ?? true) && (!shownTarget.IsAssigned || shownTarget.Target != null);
+                if (selected.Press != null)
+                {
+                    // The row owns pointer-up, including releases outside the menu.
+                    button.BindHold(selected.Label, owner =>
+                    {
+                        if (Allowed()) selected.Press(owner);
+                    }, selected.Release);
+                    continue;
+                }
                 button.Bind(selected.Label, () =>
                 {
-                    bool allowed = (valid?.Invoke() ?? true) && (!shownTarget.IsAssigned || shownTarget.Target != null);
+                    bool allowed = Allowed();
                     Hud.CloseWorldContext();
                     if (allowed)
                         selected.Select?.Invoke();
@@ -91,9 +104,9 @@ namespace Workerborn
                 Hud.CloseWorldContext();
                 return;
             }
-            if (IsItemMenu)
+            if (IsActionMenu)
             {
-                if (!ItemMenuValid)
+                if (!MenuValid)
                     Hud.CloseWorldContext();
                 return;
             }

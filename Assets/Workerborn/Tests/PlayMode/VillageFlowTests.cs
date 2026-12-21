@@ -2152,6 +2152,126 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator RightClickGroundWalksToTheChosenSeatAndReplacingThePathCancelsIt()
+        {
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                var worker = game.Worker;
+                yield return null;
+                var start = worker.StandingPosition;
+                Vector2 screen = default;
+                Vector3 spot = default;
+                bool found = false;
+                for (int angle = 0; angle < 360; angle += 30)
+                {
+                    Vector3 offset = Quaternion.Euler(0, angle, 0) * Vector3.forward * 2.3f;
+                    screen = game.WorldCamera.WorldToScreenPoint(worker.StandingPosition + offset);
+                    if (!game.Targeting.TryPlacementPoint(screen, out spot, out var facility) || facility != null ||
+                        worker.InReach(spot, 1f) || !worker.CanSitOnGroundAt(spot)) continue;
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = screen });
+                    yield return null;
+                    if (game.Targeting.CurrentTarget != null || game.Targeting.OverUi(screen)) continue;
+                    found = true;
+                    break;
+                }
+                Assert.That(found, Is.True);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = screen, buttons = 2 });
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = screen + Vector2.right * 15f });
+                yield return null;
+                Assert.That(game.CameraRig.RightClickThisFrame, Is.False);
+                Assert.That(game.Hud.GetComponentInChildren<WorldContextView>(), Is.Null);
+
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = screen, buttons = 2 });
+                yield return null;
+                Assert.That(game.Targeting.TryPlacementPoint(screen, out spot, out _), Is.True);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = screen });
+                yield return null;
+                var menu = game.Hud.GetComponentInChildren<WorldContextView>();
+                Assert.That(menu, Is.Not.Null);
+                Assert.That(menu.IsItemMenu, Is.False);
+                Assert.That(menu.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "눈 퍼담기"), Is.False);
+                FindButton(menu, "여기에 앉기").onClick.Invoke();
+                Assert.That(worker.Action, Is.EqualTo(WorkerAction.Moving));
+                Assert.That(worker.InReach(spot, .15f), Is.False);
+
+                worker.CommandMove(spot);
+                yield return Until(() => worker.Action != WorkerAction.Moving, 5f);
+                Assert.That(worker.Action, Is.EqualTo(WorkerAction.Idle));
+
+                Assert.That(game.Hud.TryOpenGroundContext(start, screen), Is.True);
+                FindButton(menu, "여기에 앉기").onClick.Invoke();
+                yield return Until(() => worker.Action == WorkerAction.Sitting, 5f);
+                Assert.That(worker.InReach(start, .15f), Is.True);
+                Assert.That(worker.CurrentMount, Is.Null);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SnowMenuUsesOnlyEmptyInventoryVesselsAndMeasuresOnePortionOnRelease()
+        {
+            var rules = game.State.Rules;
+            var calendar = rules.Calendar;
+            try
+            {
+                rules.Calendar = new SeasonalCalendarRules { startingSeason = VillageSeason.Samhain };
+                var bag = game.State.Inventory;
+                Assert.That(bag.TryAdd(ItemIds.Ladle, 1), Is.True);
+                Assert.That(bag.TryAdd(ItemIds.Bowl, 1, new EquipmentCondition
+                {
+                    contents = new VesselContents { id = VesselContents.Snow, ml = 85 }
+                }), Is.True);
+                var ladle = bag.Entries.Single(e => e.ItemId == ItemIds.Ladle);
+                int id = ladle.Id;
+                var target = NearbyDestination(2.8f, direct: true);
+                Assert.That(game.Hud.TryOpenGroundContext(target, game.WorldCamera.WorldToScreenPoint(target)), Is.True);
+                var menu = game.Hud.GetComponentInChildren<WorldContextView>();
+                FindButton(menu, "눈 퍼담기").onClick.Invoke();
+                Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Moving));
+                yield return Until(() => menu.IsOpen && menu.GetComponentInChildren<HoldButton>() != null, 5f);
+                Assert.That(game.Worker.InReach(target, VesselTransfer.Reach), Is.True);
+                Assert.That(menu.GetComponentsInChildren<HoldButton>().Length, Is.EqualTo(1));
+                var row = menu.GetComponentInChildren<HoldButton>();
+                Assert.That(row.GetComponentInChildren<TMP_Text>().text, Does.Contain(ladle.Spec.Name));
+                var data = new PointerEventData(EventSystem.current);
+                row.OnPointerDown(data);
+                Assert.That(game.Hud.MeasuringVessel, Is.True);
+                row.OnPointerUp(data);
+                Assert.That(bag.Find(id).Condition.contents.Empty, Is.True);
+                Assert.That(menu.IsOpen, Is.True);
+                row.OnPointerDown(data);
+                yield return new WaitForSecondsRealtime(.85f);
+                Assert.That(bag.Find(id).Condition.contents.Empty, Is.True);
+                row.OnPointerUp(data);
+                var portion = bag.Find(id).Condition.contents;
+                Assert.That(portion.id, Is.EqualTo(VesselContents.Snow));
+                Assert.That(portion.ml, Is.InRange(1, ladle.Spec.CapacityMl));
+                Assert.That(menu.IsOpen, Is.False);
+                row.OnPointerUp(data);
+                Assert.That(bag.Find(id).Condition.contents.ml, Is.EqualTo(portion.ml));
+                Assert.That(bag.Entries.Single(e => e.ItemId == ItemIds.Bowl).Condition.contents.ml, Is.EqualTo(85));
+
+                // Both vessels are now full or partially filled. A scoop cannot
+                // silently become a pour, or supply another container.
+                int version = bag.Version;
+                Assert.That(game.Hud.TryOpenGroundContext(target, game.WorldCamera.WorldToScreenPoint(target)), Is.True);
+                FindButton(menu, "눈 퍼담기").onClick.Invoke();
+                Assert.That(menu.IsOpen, Is.False);
+                Assert.That(game.Hud.MeasuringVessel, Is.False);
+                Assert.That(bag.Version, Is.EqualTo(version));
+            }
+            finally
+            {
+                rules.Calendar = calendar;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SpaceSitsAndStandsWhenNoMountIsNearby()
         {
             var keyboard = InputSystem.AddDevice<Keyboard>();

@@ -55,6 +55,7 @@ namespace Workerborn
         private double strikePaidProgress;
         private bool struck;
         private System.Action onInteractionArrival;
+        private System.Action onGroundArrival;
         private InventoryEntry pendingDrop;
         private Vector3 dropPoint;
         private const float ApproachUpdateInterval = .18f;
@@ -774,8 +775,13 @@ namespace Workerborn
             if (!AcceptsDirectMovement || !TryApproachPath(destination, 0f, out var path, out _))
                 return;
             LeaveDialogueForMovement();
-            if (DeferUntilStanding(() => CommandMove(destination, walk, precise)) || !FollowPath(path, walk))
-                return;
+            if (!DeferUntilStanding(() => CommandMove(destination, walk, precise)))
+                FollowMovePath(path, destination, walk, precise);
+        }
+
+        private bool FollowMovePath(NavMeshPath path, Vector3 destination, bool walk, bool precise)
+        {
+            if (!FollowPath(path, walk)) return false;
             if (precise)
             {
                 preciseArrival = true;
@@ -783,6 +789,39 @@ namespace Workerborn
                 agent.autoBraking = true;
             }
             if (IsLocallyControlled) village?.ShowClick(destination);
+            return true;
+        }
+
+        internal bool CanActOnGround => village != null && !village.WorldToolInput && agent != null && agent.isOnNavMesh &&
+            AcceptsInteractionCommands && CanPerformWorldActions && CarriedLogs == 0 && !IsEating && !IsStandingUp &&
+            Action is WorkerAction.Idle or WorkerAction.Moving or WorkerAction.Sitting;
+
+        // With no interaction radius, walk onto the chosen point. For a hand
+        // action, stop within reach and keep an unobstructed path to the target.
+        internal void ApproachGround(Vector3 point, System.Action arrival, float reach = 0f)
+        {
+            if (!CanActOnGround || !SharesMap(point) || DeferUntilStanding(() => ApproachGround(point, arrival, reach)))
+                return;
+            bool Reached() => SharesMap(point) && InReach(point, reach > 0f ? reach : .13f) && !agent.Raycast(point, out _);
+            if (Reached())
+            {
+                Cancel();
+                arrival();
+                return;
+            }
+
+            if (!TryApproachPath(point, reach * .5f, out var path, out _, requireSight: true) ||
+                !FollowMovePath(path, point, walk: false, precise: true))
+            {
+                Message?.Invoke("그곳까지 갈 수 없어요.");
+                return;
+            }
+            onGroundArrival = () =>
+            {
+                if (!CanActOnGround) return;
+                if (Reached()) arrival();
+                else Message?.Invoke("조금 더 가까이 가야 해요.");
+            };
         }
 
         public void CommandInteract(VillageInteractable target)
@@ -1253,6 +1292,9 @@ namespace Workerborn
             {
                 followingDialogue = false;
                 Action = WorkerAction.Idle;
+                var arrival = onGroundArrival;
+                onGroundArrival = null;
+                arrival?.Invoke();
             }
         }
 
@@ -1552,6 +1594,7 @@ namespace Workerborn
             strikeTarget = null;
             axeCut = null;
             onInteractionArrival = null;
+            onGroundArrival = null;
             pendingDrop = null;
             pendingItemTransfer = null;
             facilityWork = null;

@@ -1,7 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.UI;
 
 namespace Workerborn
 {
@@ -25,6 +23,10 @@ namespace Workerborn
         private double pressTime, hideReadingAt;
         private Action<int> applyTransfer;
         private Component pressOwner;
+        private WorldContextView measureMenu;
+        private bool MeasureSourceAvailable => !ReferenceEquals(measureMenu, null)
+            ? measureMenu != null && measureMenu.IsOpen && measureMenu.MenuValid
+            : fromKitchen ? CookingOpen : IsHoldingItem;
         private bool fromKitchen, refreshAfterMeasure;
         private WorkerAnimation transferActor;
         private CampfireView measuredFire;
@@ -50,6 +52,7 @@ namespace Workerborn
             transfer = measure;
             fromKitchen = kitchen;
             pressOwner = owner;
+            measureMenu = owner != null ? owner.GetComponentInParent<WorldContextView>() : null;
             applyTransfer = commit;
             hideReadingAt = 0;
             pressTime = Time.unscaledTimeAsDouble;
@@ -84,7 +87,7 @@ namespace Workerborn
             if (game == null || !isActiveAndEnabled || game.IsWorldTransitioning ||
                 game.AwaitingWorldCommand || game.DialogueBlocksInput || game.State.NeedsRest ||
                 game.State.AwaitingIncarnation || game.Worker.IsResting || CharacterCreationFlow.BlocksGameplay ||
-                (fromKitchen ? !CookingOpen : !IsHoldingItem) ||
+                !MeasureSourceAvailable ||
                 WorkerbornInput.Pressed("Gameplay/Cancel") || WorkerbornInput.Pressed("Camera/OrbitRight"))
             {
                 CancelMeasure();
@@ -123,9 +126,9 @@ namespace Workerborn
             double elapsed = Time.unscaledTimeAsDouble - pressTime;
             int amount = transfer.Amount(elapsed);
             if (amount == 0 || game == null || game.IsWorldTransitioning || game.AwaitingWorldCommand ||
-                game.DialogueBlocksInput || game.Worker.IsResting || (fromKitchen ? !CookingOpen : !IsHoldingItem))
+                game.DialogueBlocksInput || game.Worker.IsResting || !MeasureSourceAvailable)
             {
-                CancelMeasure();
+                CancelMeasure(keepMenu: amount == 0);
                 return;
             }
             transferView.Draw(transfer, elapsed, stopped: true);
@@ -133,10 +136,12 @@ namespace Workerborn
             submit(amount);
         }
 
-        private void CancelMeasure(bool keepReading = false)
+        private void CancelMeasure(bool keepReading = false, bool keepMenu = false)
         {
             applyTransfer = null;
-            if (pressOwner is MeasureButton button && button != null) button.ResetPointer();
+            if (!keepMenu && measureMenu != null && measureMenu.IsOpen) CloseWorldContext();
+            measureMenu = null;
+            if (pressOwner is HoldButton button && button != null) button.ResetPointer();
             pressOwner = null;
             hideReadingAt = keepReading ? Time.unscaledTimeAsDouble + .65 : 0;
             if (!keepReading) transferView?.Hide();
@@ -199,7 +204,8 @@ namespace Workerborn
             if (draggedEntry <= 0) return false;
             var entry = game.State.Inventory.Find(draggedEntry);
             if (entry == null || entry.Spec.CapacityMl == 0) return false;
-            if (game.CurrentInterior != null || WorldActionsLocked || entry.Condition.contents.Empty && !game.State.SnowOnGround)
+            if (game.CurrentInterior != null || WorldActionsLocked ||
+                !game.State.CanTransferAt(new FirePoint(ground.x, ground.z), !entry.Condition.contents.Empty))
             {
                 ShowToast("이곳에서는 퍼내거나 부을 수 없어요. 물건을 놓으려면 가방에서 끌어 놓으세요.");
                 return true;
@@ -229,37 +235,5 @@ namespace Workerborn
                 else game.Perform(() => game.State.TryTransfer(cmd, Actor()));
             }, false, ground, other: other);
         }
-    }
-
-    // OnPointerDown starts the preparation phase. Button.onClick must never
-    // add another portion after pointer-up, even for a very short click.
-    internal sealed class MeasureButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
-    {
-        private VillageHud hud;
-        internal Action<MeasureButton> Begin;
-        private int? activePointer;
-
-        internal void Bind(VillageHud owner, Action<MeasureButton> begin)
-        {
-            hud = owner;
-            Begin = begin;
-        }
-
-        public void OnPointerDown(PointerEventData data)
-        {
-            if (data.button != PointerEventData.InputButton.Left || activePointer.HasValue || !GetComponent<Button>().IsInteractable()) return;
-            activePointer = data.pointerId;
-            Begin?.Invoke(this);
-        }
-
-        public void OnPointerUp(PointerEventData data)
-        {
-            if (data.pointerId != activePointer) return;
-            activePointer = null;
-            hud.ReleaseMeasure(this);
-        }
-
-        internal void ResetPointer() => activePointer = null;
-        private void OnDisable() => ResetPointer();
     }
 }

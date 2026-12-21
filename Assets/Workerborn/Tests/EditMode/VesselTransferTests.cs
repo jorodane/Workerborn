@@ -48,6 +48,23 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void GroundOptionsUseTheSameTerrainAndSeasonAsTheActualTransfer()
+        {
+            var s = Station();
+            var outside = new FirePoint(9.9f, Point.z);
+            Assert.That(s.CanTransferAt(Point, pour: false), Is.True);
+            Assert.That(s.CanTransferAt(outside, pour: false), Is.False);
+            Assert.That(s.CanTransferAt(outside, pour: true), Is.False);
+            Assert.That(s.CanTransferAt(new FirePoint(float.PositiveInfinity, 0), pour: false), Is.False);
+
+            var world = s.ExportWorld();
+            world.day += SeasonalCalendarRules.BrightDays;
+            s.ApplyWorld(world);
+            Assert.That(s.CanTransferAt(Point, pour: false), Is.False);
+            Assert.That(s.CanTransferAt(Point, pour: true), Is.True);
+        }
+
+        [Test]
         public void GroundChecksCapacitySeasonReachAndTheActualTerrainAndRejectsReplays()
         {
             var s = Station();

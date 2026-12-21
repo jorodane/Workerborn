@@ -679,10 +679,42 @@ namespace Workerborn.Tests
             Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
             Assert.That(game.Worker.InReach(stopped, .05f), Is.True);
 
-            game.BeginPassengerPlacement();
-            Assert.That(game.CanMoveDuringTool, Is.True);
+            var sitKeyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(sitKeyboard, new KeyboardState(Key.Space));
+                yield return null;
+                InputSystem.QueueStateEvent(sitKeyboard, new KeyboardState());
+                yield return null;
+                Assert.That(game.PlacementInput, Is.False);
+                Assert.That(game.Worker.Passenger, Is.SameAs(fallen));
+                Assert.That(game.Worker.ChangingCarry, Is.False);
+                Assert.That(game.Worker.Action, Is.Not.EqualTo(WorkerAction.Sitting));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(sitKeyboard);
+            }
+
+            var landingPoint = stopped + Vector3.right;
+            void ChoosePlacement()
+            {
+                Assert.That(game.Hud.TryOpenGroundContext(landingPoint, game.WorldCamera.WorldToScreenPoint(landingPoint)), Is.True);
+                Assert.That(game.PlacementInput, Is.False);
+                var menu = game.Hud.GetComponentInChildren<WorldContextView>();
+                var choices = menu.GetComponentsInChildren<UiActionView>();
+                Assert.That(choices.Length, Is.EqualTo(1));
+                Assert.That(choices[0].GetComponentInChildren<TMP_Text>().text, Is.EqualTo("내려놓기"));
+                choices[0].GetComponentInChildren<Button>().onClick.Invoke();
+                Assert.That(game.CanMoveDuringTool, Is.True);
+            }
+
+            ChoosePlacement();
             var passengerPreview = Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .First(p => p.transform.parent != null && p.transform.parent.name == "Placement preview");
+            Assert.That(passengerPreview.transform.parent.gameObject.activeInHierarchy, Is.True);
+            Assert.That(Vector3.ProjectOnPlane(passengerPreview.transform.parent.position - landingPoint, Vector3.up).magnitude,
+                Is.LessThan(.11f));
             Assert.That(passengerPreview.sharedMesh.vertexCount, Is.Positive);
             Assert.That(passengerPreview.GetComponent<Collider>(), Is.Null);
             Assert.That(game.CancelPlacement(), Is.True);
@@ -693,7 +725,7 @@ namespace Workerborn.Tests
 
             // Cancelling the bubble overrides an open preview without committing
             // the cursor position or walking the player to an assigned spot.
-            game.BeginPassengerPlacement();
+            ChoosePlacement();
             liftBubble.GetComponent<Button>().onClick.Invoke();
             Assert.That(game.CanMoveDuringTool, Is.False);
             Assert.That(game.Worker.ChangingCarry, Is.True);
@@ -948,7 +980,7 @@ namespace Workerborn.Tests
             Assert.That(game.State.Inventory.Count(ItemIds.Ladle), Is.EqualTo(1));
             var jugButton = EntryButton(ItemIds.WaterJug);
             var data = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
-            var measure = jugButton.GetComponent<MeasureButton>();
+            var measure = jugButton.GetComponent<HoldButton>();
             measure.OnPointerDown(data);
             measure.OnPointerUp(data);
             Assert.That(game.State.Fires.Single().kitchen.Volume, Is.Zero);

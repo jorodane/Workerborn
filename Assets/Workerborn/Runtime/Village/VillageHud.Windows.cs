@@ -19,7 +19,7 @@ namespace Workerborn
         {
             if (AppearanceUiConcealed)
                 return;
-            if (views.TryGetValue("worldcontext", out var context) && context is WorldContextView { IsItemMenu: true, ItemMenuValid: false })
+            if (views.TryGetValue("worldcontext", out var context) && context is WorldContextView { IsItemMenu: true, MenuValid: false })
                 CloseItemContext();
             foreach (var view in views.Values)
                 if (view != null && view.IsOpen && view is not InventoryWindowView)
@@ -440,9 +440,10 @@ namespace Workerborn
                 if (game.Targeting.HoveredUi?.GetComponentInParent<InventoryItemDrag>() is { } cell &&
                     game.State.Inventory.Find(cell.EntryId) is { IsListed: false } destination && destination.Spec.CapacityMl > 0)
                     return held.Condition.contents.Empty ? "길게 눌러 퍼내기" : "길게 눌러 붓기";
-                if (game.CurrentInterior != null || !game.Targeting.TryDropPoint(WorkerbornInput.Point, out _)) return null;
-                if (!held.Condition.contents.Empty) return "길게 눌러 바닥에 붓기  ·  드래그로 물건 놓기";
-                return game.State.SnowOnGround ? "길게 눌러 눈 퍼내기  ·  드래그로 물건 놓기" : null;
+                bool pour = !held.Condition.contents.Empty;
+                if (game.CurrentInterior != null || !game.Targeting.TryDropPoint(WorkerbornInput.Point, out var ground) ||
+                    !game.State.CanTransferAt(new FirePoint(ground.x, ground.z), pour)) return null;
+                return pour ? "길게 눌러 바닥에 붓기  ·  드래그로 물건 놓기" : "길게 눌러 눈 퍼담기  ·  드래그로 물건 놓기";
             }
             if (target is CampfireView fire)
             {

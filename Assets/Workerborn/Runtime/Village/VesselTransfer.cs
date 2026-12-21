@@ -72,6 +72,9 @@ namespace Workerborn
     {
         internal bool SnowOnGround => Rules.Calendar.DateAt(Day).Season == VillageSeason.Samhain;
 
+        internal bool CanTransferAt(FirePoint ground, bool pour) =>
+            ground.Valid && (pour || SnowOnGround) && Rules.OutdoorGround?.Invoke(ground.x, ground.z) == true;
+
         internal bool PlanTransfer(VesselCommand cmd, FirePoint actor, out TransferMeasure measure, out string material, out string error)
         {
             measure = default;
@@ -92,7 +95,7 @@ namespace Workerborn
                     error = "손이 닿는 거리에서 시도해 주세요.";
                     return false;
                 }
-                if (Rules.OutdoorGround?.Invoke(cmd.ground.x, cmd.ground.z) != true || !pour && !SnowOnGround)
+                if (!CanTransferAt(cmd.ground, pour))
                 {
                     error = "이곳에서는 퍼낼 수 없어요.";
                     return false;

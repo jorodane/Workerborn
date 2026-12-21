@@ -30,12 +30,8 @@ namespace Workerborn
             !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !game.State.AwaitingIncarnation &&
             target.IsCurrent(game.State) && ItemCatalog.Get(target.Item).DyeRegions.Count > 0;
 
-        private void ShowItemMenu(string name, IReadOnlyList<WorldContextAction> actions, Vector2 screen, Func<bool> valid)
-        {
-            HideItemTooltip();
-            if (OpenWindow("worldcontext") is WorldContextView view && view.Show(name, actions, valid))
-                PlaceContextMenu(view, screen);
-        }
+        private void ShowItemMenu(string name, IReadOnlyList<WorldContextAction> actions, Vector2 screen, Func<bool> valid) =>
+            ShowActionMenu(name, actions, screen, valid, inventory: true);
 
         internal void OpenEquipmentContext(EquipmentSlot slot, Vector2 screen)
         {

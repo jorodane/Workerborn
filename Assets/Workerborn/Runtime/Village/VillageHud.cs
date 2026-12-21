@@ -794,6 +794,17 @@ namespace Workerborn
             PlaceContextMenu(view, screen);
         }
 
+        private bool ShowActionMenu(string title, IReadOnlyList<WorldContextAction> actions, Vector2 screen,
+            Func<bool> valid, bool inventory = false)
+        {
+            if (actions.Count == 0) return false;
+            HideItemTooltip();
+            if (OpenWindow("worldcontext") is not WorldContextView view || !view.Show(title, actions, valid, inventory))
+                return false;
+            PlaceContextMenu(view, screen);
+            return true;
+        }
+
         private void PlaceContextMenu(WorldContextView view, Vector2 screen)
         {
             RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, screen, null, out var point);

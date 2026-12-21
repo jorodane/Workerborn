@@ -179,6 +179,7 @@ namespace Workerborn
         }
 
         private WorldTargetReference rightTarget;
+        private Vector3? rightGround;
 
         public bool OverUi(Vector2 position) => UiAt(position) != null;
         internal bool IsOverNameplate(WorldNameplateView view) => pointerOnWorld && view.isActiveAndEnabled &&
@@ -289,6 +290,7 @@ namespace Workerborn
             if (!WorkerbornInput.TryGetPointerPosition(out var cursor) || !WorkerbornInput.IsInView(game.WorldCamera, cursor))
             {
                 currentTarget = pressTarget = rightTarget = default;
+                rightGround = null;
                 ShowCursor(InteractionCursor.Default);
                 return;
             }
@@ -299,6 +301,7 @@ namespace Workerborn
                 // Keep the UI and camera live without highlighting targets
                 // behind the editor or during a scripted conversation.
                 currentTarget = pressTarget = rightTarget = default;
+                rightGround = null;
                 ShowCursor(game.CameraRig.IsOrbiting ? InteractionCursor.Orbit : InteractionCursor.Default);
                 return;
             }
@@ -341,7 +344,7 @@ namespace Workerborn
                 else if (plate != null)
                     target = plate.Target;
                 else if (!overUi)
-                    target = PickTarget(cursor, control: false, confirmCurrentBounds: pressed);
+                    target = PickTarget(cursor, control: false, confirmCurrentBounds: pressed || rightPressed);
             }
 
             if (target != null && (!target.CanInteract || !game.SharesMap(target.transform.position) ||
@@ -351,6 +354,10 @@ namespace Workerborn
             if (rightPressed)
             {
                 rightTarget = new WorldTargetReference(holding ? null : target);
+                rightGround = null;
+                if (pointerOnWorld && ui == null && !game.Hud.MeasuringVessel && !rightTarget.IsAssigned &&
+                    TryPlacementPoint(cursor, out var ground, out var facility) && facility == null)
+                    rightGround = ground;
                 game.Hud.CloseWorldContext();
             }
             if (target == worker.CurrentMount)
@@ -373,9 +380,14 @@ namespace Workerborn
                     if (rightTarget.Target != null)
                         game.Hud.OpenWorldContext(rightTarget.Target, cursor);
                     else if (!rightTarget.IsAssigned && !overUi && !game.Hud.HasQuantityPrompt)
-                        game.Worker.Cancel();
+                    {
+                        if (!rightGround.HasValue || !pointerOnWorld || ui != null ||
+                            !game.Hud.TryOpenGroundContext(rightGround.Value, cursor))
+                            worker.Cancel();
+                    }
                 }
                 rightTarget = default;
+                rightGround = null;
             }
 
             if (pressed)
@@ -1015,6 +1027,7 @@ namespace Workerborn
             RenderPipelineManager.beginCameraRendering -= RenderForWorldCamera;
             generation++;
             currentTarget = pressTarget = rightTarget = default;
+            rightGround = null;
             game?.Hud.SetSelectionOutline(null);
             pixels = null;
             if (link != null)

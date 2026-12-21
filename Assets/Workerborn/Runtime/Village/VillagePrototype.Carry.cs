@@ -105,7 +105,7 @@ namespace Workerborn
                 if (member == worker)
                 {
                     member.Cancel();
-                    hud.ShowToast("Space  ·  내려놓을 자리 선택      머리 위 버블  ·  여기에 내려놓기");
+                    hud.ShowToast("바닥 우클릭  ·  내려놓기      머리 위 버블  ·  여기에 내려놓기");
                 }
                 else if (!point.HasValue || !member.ApproachRestSite(point.Value))
                     LowerAtSite(member, point);
@@ -144,9 +144,12 @@ namespace Workerborn
 
         private bool positioningPassenger;
 
-        internal void BeginPassengerPlacement()
+        internal bool CanPlacePassenger => worker.Passenger != null && !worker.ChangingCarry &&
+            !ControlsBlocked && !WorldToolInput;
+
+        internal void BeginPassengerPlacement(Vector3 ground)
         {
-            if (worker.Passenger == null || worker.ChangingCarry || MovementBlocked || WorldToolInput) return;
+            if (!CanPlacePassenger) return;
             worker.Cancel();
             hud.CloseWorldContext();
             positioningPassenger = true;
@@ -160,7 +163,7 @@ namespace Workerborn
                 if (!worker.PlacePassenger(pose)) return false;
                 if (positioningPassenger) FinishPlacement();
                 return true;
-            }, FinishPlacement, pose => hud.PassengerHint(pose), worker.PreviewPassenger);
+            }, FinishPlacement, pose => hud.PassengerHint(pose), worker.PreviewPassenger, initialPoint: ground);
 
             void FinishPlacement()
             {
@@ -246,7 +249,7 @@ namespace Workerborn
         }
 
         internal void AskForRide(string name, System.Func<bool> valid, System.Action<bool> reply) =>
-            ShowItemMenu($"{name}  ·  업어 줄까?", new[]
+            ShowActionMenu($"{name}  ·  업어 줄까?", new[]
             {
                 new WorldContextAction("응, 부탁해", () => reply(true)),
                 new WorldContextAction("괜찮아", () => reply(false))

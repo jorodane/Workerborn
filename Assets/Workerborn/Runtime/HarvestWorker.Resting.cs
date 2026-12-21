@@ -58,6 +58,21 @@ namespace Workerborn
 
         // Check space only for the resting action. Walking agents still
         // have no character-vs-character collision or avoidance.
+        internal bool CanSitOnGroundAt(Vector3 point) =>
+            CanActOnGround && TryRestFooting(point, GroundSitRadius, out var spot) &&
+            Vector3.ProjectOnPlane(spot - point, Vector3.up).sqrMagnitude <= .01f &&
+            !village.RestSpaceInUse(this, spot, GroundSitRadius, includeStanding: false);
+
+        internal void CommandSitOnGround(Vector3 point)
+        {
+            if (!CanSitOnGroundAt(point)) return;
+            ApproachGround(point, () =>
+            {
+                if (!CanSitOnGroundAt(point) || !SitOnGround())
+                    Message?.Invoke("여기에는 앉을 자리가 없어요.");
+            });
+        }
+
         internal bool SitOnGround(bool closeWork = false)
         {
             float radius = closeWork ? GroundWorkRadius : GroundSitRadius;
