@@ -571,6 +571,29 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator VesselContentsCanBeShownImmediatelyAfterAttachment()
+        {
+            var settings = Load<VillageSettings>("Data/RefugeeCampSettings.asset");
+            worldRoot = new GameObject("Vessel models");
+            foreach (string id in new[] { ItemIds.WaterJug, ItemIds.Pot, ItemIds.Ladle })
+            {
+                var item = settings.FindItem(id);
+                var model = Object.Instantiate(item.WorldPrefab, worldRoot.transform);
+                model.SetActive(id != ItemIds.Ladle);
+                var fill = VesselFill.Attach(model, item, settings.VesselLiquid);
+                Assert.That(fill, Is.Not.Null, id);
+                var renderer = fill.GetComponent<MeshRenderer>();
+                int capacity = item.ToSpec().CapacityMl;
+                fill.Show(VesselContents.Water, capacity, capacity);
+                Assert.That(renderer.enabled && renderer.HasPropertyBlock(), Is.True, id);
+                Assert.That(fill.Surface, Is.EqualTo(fill.Rim), id);
+                fill.Show(VesselContents.Water, 0, capacity);
+                Assert.That(renderer.enabled, Is.False, id);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator RefugeesReceiveCareUntilTheFirstMorning()
         {
             yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);

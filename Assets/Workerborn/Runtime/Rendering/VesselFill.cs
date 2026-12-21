@@ -13,7 +13,7 @@ namespace Workerborn
         private Material hidden;
         private Vector4 profile;
         private readonly Vector3[] vertices = new Vector3[2 * Sides + 1];
-        private readonly MaterialPropertyBlock colors = new();
+        private MaterialPropertyBlock colors;
         private string materialId;
         private float level = -1;
         private int colorProperty, opacityProperty;
@@ -46,6 +46,8 @@ namespace Workerborn
 
         private void Initialize(Material material)
         {
+            // Attach can be followed by Show before an inactive model receives Awake.
+            colors = new MaterialPropertyBlock();
             volume = new Mesh { name = "Vessel fill" };
             volume.MarkDynamic();
             var triangles = new int[Sides * 9];
