@@ -405,7 +405,7 @@ namespace Workerborn
                 FinishTransition(reborn, eraChanged, dayChanged: day != State.Day);
                 SaveGame(false);
                 if (string.IsNullOrEmpty(message) && eraChanged)
-                    message = $"{State.Era}시대가 시작됐어요.";
+                    message = $"{State.Era}시대가 시작됐다.";
             }
             else
             {

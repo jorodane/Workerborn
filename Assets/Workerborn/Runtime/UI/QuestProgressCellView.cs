@@ -19,7 +19,7 @@ namespace Workerborn
         internal void Bind(VillageHud owner)
         {
             hud = owner;
-            materials ??= new QuestMaterialIcons(transform, objectives);
+            materials ??= new QuestMaterialIcons(transform, objectives, 56f);
         }
 
         public void OnPointerClick(PointerEventData eventData)
@@ -45,6 +45,10 @@ namespace Workerborn
             if (quest.FinishText != null)
                 Append(quest.FinishText, false);
 
+            if (lines.Length == 0)
+                foreach (var item in quest.Objectives)
+                    if (!string.IsNullOrEmpty(item.ItemId))
+                        Append($"{ItemCatalog.Get(item.ItemId).Name} {item.Required:N0}개 모으기", item.Complete);
             objectives.text = lines.ToString();
             objectives.gameObject.SetActive(lines.Length > 0);
             var rect = (RectTransform)transform;
@@ -54,11 +58,12 @@ namespace Workerborn
             float bodyTop = 10f + titleHeight + 4f;
             float bodyWidth = Mathf.Max(1f, objectives.rectTransform.rect.width);
             float iconHeight = materials.Show(hud.Owner, quest.Objectives, bodyWidth);
-            VillageUiElements.Place(materials.Rect, 10f, bodyTop, bodyWidth, iconHeight);
-            objectives.rectTransform.anchoredPosition = Vector2.down * (bodyTop + iconHeight);
+            objectives.rectTransform.anchoredPosition = Vector2.down * bodyTop;
             float bodyHeight = lines.Length == 0 ? 0f :
                 Mathf.Ceil(objectives.GetPreferredValues(objectives.text, bodyWidth, Mathf.Infinity).y);
             objectives.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, bodyHeight);
+            if (iconHeight > 0f) bodyHeight += 5f;
+            VillageUiElements.Place(materials.Rect, 10f, bodyTop + bodyHeight, bodyWidth, iconHeight);
             rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, bodyTop + iconHeight + bodyHeight + 8f);
         }
 

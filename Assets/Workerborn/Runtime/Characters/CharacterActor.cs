@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Workerborn
@@ -20,6 +21,8 @@ namespace Workerborn
         private CharacterDeformation deformation;
         private VillageState equipmentState;
         private VillageSettings equipmentSettings;
+        private IReadOnlyDictionary<EquipmentSlot, string> previewEquipment;
+        private IReadOnlyDictionary<EquipmentSlot, string> VisibleEquipment => previewEquipment ?? equipmentState?.Equipment;
         private CharacterEquipmentVisuals equipmentVisuals;
         private bool mealInHand;
         private Transform headBone;
@@ -64,7 +67,7 @@ namespace Workerborn
             if (appearanceChanged)
                 equipmentVisuals?.ClearDyes();
             if (Appearance?.UsesP09 == true && wardrobeChanged)
-                P09Wardrobe.Apply(visualRoot, CurrentLook, equipmentState?.Equipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, VisibleEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
             if (Application.isPlaying)
             {
                 bool existed = deformation != null && deformation.transform == visualRoot;
@@ -85,7 +88,7 @@ namespace Workerborn
             if (deformation != null && deformation.transform == visualRoot)
                 return deformation;
             if (Appearance.UsesP09)
-                P09Wardrobe.Apply(visualRoot, CurrentLook, equipmentState?.Equipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, VisibleEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
             Appearance.ToonPalette?.Apply(visualRoot);
             deformation = CharacterDeformation.Attach(visualRoot, Appearance, CurrentLook);
             return deformation;
@@ -118,16 +121,31 @@ namespace Workerborn
         {
             equipmentState = state;
             equipmentSettings = settings;
-            if (state == null || visualRoot == null || visualRoot.childCount == 0 || Appearance == null)
+            RefreshEquipmentVisuals();
+        }
+
+        // An editor can temporarily dress the live actor without equipping,
+        // granting or changing the condition of any item.
+        internal void PreviewEquipment(IReadOnlyDictionary<EquipmentSlot, string> outfit, VillageSettings settings)
+        {
+            previewEquipment = outfit;
+            equipmentSettings = settings;
+            RefreshEquipmentVisuals();
+        }
+
+        private void RefreshEquipmentVisuals()
+        {
+            if (VisibleEquipment == null || visualRoot == null || visualRoot.childCount == 0 || Appearance == null)
                 return;
             if (Application.isPlaying)
                 EnsureDeformation();
             if (equipmentVisuals == null)
             {
-                equipmentVisuals = new CharacterEquipmentVisuals(visualRoot.GetChild(0), Appearance, settings, renderLayer);
+                equipmentVisuals = new CharacterEquipmentVisuals(visualRoot.GetChild(0), Appearance, equipmentSettings, renderLayer);
                 equipmentVisuals.SetMealInHand(mealInHand);
             }
-            equipmentVisuals.Show(state.Equipment, state.EquippedCondition, CurrentLook, deformation);
+            equipmentVisuals.Show(VisibleEquipment, slot => previewEquipment == null
+                ? equipmentState.EquippedCondition(slot) : default, CurrentLook, deformation);
         }
 
         public void SetPortraitLayer(bool portrait)
@@ -143,7 +161,7 @@ namespace Workerborn
             if (Application.isPlaying)
                 SuppressBodyCollision(gameObject);
             if (Appearance?.UsesP09 == true && visualRoot != null)
-                P09Wardrobe.Apply(visualRoot, CurrentLook, equipmentState?.Equipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, VisibleEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
             Appearance?.ToonPalette?.Apply(visualRoot);
             CharacterAssembler.ApplyTints(visualRoot, Appearance);
             if (visualRoot != null)
@@ -206,8 +224,8 @@ namespace Workerborn
             visualRoot = next.transform;
             headBone = null;
             OnEnable();
-            if (Application.isPlaying && equipmentState != null && equipmentSettings != null)
-                ShowEquipment(equipmentState, equipmentSettings);
+            if (Application.isPlaying && equipmentSettings != null)
+                RefreshEquipmentVisuals();
 #if UNITY_EDITOR
             if (!Application.isPlaying)
             {

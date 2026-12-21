@@ -113,7 +113,7 @@ namespace Workerborn
             else
             {
                 heading = $"{s.Era}시대 목표";
-                text.AppendLine("등록된 시대 목표를 모두 마쳤어요.");
+                text.AppendLine("등록된 시대 목표를 모두 마쳤다.");
             }
 
             string body = text.ToString().TrimEnd();

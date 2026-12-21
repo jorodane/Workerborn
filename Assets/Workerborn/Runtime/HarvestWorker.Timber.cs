@@ -148,26 +148,26 @@ namespace Workerborn
             {
                 if (CarriedLogs == 0)
                 {
-                    village.TimberNotice(this, "먼저 통나무를 들어 올려 주세요.");
+                    village.TimberNotice(this, "먼저 통나무를 들어 올려야 한다.");
                     return;
                 }
                 Cancel();
                 aimingThrow = !aimingThrow;
                 choosingLog = false;
                 if (aimingThrow)
-                    village.TimberNotice(this, $"던질 바닥을 클릭하세요. 최대 {CharacterState.ThrowRange:0.#}m");
+                    village.TimberNotice(this, $"던질 바닥을 클릭하자. 최대 {CharacterState.ThrowRange:0.#}m");
                 return;
             }
             if (CarriedLogs >= CharacterState.LiftCapacity)
             {
-                village.TimberNotice(this, "지금은 통나무를 더 들 수 없어요.");
+                village.TimberNotice(this, "지금은 통나무를 더 들 수 없다.");
                 return;
             }
             Cancel();
             aimingThrow = false;
             choosingLog = !choosingLog;
             if (choosingLog)
-                village.TimberNotice(this, "들어 올릴 통나무를 클릭하세요.");
+                village.TimberNotice(this, "들어 올릴 통나무를 클릭하자.");
         }
 
         internal bool HandleTimberClick(WorldInteractable target)
@@ -181,7 +181,7 @@ namespace Workerborn
             }
             if (CarriedLogs == 0 || target == null)
                 return false;
-            village.TimberNotice(this, "들고 있는 통나무를 먼저 내려놓아 주세요.");
+            village.TimberNotice(this, "들고 있는 통나무를 먼저 내려놓아야 한다.");
             return true;
         }
 
@@ -242,8 +242,8 @@ namespace Workerborn
             if (aim != TimberThrowAim.Ready)
             {
                 village.TimberNotice(this, aim == TimberThrowAim.OutOfRange
-                    ? $"던질 수 있는 범위는 {CharacterState.ThrowRange:0.#}m예요."
-                    : "통나무를 던질 바닥을 클릭하세요.");
+                    ? $"던질 수 있는 범위는 {CharacterState.ThrowRange:0.#}m까지다."
+                    : "통나무를 던질 바닥을 클릭하자.");
                 return;
             }
             Cancel();
@@ -283,7 +283,7 @@ namespace Workerborn
             if (!CharacterState.SpendWorkStamina(VillageState.WorkStaminaMultiplier * (double)distance / step) || CharacterState.Stamina <= 0d)
             {
                 TryCancelTimberSkill();
-                ReportWorkExhaustion("스태미나가 바닥나 통나무를 내려놓았어요.");
+                ReportWorkExhaustion("스태미나가 바닥나 통나무를 내려놓았다.");
             }
             return true;
         }

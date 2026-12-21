@@ -350,9 +350,9 @@ namespace Workerborn
             if (!string.IsNullOrEmpty(notice))
                 hud.ShowToast(notice);
             if (IsAppearanceTrial)
-                hud.ShowToast("외형 시험 중 · 진행은 저장하지 않아요.");
+                hud.ShowToast("외형 시험 중 · 진행은 저장하지 않는다.");
             if (IsLayoutPreview)
-                hud.ShowToast($"{layoutPreviewEra}시대 맵 시험 중 · 진행은 저장하지 않아요.");
+                hud.ShowToast($"{layoutPreviewEra}시대 맵 시험 중 · 진행은 저장하지 않는다.");
         }
 
 #if UNITY_EDITOR
@@ -515,23 +515,33 @@ namespace Workerborn
                 (IsOnline && target is not LoggingTree && Session?.CropReservedByAnother(source, target.PersistentId) == true) ||
                 requireSameMap && !source.SharesMap(target.transform.position))
                 return false;
-            if (source.CarriedLogs > 0 || target is LoggingTree { Felled: true })
-                return false;
-            var work = target.Definition;
-            if (work.RequiredTool != null && !state.HasTool(work.RequiredTool.Id))
-            {
-                if (showNotice && source.IsLocallyControlled)
-                    hud.ShowToast(work.RequiredTool.DisplayName + "을 주무기에 장착해 주세요.");
-                return false;
-            }
-            if (!requireStamina)
-                return true;
-            var cost = target.WorkCostFor(state, resumedLuckyActions > 1 ? 1f : 1f - Mathf.Clamp01(resumeProgress));
-            if (state.CanAffordHarvest(cost))
-                return true;
-            if (showNotice && source.IsLocallyControlled)
-                hud.ShowToast(state.Stamina + .000001d < cost.Stamina ? "한 번 작업할 스태미나가 부족합니다." : "도구 내구도가 부족합니다.");
-            return false;
+            if (target is LoggingTree { Felled: true }) return false;
+            var reason = HarvestObstacle(source, target, requireStamina,
+                resumedLuckyActions > 1 ? 1f : 1f - Mathf.Clamp01(resumeProgress));
+            if (showNotice && source.IsLocallyControlled && reason != null)
+                hud.ShowToast(reason);
+            return reason == null;
+        }
+
+        internal string HarvestObstacle(HarvestableCrop target)
+        {
+            if (!target.IsAvailableTo(worker) || target.Definition == null ||
+                IsOnline && target is not LoggingTree && Session?.CropReservedByAnother(worker, target.PersistentId) == true)
+                return "지금은 다른 사람이 작업 중이다.";
+            return HarvestObstacle(worker, target, true, 1f);
+        }
+
+        private static string HarvestObstacle(HarvestWorker source, HarvestableCrop target, bool requireStamina, float fraction)
+        {
+            if (source.CarriedLogs > 0) return "먼저 통나무를 내려놓아야 한다.";
+            var state = source.CharacterState;
+            var tool = target.Definition.RequiredTool;
+            if (tool != null && !state.HasTool(tool.Id))
+                return $"주무기에 {tool.DisplayName} 장착이 필요하다.";
+            if (!requireStamina) return null;
+            var cost = target.WorkCostFor(state, fraction);
+            if (state.CanAffordHarvest(cost)) return null;
+            return state.Stamina + .000001d < cost.Stamina ? "한 번 작업할 스태미나가 부족하다." : "도구 내구도가 부족하다.";
         }
 
         internal bool TryGatherFrom(HarvestWorker sourceWorker, HarvestableCrop crop)
@@ -662,7 +672,7 @@ namespace Workerborn
                 prefab.ItemId == entry.ItemId && pickupPool.CanSpawn(prefab))
                 return prefab;
             if ((source ?? worker).IsLocallyControlled)
-                hud.ShowToast("이 아이템은 바닥에 놓을 수 없어요.");
+                hud.ShowToast("이 아이템은 바닥에 놓을 수 없다.");
             return null;
         }
 
@@ -675,7 +685,7 @@ namespace Workerborn
             if (entry == null || !entry.MatchesStack(request.ItemId, request.Condition) || entry.Quantity != request.Quantity)
             {
                 if (source.IsLocallyControlled)
-                    hud.ShowToast("아이템 수량이 바뀌었습니다. 다시 놓아 주세요.");
+                    hud.ShowToast("아이템 수량이 바뀌었다. 다시 놓자.");
                 return false;
             }
             var prefab = DropPrefabFor(entry, source);
@@ -727,7 +737,7 @@ namespace Workerborn
             if (quantity == 0)
             {
                 if (collector.IsLocallyControlled)
-                    hud.ShowToast("소지품 공간이 부족합니다.");
+                    hud.ShowToast("소지품 공간이 부족하다.");
                 return false;
             }
             if (!item.IsPooled)
@@ -1010,6 +1020,32 @@ namespace Workerborn
 
         public void HarvestNearest() => UseGatheringSkill(SkillId.Harvesting);
 
+        internal string SkillObstacle(SkillId skill)
+        {
+            if (State.AwaitingIncarnation || State.Health <= 0 || State.NeedsRest) return "먼저 몸을 회복해야 한다.";
+            if (worker.Passenger != null) return "업은 사람을 먼저 내려놓아야 한다.";
+            if (hud.WorldActionsLocked || !worker.CanPerformWorldActions || AwaitingWorldCommand || IsWorldTransitioning)
+                return "먼저 하던 일을 마쳐야 한다.";
+            if (skill == SkillId.Throwing)
+                return worker.CarriedLogs == 0 ? "먼저 통나무를 들어 올려야 한다." : null;
+            if (skill == SkillId.Lifting)
+                return worker.CarriedLogs >= State.LiftCapacity ? "지금은 통나무를 더 들 수 없다." : null;
+            if (worker.CarriedLogs > 0) return "먼저 통나무를 내려놓아야 한다.";
+            if (skill == SkillId.Ignition)
+            {
+                if (CurrentInterior != null || InRebirthZone) return "밖에서 불을 피울 자리를 찾아야 한다.";
+                if (WorldToolInput || !worker.AcceptsInteractionCommands || hud.IsHoldingItem || hud.IsChatTyping)
+                    return "먼저 하던 일을 마쳐야 한다.";
+            }
+            if (SkillProgression.IsGathering(skill))
+            {
+                var nearest = GatheringTarget(skill, out var missingTool);
+                if (nearest == null) return missingTool ?? "근처에 작업할 대상이 없다.";
+                if (nearest is HarvestableCrop crop) return HarvestObstacle(crop);
+            }
+            return null;
+        }
+
         internal void UseSkill(SkillId skill)
         {
             if (skill == SkillId.Ignition)
@@ -1024,31 +1060,38 @@ namespace Workerborn
         {
             if (State.AwaitingIncarnation || hud.WorldActionsLocked || !State.IsSkillLearned(skill))
                 return;
+            var nearest = GatheringTarget(skill, out _);
+            if (nearest is HarvestableCrop cropTarget)
+                worker.CommandHarvest(cropTarget);
+            else
+                nearest?.RequestInteraction(worker);
+        }
+
+        private WorldInteractable GatheringTarget(SkillId skill, out string missingTool)
+        {
+            missingTool = null;
             WorldInteractable nearest = null;
             float distance = float.MaxValue;
             if (skill == SkillId.Woodcutting && State.HasTool(ItemIds.Axe))
             {
                 if (Targeting?.CurrentTarget is TimberPiece selected && CanSplit(selected))
-                {
-                    selected.RequestInteraction(worker);
-                    return;
-                }
+                    return selected;
                 foreach (var target in WorldInteractable.Active)
                     if (target is TimberPiece piece && CanSplit(piece))
                         Consider(piece);
             }
             foreach (var crop in allCrops)
             {
-                if (!crop.CanInteract || crop.Definition.Skill != skill || !SharesMap(crop.transform.position) ||
-                    !State.HasTool(crop.Definition.RequiredTool?.Id))
+                if (!crop.CanInteract || crop.Definition.Skill != skill || !SharesMap(crop.transform.position))
                     continue;
+                if (!State.HasTool(crop.Definition.RequiredTool?.Id))
+                {
+                    missingTool ??= HarvestObstacle(crop);
+                    continue;
+                }
                 Consider(crop);
             }
-
-            if (nearest is HarvestableCrop cropTarget)
-                worker.CommandHarvest(cropTarget);
-            else
-                nearest?.RequestInteraction(worker);
+            return nearest;
 
             bool CanSplit(TimberPiece piece) => piece.CanInteract && piece.gameObject.scene == gameObject.scene &&
                 SharesMap(piece.transform.position) && (piece.Seat == null || !SeatInUse(piece.Seat.Position));
@@ -1233,7 +1276,7 @@ namespace Workerborn
                 if (submitted)
                     submittedClockPause = State.RequestsClockPause;
                 if (notify)
-                    hud.ShowToast(submitted ? "방에 현재 진행을 보냈어요." : "저장 요청을 보내지 못했어요.");
+                    hud.ShowToast(submitted ? "방에 현재 진행을 보냈다." : "저장 요청을 보내지 못했다.");
                 nextSave = Time.unscaledTime + 15f;
                 return submitted;
             }
@@ -1241,12 +1284,12 @@ namespace Workerborn
             {
                 bool saved = Session?.SaveSolo(State.ExportWorld(), CaptureSave()) == true;
                 if (notify || !saved)
-                    hud.ShowToast(saved ? "저장했습니다." : "월드 저장에 실패했습니다.");
+                    hud.ShowToast(saved ? "저장했다." : "월드 저장에 실패했다.");
                 nextSave = Time.unscaledTime + 15f;
                 return saved;
             }
             if (notify)
-                hud.ShowToast("타이틀에서 월드를 선택해야 진행을 저장할 수 있어요.");
+                hud.ShowToast("타이틀에서 월드를 선택해야 진행을 저장할 수 있다.");
             return false;
         }
 
@@ -1256,7 +1299,7 @@ namespace Workerborn
         {
             if (!CanReloadSavedGame)
             {
-                hud.ShowToast("불러올 저장 기록을 열지 못했어요.");
+                hud.ShowToast("불러올 저장 기록을 열지 못했다.");
                 return;
             }
             TryWorldTransition(() =>
@@ -1264,7 +1307,7 @@ namespace Workerborn
                 if (Session.TryReloadSolo(State.Rules, AuthoredSites(), spawnPoint.position))
                     initialized = false;
                 else
-                    hud.ShowToast("불러올 저장 기록을 열지 못했어요.");
+                    hud.ShowToast("불러올 저장 기록을 열지 못했다.");
             });
         }
 

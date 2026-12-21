@@ -288,7 +288,7 @@ namespace Workerborn
                 return;
             Worker.ResetWorker(spawn);
             ResetCropsAndDrops();
-            hud?.ShowMessage("밭을 다시 준비했어요. 감자를 클릭해 수확을 시작해 보세요.");
+            hud?.ShowMessage("밭을 다시 준비했다. 감자를 클릭해 수확을 시작해 보자.");
         }
 
         protected void ResetCropsAndDrops()

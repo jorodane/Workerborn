@@ -9,13 +9,15 @@ namespace Workerborn
         public readonly string Label;
         public readonly System.Action Select;
         public readonly Color? Swatch;
+        public readonly System.Func<string> BlockedReason;
         internal readonly System.Action<Component> Press, Release;
 
-        public WorldContextAction(string label, System.Action select, Color? swatch = null) : this()
+        public WorldContextAction(string label, System.Action select, Color? swatch = null, System.Func<string> blockedReason = null) : this()
         {
             Label = label;
             Select = select;
             Swatch = swatch;
+            BlockedReason = blockedReason;
         }
 
         internal WorldContextAction(string label, System.Action<Component> press, System.Action<Component> release) : this()

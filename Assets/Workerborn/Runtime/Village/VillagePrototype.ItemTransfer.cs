@@ -47,16 +47,16 @@ namespace Workerborn
                 effects?.PlayTrade(source.transform, destination, 0);
                 if (source.IsLocallyControlled)
                     hud.ShowToast(facility != null
-                        ? $"{destinationName}에 {stack.Spec.Name} {amount:N0}개 추가했어요."
-                        : $"{destinationName}에게 {stack.Spec.Name} {amount:N0}개 건넸어요.");
+                        ? $"{destinationName}에 {stack.Spec.Name} {amount:N0}개 추가했다."
+                        : $"{destinationName}에게 {stack.Spec.Name} {amount:N0}개 건넸다.");
                 else if (recipient != null && recipient.IsLocallyControlled)
-                    hud.ShowToast($"{CharacterName(source)}에게서 {stack.Spec.Name} {amount:N0}개 받았어요.");
+                    hud.ShowToast($"{CharacterName(source)}에게서 {stack.Spec.Name} {amount:N0}개 받았다.");
                 hud.RefreshWindows();
                 SaveGame(false);
             }
             else if (source.IsLocallyControlled)
                 hud.ShowToast(!ItemTransfer.Matches(source.CharacterState, stack)
-                    ? "들고 있는 물품이 바뀌었어요." : "받는 곳에 물품을 넣을 공간이 부족해요.");
+                    ? "들고 있는 물품이 바뀌었다." : "받는 곳에 물품을 넣을 공간이 부족하다.");
             return amount;
         }
 

@@ -30,7 +30,7 @@ namespace Workerborn
             Text(list, "Overview", 18, 13, 290, 32, 22).text = "세계 일지";
             events = ScrollArea(list, "Events", 12, 64, 448, 484);
             empty = Text(events, "No events", 16, 22, 410, 56, 17);
-            empty.text = "아직 기록된 이야기가 없어요.";
+            empty.text = "아직 기록된 이야기가 없다.";
             info = Panel("Milestone details", parent, 486, 0, 682, 574, Paper).transform;
             status = Text(info, "Category and state", 26, 18, 628, 28, 17);
             title = Text(info, "Milestone title", 26, 49, 628, 66, 26);

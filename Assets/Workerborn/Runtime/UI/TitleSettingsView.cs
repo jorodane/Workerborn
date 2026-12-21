@@ -164,7 +164,7 @@ namespace Workerborn
             if (GameplayBindings.Assign(action, index, path, out string conflict))
                 GameplayBindings.Save(action.actionMap);
             else
-                notice = string.Format(Locale.Text("이미 사용 중인 키예요 · {0}"), conflict);
+                notice = string.Format(Locale.Text("이미 사용 중인 키다 · {0}"), conflict);
         }
 
         private void Refresh()
@@ -239,8 +239,8 @@ namespace Workerborn
                 rows[i].gameObject.SetActive(false);
             string help = tab switch
             {
-                3 => listening != null ? "키를 누르세요 · Esc로 취소" : "키를 선택한 뒤 새 키를 누르세요.",
-                4 when Enabled(UiNarrator.Preference) && !UiNarrator.Available => "이 기기에서는 음성 읽기를 사용할 수 없어요.",
+                3 => listening != null ? "새 키 입력 · Esc로 취소" : "바꿀 키를 선택한 뒤 새 키 누르기.",
+                4 when Enabled(UiNarrator.Preference) && !UiNarrator.Available => "이 기기에서는 음성 읽기를 사용할 수 없다.",
                 5 => "국가를 선택하면 기본 언어도 바뀝니다.",
                 _ => "변경한 설정은 바로 적용됩니다."
             };

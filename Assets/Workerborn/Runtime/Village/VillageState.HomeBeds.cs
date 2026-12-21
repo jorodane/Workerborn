@@ -84,9 +84,9 @@ namespace Workerborn
         internal bool TryClaimHomeBed(string ownerId, string ownerName, string bedId)
         {
             if (!CanClaimHomeBed(ownerId, bedId))
-                return Result(false, "이 침상은 내 침대로 지정할 수 없어요.");
+                return Result(false, "이 침상은 내 침대로 지정할 수 없다.");
             AssignHomeBed(ownerId, ownerName, bedId);
-            return Result(true, "내 침대로 지정했어요.");
+            return Result(true, "내 침대로 지정했다.");
         }
 
         private void AssignHomeBed(string ownerId, string ownerName, string bedId)

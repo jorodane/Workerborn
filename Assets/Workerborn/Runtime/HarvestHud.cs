@@ -56,7 +56,7 @@ namespace Workerborn
             BuildSkillBubble();
             BuildTooltip();
             prototype.Worker.Message += ShowMessage;
-            ShowMessage("감자밭에 오신 것을 환영해요. 작물을 클릭해 첫 수확을 시작해 보세요.");
+            ShowMessage("감자가 잘 익었다. 작물을 클릭해 첫 수확을 시작하자.");
         }
 
         private void BuildHeader()
@@ -136,15 +136,15 @@ namespace Workerborn
             fieldCount.text = $"남은 수확  {prototype.RemainingHarvests} 회";
             groundCount.text = $"바닥에 떨어진 감자  {prototype.GroundItemCount} 개";
             if (prototype.RemainingHarvests == 0 && prototype.GroundItemCount == 0)
-                message.text = "오늘의 수확을 모두 마쳤어요! 밭을 다시 준비해서 한 번 더 해보세요.";
+                message.text = "오늘 수확은 끝났다. 밭을 다시 준비하면 한 번 더 수확할 수 있다.";
             else if (Time.unscaledTime < messageUntil)
                 message.text = latestMessage;
             else if (worker.Action == WorkerAction.Harvesting)
-                message.text = "수확 중이에요. 다른 곳을 클릭하면 작업을 중단하고 이동해요.";
+                message.text = "수확 중이다. 다른 곳을 클릭하면 작업을 멈추고 이동한다.";
             else if (prototype.GroundItemCount > 0)
-                message.text = "바닥에 감자가 있어요. 클릭하면 즉시 가방에 담아요.";
+                message.text = "바닥의 감자를 클릭하면 바로 주울 수 있다.";
             else
-                message.text = "수확할 작물을 선택해 주세요. 작은 금색 점은 남은 수확 횟수예요.";
+                message.text = "수확할 작물을 고르자. 작은 금색 점이 남은 수확 횟수다.";
             var active = worker.ActiveCrop;
             skillBubble.gameObject.SetActive(active != null);
             if (active != null)

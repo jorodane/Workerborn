@@ -112,7 +112,7 @@ namespace Workerborn
                 (opened ??= new List<string>()).Add(job.Title);
             }
             if (opened != null)
-                game.Hud.ShowToast($"{string.Join(", ", opened)} 아르바이트가 시작됐어요.");
+                game.Hud.ShowToast($"{string.Join(", ", opened)} 아르바이트가 시작됐다.");
         }
 
         internal bool IsOpenNow(Entry job)

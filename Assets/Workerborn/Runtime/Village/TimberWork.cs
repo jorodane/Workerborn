@@ -545,7 +545,7 @@ namespace Workerborn
             int day, Func<TimberSite, bool> occupied, Func<TimberPoint, bool> canPlace,
             Func<List<TimberYield>, bool> deliver, out string message)
         {
-            message = "지금은 이 나무 작업을 할 수 없어요.";
+            message = "지금은 이 나무 작업을 할 수 없다.";
             if (order == null || worker == null || string.IsNullOrEmpty(workerId) || !at.IsFinite || !float.IsFinite(facing) ||
                 worker.AwaitingIncarnation)
                 return TimberResult.Rejected;
@@ -582,9 +582,9 @@ namespace Workerborn
             int available = Math.Max(0, site.Slots + worker.TreeExtraSlots - (tree.productDay == day ? tree.usedSlots : 0));
             message = null;
             if (at.DistanceSquared(site.Point) > Square(site.Reach + .2f))
-                message = "나무에 조금 더 가까이 가야 해요.";
+                message = "나무에 조금 더 다가가야 한다.";
             else if (fell && !worker.HasTool(site.Tool))
-                message = "도끼를 주무기에 장착해 주세요.";
+                message = "도끼를 주무기에 장착해야 한다.";
             else if (!fell && (available == 0 || site.TotalWeight == 0))
                 message = "이제 더 이상 떨어질 게 없는 모양이다.";
             if (message != null)
@@ -635,7 +635,7 @@ namespace Workerborn
             }
             trees[site.Id] = tree;
             Changed();
-            return Finish(worker, true, 0, fell ? "나무를 베었어요." : null, out message);
+            return Finish(worker, true, 0, fell ? "나무를 베었다." : null, out message);
         }
 
         private TimberResult SplitPart(TimberPart part, VillageState worker, TimberSite site, TimberTreeSave tree,
@@ -644,14 +644,14 @@ namespace Workerborn
             var section = site.Section(part);
             var piece = part == TimberPart.Stump ? default : site.PoseOf(tree, part);
             TimberPoint point = part == TimberPart.Stump ? site.Point : piece.point;
-            message = "나무 조각이 멈춘 뒤에 내려찍어 주세요.";
+            message = "나무 조각이 멈춘 뒤에 내려찍자.";
             if (tree.falling || tree.IsSeparating(part))
                 return TimberResult.Rejected;
             if (!CanSplit(worker, site.Tool, at, point, out message))
                 return TimberResult.Rejected;
             if (part == TimberPart.Stump && occupied(site))
             {
-                message = "누군가 밑동에 앉아 있어요.";
+                message = "누군가 밑동에 앉아 있다.";
                 return TimberResult.Rejected;
             }
             ref int cut = ref tree.CutOf(part);
@@ -677,7 +677,7 @@ namespace Workerborn
                 tree.parts = (tree.parts & ~Trunk) | Halves;
                 tree.separatingParts = Halves;
                 Changed();
-                return Finish(worker, true, 0, "줄기를 상단과 하단으로 갈랐어요.", out message);
+                return Finish(worker, true, 0, "줄기를 상단과 하단으로 갈랐다.", out message);
             }
 
             bool success = Succeeds(worker, .85f);
@@ -703,13 +703,13 @@ namespace Workerborn
                     });
                 }
             Changed();
-            return Finish(worker, success, 0, success ? $"통나무 {count}개를 얻었어요." : "못 쓰게 된 목재 10개가 남았어요.", out message);
+            return Finish(worker, success, 0, success ? $"통나무 {count}개를 얻었다." : "못 쓰게 된 목재 10개가 남았다.", out message);
         }
 
         private TimberResult WorkLog(TimberOrder order, VillageState worker, string workerId, TimberPoint at,
             Func<List<TimberYield>, bool> deliver, out string message)
         {
-            message = "지금은 이 통나무를 사용할 수 없어요.";
+            message = "지금은 이 통나무를 사용할 수 없다.";
             if (!logs.TryGetValue(order.target, out var log) || log.carrier != null || log.separating || log.thrown ||
                 at.DistanceSquared(log.point) > Square(PieceReach + .2f))
                 return TimberResult.Rejected;
@@ -719,14 +719,14 @@ namespace Workerborn
                 int liftCost = VillageState.WorkStaminaMultiplier * Math.Max(1, 4 - worker.LiftStaminaSaving);
                 if (carried >= worker.LiftCapacity || worker.Stamina < liftCost)
                 {
-                    message = carried >= worker.LiftCapacity ? "지금은 통나무를 더 들 수 없어요." : "스태미나가 부족해요.";
+                    message = carried >= worker.LiftCapacity ? "지금은 통나무를 더 들 수 없다." : "스태미나가 부족하다.";
                     return TimberResult.Rejected;
                 }
                 worker.SpendWorkStamina(liftCost);
                 log.carrier = workerId;
                 log.throwRest = default;
                 Changed();
-                message = "통나무를 들어 올렸어요.";
+                message = "통나무를 들어 올렸다.";
                 return TimberResult.Succeeded;
             }
             if (carried > 0 || !CanSplit(worker, ItemIds.Axe, at, log.point, out message))
@@ -760,7 +760,7 @@ namespace Workerborn
             if (!deliver(new List<TimberYield> { new TimberYield(success ? ItemIds.Timber : ItemIds.ScrapWood, quantity, point) }))
                 return NoSpace(out message);
             return Finish(worker, success, success ? quantity : 0,
-                success ? $"목재 {quantity}개를 얻었어요." : "못 쓰게 된 목재 5개가 남았어요.", out message);
+                success ? $"목재 {quantity}개를 얻었다." : "못 쓰게 된 목재 5개가 남았다.", out message);
         }
 
         private TimberResult MoveHeld(TimberOrder order, VillageState worker, string workerId, TimberPoint at, float facing,
@@ -769,12 +769,12 @@ namespace Workerborn
             bool throwing = order.action == TimberAction.Throw;
             int count = CountCarried(workerId);
             int cost = throwing ? VillageState.WorkStaminaMultiplier * Math.Max(1, count + 2 - worker.LiftStaminaSaving) : 0;
-            message = "들고 있는 통나무가 없어요.";
+            message = "들고 있는 통나무가 없다.";
             if (count == 0)
                 return TimberResult.Rejected;
             if (throwing && (!WithinThrowRange(at, order.destination, worker.ThrowRange) || worker.Stamina < cost))
             {
-                message = worker.Stamina < cost ? "스태미나가 부족해요." : "던질 수 있는 범위를 벗어났어요.";
+                message = worker.Stamina < cost ? "스태미나가 부족하다." : "던질 수 있는 범위를 벗어났다.";
                 return TimberResult.Rejected;
             }
             var point = throwing ? order.destination : at.Offset(facing, 1.25f);
@@ -782,7 +782,7 @@ namespace Workerborn
             {
                 if (throwing)
                 {
-                    message = "통나무를 던질 수 있는 바닥을 선택해 주세요.";
+                    message = "통나무를 던질 수 있는 바닥을 고르자.";
                     return TimberResult.Rejected;
                 }
                 point = at;
@@ -790,7 +790,7 @@ namespace Workerborn
             float yaw = throwing ? point.HeadingFrom(at, facing) : facing;
             Release(workerId, point, at, yaw, throwing, canPlace);
             worker.SpendWorkStamina(cost);
-            message = throwing ? "통나무를 던졌어요." : "통나무를 내려놓았어요.";
+            message = throwing ? "통나무를 던졌다." : "통나무를 내려놓았다.";
             return TimberResult.Succeeded;
         }
 
@@ -836,9 +836,9 @@ namespace Workerborn
 
         private static bool CanSplit(VillageState worker, string tool, TimberPoint at, TimberPoint point, out string message)
         {
-            message = worker.HasTool(tool) ? null : "도끼를 주무기에 장착해 주세요.";
+            message = worker.HasTool(tool) ? null : "도끼를 주무기에 장착해야 한다.";
             if (message == null && at.DistanceSquared(point) > Square(PieceReach + .2f))
-                message = "나무에 조금 더 가까이 가야 해요.";
+                message = "나무에 조금 더 다가가야 한다.";
             return message == null;
         }
 
@@ -870,7 +870,7 @@ namespace Workerborn
 
         private static TimberResult NoSpace(out string message)
         {
-            message = "결과물을 둘 공간이 부족해요.";
+            message = "결과물을 둘 공간이 부족하다.";
             return TimberResult.Rejected;
         }
 

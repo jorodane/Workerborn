@@ -40,7 +40,7 @@ namespace Workerborn
             if (!CanManageProfile(requester))
             {
                 if (connection != null)
-                    Send(connection, new SessionPacket { type = SessionMessage.Administration, message = "서버 운영 권한이 필요해요." });
+                    Send(connection, new SessionPacket { type = SessionMessage.Administration, message = "서버 운영 권한이 필요하다." });
                 return;
             }
 
@@ -120,12 +120,12 @@ namespace Workerborn
                     break;
                 case ServerAdminAction.Save:
                     CheckpointLocalHost();
-                    feedback = SaveWorld() ? "월드를 저장했어요." : "월드를 저장하지 못했어요.";
+                    feedback = SaveWorld() ? "월드를 저장했다." : "월드를 저장하지 못했다.";
                     break;
                 case ServerAdminAction.Stop:
                     if (TryStopHostedWorld())
                         return null;
-                    feedback = "월드를 저장하지 못해 서버를 계속 실행 중이에요.";
+                    feedback = "월드를 저장하지 못해 서버를 계속 실행 중이다.";
                     break;
                 case ServerAdminAction.Ban:
                 case ServerAdminAction.Unban:
@@ -135,7 +135,7 @@ namespace Workerborn
                     feedback = ChangeRoster(action, target);
                     break;
                 default:
-                    feedback = "지원하지 않는 운영 명령이에요.";
+                    feedback = "지원하지 않는 운영 명령이다.";
                     break;
             }
             RecordAdminOperation(feedback);
@@ -145,30 +145,30 @@ namespace Workerborn
         private string ChangeRoster(ServerAdminAction action, string id)
         {
             if (string.IsNullOrEmpty(id) || id.Length > 64 || authority.FindCharacter(id) is not { } profile)
-                return "이 월드에 해당 캐릭터가 없어요.";
+                return "이 월드에 해당 캐릭터가 없다.";
             if (SteamHost && profile.identity == localIdentity)
-                return "Steam 방장 캐릭터는 여기에서 변경할 수 없어요.";
+                return "Steam 방장 캐릭터는 여기에서 변경할 수 없다.";
             string display = $"‘{profile.name}’";
             if (action == ServerAdminAction.Ban || action == ServerAdminAction.Unban)
             {
                 bool banned = action == ServerAdminAction.Ban;
                 if (!authority.TrySetBan(id, banned, () => SaveWorld(), out string identity))
-                    return $"{display} 차단 상태를 저장하지 못했어요.";
+                    return $"{display} 차단 상태를 저장하지 못했다.";
                 if (banned)
-                    RemoveClient(identity, "서버에서 이 캐릭터를 차단했어요.", deleted: false);
-                return banned ? $"{display} 캐릭터를 차단했어요." : $"{display} 캐릭터의 차단을 해제했어요.";
+                    RemoveClient(identity, "서버에서 이 캐릭터를 차단했다.", deleted: false);
+                return banned ? $"{display} 캐릭터를 차단했다." : $"{display} 캐릭터의 차단을 해제했다.";
             }
             if (action == ServerAdminAction.DeleteCharacter)
             {
                 if (!authority.TryDeleteCharacter(id, () => SaveWorld(), out string identity))
-                    return $"{display} 캐릭터를 삭제하지 못했어요.";
-                RemoveClient(identity, "이 월드에서 캐릭터가 삭제됐어요.", deleted: true);
-                return $"{display} 캐릭터의 월드 기록을 삭제했어요.";
+                    return $"{display} 캐릭터를 삭제하지 못했다.";
+                RemoveClient(identity, "이 월드에서 캐릭터가 삭제됐다.", deleted: true);
+                return $"{display} 캐릭터의 월드 기록을 삭제했다.";
             }
             bool grant = action == ServerAdminAction.GrantOperator;
             if (!authority.TrySetOperator(profile, grant, () => SaveWorld()))
-                return $"{display} 운영 권한을 저장하지 못했어요.";
-            return grant ? $"{display} 캐릭터에 운영 권한을 부여했어요." : $"{display} 캐릭터의 운영 권한을 해제했어요.";
+                return $"{display} 운영 권한을 저장하지 못했다.";
+            return grant ? $"{display} 캐릭터에 운영 권한을 부여했다." : $"{display} 캐릭터의 운영 권한을 해제했다.";
         }
 
         private void RecordAdminOperation(string message)

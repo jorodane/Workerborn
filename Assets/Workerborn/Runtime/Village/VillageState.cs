@@ -356,16 +356,16 @@ namespace Workerborn
         public bool TryEquip(int entryId)
         {
             if (HasCommittedWorkBudget)
-                return Result(false, "작업 정산 뒤에 장비를 교체해 주세요.");
+                return Result(false, "작업 정산 뒤에 장비를 교체하자.");
             var item = CarriedItem(entryId);
             if (item == null || item.IsListed || item.Spec.EquipmentSlot == EquipmentSlot.None)
-                return Result(false, "장착할 수 없는 아이템입니다.");
+                return Result(false, "장착할 수 없는 아이템이다.");
             var copy = Inventory.Copy();
             if (entryId != 0 && !copy.TryRemoveAt(entryId, 1))
                 return false;
             var slot = item.Spec.EquipmentSlot;
             if (wornEquipment.Items.TryGetValue(slot, out var previous) && !copy.TryAdd(previous.ItemId, 1, previous.Condition))
-                return Result(false, "기존 장비를 넣을 공간이 없습니다.");
+                return Result(false, "기존 장비를 넣을 공간이 없다.");
             if (slot == EquipmentSlot.Bag)
                 SetBagCapacity(copy, true);
             Inventory.ReplaceWith(copy);
@@ -380,13 +380,13 @@ namespace Workerborn
         public bool TryUnequip(EquipmentSlot slot)
         {
             if (HasCommittedWorkBudget)
-                return Result(false, "작업 정산 뒤에 장비를 해제해 주세요.");
+                return Result(false, "작업 정산 뒤에 장비를 해제하자.");
             if (!wornEquipment.Items.TryGetValue(slot, out var item))
                 return false;
             var copy = Inventory.Copy();
             if (slot == EquipmentSlot.Bag && !SetBagCapacity(copy, false) ||
                 !copy.TryAdd(item.ItemId, 1, item.Condition))
-                return Result(false, "장비를 해제할 소지품 공간이 부족합니다.");
+                return Result(false, "장비를 해제할 소지품 공간이 부족하다.");
             Inventory.ReplaceWith(copy);
             wornEquipment.Items.Remove(slot);
             equipment.Remove(slot);
@@ -522,7 +522,7 @@ namespace Workerborn
             if (!NeedsRest)
                 return false;
             RestUntilWake(Rules.CollapseEnergy, collapsed: true);
-            return Result(true, "의식을 잃고 숙소에서 깨어났습니다.");
+            return Result(true, "의식을 잃고 숙소에서 깨어났다.");
         }
 
         public int TakeHit(int damage)
@@ -547,16 +547,16 @@ namespace Workerborn
         public bool TryClaimIntroQuest()
         {
             if (IntroClaimed)
-                return Result(false, "이 퀘스트의 보상은 이미 받았어요.");
+                return Result(false, "이 퀘스트의 보상은 이미 받았다.");
             if (!CanClaimIntroQuest)
-                return Result(false, "아직 퀘스트 목표를 완료하지 못했습니다.");
+                return Result(false, "아직 퀘스트 목표를 완료하지 못했다.");
             if (Rules.IntroGold > 0 && !Inventory.TryAdd(ItemIds.Gold, Rules.IntroGold))
-                return Result(false, "보상을 받을 소지품 공간이 부족합니다.");
+                return Result(false, "보상을 받을 소지품 공간이 부족하다.");
             IntroClaimed = true;
             AP += Rules.IntroAP;
             AddExperience(Rules.IntroExperience);
             bool learned = LearnSkill(SkillId.Harvesting);
-            return Result(true, "퀘스트 완료: " + Rules.IntroTitle + (learned ? " · 수확 스킬을 배웠어요." : ""));
+            return Result(true, "퀘스트 완료: " + Rules.IntroTitle + (learned ? " · 수확 스킬을 배웠다." : ""));
         }
 
         public bool TryHarvest(int baseYield, bool lucky, out int drops)
@@ -582,13 +582,13 @@ namespace Workerborn
             drops = 0;
             experience = 0;
             if (baseYield < 1 || baseYield > 100 || !ItemCatalog.Contains(itemId) || !SkillProgression.IsDefined(skill))
-                return Result(false, "채집 결과 설정을 확인해 주세요.");
+                return Result(false, "채집 결과 설정을 확인하자.");
             if (Stamina < cost)
-                return Result(false, "스태미나가 부족해요.");
+                return Result(false, "스태미나가 부족하다.");
             if (outcome == WorkOutcome.Failure)
             {
                 SpendWorkStamina(cost);
-                return Result(false, "채집에 실패했어요.");
+                return Result(false, "채집에 실패했다.");
             }
             // A single completed attempt can never synthesize another
             // resource charge. Lucky work is planned against real targets.
@@ -660,25 +660,25 @@ namespace Workerborn
         private bool TryBuy(string itemId, int quantity, bool placeOnCursor)
         {
             if (placeOnCursor && (CursorItem != null || AwaitingIncarnation))
-                return Result(false, "손에 든 물건을 먼저 놓아 주세요.");
+                return Result(false, "손에 든 물건을 먼저 놓자.");
             if (quantity < 1 || quantity > 999)
-                return Result(false, "구입할 수 없는 수량입니다.");
+                return Result(false, "구입할 수 없는 수량이다.");
             if (!IsPurchasable(itemId))
-                return Result(false, "판매하지 않는 물건입니다.");
+                return Result(false, "판매하지 않는 물건이다.");
             var spec = ItemCatalog.Get(itemId);
             if (quantity > PurchaseLimit(spec))
-                return Result(false, "이 물건은 한 개씩 구입할 수 있어요.");
+                return Result(false, "이 물건은 한 개씩 구입할 수 있다.");
             if (itemId == ItemIds.Hoe && AlreadyOwnsUniquePurchase(itemId))
-                return Result(false, "이미 같은 도구를 가지고 있습니다.");
+                return Result(false, "이미 같은 도구를 가지고 있다.");
             if (itemId == ItemIds.Bag && AlreadyOwnsUniquePurchase(itemId))
-                return Result(false, "이미 여행 가방을 가지고 있어요.");
+                return Result(false, "이미 여행 가방을 가지고 있다.");
             if ((long)Gold < (long)spec.Price * quantity)
-                return Result(false, "골드가 부족해요.");
+                return Result(false, "골드가 부족하다.");
             int cost = spec.Price * quantity;
             if (placeOnCursor)
             {
                 if (cost > 0 && !Inventory.TryRemove(ItemIds.Gold, cost))
-                    return Result(false, "골드가 부족해요.");
+                    return Result(false, "골드가 부족하다.");
                 CursorItem = new InventoryEntry { ItemId = itemId, Quantity = quantity, Condition = default(EquipmentCondition).ForItem(spec) };
                 cursorItemWasSplit = false;
                 return ConfirmItemPurchase(itemId, quantity, cost);
@@ -686,7 +686,7 @@ namespace Workerborn
             if (itemId == ItemIds.Bag)
             {
                 if (spec.Price > 0 && !Inventory.TryRemove(ItemIds.Gold, spec.Price))
-                    return Result(false, "골드가 부족해요.");
+                    return Result(false, "골드가 부족하다.");
                 SetEquippedItem(EquipmentSlot.Bag, spec);
                 SetBagCapacity(Inventory, true);
                 ConfirmItemPurchase(itemId, quantity, cost, equipped: true);
@@ -694,15 +694,15 @@ namespace Workerborn
                 return true;
             }
             if (!Inventory.TryExchange(ItemIds.Gold, cost, itemId, quantity))
-                return Result(false, "골드나 소지품 공간이 부족합니다.");
+                return Result(false, "골드나 소지품 공간이 부족하다.");
             return ConfirmItemPurchase(itemId, quantity, cost);
         }
 
         private bool ConfirmItemPurchase(string itemId, int quantity, int gold, bool equipped = false)
         {
             string item = ItemCatalog.Get(itemId).Name;
-            Result(true, equipped ? $"{item} 구입 및 장착. {gold}G를 지불했어요." :
-                $"{item} {quantity}개 구입! {gold}G를 지불했어요.", announce: false);
+            Result(true, equipped ? $"{item} 구입 및 장착. {gold}G를 지불했다." :
+                $"{item} {quantity}개 구입! {gold}G를 지불했다.", announce: false);
             ItemPurchased?.Invoke(itemId, quantity, gold);
             return true;
         }
@@ -741,10 +741,10 @@ namespace Workerborn
         public bool TrySellItems(string itemId, int quantity)
         {
             if (quantity < 1 || quantity > 999 || !CanSell(itemId))
-                return Result(false, "판매할 수 없는 물건입니다.");
+                return Result(false, "판매할 수 없는 물건이다.");
             long total = (long)ItemCatalog.Get(itemId).Price * quantity;
             if (total > int.MaxValue || !Inventory.TryExchange(itemId, quantity, ItemIds.Gold, (int)total))
-                return Result(false, "판매 수량이나 소지품 공간이 부족합니다.");
+                return Result(false, "판매 수량이나 소지품 공간이 부족하다.");
             return ConfirmItemSale(itemId, quantity, (int)total);
         }
 
@@ -762,7 +762,7 @@ namespace Workerborn
         public bool TrySellStack(int entryId, int quantity)
         {
             if (quantity < 1 || quantity > MaximumSellQuantity(entryId))
-                return Result(false, "판매할 수 없는 수량입니다.");
+                return Result(false, "판매할 수 없는 수량이다.");
             var entry = CarriedItem(entryId);
             var spec = entry.Spec;
             int total = spec.Price * quantity;
@@ -770,7 +770,7 @@ namespace Workerborn
                 ? total == 0 || Inventory.TryAdd(ItemIds.Gold, total)
                 : Inventory.TryExchangeAt(entryId, quantity, ItemIds.Gold, total);
             if (!received)
-                return Result(false, "골드를 받을 소지품 공간이 부족합니다.");
+                return Result(false, "골드를 받을 소지품 공간이 부족하다.");
             if (entryId == 0)
                 RemoveCursorQuantity(quantity);
             return ConfirmItemSale(spec.Id, quantity, total);
@@ -789,13 +789,13 @@ namespace Workerborn
         public bool TrySplitStack(int entryId, int quantity)
         {
             if (quantity < 1 || quantity > MaximumCursorSplitQuantity(entryId))
-                return Result(false, "손에 든 물건과 나눌 수량을 확인해 주세요.");
+                return Result(false, "손에 든 물건과 나눌 수량을 확인하자.");
             var item = Inventory.Find(entryId);
             if (!Inventory.TryRemoveAt(entryId, quantity))
                 return false;
             CursorItem = new InventoryEntry { ItemId = item.ItemId, Quantity = quantity, Condition = item.Condition };
             cursorItemWasSplit = true;
-            return Result(true, $"{quantity:N0}개를 나눴어요.");
+            return Result(true, $"{quantity:N0}개를 나눴다.");
         }
 
         internal string ItemShortcutAt(int index) => (uint)index < ShortcutCount ? itemShortcuts[index] : null;
@@ -821,7 +821,7 @@ namespace Workerborn
                 return false;
             var entry = CarriedItem(entryId);
             if (entry == null || entry.IsListed || !CanAssignItemShortcut(entry.Spec))
-                return Result(false, "장비나 사용할 수 있는 소모품을 등록해 주세요.");
+                return Result(false, "장비나 사용할 수 있는 소모품을 등록하자.");
             itemShortcuts[index] = entry.ItemId;
             skillShortcuts[index] = 0;
             return Result(true, $"{ShortcutKey(index)} 단축키에 {entry.Spec.Name} 등록");
@@ -842,7 +842,7 @@ namespace Workerborn
                 return false;
             itemShortcuts[index] = null;
             skillShortcuts[index] = 0;
-            return Result(true, $"{ShortcutKey(index)} 단축키 등록을 해제했어요.");
+            return Result(true, $"{ShortcutKey(index)} 단축키 등록을 해제했다.");
         }
 
         internal static string ShortcutKey(int index) => (index < ItemShortcutCount ? "" : "Shift+") + ((index + 1) % ItemShortcutCount);
@@ -853,71 +853,71 @@ namespace Workerborn
         public bool TryDrinkPotion(int entryId)
         {
             if (AwaitingIncarnation || NeedsRest)
-                return Result(false, "지금은 생명력 포션을 사용할 수 없어요.");
+                return Result(false, "지금은 생명력 포션을 사용할 수 없다.");
             var item = Inventory.Find(entryId);
             if (item == null || item.Spec.HealthRestore <= 0)
-                return Result(false, "사용할 생명력 포션이 없어요.");
+                return Result(false, "사용할 생명력 포션이 없다.");
             int restored = Math.Min(HealthLimit - Health, item.Spec.HealthRestore);
             if (restored <= 0)
-                return Result(false, "생명력이 이미 가득해요.");
+                return Result(false, "생명력이 이미 가득하다.");
             if (!Inventory.TryRemoveAt(entryId, 1))
-                return Result(false, "사용할 생명력 포션이 없어요.");
+                return Result(false, "사용할 생명력 포션이 없다.");
             Health += restored;
-            return Result(true, $"생명력을 {restored:N0} 회복했어요.");
+            return Result(true, $"생명력을 {restored:N0} 회복했다.");
         }
 
         public bool TrySellPotatoes(int amount)
         {
             int reward = amount >= 1 && amount <= 10000 ? amount * ItemCatalog.Get(ItemIds.Potato).Price : 0;
             if (reward <= 0 || !Inventory.TryExchange(ItemIds.Potato, amount, ItemIds.Gold, reward))
-                return Result(false, "물품이나 소지품 공간이 부족합니다.");
+                return Result(false, "물품이나 소지품 공간이 부족하다.");
             return ConfirmItemSale(ItemIds.Potato, amount, reward);
         }
 
         public bool TryDonateGold()
         {
             if (!ExpansionQuestActive)
-                return Result(false, "지금은 농장 확장을 위한 기부를 받지 않아요.");
+                return Result(false, "지금은 농장 확장을 위한 기부를 받지 않는다.");
             if (CanConfirmExpansion)
                 return ConfirmExpansion();
             int amount = Math.Min(Rules.DonationGoldStep, ExpansionGoldRequired - DonatedGold);
             if (amount <= 0)
-                return Result(false, "필요한 자금은 모두 모였어요.");
+                return Result(false, "필요한 자금은 모두 모였다.");
             if (Gold < amount)
-                return Result(false, $"기부하려면 {amount}G가 필요해요.");
+                return Result(false, $"기부하려면 {amount}G가 필요하다.");
             int reward = DonatedGold + amount >= ExpansionGoldRequired && DonatedPotatoes >= ExpansionItemsRequired ? Rules.ExpansionRewardGold : 0;
             if (!Inventory.TryExchange(ItemIds.Gold, amount, ItemIds.Gold, reward))
-                return Result(false, "기부 보상을 받을 소지품 공간이 부족합니다.");
+                return Result(false, "기부 보상을 받을 소지품 공간이 부족하다.");
             DonatedGold += amount;
             CheckDonation();
-            return Result(true, FarmUpgradePending ? "농장 확장 준비 완료! 시대 전환을 진행할 수 있어요." : $"마을에 {amount}G를 기부했어요. ({DonatedGold}/{ExpansionGoldRequired}G)");
+            return Result(true, FarmUpgradePending ? "농장 확장 준비 완료! 시대 전환을 진행할 수 있다." : $"마을에 {amount}G를 기부했다. ({DonatedGold}/{ExpansionGoldRequired}G)");
         }
 
         public bool TryDonatePotatoes()
         {
             if (!ExpansionQuestActive)
-                return Result(false, "지금은 농장 확장을 위한 기부를 받지 않아요.");
+                return Result(false, "지금은 농장 확장을 위한 기부를 받지 않는다.");
             if (CanConfirmExpansion)
                 return ConfirmExpansion();
             int amount = Math.Min(Rules.DonationItemStep, ExpansionItemsRequired - DonatedPotatoes);
             if (amount <= 0)
-                return Result(false, "필요한 물품은 모두 모였습니다.");
+                return Result(false, "필요한 물품은 모두 모였다.");
             if (Inventory.AvailableCount(Rules.DonationItemId) < amount)
-                return Result(false, "기부 물품이 부족합니다.");
+                return Result(false, "기부 물품이 부족하다.");
             int reward = DonatedGold >= ExpansionGoldRequired && DonatedPotatoes + amount >= ExpansionItemsRequired ? Rules.ExpansionRewardGold : 0;
             if (!Inventory.TryExchange(Rules.DonationItemId, amount, ItemIds.Gold, reward))
-                return Result(false, "기부 보상을 받을 소지품 공간이 부족합니다.");
+                return Result(false, "기부 보상을 받을 소지품 공간이 부족하다.");
             DonatedPotatoes += amount;
             CheckDonation();
-            return Result(true, FarmUpgradePending ? "농장 확장 준비 완료! 시대 전환을 진행할 수 있어요." : $"마을에 {ItemCatalog.Get(Rules.DonationItemId).Name} {amount}개를 기부했어요. ({DonatedPotatoes}/{ExpansionItemsRequired}개)");
+            return Result(true, FarmUpgradePending ? "농장 확장 준비 완료! 시대 전환을 진행할 수 있다." : $"마을에 {ItemCatalog.Get(Rules.DonationItemId).Name} {amount}개를 기부했다. ({DonatedPotatoes}/{ExpansionItemsRequired}개)");
         }
 
         private bool ConfirmExpansion()
         {
             if (Rules.ExpansionRewardGold > 0 && !Inventory.TryAdd(ItemIds.Gold, Rules.ExpansionRewardGold))
-                return Result(false, "기부 보상을 받을 소지품 공간이 부족합니다.");
+                return Result(false, "기부 보상을 받을 소지품 공간이 부족하다.");
             CheckDonation();
-            return Result(true, "농장 확장 준비 완료! 시대 전환을 진행할 수 있어요.");
+            return Result(true, "농장 확장 준비 완료! 시대 전환을 진행할 수 있다.");
         }
 
         private void CheckDonation()
@@ -937,9 +937,9 @@ namespace Workerborn
             if (AwaitingIncarnation)
                 return false;
             if (!sharedClock && ClockStopped)
-                return Result(false, "시간이 멈춰 있어 아침까지 잘 수 없어요.");
+                return Result(false, "시간이 멈춰 있어 아침까지 잘 수 없다.");
             if (paidRoom && Gold < Rules.RoomPrice)
-                return Result(false, "숙박비가 부족합니다.");
+                return Result(false, "숙박비가 부족하다.");
             if (paidRoom && Rules.RoomPrice > 0)
                 Inventory.TryRemove(ItemIds.Gold, Rules.RoomPrice);
             int restoredEnergy = paidRoom ? StaminaLimit : Rules.FreeRestEnergy;
@@ -947,7 +947,7 @@ namespace Workerborn
             {
                 RestoreStamina(restoredEnergy);
                 Health = HealthLimit;
-                return Result(true, $"숙소에서 쉬었습니다. 에너지 {Energy} 회복.");
+                return Result(true, $"숙소에서 쉬었다. 에너지 {Energy} 회복.");
             }
             RestUntilWake(restoredEnergy, collapsed: false);
             return Result(true, $"{Date.Title} {Rules.WakeMinute / 60:00}:{Rules.WakeMinute % 60:00}. 에너지 {Energy} 회복.");
@@ -966,7 +966,7 @@ namespace Workerborn
             {
                 ExpireJob();
                 if (announceJobEnd)
-                    Result(false, "아르바이트 시간이 종료되었습니다.");
+                    Result(false, "아르바이트 시간이 끝났다.");
                 else
                     Version++;
             }
@@ -989,15 +989,15 @@ namespace Workerborn
         public bool TryWaitForWork()
         {
             if (ClockStopped)
-                return Result(false, "시간이 멈춰 있어 업무 시작까지 기다릴 수 없어요.");
+                return Result(false, "시간이 멈춰 있어 업무 시작까지 기다릴 수 없다.");
             if (CurrentJobRule == null)
-                return Result(false, "등록된 아르바이트가 없어요.");
+                return Result(false, "등록된 아르바이트가 없다.");
             int start = CurrentJobRule.Start;
             double opening = VillageCalendar.ScheduleStart(Day, start, CurrentJobRule.End);
             if (opening <= WorldMinute)
-                return Result(false, "이미 접수 시간이 지났습니다.");
+                return Result(false, "이미 접수 시간이 지났다.");
             MoveClockTo(opening);
-            return Result(true, $"{start / 60:00}:{start % 60:00}까지 기다렸습니다.");
+            return Result(true, $"{start / 60:00}:{start % 60:00}까지 기다렸다.");
         }
 
         public VillageSave Export() => Export<VillageSave>();

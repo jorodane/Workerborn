@@ -62,7 +62,7 @@ namespace Workerborn
             if (game != null && !game.CanUseBed(worker, this))
             {
                 if (worker.IsLocallyControlled)
-                    game.Hud.ShowToast(game.CanClaimHomeBed(this) ? "우클릭 메뉴에서 내 침대로 지정할 수 있어요." : "지금은 이 침상을 사용할 수 없어요.");
+                    game.Hud.ShowToast(game.CanClaimHomeBed(this) ? "우클릭 메뉴에서 내 침대로 지정할 수 있다." : "지금은 이 침상을 사용할 수 없다.");
                 return;
             }
             worker.CommandApproachAt(this, approach.position);
@@ -94,7 +94,7 @@ namespace Workerborn
                 var worker = village.Worker;
                 if (BeginInteraction(worker))
                     worker.CommandApproachAt(this, approach.position, () => village.SleepInBed(worker, this, paidRoom: true));
-            }));
+            }, blockedReason: () => village.State.Gold < village.State.Rules.RoomPrice ? "숙박비가 부족하다." : null));
         }
 
         private void OnDrawGizmosSelected()

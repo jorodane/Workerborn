@@ -19,6 +19,7 @@ namespace Workerborn
         private VillagePrototype game;
         private float nextExpiry = float.PositiveInfinity;
         private int legendPlaces;
+        private VillageQuestPage? focusedTask;
 
         internal void Bind(VillagePrototype village)
         {
@@ -39,7 +40,7 @@ namespace Workerborn
                 updateBanner.alpha = Mathf.SmoothStep(0f, 1f, remaining / .45f);
                 if (remaining <= 0f) updateBanner.gameObject.SetActive(false);
             }
-            if (game != null && (Time.unscaledTime >= nextExpiry || legendPlaces != game.State.LegendPlacesAvailable))
+            if (game != null && (game.WalkTaskPage != focusedTask || Time.unscaledTime >= nextExpiry || legendPlaces != game.State.LegendPlacesAvailable))
                 Refresh();
         }
 
@@ -48,6 +49,8 @@ namespace Workerborn
             if (game == null)
                 return;
             var state = game.State;
+            focusedTask = game.WalkTaskPage;
+            game.Hud.ShowWalkTask(focusedTask.HasValue);
             legendPlaces = state.LegendPlacesAvailable;
             previous.Clear();
             previous.AddRange(progress);
@@ -66,7 +69,7 @@ namespace Workerborn
                 else if (activeQuests.Remove(quest.Page))
                     completedUntil[quest.Page] = now + CompletionSeconds;
 
-                if (!state.ShowsQuestProgress(quest.Page))
+                if (focusedTask.HasValue ? quest.Page != focusedTask : !state.ShowsQuestProgress(quest.Page))
                     continue;
                 if (quest.Status == QuestProgressStatus.Active)
                     visible.Add(quest);

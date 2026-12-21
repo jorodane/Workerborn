@@ -72,19 +72,19 @@ namespace Workerborn
         {
             var job = string.IsNullOrWhiteSpace(id) ? null : Rules.FindJob(id);
             if (job == null || AwaitingIncarnation)
-                return Result(false, "등록된 아르바이트가 없어요.");
+                return Result(false, "등록된 아르바이트가 없다.");
             if (!job.IsAvailable(this))
-                return Result(false, "일터가 준비되면 아르바이트를 받을 수 있어요.");
+                return Result(false, "일터가 준비되면 아르바이트를 받을 수 있다.");
             if (!job.IsOpen(this))
-                return Result(false, $"접수·납품 시간은 {job.Start / 60:00}:{job.Start % 60:00}~{job.End / 60:00}:{job.End % 60:00}입니다.");
+                return Result(false, $"접수·납품 시간은 {job.Start / 60:00}:{job.Start % 60:00}~{job.End / 60:00}:{job.End % 60:00}이다.");
             if (HasOtherActiveJob(job.Id))
-                return Result(false, "진행 중인 아르바이트를 먼저 마쳐 주세요.");
+                return Result(false, "진행 중인 아르바이트를 먼저 마쳐야 한다.");
             var record = JobRecord(job.Id);
             if (record?.day == job.ScheduleDay(this))
-                return Result(false, "오늘의 아르바이트는 이미 받았어요. 내일 다시 찾아와 주세요.");
+                return Result(false, "오늘의 아르바이트는 이미 받았다. 내일 다시 오자.");
             string document = job.DocumentItemId;
             if (!string.IsNullOrEmpty(document) && Inventory.Count(document) == 0 && !Inventory.TryAdd(document, 1))
-                return Result(false, "계약서를 넣을 소지품 공간이 부족합니다.");
+                return Result(false, "계약서를 넣을 소지품 공간이 부족하다.");
             AcceptIntroQuest();
             var tier = OfferedTier(job);
             record = new PartTimeJobSave
@@ -110,21 +110,21 @@ namespace Workerborn
         internal bool TryDeliverJob(string id)
         {
             if (Job != JobStatus.Active || selectedJobId != id)
-                return Result(false, "진행 중인 아르바이트가 없어요.");
+                return Result(false, "진행 중인 아르바이트가 없다.");
             var job = CurrentJobRule;
             if (!ActiveJobWindow)
             {
                 ExpireJob();
-                return Result(false, "아르바이트 납품 시간이 아니에요.");
+                return Result(false, "아르바이트 납품 시간이 아니다.");
             }
             var record = CurrentJob;
             var updated = Inventory.Copy();
             if (!updated.TryRemove(job.ItemId, record.quantity))
-                return Result(false, "납품할 물품이 부족합니다.");
+                return Result(false, "납품할 물품이 부족하다.");
             RemoveDocument(updated, job.DocumentItemId);
             if ((record.gold > 0 && !updated.TryAdd(ItemIds.Gold, record.gold)) ||
                 (record.rewardItemCount > 0 && !updated.TryAdd(record.rewardItemId, record.rewardItemCount)))
-                return Result(false, "보상을 받을 소지품 공간이 부족합니다.");
+                return Result(false, "보상을 받을 소지품 공간이 부족하다.");
             Inventory.ReplaceWith(updated);
             record.status = JobStatus.Completed;
             record.completions++;

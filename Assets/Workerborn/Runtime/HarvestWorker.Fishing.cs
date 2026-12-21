@@ -20,7 +20,7 @@ namespace Workerborn
                 return;
             if (!TryFindCastPath(water, point, out var path, out var stand))
             {
-                Message?.Invoke("이 지점에 찌를 던질 수 있는 물가를 찾지 못했어요.");
+                Message?.Invoke("이 지점에 찌를 던질 수 있는 물가를 찾지 못했다.");
                 return;
             }
 

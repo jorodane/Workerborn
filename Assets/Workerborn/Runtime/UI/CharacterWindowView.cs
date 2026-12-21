@@ -45,8 +45,12 @@ namespace Workerborn
             healthBar.SetValue(s.Health, s.HealthLimit);
             experienceBar.fillAmount = atLimit ? 1f : (float)s.Experience / s.NextLevelExperience;
             attributes.text = $"배분 가능 {s.AttributePoints}   ·   힘 {s.Strength}   솜씨 {s.Dexterity}   지능 {s.Knowledge}\n근성 {s.Grit}   소화 {s.Digestion}";
-            strength.interactable = dexterity.interactable = knowledge.interactable =
-                grit.interactable = digestion.interactable = s.AttributePoints > 0;
+            string reason = s.AttributePoints > 0 ? null : "배분할 능력치 포인트가 없다.";
+            UiActionView.SetAvailability(strength, reason);
+            UiActionView.SetAvailability(dexterity, reason);
+            UiActionView.SetAvailability(knowledge, reason);
+            UiActionView.SetAvailability(grit, reason);
+            UiActionView.SetAvailability(digestion, reason);
             string farm = s.FarmAvailable ? $"{s.FarmLevel}단계" : "건설 예정";
             statistics.text = $"채집 경력   {s.LifetimeHarvests:N0}회     아르바이트   {s.Career:N0}회\n소지금   {s.Gold:N0} Gold     마을 농장   {farm}";
         }

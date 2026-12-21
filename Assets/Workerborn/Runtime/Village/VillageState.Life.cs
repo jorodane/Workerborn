@@ -74,7 +74,7 @@ namespace Workerborn
         {
             if (!AwaitingIncarnation || HasDepartedForIncarnation || HasVillageProgress || NeedsEraGoalFromGuide ||
                 route is not (IncarnationDeparture.KeepAppearance or IncarnationDeparture.EditAppearance))
-                return Result(false, "지금은 새 생으로 떠날 수 없어요.");
+                return Result(false, "지금은 새 생으로 떠날 수 없다.");
             Departure = route;
             return Result(true, "");
         }
@@ -82,9 +82,9 @@ namespace Workerborn
         internal bool TryCancelIncarnationDeparture()
         {
             if (!AwaitingIncarnation || Departure != IncarnationDeparture.EditAppearance)
-                return Result(false, "취소할 외형 편집이 없어요.");
+                return Result(false, "취소할 외형 편집이 없다.");
             Departure = IncarnationDeparture.None;
-            return Result(true, "구름 위로 돌아왔어요.");
+            return Result(true, "구름 위로 돌아왔다.");
         }
 
         public int Era { get; private set; } = 1;
@@ -107,7 +107,7 @@ namespace Workerborn
         public bool TrySpendAttribute(LifeAttribute attribute)
         {
             if (AttributePoints < 1)
-                return Result(false, "배분할 능력치 포인트가 없어요.");
+                return Result(false, "배분할 능력치 포인트가 없다.");
             switch (attribute)
             {
                 case LifeAttribute.Strength: Strength++; break;
@@ -118,15 +118,15 @@ namespace Workerborn
                 default: return false;
             }
             AttributePoints--;
-            return Result(true, "능력치 포인트를 배분했어요.");
+            return Result(true, "능력치 포인트를 배분했다.");
         }
 
         public bool TryRebirth()
         {
             if (AwaitingIncarnation)
-                return Result(false, "운명의 인도자에게서 환생을 마쳐 주세요.");
+                return Result(false, "운명의 인도자에게서 환생을 마쳐야 한다.");
             if (!CanRebirth)
-                return Result(false, $"일반 환생까지 인게임 {Math.Ceiling(RebirthMinutesLeft / 60d):N0}시간 남았어요.");
+                return Result(false, $"일반 환생까지 인게임 {Math.Ceiling(RebirthMinutesLeft / 60d):N0}시간 남았다.");
             RebirthPersonalLife();
             return true;
         }
@@ -134,9 +134,9 @@ namespace Workerborn
         public bool TryAdvanceEra(bool reincarnate = true)
         {
             if (!CanAdvanceEra)
-                return Result(false, "시대 퀘스트를 먼저 완료해 주세요.");
+                return Result(false, "시대 퀘스트를 먼저 완료하자.");
             if (HasJourneyStory && !CanApplyEraFacilities(EraGoal))
-                return Result(false, "다음 시대의 시설 배치 설정을 확인해 주세요.");
+                return Result(false, "다음 시대의 시설 배치 설정을 확인하자.");
             if (HasJourneyStory)
                 AdvanceStoryEra();
             else if (FoundationStage == FarmFoundationStage.ReadyToRebirth)
@@ -150,7 +150,7 @@ namespace Workerborn
             RequirementCharacters = Math.Max(1, CharacterLimit);
             if (reincarnate)
                 RebirthPersonalLife();
-            return Result(true, $"{Era}시대가 시작됐어요.");
+            return Result(true, $"{Era}시대가 시작됐다.");
         }
 
         internal void RebirthPersonalLife()
@@ -180,7 +180,7 @@ namespace Workerborn
             ResetJobContracts();
             LastRestWasCollapse = false;
             if (Rules.GuidedIncarnation)
-                Result(true, "운명의 인도자와 다음 생을 준비하세요.");
+                Result(true, "운명의 인도자와 다음 생을 준비하자.");
             else
                 TryIncarnate(LifeLook.GetValueOrDefault().Validated());
         }
@@ -215,14 +215,14 @@ namespace Workerborn
         internal bool TryIncarnate(int selection)
         {
             if (!CharacterLook.TryFromSelection(selection, out var look))
-                return Result(false, "운명의 인도자에게서 다시 환생을 준비해 주세요.");
+                return Result(false, "운명의 인도자에게서 다시 환생을 준비하자.");
             return TryIncarnate(look);
         }
 
         internal bool TryIncarnate(CharacterLook requested)
         {
             if (!CanIncarnate(requested))
-                return Result(false, "운명의 인도자에게서 다시 환생을 준비해 주세요.");
+                return Result(false, "운명의 인도자에게서 다시 환생을 준비하자.");
             // Keeping a previous life must never discard its custom morphs.
             var look = (Departure == IncarnationDeparture.KeepAppearance && LifeLook.HasValue ? LifeLook.Value : requested).Validated();
             AppearanceChange = Life > 1 && LifeLook.HasValue
@@ -236,7 +236,7 @@ namespace Workerborn
             RestoreStamina(StaminaLimit);
             LastGuideLife = Life;
             bool learnedSoulGrowth = LearnSkill(SkillId.SoulGrowth);
-            return Result(true, $"{Life}번째 생이 시작됐어요." + (learnedSoulGrowth ? " 영혼의 성장을 배웠어요." : ""));
+            return Result(true, $"{Life}번째 생이 시작됐다." + (learnedSoulGrowth ? " 영혼의 성장을 배웠다." : ""));
         }
 
         private bool HasVillageProgress => Level != 1 || Experience != 0 || LifeDay != 1 || AttributePoints != 0 ||
@@ -332,7 +332,7 @@ namespace Workerborn
                 return false;
             Health = HealthLimit;
             RestoreStamina(Rules.CollapseEnergy);
-            return Result(true, "숙소에서 깨어났습니다.");
+            return Result(true, "숙소에서 깨어났다.");
         }
     }
 }

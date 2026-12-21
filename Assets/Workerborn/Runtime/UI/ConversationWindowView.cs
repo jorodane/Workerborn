@@ -73,7 +73,8 @@ namespace Workerborn
         private const float HorizontalPadding = 16f;
         private const float VerticalPadding = 30f;
         private const float MaximumWidth = 504f;
-        internal bool WalkLineVisible => IsOpen && !HasMorePages && body.maxVisibleCharacters >= pageEnd;
+        internal bool WalkLineVisible => IsOpen && seenSequenceLine == interaction?.SequenceLineRevision &&
+            !HasMorePages && body.maxVisibleCharacters >= pageEnd;
         internal bool CanLeave => IsOpen && !Hud.DialogueExitBlocked && !waitingForWorldReply && (interaction?.WalkQuest != null ||
             !HasMorePages && interaction?.HasNextLine != true);
 
@@ -438,7 +439,9 @@ namespace Workerborn
 
         private void ShowPageChoices()
         {
-            bool more = HasMorePages || interaction?.HasNextLine == true || interaction?.HasWalkLineToConfirm == true;
+            bool more = HasMorePages || (interaction?.WalkQuest != null
+                ? interaction.HasWalkLineToConfirm && !interaction.WalkLineBlocked
+                : interaction?.HasNextLine == true);
             bool finishedTyping = body.maxVisibleCharacters >= pageEnd;
             visibleChoices.Clear();
             visibleNavigation.Clear();
@@ -462,7 +465,7 @@ namespace Workerborn
             return changed;
         }
 
-        private void Reply(string text, Action callback, bool enabled = true)
+        private void Reply(string text, Action callback, string blockedReason = null)
         {
             if (replyCount == replies.Count)
             {
@@ -480,7 +483,7 @@ namespace Workerborn
                 label.fontSizeMin = 10f;
                 label.fontSizeMax = 18f;
             }
-            reply.Bind(text, callback, enabled);
+            reply.Bind(text, callback, blockedReason);
         }
 
         public override void Refresh()
@@ -511,7 +514,7 @@ namespace Workerborn
                     presentedText = null;
                 }
                 ShowLine(interaction.IsPeer && string.IsNullOrEmpty(interaction.Line)
-                    ? "메시지를 보내 대화를 시작하세요." : interaction.Line, publish: false);
+                    ? "메시지를 보내 대화를 시작하자." : interaction.Line, publish: false);
                 return;
             }
             if (smallTalkOpen)
@@ -701,7 +704,8 @@ namespace Workerborn
                     int owned = s.Inventory.AvailableCount(quest.TimberItemId);
                     if (s.FoundationStage == FarmFoundationStage.CollectingTimber)
                         Reply(s.CanConfirmTimberDelivery ? "납품 완료를 확인한다" : "목재를 납품한다",
-                            () => RespondToWorld(CampaignAction.DeliverTimber), s.CanConfirmTimberDelivery || owned > 0);
+                            () => RespondToWorld(CampaignAction.DeliverTimber),
+                            s.CanConfirmTimberDelivery || owned > 0 ? null : "납품할 목재가 없다.");
                     return $"{prose}\n\n누적 납품  {s.TimberDelivered:N0}/{s.TimberRequired:N0}  ·  소지 목재 {owned:N0}";
                 case DialogueAction.Job:
                     return JobResponse(s, prose);
@@ -716,9 +720,18 @@ namespace Workerborn
                     else
                     {
                         if (s.ExpansionQuestActive && s.DonatedGold < s.ExpansionGoldRequired)
-                            Reply($"{r.DonationGoldStep} Gold 기부", () => RespondToWorld(CampaignAction.DonateGold));
+                        {
+                            int gold = Math.Min(r.DonationGoldStep, s.ExpansionGoldRequired - s.DonatedGold);
+                            Reply($"{gold} Gold 기부", () => RespondToWorld(CampaignAction.DonateGold),
+                                s.Gold < gold ? $"{gold - s.Gold} Gold가 더 필요하다." : null);
+                        }
                         if (s.ExpansionQuestActive && s.DonatedPotatoes < s.ExpansionItemsRequired)
-                            Reply("물품을 기부한다", () => RespondToWorld(CampaignAction.DonateItems));
+                        {
+                            int amount = Math.Min(r.DonationItemStep, s.ExpansionItemsRequired - s.DonatedPotatoes);
+                            int missing = amount - s.Inventory.AvailableCount(r.DonationItemId);
+                            Reply("물품을 기부한다", () => RespondToWorld(CampaignAction.DonateItems),
+                                missing > 0 ? $"{ItemCatalog.Get(r.DonationItemId).Name} {missing}개가 더 필요하다." : null);
+                        }
                     }
                     return $"{prose}\n\n{r.ExpansionDescription}\n자금 {s.DonatedGold:N0}/{s.ExpansionGoldRequired:N0} Gold\n" +
                         $"{ItemCatalog.Get(r.DonationItemId).Name} {s.DonatedPotatoes:N0}/{s.ExpansionItemsRequired:N0}";
@@ -727,16 +740,21 @@ namespace Workerborn
                         return "여관 안에서 이야기해 주면 방을 안내해 줄게.";
                     Reply("내 방으로 들어간다", () => Game.EnterGuestRoom(npc));
                     string wake = Game.IsOnline ? "" : $"\n기상  {VillageClockView.TimeLabel(r.WakeMinute)}";
-                    return $"{prose}{wake}\n\n방에서 침대를 눌러 잠을 청할 수 있어요.";
+                    return $"{prose}{wake}\n\n방에서 침대를 눌러 잠을 청할 수 있다.";
                 case DialogueAction.Rebirth:
                     return RebirthResponse(s, prose);
                 case DialogueAction.Legend:
                     var recent = Array.ConvertAll(s.Legend.founders, founder => founder.name);
                     string names = recent.Length > 0 ? "\n기록된 나무꾼  " + string.Join(", ", recent, 0, Math.Min(recent.Length, 6)) : "";
-                    Reply("전설을 기록한다", () => RespondToWorld(CampaignAction.RecordLegend), s.CanRecordLegend(Game.LegendPlayerId));
-                    Reply("시련을 마친다", () => RespondToWorld(CampaignAction.ProveLegend), s.CanProveLegend(Game.LegendPlayerId));
+                    Reply("전설을 기록한다", () => RespondToWorld(CampaignAction.RecordLegend),
+                        s.CanRecordLegend(Game.LegendPlayerId) ? null : s.HasFoundedLegend(Game.LegendPlayerId)
+                            ? "이미 전설을 기록했다." : "아직 벌목 업적이 부족하다.");
+                    Reply("시련을 마친다", () => RespondToWorld(CampaignAction.ProveLegend),
+                        s.HasProvenLegend(Game.LegendPlayerId) ? "이미 시련을 마쳤다." :
+                        !s.CanProveLegend(Game.LegendPlayerId) ? "지금 참가할 수 있는 시련이 없다." :
+                        s.Inventory.AvailableCount(ItemIds.Timber) < r.LegendTrialTimber ? "시련에 필요한 목재가 부족하다." : null);
                     return $"벌목 업적  {s.LifetimeTimber:N0}/{r.LegendFoundingTimber:N0}\n" +
-                        $"목재 {r.LegendTrialTimber:N0}개를 가져오면 시련을 마칠 수 있어요. 남은 인정 인원 {s.LegendPlacesAvailable}명." + names;
+                        $"목재 {r.LegendTrialTimber:N0}개를 가져오면 시련을 마칠 수 있다. 남은 인정 인원 {s.LegendPlacesAvailable}명." + names;
                 default:
                     return prose;
             }
@@ -769,11 +787,12 @@ namespace Workerborn
                 return prose;
             if (active)
                 Reply("납품한다", () => Respond(() => Game.Perform(() => s.TryDeliverJob(job.Id)), "잘 받았어. 오늘 일은 여기까지야. 고마워."),
-                    jobWasOpen && s.Inventory.AvailableCount(job.ItemId) >= record.quantity);
+                    !jobWasOpen ? "지금은 납품 시간이 아니다." :
+                    s.Inventory.AvailableCount(job.ItemId) < record.quantity ? "납품할 물품이 부족하다." : null);
             else if (!closed && jobWasOpen)
                 Reply("일을 맡는다", () => Respond(() => Game.Perform(() => s.TryAcceptJob(job.Id)),
                     string.IsNullOrEmpty(job.DocumentItemId) ? "마감 시간 전에 다시 와 줘." : "계약서를 챙겨 가. 마감 시간 전에 다시 와 줘."),
-                    !s.HasOtherActiveJob(job.Id));
+                    s.HasOtherActiveJob(job.Id) ? "먼저 맡은 일을 마쳐야 한다." : null);
             return closed ? "오늘 일은 마감했어. 내일 다시 들러 줘." : prose;
         }
 
@@ -790,11 +809,11 @@ namespace Workerborn
                 return confirmingEra ? text + $"\n\n마을이 {s.Era + 1}시대로 넘어갑니다." : text;
             }
 
-            Reply("일반 환생", () => { confirmingRebirth = true; Refresh(); }, s.CanRebirth);
+            Reply("일반 환생", () => { confirmingRebirth = true; Refresh(); }, s.CanRebirth ? null : "아직 환생할 때가 아니다.");
             if (Game.IsOnline)
                 Reply("공동 환생", Game.AdvanceEra);
             else
-                Reply("시대 전환", () => { confirmingEra = true; Refresh(); }, s.CanAdvanceEra);
+                Reply("시대 전환", () => { confirmingEra = true; Refresh(); }, s.CanAdvanceEra ? null : "먼저 시대 목표를 달성해야 한다.");
             return $"{prose}\n\n현재 {s.Era}시대\n" + (s.CanRebirth
                 ? "일반 환생 가능"
                 : $"일반 환생까지 인게임 {Math.Ceiling(s.RebirthMinutesLeft / 60d):N0}시간") +

@@ -100,7 +100,7 @@ namespace Workerborn
             {
                 if (BeginInteraction(village.Worker))
                     village.Worker.CommandHarvest(this);
-            }));
+            }, blockedReason: () => village.HarvestObstacle(this)));
         }
 
         internal override void ReceiveStrike(HarvestWorker worker, int damage)

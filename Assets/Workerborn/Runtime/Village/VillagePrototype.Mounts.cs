@@ -71,7 +71,7 @@ namespace Workerborn
                     return false;
                 if (!string.IsNullOrEmpty(mount.Rider))
                 {
-                    hud.ShowToast("다른 사람이 타고 있어요.");
+                    hud.ShowToast("다른 사람이 타고 있다.");
                     return false;
                 }
                 if (worker.DeferUntilStanding(() => RequestMount(mount)))
@@ -85,16 +85,16 @@ namespace Workerborn
             {
                 worker.EndRiding(true);
                 if (!automaticDismount)
-                    hud.ShowToast("탑승물에서 내렸어요.");
+                    hud.ShowToast("탑승물에서 내렸다.");
             }
             else if (worker.BeginRiding(mount))
             {
                 mount.Present(worker.CharacterId, worker.transform, default, 0f, true);
-                hud.ShowToast("탑승했어요. Space를 누르면 내려요.");
+                hud.ShowToast("탑승했다. Space를 누르면 내린다.");
             }
             else
             {
-                hud.ShowToast("탑승물 옆에 설 수 있는 곳으로 이동해 주세요.");
+                hud.ShowToast("탑승물 옆에 설 수 있는 곳으로 이동하자.");
                 return false;
             }
             SaveGame(false);
@@ -137,7 +137,7 @@ namespace Workerborn
                         if (!worker.BeginRiding(mount))
                         {
                             parkedMount = row.id;
-                            hud.ShowToast("탑승물 옆에 설 수 있는 곳으로 이동해 주세요.");
+                            hud.ShowToast("탑승물 옆에 설 수 있는 곳으로 이동하자.");
                             continue;
                         }
                     }

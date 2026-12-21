@@ -20,7 +20,7 @@ namespace Workerborn
                 int binding = index + offset;
                 string id = state.ItemShortcutAt(binding);
                 if (state.SkillShortcutAt(binding) is SkillId skill)
-                    slots[index].ShowSkill(settings.FindSkill(skill)?.Icon, state.Rules.Skill(skill).Name);
+                    slots[index].ShowSkill(settings.FindSkill(skill)?.Icon, state.Rules.Skill(skill).Name, skill);
                 else if (id != null)
                     slots[index].ShowItem(settings.FindItem(id), id, state.Inventory.Count(id), state.IsEquipped(ItemCatalog.Get(id)));
                 else

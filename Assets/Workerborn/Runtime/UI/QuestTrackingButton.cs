@@ -31,7 +31,7 @@ namespace Workerborn
         private void Refresh()
         {
             bool pinned = hud.IsTrackingQuest(page);
-            button.interactable = pinned || hud.CanTrackQuest(page);
+            UiActionView.SetAvailability(button, pinned || hud.CanTrackQuest(page) ? null : "지금은 추적할 대상이 없다.");
             button.targetGraphic.color = pinned ? new Color(1f, .77f, .38f) : new Color(.63f, .68f, .72f);
         }
 

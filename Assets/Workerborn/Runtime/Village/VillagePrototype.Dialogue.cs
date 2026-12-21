@@ -43,11 +43,11 @@ namespace Workerborn
                 return false;
             if (visitor.IsLocallyControlled)
             {
-                string message = resident.IsCollapsed ? $"{target.DisplayName} · 쓰러져서 대답이 없어요." : resident.IsSleeping
-                    ? $"{target.DisplayName} · 자고 있어서 대화할 수 없어요."
-                    : resident.IsWaking ? $"{target.DisplayName} · 일어나는 중이에요." : "지금은 대화할 수 없어요.";
+                string message = resident.IsCollapsed ? $"{target.DisplayName} · 쓰러져서 대답이 없다." : resident.IsSleeping
+                    ? $"{target.DisplayName} · 자고 있어서 대화할 수 없다."
+                    : resident.IsWaking ? $"{target.DisplayName} · 일어나는 중이다." : "지금은 대화할 수 없다.";
                 if (resident.IsSleeping && CanWakeResident(target))
-                    message += " 우클릭 메뉴에서 깨울 수 있어요.";
+                    message += " 우클릭 메뉴에서 깨울 수 있다.";
                 hud.ShowToast(message);
             }
             return true;
@@ -73,7 +73,7 @@ namespace Workerborn
             {
                 if (!CanWakeResident(target) || !CloseEnough() || !target.Routine.WakeForVisitor())
                     return;
-                hud.ShowToast($"{target.DisplayName} · 일어나는 중이에요.");
+                hud.ShowToast($"{target.DisplayName} · 일어나는 중이다.");
             }
         }
 

@@ -27,7 +27,7 @@ namespace Workerborn
             out GroundDropSave drop, out string message)
         {
             drop = null;
-            message = "그 위치에 아이템을 놓을 수 없어요.";
+            message = "그 위치에 아이템을 놓을 수 없다.";
             if (!ConnectedProfile(identity, out var profile) || !ValidGroundDrop(draft) || !InPickupRange(profile.character, draft))
                 return false;
 
@@ -36,7 +36,7 @@ namespace Workerborn
             if (entry == null || entry.ItemId != draft.itemId || entry.Quantity != draft.quantity ||
                 !state.TryRemoveCarriedItem(entryId, draft.quantity))
             {
-                message = "놓으려던 아이템이 바뀌었어요. 다시 확인해 주세요.";
+                message = "놓으려던 아이템이 바뀌었다. 다시 확인하자.";
                 return false;
             }
             drop = AddGroundDrop(draft, profile.id, now, entry.Condition);
@@ -84,7 +84,7 @@ namespace Workerborn
         internal bool TryCollectGroundDrop(string identity, string dropId, long now, out int quantity, out string message)
         {
             quantity = 0;
-            message = "지금 이 아이템을 주울 수 없어요.";
+            message = "지금 이 아이템을 주울 수 없다.";
             if (!ConnectedProfile(identity, out var profile) || string.IsNullOrEmpty(dropId) ||
                 !groundDrops.TryGet(dropId, out var drop) || !drop.IsVisibleTo(profile.id) || !InPickupRange(profile.character, drop))
                 return false;

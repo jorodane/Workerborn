@@ -107,7 +107,7 @@ MonoBehaviour:
   - id: cultivation
     category: 시대
     title: 첫 경작지를 마련했다
-    condition: 경작지 계획을 실현하고 두 번째 시대에 도달하세요.
+    condition: 경작지 계획을 실현하고 두 번째 시대에 도달하자.
     unlocks: 감자 재배와 경작지 확장 계획
     kind: 2
     minimum: 2
@@ -115,7 +115,7 @@ MonoBehaviour:
   - id: expansion
     category: 시대
     title: 경작지를 넓혔다
-    condition: 경작지 확장 계획을 실현하고 세 번째 시대에 도달하세요.
+    condition: 경작지 확장 계획을 실현하고 세 번째 시대에 도달하자.
     unlocks: 두 번째 경작지에서 감자 재배
     kind: 2
     minimum: 3

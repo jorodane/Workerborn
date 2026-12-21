@@ -25,6 +25,7 @@ namespace Workerborn
                 if (view != null && view.IsOpen && view is not InventoryWindowView)
                     view.Refresh();
             questProgress?.Refresh();
+            if (choicesView != null) choicesView.GetComponent<SkillChoiceView>().RefreshCosts();
             RefreshItemShortcutBar();
         }
 
@@ -114,6 +115,20 @@ namespace Workerborn
             UseInventoryItem(game.State.Inventory.Find(selectedEntry));
         }
 
+        private string UseItemObstacle(InventoryEntry item)
+        {
+            if (item == null || item.IsListed) return "사용할 수 있는 물건이 없다.";
+            if (game.State.TryGetDocumentPage(item.ItemId, out _)) return null;
+            if (item.Spec.EquipmentSlot != EquipmentSlot.None)
+                return WorldActionsLocked && !IsShopOpen ? "먼저 하던 일을 마쳐야 한다." : null;
+            if (WorldActionsLocked || !game.Worker.CanPerformWorldActions)
+                return "먼저 하던 일을 마쳐야 한다.";
+            if (game.State.CanConsume(item))
+                return game.State.CanEatFood(item, out string message) ? null : message;
+            if (item.Spec.TaughtSkill is SkillId skill && game.State.IsSkillLearned(skill)) return "이미 배운 스킬이다.";
+            return item.Spec.HealthRestore > 0 && game.State.Health >= game.State.HealthLimit ? "생명력이 이미 가득하다." : null;
+        }
+
         private void UseInventoryItem(InventoryEntry item)
         {
             if (item == null || item.IsListed)
@@ -140,7 +155,7 @@ namespace Workerborn
                 var item = game.State.CarriedItem(draggedEntry);
                 if (item == null || item.Spec.EquipmentSlot != slot)
                 {
-                    ShowToast("해당 위치에 장착할 수 없습니다.");
+                    ShowToast("해당 위치에 장착할 수 없다.");
                     return;
                 }
 
@@ -194,7 +209,8 @@ namespace Workerborn
                 string use = document ? "펼치기" : spec.TaughtSkill.HasValue ? "읽기" :
                     spec.EquipmentSlot != EquipmentSlot.None ? "장착" : game.State.CanConsume(item) ? (item.Condition.contents.id == VesselContents.Water ? "마시기" : "먹기") : spec.HealthRestore > 0 ? "사용" : null;
                 if (use != null)
-                    actions.Add(new WorldContextAction(use, UseSelectedInventoryItem));
+                    actions.Add(new WorldContextAction(use, UseSelectedInventoryItem,
+                        blockedReason: () => UseItemObstacle(game.State.CarriedItem(item.Id))));
                 if (!WorldActionsLocked && spec.CapacityMl > 0)
                     actions.Add(new WorldContextAction(item.Condition.contents.Empty ? "퍼내기" : "붓기",
                         () => BeginItemDrag(item.Id, WorkerbornInput.Point)));
@@ -295,7 +311,7 @@ namespace Workerborn
                 return;
             if (game.State.MaximumCursorSplitQuantity(item.Id) == 0)
             {
-                ShowToast("손에 든 아이템을 먼저 놓아 주세요.");
+                ShowToast("손에 든 아이템을 먼저 놓자.");
                 return;
             }
             OpenQuantity(item.ItemId, QuantityAction.Split, item.Id);
@@ -422,7 +438,7 @@ namespace Workerborn
 
             if (!game.Targeting.TryDropPoint(screen, out var ground))
             {
-                ShowToast("아이템을 놓을 바닥이나 받을 대상을 선택해 주세요.");
+                ShowToast("아이템을 놓을 바닥이나 받을 대상을 고르자.");
                 return;
             }
             if (!droppedByDrag && TryMeasureGround(ground)) return;
@@ -508,7 +524,7 @@ namespace Workerborn
             {
                 if (game.AwaitingWorldCommand || !game.State.TryStowCursorItem())
                 {
-                    ShowToast("들고 있는 물건을 넣을 공간이 부족합니다.");
+                    ShowToast("들고 있는 물건을 넣을 공간이 부족하다.");
                     return;
                 }
                 game.SaveGame(false);

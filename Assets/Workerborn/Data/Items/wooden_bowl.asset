@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: wooden_bowl
   displayName: 나무 그릇
-  description: 눈이나 물, 육수와 요리를 담습니다. 용기를 집고 대상을 길게 눌러 양을 조절하세요.
+  description: 눈이나 물, 육수와 요리를 담는다. 용기를 집고 대상을 길게 눌러 양을 조절하자.
   icon: {fileID: 21300000, guid: 22cec4f47ef8d4ed6a3995fbc614c2ae, type: 3}
   worldPrefab: {fileID: 6252702514526614549, guid: 14b977276b0131c45a4f40286a794fe9, type: 3}
   width: 1

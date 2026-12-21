@@ -183,16 +183,16 @@ namespace Workerborn
         {
             int i = Array.FindIndex(fires, f => f.recipe == target.recipe && f.point.Within(target.point, .01f));
             if (i < 0 || !actor.Within(fires[i].point, 2.5f) || AwaitingIncarnation)
-                return Result(false, "불 가까이에서 넣어 주세요.");
+                return Result(false, "불 가까이에서 넣자.");
             var recipe = Rules.Recipe(target.recipe);
             double maximum = WorldMinute + recipe.maximumMinutes;
             if (fires[i].expiresAt >= maximum)
-                return Result(false, "이미 연료가 충분해요.");
+                return Result(false, "이미 연료가 충분하다.");
             if (entry < 0 || CarriedItem(entry)?.ItemId != recipe.Fuel || !TryRemoveCarriedItem(entry, 1))
-                return Result(false, $"{ItemCatalog.Get(recipe.Fuel).Name}을 들고 넣어 주세요.");
+                return Result(false, $"{ItemCatalog.Get(recipe.Fuel).Name}을 들고 넣자.");
             fires = (HeatSource[])fires.Clone();
             fires[i].expiresAt = Math.Min(maximum, Math.Max(WorldMinute, fires[i].expiresAt) + recipe.fuelMinutes);
-            return Result(true, $"불에 연료를 넣었어요. 남은 시간 {RemainingMinutes(fires[i])}분");
+            return Result(true, $"불에 연료를 넣었다. 남은 시간 {RemainingMinutes(fires[i])}분");
         }
 
         public bool Warm { get; private set; }
@@ -256,7 +256,7 @@ namespace Workerborn
         internal bool TryLearnIgnition(string teacher)
         {
             if (!CanLearnIgnition || teacher != Rules.Story.campLeaderId || !LearnSkill(SkillId.Ignition, 1))
-                return Result(false, "나뭇가지를 모아 모이라에게 가져가세요.");
+                return Result(false, "나뭇가지를 모아 모이라에게 가져가자.");
             return Result(true, null, announce: false);
         }
 
@@ -300,26 +300,26 @@ namespace Workerborn
         {
             var recipe = Rules.Recipe(source.recipe);
             if (AwaitingIncarnation || !source.point.Valid || !float.IsFinite(source.yaw) || recipe == null)
-                return "여기에는 불을 피울 수 없어요.";
+                return "여기에는 불을 피울 수 없다.";
             int rank = RankOf(SkillId.Ignition);
             if (!string.IsNullOrEmpty(source.facility))
             {
                 if (!Rules.IgnitionFacilities.TryGetValue(source.facility, out var facility) || !source.point.Within(facility.Point, .05f))
-                    return "불을 붙일 수 없는 시설이에요.";
+                    return "불을 붙일 수 없는 시설이다.";
                 if (rank < facility.RequiredRank)
-                    return $"이 시설은 점화 {facility.RequiredRank}랭크부터 불을 붙일 수 있어요.";
+                    return $"이 시설은 점화 {facility.RequiredRank}랭크부터 불을 붙일 수 있다.";
             }
             else
                 foreach (var fixture in Rules.IgnitionFacilities.Values)
                     if (source.point.Within(fixture.Point, .7f))
-                        return "시설을 직접 선택하세요.";
+                        return "시설을 직접 선택하자.";
             if (rank < recipe.rank)
-                return $"점화 {recipe.rank}랭크부터 사용할 수 있어요.";
+                return $"점화 {recipe.rank}랭크부터 사용할 수 있다.";
             if (fires.Length >= 128)
-                return "이 월드에는 더 이상 불을 놓을 수 없어요.";
+                return "이 월드에는 더 이상 불을 놓을 수 없다.";
             foreach (var fire in fires)
                 if (source.point.Within(fire.point, .9f) || !string.IsNullOrEmpty(source.facility) && fire.facility == source.facility)
-                    return "이미 불이 붙어 있어요.";
+                    return "이미 불이 붙어 있다.";
             return null;
         }
 
@@ -327,20 +327,20 @@ namespace Workerborn
         {
             trial = null;
             if (!actor.Within(source.point, 2f))
-                return Result(false, "조금 더 가까이 가야 해요.");
+                return Result(false, "조금 더 다가가야 한다.");
             if (IgnitionObstacle(source) is { } reason)
                 return Result(false, reason);
             var recipe = Rules.Recipe(source.recipe);
             if (Inventory.AvailableCount(recipe.material) < recipe.quantity || !Inventory.TryRemove(recipe.material, recipe.quantity))
-                return Result(false, $"{ItemCatalog.Get(recipe.material).Name} {recipe.quantity}개가 필요해요.");
+                return Result(false, $"{ItemCatalog.Get(recipe.material).Name} {recipe.quantity}개가 필요하다.");
             trial = new IgnitionTrial(recipe, source);
-            return Result(true, "불씨가 꺼지지 않게 부채질하세요.");
+            return Result(true, "불씨가 꺼지지 않게 부채질하자.");
         }
 
         internal bool TryLightFire(IgnitionTrial trial)
         {
             if (trial == null || trial.Result != IgnitionResult.Success)
-                return Result(false, "불씨가 꺼졌어요. 재료를 다시 모아 주세요.");
+                return Result(false, "불씨가 꺼졌다. 재료를 다시 모으자.");
             if (IgnitionObstacle(trial.Source) is { } reason)
                 return Result(false, reason);
             Array.Resize(ref fires, fires.Length + 1);
@@ -351,7 +351,7 @@ namespace Workerborn
             fires[fires.Length - 1] = lit;
             if (HasJourneyStory)
                 CheckCampConstruction();
-            return Result(true, "불이 붙었어요. 가까이 가면 몸을 녹일 수 있어요.");
+            return Result(true, "불이 붙었다. 가까이 가면 몸을 녹일 수 있다.");
         }
 
         private void ApplyHeatSources(HeatSource[] sources)

@@ -171,7 +171,7 @@ namespace Workerborn
 
         internal bool TryChangeMount(string identity, string id, out string message)
         {
-            message = "지금은 탑승할 수 없어요.";
+            message = "지금은 탑승할 수 없다.";
             if (!ConnectedProfile(identity, out var profile))
                 return false;
             var character = profile.character;
@@ -183,7 +183,7 @@ namespace Workerborn
                 if (mountGround(character.playerX, character.playerZ) && float.IsFinite(character.yaw))
                     UpdateMountPose(current, character.playerX, character.playerZ, character.yaw);
                 current.rider = null;
-                message = "탑승물에서 내렸어요.";
+                message = "탑승물에서 내렸다.";
                 return true;
             }
 
@@ -193,18 +193,18 @@ namespace Workerborn
                 return false;
             if (!string.IsNullOrEmpty(site.Pose.rider))
             {
-                message = "다른 사람이 타고 있어요.";
+                message = "다른 사람이 타고 있다.";
                 return false;
             }
             float x = character.playerX - site.Pose.x, z = character.playerZ - site.Pose.z;
             float reach = site.Reach + .2f;
             if (x * x + z * z > reach * reach)
             {
-                message = "탑승물에 조금 더 가까이 가야 해요.";
+                message = "탑승물에 조금 더 다가가야 한다.";
                 return false;
             }
             site.Pose.rider = profile.id;
-            message = "탑승했어요. Space를 누르면 내려요.";
+            message = "탑승했다. Space를 누르면 내린다.";
             return true;
         }
 

@@ -85,22 +85,22 @@ namespace Workerborn
         {
             var quest = Rules.Foundation;
             if (quest == null || FoundationStage > FarmFoundationStage.CollectingTimber || Inventory.Count(quest.DocumentItemId) > 0)
-                return Result(false, "목재 계약서를 이미 받았어요.");
+                return Result(false, "목재 계약서를 이미 받았다.");
             if (!Inventory.TryAdd(quest.DocumentItemId, 1))
-                return Result(false, "계약서를 넣을 소지품 공간이 부족합니다.");
+                return Result(false, "계약서를 넣을 소지품 공간이 부족하다.");
 
             FoundationStage = FarmFoundationStage.CollectingTimber;
-            return Result(true, "목재 계약서를 받았어요. 소지품에서 클릭해 펼쳐 보세요.");
+            return Result(true, "목재 계약서를 받았다. 소지품에서 클릭해 펼쳐 보자.");
         }
 
         public bool TryDeliverTimber()
         {
             var quest = Rules.Foundation;
             if (quest == null || FoundationStage != FarmFoundationStage.CollectingTimber)
-                return Result(false, "진행 중인 목재 납품이 없어요.");
+                return Result(false, "진행 중인 목재 납품이 없다.");
             int amount = Math.Min(Math.Max(0, TimberRequired - TimberDelivered), Inventory.AvailableCount(quest.TimberItemId));
             if (amount == 0 && !CanConfirmTimberDelivery)
-                return Result(false, "납품할 목재가 없어요.");
+                return Result(false, "납품할 목재가 없다.");
             bool complete = TimberDelivered + amount >= TimberRequired;
             int reward = complete ? quest.RewardGold : 0;
             var updated = Inventory.Copy();
@@ -109,18 +109,18 @@ namespace Workerborn
             if (complete)
                 RemoveDocument(updated, quest.DocumentItemId);
             if (reward > 0 && !updated.TryAdd(ItemIds.Gold, reward))
-                return Result(false, "목재를 납품하고 보상을 받을 소지품 공간이 부족합니다.");
+                return Result(false, "목재를 납품하고 보상을 받을 소지품 공간이 부족하다.");
 
             Inventory.ReplaceWith(updated);
             TimberDelivered += amount;
             if (!complete)
-                return Result(true, $"목재 {amount}개를 납품했어요. ({TimberDelivered}/{TimberRequired})");
+                return Result(true, $"목재 {amount}개를 납품했다. ({TimberDelivered}/{TimberRequired})");
 
             FoundationStage = FarmFoundationStage.SelectingSite;
             AP += quest.RewardAP;
             AddExperience(quest.RewardExperience);
             bool learned = LearnSkill(SkillId.Woodcutting);
-            return Result(true, "납품을 마쳤어요. 농장이 들어설 부지를 지정해 주세요." + (learned ? " 나무 약탈 스킬을 배웠어요." : ""));
+            return Result(true, "납품을 마쳤다. 농장이 들어설 부지를 지정하자." + (learned ? " 나무 약탈 스킬을 배웠다." : ""));
         }
 
         private static void RemoveDocument(GridInventory inventory, string id)
@@ -135,10 +135,10 @@ namespace Workerborn
         public bool TryChooseFarmSite(string siteId, string siteName)
         {
             if (!CanSelectFarmSite || string.IsNullOrWhiteSpace(siteId))
-                return Result(false, "목재 납품을 끝낸 뒤 부지를 정할 수 있어요.");
+                return Result(false, "목재 납품을 끝낸 뒤 부지를 정할 수 있다.");
             FarmSiteId = siteId;
             FoundationStage = FarmFoundationStage.ReadyToRebirth;
-            return Result(true, $"{siteName}에 농장을 짓기로 했어요. 시대 전환을 진행하세요.");
+            return Result(true, $"{siteName}에 농장을 짓기로 했다. 시대 전환을 진행하자.");
         }
 
         private static FarmFoundationStage RestoreFoundationStage(CharacterSave save, VillageRules rules)

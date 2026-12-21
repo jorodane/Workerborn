@@ -141,8 +141,8 @@ namespace Workerborn
             gauge.Show(material, ml, measure.Capacity, measure.Pour);
             progress.text = $"{ml:N0} / {measure.Capacity:N0} mL  ·  {VesselGauge.Percent(ml, measure.Capacity)}";
             string action = measure.Pour ? "붓기" : "퍼내기";
-            verb.text = stopped ? $"{action}   {moved:N0} mL" : approach < 1 ? $"{action}  ·  누른 채로 기다리세요" :
-                $"{action}   {moved:N0} mL   ·   " + (moved == measure.Limit ? "한도에 닿았어요" : "손을 놓으면 멈춰요");
+            verb.text = stopped ? $"{action}   {moved:N0} mL" : approach < 1 ? $"{action}  ·  누른 채로 기다리자" :
+                $"{action}   {moved:N0} mL   ·   " + (moved == measure.Limit ? "한도에 닿았다" : "손을 놓으면 멈춘다");
         }
 
         internal void Hide()

@@ -69,12 +69,16 @@ namespace Workerborn
             var list = known.Where(d => d.category == category).ToArray();
             index = Mathf.Clamp(index, 0, Math.Max(0, list.Length - 1));
             var dish = list.ElementAtOrDefault(index);
-            heading.text = dish?.title ?? "아직 배운 조리법이 없어요.";
+            heading.text = dish?.title ?? "아직 배운 조리법이 없다.";
             text.text = dish == null ? "" : dish.Directions(rules);
             page.text = dish == null ? "" : $"{index + 1} / {list.Length}";
             previous.Bind("‹", () => { index--; Refresh(); }, index > 0);
             next.Bind("›", () => { index++; Refresh(); }, index + 1 < list.Length);
-            choose?.Bind("이 조리법으로 준비", () => select(dish), dish != null);
+            if (choose != null)
+            {
+                choose.gameObject.SetActive(dish != null);
+                if (dish != null) choose.Bind("이 조리법으로 준비", () => select(dish));
+            }
         }
     }
 }

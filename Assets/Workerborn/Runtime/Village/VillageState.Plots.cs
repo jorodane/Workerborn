@@ -90,7 +90,7 @@ namespace Workerborn
         {
             if (HasJourneyStory && Journey == SoulJourney.Refugee && Array.Exists(Rules.Story.campFacilities, row => row.plotId == plotId))
             {
-                reason = "공터를 찾고 캠프 마련 요청을 먼저 받아 주세요.";
+                reason = "공터를 찾고 캠프 마련 요청을 먼저 받아야 한다.";
                 return false;
             }
 
@@ -98,7 +98,7 @@ namespace Workerborn
                 (uint)choice >= Rules.PlotFacilities.Length || Rules.PlotFacilities[choice] is not PlotFacilityRule facility ||
                 !available.Contains(facility.Footprint))
             {
-                reason = "이 부지에는 해당 시설을 설치할 수 없어요.";
+                reason = "이 부지에는 해당 시설을 설치할 수 없다.";
                 return false;
             }
 
@@ -106,30 +106,30 @@ namespace Workerborn
                 foreach (var required in Rules.Story.campFacilities)
                     if (required.plotId == plotId && required.facilityId != facility.Id)
                     {
-                        reason = "캠프 계획에 지정된 시설을 먼저 설치해 주세요.";
+                        reason = "캠프 계획에 지정된 시설을 먼저 설치하자.";
                         return false;
                     }
             if (checkMaterials && IsPrologue && Journey == SoulJourney.Refugee)
             {
-                reason = "먼저 캠프 준비 이야기를 들어 보세요.";
+                reason = "먼저 캠프 준비 이야기를 들어 보자.";
                 return false;
             }
             string installed = FacilityAt(plotId);
             if (installed == facility.Id)
             {
-                reason = "이미 같은 시설이 설치되어 있어요.";
+                reason = "이미 같은 시설이 설치되어 있다.";
                 return false;
             }
             if (installed != null && Rules.FindFacility(installed)?.Replaceable != true)
             {
-                reason = "설치된 시설을 변경할 수 없어요.";
+                reason = "설치된 시설을 변경할 수 없다.";
                 return false;
             }
             if (checkMaterials)
                 foreach (var row in facility.ConstructionMaterials)
                     if (Inventory.AvailableCount(row.itemId) < row.quantity)
                     {
-                        reason = $"{ItemCatalog.Get(row.itemId).Name} {row.quantity:N0}개가 필요해요.";
+                        reason = $"{ItemCatalog.Get(row.itemId).Name} {row.quantity:N0}개가 필요하다.";
                         return false;
                     }
             reason = null;
@@ -145,7 +145,7 @@ namespace Workerborn
             var bag = Inventory.Copy();
             foreach (var row in facility.ConstructionMaterials)
                 if (!bag.TryRemove(row.itemId, row.quantity))
-                    return Result(false, "시설 건설 재료가 부족해요.");
+                    return Result(false, "시설 건설 재료가 부족하다.");
             Inventory.ReplaceWith(bag);
             RecordPlotPlacement(plotId, facility.Id);
             CheckCampConstruction();

@@ -43,7 +43,7 @@ namespace Workerborn
                 return;
             if (!string.IsNullOrEmpty(mount.Rider))
             {
-                Message?.Invoke("다른 사람이 타고 있어요.");
+                Message?.Invoke("다른 사람이 타고 있다.");
                 return;
             }
             if (InReach(mount.transform.position, mount.InteractionDistance))
@@ -90,7 +90,7 @@ namespace Workerborn
             if (!TryApproachPath(destination, offset, out var path, out var approach) &&
                 !TryApproachPath(destination, 0f, out path, out approach))
             {
-                Message?.Invoke("작업할 곳 가까이 갈 수 없어요.");
+                Message?.Invoke("작업할 곳 가까이 갈 수 없다.");
                 return false;
             }
             if (!FollowMountedWork(work, path, approach))

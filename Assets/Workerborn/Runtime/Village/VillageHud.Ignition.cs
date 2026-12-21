@@ -129,7 +129,7 @@ namespace Workerborn
             ember.color = trial.Glowing ? new Color(1f, .35f, .04f) : new Color(.48f, .54f, .59f, .55f);
             float remaining = Mathf.Ceil((float)trial.Remaining * 10) / 10;
             fireTitle.text = (trial.Extended ? "추가 시간" : "손부채질") + $"    {remaining:0.0}초";
-            FireHint(trial.Glowing ? "불씨가 살아났어요! 계속 클릭하세요." : "클릭해서 바람을 넣으세요.  ·  Esc 포기");
+            FireHint(trial.Glowing ? "불씨가 살아났다! 계속 클릭하자." : "클릭해서 바람을 넣자.  ·  Esc 포기");
         }
 
         internal void CloseIgnition()

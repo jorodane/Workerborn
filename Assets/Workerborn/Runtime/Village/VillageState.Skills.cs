@@ -100,20 +100,20 @@ namespace Workerborn
         private bool TryUpgradeSkillToRank(SkillId skill, int targetRank)
         {
             if (HasHeldWorkBudget)
-                return Result(false, "연속 작업이 끝난 뒤에 승급해 주세요.");
+                return Result(false, "연속 작업이 끝난 뒤에 승급하자.");
             if (!SkillProgression.IsDefined(skill))
-                return Result(false, "스킬을 찾을 수 없어요.");
+                return Result(false, "스킬을 찾을 수 없다.");
             var profile = Rules.Skill(skill);
             if (!IsSkillLearned(skill))
-                return Result(false, $"{profile.Name} 스킬을 먼저 배워 주세요.");
+                return Result(false, $"{profile.Name} 스킬을 먼저 배워야 한다.");
             int rank = RankOf(skill);
             if (rank >= SkillProgression.MaxRank)
-                return Result(false, $"{profile.Name} 최고 랭크에 도달했어요.");
+                return Result(false, $"{profile.Name} 최고 랭크에 도달했다.");
             if (targetRank <= rank || targetRank > SkillProgression.MaxRank)
-                return Result(false, "승급할 수 있는 랭크가 없어요.");
+                return Result(false, "승급할 수 있는 랭크가 없다.");
             int cost = profile.UpgradeCost(rank, targetRank);
             if (AP < cost)
-                return Result(false, $"승급하려면 AP {cost}가 필요해요.");
+                return Result(false, $"승급하려면 AP {cost}가 필요하다.");
             AP -= cost;
             LearnSkill(skill, targetRank);
             return Result(true, $"{profile.Name} {SkillProgression.RankLabel(targetRank)} 승급!");
@@ -133,16 +133,16 @@ namespace Workerborn
         public bool TryReadSkillBook(int entryId)
         {
             if (AwaitingIncarnation)
-                return Result(false, "지금은 책을 읽을 수 없어요.");
+                return Result(false, "지금은 책을 읽을 수 없다.");
             var book = Inventory.Find(entryId);
             if (!(book?.Spec.TaughtSkill is SkillId skill) || !SkillProgression.IsDefined(skill))
-                return Result(false, "읽을 스킬 책을 찾을 수 없어요.");
+                return Result(false, "읽을 스킬 책을 찾을 수 없다.");
             if (IsSkillLearned(skill))
-                return Result(false, "이미 배운 스킬이에요.");
+                return Result(false, "이미 배운 스킬이다.");
             if (!Inventory.TryRemoveAt(entryId, 1))
                 return false;
             LearnSkill(skill);
-            return Result(true, $"{Rules.Skill(skill).Name} 스킬을 배웠어요.");
+            return Result(true, $"{Rules.Skill(skill).Name} 스킬을 배웠다.");
         }
 
         private SkillRankSave[] ExportSkills()

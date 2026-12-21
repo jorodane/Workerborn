@@ -112,7 +112,7 @@ namespace Workerborn
         {
             if (traveler.CarriedLogs > 0)
             {
-                TimberNotice(traveler, "통나무를 내려놓은 뒤 건물에 들어갈 수 있어요.");
+                TimberNotice(traveler, "통나무를 내려놓은 뒤 건물에 들어갈 수 있다.");
                 return false;
             }
             if (door == null || !door.CanInteract || !door.IsOpen || !traveler.AcceptsInteractionCommands || !traveler.CanRequestInteraction(door) ||
@@ -149,7 +149,7 @@ namespace Workerborn
             {
                 if (!ArriveAtInterior(worker, arrival, destination))
                 {
-                    hud.ShowToast("반대편에 설 수 있는 곳이 없어요.");
+                    hud.ShowToast("반대편에 설 수 있는 곳이 없다.");
                     return;
                 }
                 RefreshAfterTravel(keepDialogue);

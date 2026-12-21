@@ -188,7 +188,7 @@ namespace Workerborn
                 return;
             }
             string empty = invitation != 0 ? "초대받은 월드를 확인하는 중…" :
-                session.SearchingRooms ? "친구와 공개 월드를 찾는 중…" : "지금 입장할 수 있는 월드가 없어요.";
+                session.SearchingRooms ? "친구와 공개 월드를 찾는 중…" : "지금 입장할 수 있는 월드가 없다.";
             roomList.Populate(rooms, r => r.Name, r => r.Detail, SelectRoom, Locale.Text(empty));
             int index = rooms.FindIndex(r => r.Lobby == selectedRoom?.Lobby);
             selectedRoom = index >= 0 ? rooms[index] : null;
@@ -216,7 +216,7 @@ namespace Workerborn
                 return;
             if (!VillageTcpPeer.TryEndpoint(address.text, out string server, out int port))
             {
-                message = "서버 주소를 확인해 주세요.   127.0.0.1:7777";
+                message = "서버 주소를 확인하자.   127.0.0.1:7777";
                 return;
             }
             string endpoint = $"{server}:{port}";
@@ -239,7 +239,7 @@ namespace Workerborn
             if (invitation != 0 && Time.unscaledTime > inviteUntil)
             {
                 Browse();
-                message = "초대받은 방을 찾을 수 없어요.";
+                message = "초대받은 방을 찾을 수 없다.";
             }
             if (current == setup.gameObject)
                 setup.SetBusy(session.Busy);

@@ -298,8 +298,11 @@ namespace Workerborn
             var ui = hoveredUi = UiAt(cursor);
             if (game.IsAppearanceEditing || game.DialogueBlocksInput || game.WorldToolInput)
             {
-                // Keep the UI and camera live without highlighting targets
-                // behind the editor or during a scripted conversation.
+                // A choice panel leaves ground movement available. Once a preview
+                // owns the pointer, its click is reserved for placement.
+                if (!game.IsAppearanceEditing && !game.DialogueBlocksInput && game.CanMoveDuringTool &&
+                    !game.PlacementInput && ui == null && WorkerbornInput.Pressed("Gameplay/Interact"))
+                    MoveOnGround(cursor);
                 currentTarget = pressTarget = rightTarget = default;
                 rightGround = null;
                 ShowCursor(game.CameraRig.IsOrbiting ? InteractionCursor.Orbit : InteractionCursor.Default);
@@ -423,8 +426,14 @@ namespace Workerborn
                 return;
             if (target != null)
                 target.RequestInteraction(game.Worker, game.WorldCamera.ScreenPointToRay(cursor));
-            else if (worker.AcceptsDirectMovement && !overUi && !control && TryMovementPoint(cursor, out var point))
-                worker.CommandMove(point, WorkerbornInput.Held("Gameplay/Walk"));
+            else if (!overUi && !control)
+                MoveOnGround(cursor);
+        }
+
+        private void MoveOnGround(Vector2 cursor)
+        {
+            if (game.Worker.AcceptsDirectMovement && TryMovementPoint(cursor, out var point))
+                game.Worker.CommandMove(point, WorkerbornInput.Held("Gameplay/Walk"));
         }
 
         private void UpdateThrowAim(Vector2 screen, HarvestWorker worker)

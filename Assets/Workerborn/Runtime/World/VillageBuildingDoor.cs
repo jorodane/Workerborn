@@ -114,7 +114,7 @@ namespace Workerborn
         private void ShowClosedNotice(HarvestWorker worker)
         {
             if (worker.IsLocallyControlled)
-                village.Hud.ShowToast($"문이 닫혀 있어요. {opensAt:00}:00에 열어요.");
+                village.Hud.ShowToast($"문이 닫혀 있다. {opensAt:00}:00에 연다.");
         }
     }
 }

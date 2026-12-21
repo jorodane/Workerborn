@@ -385,6 +385,7 @@ namespace Workerborn
         internal bool Drawable(KitchenRules rules) => !Ready && !Cooking && inputs.Length > 0 &&
             rules.CanPour(inputs[0].id) && inputs.All(i => i.id == inputs[0].id);
         internal int Salt => addedSaltMg + inputs.Sum(x => x.saltMg);
+        internal bool CanSeason => Volume > 0 && Salt + 1000 <= 20 * Volume;
         internal VesselContents Mixture(string result, bool includeInputs = false) => new VesselContents
         {
             id = result, ml = Volume, saltMg = Salt,

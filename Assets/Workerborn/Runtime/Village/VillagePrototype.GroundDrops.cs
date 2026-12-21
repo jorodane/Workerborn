@@ -26,7 +26,7 @@ namespace Workerborn
                 if (!state.TryAcquireHarvestImmediately(itemId, amount))
                 {
                     if (owner.IsLocallyControlled)
-                        hud.ShowToast("수확물을 넣을 소지품 공간이 부족해요.");
+                        hud.ShowToast("수확물을 넣을 소지품 공간이 부족하다.");
                     return false;
                 }
                 PlayHarvestAcquisition(owner, origin, amount);

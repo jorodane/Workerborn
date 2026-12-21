@@ -9,6 +9,9 @@ namespace Workerborn
     internal struct NpcConversationLine
     {
         [SerializeField] private bool partnerSpeaks;
+        [SerializeField, Tooltip("Optional resident speaking during a walk. Leave empty for the two conversation partners.")]
+        private string speakerId;
+        internal string SpeakerId => speakerId;
         [SerializeField, TextArea(1, 3)] private string text;
         [SerializeField] private ConversationGesture gesture;
         [SerializeField, Tooltip("Optional world object Persistent Id for Point. A walk can use its checkpoint destination.")]

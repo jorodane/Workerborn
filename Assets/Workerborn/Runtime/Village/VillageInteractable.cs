@@ -84,9 +84,12 @@ namespace Workerborn
 
         public override void AddContextActions(VillagePrototype village, List<WorldContextAction> actions)
         {
-            if (TryGetComponent<HarvestWorker>(out var resident) && village.Worker.CanLift(resident))
+            if (TryGetComponent<HarvestWorker>(out var resident) && resident != village.Worker &&
+                (resident.IsCollapsed || !resident.IsResting && !resident.RidingPerson))
             {
-                actions.Add(new WorldContextAction("업기", () => village.OfferCarry(resident)));
+                actions.Add(new WorldContextAction("업기", () => village.OfferCarry(resident),
+                    blockedReason: () => village.Worker.CanLift(resident) ? null :
+                        village.Worker.Passenger != null ? "이미 한 사람을 업고 있다." : "둘 다 몸이 자유로워야 업을 수 있다."));
                 if (resident.IsCollapsed) return;
             }
             if (resident != null && resident.IsResting)

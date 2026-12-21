@@ -42,7 +42,7 @@ namespace Workerborn
                 {
                     Cancel();
                     if (IsLocallyControlled)
-                        Message?.Invoke("다른 작업자가 채집 중이거나 남은 생산물이 없어요.");
+                        Message?.Invoke("다른 작업자가 채집 중이거나 남은 생산물이 없다.");
                 }
             });
         }

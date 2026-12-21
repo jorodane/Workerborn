@@ -86,7 +86,7 @@ namespace Workerborn
                 return;
             }
 
-            string message = "현재 상태를 저장하지 못했어요. 다시 시도해 주세요.";
+            string message = "현재 상태를 저장하지 못했다. 다시 시도해야 한다.";
             string collected = null;
             GroundDropSave placed = null;
             GroundDropSave remainder = null;

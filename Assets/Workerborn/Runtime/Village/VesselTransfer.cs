@@ -79,7 +79,7 @@ namespace Workerborn
         {
             measure = default;
             material = null;
-            error = "용기를 다시 확인해 주세요.";
+            error = "용기를 다시 확인하자.";
             if (cmd == null || cmd.hand <= 0 || cmd.target < 0 || cmd.target == cmd.hand || AwaitingIncarnation || NeedsRest)
                 return false;
             var hand = Inventory.Find(cmd.hand);
@@ -92,12 +92,12 @@ namespace Workerborn
             {
                 if (!actor.Valid || !cmd.ground.Valid || !actor.Within(cmd.ground, VesselTransfer.Reach))
                 {
-                    error = "손이 닿는 거리에서 시도해 주세요.";
+                    error = "손이 닿는 거리에서 시도하자.";
                     return false;
                 }
                 if (!CanTransferAt(cmd.ground, pour))
                 {
-                    error = "이곳에서는 퍼낼 수 없어요.";
+                    error = "이곳에서는 퍼낼 수 없다.";
                     return false;
                 }
                 if (!pour) material = VesselContents.Snow;
@@ -109,14 +109,14 @@ namespace Workerborn
                     return false;
                 if (pour && !VesselTransfer.Compatible(cmd.held, cmd.other))
                 {
-                    error = "다른 내용물이 들어 있어요. 섞으려면 솥에 부어 주세요.";
+                    error = "다른 내용물이 들어 있다. 섞으려면 솥에 붓자.";
                     return false;
                 }
                 if (!pour) material = cmd.other.id;
                 available = pour ? other.Spec.CapacityMl - cmd.other.ml : cmd.other.ml;
             }
             measure = new TransferMeasure(hand.Spec.CapacityMl, cmd.held.ml, available, pour);
-            error = measure.Limit > 0 ? null : pour ? "더 담을 공간이 없어요." : "빈 용기예요.";
+            error = measure.Limit > 0 ? null : pour ? "더 담을 공간이 없다." : "빈 용기다.";
             return error == null;
         }
 
@@ -124,7 +124,7 @@ namespace Workerborn
         {
             if (!PlanTransfer(cmd, actor, out var measure, out var material, out var error) ||
                 cmd.amount <= 0 || cmd.amount > measure.Limit)
-                return Result(false, error ?? "옮길 수 있는 양을 확인해 주세요.");
+                return Result(false, error ?? "옮길 수 있는 양을 확인하자.");
             var hand = Inventory.Find(cmd.hand);
             var target = Inventory.Find(cmd.target);
             var held = cmd.held;
@@ -133,7 +133,7 @@ namespace Workerborn
             bool moved = measure.Pour ?
                 VesselTransfer.Move(ref held, ref other, target?.Spec.CapacityMl ?? hand.Spec.CapacityMl, cmd.amount) :
                 VesselTransfer.Move(ref other, ref held, hand.Spec.CapacityMl, cmd.amount);
-            if (!moved) return Result(false, "내용물을 옮길 수 없어요.");
+            if (!moved) return Result(false, "내용물을 옮길 수 없다.");
             Inventory.SetCondition(hand, new EquipmentCondition { contents = held });
             if (target != null) Inventory.SetCondition(target, new EquipmentCondition { contents = other });
             return Result(true, null, false);

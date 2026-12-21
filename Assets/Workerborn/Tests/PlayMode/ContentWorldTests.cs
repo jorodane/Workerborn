@@ -147,7 +147,7 @@ namespace Workerborn.Tests
             yield return Until(() => forest.Guest != null && forest.Guest != previous &&
                 forest.Guest.CurrentAction == (int)WorkerMotion.Idle, 10f);
             Click("캐릭터 삭제");
-            Assert.That(menu.GetComponentsInChildren<TMP_Text>().Any(label => label.text.Contains(solo.name) && label.text.Contains("삭제할까요")), Is.True);
+            Assert.That(menu.GetComponentsInChildren<TMP_Text>().Any(label => label.text.Contains(solo.name) && label.text.Contains("삭제할까")), Is.True);
             Click("취소");
             Assert.That(LaunchDirectory.Load().characters.Count, Is.EqualTo(2));
             Click("새 월드 만들기");
@@ -227,6 +227,15 @@ namespace Workerborn.Tests
             yield return Until(() => editor.AllowsEditorInput, 5f);
             Assert.That(editor.AppearanceActor.Appearance, Is.SameAs(VillageStartup.Load().PlayerSettings.Player));
             Assert.That(editor.AppearanceActor.Animator.isHuman, Is.True);
+            var outfit = VillageStartup.Load().PlayerSettings;
+            var coat = outfit.StartingOutfit.Select(id => outfit.FindItem(id)).Single(item => item.EquipmentSlot == EquipmentSlot.Body);
+            bool WearingCoat() => P09Wardrobe.RenderersFor(editor.AppearanceActor.VisualRoot, editor.AppearanceActor.CurrentLook,
+                EquipmentSlot.Body, coat.EquipmentPart.P09ArmorSet).Any();
+            Assert.That(WearingCoat(), Is.True);
+            ButtonForLabel(editor, "옷 숨기기").onClick.Invoke();
+            Assert.That(WearingCoat(), Is.False);
+            ButtonForLabel(editor, "옷 보이기").onClick.Invoke();
+            Assert.That(WearingCoat(), Is.True);
             Assert.That(editor.AppearanceActor.gameObject.scene, Is.EqualTo(editor.gameObject.scene));
             var camera = editor.gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Camera>())
                 .Single(view => view.isActiveAndEnabled);
@@ -646,9 +655,27 @@ namespace Workerborn.Tests
             var openingLine = conversation.Line;
             yield return Until(() => game.Hud.CurrentDialogue?.Line != openingLine, 12f);
             Assert.That(game.PresentedWalk, Is.Not.Null);
-            yield return Until(() => game.WaitingForPassenger, 60f);
+            var dialogue = Object.FindFirstObjectByType<ConversationWindowView>();
             var leader = game.CampLeader.GetComponent<HarvestWorker>();
-            Assert.That(leader.Passenger, Is.Not.Null);
+            var kieran = game.QuestResident("campwoodcutter");
+            var nieve = game.QuestResident("camphunter");
+            yield return Until(() => conversation.LineActor == kieran && kieran.IsCollapsed && !conversation.WalkLineBlocked, 15f);
+            Assert.That(leader.Passenger, Is.Null);
+            Assert.That(nieve.IsCollapsed, Is.False);
+            Assert.That(dialogue.TryAdvancePage(), Is.True);
+            yield return Until(() => conversation.LineActor == leader && leader.Passenger == kieran, 15f);
+            yield return Until(() => conversation.LineActor == nieve && nieve.IsCollapsed && !conversation.WalkLineBlocked, 20f);
+            Assert.That(game.WaitingForPassenger, Is.False);
+            Assert.That(dialogue.TryAdvancePage(), Is.True);
+            yield return Until(() => game.WaitingForPassenger, 15f);
+            yield return null;
+            Assert.That(conversation.LineActor, Is.SameAs(leader));
+            Assert.That(dialogue.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "다음"), Is.False);
+            Assert.That(dialogue.TryAdvancePage(), Is.False);
+            var tracker = game.Hud.GetComponentInChildren<QuestProgressView>();
+            Assert.That(tracker.GetComponent<CanvasGroup>().alpha, Is.Positive);
+            Assert.That(tracker.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("니브 업기")), Is.True);
+            Assert.That(leader.Passenger, Is.SameAs(kieran));
             Assert.That(game.State.CampArrivalComplete, Is.False);
             var patient = game.Interactables.Single(n => game.IsCarryTarget(n));
             Assert.That(patient.InteractionVerbFor(game.Worker), Is.EqualTo("업기"));
@@ -669,11 +696,26 @@ namespace Workerborn.Tests
             yield return null;
             CheckPiggybackPose(game.Worker);
             CheckPiggybackPose(leader);
+            Assert.That(liftBubble.gameObject.activeInHierarchy, Is.True);
+            var canvas = game.Hud.CanvasRect;
+            float BubbleGap()
+            {
+                float Top(HarvestWorker actor)
+                {
+                    var head = game.WorldCamera.WorldToScreenPoint(actor.ConversationNamePosition);
+                    RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas, head, null, out var local);
+                    return local.y;
+                }
+                return liftBubble.Rect.anchoredPosition.y + canvas.rect.yMin - Mathf.Max(Top(game.Worker), Top(fallen));
+            }
+            Assert.That(BubbleGap(), Is.InRange(-5f, 50f));
             Assert.That(liftBubble.Icon.sprite, Is.SameAs(game.Hud.Library.PutDownIcon));
             Assert.That(liftBubble.Icon.sprite, Is.Not.Null);
             yield return Until(() => game.WaitingForDrop && leader.Passenger == null, 84f);
             var stopped = game.Worker.StandingPosition;
             Assert.That(game.Hud.CurrentDialogue.Line, Does.Contain("눕혀 줘"));
+            Assert.That(tracker.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("니브 내려놓기")), Is.True);
+            Assert.That(dialogue.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "다음"), Is.False);
             yield return new WaitForSeconds(.5f);
             Assert.That(game.Worker.Passenger, Is.SameAs(fallen));
             Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
@@ -744,7 +786,6 @@ namespace Workerborn.Tests
             Assert.That(game.WeatherVisibility, Is.EqualTo(weather));
             Assert.That(game.State.WorldMinute, Is.EqualTo(startMinute));
             Assert.That(game.State.CanBeginCampWork, Is.True);
-            var dialogue = Object.FindFirstObjectByType<ConversationWindowView>();
             var prose = dialogue.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Dialogue");
             Assert.That(prose.text, Does.Contain("내가 곁에서 살필게"));
             Assert.That(prose.text, Does.Not.Contain("|-"));
@@ -791,6 +832,15 @@ namespace Workerborn.Tests
             Assert.That(game.State.CampFireSites().Count(), Is.EqualTo(1));
             Assert.That(game.State.NeedsCampFire, Is.True);
             Assert.That(game.State.CanLearnIgnition, Is.False);
+            Assert.That(tracker.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("나무를 맨손으로")), Is.True);
+            var branch = tracker.GetComponentsInChildren<QuestMaterialTooltip>().Single(tile => tile.Item == ItemIds.Branch);
+            var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+            branch.OnPointerEnter(pointer);
+            var tooltip = game.Hud.GetComponentInChildren<ItemTooltipView>();
+            Assert.That(tooltip.GetComponentsInChildren<TMP_Text>().Any(t =>
+                t.text.Contains(ItemCatalog.Get(ItemIds.Branch).Description)), Is.True);
+            branch.OnPointerExit(pointer);
+            Assert.That(tooltip.gameObject.activeInHierarchy, Is.False);
             Assert.That(game.State.HasWorldProgress("sheltered-clearing"), Is.True);
             var journal = (JournalWindowView)game.Hud.OpenWindow("progress");
             Assert.That(journal.Selected, Is.EqualTo(JournalWindowView.Tab.Progress));
@@ -883,16 +933,31 @@ namespace Workerborn.Tests
             Assert.That(targetArt, Is.Not.Null.And.Not.EqualTo(game.Settings.FindSkill(SkillId.Ignition).Icon));
             var material = selection.Find("Required materials/Material/Item icon").GetComponent<UnityEngine.UI.Image>();
             Assert.That(material.sprite, Is.EqualTo(game.Settings.FindItem(recipe.material).Icon));
-            Assert.That(choice.interactable, Is.True);
+            Assert.That(game.State.Inventory.TryRemove(recipe.material, 1), Is.True);
+            game.Hud.RefreshWindows();
+            Assert.That(choice.interactable, Is.False);
+            Assert.That(choice.GetComponent<UiHoverHint>().Text, Does.Contain("나뭇가지 1개"));
             choice.onClick.Invoke();
-            yield return null;
+            Assert.That(game.PlacementInput, Is.False);
+            Assert.That(game.State.Inventory.TryAdd(recipe.material, 1), Is.True);
+            game.Hud.RefreshWindows();
+            Assert.That(choice.interactable, Is.True);
+            Assert.That(choice.GetComponent<UiHoverHint>().Text, Is.Null);
             var target = game.State.CampFireSites().First();
             Vector2 screen = game.WorldCamera.WorldToScreenPoint(game.SurfacePosition(target.x, target.z));
-            Assert.That(game.Targeting.TryPlacementPoint(screen, out _, out _), Is.True);
             var mouse = InputSystem.AddDevice<Mouse>();
             var keyboard = InputSystem.AddDevice<Keyboard>();
             try
             {
+                Assert.That(game.Targeting.TryMovementPoint(screen, out _), Is.True);
+                yield return Click();
+                Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Moving));
+                Assert.That(selection.gameObject.activeInHierarchy, Is.True);
+                Assert.That(game.PlacementInput, Is.False);
+                choice.onClick.Invoke();
+                yield return null;
+                screen = game.WorldCamera.WorldToScreenPoint(game.SurfacePosition(target.x, target.z));
+                Assert.That(game.Targeting.TryPlacementPoint(screen, out _, out _), Is.True);
                 var preview = game.GroundGuideRoot.Find("Placement preview");
                 Assert.That(preview, Is.Not.Null);
                 Assert.That(preview.GetComponentsInChildren<MeshFilter>(true), Is.Not.Empty);

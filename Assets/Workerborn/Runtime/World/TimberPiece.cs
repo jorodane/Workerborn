@@ -187,25 +187,31 @@ namespace Workerborn
 
         public override void AddContextActions(VillagePrototype owner, List<WorldContextAction> actions)
         {
-            actions.Add(new WorldContextAction(InteractionVerb, () => RequestSplit(owner.Worker)));
+            actions.Add(new WorldContextAction(InteractionVerb, () => RequestSplit(owner.Worker),
+                blockedReason: () => SplitObstacle(owner.Worker)));
             if (seat != null)
-                actions.Add(new WorldContextAction("앉기", () => owner.Worker.CommandSitAt(this, seat)));
+                actions.Add(new WorldContextAction("앉기", () => owner.Worker.CommandSitAt(this, seat),
+                    blockedReason: () => owner.SeatInUse(seat.Position) ? "이미 누군가 앉아 있다." : null));
             if (part == TimberPart.Log && owner.State.IsSkillLearned(SkillId.Lifting))
-                actions.Add(new WorldContextAction("들어 올리기", () => owner.Worker.LiftLog(this)));
+                actions.Add(new WorldContextAction("들어 올리기", () => owner.Worker.LiftLog(this),
+                    blockedReason: () => owner.SkillObstacle(SkillId.Lifting)));
         }
 
         private void RequestSplit(HarvestWorker worker)
         {
             if (!CanInteract || !worker.AcceptsMovementCommands)
                 return;
-            if (worker.CarriedLogs > 0)
-                worker.Village.TimberNotice(worker, "들고 있는 통나무를 먼저 내려놓아 주세요.");
-            else if (!worker.CharacterState.HasTool(ItemIds.Axe))
-                worker.Village.TimberNotice(worker, "도끼를 주무기에 장착해 주세요.");
-            else if (seat != null && village.SeatInUse(seat.Position))
-                worker.Village.TimberNotice(worker, "누군가 밑동에 앉아 있어요.");
+            if (SplitObstacle(worker) is { } reason)
+                worker.Village.TimberNotice(worker, reason);
             else
                 worker.CommandAttack(this);
+        }
+
+        private string SplitObstacle(HarvestWorker worker)
+        {
+            if (worker.CarriedLogs > 0) return "먼저 통나무를 내려놓아야 한다.";
+            if (!worker.CharacterState.HasTool(ItemIds.Axe)) return "도끼를 주무기에 장착해야 한다.";
+            return seat != null && village.SeatInUse(seat.Position) ? "누군가 밑동에 앉아 있다." : null;
         }
 
         internal void PlayAxeImpact()

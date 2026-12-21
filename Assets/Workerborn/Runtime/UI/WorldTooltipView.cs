@@ -28,14 +28,14 @@ namespace Workerborn
             normalAlignment = label.alignment;
         }
 
-        internal void ShowText(string text, bool questList, float availableWidth)
+        internal void ShowText(string text, bool boxed, float availableWidth)
         {
             label.text = text;
             if (background != null)
-                background.color = questList ? new Color(.10f, .16f, .22f, .96f) : normalBackground;
-            label.margin = questList ? new Vector4(10f, 6f, 10f, 6f) : normalMargin;
-            label.alignment = questList ? TextAlignmentOptions.TopLeft : normalAlignment;
-            if (!questList)
+                background.color = boxed ? new Color(.10f, .16f, .22f, .96f) : normalBackground;
+            label.margin = boxed ? new Vector4(10f, 6f, 10f, 6f) : normalMargin;
+            label.alignment = boxed ? TextAlignmentOptions.TopLeft : normalAlignment;
+            if (!boxed)
             {
                 Rect.sizeDelta = normalSize;
                 return;

@@ -149,8 +149,10 @@ namespace Workerborn
         {
             if (village.Worker.CurrentMount == this)
                 actions.Add(new WorldContextAction("내리기", village.Worker.RequestDismount));
-            else if (village.Worker.CanMount && village.IsRegisteredMount(this) && string.IsNullOrEmpty(Rider))
-                actions.Add(new WorldContextAction("타기", () => RequestInteraction(village.Worker)));
+            else if (village.IsRegisteredMount(this))
+                actions.Add(new WorldContextAction("타기", () => RequestInteraction(village.Worker),
+                    blockedReason: () => !string.IsNullOrEmpty(Rider) ? "이미 다른 사람이 타고 있다." :
+                        !village.Worker.CanMount ? "먼저 하던 일을 마쳐야 한다." : null));
         }
 
         protected override void Interact(HarvestWorker worker) => worker.InteractWithMount(this);

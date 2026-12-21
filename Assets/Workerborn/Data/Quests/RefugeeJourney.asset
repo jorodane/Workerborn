@@ -37,6 +37,7 @@ MonoBehaviour:
     startingGoods: []
     campFacilities: []
     campFireRecipe: small-fire
+    fuelGatheringHint: 주변 나무를 맨손으로 쳐서 떨어진 나뭇가지 모으기
     supperIngredient: mushroom
     supperQuantity: 3
     supperServings: 3
@@ -56,7 +57,7 @@ MonoBehaviour:
     - id: cultivate-food
       era: 1
       title: 사냥에만 의존하지 않는 삶
-      description: 사냥과 채집만으로는 다음 겨울을 버티기 어려워요. 울타리와 장작을 마련해 경작지를 일구는 계획을 최고 관리자에게 제안하세요.
+      description: 사냥과 채집만으로는 다음 겨울을 버티기 어렵다. 울타리와 장작을 마련해 경작지를 일구는 계획을 최고 관리자에게 제안하자.
       proposal: 사냥만으로는 부족해. 다음 세대가 직접 먹을 것을 기를 땅이 필요하겠어. 준비할 재료를 모아 주면 경작지 계획을 함께 추진해 볼게.
       managerId: campcook
       yearsToNextEra: 1
@@ -71,7 +72,7 @@ MonoBehaviour:
     - id: cultivate-more
       era: 2
       title: 함께 버티는 겨울
-      description: 작은 경작지가 생겼지만 모두가 겨울을 날 만큼 넉넉하지는 않아요. 수확물과 울타리 재료를 마련해 두 번째 경작지를 준비하세요.
+      description: 작은 경작지가 생겼지만 모두가 겨울을 날 만큼 넉넉하지는 않는다. 수확물과 울타리 재료를 마련해 두 번째 경작지를 준비하자.
       proposal: 첫 감자밭이 도움이 되었지만 늘어난 수요를 버티기엔 여전히 부족해. 함께 경작지를 더 넓혀 보자.
       managerId: campcook
       yearsToNextEra: 1

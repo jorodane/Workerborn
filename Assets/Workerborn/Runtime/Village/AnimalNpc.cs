@@ -5,7 +5,7 @@ namespace Workerborn
 {
     public sealed class AnimalNpc : HarvestableCrop
     {
-        [SerializeField] private string inspectMessage = "암탉이 모이를 쪼고 있어요.";
+        [SerializeField] private string inspectMessage = "암탉이 모이를 쪼고 있다.";
         [SerializeField, Min(.1f), Tooltip("Maximum horizontal distance from where the animal was when gathering began.")]
         private float harvestMoveTolerance = .75f;
         public override bool CanTarget => true;

@@ -127,7 +127,7 @@ namespace Workerborn
                 var needs = state.Rules.Needs;
                 temperatureGauge.Temperature(temperature, needs.comfortLow, needs.comfortHigh);
                 temperatureGauge.GetComponent<UiHoverHint>().Text = $"추움 ↔ 더움 · {TitleSettingsView.Temperature(temperature)}";
-                clockFace.GetComponent<UiHoverHint>().Text = $"{timeText.text} · 하루는 {TimeLabel(VillageCalendar.DayStartMinute)}에 시작해요.";
+                clockFace.GetComponent<UiHoverHint>().Text = $"{timeText.text} · 하루는 {TimeLabel(VillageCalendar.DayStartMinute)}에 시작한다.";
             }
             if (shownDay != state.Day)
             {

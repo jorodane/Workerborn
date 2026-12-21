@@ -69,7 +69,7 @@ namespace Workerborn
             ApproachGround(point, () =>
             {
                 if (!CanSitOnGroundAt(point) || !SitOnGround())
-                    Message?.Invoke("여기에는 앉을 자리가 없어요.");
+                    Message?.Invoke("여기에는 앉을 자리가 없다.");
             });
         }
 

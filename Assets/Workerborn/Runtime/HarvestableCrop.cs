@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Workerborn
@@ -36,6 +37,12 @@ namespace Workerborn
         internal int AttemptLuckyActions => luckyActions;
         internal HarvestWorkCost AttemptCost => workCost;
         public override bool CanInteract => base.CanInteract && !IsDepleted;
+        public override void AddContextActions(VillagePrototype village, List<WorldContextAction> actions)
+        {
+            actions.Add(new WorldContextAction(InteractionVerb, () => RequestInteraction(village.Worker),
+                blockedReason: () => village.HarvestObstacle(this)));
+        }
+
         public override string InteractionVerb => definition != null ? definition.InteractionVerb : base.InteractionVerb;
         internal override InteractionCursor CursorFor(HarvestWorker worker) => InteractionCursor.Harvest;
         public float Progress => cycle?.Progress ?? 0f;

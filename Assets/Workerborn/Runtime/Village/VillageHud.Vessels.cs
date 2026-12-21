@@ -45,7 +45,7 @@ namespace Workerborn
             if (ground.HasValue && (WorldActionsLocked && !kitchen || actor.Action != WorkerAction.Idle || actor.CurrentMount != null ||
                 actor.IsEating || actor.CarriedLogs > 0 || actor.IsStandingUp))
             {
-                ShowToast("멈춰 서서 손을 비워 주세요.");
+                ShowToast("멈춰 서서 손을 비워야 한다.");
                 return false;
             }
             HideItemTooltip();
@@ -174,19 +174,19 @@ namespace Workerborn
             var actor = game.Worker.StandingPosition;
             if (!fire.Point.Within(new FirePoint(actor.x, actor.z), 2.5f))
             {
-                ShowToast("솥에 가까이 다가가 주세요.");
+                ShowToast("솥에 가까이 다가가야 한다.");
                 return true;
             }
             if (pot.Cooking || (pour ? pot.Ready || !rules.CanPour(held.id) : !pot.Ready && !pot.Drawable(rules)))
             {
-                ShowToast(pour ? "지금은 솥에 부을 수 없어요." : "지금은 솥에서 덜어낼 수 없어요.");
+                ShowToast(pour ? "지금은 솥에 부을 수 없다." : "지금은 솥에서 덜어낼 수 없다.");
                 return true;
             }
             var measure = new TransferMeasure(entry.Spec.CapacityMl, held.ml,
                 pour ? pot.Capacity - pot.Volume : pot.Volume, pour);
             if (measure.Limit == 0)
             {
-                ShowToast("솥에 더 들어갈 자리가 없어요.");
+                ShowToast("솥에 더 들어갈 자리가 없다.");
                 return true;
             }
             var command = new KitchenCommand
@@ -207,7 +207,7 @@ namespace Workerborn
             if (game.CurrentInterior != null || WorldActionsLocked ||
                 !game.State.CanTransferAt(new FirePoint(ground.x, ground.z), !entry.Condition.contents.Empty))
             {
-                ShowToast("이곳에서는 퍼내거나 부을 수 없어요. 물건을 놓으려면 가방에서 끌어 놓으세요.");
+                ShowToast("이곳에서는 퍼내거나 부을 수 없다. 물건을 놓으려면 가방에서 끌어 놓자.");
                 return true;
             }
             StartVesselTransfer(entry, null, null, ground);

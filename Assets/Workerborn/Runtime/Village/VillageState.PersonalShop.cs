@@ -29,17 +29,17 @@ namespace Workerborn
         {
             var entry = CarriedItem(entryId);
             if (AwaitingIncarnation || entry == null || entry.IsListed || !CanListPersonalShopItem(entry.ItemId))
-                return Result(false, "판매 등록할 수 없는 물건입니다.");
+                return Result(false, "판매 등록할 수 없는 물건이다.");
             int quantity = entry.Quantity;
             if (entryId == 0)
             {
                 if (!Inventory.TryAdd(entry.ItemId, quantity, entry.Condition, listed: true))
-                    return Result(false, "판매할 묶음을 넣을 소지품 공간이 부족해요.");
+                    return Result(false, "판매할 묶음을 넣을 소지품 공간이 부족하다.");
                 RemoveCursorQuantity(quantity);
             }
             else
                 Inventory.SetListed(entryId, true);
-            return Result(true, $"{entry.Spec.Name} {quantity:N0}개를 개당 {entry.Spec.Price:N0} Gold에 판매 등록했어요.");
+            return Result(true, $"{entry.Spec.Name} {quantity:N0}개를 개당 {entry.Spec.Price:N0} Gold에 판매 등록했다.");
         }
 
         internal bool TryCancelPersonalShopListing(int listingId)
@@ -47,7 +47,7 @@ namespace Workerborn
             var listing = FindPersonalShopListing(listingId);
             if (AwaitingIncarnation || listing == null || !Inventory.SetListed(listingId, false))
                 return false;
-            return Result(true, $"{listing.Spec.Name} {listing.Quantity:N0}개의 판매 등록을 취소했어요.");
+            return Result(true, $"{listing.Spec.Name} {listing.Quantity:N0}개의 판매 등록을 취소했다.");
         }
 
         internal InventoryEntry FindPersonalShopOffer(VillageState buyer, Func<InventoryEntry, float> mealCost = null,

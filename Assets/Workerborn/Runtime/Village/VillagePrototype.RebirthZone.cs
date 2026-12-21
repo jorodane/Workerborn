@@ -84,7 +84,7 @@ namespace Workerborn
                         yield return null;
                 }
                 else
-                    hud.ShowToast("편집 화면을 열지 못했어요.");
+                    hud.ShowToast("편집 화면을 열지 못했다.");
                 worker.Cancel();
                 if (!StillDeparting(life))
                 {

@@ -41,6 +41,7 @@ namespace Workerborn
         {
             StopLineGesture();
             WalkQuest = null;
+            WalkLineBlocked = false;
             HasWalkLineToConfirm = false;
             sequence = null;
             nextLine = 0;
@@ -49,6 +50,13 @@ namespace Workerborn
 
         internal int WalkCheckpoint { get; private set; }
         internal bool HasWalkLineToConfirm { get; private set; }
+        internal bool WalkLineBlocked { get; private set; }
+        internal void BlockWalkLine(bool blocked)
+        {
+            if (WalkLineBlocked == blocked) return;
+            WalkLineBlocked = blocked;
+            Version++;
+        }
         internal int SequenceLineRevision { get; private set; }
         internal string Line { get; private set; } = "";
         internal HarvestWorker LineActor { get; private set; }
@@ -121,6 +129,7 @@ namespace Workerborn
         {
             WalkQuest = quest;
             WalkCheckpoint = progress.checkpoint;
+            WalkLineBlocked = false;
             HasWalkLineToConfirm = false;
             if (Target != null)
                 Target.Routine?.EnterWalkCheckpoint(checkpoint);
@@ -140,14 +149,24 @@ namespace Workerborn
             for (int i = sequence.Length - 1; i >= 0; i--)
                 if (!string.IsNullOrWhiteSpace(sequence[i].Text))
                 {
-                    PresentLine(sequence[i].PartnerSpeaks ? Partner : Initiator, sequence[i].Text);
+                    PresentLine(SpeakerFor(sequence[i]), sequence[i].Text);
                     return;
                 }
             PresentLine(Partner, "다음 대화를 기다리는 중");
         }
 
+        private HarvestWorker SpeakerFor(NpcConversationLine line)
+        {
+            if (WalkQuest != null && !string.IsNullOrWhiteSpace(line.SpeakerId) &&
+                game.QuestResident(line.SpeakerId) is { } resident) return resident;
+            return line.PartnerSpeaks ^ reverseSequence ? Partner : Initiator;
+        }
+
         internal void ShowWalkArrival(string line)
         {
+            HasWalkLineToConfirm = false;
+            nextLine = sequence.Length;
+            Version++;
             if (string.IsNullOrWhiteSpace(line)) return;
             StopLineGesture();
             SequenceLineRevision++;
@@ -156,7 +175,7 @@ namespace Workerborn
 
         internal bool ConfirmWalkLine()
         {
-            if (!IsActive || !HasWalkLineToConfirm || !game.State.TryGetQuestWalk(WalkQuest.Id, out var progress) ||
+            if (!IsActive || WalkLineBlocked || !HasWalkLineToConfirm || !game.State.TryGetQuestWalk(WalkQuest.Id, out var progress) ||
                 progress.checkpoint != WalkCheckpoint || !game.State.ConfirmQuestWalkLine(progress, nextLine))
                 return false;
             HasWalkLineToConfirm = false;
@@ -170,7 +189,9 @@ namespace Workerborn
             if (!IsActive || !HasNextLine)
                 return false;
             line = sequence[nextLine++];
-            speaker = line.PartnerSpeaks ^ reverseSequence ? Partner : Initiator;
+            speaker = SpeakerFor(line);
+            // Do not allow two advances to race the first evaluation of a line action.
+            WalkLineBlocked = WalkQuest?.WalkAndTalk.CheckpointAt(WalkCheckpoint)?.Rescues.Length > 0;
             SequenceLineRevision++;
             Version++;
             HasWalkLineToConfirm = WalkQuest != null;

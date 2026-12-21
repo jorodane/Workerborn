@@ -272,6 +272,9 @@ namespace Workerborn.Tests
                 return quests.Single(q => q.Page == VillageQuestPage.CampWork);
             }
             var start = Read();
+            Assert.That(start.Objectives.Any(o => o.ItemId == null && o.Text.Contains("모으기")), Is.True);
+            state.Rules.Story.fuelGatheringHint = "주변 나무를 쳐서 나뭇가지 모으기";
+            Assert.That(Read().Objectives.Any(o => o.Text == state.Rules.Story.fuelGatheringHint), Is.True);
             state.Inventory.TryAdd(ItemIds.Branch, 4);
             var almost = Read();
             Assert.That(almost.NextAfterGathering(start), Is.Null);
@@ -737,7 +740,16 @@ namespace Workerborn.Tests
             Assert.That(observer.RequestsClockPause, Is.True);
             Assert.That(quest.DialogueStage(observer), Is.EqualTo(DialogueQuestStage.InProgress));
             Assert.That(walk.CanStartAt(DialogueQuestStage.Available), Is.False);
-            var destination = walk.CheckpointAt(0).Destination;
+            var checkpoint = walk.CheckpointAt(0);
+            Assert.That(checkpoint.Rescues.Length, Is.EqualTo(2));
+            foreach (var rescue in checkpoint.Rescues)
+            {
+                Assert.That(rescue.collapseOnLine, Is.InRange(1, checkpoint.Lines.Length - 1));
+                Assert.That(checkpoint.Lines[rescue.collapseOnLine - 1].SpeakerId, Is.EqualTo(rescue.passenger));
+                Assert.That(rescue.afterLines, Is.EqualTo(rescue.collapseOnLine));
+                Assert.That(checkpoint.Lines[rescue.afterLines].PartnerSpeaks, Is.True);
+            }
+            var destination = checkpoint.Destination;
             Assert.That(destination, Is.Not.Null);
             Assert.That(walk.Companions.Length, Is.EqualTo(2));
             foreach (var role in walk.Companions.Append(walk.CharacterId))

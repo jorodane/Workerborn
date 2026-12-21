@@ -113,7 +113,7 @@ namespace Workerborn
             foreach (var entry in Inventory.Entries)
                 if (entry.ItemId == ItemIds.Bread && !entry.IsListed)
                     return TryEatFood(entry.Id);
-            return Result(false, AwaitingIncarnation || NeedsRest ? "지금은 음식을 먹을 수 없어요." : "가방에 빵이 없어요.");
+            return Result(false, AwaitingIncarnation || NeedsRest ? "지금은 음식을 먹을 수 없다." : "가방에 빵이 없다.");
         }
 
         internal bool CanEatFood(InventoryEntry entry, out string message, bool avoidOvereating = false)
@@ -121,11 +121,11 @@ namespace Workerborn
             SyncNutrition();
             message = null;
             if (AwaitingIncarnation || NeedsRest)
-                message = "지금은 음식을 먹을 수 없어요.";
+                message = "지금은 음식을 먹을 수 없다.";
             else if (entry == null || entry.IsListed || !CanConsume(entry))
-                message = "가방에 먹을 음식이 없어요.";
+                message = "가방에 먹을 음식이 없다.";
             else if (!CanFinishServing(entry, avoidOvereating))
-                message = "배가 불러요. 조금 소화한 뒤에 먹을 수 있어요.";
+                message = "배가 부르다. 조금 소화한 뒤에 먹자.";
             return message == null;
         }
 
@@ -174,15 +174,15 @@ namespace Workerborn
                 Inventory.SetCondition(entry, new EquipmentCondition { contents = contents });
             }
             else if (!Inventory.TryRemoveAt(entryId, 1))
-                return Result(false, "가방에 먹을 음식이 없어요.");
+                return Result(false, "가방에 먹을 음식이 없다.");
             lastMealAt = WorldMinute;
             fullness = Math.Min(FullnessLimit, fullness + serving.Fullness);
             int previous = StaminaLimit;
             nourishment = Math.Min(FedNourishment, nourishment + serving.Nourishment);
             RefreshUsableStaminaLimit();
-            string ate = dish != null ? taste : food.Id == ItemIds.Bread ? "빵을 먹었어요." : $"{food.Name} 1개를 먹었어요.";
-            string effect = StaminaLimit > previous ? $" 최대 스태미나가 {StaminaLimit - previous} 올랐어요." : "";
-            string overeating = Overeating > 0f ? " 너무 많이 먹은 듯해요." : "";
+            string ate = dish != null ? taste : food.Id == ItemIds.Bread ? "빵을 먹었다." : $"{food.Name} 1개를 먹었다.";
+            string effect = StaminaLimit > previous ? $" 최대 스태미나가 {StaminaLimit - previous} 올랐다." : "";
+            string overeating = Overeating > 0f ? " 너무 많이 먹은 듯하다." : "";
             return Result(true, ate + effect + overeating);
         }
 

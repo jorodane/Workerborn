@@ -216,7 +216,7 @@ namespace Workerborn
                 return;
             if (game.State.SkillShortcutAt(index) is SkillId skill)
             {
-                game.UseSkill(skill);
+                if (game.SkillObstacle(skill) == null) game.UseSkill(skill);
                 return;
             }
             string id = game.State.ItemShortcutAt(index);
@@ -232,7 +232,7 @@ namespace Workerborn
             if (entry != null)
                 UseInventoryItem(entry);
             else
-                ShowToast($"소지품에 {spec.Name} 아이템이 없어요.");
+                ShowToast($"소지품에 {spec.Name} 아이템이 없다.");
         }
 
         internal void ShowShortcutTooltip(int index, Vector2 screen)
@@ -245,7 +245,9 @@ namespace Workerborn
                 var view = OpenWindow("tooltip") as ItemTooltipView;
                 if (view != null)
                 {
-                    view.Show(state.Rules.Skill(skill).Name, SkillProgression.RankLabel(state.RankOf(skill)));
+                    var detail = SkillProgression.RankLabel(state.RankOf(skill));
+                    if (game.SkillObstacle(skill) is { } reason) detail += "\n" + reason;
+                    view.Show(state.Rules.Skill(skill).Name, detail);
                     ShowAt(view, screen + new Vector2(16, -12));
                 }
                 return;

@@ -29,21 +29,40 @@ namespace Workerborn
             label.rectTransform.offsetMin = new Vector2(left.x + 25f, left.y);
         }
 
+        // Disabled buttons still receive pointer raycasts for the explanation.
+        internal static void SetAvailability(Button target, string reason)
+        {
+            target.interactable = string.IsNullOrEmpty(reason);
+            var hint = target.GetComponent<UiHoverHint>();
+            if (!target.interactable && hint == null)
+                hint = target.gameObject.AddComponent<UiHoverHint>();
+            if (hint != null) hint.Text = reason;
+        }
+
+        internal void SetAvailability(string reason) => SetAvailability(button, reason);
+
         internal void BindHold(string title, Action<Component> press, Action<Component> release)
         {
             label.text = title;
-            button.interactable = true;
+            SetAvailability(null);
             button.onClick.RemoveAllListeners();
             button.gameObject.AddComponent<HoldButton>().Bind(press, release);
+        }
+
+        internal void Bind(string title, Action action, string blockedReason)
+        {
+            Bind(title, action, enabled: string.IsNullOrEmpty(blockedReason));
+            if (!string.IsNullOrEmpty(blockedReason)) SetAvailability(blockedReason);
         }
 
         public void Bind(string title, Action action, bool enabled = true, VillageQuestPage? page = null)
         {
             questPage = page;
             label.text = title;
+            if (button.TryGetComponent<UiHoverHint>(out var hint)) hint.Text = null;
             button.interactable = enabled;
             button.onClick.RemoveAllListeners();
-            button.onClick.AddListener(() => action());
+            button.onClick.AddListener(() => { if (button.IsInteractable()) action(); });
         }
     }
 }

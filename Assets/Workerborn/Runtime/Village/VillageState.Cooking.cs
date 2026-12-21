@@ -47,15 +47,15 @@ namespace Workerborn
             int index = cmd == null ? -1 : KitchenIndex(cmd.point);
             if (index < 0 || rules == null || AwaitingIncarnation || NeedsRest ||
                 !actor.Valid || !actor.Within(fires[index].point, 2.5f))
-                return Result(false, "모닥불 가까이에서 조리해 주세요.");
+                return Result(false, "모닥불 가까이에서 조리하자.");
             var pot = KitchenAt(cmd.point)?.Copy() ?? new KitchenState();
             if (cmd.revision != pot.revision || pot.revision == int.MaxValue)
-                return Result(false, "솥의 내용물이 바뀌었어요. 다시 확인해 주세요.");
+                return Result(false, "솥의 내용물이 바뀌었다. 다시 확인하자.");
 
             var bag = Inventory.Copy();
             string error = Cook(rules, cmd, pot, bag, IsLit(fires[index]));
             if (error != null) return Result(false, error);
-            if (!pot.Valid(rules)) return Result(false, "솥의 용량이나 재료를 확인해 주세요.");
+            if (!pot.Valid(rules)) return Result(false, "솥의 용량이나 재료를 확인하자.");
             if (cmd.action == CookingAction.Gesture && pot.Ready) LearnRecipe(pot.output.id);
             pot.revision++;
             fires = (HeatSource[])fires.Clone();
@@ -67,9 +67,9 @@ namespace Workerborn
 
         private static string Cook(KitchenRules rules, KitchenCommand cmd, KitchenState pot, GridInventory bag, bool lit)
         {
-            const string noSpace = "빈 그릇이나 가방 공간이 부족해요.";
-            const string cold = "불이 꺼졌어요. 연료를 더 넣어 주세요.";
-            const string missing = "재료와 양을 다시 확인해 주세요.";
+            const string noSpace = "빈 그릇이나 가방 공간이 부족하다.";
+            const string cold = "불이 꺼졌다. 연료를 더 넣자.";
+            const string missing = "재료와 양을 다시 확인하자.";
             var item = bag.Find(cmd.entry);
             if (item?.IsListed == true || cmd.measured && cmd.entry != 0 &&
                 (item == null || !item.Condition.contents.Equals(cmd.expected))) return missing;
@@ -77,7 +77,7 @@ namespace Workerborn
             if (cmd.action == CookingAction.Mount)
             {
                 if (pot.Mounted || item == null || !item.Spec.Cookware || !bag.TryRemoveAt(item.Id, 1))
-                    return "걸 수 있는 솥을 준비해 주세요.";
+                    return "걸 수 있는 솥을 준비하자.";
                 pot.vessel = item.ItemId;
                 if (!item.Condition.contents.Empty)
                 {
@@ -88,7 +88,7 @@ namespace Workerborn
             }
             if (cmd.action == CookingAction.TakeLadle && pot.supplied && !pot.ladleTaken)
             {
-                if (!bag.TryAdd(rules.ladle, 1)) return "가방에 국자를 놓을 자리가 없어요.";
+                if (!bag.TryAdd(rules.ladle, 1)) return "가방에 국자를 놓을 자리가 없다.";
                 pot.ladleTaken = true;
                 return null;
             }
@@ -107,7 +107,7 @@ namespace Workerborn
                 pot.waterMl -= amount;
                 return null;
             }
-            if (!pot.Mounted) return "먼저 솥을 걸어 주세요.";
+            if (!pot.Mounted) return "먼저 솥을 걸어야 한다.";
             if (cmd.action == CookingAction.Draw && pot.Drawable(rules))
             {
                 if (amount < 1 || amount > pot.Volume) return missing;
@@ -119,8 +119,8 @@ namespace Workerborn
             }
             if (cmd.action == CookingAction.Pack)
             {
-                if (pot.Volume != 0) return "솥을 비운 뒤에 챙겨 주세요.";
-                if (!bag.TryAdd(pot.vessel, 1)) return "가방에 솥을 놓을 자리가 없어요.";
+                if (pot.Volume != 0) return "솥을 비운 뒤에 챙기자.";
+                if (!bag.TryAdd(pot.vessel, 1)) return "가방에 솥을 놓을 자리가 없다.";
                 pot.vessel = null;
                 return null;
             }
@@ -144,7 +144,7 @@ namespace Workerborn
                     return null;
                 }
                 if (cmd.action != CookingAction.Portion && cmd.action != CookingAction.PortionAll)
-                    return "완성된 요리를 먼저 담아 주세요.";
+                    return "완성된 요리를 먼저 담자.";
                 if (cmd.action == CookingAction.Portion)
                 {
                     if (amount < 1 || amount > pot.output.ml) return missing;
@@ -161,7 +161,7 @@ namespace Workerborn
                 var recipe = rules.Dish(pot.recipe);
                 if (!lit) return cold;
                 if (cmd.action != CookingAction.Gesture || !CookingGesture.Completed(recipe.steps[pot.step].motion, cmd.path))
-                    return "표시된 방향을 따라 다시 움직여 주세요.";
+                    return "표시된 방향을 따라 다시 움직여 보자.";
                 if (++pot.step == recipe.steps.Length)
                 {
                     pot.output = recipe.Finish(pot);
@@ -188,7 +188,7 @@ namespace Workerborn
                     bag.SetCondition(item, new EquipmentCondition { contents = contents });
                     return Add(part);
                 case CookingAction.Season:
-                    if (amount != 1 || pot.Volume == 0 || pot.Salt + 1000 > 20 * pot.Volume ||
+                    if (amount != 1 || !pot.CanSeason ||
                         item?.ItemId != ItemIds.Salt || !bag.TryRemoveAt(item.Id, amount)) return missing;
                     pot.addedSaltMg += amount * 1000;
                     return null;
@@ -215,10 +215,10 @@ namespace Workerborn
                     }).ToArray();
                     return null;
                 case CookingAction.Begin:
-                    if (pot.Count(VesselContents.Snow) > 0) return "먼저 눈을 녹여 주세요.";
+                    if (pot.Count(VesselContents.Snow) > 0) return "먼저 눈을 녹여야 한다.";
                     if (!lit) return cold;
                     var dish = rules.Match(pot);
-                    if (dish == null) return "재료의 비율과 최소량을 확인해 주세요.";
+                    if (dish == null) return "재료의 비율과 최소량을 확인하자.";
                     pot.recipe = dish.id;
                     return null;
                 default: return missing;
@@ -226,7 +226,7 @@ namespace Workerborn
 
             string Add(VesselContents input)
             {
-                if (input.ml > pot.Capacity - pot.Volume) return "솥에 더 들어갈 자리가 없어요.";
+                if (input.ml > pot.Capacity - pot.Volume) return "솥에 더 들어갈 자리가 없다.";
                 pot.inputs = pot.inputs.Append(input).ToArray();
                 return null;
             }

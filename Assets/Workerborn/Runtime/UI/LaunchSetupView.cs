@@ -149,10 +149,10 @@ namespace Workerborn
                 return;
             removingWorld = removeWorld;
             string name = removeWorld ? world.name : character.name;
-            removalQuestion.text = string.Format(Locale.Text(removeWorld ? "‘{0}’ 월드를 삭제할까요?" : "‘{0}’ 캐릭터를 삭제할까요?"), name);
+            removalQuestion.text = string.Format(Locale.Text(removeWorld ? "‘{0}’ 월드를 삭제할까?" : "‘{0}’ 캐릭터를 삭제할까?"), name);
             removalDetail.text = Locale.Text(removeWorld
-                ? "이 월드의 진행 기록과 백업이 사라져요. 캐릭터 목록은 유지돼요."
-                : "내 월드에서 이 캐릭터로 진행한 기록도 사라져요. 다른 서버에는 영향을 주지 않아요.");
+                ? "이 월드의 진행 기록과 백업이 사라진다. 캐릭터 목록은 유지된다."
+                : "내 월드에서 이 캐릭터로 진행한 기록도 사라진다. 다른 서버에는 영향을 주지 않는다.");
             status.text = "";
             choices.interactable = false;
             removalPanel.SetActive(true);
@@ -168,7 +168,7 @@ namespace Workerborn
             CloseCreation();
             if (!success)
             {
-                status.text = Locale.Text("삭제하지 못했어요. 저장 파일이 사용 중인지 확인해 주세요.");
+                status.text = Locale.Text("삭제하지 못했다. 저장 파일이 사용 중인지 확인하자.");
                 Debug.LogWarning(error);
                 return;
             }
@@ -213,7 +213,7 @@ namespace Workerborn
                         return;
                     world = w;
                     RefreshWorldChoice(false);
-                }, Locale.Text("아직 월드가 없어요."));
+                }, Locale.Text("아직 만든 월드가 없다."));
             RefreshWorldChoice(true);
         }
 
@@ -239,7 +239,7 @@ namespace Workerborn
             string name = PortableCharacter.CleanName(worldName.text, "");
             if (name.Length == 0)
             {
-                status.text = Locale.Text("월드 이름을 입력해 주세요.");
+                status.text = Locale.Text("월드 이름을 입력하자.");
                 return;
             }
             var draft = LocalWorld.New();
@@ -263,7 +263,7 @@ namespace Workerborn
                         return;
                     character = selected;
                     RefreshCharacterChoice(false);
-                }, Locale.Text("아직 캐릭터가 없어요."));
+                }, Locale.Text("아직 만든 캐릭터가 없다."));
             RefreshCharacterChoice(true);
         }
 
@@ -290,14 +290,14 @@ namespace Workerborn
                     character = created;
                     RefreshCharacters();
                 }))
-                status.text = Locale.Text("캐릭터 편집 화면을 열지 못했어요.");
+                status.text = Locale.Text("캐릭터 편집 화면을 열지 못했다.");
         }
 
         private bool Store(LocalWorld selected, PortableCharacter profile)
         {
             if (directory.Store(selected, profile, out var error, selectSolo: mode == LaunchMode.Solo))
                 return true;
-            status.text = Locale.Text("월드와 캐릭터 목록을 저장하지 못했어요.");
+            status.text = Locale.Text("월드와 캐릭터 목록을 저장하지 못했다.");
             Debug.LogWarning(error);
             return false;
         }
@@ -312,7 +312,7 @@ namespace Workerborn
                 {
                     if (!int.TryParse(worldCapacity.text, out int limit) || !WorldCapacity.IsValid(limit))
                     {
-                        status.text = string.Format(Locale.Text("캐릭터 정원을 1명부터 {0}명까지 입력해 주세요."), WorldCapacity.MaxCharacters);
+                        status.text = string.Format(Locale.Text("캐릭터 정원은 1명에서 {0}명 사이로 정해야 한다."), WorldCapacity.MaxCharacters);
                         return;
                     }
                     world.initialCharacterLimit = limit;

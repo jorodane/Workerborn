@@ -37,7 +37,13 @@ namespace Workerborn
             VillageUiElements.Place(materials.Rect, 10f, 8f, 298f, iconHeight);
             objectives.rectTransform.anchoredPosition = new Vector2(10f, -8f-iconHeight);
             objectives.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(40f,278f-iconHeight));
-            if (Game.TryGetQuestWalkObjective(page, out var walk, out _))
+            if (Game.WalkTaskPage == page && entry.Objectives is { Length: > 0 })
+            {
+                description.text = entry.Title;
+                objectives.text = entry.Objectives[0].Text;
+                rewards.text = "";
+            }
+            else if (Game.TryGetQuestWalkObjective(page, out var walk, out _))
                 objectives.text = walk.Complete ? $"{objectives.text}\n\n<color=#8ACBFF><s>{walk.Text}</s></color>" :
                     $"{walk.Text}\n\n{objectives.text}";
         }
@@ -56,12 +62,12 @@ namespace Workerborn
             }
             if (page == VillageQuestPage.CampWork && s.HasJourneyStory)
             {
-                description.text = s.Supper == CampSupper.Fed ? "따뜻한 한 끼\n\n모이라에게 밤을 맡기고 간이 조리대 옆에서 잠을 청하세요." :
-                    s.PreparingSupper ? $"따뜻한 한 끼\n\n숲 가장자리에서 버섯 {s.Rules.Story.supperQuantity}개를 따세요.\n간이 조리대에서 물 900 mL와 함께 끓여 그릇에 담고 모이라에게 {s.Rules.Story.supperServings}그릇을 건네세요." : s.CampFire != null
-                    ? "공용 캠프 마련\n\n주변 나무에서 나뭇가지 다섯 개를 모으세요. " +
+                description.text = s.Supper == CampSupper.Fed ? "따뜻한 한 끼\n\n모이라에게 밤을 맡기고 간이 조리대 옆에서 잠을 청하자." :
+                    s.PreparingSupper ? $"따뜻한 한 끼\n\n숲 가장자리에서 버섯 {s.Rules.Story.supperQuantity}개를 따자.\n간이 조리대에서 물 900 mL와 함께 끓여 그릇에 담고 모이라에게 {s.Rules.Story.supperServings}그릇을 건네자." : s.CampFire != null
+                    ? "공용 캠프 마련\n\n주변 나무에서 나뭇가지 다섯 개를 모으자. " +
                         (s.IsSkillLearned(SkillId.Ignition) ? "점화를 사용해 " : "모이라에게 돌아가 점화를 배운 뒤 ") +
-                        "스킬창이나 퀵슬롯을 통해 공터 중앙 원 안에 불을 피우세요."
-                    : "공용 캠프 마련\n\n모이라와 함께 공터를 찾아 모두가 쉴 천막과 식사 자리를 마련하세요.";
+                        "스킬창이나 퀵슬롯을 통해 공터 중앙 원 안에 불을 피우자."
+                    : "공용 캠프 마련\n\n모이라와 함께 공터를 찾아 모두가 쉴 천막과 식사 자리를 마련하자.";
                 Game.ReadQuestProgress(progress);
                 var camp = progress.Find(row => row.Page == page);
                 objectives.text = camp.Objectives == null ? "" : string.Join("\n", System.Array.ConvertAll(
@@ -88,17 +94,17 @@ namespace Workerborn
             string eraPlace = Game.FindInteraction(VillageRole.Shrine)?.DisplayName ?? "시대 전환 장소";
             if (page == VillageQuestPage.LegendFounding)
             {
-                description.text = $"전설의 나무꾼 이야기\n\n여러 생애에 걸쳐 목재를 벌목하고 {eraPlace}에 업적을 남기세요.";
+                description.text = $"전설의 나무꾼 이야기\n\n여러 생애에 걸쳐 목재를 벌목하고 {eraPlace}에 업적을 남기자.";
                 objectives.text = $"누적 벌목  {s.LifetimeTimber:N0}/{r.LegendFoundingTimber:N0}\n" +
-                    (s.HasFoundedLegend(Game.LegendPlayerId) ? "전설 기록 완료" : $"{eraPlace}에서 전설을 기록하세요.");
-                rewards.text = $"인게임 {r.LegendMaturationDays}일이 지나거나 시대가 바뀌면 시련을 열어요.";
+                    (s.HasFoundedLegend(Game.LegendPlayerId) ? "전설 기록 완료" : $"{eraPlace}에서 전설을 기록하자.");
+                rewards.text = $"인게임 {r.LegendMaturationDays}일이 지나거나 시대가 바뀌면 시련을 연다.";
                 return;
             }
             if (page == VillageQuestPage.LegendTrial || page == VillageQuestPage.LegendGuidance)
             {
                 description.text = page == VillageQuestPage.LegendGuidance
-                    ? $"나무꾼에게 돌아온 기회\n\n이 생에서 남긴 이야기가 전설이 됐어요. {eraPlace}에서 지금 시련에 도전할 수 있어요."
-                    : $"전설의 나무꾼 시련\n\n목재를 모아 {eraPlace}에서 실력을 증명하세요.";
+                    ? $"나무꾼에게 돌아온 기회\n\n이 생에서 남긴 이야기가 전설이 됐다. {eraPlace}에서 지금 시련에 도전할 수 있다."
+                    : $"전설의 나무꾼 시련\n\n목재를 모아 {eraPlace}에서 실력을 증명하자.";
                 objectives.text = $"소지 목재  {s.Inventory.AvailableCount(ItemIds.Timber):N0}/{r.LegendTrialTimber:N0}\n남은 인정 인원  {s.LegendPlacesAvailable}명";
                 rewards.text = "보상\n" + ItemCatalog.Get(r.LegendRewardItem).Name;
                 return;
@@ -111,7 +117,7 @@ namespace Workerborn
                 if (s.JobRewardItemCount > 0)
                     rewards.text += $"\n{ItemCatalog.Get(s.JobRewardItemId).Name} ×{s.JobRewardItemCount}";
                 string provider = Game.QuestProvider(page)?.DisplayName ?? "의뢰인";
-                string status = s.Job == JobStatus.Completed ? "납품 완료" : s.Job == JobStatus.Failed ? "기간 만료" : $"{provider}와 대화해 납품하세요.";
+                string status = s.Job == JobStatus.Completed ? "납품 완료" : s.Job == JobStatus.Failed ? "기간 만료" : $"{provider}와 대화해 납품하자.";
                 int progress = s.Job == JobStatus.Completed ? s.JobRequirement : s.Inventory.AvailableCount(job.ItemId);
                 objectives.text = $"{ItemCatalog.Get(job.ItemId).Name}  {progress}/{s.JobRequirement}\n\n{s.Rules.Calendar.DateAt(s.LastJobDay).Title}  {VillageClockView.TimeLabel(job.Start)} ~ {VillageClockView.TimeLabel(job.End)}\n\n{status}";
                 return;
@@ -124,11 +130,11 @@ namespace Workerborn
                 bool delivered = s.FoundationStage >= FarmFoundationStage.SelectingSite;
                 if (page == VillageQuestPage.TimberContract)
                 {
-                    description.text = (Game.Settings.FindItem(quest.DocumentItemId)?.DisplayName ?? quest.Title) + $"\n\n필요한 {material}을 {provider}에게 납품하세요.";
+                    description.text = (Game.Settings.FindItem(quest.DocumentItemId)?.DisplayName ?? quest.Title) + $"\n\n필요한 {material}을 {provider}에게 납품하자.";
                     rewards.text = $"보상\n{quest.RewardGold} Gold\nAP {quest.RewardAP}\n경험치 {s.ScaledExperience(quest.RewardExperience)}";
                     objectives.text = $"누적 납품  {s.TimberDelivered:N0}/{s.TimberRequired:N0}\n\n" +
-                        (delivered ? "납품 완료" : s.CanConfirmTimberDelivery ? $"요구량을 채웠어요. {provider}에게 납품 완료를 확인하세요." :
-                            "도끼를 장착해 나무를 베세요. 밑동이나 줄기를 내려찍어 통나무를 만들고, 통나무를 한 번 더 내려찍으면 목재를 얻을 수 있어요.");
+                        (delivered ? "납품 완료" : s.CanConfirmTimberDelivery ? $"요구량을 채웠다. {provider}에게 납품 완료를 확인하자." :
+                            "도끼를 장착해 나무를 베자. 밑동이나 줄기를 내려찍어 통나무를 만들고, 통나무를 한 번 더 내려찍으면 목재를 얻을 수 있다.");
                 }
                 else
                 {
@@ -136,10 +142,10 @@ namespace Workerborn
                     rewards.text = "시대 전환 후 농장 완공";
                     objectives.text = s.FoundationStage switch
                     {
-                        FarmFoundationStage.WaitingForContract => $"{provider}에게 계약서를 받으세요.",
-                        FarmFoundationStage.CollectingTimber => s.CanConfirmTimberDelivery ? $"{provider}에게 납품 완료를 확인하세요." : $"계약서에 적힌 {material}을 모아 {provider}에게 납품하세요.",
-                        FarmFoundationStage.SelectingSite => "농장 후보지의 팻말을 클릭해 부지를 정하세요.",
-                        FarmFoundationStage.ReadyToRebirth => Game.FarmSiteName + $"\n\n{eraPlace}에서 시대를 전환하세요.",
+                        FarmFoundationStage.WaitingForContract => $"{provider}에게 계약서를 받자.",
+                        FarmFoundationStage.CollectingTimber => s.CanConfirmTimberDelivery ? $"{provider}에게 납품 완료를 확인하자." : $"계약서에 적힌 {material}을 모아 {provider}에게 납품하자.",
+                        FarmFoundationStage.SelectingSite => "농장 후보지의 팻말을 클릭해 부지를 정하자.",
+                        FarmFoundationStage.ReadyToRebirth => Game.FarmSiteName + $"\n\n{eraPlace}에서 시대를 전환하자.",
                         _ => "농장이 완공되었습니다."
                     };
                 }
@@ -152,7 +158,7 @@ namespace Workerborn
                 : $"보상\n{r.IntroGold} Gold\nAP {r.IntroAP}\n경험치 {s.ScaledExperience(r.IntroExperience)}";
             objectives.text = expansion
                 ? $"기부금  {s.DonatedGold:N0}/{s.ExpansionGoldRequired:N0}G\n\n{ItemCatalog.Get(r.DonationItemId).Name}  {s.DonatedPotatoes:N0}/{s.ExpansionItemsRequired:N0}\n\n" +
-                    (s.FarmUpgradePending ? "[완료] 시대 전환 가능" : s.CanConfirmExpansion ? "요구량을 채웠어요. 확장 준비를 확인하세요." : "[진행 중]")
+                    (s.FarmUpgradePending ? "[완료] 시대 전환 가능" : s.CanConfirmExpansion ? "요구량을 채웠다. 확장 준비를 확인하자." : "[진행 중]")
                 : $"아르바이트 완료  {Mathf.Min(s.Career, r.IntroRequiredJobs)}/{r.IntroRequiredJobs}\n\n" +
                     (s.IntroClaimed ? "[완료] 보상 수령" : s.CanClaimIntroQuest ? $"{Game.QuestProvider(page)?.DisplayName ?? "의뢰인"}에게 보고" : "[진행 중]");
         }
@@ -161,7 +167,8 @@ namespace Workerborn
         {
             bool selected = Hud.IsTrackingQuest(page);
             tracking.Bind(selected ? "추적 해제" : "추적하기", () => Hud.ToggleQuestTracking(page),
-                selected || Game.CanTrackQuest(page), page);
+                page: page);
+            tracking.SetAvailability(selected || Game.CanTrackQuest(page) ? null : "지금은 추적할 대상이 없다.");
         }
     }
 }

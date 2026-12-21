@@ -66,7 +66,7 @@ namespace Workerborn
                 if (experience > 0)
                     hud.ShowFloatingText(source.StandingPosition + Vector3.up * 1.8f, $"+{experience:N0} EXP", Color.white);
                 if (waiting > 0)
-                    hud.ShowToast($"가방 공간이 생기면 남은 수확물 {waiting:N0}개를 받습니다.");
+                    hud.ShowToast($"가방 공간이 생기면 남은 수확물 {waiting:N0}개를 받을 수 있다.");
             }
             ShowLevelUp(source, previousLevel);
         }

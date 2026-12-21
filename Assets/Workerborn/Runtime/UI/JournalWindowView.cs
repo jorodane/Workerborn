@@ -119,7 +119,7 @@ namespace Workerborn
             Hud.RegisterInventory(Inventory);
             equipmentHint = VillageUiElements.Label("Item controls", root, style, 12, 452, 846, 64, 17, Slate,
                 TextAlignmentOptions.Center, wrap: true);
-            equipmentHint.text = "장비를 선택하면 착용한 모습을 확인할 수 있어요.\n아이템을 든 채로 모닥불이나 동료를 클릭하면 건넬 수 있어요.";
+            equipmentHint.text = "장비를 선택하면 착용한 모습을 확인할 수 있다.\n아이템을 든 채로 모닥불이나 동료를 클릭하면 건넬 수 있다.";
             var frame = VillageUiElements.Panel("Dressing mirror", root, 866, 0, 302, 570, new Color(.28f,.38f,.41f));
             var portrait = VillageUiElements.AddGraphic<RawImage>(VillageUiElements.Rect("Equipped character",
                 frame.transform, 2, 2, 298, 566));
@@ -215,7 +215,7 @@ namespace Workerborn
             string Line(string name, string label) => Locale.Text(label) + "   " + GameplayBindings.Guide(name) + "\n";
             return Line("Move", "이동") + Line("Target", "대상 고정") + Line("Sit", "앉기 · 탑승") +
                 Line("Inventory", "소지품") + Line("ShortcutBank", "보조 단축키") + Line("Chat", "채팅") +
-                Line("Cancel", "취소") + Locale.Text("바닥 클릭으로 이동, 우클릭 드래그로 회전, 휠로 확대하거나 축소할 수 있어요.");
+                Line("Cancel", "취소") + Locale.Text("바닥 클릭으로 이동, 우클릭 드래그로 회전, 휠로 확대하거나 축소할 수 있다.");
         }
 
         private void Fit()
@@ -364,7 +364,7 @@ namespace Workerborn
                 {
                     name.text="습득한 스킬 없음";detailIcon.enabled=false;
                     rankLabel.text="";description.text="스킬을 배우면 이곳에 표시됩니다.";
-                    step.GetComponent<Button>().interactable=grade.GetComponent<Button>().interactable=maximum.GetComponent<Button>().interactable=false;
+                    step.gameObject.SetActive(false);grade.gameObject.SetActive(false);maximum.gameObject.SetActive(false);
                     use.gameObject.SetActive(false);RefreshBar();return;
                 }
                 var chosen=selected.Value;
@@ -375,15 +375,18 @@ namespace Workerborn
                 BindUpgrade(grade,next,"+다음 급수",()=>game.UpgradeSkillToNextGrade(chosen));
                 BindUpgrade(maximum,affordable,$"+모든 AP ({Mathf.Max(0,affordable-rank)})",()=>game.UpgradeSkillToMaximum(chosen));
                 use.gameObject.SetActive(SkillProgression.CanActivate(chosen));
-                use.GetComponent<Button>().interactable=!state.AwaitingIncarnation&&(chosen!=SkillId.Throwing||game.Worker.CarriedLogs>0);
-                description.text=SkillsWindowView.Describe(state,chosen)+(SkillProgression.CanActivate(chosen)?"\n\n아이콘을 단축키로 끌어 등록하세요.":"");
+                if (SkillProgression.CanActivate(chosen)) use.SetAvailability(game.SkillObstacle(chosen));
+                description.text=SkillsWindowView.Describe(state,chosen)+(SkillProgression.CanActivate(chosen)?"\n\n아이콘을 단축키로 끌어 등록하자.":"");
                 RefreshBar();
 
                 void BindUpgrade(UiActionView button,int target,string label,Action action)
                 {
                     bool valid=target>rank&&target<=SkillProgression.MaxRank;
                     int cost=valid?state.Rules.Skill(chosen).UpgradeCost(rank,target):0;
-                    button.Bind(valid?$"{label} · AP {cost:N0}":label,()=>{action();previewRank=0;Refresh();},valid&&state.AP>=cost);
+                    button.gameObject.SetActive(true);
+                    string reason = rank >= SkillProgression.MaxRank ? "이미 최고 랭크다." :
+                        !valid || state.AP < cost ? "승급할 AP가 부족하다." : null;
+                    button.Bind(valid?$"{label} · AP {cost:N0}":label,()=>{action();previewRank=0;Refresh();}, reason);
                 }
             }
             private void RefreshBar()

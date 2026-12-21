@@ -1452,7 +1452,7 @@ namespace Workerborn.Tests
             SelectCreatorLook(editor, look);
             FindButton(editor, "외형 확정").onClick.Invoke();
             Assert.That(game.AppearanceCameraAllowed, Is.False);
-            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 첫 생을 시작할까요?"), Is.True);
+            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 첫 생을 시작할까?"), Is.True);
             FindButton(editor, "계속 편집").onClick.Invoke();
             Assert.That(editor.DraftLook, Is.EqualTo(look));
             FindButton(editor, "외형 확정").onClick.Invoke();
@@ -1756,7 +1756,7 @@ namespace Workerborn.Tests
             Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(changed));
             Assert.That(game.State.LifeLook, Is.EqualTo(oldLook));
             FindButton(editor, "외형 확정").onClick.Invoke();
-            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 환생할까요?"), Is.True);
+            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 환생할까?"), Is.True);
             FindButton(editor, "계속 편집").onClick.Invoke();
             Assert.That(game.AppearanceCameraAllowed, Is.True);
             Assert.That(editor.DraftLook, Is.EqualTo(changed));
@@ -1797,7 +1797,7 @@ namespace Workerborn.Tests
             Assert.That(editor.DraftLook, Is.EqualTo(oldLook));
             SelectCreatorLook(editor, changed);
             FindButton(editor, "외형 확정").onClick.Invoke();
-            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 환생할까요?"), Is.True);
+            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 환생할까?"), Is.True);
             FindButton(editor, "예, 진행").onClick.Invoke();
             yield return Until(() => !game.InRebirthZone && !game.IsWorldTransitioning, 8f);
             Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Different));
@@ -2260,10 +2260,18 @@ namespace Workerborn.Tests
                 // silently become a pour, or supply another container.
                 int version = bag.Version;
                 Assert.That(game.Hud.TryOpenGroundContext(target, game.WorldCamera.WorldToScreenPoint(target)), Is.True);
-                FindButton(menu, "눈 퍼담기").onClick.Invoke();
-                Assert.That(menu.IsOpen, Is.False);
+                var scoop = FindButton(menu, "눈 퍼담기");
+                Assert.That(scoop.interactable, Is.False);
+                Assert.That(scoop.GetComponent<UiHoverHint>().Text, Is.EqualTo("눈을 담을 곳이 없다."));
+                scoop.onClick.Invoke();
+                Assert.That(menu.IsOpen, Is.True);
                 Assert.That(game.Hud.MeasuringVessel, Is.False);
                 Assert.That(bag.Version, Is.EqualTo(version));
+                Assert.That(bag.TryAdd(ItemIds.Bowl, 1), Is.True);
+                yield return null;
+                Assert.That(scoop.interactable, Is.True);
+                Assert.That(scoop.GetComponent<UiHoverHint>().Text, Is.Null);
+                game.Hud.CloseWorldContext();
             }
             finally
             {
@@ -4244,7 +4252,7 @@ namespace Workerborn.Tests
 
             var notice = game.Hud.GetComponentsInChildren<CanvasGroup>(true).Single(group => group.name == "System message");
             var noticeCanvas = notice.GetComponent<Canvas>();
-            Assert.That(notice.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("해당 위치에 장착할 수 없습니다."));
+            Assert.That(notice.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("해당 위치에 장착할 수 없다."));
             Assert.That(notice.alpha, Is.LessThan(1f));
             Assert.That(noticeCanvas.overrideSorting, Is.True);
             Assert.That(noticeCanvas.sortingOrder, Is.GreaterThan(game.Hud.GetComponent<Canvas>().sortingOrder));
@@ -5650,7 +5658,7 @@ namespace Workerborn.Tests
                 {
                     Assert.That(state.TryWaitForWork(), Is.True);
                     yield return Until(() => job.LastRemindedDay == state.Day, 2f);
-                    Assert.That(message.text, Is.EqualTo($"{job.Title} 아르바이트가 시작됐어요."));
+                    Assert.That(message.text, Is.EqualTo($"{job.Title} 아르바이트가 시작됐다."));
                     game.Hud.ShowToast("다른 소식");
                     yield return null;
                     Assert.That(message.text, Is.EqualTo("다른 소식"));

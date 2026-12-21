@@ -678,7 +678,7 @@ namespace Workerborn
             if (crop.IsDepleted)
             {
                 LastCrop = crop;
-                Message?.Invoke("이 작물은 수확을 모두 마쳤어요. 다른 작물을 선택해 주세요.");
+                Message?.Invoke("이 작물은 수확을 모두 마쳤다. 다른 작물을 고르자.");
                 return;
             }
             if (village != null && (!AcceptsMovementCommands ||
@@ -701,7 +701,7 @@ namespace Workerborn
             savedHarvestProgress = progress;
             savedLuckyActions = luckyActions;
             if (village == null)
-                Message?.Invoke($"{crop.Definition.DisplayName} 밭으로 이동해요.");
+                Message?.Invoke($"{crop.Definition.DisplayName} 밭으로 이동한다.");
         }
 
         internal void RestoreHarvest(HarvestableCrop crop, float progress, Vector3? castPoint, int luckyActions = 0)
@@ -813,14 +813,14 @@ namespace Workerborn
             if (!TryApproachPath(point, reach * .5f, out var path, out _, requireSight: true) ||
                 !FollowMovePath(path, point, walk: false, precise: true))
             {
-                Message?.Invoke("그곳까지 갈 수 없어요.");
+                Message?.Invoke("그곳까지 갈 수 없다.");
                 return;
             }
             onGroundArrival = () =>
             {
                 if (!CanActOnGround) return;
                 if (Reached()) arrival();
-                else Message?.Invoke("조금 더 가까이 가야 해요.");
+                else Message?.Invoke("조금 더 다가가야 한다.");
             };
         }
 
@@ -871,7 +871,7 @@ namespace Workerborn
             var mount = CurrentMount;
             if (mount == null && CharacterState.Stamina <= 0d)
             {
-                Message?.Invoke("스태미나가 부족해요.");
+                Message?.Invoke("스태미나가 부족하다.");
                 return;
             }
             Cancel();
@@ -1025,7 +1025,7 @@ namespace Workerborn
             bool inReach = InReach(destination, pickupDistance);
             if (!inReach && IsLocallyControlled && village.Hud.WorldActionsLocked)
             {
-                Message?.Invoke("아이템을 손이 닿는 바닥에 놓아 주세요.");
+                Message?.Invoke("아이템을 손이 닿는 바닥에 놓자.");
                 return false;
             }
             if (CurrentMount != null)
@@ -1043,7 +1043,7 @@ namespace Workerborn
             if (!inReach && !NavigateNear(destination, Mathf.Max(0f, pickupDistance - .85f)) &&
                 !NavigateNear(destination, 0f))
             {
-                Message?.Invoke("아이템을 놓을 곳까지 갈 수 없어요.");
+                Message?.Invoke("아이템을 놓을 곳까지 갈 수 없다.");
                 return false;
             }
             pendingDrop = entry.Copy();
@@ -1249,7 +1249,7 @@ namespace Workerborn
             else if (pendingDrop != null)
             {
                 Cancel();
-                Message?.Invoke("그곳에 아이템을 놓을 수 없어요.");
+                Message?.Invoke("그곳에 아이템을 놓을 수 없다.");
             }
             else if (cropTarget != null)
                 BeginHarvesting();
@@ -1258,7 +1258,7 @@ namespace Workerborn
                 // A sampled approach point may land outside reach near obstacles.
                 pickupTarget = default;
                 Action = WorkerAction.Idle;
-                Message?.Invoke("아이템에 충분히 가까이 갈 수 없어요.");
+                Message?.Invoke("아이템에 충분히 가까이 갈 수 없다.");
             }
             else if (trackingCharacter)
             {
@@ -1286,7 +1286,7 @@ namespace Workerborn
                     target.Arrive(village, this, arrival);
                 }
                 else
-                    Message?.Invoke("조금 더 가까이 가야 해요.");
+                    Message?.Invoke("조금 더 다가가야 한다.");
             }
             else
             {
@@ -1342,7 +1342,7 @@ namespace Workerborn
             {
                 bool fishing = FishingPoint.HasValue;
                 Cancel();
-                Message?.Invoke(fishing ? "지금 이곳에서는 낚시할 수 없어요." : "이 대상은 지금 채집할 수 없어요.");
+                Message?.Invoke(fishing ? "지금 이곳에서는 낚시할 수 없다." : "이 대상은 지금 채집할 수 없다.");
                 return;
             }
 
@@ -1368,7 +1368,7 @@ namespace Workerborn
             if (FishingPoint is Vector3 spot)
                 ShowFishingCast(spot);
             if (village == null)
-                Message?.Invoke("수확 중이에요. 완료하면 감자가 바닥에 떨어져요.");
+                Message?.Invoke("수확 중이다. 완료하면 감자가 바닥에 떨어진다.");
             else
                 BeginHarvestLease();
         }
@@ -1386,7 +1386,7 @@ namespace Workerborn
             {
                 Cancel();
                 ShowGatherResult(false);
-                Message?.Invoke("동물이 너무 멀리 움직여서 채집에 실패했어요.");
+                Message?.Invoke("동물이 너무 멀리 움직여서 채집에 실패했다.");
                 return;
             }
             if (village != null && !village.CanHarvest(this, cropTarget, requireStamina: false))
@@ -1408,7 +1408,7 @@ namespace Workerborn
             if (village == null)
             {
                 ShowGatherResult(true);
-                Message?.Invoke($"수확 완료! 바닥의 {cropTarget.Definition.DisplayName}를 클릭해서 주워 주세요.");
+                Message?.Invoke($"수확 완료! 바닥의 {cropTarget.Definition.DisplayName}를 클릭해서 줍자.");
             }
             cropTarget = null;
             savedHarvestProgress = 0f;
@@ -1421,7 +1421,7 @@ namespace Workerborn
         internal void ShowGatherResult(bool success) =>
             animationDriver?.SetGesture(success ? WorkerGesture.GatherSuccess : WorkerGesture.GatherFailure);
 
-        internal void ReportWorkExhaustion(string message = "스태미나가 바닥나 작업에 실패했어요.")
+        internal void ReportWorkExhaustion(string message = "스태미나가 바닥나 작업에 실패했다.")
         {
             ShowGatherResult(false);
             Message?.Invoke(message);

@@ -54,13 +54,13 @@ namespace Workerborn
             RefreshFrame();
         }
 
-        internal void ShowSkill(Sprite sprite, string name)
+        internal void ShowSkill(Sprite sprite, string name, SkillId skill)
         {
             occupied = true;
             equipped = false;
             item.DisplayIcon(sprite, name);
             item.gameObject.SetActive(true);
-            content.alpha = 1f;
+            content.alpha = hud.Owner.SkillObstacle(skill) == null ? 1f : .38f;
             RefreshFrame();
         }
 

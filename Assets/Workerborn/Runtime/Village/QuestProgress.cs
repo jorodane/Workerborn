@@ -303,8 +303,11 @@ namespace Workerborn
                     if (state.RankOf(SkillId.Ignition) < 1 && !state.CampFireLit)
                     {
                         tasks.Add(QuestObjective.Item(recipe.material, state.Inventory.AvailableCount(recipe.material), recipe.quantity));
-                        if (state.CanLearnIgnition)
-                            tasks.Add(new QuestObjective($"{campLeader}에게 돌아가 점화 배우기"));
+                        tasks.Add(new QuestObjective(state.CanLearnIgnition
+                            ? $"{campLeader}에게 돌아가 점화 배우기"
+                            : !string.IsNullOrWhiteSpace(rules.Story.fuelGatheringHint)
+                                ? rules.Story.fuelGatheringHint
+                                : $"{ItemCatalog.Get(recipe.material).Name} {recipe.quantity}개 모으기"));
                     }
                     else
                     {

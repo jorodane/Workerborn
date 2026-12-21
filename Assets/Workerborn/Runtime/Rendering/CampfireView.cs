@@ -209,7 +209,7 @@ namespace Workerborn
             if (worker.TryRestBeside(transform.position, side.normalized * 1.8f, HarvestWorker.GroundSleepRadius, out var bed))
                 worker.CommandApproachAt(this, bed, game.RestAtHearth);
             else
-                game.Hud.ShowToast("불 옆에 누울 공간을 확보해 주세요.");
+                game.Hud.ShowToast("불 옆에 누울 공간을 확보해야 한다.");
         }
 
         public override void AddContextActions(VillagePrototype village, List<WorldContextAction> actions)

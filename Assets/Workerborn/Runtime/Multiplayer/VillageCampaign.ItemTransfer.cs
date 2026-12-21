@@ -17,7 +17,7 @@ namespace Workerborn
             int entryId, out ItemHandoffReceipt receipt, out string message)
         {
             receipt = null;
-            message = "물품을 전달할 수 없는 상태예요. 다시 시도해 주세요.";
+            message = "물품을 전달할 수 없는 상태다. 다시 시도해야 한다.";
             if (string.IsNullOrEmpty(giver) || string.IsNullOrEmpty(recipient) || giver == recipient ||
                 !ConnectedProfile(giver, out var sender) || !ConnectedProfile(recipient, out var receiver) ||
                 !TryCheckpoint(giver, giverSave, out var sourceState) ||
@@ -29,7 +29,7 @@ namespace Workerborn
             int amount = ItemTransfer.Give(sourceState, receiverState, stack);
             if (amount <= 0)
             {
-                message = "들고 있는 물품이 없거나 받을 소지품 공간이 부족해요.";
+                message = "들고 있는 물품이 없거나 받을 소지품 공간이 부족하다.";
                 return false;
             }
             SaveCharacter(sender, sourceState, teleport: false);
@@ -38,7 +38,7 @@ namespace Workerborn
             {
                 giver = sender.id, recipient = receiver.id, itemId = stack.ItemId, quantity = amount
             };
-            message = $"{receiver.name}에게 {stack.Spec.Name} {amount:N0}개 건넸어요.";
+            message = $"{receiver.name}에게 {stack.Spec.Name} {amount:N0}개 건넸다.";
             return true;
         }
 

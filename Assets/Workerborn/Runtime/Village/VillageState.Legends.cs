@@ -44,7 +44,7 @@ namespace Workerborn
         public bool TryRecordLegend(string player, string name)
         {
             if (string.IsNullOrWhiteSpace(player) || !CanRecordLegend(player))
-                return Result(false, "아직 전설을 기록할 수 없어요.");
+                return Result(false, "아직 전설을 기록할 수 없다.");
             Legend = new WoodcuttingLegend
             {
                 founders = Legend.founders.Append(new LegendFounder
@@ -57,17 +57,17 @@ namespace Workerborn
                 }).ToArray(),
                 recognized = Legend.recognized
             };
-            return Result(true, "전설의 나무꾼 이야기가 세계의 기록에 남았어요.");
+            return Result(true, "전설의 나무꾼 이야기가 세계의 기록에 남았다.");
         }
 
         public bool TryProveLegend(string player)
         {
             if (string.IsNullOrWhiteSpace(player) || !CanProveLegend(player))
-                return Result(false, "지금 참가할 수 있는 전설의 시련이 없어요.");
+                return Result(false, "지금 참가할 수 있는 전설의 시련이 없다.");
             if (!Inventory.TryExchange(ItemIds.Timber, Rules.LegendTrialTimber, Rules.LegendRewardItem, 1))
-                return Result(false, "시련에 필요한 목재 또는 보상을 받을 공간을 확인해 주세요.");
+                return Result(false, "시련에 필요한 목재 또는 보상을 받을 공간을 확인하자.");
             Legend = new WoodcuttingLegend { founders = Legend.founders, recognized = Legend.recognized.Append(player).ToArray() };
-            return Result(true, "전설의 나무꾼으로 인정받았어요.");
+            return Result(true, "전설의 나무꾼으로 인정받았다.");
         }
 
         private static WoodcuttingLegend RestoreLegend(WoodcuttingLegend value)

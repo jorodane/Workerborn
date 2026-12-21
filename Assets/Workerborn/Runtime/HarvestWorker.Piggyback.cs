@@ -51,7 +51,7 @@ namespace Workerborn
             }
             if (IsLocallyControlled)
                 village.Hud.ShowActionBubble(this, village.Hud.Library.PutDownIcon, LeavePiggyback,
-                    "여기에 내려놓기  ·  바닥 우클릭으로 자리 선택", .26f, () => CarryPhase);
+                    "여기에 내려놓기  ·  바닥 우클릭으로 자리 선택", progress: () => CarryPhase);
             return true;
         }
 
@@ -126,9 +126,9 @@ namespace Workerborn
         internal bool TryLanding(Vector3 point, float yaw, out PlacementPose pose)
         {
             bool lying = Passenger != null && Passenger.CarriedUnconscious;
-            pose = new PlacementPose(point, yaw, "가까운 곳을 선택하세요");
+            pose = new PlacementPose(point, yaw, "가까운 곳을 선택하자");
             if (Passenger == null || ChangingCarry || !InReach(point, CarryLanding.MaxDistance)) return false;
-            pose = new PlacementPose(point, yaw, "여기에는 내려놓을 공간이 부족해요");
+            pose = new PlacementPose(point, yaw, "여기에는 내려놓을 공간이 부족하다");
             if (!SharesMap(point) || !TryRestFooting(point, lying ? GroundSleepRadius : SeatSpaceRadius, out var spot) ||
                 Vector3.ProjectOnPlane(spot - point, Vector3.up).sqrMagnitude > .01f || agent.Raycast(spot, out _)) return false;
             point = village.NavigationPosition(spot);

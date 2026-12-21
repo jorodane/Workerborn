@@ -82,7 +82,7 @@ namespace Workerborn
             if (HasProduction)
             {
                 if (!worker.CommandUseFacility(this) && worker.IsLocallyControlled)
-                    worker.Village.Hud.ShowToast("투입 자원이나 스태미나, 소지품 공간을 확인해 주세요.");
+                    worker.Village.Hud.ShowToast("투입 자원이나 스태미나, 소지품 공간을 확인하자.");
             }
             else
                 worker.CommandApproach(this);
@@ -102,7 +102,7 @@ namespace Workerborn
             var lines = new List<string>();
             foreach (var rule in AcceptanceRules())
                 lines.Add($"{ItemCatalog.Get(rule.Item).Name} ({Count(rule.Item):N0}/{rule.Capacity:N0})");
-            village.Hud.ShowToast(lines.Count > 0 ? $"{DisplayName}: {string.Join(", ", lines)}" : $"{DisplayName}: 사용할 자원이 설정되지 않았어요.");
+            village.Hud.ShowToast(lines.Count > 0 ? $"{DisplayName}: {string.Join(", ", lines)}" : $"{DisplayName}: 사용할 자원이 설정되지 않았다.");
         }
     }
 }

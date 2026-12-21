@@ -39,7 +39,7 @@ namespace Workerborn
             if (State.Supper != CampSupper.Fed || worker.IsResting || AwaitingWorldCommand) return;
             if (!worker.BeginGroundSleep(worker.transform.rotation))
             {
-                hud.ShowToast("불 옆에 누울 공간을 확보해 주세요.");
+                hud.ShowToast("불 옆에 누울 공간을 확보해야 한다.");
                 return;
             }
             StartCoroutine(RestUntilMorning());
@@ -63,7 +63,7 @@ namespace Workerborn
                 return;
             if (CurrentInterior != null || InRebirthZone)
             {
-                hud.ShowToast("밖에서 불을 피울 자리를 찾아보세요.");
+                hud.ShowToast("밖에서 불을 피울 자리를 찾아보자.");
                 return;
             }
             worker.Cancel();
@@ -72,13 +72,9 @@ namespace Workerborn
             hud.CloseWorldContext();
             ignition = IgnitionStep.Choose;
             var choices = State.Rules.IgnitionRecipes.Where(r => r != null && r.Valid && r.rank <= State.RankOf(SkillId.Ignition))
-                .OrderBy(r => r.rank).Select(r =>
-                {
-                    int count = State.Inventory.AvailableCount(r.material);
-                    return new SkillChoice(r.id, r.title, Settings.FindSkill(SkillId.Ignition)?.ChoiceIcon(r.id),
-                        new[] { QuestObjective.Item(r.material, count, r.quantity) }, "배치하기", count >= r.quantity,
-                        () => AimFire(r));
-                }).ToArray();
+                .OrderBy(r => r.rank).Select(r => new SkillChoice(r.id, r.title, Settings.FindSkill(SkillId.Ignition)?.ChoiceIcon(r.id),
+                    new[] { new MaterialRequirement { itemId = r.material, quantity = r.quantity } }, "배치하기",
+                    () => AimFire(r))).ToArray();
             hud.BeginChoice(SkillId.Ignition, choices, CancelIgnition);
         }
 
@@ -102,7 +98,7 @@ namespace Workerborn
             }, pose =>
             {
                 aimedPose = pose;
-                hud.FireHint(pose == null ? "평평한 땅이나 시설을 고르세요.  ·  Esc 취소" :
+                hud.FireHint(pose == null ? "평평한 땅이나 시설을 고르자.  ·  Esc 취소" :
                     pose.Value.Obstacle ?? (pose.Value.Socket ? "클릭해서 시설에 불붙이기  ·  Esc 취소" :
                     $"클릭 배치  ·  Q / E 회전 {pose.Value.Yaw:0}°  ·  Esc 취소"));
             });
@@ -175,7 +171,7 @@ namespace Workerborn
                         StartFire();
                     else if (worker.Action != WorkerAction.Moving)
                     {
-                        hud.ShowToast("불 앞에 앉을 수 없어요.");
+                        hud.ShowToast("불 앞에 앉을 수 없다.");
                         CancelIgnition();
                     }
                     break;
@@ -201,7 +197,7 @@ namespace Workerborn
             if (fixture != null)
             {
                 if (string.IsNullOrEmpty(fixture.IgnitionId))
-                    return "이 시설에는 불을 붙일 수 없어요.";
+                    return "이 시설에는 불을 붙일 수 없다.";
                 source.facility = fixture.IgnitionId;
                 var anchor = fixture.FlameAnchor.position;
                 source.point = new FirePoint(anchor.x, anchor.z);
@@ -210,7 +206,7 @@ namespace Workerborn
             {
                 position = FirePosition(source);
                 if (RestSpaceInUse(worker, position, .48f) || !TrackingGroundBounds.Contains(new Vector2(position.x, position.z)))
-                    return "비어 있는 땅을 고르세요.";
+                    return "비어 있는 땅을 고르자.";
             }
             return State.IgnitionObstacle(source);
         }
@@ -220,7 +216,7 @@ namespace Workerborn
             var center = FirePosition(source);
             if (string.IsNullOrEmpty(source.facility) && !worker.TryRestFooting(center, .5f, out _))
             {
-                hud.ShowToast("이곳은 모닥불을 놓기 어려워요.");
+                hud.ShowToast("이곳은 모닥불을 놓기 어렵다.");
                 return false;
             }
             Vector3 toward = worker.StandingPosition - center;
@@ -229,7 +225,7 @@ namespace Workerborn
                 toward = Vector3.back;
             if (!worker.TryRestBeside(center, toward.normalized * 1.08f, HarvestWorker.GroundSitRadius, out fireSeat))
             {
-                hud.ShowToast("불 앞에 앉을 공간이 필요해요.");
+                hud.ShowToast("불 앞에 앉을 공간이 필요하다.");
                 return false;
             }
             fireTarget = source;
@@ -251,7 +247,7 @@ namespace Workerborn
             if (!worker.SitOnGround())
             {
                 CancelIgnition();
-                hud.ShowToast("앉을 자리가 비좁아요.");
+                hud.ShowToast("앉을 자리가 비좁다.");
                 return;
             }
             ignition = IgnitionStep.Starting;
@@ -289,7 +285,7 @@ namespace Workerborn
             ignition = IgnitionStep.Seating;
             fanTimes.Clear();
             fanAnimation = worker.GetComponent<WorkerAnimation>();
-            hud.FireHint("자리에 앉으면 클릭해서 바람을 넣으세요.");
+            hud.FireHint("자리에 앉으면 클릭해서 바람을 넣자.");
         }
 
         private void UpdateFanning()

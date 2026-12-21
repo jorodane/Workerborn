@@ -67,7 +67,7 @@ namespace Workerborn
             drops = Array.Empty<GroundDropSave>();
             acquired = null;
             cutProgress = 0;
-            message = "지금은 이 나무 작업을 할 수 없어요.";
+            message = "지금은 이 나무 작업을 할 수 없다.";
             if (timber == null || !connected.Contains(identity) || !TryCheckpoint(identity, save, out var state))
                 return TimberResult.Rejected;
             var player = profiles[identity];

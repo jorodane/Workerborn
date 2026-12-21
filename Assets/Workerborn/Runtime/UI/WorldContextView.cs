@@ -12,6 +12,7 @@ namespace Workerborn
         [SerializeField] private RectTransform actions;
         [SerializeField, Min(0)] private float headerHeight = 28f;
         private readonly List<WorldContextAction> choices = new List<WorldContextAction>();
+        private readonly List<(UiActionView button, Func<string> reason)> conditions = new();
         private WorldTargetReference target;
         private Ray pointerRay;
         private NpcActivity shownActivity;
@@ -65,6 +66,7 @@ namespace Workerborn
             var shownTarget = target;
             var valid = menuValid;
             targetName.text = title;
+            conditions.Clear();
             InventoryWindowView.Clear(actions);
             if (options.Count == 0)
                 return false;
@@ -85,10 +87,20 @@ namespace Workerborn
                 button.Bind(selected.Label, () =>
                 {
                     bool allowed = Allowed();
+                    if (allowed && selected.BlockedReason?.Invoke() is { Length: > 0 } reason)
+                    {
+                        button.SetAvailability(reason);
+                        return;
+                    }
                     Hud.CloseWorldContext();
                     if (allowed)
                         selected.Select?.Invoke();
                 });
+                if (selected.BlockedReason != null)
+                {
+                    conditions.Add((button, selected.BlockedReason));
+                    button.SetAvailability(selected.BlockedReason());
+                }
                 if (selected.Swatch.HasValue)
                     button.ShowSwatch(selected.Swatch.Value);
             }
@@ -107,15 +119,19 @@ namespace Workerborn
             if (IsActionMenu)
             {
                 if (!MenuValid)
+                {
                     Hud.CloseWorldContext();
+                    return;
+                }
+            }
+            else if (!IsEmoteMenu && (target.Target == null || Game.ControlsBlocked))
+            {
+                Hud.CloseWorldContext();
                 return;
             }
-            if (IsEmoteMenu)
-                return;
-            var subject = target.Target;
-            if (subject == null || Game.ControlsBlocked)
-                Hud.CloseWorldContext();
-            else if (subject is VillageInteractable npc &&
+            foreach (var condition in conditions)
+                condition.button.SetAvailability(condition.reason());
+            if (target.Target is VillageInteractable npc &&
                 (npc.CurrentActivity != shownActivity || Game.State.Day != shownDay || (Game.JobFor(npc)?.IsOpen(Game.State) == true) != shownJobHours))
                 Show(npc, pointerRay);
         }

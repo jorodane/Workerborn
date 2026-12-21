@@ -190,6 +190,9 @@ namespace Workerborn
     [Serializable]
     internal sealed class WalkRescue
     {
+        [Tooltip("Stop after the companion finishes this line and wait for Next after the fall. Zero starts the fall at pickup.")]
+        [Min(0)] public int collapseOnLine;
+        [Tooltip("Number of confirmed lines before the carrier starts helping.")]
         [Min(0)] public int afterLines;
         public string passenger;
         [Tooltip("Leave empty for the player to carry this companion.")]

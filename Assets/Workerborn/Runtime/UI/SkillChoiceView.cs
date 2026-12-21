@@ -11,25 +11,28 @@ namespace Workerborn
     internal readonly struct SkillChoice
     {
         internal readonly string Id, Title, Verb;
-        internal readonly QuestObjective[] Materials;
+        internal readonly MaterialRequirement[] Materials;
         internal readonly Sprite Icon;
         internal readonly Action Confirm;
-        internal readonly bool Available;
+        internal readonly string BlockedReason;
 
-        internal SkillChoice(string id, string title, Sprite icon, QuestObjective[] materials, string verb, bool available, Action confirm)
+        internal SkillChoice(string id, string title, Sprite icon, MaterialRequirement[] materials, string verb, Action confirm, string blockedReason = null)
         {
             Id = id;
             Title = title;
             Icon = icon;
             Materials = materials;
             Verb = verb;
-            Available = available;
+            BlockedReason = blockedReason;
             Confirm = confirm;
         }
     }
 
     internal sealed class SkillChoiceView : MaskableGraphic
     {
+        private Action refresh;
+        internal void RefreshCosts() => refresh?.Invoke();
+
         internal static GameObject Show(VillageHud hud, RectTransform canvas, TMP_Text style, IReadOnlyList<SkillChoice> choices)
         {
             var disc = VillageUiElements.Rect("Skill selection", canvas, 0, 0, 320, 320);
@@ -51,20 +54,28 @@ namespace Workerborn
                 index = (index + choices.Count + offset) % choices.Count;
                 var choice = choices[index];
                 title.text = choice.Title;
-                float width = Mathf.Min(231, 59 * choice.Materials.Length - 5);
-                float height = cost.Show(hud.Owner, choice.Materials, width);
+                var inventory = hud.Owner.State.Inventory;
+                var materials = Array.ConvertAll(choice.Materials, item => QuestObjective.Item(
+                    item.itemId, inventory.AvailableCount(item.itemId), item.quantity));
+                float width = Mathf.Clamp(59 * materials.Length - 5, 0, 231);
+                float height = cost.Show(hud.Owner, materials, width);
                 cost.Rect.anchoredPosition = new Vector2((320 - width) * .5f, -153);
                 confirm.GetComponent<RectTransform>().anchoredPosition = new Vector2(88, -160 - height);
                 icon.sprite = choice.Icon;
                 confirm.name = choice.Id;
-                confirm.Bind(choice.Verb, choice.Confirm, choice.Available);
+                string blocked = choice.BlockedReason;
+                foreach (var item in materials)
+                    if (!item.Complete)
+                        blocked ??= $"{ItemCatalog.Get(item.ItemId).Name} {item.Required - item.Owned}개가 더 필요하다.";
+                confirm.Bind(choice.Verb, choice.Confirm, blocked);
             }
             if (choices.Count > 1)
             {
                 VillageUiElements.Button(hud, disc, "Previous", 59, 87, 44, 36).Bind("‹", () => Display(-1));
                 VillageUiElements.Button(hud, disc, "Next", 217, 87, 44, 36).Bind("›", () => Display(1));
             }
-            Display(0);
+            background.refresh = () => Display(0);
+            background.RefreshCosts();
             return disc.gameObject;
         }
 

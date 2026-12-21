@@ -149,18 +149,15 @@ namespace Workerborn
         private Func<float> bubbleProgress;
         private Sprite bubbleIcon;
         private UiHoverHint bubbleHint;
-        private float bubbleLift;
-        private float skillWorldHeight;
 
         internal void ShowActionBubble(object owner, Sprite icon, Action cancel, string hint = null,
-            float lift = 0f, Func<float> progress = null)
+            Func<float> progress = null)
         {
             bubbleOwner = owner;
             bubbleIcon = icon;
             cancelBubble = cancel;
             bubbleProgress = progress;
             bubbleHint.Text = hint;
-            bubbleLift = lift;
             skillBubble.SetAsLastSibling();
         }
 
@@ -172,7 +169,6 @@ namespace Workerborn
             cancelBubble = null;
             bubbleProgress = null;
             bubbleHint.Text = null;
-            bubbleLift = 0f;
         }
 
         private bool CancelSkill()
@@ -195,7 +191,6 @@ namespace Workerborn
             bubbleHint = skillBubble.gameObject.AddComponent<UiHoverHint>();
             balloon.GetComponent<Image>().raycastTarget = true;
             cancel.onClick.AddListener(() => CancelSkill());
-            skillWorldHeight = balloon.WorldHeight;
             skillBubble.gameObject.SetActive(false);
             var tooltip = Instantiate(library.WorldTooltip, transform);
             hoverTip = tooltip.Rect;
@@ -238,6 +233,17 @@ namespace Workerborn
         }
 
         private readonly List<(CanvasGroup Group, float Alpha, bool Raycasts)> hiddenWalkWidgets = new();
+
+        internal void ShowWalkTask(bool show)
+        {
+            if (questProgress == null) return;
+            foreach (var hidden in hiddenWalkWidgets)
+                if (hidden.Group != null && hidden.Group.gameObject == questProgress.gameObject)
+                {
+                    hidden.Group.alpha = show ? hidden.Alpha : 0f;
+                    hidden.Group.blocksRaycasts = show && hidden.Raycasts;
+                }
+        }
 
         internal void SetWalkHudHidden(bool active)
         {
@@ -469,7 +475,7 @@ namespace Workerborn
                     skillBalloon.SetWorkSteps(steps.Confirmed, steps.Next, worker.WorkSequence);
                 else
                     skillBalloon.SetProgress(worker.DisplayedWorkProgress);
-                PlaceWorld(skillBubble, worker.transform.position + Vector3.up * (skillWorldHeight + bubbleLift));
+                PositionSkillBubble(worker);
             }
 
             var target = game.Targeting != null ? game.Targeting.CurrentTarget : null;
@@ -479,7 +485,7 @@ namespace Workerborn
             {
                 TimberThrowAim.Ready => "던지기",
                 TimberThrowAim.OutOfRange => "범위 초과",
-                TimberThrowAim.NoGround => "바닥을 선택하세요",
+                TimberThrowAim.NoGround => "바닥을 고르자",
                 _ => target != null && target.CanInteract && worker.CanRequestInteraction(target) ? target.InteractionVerbFor(worker) : null
             };
             var hoveredUi = game.Targeting != null ? game.Targeting.HoveredUi : null;
@@ -489,21 +495,24 @@ namespace Workerborn
             if (hoveredNameplate != null && hoveredNameplate.IsQuestLabel(hoveredUi) &&
                 QuestLabelFor(hoveredNameplate.Subject) is { } questCue)
                 questList = hoveredNameplate.IsJobLabel(hoveredUi) ? $"아르바이트: {questCue.JobTitle}" : questCue.Details;
+            var hover = hoveredUi != null ? hoveredUi.GetComponentInParent<UiHoverHint>() : null;
+            bool disabledHint = hover != null && !string.IsNullOrEmpty(hover.Text) &&
+                hover.TryGetComponent<Button>(out var button) && !button.IsInteractable();
             if (WorkerbornInput.TryGetPointerPosition(out var pointer) &&
-                (questList ?? (hoveredUi != null ? hoveredUi.GetComponentInParent<UiHoverHint>()?.Text : null) ?? questTrackingButton?.Hint ?? NavigationHintAt(pointer) ?? ConversationSharingHint(pointer)) is { } hint)
+                (questList ?? hover?.Text ?? questTrackingButton?.Hint ?? NavigationHintAt(pointer) ?? ConversationSharingHint(pointer)) is { } hint)
             {
                 verb = hint;
                 if (hoverTip.GetSiblingIndex() != CanvasRect.childCount - 1)
                     hoverTip.SetAsLastSibling();
             }
-            if (IsHoldingItem)
+            if (IsHoldingItem && !disabledHint)
                 verb = Measuring ? null : HeldTransferHint(target);
             bool show = !string.IsNullOrEmpty(verb) && skillShortcutGhost == null;
             hoverTip.gameObject.SetActive(show);
             if (show)
             {
                 var tooltip = hoverTip.GetComponent<WorldTooltipView>();
-                tooltip.ShowText(verb, questList != null, CanvasRect.rect.width);
+                tooltip.ShowText(verb, questList != null || disabledHint, CanvasRect.rect.width);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, WorkerbornInput.Point, null, out var cursor);
                 var offset = tooltip.CursorOffset;
                 Vector2 at = cursor + offset;
@@ -538,6 +547,28 @@ namespace Workerborn
                     game.Targeting?.UiAt(pointer) == hint.button.gameObject)
                     return Locale.Text(hint.label);
             return null;
+        }
+
+        private void PositionSkillBubble(HarvestWorker worker)
+        {
+            // A fixed height in metres separates the bubble from the head at
+            // close zoom. Project the animated head, then leave room for the name.
+            if (!PickupNames.TryProject(game, CanvasRect, worker.StandingPosition, worker.ConversationNamePosition,
+                out var anchor, out _))
+            {
+                skillBubble.gameObject.SetActive(false);
+                return;
+            }
+            if (worker.Passenger is { } rider && PickupNames.TryProject(game, CanvasRect, worker.StandingPosition,
+                    rider.ConversationNamePosition, out var other, out _))
+                anchor.y = Mathf.Max(anchor.y, other.y);
+            float clearance = localOverhead != null
+                ? localOverhead.Nameplate.Rect.rect.height * .5f + localOverhead.Nameplate.VisibleHealthHeight : 0f;
+            var canvas = CanvasRect.rect;
+            var size = skillBubble.rect.size;
+            anchor.x = Mathf.Clamp(anchor.x, canvas.xMin + size.x * .5f, canvas.xMax - size.x * .5f);
+            anchor.y = Mathf.Min(anchor.y + clearance + 6f, canvas.yMax - size.y - 4f);
+            skillBubble.anchoredPosition = anchor - canvas.min;
         }
 
         private void PlaceWorld(RectTransform rect, Vector3 position)
@@ -958,7 +989,7 @@ namespace Workerborn
                 CancelItemDrag();
             if (MaximumShopSell(item.Id) == 0)
             {
-                ShowToast("이 물건은 판매할 수 없습니다.");
+                ShowToast("이 물건은 판매할 수 없다.");
                 return;
             }
             bool warn = quick && game.Settings.FindItem(item.ItemId)?.ConfirmQuickSale == true;

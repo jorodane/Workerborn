@@ -25,7 +25,7 @@ namespace Workerborn
 
         private void MountCommand(string identity, SessionPacket packet, Connection connection)
         {
-            string message = "탑승 상태를 다시 확인해 주세요.";
+            string message = "탑승 상태를 다시 확인하자.";
             bool changed = authority.Checkpoint(identity, packet.character) && authority.TryChangeMount(identity, packet.argument, out message);
             SendProfile(identity, connection, message, packet.request, false, false, mounts: authority.Mounts());
             if (changed)

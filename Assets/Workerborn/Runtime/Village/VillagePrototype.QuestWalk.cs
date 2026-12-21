@@ -22,7 +22,7 @@ namespace Workerborn
             worker.SharesMap(leader.StandingPosition) && worker.InReach(leader.StandingPosition, WalkSpeechRange)
             ? activeQuestWalk : null;
 
-        private HarvestWorker QuestResident(string id) =>
+        internal HarvestWorker QuestResident(string id) =>
             string.IsNullOrWhiteSpace(id) ? null : FindCharacter(State.Rules.ResidentId(id));
 
         private QuestDefinition WalkToResume()
@@ -191,6 +191,14 @@ namespace Workerborn
         {
             objective = default;
             leader = null;
+            // The checkpoint is already passed during drop-off. The action
+            // still belongs to this walk until everyone has been set down.
+            if (activeQuestWalk?.WalkQuest == quest && TryWalkTask(out var task, out var subject))
+            {
+                objective = new QuestObjective(task);
+                leader = subject;
+                return true;
+            }
             if (!TryGetWalkObjective(quest, out var progress))
                 return false;
             var resident = QuestResident(quest.WalkAndTalk.CharacterId);
@@ -226,7 +234,9 @@ namespace Workerborn
                 if (!DescribeQuestWalk(quest, out var objective, out _))
                     continue;
                 int index = quests.FindIndex(progress => progress.Page == quest.Page);
-                if (index >= 0)
+                if (index >= 0 && WalkTaskPage == quest.Page)
+                    quests[index] = new QuestProgress(quest.Page, quest.Title, quest.Importance, QuestProgressStatus.Active, new[] { objective });
+                else if (index >= 0)
                     quests[index] = quests[index].WithWalkObjective(objective);
                 else if (!objective.Complete)
                     quests.Add(new QuestProgress(quest.Page, quest.Title, quest.Importance, QuestProgressStatus.Active, new[] { objective }));
@@ -278,7 +288,12 @@ namespace Workerborn
                 return;
             }
             var checkpoint = walk.CheckpointAt(progress.checkpoint);
-            if (checkpoint != null && AwaitWalkRescue(checkpoint, progress.nextLine)) return;
+            if (checkpoint != null && checkpoint.Rescues.Length > 0)
+            {
+                var gate = UpdateWalkRescue(interaction, checkpoint, progress.nextLine);
+                interaction.BlockWalkLine(gate == WalkGate.Action);
+                if (gate != WalkGate.Continue) return;
+            }
             if (checkpoint == null || progress.nextLine < checkpoint.RequiredLineCount ||
                 !State.PassQuestWalkCheckpoint(progress, checkpoint.RequiredLineCount,
                     target.Routine != null && target.Routine.WalkPartyArrived(checkpoint, worker) &&
@@ -342,7 +357,7 @@ namespace Workerborn
 
         internal bool AdvanceWalkLine(ConversationInteraction interaction)
         {
-            if (pausedFor != null || interaction == null || interaction != activeQuestWalk || !interaction.ConfirmWalkLine())
+            if (interaction == null || interaction != activeQuestWalk || !interaction.ConfirmWalkLine())
                 return false;
             if (interaction.TryAdvanceLine(out var actor, out var line))
                 interaction.PlayLineGesture(actor, line, ConversationInteraction.GestureSeconds(line));

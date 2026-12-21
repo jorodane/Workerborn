@@ -103,7 +103,7 @@ namespace Workerborn
             surface.rectTransform.pivot = new Vector2(.5f, .5f);
             surface.color = new Color(1, 1, 1, .001f);
             surface.Release = Hud.ReleaseMeasure;
-            surface.Miss = () => Hud.ShowToast("솥 위에서 한 번에 움직여 주세요.");
+            surface.Miss = () => Hud.ShowToast("솥 위에서 한 번에 움직이자.");
             surface.MoveTool = MoveTool;
             surface.StopTool = StopTool;
             book = new RecipeBookView(game, hud, Rect, style, dish =>
@@ -214,39 +214,45 @@ namespace Workerborn
                 if (!Rules.Supports(guide, pot.vessel)) guide = null;
                 if (book.Root.gameObject.activeSelf) book.Refresh();
             }
-            recipes.gameObject.SetActive(pot.Mounted);
-            bool enabled = !busy && !eating;
-            bool adding = pot.Mounted && !pot.Cooking && !pot.Ready && enabled;
+            recipes.gameObject.SetActive(pot.Mounted && Rules.recipes.Any(recipe =>
+                state.KnowsRecipe(recipe) && Rules.Supports(recipe, pot.vessel)));
+            string wait = busy ? "앞선 작업이 아직 끝나지 않았다." : eating ? "아직 먹는 중이다." : null;
+            string locked = wait ?? (!pot.Mounted ? "먼저 솥을 걸어야 한다." : pot.Cooking ? "아직 조리 중이다." :
+                pot.Ready ? "완성한 요리를 먼저 담아야 한다." : null);
+            string heat = locked ?? (!lit ? "먼저 불을 피워야 한다." : null);
+            bool enabled = wait == null;
             var dish = Rules.Dish(pot.Ready ? pot.output.id : pot.recipe);
             CookingMotion? motion = pot.Cooking ? dish.steps[pot.step].motion : null;
             bool simmer = pot.Ready && dish.category != CookingCategory.Cold &&
                 pot.output.preparation?.Any(p => p.cooked < 100) == true;
             if (simmer) motion = dish.steps.Last().motion;
-            title.text = (pot.Mounted ? ItemCatalog.Get(pot.vessel).Name : "간이 조리대") + (lit ? "  ·  불이 타고 있어요" : "  ·  불이 꺼졌어요");
+            title.text = (pot.Mounted ? ItemCatalog.Get(pot.vessel).Name : "간이 조리대") + (lit ? "  ·  불이 타고 있다" : "  ·  불이 꺼졌다");
             quantity.text = pot.Mounted ? $"{pot.Volume:N0} / {pot.Capacity:N0} mL  ·  {VesselGauge.Percent(pot.Volume, pot.Capacity)}" : "솥 없음";
             if (pot.Mounted) potGauge.Show(pot.Ready ? pot.output.id : pot.inputs.FirstOrDefault().id, pot.Volume, pot.Capacity);
             else potGauge.Hide();
             contents.text = pot.Ready ? $"{dish.title}   ·   {pot.Volume / Rules.servingMl}그릇" :
                 guide != null ? guide.title + "   현재 / 목표\n" + guide.Percentages(Rules, pot) :
-                pot.Volume == 0 ? "가방에서 재료를 골라 넣으세요." :
+                pot.Volume == 0 ? "가방에서 재료를 골라 넣자." :
                 string.Join("  ·  ", pot.inputs.GroupBy(i => i.id).Select(g => $"{Rules.Name(g.Key)} {g.Sum(i => i.ml)} mL"));
-            instruction.text = !lit ? "불을 먼저 피워 주세요." : pot.Ready ?
-                (simmer ? "솥에서 한 번 더 저어 익히거나 그릇에 담으세요." : "빈 용기를 길게 눌러 덜어내세요.") :
+            instruction.text = !lit ? "불을 먼저 피워야 한다." : pot.Ready ?
+                (simmer ? "솥에서 한 번 더 저어 익히거나 그릇에 담자." : "빈 용기를 길게 눌러 덜어내자.") :
                 motion switch
                 {
-                    CookingMotion.Slice => "손질하기   ·   솥 위에서 아래로 길게 그으세요.",
-                    CookingMotion.Flip => "뒤집기   ·   솥 위에서 위로 밀어 올리세요.",
-                    CookingMotion.Stir => "끓이기   ·   솥 안을 한 바퀴 저어 주세요.",
-                    _ => "재료 넣기   ·   용기를 길게 누르면 붓거나 덜어낼 수 있어요."
+                    CookingMotion.Slice => "손질하기   ·   솥 위에서 아래로 길게 긋자.",
+                    CookingMotion.Flip => "뒤집기   ·   솥 위에서 위로 밀어 올리자.",
+                    CookingMotion.Stir => "끓이기   ·   솥 안을 한 바퀴 젓자.",
+                    _ => "재료 넣기   ·   용기를 길게 누르면 붓거나 덜어낼 수 있다."
                 };
             bool utensil = pot.supplied && !pot.ladleTaken || inventory.AvailableCount(Rules.ladle) > 0;
-            if (motion.HasValue && !utensil) instruction.text = "젓거나 손질할 도구가 필요해요.";
+            if (motion.HasValue && !utensil) instruction.text = "젓거나 손질할 도구가 필요하다.";
             if (!utensil || !lit) motion = null;
             surface.Finish = path => Send(simmer ? CookingAction.CookLonger : CookingAction.Gesture, path: path);
             takeJug.gameObject.SetActive(pot.supplied && !pot.jugTaken);
-            takeJug.Bind("물통 챙기기", () => Send(CookingAction.TakeJug), enabled);
+            takeJug.Bind("물통 챙기기", () => Send(CookingAction.TakeJug),
+                wait ?? (inventory.CanAdd(ItemIds.WaterJug, 1) ? null : "가방에 물통을 놓을 자리가 없다."));
             takeLadle.gameObject.SetActive(pot.supplied && !pot.ladleTaken);
-            takeLadle.Bind("국자 꺼내기", () => Send(CookingAction.TakeLadle), enabled);
+            takeLadle.Bind("국자 꺼내기", () => Send(CookingAction.TakeLadle),
+                wait ?? (inventory.CanAdd(Rules.ladle, 1) ? null : "가방에 국자를 놓을 자리가 없다."));
             bool snow = pot.Count(VesselContents.Snow) > 0;
             if (pot.Ready)
             {
@@ -254,26 +260,30 @@ namespace Workerborn
                 int count = Math.Min(empty, pot.Volume / Rules.servingMl);
                 bool limited = empty * Rules.servingMl < pot.Volume;
                 primary.Bind(limited ? $"{count}그릇 담기" : "모두 담기",
-                    () => Send(CookingAction.PortionAll, limited ? count : 0), enabled && empty > 0);
+                    () => Send(CookingAction.PortionAll, limited ? count : 0),
+                    wait ?? (empty == 0 ? "요리를 담을 빈 그릇이 없다." : null));
             }
-            else if (snow) primary.Bind("눈 녹이기", () => Send(CookingAction.Melt), adding && lit);
-            else primary.Bind(pot.Cooking ? "조리 중" : "조리 시작", () => Send(CookingAction.Begin), adding && lit && pot.Volume > 0);
-            if (pot.Volume == 0) secondary.Bind("솥 챙기기", () => Send(CookingAction.Pack), adding);
-            else secondary.Bind("마지막 재료 빼기", () => Send(CookingAction.Undo), adding);
+            else if (snow) primary.Bind("눈 녹이기", () => Send(CookingAction.Melt), heat);
+            else primary.Bind(pot.Cooking ? "조리 중" : "조리 시작", () => Send(CookingAction.Begin),
+                heat ?? (pot.Volume == 0 ? "먼저 재료를 넣어야 한다." :
+                    Rules.Match(pot) == null ? "재료의 비율과 최소량을 확인하자." : null));
+            if (pot.Volume == 0) secondary.Bind("솥 챙기기", () => Send(CookingAction.Pack), locked);
+            else secondary.Bind("마지막 재료 빼기", () => Send(CookingAction.Undo), locked);
             clear.Bind(confirmClear ? "한 번 더 눌러 버리기" : "내용물 버리기", () =>
             {
                 if (confirmClear) Send(CookingAction.Discard);
                 else confirmClear = dirty = true;
-            }, enabled && pot.Volume > 0);
+            }, wait ?? (pot.Volume == 0 ? "버릴 내용물이 없다." : null));
             surface.Measure = null;
-            Pantry(pot, adding, enabled);
+            Pantry(pot, locked, wait);
             surface.Display(motion, enabled);
             if (surface.Measure != null)
-                instruction.text = "솥을 길게 눌러 양을 조절하세요.  ·  선택한 용기를 다시 짧게 누르면 내려놓아요.";
+                instruction.text = "솥을 길게 눌러 양을 조절하자.  ·  선택한 용기를 다시 짧게 누르면 내려놓는다.";
         }
 
-        private void Pantry(KitchenState pot, bool adding, bool enabled)
+        private void Pantry(KitchenState pot, string locked, string wait)
         {
+            bool adding = locked == null, enabled = wait == null;
             var entries = inventory.Entries.Where(e => !e.IsListed && (!pot.Mounted ? e.Spec.Cookware :
                 e.Spec.IngredientMl > 0 || e.Spec.CapacityMl > 0 || e.ItemId == ItemIds.Salt)).ToArray();
             int pages = Math.Max(1, (entries.Length + Slots - 1) / Slots);
@@ -286,7 +296,7 @@ namespace Workerborn
             bool edible = held != null && Game.State.CanConsume(held);
             eat.gameObject.SetActive(edible);
             if (edible) eat.Bind(held.Condition.contents.id == VesselContents.Water ? "마시기" : "먹기",
-                () => Game.Worker.CommandEat(held.Id), enabled);
+                () => Game.Worker.CommandEat(held.Id), wait);
             for (int i = 0; i < Slots; i++)
             {
                 var entry = entries.ElementAtOrDefault(page * Slots + i);
@@ -300,11 +310,11 @@ namespace Workerborn
                 icons[i].sprite = Game.Settings.FindItem(entry.ItemId)?.Icon;
                 icons[i].enabled = icons[i].sprite != null;
                 button.name = "Entry " + entry.Id;
-                button.Bind("", () => { }, enabled);
+                button.Bind("", () => { }, wait);
                 if (!pot.Mounted)
                 {
                     names[i].text = "솥 걸기";
-                    button.Bind("", () => Send(CookingAction.Mount, entry: entry.Id), enabled);
+                    button.Bind("", () => Send(CookingAction.Mount, entry: entry.Id), wait);
                 }
                 else if (entry.Spec.CapacityMl > 0)
                 {
@@ -344,8 +354,10 @@ namespace Workerborn
                 {
                     bool salt = entry.ItemId == ItemIds.Salt;
                     names[i].text = entry.Spec.Name + (salt ? $"  {entry.Quantity} mL\n간하기" : $" × {entry.Quantity}\n넣기");
-                    button.Bind("", () => Send(salt ? CookingAction.Season : CookingAction.Add, 1, entry.Id),
-                        adding && (salt ? pot.Volume > 0 : pot.Volume + entry.Spec.IngredientMl <= pot.Capacity));
+                    string reason = salt
+                        ? pot.Volume == 0 ? "먼저 재료를 넣어야 한다." : !pot.CanSeason ? "소금을 더 넣을 수 없다." : null
+                        : pot.Volume + entry.Spec.IngredientMl > pot.Capacity ? "솥에 더 들어갈 자리가 없다." : null;
+                    button.Bind("", () => Send(salt ? CookingAction.Season : CookingAction.Add, 1, entry.Id), locked ?? reason);
                 }
             }
         }

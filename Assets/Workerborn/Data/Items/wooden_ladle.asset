@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: wooden_ladle
   displayName: 나무 국자
-  description: 가방에서 집어 눈밭이나 용기를 길게 누르세요. 비었으면 푸고 내용물이 있으면 붓습니다.
+  description: 가방에서 집어 눈밭이나 용기를 길게 누르자. 비었으면 푸고 내용물이 있으면 붓는다.
   icon: {fileID: 21300000, guid: 0f6e32ab08b841c5bde14032884297d1, type: 3}
   worldPrefab: {fileID: 5902921102807965786, guid: 3262799ca9121964cbdfd66423fd0b1a, type: 3}
   width: 1

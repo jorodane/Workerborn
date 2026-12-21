@@ -60,7 +60,7 @@ namespace Workerborn
                     pending.Recipient == identity || pending.Giver == receiver.identity || pending.Recipient == receiver.identity) ||
                 !authority.Checkpoint(identity, packet.character))
             {
-                SendProfile(identity, connection, "지금은 이 대상에게 물품을 전달할 수 없어요.", packet.request, false, false);
+                SendProfile(identity, connection, "지금은 이 대상에게 물품을 전달할 수 없다.", packet.request, false, false);
                 return;
             }
             var handoff = new PendingHandoff
@@ -78,7 +78,7 @@ namespace Workerborn
             {
                 var peer = handoff.RecipientConnection;
                 if (peer == null || !Send(peer, offer))
-                    FailHandoff(handoff, "받는 캐릭터가 접속해 있지 않아요.");
+                    FailHandoff(handoff, "받는 캐릭터가 접속해 있지 않는다.");
             }
         }
 
@@ -114,12 +114,12 @@ namespace Workerborn
                 pending.Recipient != identity || pending.RecipientConnection != connection)
             {
                 if (reply.request != 0)
-                    SendProfile(identity, connection, "물품 전달 요청이 종료됐어요.", reply.request, false, false);
+                    SendProfile(identity, connection, "물품 전달 요청이 종료됐다.", reply.request, false, false);
                 return;
             }
             pendingHandoffs.Remove(pending.Token);
             ItemHandoffReceipt receipt = null;
-            string message = "받는 캐릭터가 다른 작업을 처리 중이에요. 다시 시도해 주세요.";
+            string message = "받는 캐릭터가 다른 작업을 처리 중이다. 다시 시도해야 한다.";
             bool success = reply.request > 0 && reply.character != null && Time.unscaledTime <= pending.Deadline &&
                 CurrentHandoffParticipant(pending.Giver, pending.GiverConnection) &&
                 CurrentHandoffParticipant(identity, pending.RecipientConnection) &&
@@ -130,7 +130,7 @@ namespace Workerborn
             if (reply.request > 0)
             {
                 string receiverMessage = success
-                    ? $"{authority.Profile(pending.Giver).name}에게서 {ItemCatalog.Get(receipt.itemId).Name} {receipt.quantity:N0}개 받았어요."
+                    ? $"{authority.Profile(pending.Giver).name}에게서 {ItemCatalog.Get(receipt.itemId).Name} {receipt.quantity:N0}개 받았다."
                     : null;
                 SendProfile(identity, connection, receiverMessage, reply.request, success, false, itemHandoff: receipt);
             }
@@ -164,7 +164,7 @@ namespace Workerborn
             foreach (var pending in pendingHandoffs.Values.Where(pending => now >= pending.Deadline ||
                 !CurrentHandoffParticipant(pending.Giver, pending.GiverConnection) ||
                 !CurrentHandoffParticipant(pending.Recipient, pending.RecipientConnection)).ToArray())
-                FailHandoff(pending, "물품 전달 시간이 지났어요. 다시 시도해 주세요.");
+                FailHandoff(pending, "물품 전달 시간이 지났다. 다시 시도해야 한다.");
         }
     }
 }

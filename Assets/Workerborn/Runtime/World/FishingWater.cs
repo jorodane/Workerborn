@@ -35,7 +35,7 @@ namespace Workerborn
                 {
                     if (BeginInteraction(village.Worker))
                         village.Worker.CommandFish(this, point);
-                }));
+                }, blockedReason: () => village.HarvestObstacle(this)));
         }
 
         private bool TryGetCastPoint(Ray ray, out Vector3 point)

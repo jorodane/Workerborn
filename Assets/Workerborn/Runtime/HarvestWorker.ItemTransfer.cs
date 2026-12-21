@@ -90,19 +90,19 @@ namespace Workerborn
             if (!CanTransfer(attempt))
             {
                 if (IsLocallyControlled)
-                    Message?.Invoke("지금은 이 대상에게 물품을 전달할 수 없어요.");
+                    Message?.Invoke("지금은 이 대상에게 물품을 전달할 수 없다.");
                 return false;
             }
             if (attempt.Stock.Target is CampfireView fire && fire.Fuel != attempt.Stack.ItemId)
             {
-                Message?.Invoke($"{ItemCatalog.Get(fire.Fuel).Name}을 들고 넣어 주세요.");
+                Message?.Invoke($"{ItemCatalog.Get(fire.Fuel).Name}을 들고 넣자.");
                 return false;
             }
             if (attempt.Facility is { } facility && facility.Remaining(attempt.Stack.ItemId) <= 0)
             {
                 if (IsLocallyControlled)
                     Message?.Invoke(facility.Capacity(attempt.Stack.ItemId) == 0
-                        ? "이 시설에는 해당 물품을 넣을 수 없어요." : "시설의 보관 한도에 도달했어요.");
+                        ? "이 시설에는 해당 물품을 넣을 수 없다." : "시설의 보관 한도에 도달했다.");
                 return false;
             }
             if (DeferUntilStanding(() =>
@@ -130,7 +130,7 @@ namespace Workerborn
             if (!moving)
             {
                 if (IsLocallyControlled)
-                    Message?.Invoke("물품을 전달할 곳까지 갈 수 없어요.");
+                    Message?.Invoke("물품을 전달할 곳까지 갈 수 없다.");
                 return false;
             }
             pendingItemTransfer = attempt;

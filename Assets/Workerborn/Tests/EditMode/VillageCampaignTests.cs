@@ -1383,7 +1383,7 @@ namespace Workerborn.Tests
             Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, -1, false, out _), Is.False);
             Assert.That(VillageState.Restore(profile.character, rules).IsSkillLearned(SkillId.SoulGrowth), Is.False);
             Assert.That(campaign.Perform("a", CampaignAction.Incarnate, null, look.ToSelection(), false, out var message), Is.True);
-            Assert.That(message, Does.Contain("영혼의 성장을 배웠어요"));
+            Assert.That(message, Does.Contain("영혼의 성장을 배웠다"));
             var born = VillageState.Restore(profile.character, rules);
             Assert.That(born.AwaitingIncarnation, Is.False);
             Assert.That(born.Level, Is.EqualTo(1));

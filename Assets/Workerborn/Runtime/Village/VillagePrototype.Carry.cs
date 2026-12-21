@@ -53,32 +53,59 @@ namespace Workerborn
                 $"{resident.DisplayName}  ·  괜찮아. 지금은 내가 걸을게.");
         }
 
-        // Re-evaluate from saved dialogue progress, including a reload during an
-        // interrupted approach. A line cannot advance while somebody needs help.
-        private bool AwaitWalkRescue(QuestWalkCheckpoint checkpoint, int line)
+        internal VillageQuestPage? WalkTaskPage => WaitingForPassenger || (WaitingForDrop && !worker.ChangingCarry)
+            ? activeQuestWalk?.WalkQuest?.Page : null;
+
+        private bool TryWalkTask(out string task, out VillageInteractable subject)
         {
+            task = null;
+            subject = null;
+            if (!WalkTaskPage.HasValue) return false;
+            var person = WaitingForPassenger ? pausedFor : worker.Passenger;
+            if (person == null || !person.TryGetComponent(out subject)) return false;
+            task = WaitingForPassenger
+                ? $"{subject.DisplayName} 업기  ·  쓰러진 동료 클릭"
+                : $"{subject.DisplayName} 내려놓기  ·  바닥 우클릭 또는 머리 위 버블";
+            return true;
+        }
+
+        private enum WalkGate { Continue, Action, Next }
+
+        // The saved line index and the actual carriers also reconstruct these
+        // gates on re-entry. A fall and the decision to help are separate cues.
+        private WalkGate UpdateWalkRescue(ConversationInteraction interaction, QuestWalkCheckpoint checkpoint, int line)
+        {
+            bool inDialogue = hud.IsCurrentDialogue(interaction);
             foreach (var rescue in checkpoint.Rescues)
             {
-                if (rescue == null || line < rescue.afterLines) continue;
+                if (rescue == null) continue;
+                bool fallCue = rescue.collapseOnLine > 0 && line + 1 == rescue.collapseOnLine && line < rescue.afterLines;
+                if (!fallCue && line < rescue.afterLines) continue;
                 var person = QuestResident(rescue.passenger);
                 var helper = string.IsNullOrEmpty(rescue.carrier) ? worker : QuestResident(rescue.carrier);
                 if (person == null || helper == null || helper == person) continue;
                 if (helper.Passenger == person)
                 {
-                    if (helper.ChangingCarry) return true;
+                    if (helper.ChangingCarry) return WalkGate.Action;
                     continue;
                 }
+
+                if (fallCue && inDialogue && !hud.WalkLineVisible) return WalkGate.Action;
                 if (pausedFor != person)
                 {
                     pausedFor = person;
-                    waitingForPlayer = helper == worker;
+                    waitingForPlayer = false;
                     foreach (var member in walkParty)
                         if (member != null && !member.RidingPerson && !member.IsResting) member.Cancel();
                     liftAfter = Time.time + Mathf.Max(.55f, person.BeginCollapse());
-                    if (waitingForPlayer && person.TryGetComponent<VillageInteractable>(out var resident))
-                        hud.ShowToast($"{resident.DisplayName}  ·  클릭해서 업기");
                 }
-                if (Time.time < liftAfter || waitingForPlayer) return true;
+                if (Time.time < liftAfter) return WalkGate.Action;
+                if (fallCue) return inDialogue ? WalkGate.Next : WalkGate.Continue;
+                if (helper == worker)
+                {
+                    waitingForPlayer = !inDialogue || hud.WalkLineVisible;
+                    return WalkGate.Action;
+                }
                 if (helper.InReach(person.StandingPosition, HarvestWorker.LiftReach))
                 {
                     helper.Cancel();
@@ -86,11 +113,11 @@ namespace Workerborn
                 }
                 else if (!helper.IsApproachingCharacter(person))
                     helper.CommandApproachCharacter(person, HarvestWorker.LiftReach, () => helper.Lift(person));
-                return true;
+                return WalkGate.Action;
             }
             pausedFor = null;
             waitingForPlayer = false;
-            return false;
+            return WalkGate.Continue;
         }
 
         // Only NPCs follow their assignment. Human carriers choose their own
@@ -103,10 +130,7 @@ namespace Workerborn
                 var routine = member.Passenger.GetComponent<NpcRoutine>();
                 var point = routine?.AssignedRestSite(member.StandingPosition);
                 if (member == worker)
-                {
                     member.Cancel();
-                    hud.ShowToast("바닥 우클릭  ·  내려놓기      머리 위 버블  ·  여기에 내려놓기");
-                }
                 else if (!point.HasValue || !member.ApproachRestSite(point.Value))
                     LowerAtSite(member, point);
                 dropOffs.Add((member, point ?? member.StandingPosition));
@@ -155,7 +179,7 @@ namespace Workerborn
             positioningPassenger = true;
             BeginPlacement(null, 1f, (point, facility, yaw) =>
             {
-                if (facility != null) return new PlacementPose(point, yaw, "바닥을 선택하세요");
+                if (facility != null) return new PlacementPose(point, yaw, "바닥을 고르자");
                 worker.TryLanding(point, yaw, out var pose);
                 return pose;
             }, pose =>
@@ -239,7 +263,7 @@ namespace Workerborn
                 rect.anchoredPosition = new Vector2(0, 90);
             }
             passengerHint.gameObject.SetActive(true);
-            string action = pose == null ? "바닥을 선택하세요" : pose.Value.Obstacle ?? "클릭해서 내려놓기";
+            string action = pose == null ? "바닥을 고르자" : pose.Value.Obstacle ?? "클릭해서 내려놓기";
             passengerHint.text = $"{action}   ·   Q / E 회전   ·   Esc 위치 선택 취소";
         }
 

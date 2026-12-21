@@ -20,11 +20,14 @@ namespace Workerborn
             var actions = new List<WorldContextAction>();
             if (carrying)
                 actions.Add(new WorldContextAction("내려놓기", () => game.BeginPassengerPlacement(point)));
-            if (worker.CanSitOnGroundAt(point))
-                actions.Add(new WorldContextAction("여기에 앉기", () => worker.CommandSitOnGround(point)));
+            else
+                actions.Add(new WorldContextAction("여기에 앉기", () => worker.CommandSitOnGround(point),
+                    blockedReason: () => worker.CanSitOnGroundAt(point) ? null : "여기에는 앉을 자리가 없다."));
             bool snow = CanScoopSnow(point);
             if (snow && worker.CanActOnGround)
-                actions.Add(new WorldContextAction("눈 퍼담기", () => ApproachSnow(point)));
+                actions.Add(new WorldContextAction("눈 퍼담기",
+                    () => worker.ApproachGround(point, () => OpenSnowVessels(point), VesselTransfer.Reach),
+                    blockedReason: SnowVesselObstacle));
 
             return ShowActionMenu(snow ? "눈밭" : "바닥", actions, screen, () => Valid() && snow == CanScoopSnow(point));
         }
@@ -35,15 +38,13 @@ namespace Workerborn
         private static bool EmptyVessel(InventoryEntry item) => item != null && !item.IsListed &&
             item.Spec.CapacityMl > 0 && item.Condition.contents.Empty;
 
-        private void ApproachSnow(Vector3 point)
+        private const string NoSnowVessel = "눈을 담을 곳이 없다.";
+
+        private string SnowVesselObstacle()
         {
             foreach (var item in game.State.Inventory.Entries)
-            {
-                if (!EmptyVessel(item)) continue;
-                game.Worker.ApproachGround(point, () => OpenSnowVessels(point), VesselTransfer.Reach);
-                return;
-            }
-            ShowToast("눈을 담을 빈 용기가 필요해요.");
+                if (EmptyVessel(item)) return null;
+            return NoSnowVessel;
         }
 
         private void OpenSnowVessels(Vector3 point)
@@ -70,7 +71,7 @@ namespace Workerborn
 
             var screen = game.WorldCamera.WorldToScreenPoint(point);
             if (!ShowActionMenu("눈 퍼담기 · 길게 누르기", actions, screen, Valid))
-                ShowToast("눈을 담을 빈 용기가 필요해요.");
+                ShowToast(NoSnowVessel);
         }
     }
 }

@@ -36,6 +36,7 @@ namespace Workerborn
         public MaterialRequirement[] startingGoods;
         public PlotPlacement[] campFacilities = Array.Empty<PlotPlacement>();
         public string campFireRecipe;
+        public string fuelGatheringHint;
         public string gatherFuel, teachIgnition, guideIgnition, teachAfterArrival, joinRequest;
         public string campWorkRequires, searchRequires;
         public string supperIngredient, requestFood, supperReady;
@@ -142,15 +143,15 @@ namespace Workerborn
         internal bool TryAcceptCampWork(string leader)
         {
             if (!CanBeginCampWork || leader != Rules.Story.campLeaderId)
-                return Result(false, "지금은 캠프 준비 요청을 받을 수 없어요.");
+                return Result(false, "지금은 캠프 준비 요청을 받을 수 없다.");
             var inventory = Inventory.Copy();
             foreach (var row in Rules.Story.startingGoods ?? Array.Empty<MaterialRequirement>())
                 if (!inventory.TryAdd(row.itemId, row.quantity))
-                    return Result(false, "준비물을 받을 가방 공간이 필요해요.");
+                    return Result(false, "준비물을 받을 가방 공간이 필요하다.");
             Inventory.ReplaceWith(inventory);
             Journey = SoulJourney.CampHelper;
             CheckCampConstruction();
-            return Result(true, NeedsCampFire ? null : "캠프 마련을 돕기 시작했어요.", announce: false);
+            return Result(true, NeedsCampFire ? null : "캠프 마련을 돕기 시작했다.", announce: false);
         }
 
         private void CheckCampConstruction()
@@ -173,28 +174,28 @@ namespace Workerborn
             if (!CanObserveCampShortage || hungryPeople < Math.Max(1, Rules.Story.hungryPeopleRequired))
                 return false;
             CampStage = CampPhase.Searching;
-            return Result(true, "모두의 식량이 부족해졌어요. 캠프 밖에서 다른 먹을 것을 찾아보세요.");
+            return Result(true, "모두의 식량이 부족해졌다. 캠프 밖에서 다른 먹을 것을 찾아보자.");
         }
 
         internal bool TryMakeWish(string relic)
         {
             if (!CanMakeWish || relic != Rules.Story.relicId)
-                return Result(false, "아직 이 소원을 말할 때가 아니에요.");
+                return Result(false, "아직 이 소원을 말할 때가 아니다.");
             CampStage = CampPhase.Journey;
             Journey = SoulJourney.AwaitingGuide;
             RebirthPersonalLife();
-            return Result(true, "눈부신 빛이 당신을 감쌉니다.");
+            return Result(true, "눈부신 빛이 온몸을 감싼다.");
         }
 
         internal bool TryReceiveEraGoal()
         {
             if (!NeedsEraGoalFromGuide)
-                return Result(false, "이미 이번 생의 인도를 받았어요.");
+                return Result(false, "이미 이번 생의 인도를 받았다.");
             Journey = SoulJourney.Journey;
             acceptedEraGoal = EraGoal?.id;
             bool learned = LearnSkill(SkillId.SoulGrowth);
-            return Result(true, (learned ? "영혼의 성장을 배웠어요. " : "") +
-                (EraGoal != null ? "시대 목표: " + EraGoal.title : "다음 생을 준비하세요."));
+            return Result(true, (learned ? "영혼의 성장을 배웠다. " : "") +
+                (EraGoal != null ? "시대 목표: " + EraGoal.title : "다음 생을 준비하자."));
         }
 
         internal int RequiredFor(MaterialRequirement row) => (int)Math.Min(int.MaxValue,
@@ -212,15 +213,15 @@ namespace Workerborn
         {
             var goal = EraGoal;
             if (!CanSubmitEraGoal || goal.managerId != manager)
-                return Result(false, "시대 목표에 필요한 물품을 모두 마련해 주세요.");
+                return Result(false, "시대 목표에 필요한 물품을 모두 마련하자.");
             if (!CanApplyEraFacilities(goal))
-                return Result(false, "다음 시대의 시설 배치 설정을 확인해 주세요.");
+                return Result(false, "다음 시대의 시설 배치 설정을 확인하자.");
             var inventory = Inventory.Copy();
             foreach (var row in goal.materials)
             {
                 int remaining = EraRemainingFor(row);
                 if (remaining > 0 && !inventory.TryRemove(row.itemId, remaining))
-                    return Result(false, "준비한 물품을 확인해 주세요.");
+                    return Result(false, "준비한 물품을 확인하자.");
             }
             Inventory.ReplaceWith(inventory);
             eraProject = new EraProjectSave
@@ -229,7 +230,7 @@ namespace Workerborn
                 delivered = goal.materials.Select(row => new MaterialRequirement
                 { itemId = row.itemId, quantity = Math.Max(RequiredFor(row), DeliveredFor(row.itemId)) }).ToArray()
             };
-            return Result(true, "준비한 물품을 모두 전달하고 시대 목표를 완료했어요.");
+            return Result(true, "준비한 물품을 모두 전달하고 시대 목표를 완료했다.");
         }
 
         private bool CanApplyEraFacilities(EraGoalRule goal)

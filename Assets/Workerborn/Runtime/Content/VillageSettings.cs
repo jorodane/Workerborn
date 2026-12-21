@@ -72,6 +72,7 @@ namespace Workerborn
         [SerializeField] private SeasonalCalendarRules calendar = new SeasonalCalendarRules();
         [SerializeField] private CharacterNeedsRules needs = new CharacterNeedsRules();
         [SerializeField] private CampaignStoryDefinition campaignStory;
+        internal IReadOnlyList<string> StartingOutfit => campaignStory != null ? campaignStory.Rules?.refugeeOutfit : null;
         internal QuestDefinition CampArrivalQuest => campaignStory != null ? campaignStory.CampArrivalQuest : null;
         [SerializeField] private VillageCalendarEvent[] calendarEvents;
         internal VillageCalendarEvent[] CalendarEvents => calendarEvents ?? System.Array.Empty<VillageCalendarEvent>();

@@ -44,6 +44,7 @@ namespace Workerborn
                 int rank = state.RankOf(skill);
                 bool available = state.IsSkillLearned(skill);
                 pair.Value.gameObject.SetActive(available);
+                if (available && !state.IsSkillLearned(selected)) selected = skill;
                 if (shortcuts.TryGetValue(skill, out var shortcut))
                     shortcut.enabled = available && !state.AwaitingIncarnation;
                 var icon = Game.Settings.FindSkill(skill)?.Icon;
@@ -58,28 +59,28 @@ namespace Workerborn
 
             ap.text = $"AP  {state.AP}";
             bool learned = state.IsSkillLearned(selected);
+            advance.gameObject.SetActive(learned);
+            advanceGrade.gameObject.SetActive(learned);
+            use.gameObject.SetActive(learned && SkillProgression.CanActivate(selected));
+            if (!learned)
+            {
+                details.text = "";
+                return;
+            }
             bool maxed = state.RankOf(selected) == SkillProgression.MaxRank;
             int cost = state.NextSkillCostFor(selected);
-            advanceText.text = !learned ? "미습득" : maxed ? "최고 랭크" : $"승급  AP {cost}";
-            advance.interactable = learned && !maxed && state.AP >= cost;
+            advanceText.text = maxed ? "최고 랭크" : $"승급  AP {cost}";
+            UiActionView.SetAvailability(advance, maxed ? "이미 최고 랭크다." : state.AP < cost ? "승급할 AP가 부족하다." : null);
             int gradeRank = state.NextSkillGradeRankFor(selected);
             int gradeCost = state.NextSkillGradeCostFor(selected);
-            advanceGradeText.text = !learned ? "다음 급수" : gradeRank == 0
+            advanceGradeText.text = gradeRank == 0
                 ? "최고 급수" : $"{SkillProgression.GradeAtRank(gradeRank)}급까지  AP {gradeCost}";
-            advanceGrade.interactable = gradeRank > 0 && state.AP >= gradeCost;
+            UiActionView.SetAvailability(advanceGrade, gradeRank == 0 ? "이미 최고 급수다." : state.AP < gradeCost ? "승급할 AP가 부족하다." : null);
             bool active = SkillProgression.CanActivate(selected);
-            use.gameObject.SetActive(active);
-            use.interactable = learned && !state.AwaitingIncarnation && (selected != SkillId.Throwing || Game.Worker.CarriedLogs > 0);
-            details.text = learned ? Describe(state, selected) : selected switch
-            {
-                SkillId.Harvesting => "첫 일자리 퀘스트를 완료하면 배울 수 있어요.",
-                SkillId.Woodcutting => "목재 납품을 마치거나 잡화점의 나무 약탈 입문서를 읽으면 배울 수 있어요.",
-                SkillId.Ignition => "모이라에게 나뭇가지를 가져가면 배울 수 있어요.",
-                SkillId.SoulGrowth => "운명의 인도자와 환생을 마치면 배울 수 있어요.",
-                _ => $"잡화점의 {state.Rules.Skill(selected).Name} 입문서를 읽으면 배울 수 있어요."
-            };
-            if (learned && active && !state.AwaitingIncarnation)
-                details.text += "\n스킬 아이콘을 단축칸에 끌어 등록할 수 있어요.";
+            if (active) UiActionView.SetAvailability(use, Game.SkillObstacle(selected));
+            details.text = Describe(state, selected);
+            if (active && !state.AwaitingIncarnation)
+                details.text += "\n스킬 아이콘을 단축칸에 끌어 등록할 수 있다.";
         }
 
         private static string LuckyDescription(VillageState state, SkillId skill) =>
@@ -88,7 +89,7 @@ namespace Workerborn
         internal static string Describe(VillageState state, SkillId skill)
         {
             if (skill == SkillId.Ignition)
-                return "불씨와 위치를 고르고 손부채질로 불을 지핍니다. 표시선을 넘긴 채 불씨를 살려 두세요.";
+                return "불씨와 위치를 고르고 손부채질로 불을 지핀다. 표시선을 넘긴 채 불씨를 살려 두자.";
             if (skill == SkillId.HarvestAcquisition)
             {
                 return state.HasInstantHarvestAcquisition
@@ -103,9 +104,9 @@ namespace Workerborn
                 return $"타격당 벌목 {state.TimberCutPerHit(TimberAction.Fell) / 100f:0.##}% · 내려찍기 {state.TimberCutPerHit(TimberAction.Split) / 100f:0.##}%\n" +
                     $"생산물 슬롯 +{state.TreeExtraSlots}\n생산물·가공 성공률 +{state.TreeChanceBonus / 100f:0.#}%p · 생산량 +{state.TreeYieldBonus}%\n" + LuckyDescription(state, skill);
             if (skill == SkillId.Lifting)
-                return $"통나무 최대 {state.LiftCapacity}개 · 이동 속도 {state.LiftSpeedPercent}%\n사용 후 통나무를 클릭하세요. Esc로 앞에 내려놓습니다.";
+                return $"통나무 최대 {state.LiftCapacity}개 · 이동 속도 {state.LiftSpeedPercent}%\n사용 후 통나무를 클릭하자. Esc로 앞에 내려놓는다.";
             if (skill == SkillId.Throwing)
-                return $"던지기 범위 {state.ThrowRange:0.#}m\n통나무를 든 채 사용하고 바닥을 클릭하세요.";
+                return $"던지기 범위 {state.ThrowRange:0.#}m\n통나무를 든 채 사용하고 바닥을 클릭하자.";
             if (skill == SkillId.RestMaster)
                 return $"앉아서 초당 {state.StaminaRecoveryPerSecond(sitting: true):0.##} SP 회복\n앉아 있을 때 회복 효율 +{state.SeatedRecoveryBonus}%";
 

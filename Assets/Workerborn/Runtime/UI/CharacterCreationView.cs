@@ -80,6 +80,7 @@ namespace Workerborn
         private VillagePrototype world;
         private CharacterActor appearanceActor;
         private VillageCameraRig appearanceCamera;
+        private bool previewingClothes;
         private string draftName;
         private CharacterLook original, draft;
         private AppearanceCategory category;
@@ -102,7 +103,7 @@ namespace Workerborn
                 if (request != null)
                     FinishScene(null);
                 else if (profileStatus != null)
-                    profileStatus.text = "캐릭터 편집 씬 구성을 확인해 주세요.";
+                    profileStatus.text = "캐릭터 편집 화면을 불러올 수 없다.";
                 return;
             }
             Locale.BindLabels(gameObject);
@@ -131,7 +132,7 @@ namespace Workerborn
                     FinishScene(null);
                     return;
                 }
-                if (!ShowAppearance(world.PlayerActor, world.CameraRig))
+                if (!ShowAppearance(world.PlayerActor, world.CameraRig, world.Settings))
                 {
                     FinishScene(null);
                     return;
@@ -152,7 +153,7 @@ namespace Workerborn
             StartCoroutine(Reveal());
         }
 
-        private bool ShowAppearance(CharacterActor actor, VillageCameraRig camera)
+        private bool ShowAppearance(CharacterActor actor, VillageCameraRig camera, VillageSettings settings)
         {
             if (actor == null || camera == null)
             {
@@ -174,6 +175,7 @@ namespace Workerborn
             heading.text = !UsesWorldActor ? Locale.Text("캐릭터 외형") : request.Life == 1 ? Locale.Text("첫 생의 모습") :
                 Locale.English ? $"Life {request.Life}" : $"{request.Life}번째 생의 모습";
             ShowCategory();
+            BindClothingPreview(settings);
             confirm.onClick.AddListener(ConfirmAppearance);
             cancel.onClick.AddListener(Cancel);
             reset.onClick.AddListener(ResetLook);
@@ -181,6 +183,46 @@ namespace Workerborn
             keepEditing.onClick.AddListener(DismissArrivalConfirmation);
             RefreshLook();
             return true;
+        }
+
+        private void BindClothingPreview(VillageSettings settings)
+        {
+            var outfit = new Dictionary<EquipmentSlot, string>();
+            bool worn = world != null && world.State.Equipment.Count > 0;
+            if (!worn && request.Mode != CharacterCreationMode.Rebirth && settings.StartingOutfit != null)
+                foreach (var id in settings.StartingOutfit)
+                    if (settings.FindItem(id) is { EquipmentSlot: not EquipmentSlot.None } item)
+                        outfit[item.EquipmentSlot] = id;
+            if (!worn && outfit.Count == 0) return;
+
+            var toggle = Instantiate(reset, reset.transform.parent);
+            toggle.name = "Toggle clothing preview";
+            var label = toggle.GetComponentInChildren<TMP_Text>();
+            var empty = new Dictionary<EquipmentSlot, string>();
+            bool visible = true;
+            Position(toggle, -211f, 120f);
+            Position(reset, -80f, 120f);
+            Position(cancel, 40f, 98f);
+            Position(confirm, 186f, 166f);
+            previewingClothes = true;
+            toggle.onClick.AddListener(() => { visible = !visible; Apply(); });
+            Apply();
+
+            void Apply()
+            {
+                label.text = Locale.Text(visible ? "옷 숨기기" : "옷 보이기");
+                appearanceActor.PreviewEquipment(!visible ? empty : worn ? null : outfit, settings);
+            }
+
+            static void Position(Button button, float x, float width)
+            {
+                var rect = (RectTransform)button.transform;
+                rect.anchoredPosition = new Vector2(x, 0f);
+                rect.sizeDelta = new Vector2(width, rect.sizeDelta.y);
+                var text = button.GetComponentInChildren<TMP_Text>();
+                text.fontSizeMax = text.fontSize;
+                text.enableAutoSizing = true;
+            }
         }
 
         private bool BindScene(out string missingBindings)
@@ -504,8 +546,8 @@ namespace Workerborn
             beardValue.text = Locale.Text(beard ? CharacterLook.DisplayValue(AppearanceControl.Beard, draft.beard) : "해당 없음");
             colorPicker.Refresh(draft, supported);
             continuity.text = Locale.Text(request.Life > 1
-                ? draft.SameAppearance(original) ? "이전 생과 같은 모습이에요." : "이전 생과 달라진 모습이에요."
-                : "실제 모습을 보며 원하는 외형을 선택하세요.");
+                ? draft.SameAppearance(original) ? "이전 생과 같은 모습이다." : "이전 생과 달라진 모습이다."
+                : "실제 모습을 보며 원하는 외형을 선택하자.");
             if (UsesWorldActor)
                 world.ApplyAppearanceDraft(draft);
             else
@@ -528,7 +570,7 @@ namespace Workerborn
                 return;
             if (request == null)
             {
-                profileStatus.text = "실제 캐릭터 생성은 시작 화면에서 진행하세요.";
+                profileStatus.text = "실제 캐릭터 생성은 시작 화면에서 진행하자.";
                 return;
             }
             draftName = PortableCharacter.CleanName(characterName.text, "일꾼");
@@ -537,17 +579,17 @@ namespace Workerborn
             var settings = VillageStartup.Load()?.PlayerSettings;
             if (settings == null || settings.Player == null || settings.Player.BasePrefab == null || settings.Player.Idle == null)
             {
-                profileStatus.text = "기본 캐릭터를 불러오지 못했어요.";
+                profileStatus.text = "기본 캐릭터를 불러오지 못했다.";
                 Debug.LogError("The title character editor needs a player appearance with a model and idle clip in VillageStartup.", this);
                 return;
             }
             profileStage.SetActive(true);
             actor?.ApplyProfileLook(draft);
             actor?.BindPlayerSettings(settings);
-            if (!ShowAppearance(actor, camera))
+            if (!ShowAppearance(actor, camera, settings))
             {
                 profileStage.SetActive(false);
-                profileStatus.text = "캐릭터 외형 편집을 열지 못했어요.";
+                profileStatus.text = "캐릭터 외형 편집을 열지 못했다.";
                 return;
             }
             standaloneCamera.SetActive(true);
@@ -567,7 +609,7 @@ namespace Workerborn
             world.Worker.Cancel();
             foreach (var page in pages) page.page.SetActive(false);
             tabBar.SetActive(false);
-            arrivalQuestion.text = Locale.Text(request.Mode == CharacterCreationMode.Rebirth ? "이 모습으로 환생할까요?" : "이 모습으로 첫 생을 시작할까요?");
+            arrivalQuestion.text = Locale.Text(request.Mode == CharacterCreationMode.Rebirth ? "이 모습으로 환생할까?" : "이 모습으로 첫 생을 시작할까?");
             actionButtons.SetActive(false);
             arrivalConfirmation.SetActive(true);
             EventSystem.current?.SetSelectedGameObject(null);
@@ -653,6 +695,8 @@ namespace Workerborn
 
         private void OnDestroy()
         {
+            if (previewingClothes && world != null && appearanceActor != null)
+                appearanceActor.PreviewEquipment(null, world.Settings);
             CharacterCreationFlow.ViewDestroyed(this);
         }
     }
