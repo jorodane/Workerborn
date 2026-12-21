@@ -38,7 +38,9 @@ namespace Workerborn
         private readonly Dictionary<CropDefinition, int> inventory = new Dictionary<CropDefinition, int>();
         private readonly List<RaycastResult> uiHits = new List<RaycastResult>();
         private Camera worldCamera;
+        private const float TravelStopDistance = .08f;
         private NavMeshAgent agent;
+        private bool preciseArrival;
         private WorkerAnimation animationDriver;
         private CharacterActor actor;
         private VillageState characterState;
@@ -263,7 +265,7 @@ namespace Workerborn
             agent.acceleration = 1000f;
             agent.radius = 0.32f;
             agent.height = 1.8f;
-            agent.stoppingDistance = 0.08f;
+            agent.stoppingDistance = TravelStopDistance;
             agent.autoBraking = false;
             agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
         }
@@ -760,13 +762,23 @@ namespace Workerborn
             return true;
         }
 
-        public void CommandMove(Vector3 destination, bool walk = false)
+        public void CommandMove(Vector3 destination, bool walk = false) =>
+            CommandMove(destination, walk, precise: false);
+
+        internal void CommandMove(Vector3 destination, bool walk, bool precise)
         {
             if (!AcceptsDirectMovement || !TryApproachPath(destination, 0f, out var path, out _))
                 return;
             LeaveDialogueForMovement();
-            if (!DeferUntilStanding(() => CommandMove(destination, walk)) && FollowPath(path, walk) && IsLocallyControlled)
-                village?.ShowClick(destination);
+            if (DeferUntilStanding(() => CommandMove(destination, walk, precise)) || !FollowPath(path, walk))
+                return;
+            if (precise)
+            {
+                preciseArrival = true;
+                agent.stoppingDistance = .01f;
+                agent.autoBraking = true;
+            }
+            if (IsLocallyControlled) village?.ShowClick(destination);
         }
 
         public void CommandInteract(VillageInteractable target)
@@ -1097,6 +1109,14 @@ namespace Workerborn
             return true;
         }
 
+        private void ResetArrival()
+        {
+            if (!preciseArrival) return;
+            preciseArrival = false;
+            agent.stoppingDistance = TravelStopDistance;
+            agent.autoBraking = false;
+        }
+
         private void UpdateMovement()
         {
             if (mountedApproach is { } work && !CanRideToWork(work))
@@ -1156,7 +1176,7 @@ namespace Workerborn
                     return;
                 }
 
-                if (agent.remainingDistance > agent.stoppingDistance + 0.06f)
+                if (agent.remainingDistance > agent.stoppingDistance + (preciseArrival ? .015f : .06f))
                     return;
                 if (canArriveEarly)
                 {
@@ -1172,6 +1192,7 @@ namespace Workerborn
                 return;
             agent.isStopped = true;
             agent.ResetPath();
+            ResetArrival();
             reservedSeat = null;
             approachTarget = default;
             approachCharacter = null;
@@ -1503,6 +1524,7 @@ namespace Workerborn
 
         private void ClearInteractionTargets()
         {
+            ResetArrival();
             StopStandingTurn();
             StopEating();
             followingDialogue = false;

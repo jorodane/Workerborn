@@ -82,10 +82,10 @@ namespace Workerborn
                 workPoint = shoulder.position;
             }
 
-            if (!character.InReach(stand, .16f))
+            if (!character.InReach(stand, atPot ? .16f : .03f))
             {
                 character.SetDutyDirection(null);
-                character.CommandMove(stand, walk: true);
+                character.CommandMove(stand, walk: true, precise: !atPot);
                 if (!atPot && character.Action != WorkerAction.Moving) visit++;
                 return true;
             }
@@ -96,7 +96,7 @@ namespace Workerborn
                 character.TurnInPlace(facing);
                 return true;
             }
-            if (character.SitOnGround())
+            if (character.SitOnGround(closeWork: !atPot))
             {
                 float duration = atPot ? 3f : 5f;
                 careUntil = Time.time + duration;
@@ -113,23 +113,22 @@ namespace Workerborn
             if (!fallen.TryGetComponent<WorkerAnimation>(out var pose) || !pose.TryShoulders(out var a, out var b)) return false;
             Vector3 center = (a.position + b.position) * .5f;
             Vector3 across = Vector3.ProjectOnPlane(a.position - b.position, Vector3.up);
-            if (across.sqrMagnitude < .001f || !pose.TryLyingFootprint(center, out _, out float width)) return false;
+            if (across.sqrMagnitude < .001f || !pose.TryLyingAxis(out var head, out var feet, out float width)) return false;
+            var towardHead = Vector3.ProjectOnPlane(head - feet, Vector3.up).normalized;
             if (Vector3.Dot(across, character.StandingPosition - center) < 0) (a, b) = (b, a);
-            const float radius = HarvestWorker.GroundSitRadius;
+            const float radius = HarvestWorker.GroundWorkRadius;
             for (int side = 0; side < 2; side++)
             {
                 var near = side == 0 ? a : b;
                 var outward = Vector3.ProjectOnPlane(near.position - center, Vector3.up).normalized;
-                var point = center + outward * (radius + width + .055f);
+                // Approach the shoulder from beside the head, clear of the
+                // outstretched forearm. Use the same capsule as the sit check.
+                var sideAxis = Vector3.ProjectOnPlane(outward, towardHead).normalized;
+                var point = head + (sideAxis + towardHead * .48f).normalized * (radius + width + .035f);
                 point = game.SurfacePosition(point.x, point.z);
                 if (!character.TryRestFooting(point, radius, out var spot) ||
-                    Vector3.ProjectOnPlane(spot - point, Vector3.up).sqrMagnitude > .01f ||
-                    game.RestSpaceInUse(character, spot, radius, includeStanding: false)) continue;
-                // An agent coming from inside the footprint can stop short
-                // of the clearance boundary. Finish that approach first.
-                if (character.InReach(spot, .16f) &&
-                    game.RestSpaceInUse(character, character.StandingPosition, radius, includeStanding: false))
-                    spot += outward * .16f;
+                    Vector3.ProjectOnPlane(spot - point, Vector3.up).sqrMagnitude > .0025f ||
+                    game.RestSpaceInUse(character, spot, radius + .03f, includeStanding: false)) continue;
                 anchor = near;
                 stand = spot;
                 return true;

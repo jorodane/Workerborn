@@ -313,6 +313,21 @@ namespace Workerborn.Tests
             finally { Object.DestroyImmediate(model); }
         }
 
+        [TestCase(-1f, 0f)]
+        [TestCase(1f, 117f)]
+        public void SeatedPitchAccountsForTheArmOffsetAndTheActualReach(float side, float yaw)
+        {
+            Quaternion facing = Quaternion.Euler(0, yaw, 0);
+            var across = facing * Vector3.right;
+            var upper = facing * new Vector3(.107f * side, .30f, 0);
+            var wrist = facing * new Vector3(.012f * side, .065f, .585f);
+            const float reach = .409f;
+            float pitch = WorkerAnimation.SeatedPitch(upper, wrist, across, reach);
+            var leaned = Quaternion.AngleAxis(pitch, across) * upper;
+            Assert.That(Vector3.Distance(leaned, wrist), Is.EqualTo(reach).Within(.001f));
+            Assert.That(WorkerAnimation.SeatedPitch(upper, wrist * 2f, across, reach), Is.LessThan(60f));
+        }
+
         [Test]
         public void FittedHairFollowsTheLockAroundBendsAndKeepsTheVendorUVSeams()
         {

@@ -675,21 +675,42 @@ namespace Workerborn.Tests
             yield return Until(() => !journal.gameObject.activeInHierarchy, 3f);
 
             var caregiver = game.CampLeader.GetComponent<HarvestWorker>();
-            var hand = caregiver.Actor.Animator.GetBoneTransform(HumanBodyBones.RightHand);
+            var rig = caregiver.Actor.Animator;
+            var leftPalm = rig.GetBoneTransform(HumanBodyBones.LeftMiddleProximal);
+            var rightPalm = rig.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+            bool OnShoulder(Transform palm, Transform shoulder)
+            {
+                var offset = palm.position - shoulder.position;
+                return offset.y > .025f && offset.y < .105f &&
+                    Vector3.ProjectOnPlane(offset, Vector3.up).magnitude < .065f;
+            }
             bool Touching(HarvestWorker resident)
             {
                 if (caregiver.Action != WorkerAction.Sitting || !resident.IsCollapsed) return false;
                 var pose = resident.GetComponent<WorkerAnimation>();
                 return pose.TryShoulders(out var left, out var right) &&
-                    Mathf.Min(Vector3.Distance(hand.position, left.position), Vector3.Distance(hand.position, right.position)) < .28f;
+                    (OnShoulder(leftPalm, left) || OnShoulder(leftPalm, right) ||
+                     OnShoulder(rightPalm, left) || OnShoulder(rightPalm, right));
             }
-            yield return Until(() => companions.Any(Touching), 18f);
-            var first = companions.First(Touching);
+            HarvestWorker current = null;
+            float contactSince = 0;
+            bool HoldingContact(HarvestWorker exclude)
+            {
+                var touched = companions.FirstOrDefault(n => n != exclude && Touching(n));
+                if (touched != current)
+                {
+                    current = touched;
+                    contactSince = Time.time;
+                }
+                return current != null && Time.time - contactSince >= .3f;
+            }
+            yield return Until(() => HoldingContact(null), 18f);
+            var first = current;
             game.Hud.OpenDialogue(game.CampLeader);
             yield return Until(() => caregiver.Action == WorkerAction.Moving, 10f);
             Assert.That(game.Hud.IsDialogueOpen, Is.True);
             game.Hud.CloseDialogue();
-            yield return Until(() => companions.Any(n => n != first && Touching(n)), 20f);
+            yield return Until(() => HoldingContact(first), 20f);
 
             Assert.That(game.State.Inventory.TryAdd(ItemIds.Branch, 5), Is.True);
             game.Hud.RefreshWindows();

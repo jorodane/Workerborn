@@ -8,6 +8,10 @@ namespace Workerborn
         internal const float SeatSpaceRadius = .36f;
         internal const float GroundSitRadius = .62f;
         internal const float GroundSleepRadius = 1.12f;
+        // Crossed feet extend about 30 cm in front of the ground-sit origin.
+        // Keep the larger personal space for ordinary rest.
+        internal const float GroundWorkRadius = .31f;
+        private float groundSitSpace = GroundSitRadius;
 
         internal bool IsCollapsed => animationDriver?.RestPose == WorkerRestPose.Collapse;
         internal void RiseFromCollapse()
@@ -23,7 +27,7 @@ namespace Workerborn
         internal bool TryRestFootprint(out Vector3 point, out float radius, Vector3? neighbor = null)
         {
             point = StandingPosition;
-            radius = GroundSitRadius;
+            radius = groundSitSpace;
             if (OccupiedSeat != null)
             {
                 point = OccupiedSeat.Position;
@@ -54,11 +58,13 @@ namespace Workerborn
 
         // Check space only for the resting action. Walking agents still
         // have no character-vs-character collision or avoidance.
-        internal bool SitOnGround()
+        internal bool SitOnGround(bool closeWork = false)
         {
+            float radius = closeWork ? GroundWorkRadius : GroundSitRadius;
             if (Action != WorkerAction.Idle || IsStandingUp || !AcceptsInteractionCommands ||
-                !CanPerformWorldActions || village?.RestSpaceInUse(this, StandingPosition, GroundSitRadius, includeStanding: false) == true)
+                !CanPerformWorldActions || village?.RestSpaceInUse(this, StandingPosition, radius, includeStanding: false) == true)
                 return false;
+            groundSitSpace = radius;
             Action = WorkerAction.Sitting;
             animationDriver?.SetAction((int)WorkerMotion.GroundSit);
             return true;

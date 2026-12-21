@@ -725,6 +725,7 @@ namespace Workerborn
 
         private void Update()
         {
+            RestoreSeatedSpine();
             if (!graph.IsValid())
                 return;
             if (sitInput >= 0)
@@ -799,6 +800,8 @@ namespace Workerborn
             showingConversationGesture = false;
             emote = default;
         }
+
+        private void OnDisable() => RestoreSeatedSpine();
 
         private void OnDestroy()
         {
