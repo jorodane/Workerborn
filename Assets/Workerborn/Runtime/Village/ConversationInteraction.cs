@@ -146,6 +146,14 @@ namespace Workerborn
             PresentLine(Partner, "다음 대화를 기다리는 중");
         }
 
+        internal void ShowWalkArrival(string line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) return;
+            StopLineGesture();
+            SequenceLineRevision++;
+            PresentLine(Partner, line);
+        }
+
         internal bool ConfirmWalkLine()
         {
             if (!IsActive || !HasWalkLineToConfirm || !game.State.TryGetQuestWalk(WalkQuest.Id, out var progress) ||

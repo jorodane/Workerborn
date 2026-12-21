@@ -624,7 +624,6 @@ namespace Workerborn
 
         private void LateUpdate()
         {
-            PosePiggyback();
             PoseSeatedReach();
             PoseFanningHand();
             PoseVessel();
@@ -739,7 +738,7 @@ namespace Workerborn
 
         private void Update()
         {
-            RestorePassengerHips();
+            RestoreCarryHips();
             RestoreSeatedSpine();
             if (!graph.IsValid())
                 return;
@@ -818,7 +817,7 @@ namespace Workerborn
 
         private void OnDisable()
         {
-            RestorePassengerHips();
+            RestoreCarryHips();
             RestoreSeatedSpine();
             ClearVessel();
         }

@@ -29,7 +29,7 @@ namespace Workerborn
         private bool ShowBothShortcutRows => InventoryOpen || IsHoldingItem || skillShortcutGhost != null;
         private float ShortcutRowHeight => itemShortcuts.Rect.rect.height * shortcutScale;
         private float InventoryDockTop => shortcutHome.y - 2f * (ShortcutRowHeight + RowGap);
-        private static bool IsTextInputFocused => EventSystem.current?.currentSelectedGameObject != null &&
+        internal static bool IsTextInputFocused => EventSystem.current?.currentSelectedGameObject != null &&
             EventSystem.current.currentSelectedGameObject.GetComponent<TMP_InputField>() is { isFocused: true };
 
         private bool ShortcutsAvailable => itemShortcuts != null && itemShortcuts.isActiveAndEnabled &&

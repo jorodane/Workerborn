@@ -58,8 +58,6 @@ namespace Workerborn
             return rect;
         }
 
-        private SkillId? casting;
-        private Action cancelCast;
         private GameObject choicesView;
 
         internal void BeginChoice(SkillId skill, SkillChoice[] choices, Action cancel)
@@ -69,9 +67,8 @@ namespace Workerborn
                 cancel();
                 return;
             }
-            casting = skill;
-            cancelCast = cancel;
             choicesView = SkillChoiceView.Show(this, CanvasRect, toastText, choices);
+            ShowActionBubble(choicesView, game.Settings.FindSkill(skill)?.Icon, cancel);
         }
 
         internal void CommitChoice()
@@ -81,9 +78,8 @@ namespace Workerborn
 
         internal void EndChoice()
         {
-            casting = null;
-            cancelCast = null;
             if (choicesView == null) return;
+            HideActionBubble(choicesView);
             choicesView.SetActive(false);
             Destroy(choicesView);
             choicesView = null;
@@ -92,15 +88,6 @@ namespace Workerborn
         internal void LeavePlacement()
         {
             if (choicesView != null) choicesView.SetActive(true);
-        }
-
-        private bool CancelSkill()
-        {
-            if (cancelCast != null)
-                cancelCast();
-            else
-                return game.Worker.TryCancelActiveSkill();
-            return true;
         }
 
         internal void AimEmber(IgnitionRecipe recipe)
@@ -133,9 +120,6 @@ namespace Workerborn
             holdBar = Panel("Sustained", panel, 24, 108, 0, 5, Amber, false);
             fireHint = Label("Fanning", panel, toastText, 8, 120, 424, 30, 16, Color.white, TextAlignmentOptions.Center);
         }
-
-        internal bool OverSkillBubble(Vector2 pointer) => skillBubble.gameObject.activeInHierarchy &&
-            RectTransformUtility.RectangleContainsScreenPoint(skillBalloon.Icon.rectTransform, pointer);
 
         internal void DisplayFanning(IgnitionTrial trial)
         {

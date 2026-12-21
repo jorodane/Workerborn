@@ -43,8 +43,9 @@ namespace Workerborn
             remote = peer;
             Initialize(VillageRole.Resident, name, "");
         }
-        public override string InteractionVerb => Role == VillageRole.NoticeBoard ? "게시판 보기" : Role == VillageRole.Shrine ? "기도하기" : "대화하기";
-        internal override InteractionCursor CursorFor(HarvestWorker worker) => Role switch
+        private bool NeedsLift => TryGetComponent<HarvestWorker>(out var person) && person.IsCollapsed;
+        public override string InteractionVerb => NeedsLift ? "업기" : Role == VillageRole.NoticeBoard ? "게시판 보기" : Role == VillageRole.Shrine ? "기도하기" : "대화하기";
+        internal override InteractionCursor CursorFor(HarvestWorker worker) => NeedsLift ? InteractionCursor.PickUp : Role switch
         {
             VillageRole.NoticeBoard => InteractionCursor.Inspect,
             VillageRole.Shrine => InteractionCursor.Pray,
@@ -55,7 +56,7 @@ namespace Workerborn
         {
             if (TryGetComponent<HarvestWorker>(out var resident))
             {
-                if (resident.IsCollapsed && worker.CanLift(resident)) return "업기";
+                if (resident.IsCollapsed) return worker.CanLift(resident) ? "업기" : "쓰러진 상태";
                 if (resident.IsSleeping)
                     return "잠자는 중";
                 if (resident.IsWaking)
@@ -66,9 +67,9 @@ namespace Workerborn
 
         protected override void Interact(HarvestWorker worker)
         {
-            if (TryGetComponent<HarvestWorker>(out var person) && person.IsCollapsed && worker.CanLift(person))
+            if (TryGetComponent<HarvestWorker>(out var person) && person.IsCollapsed)
             {
-                worker.Village?.OfferCarry(person);
+                if (worker.CanLift(person)) worker.Village?.OfferCarry(person);
                 return;
             }
             if (worker.Village?.ReportUnavailableConversation(worker, this) != true)

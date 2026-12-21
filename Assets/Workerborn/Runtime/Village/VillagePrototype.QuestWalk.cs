@@ -10,7 +10,7 @@ namespace Workerborn
         private readonly HashSet<HarvestWorker> walkParty = new();
         internal QuestWalkDefinition PresentedWalk => activeQuestWalk != null && hud.IsCurrentDialogue(activeQuestWalk)
             ? activeQuestWalk.WalkQuest?.WalkAndTalk : null;
-        internal bool DialogueBlocksInput => !WaitingForPassenger && hud?.CurrentDialogue?.BlocksPlayerInput == true;
+        internal bool DialogueBlocksInput => !WaitingForPassenger && !WaitingForDrop && hud?.CurrentDialogue?.BlocksPlayerInput == true;
         internal float WalkPace(HarvestWorker traveler) =>
             walkParty.Contains(traveler) ? PresentedWalk?.Pace ?? 1f : 1f;
         private float walkSpeechSeconds;
@@ -298,7 +298,9 @@ namespace Workerborn
                 ResetWalkSpeech(interaction);
                 SaveGame(false);
             }
-            else if (!ApproachRestSites())
+            else if (ApproachRestSites())
+                interaction.ShowWalkArrival(checkpoint.ArrivalLine);
+            else
                 FinishQuestWalk(interaction);
         }
 

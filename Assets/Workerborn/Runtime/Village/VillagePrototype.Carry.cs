@@ -10,7 +10,8 @@ namespace Workerborn
         private bool waitingForPlayer;
         private float liftAfter;
         private string pendingOffer;
-        internal bool WaitingForPassenger => waitingForPlayer && pausedFor != null;
+        internal bool WaitingForPassenger => waitingForPlayer && pausedFor != null && !pausedFor.RidingPerson && Time.time >= liftAfter;
+        internal bool WaitingForDrop => dropOffs.Count > 0 && worker.Passenger != null;
         internal bool IsCarryTarget(WorldInteractable target) => WaitingForPassenger && target != null &&
             target.TryGetComponent<HarvestWorker>(out var person) && person == pausedFor;
         private readonly List<(HarvestWorker carrier, Vector3 site)> dropOffs = new();
@@ -22,9 +23,9 @@ namespace Workerborn
         {
             if (!worker.CanLift(person) || IsWorldTransitioning || AwaitingWorldCommand ||
                 hud.IsDialogueOpen && (!WaitingForPassenger || pausedFor != person)) return;
-            if (!worker.InReach(person.StandingPosition, 1.45f))
+            if (!worker.InReach(person.StandingPosition, HarvestWorker.LiftReach))
             {
-                worker.CommandApproachCharacter(person, 1.45f, () => OfferCarry(person));
+                worker.CommandApproachCharacter(person, HarvestWorker.LiftReach, () => OfferCarry(person));
                 return;
             }
             worker.Cancel();
@@ -44,7 +45,7 @@ namespace Workerborn
             hud.ShowToast($"{resident.DisplayName}, 업어 줄까?");
             yield return new WaitForSeconds(1.25f);
             requestedPassenger = null;
-            if (resident == null || !worker.CanLift(person) || !worker.InReach(person.StandingPosition, 1.65f) ||
+            if (resident == null || !worker.CanLift(person) || !worker.InReach(person.StandingPosition, HarvestWorker.LiftReach) ||
                 hud.IsDialogueOpen || IsWorldTransitioning) yield break;
             bool agreed = resident.Definition != null && resident.Definition.AcceptsCarry &&
                 person.Conversation == null && person.CombatThreat == null && NpcQuestState(person.CharacterId) == null;
@@ -61,7 +62,12 @@ namespace Workerborn
                 if (rescue == null || line < rescue.afterLines) continue;
                 var person = QuestResident(rescue.passenger);
                 var helper = string.IsNullOrEmpty(rescue.carrier) ? worker : QuestResident(rescue.carrier);
-                if (person == null || helper == null || helper == person || helper.Passenger == person) continue;
+                if (person == null || helper == null || helper == person) continue;
+                if (helper.Passenger == person)
+                {
+                    if (helper.ChangingCarry) return true;
+                    continue;
+                }
                 if (pausedFor != person)
                 {
                     pausedFor = person;
@@ -70,16 +76,16 @@ namespace Workerborn
                         if (member != null && !member.RidingPerson && !member.IsResting) member.Cancel();
                     liftAfter = Time.time + Mathf.Max(.55f, person.BeginCollapse());
                     if (waitingForPlayer && person.TryGetComponent<VillageInteractable>(out var resident))
-                        hud.ShowToast($"{resident.DisplayName}에게 다가가 클릭해서 업으세요.");
+                        hud.ShowToast($"{resident.DisplayName}  ·  클릭해서 업기");
                 }
                 if (Time.time < liftAfter || waitingForPlayer) return true;
-                if (helper.InReach(person.StandingPosition, 1.45f))
+                if (helper.InReach(person.StandingPosition, HarvestWorker.LiftReach))
                 {
                     helper.Cancel();
                     helper.Lift(person);
                 }
                 else if (!helper.IsApproachingCharacter(person))
-                    helper.CommandApproachCharacter(person, 1.45f, () => helper.Lift(person));
+                    helper.CommandApproachCharacter(person, HarvestWorker.LiftReach, () => helper.Lift(person));
                 return true;
             }
             pausedFor = null;
@@ -87,21 +93,35 @@ namespace Workerborn
             return false;
         }
 
-        // Resolve the next assignment after the checkpoint has advanced. Carriers
-        // take independent routes and set their passengers down as they arrive.
+        // Only NPCs follow their assignment. Human carriers choose their own
+        // footing and release action, without a countdown or an automatic route.
         private bool ApproachRestSites()
         {
             foreach (var member in walkParty)
             {
                 if (member == null || member.Passenger == null || !walkParty.Contains(member.Passenger)) continue;
                 var routine = member.Passenger.GetComponent<NpcRoutine>();
-                if (routine?.AssignedRestSite(member.StandingPosition) is not Vector3 point) continue;
-                if (member.ApproachRestSite(point)) dropOffs.Add((member, point));
-                else member.PutDown(member.InReach(point, 1.2f) ? point : null);
+                var point = routine?.AssignedRestSite(member.StandingPosition);
+                if (member == worker)
+                {
+                    member.Cancel();
+                    hud.ShowToast("Space  ·  내려놓을 자리 선택      머리 위 버블  ·  여기에 내려놓기");
+                }
+                else if (!point.HasValue || !member.ApproachRestSite(point.Value))
+                    LowerAtSite(member, point);
+                dropOffs.Add((member, point ?? member.StandingPosition));
             }
-            // A blocked path must not hold the whole conversation open forever.
             dropOffDeadline = Time.time + 14f;
             return dropOffs.Count > 0;
+        }
+
+        private static void LowerAtSite(HarvestWorker carrier, Vector3? site)
+        {
+            carrier.Cancel();
+            if (site.HasValue && carrier.TryLanding(site.Value, carrier.transform.eulerAngles.y, out var pose))
+                carrier.LowerPassenger(pose);
+            else
+                carrier.LowerPassenger();
         }
 
         private bool ReachedRestSites()
@@ -109,27 +129,61 @@ namespace Workerborn
             for (int i = dropOffs.Count - 1; i >= 0; --i)
             {
                 var (carrier, site) = dropOffs[i];
-                if (carrier != null && carrier.Passenger != null)
+                if (carrier == null || carrier.Passenger == null)
                 {
-                    bool arrived = carrier.InReach(site, 1.1f);
-                    if (!arrived && carrier.Action == WorkerAction.Moving && Time.time < dropOffDeadline) continue;
-                    carrier.Cancel();
-                    carrier.PutDown(carrier.InReach(site, 1.3f) ? site : null);
+                    dropOffs.RemoveAt(i);
+                    continue;
                 }
-                dropOffs.RemoveAt(i);
+                if (carrier == worker || carrier.ChangingCarry) continue;
+                if (!carrier.InReach(site, 1f) && carrier.Action == WorkerAction.Moving && Time.time < dropOffDeadline)
+                    continue;
+                LowerAtSite(carrier, site);
             }
             return dropOffs.Count == 0;
+        }
+
+        private bool positioningPassenger;
+
+        internal void BeginPassengerPlacement()
+        {
+            if (worker.Passenger == null || worker.ChangingCarry || MovementBlocked || WorldToolInput) return;
+            worker.Cancel();
+            hud.CloseWorldContext();
+            positioningPassenger = true;
+            BeginPlacement(null, 1f, (point, facility, yaw) =>
+            {
+                if (facility != null) return new PlacementPose(point, yaw, "바닥을 선택하세요");
+                worker.TryLanding(point, yaw, out var pose);
+                return pose;
+            }, pose =>
+            {
+                if (!worker.PlacePassenger(pose)) return false;
+                if (positioningPassenger) FinishPlacement();
+                return true;
+            }, FinishPlacement, pose => hud.PassengerHint(pose), worker.PreviewPassenger);
+
+            void FinishPlacement()
+            {
+                positioningPassenger = false;
+                hud.ClearPassengerHint();
+            }
+        }
+
+        internal void EndPassengerPlacement()
+        {
+            if (positioningPassenger) CancelPlacement();
         }
 
         private void ReleaseWalkPassengers()
         {
             pausedFor = null;
             waitingForPlayer = false;
-            foreach (var drop in dropOffs) drop.carrier?.Cancel();
+            foreach (var drop in dropOffs)
+                if (drop.carrier != null && drop.carrier != worker) drop.carrier.Cancel();
             dropOffs.Clear();
             foreach (var member in walkParty)
-                if (member != null && member.Passenger != null && walkParty.Contains(member.Passenger))
-                    member.PutDown();
+                if (member != null && member != worker && member.Passenger != null && walkParty.Contains(member.Passenger))
+                    member.LowerPassenger();
         }
 
         private void PresentPassengers(IEnumerable<SessionAvatar> avatars)
@@ -143,8 +197,16 @@ namespace Workerborn
                 if (passenger == null) continue;
                 var carrier = Resolve(avatar.carrierId);
                 if (passenger.RidingPerson && passenger.Carrier != carrier)
-                    passenger.Carrier.PutDown();
-                if (carrier != null && !passenger.RidingPerson) carrier.Lift(passenger, replicated: true);
+                {
+                    var origin = passenger.Carrier;
+                    var landing = SurfacePosition(avatar.x, avatar.z);
+                    if (!origin.InReach(landing, CarryLanding.MaxDistance + 1f))
+                        origin.PutDown();
+                    else
+                        origin.LowerPassenger(new PlacementPose(landing, avatar.yaw));
+                }
+                if (carrier != null && !passenger.RidingPerson)
+                    carrier.Lift(passenger, replicated: true, unconscious: avatar.restPose == (int)WorkerRestPose.Collapse);
                 if (passenger != worker || avatar.carryOffer == pendingOffer) continue;
                 pendingOffer = avatar.carryOffer;
                 if (Resolve(pendingOffer) is { } sender)
@@ -160,6 +222,29 @@ namespace Workerborn
 
     public sealed partial class VillageHud
     {
+        private TMPro.TMP_Text passengerHint;
+
+        internal void PassengerHint(PlacementPose? pose)
+        {
+            if (passengerHint == null)
+            {
+                passengerHint = VillageUiElements.Label("Passenger placement", CanvasRect, toastText,
+                    0, 0, 680, 40, 19, Color.white, TMPro.TextAlignmentOptions.Center);
+                passengerHint.raycastTarget = false;
+                var rect = passengerHint.rectTransform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, 0);
+                rect.anchoredPosition = new Vector2(0, 90);
+            }
+            passengerHint.gameObject.SetActive(true);
+            string action = pose == null ? "바닥을 선택하세요" : pose.Value.Obstacle ?? "클릭해서 내려놓기";
+            passengerHint.text = $"{action}   ·   Q / E 회전   ·   Esc 위치 선택 취소";
+        }
+
+        internal void ClearPassengerHint()
+        {
+            if (passengerHint != null) passengerHint.gameObject.SetActive(false);
+        }
+
         internal void AskForRide(string name, System.Func<bool> valid, System.Action<bool> reply) =>
             ShowItemMenu($"{name}  ·  업어 줄까?", new[]
             {

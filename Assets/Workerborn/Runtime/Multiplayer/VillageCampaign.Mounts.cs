@@ -4,7 +4,22 @@ using System.Linq;
 
 namespace Workerborn
 {
-    internal enum CarryRequest { Offer, Accept, Decline, Release }
+    internal enum CarryRequest { Offer, Accept, Decline, Release, Place }
+
+    [Serializable]
+    internal struct CarryLanding
+    {
+        internal const float MaxDistance = 1.35f;
+        public float x, y, z, yaw;
+
+        internal CarryLanding(float x, float y, float z, float yaw)
+        {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.yaw = yaw;
+        }
+    }
 
     [Serializable]
     public sealed class MountSave
@@ -64,16 +79,47 @@ namespace Workerborn
                 (avatar.restPose == (int)WorkerRestPose.None || asPassenger && avatar.restPose == (int)WorkerRestPose.Collapse);
         }
 
-        internal bool RequestCarry(string identity, CarryRequest action, string otherId)
+        internal bool RequestCarry(string identity, CarryRequest action, string otherId, CarryLanding landing = default)
         {
             if (!avatars.TryGetValue(identity, out var self)) return false;
             if (action == CarryRequest.Release)
             {
+                // A passenger can always get off, even if the carrier hasn't
+                // picked a site. Keep the two actors apart on open ground.
+                if (!string.IsNullOrEmpty(self.carrierId) &&
+                    avatars.Values.FirstOrDefault(player => player.id == self.carrierId) is { } carrier)
+                {
+                    double yaw = carrier.yaw * Math.PI / 180d;
+                    float behindX = carrier.x - .85f * (float)Math.Sin(yaw);
+                    float behindZ = carrier.z - .85f * (float)Math.Cos(yaw);
+                    if (mountGround?.Invoke(behindX, behindZ) != false)
+                    {
+                        self.x = behindX;
+                        self.y = carrier.y;
+                        self.z = behindZ;
+                        self.yaw = carrier.yaw;
+                    }
+                }
                 ClearCarry(self);
                 return true;
             }
             var other = avatars.Values.FirstOrDefault(a => a.id == otherId);
             if (other == null || other == self) return false;
+            if (action == CarryRequest.Place)
+            {
+                float x = landing.x - self.x, z = landing.z - self.z;
+                if (other.carrierId != self.id || !FiniteCoordinate(landing.x) || !FiniteCoordinate(landing.z) ||
+                    !FiniteCoordinate(landing.y) || !FiniteCoordinate(landing.yaw) ||
+                    x * x + z * z > CarryLanding.MaxDistance * CarryLanding.MaxDistance ||
+                    Math.Abs(landing.y - self.y) > .65f || mountGround?.Invoke(landing.x, landing.z) == false)
+                    return false;
+                ClearCarry(other);
+                other.x = landing.x;
+                other.y = landing.y;
+                other.z = landing.z;
+                other.yaw = landing.yaw;
+                return true;
+            }
             if (action == CarryRequest.Decline && self.carryOffer == otherId)
             {
                 self.carryOffer = null;

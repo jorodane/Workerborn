@@ -82,8 +82,8 @@ namespace Workerborn
             var hips = rig.GetBoneTransform(HumanBodyBones.Hips);
             var spine = rig.GetBoneTransform(HumanBodyBones.Spine);
             var head = rig.GetBoneTransform(HumanBodyBones.Head);
-            var left = new SeatedArm(rig, true);
-            var right = new SeatedArm(rig, false);
+            var left = new ArmChain(rig, true);
+            var right = new ArmChain(rig, false);
             if (hips == null || spine == null || head == null || !left.Valid || !right.Valid) return;
 
             var contact = reachAnchor != null ? reachAnchor.position : reachPoint;
@@ -151,7 +151,7 @@ namespace Workerborn
             return Mathf.Clamp(angle, 18f, 56f);
         }
 
-        private readonly struct SeatedArm
+        private readonly struct ArmChain
         {
             public readonly Transform Shoulder, Upper, Hand;
             private readonly Transform lower, finger, index, little;
@@ -160,7 +160,7 @@ namespace Workerborn
             public float PalmLength => finger != null ? Vector3.Distance(Hand.position, finger.position) : .07f;
             public float Length => Vector3.Distance(Upper.position, lower.position) + Vector3.Distance(lower.position, Hand.position);
 
-            public SeatedArm(Animator animator, bool left)
+            public ArmChain(Animator animator, bool left)
             {
                 side = left ? -1f : 1f;
                 Shoulder = animator.GetBoneTransform(left ? HumanBodyBones.LeftShoulder : HumanBodyBones.RightShoulder);
@@ -172,16 +172,21 @@ namespace Workerborn
                 little = animator.GetBoneTransform(left ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
             }
 
-            public void Place(Vector3 goal, Vector3 across, float weight)
+            public void Place(Vector3 goal, Vector3 across, float weight) =>
+                Reach(goal, across * side - Vector3.up * .65f, weight);
+
+            public void Reach(Vector3 goal, Vector3 pole, float weight)
             {
                 var upperRest = Upper.localRotation;
                 var lowerRest = lower.localRotation;
-                ReachLimb(Upper, lower, Hand, goal, across * side - Vector3.up * .65f);
+                ReachLimb(Upper, lower, Hand, goal, pole);
                 Upper.localRotation = Quaternion.Slerp(upperRest, Upper.localRotation, weight);
                 lower.localRotation = Quaternion.Slerp(lowerRest, lower.localRotation, weight);
             }
 
-            public void FacePalmDown(Vector3 direction, float weight)
+            public void FacePalmDown(Vector3 direction, float weight) => OrientHand(direction, Vector3.up, weight);
+
+            public void OrientHand(Vector3 direction, Vector3 backOfHand, float weight)
             {
                 if (finger == null) return;
                 var along = finger.position - Hand.position;
@@ -190,7 +195,7 @@ namespace Workerborn
                 {
                     var back = Vector3.Cross(along, (little.position - index.position) * side);
                     if (back.sqrMagnitude > .0000001f)
-                        turn = Quaternion.LookRotation(direction, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(along, back));
+                        turn = Quaternion.LookRotation(direction, backOfHand) * Quaternion.Inverse(Quaternion.LookRotation(along, back));
                 }
                 Hand.rotation = Quaternion.Slerp(Quaternion.identity, turn, weight) * Hand.rotation;
             }

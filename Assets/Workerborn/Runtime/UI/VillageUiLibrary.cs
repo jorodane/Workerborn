@@ -18,6 +18,8 @@ namespace Workerborn
         private UiListRow listRow;
         [SerializeField]
         private SkillBalloonView skillBalloon;
+        [SerializeField] private Sprite putDownIcon;
+        internal Sprite PutDownIcon => putDownIcon;
         [SerializeField]
         private WorldTooltipView worldTooltip;
         [SerializeField]

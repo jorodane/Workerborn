@@ -92,7 +92,7 @@ namespace Workerborn
         internal Vector3 ConversationNamePosition => actor != null ? actor.NamePosition :
             TryGetComponent<VillageInteractable>(out var subject) ? subject.NamePosition : StandingPosition + Vector3.up * 1.8f;
         internal bool IsLocallyControlled => worldCamera != null;
-        internal bool AcceptsMovementCommands => !IsReplica && !RidingPerson && !IsResting && !IsLuckyHarvesting && characterState?.NeedsRest != true &&
+        internal bool AcceptsMovementCommands => !IsReplica && !ChangingCarry && !RidingPerson && !IsResting && !IsLuckyHarvesting && characterState?.NeedsRest != true &&
             (village == null || !IsLocallyControlled || !village.ControlsBlocked);
         public bool AcceptsInteractionCommands => CurrentMount == null && AcceptsMovementCommands &&
             (!IsLocallyControlled || village?.IsAppearanceEditing != true);
@@ -280,9 +280,7 @@ namespace Workerborn
 
         private void Update()
         {
-            if (IsReplica)
-                return;
-            if (UpdatePiggyback()) return;
+            if (UpdatePiggyback() || IsReplica) return;
             ReadNavigationPosition();
             if (IsResting)
                 return;

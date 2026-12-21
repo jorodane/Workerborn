@@ -208,6 +208,8 @@ namespace Workerborn
         [SerializeField] private NpcConversationLine[] lines;
 
         [SerializeField] private WalkRescue[] rescues;
+        [SerializeField, TextArea] private string arrivalLine;
+        internal string ArrivalLine => arrivalLine;
         internal WalkRescue[] Rescues => rescues ?? Array.Empty<WalkRescue>();
         internal VillageFacilityType Destination => destination;
         internal NpcConversationLine[] Lines => lines ?? Array.Empty<NpcConversationLine>();

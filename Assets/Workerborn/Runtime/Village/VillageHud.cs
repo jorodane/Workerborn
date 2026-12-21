@@ -142,7 +142,49 @@ namespace Workerborn
             game.Worker.Message += ShowToast;
         }
 
+        // A contextual action can own the same feedback as a learned skill.
+        // Finishing an older action must not dismiss its replacement.
+        private object bubbleOwner;
+        private Action cancelBubble;
+        private Func<float> bubbleProgress;
+        private Sprite bubbleIcon;
+        private UiHoverHint bubbleHint;
+        private float bubbleLift;
         private float skillWorldHeight;
+
+        internal void ShowActionBubble(object owner, Sprite icon, Action cancel, string hint = null,
+            float lift = 0f, Func<float> progress = null)
+        {
+            bubbleOwner = owner;
+            bubbleIcon = icon;
+            cancelBubble = cancel;
+            bubbleProgress = progress;
+            bubbleHint.Text = hint;
+            bubbleLift = lift;
+            skillBubble.SetAsLastSibling();
+        }
+
+        internal void HideActionBubble(object owner)
+        {
+            if (!ReferenceEquals(owner, bubbleOwner)) return;
+            bubbleOwner = null;
+            bubbleIcon = null;
+            cancelBubble = null;
+            bubbleProgress = null;
+            bubbleHint.Text = null;
+            bubbleLift = 0f;
+        }
+
+        private bool CancelSkill()
+        {
+            if (cancelBubble == null) return game.Worker.TryCancelActiveSkill();
+            cancelBubble();
+            return true;
+        }
+
+        internal bool OverSkillBubble(Vector2 pointer) => skillBubble.gameObject.activeInHierarchy &&
+            RectTransformUtility.RectangleContainsScreenPoint(skillBubble, pointer);
+
         private void BuildWorldFeedback()
         {
             var balloon = Instantiate(library.SkillBalloon, transform);
@@ -150,7 +192,8 @@ namespace Workerborn
             skillBalloon = balloon;
             var cancel = skillBubble.gameObject.AddComponent<Button>();
             cancel.transition = Selectable.Transition.None;
-            balloon.Icon.raycastTarget = true;
+            bubbleHint = skillBubble.gameObject.AddComponent<UiHoverHint>();
+            balloon.GetComponent<Image>().raycastTarget = true;
             cancel.onClick.AddListener(() => CancelSkill());
             skillWorldHeight = balloon.WorldHeight;
             skillBubble.gameObject.SetActive(false);
@@ -414,18 +457,19 @@ namespace Workerborn
         {
             var worker = game.Worker;
             var active = worker.ActiveCrop;
-            SkillId? skill = casting ?? worker.TimberSkill ?? worker.DisplayedWorkSkill;
-            skillBubble.gameObject.SetActive(skill.HasValue);
-            if (skill.HasValue)
+            SkillId? skill = worker.TimberSkill ?? worker.DisplayedWorkSkill;
+            bool contextual = bubbleOwner != null;
+            skillBubble.gameObject.SetActive(contextual || skill.HasValue);
+            if (contextual || skill.HasValue)
             {
-                skillBalloon.SetIcon(game.Settings.FindSkill(skill.Value)?.Icon ?? active?.Definition.SkillIcon);
-                if (casting.HasValue || worker.TimberSkill.HasValue)
-                    skillBalloon.SetProgress(1f);
+                skillBalloon.SetIcon(contextual ? bubbleIcon : game.Settings.FindSkill(skill.Value)?.Icon ?? active?.Definition.SkillIcon);
+                if (contextual || worker.TimberSkill.HasValue)
+                    skillBalloon.SetProgress(Mathf.Clamp01(bubbleProgress?.Invoke() ?? 1f));
                 else if (worker.DisplayedWorkSteps is { } steps)
                     skillBalloon.SetWorkSteps(steps.Confirmed, steps.Next, worker.WorkSequence);
                 else
                     skillBalloon.SetProgress(worker.DisplayedWorkProgress);
-                PlaceWorld(skillBubble, worker.transform.position + Vector3.up * skillWorldHeight);
+                PlaceWorld(skillBubble, worker.transform.position + Vector3.up * (skillWorldHeight + bubbleLift));
             }
 
             var target = game.Targeting != null ? game.Targeting.CurrentTarget : null;

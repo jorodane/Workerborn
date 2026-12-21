@@ -363,7 +363,8 @@ namespace Workerborn
             trailSeconds = trailDuration;
             footingMotion = motion;
             footingWorker = worker;
-            closeEyes = rest is WorkerRestPose.Collapse or WorkerRestPose.LieDown;
+            closeEyes = worker != null && worker.CarriedUnconscious ||
+                rest is WorkerRestPose.Collapse or WorkerRestPose.LieDown;
 #endif
         }
 

@@ -35,6 +35,7 @@ namespace Workerborn
         public VillageWorldRecord world;
         public WoodlandSave woodland;
         public MountSave[] mounts;
+        public CarryLanding landing;
         public TimberOrder timberOrder;
         public TimberResult timberResult;
         public int timberCutProgress;
@@ -71,7 +72,7 @@ namespace Workerborn
     [DefaultExecutionOrder(-200)]
     internal sealed partial class VillageSession : MonoBehaviour
     {
-        public const int ProtocolVersion = 51;
+        public const int ProtocolVersion = 52;
         public const string MenuScene = "MainMenu";
         private const float ConnectionTimeout = 15f;
         private const float WorldInterval = .15f;
@@ -650,6 +651,9 @@ namespace Workerborn
 
         private void PublishLocalPresence()
         {
+            // The host drives a passenger until they finish landing. Don't
+            // publish interpolated poses over the confirmed destination.
+            if (village.Worker.RidingPerson) return;
             var pose = village.CaptureAvatar();
             var conversations = village.CaptureObservedConversations();
             if (authority != null && localIdentity != null)
@@ -1018,7 +1022,7 @@ namespace Workerborn
                     TimberCommand(connection.Identity, packet, connection);
                     break;
                 case SessionMessage.Carry:
-                    authority.RequestCarry(connection.Identity, (CarryRequest)packet.value, packet.argument);
+                    authority.RequestCarry(connection.Identity, (CarryRequest)packet.value, packet.argument, packet.landing);
                     break;
                 case SessionMessage.Mount:
                     MountCommand(connection.Identity, packet, connection);

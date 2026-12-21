@@ -593,6 +593,25 @@ namespace Workerborn.Tests
             yield return null;
         }
 
+        private static void CheckPiggybackPose(HarvestWorker carrier)
+        {
+            var rig = carrier.Actor.Animator;
+            var rider = carrier.Passenger.Actor.Animator;
+            foreach (bool left in new[] { true, false })
+            {
+                var palm = rig.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+                var thigh = rider.GetBoneTransform(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
+                var knee = rider.GetBoneTransform(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
+                var contact = Vector3.Lerp(thigh.position, knee.position, .53f);
+                Assert.That(Vector3.Distance(palm.position, contact), Is.LessThan(.17f));
+                Assert.That(palm.position.y, Is.LessThan(contact.y));
+                var wrist = rider.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                var shoulder = rig.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+                Assert.That(wrist.position.y, Is.LessThan(shoulder.position.y));
+                Assert.That(Vector3.Dot(wrist.position - shoulder.position, carrier.transform.forward), Is.GreaterThan(.03f));
+            }
+        }
+
         [UnityTest]
         public IEnumerator RefugeesReceiveCareUntilTheFirstMorning()
         {
@@ -633,9 +652,58 @@ namespace Workerborn.Tests
             Assert.That(game.State.CampArrivalComplete, Is.False);
             var patient = game.Interactables.Single(n => game.IsCarryTarget(n));
             Assert.That(patient.InteractionVerbFor(game.Worker), Is.EqualTo("업기"));
+            Assert.That(patient.CursorFor(game.Worker), Is.EqualTo(InteractionCursor.PickUp));
+            var fallen = patient.GetComponent<HarvestWorker>();
             patient.RequestInteraction(game.Worker);
             yield return Until(() => game.Worker.Passenger != null, 12f);
-            yield return Until(() => game.State.CampArrivalComplete && game.PresentedWalk == null, 84f);
+            Assert.That(game.Worker.ChangingCarry, Is.True);
+            Assert.That(fallen.CarriedUnconscious, Is.True);
+            yield return Until(() => game.Worker.CarryPhase >= .35f, 3f);
+            var liftBubble = game.Hud.GetComponentInChildren<SkillBalloonView>(true);
+            liftBubble.GetComponent<Button>().onClick.Invoke();
+            yield return Until(() => game.WaitingForPassenger && fallen.IsCollapsed, 4f);
+            Assert.That(game.Worker.Passenger, Is.Null);
+            Assert.That(game.PresentedWalk, Is.Not.Null);
+            patient.RequestInteraction(game.Worker);
+            yield return Until(() => game.Worker.Passenger == fallen && !game.Worker.ChangingCarry, 6f);
+            yield return null;
+            CheckPiggybackPose(game.Worker);
+            CheckPiggybackPose(leader);
+            Assert.That(liftBubble.Icon.sprite, Is.SameAs(game.Hud.Library.PutDownIcon));
+            Assert.That(liftBubble.Icon.sprite, Is.Not.Null);
+            yield return Until(() => game.WaitingForDrop && leader.Passenger == null, 84f);
+            var stopped = game.Worker.StandingPosition;
+            Assert.That(game.Hud.CurrentDialogue.Line, Does.Contain("눕혀 줘"));
+            yield return new WaitForSeconds(.5f);
+            Assert.That(game.Worker.Passenger, Is.SameAs(fallen));
+            Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
+            Assert.That(game.Worker.InReach(stopped, .05f), Is.True);
+
+            game.BeginPassengerPlacement();
+            Assert.That(game.CanMoveDuringTool, Is.True);
+            var passengerPreview = Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .First(p => p.transform.parent != null && p.transform.parent.name == "Placement preview");
+            Assert.That(passengerPreview.sharedMesh.vertexCount, Is.Positive);
+            Assert.That(passengerPreview.GetComponent<Collider>(), Is.Null);
+            Assert.That(game.CancelPlacement(), Is.True);
+            yield return null;
+            Assert.That(game.Worker.Passenger, Is.SameAs(fallen));
+            Assert.That(game.Worker.ChangingCarry, Is.False);
+            Assert.That(game.Worker.TryLanding(stopped + Vector3.forward * 4f, 30f, out _), Is.False);
+
+            // Cancelling the bubble overrides an open preview without committing
+            // the cursor position or walking the player to an assigned spot.
+            game.BeginPassengerPlacement();
+            liftBubble.GetComponent<Button>().onClick.Invoke();
+            Assert.That(game.CanMoveDuringTool, Is.False);
+            Assert.That(game.Worker.ChangingCarry, Is.True);
+            Assert.That(game.Worker.Passenger, Is.SameAs(fallen));
+            yield return Until(() => game.State.CampArrivalComplete && game.PresentedWalk == null, 6f);
+            Assert.That(game.Worker.InReach(stopped, .05f), Is.True);
+            Assert.That(fallen.IsCollapsed, Is.True);
+            Assert.That(fallen.InReach(stopped, CarryLanding.MaxDistance), Is.True);
+            yield return null;
+            Assert.That(liftBubble.gameObject.activeSelf, Is.False);
             Assert.That(leader.Passenger, Is.Null);
             Assert.That(game.Worker.Passenger, Is.Null);
             Assert.That(game.PresentedWalk, Is.Null);
@@ -646,7 +714,7 @@ namespace Workerborn.Tests
             Assert.That(game.State.CanBeginCampWork, Is.True);
             var dialogue = Object.FindFirstObjectByType<ConversationWindowView>();
             var prose = dialogue.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Dialogue");
-            Assert.That(prose.text, Does.Contain("니브!"));
+            Assert.That(prose.text, Does.Contain("내가 곁에서 살필게"));
             Assert.That(prose.text, Does.Not.Contain("|-"));
             Assert.That(prose.text, Does.Not.Contain("<page>"));
             yield return null;

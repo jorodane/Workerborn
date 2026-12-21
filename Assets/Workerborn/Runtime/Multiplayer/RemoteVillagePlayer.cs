@@ -194,7 +194,7 @@ namespace Workerborn
             animationDriver?.SampleStandingTurn(avatar.standingTurnAngle, avatar.standingTurnProgress);
             animationDriver?.SetOvereating(avatar.overeating);
             animationDriver?.SetGazePose(avatar.gaze);
-            var rest = string.IsNullOrEmpty(avatar.carrierId) ? (WorkerRestPose)avatar.restPose : WorkerRestPose.None;
+            var rest = !Character.RidingPerson && string.IsNullOrEmpty(avatar.carrierId) ? (WorkerRestPose)avatar.restPose : WorkerRestPose.None;
             animationDriver?.SetRestPose(rest, settings.RestAnimation(rest), avatar.restProgress);
             if (animationDriver != null && float.IsFinite(avatar.gestureProgress))
             {
@@ -237,7 +237,7 @@ namespace Workerborn
 
         private void Update()
         {
-            if (!hasPose || animationDriver?.IsStandingUp == true)
+            if (!hasPose || Character.RidingPerson || animationDriver?.IsStandingUp == true)
                 return;
             if (afterStanding != null)
             {

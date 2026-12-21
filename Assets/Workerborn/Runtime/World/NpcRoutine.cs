@@ -118,7 +118,7 @@ namespace Workerborn
 
         internal void TickSchedule()
         {
-            if (game == null || !game.CanRunNpcSchedules || character != null && (character.RidingPerson || game.HoldingWalk(character)))
+            if (game == null || !game.CanRunNpcSchedules || character != null && (character.RidingPerson || character.ChangingCarry || game.HoldingWalk(character)))
                 return;
             if (!IsAvailableResident)
             {

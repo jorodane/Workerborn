@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -32,10 +33,10 @@ namespace Workerborn
 
         internal void BeginPlacement(GameObject prefab, float scale,
             Func<Vector3, VillageFacility, float, PlacementPose> resolve, Func<PlacementPose, bool> confirm,
-            Action cancel, Action<PlacementPose?> display)
+            Action cancel, Action<PlacementPose?> display, Action<WorldPlacement> buildPreview = null)
         {
             CancelPlacement();
-            placement = new WorldPlacement(GroundGuideRoot, prefab, scale, resolve, confirm, cancel, display);
+            placement = new WorldPlacement(GroundGuideRoot, prefab, scale, resolve, confirm, cancel, display, buildPreview);
         }
 
         internal bool CancelPlacement(bool notify = true)
@@ -51,7 +52,7 @@ namespace Workerborn
         private void UpdatePlacement()
         {
             if (placement == null) return;
-            if (cameraRig.RightClickThisFrame || IsWorldTransitioning || hud.IsDialogueOpen || worker.IsResting)
+            if (cameraRig.RightClickThisFrame || IsWorldTransitioning || DialogueBlocksInput || worker.IsResting)
                 CancelPlacement();
             else if (placement.Tick(targeting))
                 CancelPlacement(false);
@@ -66,13 +67,14 @@ namespace Workerborn
         private readonly Action<PlacementPose?> display;
         private readonly Transform ghost;
         private readonly MeshRenderer[] parts;
+        private readonly List<Mesh> baked = new();
         private readonly int opened = Time.frameCount;
         private PlacementRotation rotation;
         private bool? valid;
 
         internal WorldPlacement(Transform parent, GameObject prefab, float scale,
             Func<Vector3, VillageFacility, float, PlacementPose> resolve, Func<PlacementPose, bool> confirm,
-            Action cancel, Action<PlacementPose?> display)
+            Action cancel, Action<PlacementPose?> display, Action<WorldPlacement> buildPreview = null)
         {
             this.resolve = resolve;
             this.confirm = confirm;
@@ -83,6 +85,7 @@ namespace Workerborn
             ghost.localScale = Vector3.one * scale;
             ghost.gameObject.SetActive(false);
             if (prefab != null) CopyGeometry(prefab.transform, ghost, true);
+            buildPreview?.Invoke(this);
             parts = ghost.GetComponentsInChildren<MeshRenderer>(true);
         }
 
@@ -103,6 +106,39 @@ namespace Workerborn
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
             }
             foreach (Transform child in source) CopyGeometry(child, node, false);
+        }
+
+        // Freeze the evaluated skin once, without cloning a live actor, its
+        // animator, cloth simulation, collision or gameplay scripts.
+        internal void CopyPosedGeometry(Transform origin, Animator animator)
+        {
+            var model = origin.TryGetComponent<CharacterActor>(out var actor) && actor.VisualRoot != null
+                ? actor.VisualRoot : animator.transform;
+            foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (!skin.enabled || skin.sharedMesh == null) continue;
+                var mesh = new Mesh();
+                baked.Add(mesh);
+                skin.BakeMesh(mesh);
+                AddPart(skin, mesh);
+            }
+            foreach (var part in model.GetComponentsInChildren<MeshRenderer>())
+                if (part.enabled && part.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh != null)
+                    AddPart(part, filter.sharedMesh);
+
+            void AddPart(Renderer source, Mesh mesh)
+            {
+                var node = new GameObject(source.name).transform;
+                node.SetParent(ghost, false);
+                var inverse = Quaternion.Inverse(origin.rotation);
+                node.SetLocalPositionAndRotation(inverse * (source.transform.position - origin.position),
+                    inverse * source.transform.rotation);
+                node.localScale = source.transform.lossyScale;
+                node.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var renderer = node.gameObject.AddComponent<MeshRenderer>();
+                renderer.sharedMaterials = source.sharedMaterials;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+            }
         }
 
         internal bool Tick(PointerTargeting targeting)
@@ -138,6 +174,7 @@ namespace Workerborn
         {
             ghost.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(ghost.gameObject);
+            foreach (var mesh in baked) UnityEngine.Object.Destroy(mesh);
             if (notify) cancel?.Invoke();
         }
     }

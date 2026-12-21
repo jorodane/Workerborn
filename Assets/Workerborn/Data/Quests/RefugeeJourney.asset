@@ -17,7 +17,7 @@ MonoBehaviour:
     campLeaderId: campcook
     campArrivalQuestId: find-camp-clearing
     relicId: wish-relic
-    introduction: "니브! 키어런! …둘 다 숨은 쉬어. 내가 곁에 있을게.\n<page>\n부탁 하나만 할게. 주변 나무를 쳐서 나뭇가지 다섯 개만 가져와 줘. 둘 사이에 불을 피워야 해. 서둘러!"
+    introduction: "조심히… 그래, 됐어. 둘 다 몸이 얼음장 같아. 내가 곁에서 살필게.\n<page>\n부탁 하나만 할게. 주변 나무를 쳐서 나뭇가지 다섯 개만 가져와 줘. 둘 사이에 불을 피워야 해. 서둘러!"
     campWorkRequires: sheltered-clearing
     searchRequires: food-shortage
     joinRequest: 마침 잘 왔어. 니브랑 키어런이 추위에 쓰러졌어. 나무에서 나뭇가지 다섯 개를 모아 둘 사이에 불을 피워 줄래?

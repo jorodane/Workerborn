@@ -82,6 +82,9 @@ namespace Workerborn.Tests
             Assert.That((pose.x, pose.z, pose.yaw, pose.carrierId), Is.EqualTo((7f, 3f, 70f, helper.id)));
             Assert.That(campaign.RequestCarry("b", CarryRequest.Release, null), Is.True);
             Assert.That(Rider().carrierId, Is.Null);
+            var offsetX = Rider().x - 7f;
+            var offsetZ = Rider().z - 3f;
+            Assert.That(Math.Sqrt(offsetX * offsetX + offsetZ * offsetZ), Is.EqualTo(.85f).Within(.01f));
             Assert.That(campaign.RequestCarry("a", CarryRequest.Offer, passenger.id), Is.True);
             Assert.That(campaign.RequestCarry("b", CarryRequest.Accept, helper.id), Is.True);
             Assert.That(campaign.RequestCarry("a", CarryRequest.Release, null), Is.True);
@@ -90,6 +93,35 @@ namespace Workerborn.Tests
             Assert.That(campaign.RequestCarry("b", CarryRequest.Accept, helper.id), Is.True);
             campaign.Disconnect("a");
             Assert.That(Rider().carrierId, Is.Null);
+        }
+
+        [Test]
+        public void OnlyTheCurrentCarrierCanChooseNearbyGroundAndYawForLanding()
+        {
+            var campaign = new VillageCampaign(Rules(), Sites, 0f, 0f);
+            campaign.Connect("a", "하나", out var helper);
+            campaign.Connect("b", "둘", out var passenger);
+            campaign.Connect("c", "셋", out var stranger);
+            Incarnate(campaign, "a");
+            Incarnate(campaign, "b");
+            Incarnate(campaign, "c");
+            campaign.ConfigureMounts(Array.Empty<(MountSave, float)>(), (x, z) => z >= 0f);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Offer, passenger.id), Is.True);
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Accept, helper.id), Is.True);
+
+            var site = new CarryLanding(.8f, 0, .4f, 64.5f);
+            Assert.That(campaign.RequestCarry("c", CarryRequest.Place, passenger.id, site), Is.False);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Place, stranger.id, site), Is.False);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Place, passenger.id, new CarryLanding(3, 0, 0, 0)), Is.False);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Place, passenger.id, new CarryLanding(0, 2, 0, 0)), Is.False);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Place, passenger.id, new CarryLanding(0, 0, -.5f, 0)), Is.False);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Place, passenger.id, new CarryLanding(1, 0, 0, float.NaN)), Is.False);
+            Assert.That(campaign.Avatars().Single(a => a.id == passenger.id).carrierId, Is.EqualTo(helper.id));
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Place, passenger.id, site), Is.True);
+            var landed = campaign.Avatars().Single(a => a.id == passenger.id);
+            Assert.That(landed.carrierId, Is.Null);
+            Assert.That((landed.x, landed.y, landed.z, landed.yaw), Is.EqualTo((.8f, 0f, .4f, 64.5f)));
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Place, passenger.id, site), Is.False);
         }
 
         [Test]

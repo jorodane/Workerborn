@@ -80,6 +80,7 @@ MonoBehaviour:
     fileID: 100027
     guid: d7ac2b6406ce5d7b968739566072ba04
     type: 3
+  putDownIcon: {fileID: 21300000, guid: 31e954495fe8546dcb74e2502a8e9107, type: 3}
   skillBalloon:
     fileID: 100017
     guid: 63f07672c68e54a19172c2268a12a49b
