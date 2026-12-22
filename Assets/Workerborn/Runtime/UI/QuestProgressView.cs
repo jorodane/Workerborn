@@ -20,6 +20,7 @@ namespace Workerborn
         private float nextExpiry = float.PositiveInfinity;
         private int legendPlaces;
         private VillageQuestPage? focusedTask;
+        private VillagePrototype.WalkTask walkTask;
 
         internal void Bind(VillagePrototype village)
         {
@@ -40,7 +41,8 @@ namespace Workerborn
                 updateBanner.alpha = Mathf.SmoothStep(0f, 1f, remaining / .45f);
                 if (remaining <= 0f) updateBanner.gameObject.SetActive(false);
             }
-            if (game != null && (game.WalkTaskPage != focusedTask || Time.unscaledTime >= nextExpiry || legendPlaces != game.State.LegendPlacesAvailable))
+            if (game != null && (game.WalkTaskPage != focusedTask || game.CurrentWalkTask != walkTask ||
+                Time.unscaledTime >= nextExpiry || legendPlaces != game.State.LegendPlacesAvailable))
                 Refresh();
         }
 
@@ -49,9 +51,9 @@ namespace Workerborn
             if (game == null)
                 return;
             var state = game.State;
-            var lastTask = focusedTask;
+            var lastTask = walkTask;
+            walkTask = game.CurrentWalkTask;
             focusedTask = game.WalkTaskPage;
-            game.Hud.ShowWalkTask(focusedTask.HasValue);
             legendPlaces = state.LegendPlacesAvailable;
             previous.Clear();
             previous.AddRange(progress);
@@ -100,22 +102,28 @@ namespace Workerborn
             return importance != 0 ? importance : left.Page.CompareTo(right.Page);
         }
 
-        private void ShowQuestUpdate(VillageQuestPage? lastTask)
+        private void ShowQuestUpdate(VillagePrototype.WalkTask lastTask)
         {
-            // An action requested mid-conversation is the only focused objective.
-            // Repainting the tracker must not restart the announcement timer.
+            // The opening objective belongs in the tracker. Announce later changes
+            // only once, and only after the passenger animation completes.
             if (focusedTask.HasValue && visible.Count > 0 && visible[0].Objectives.Length > 0)
             {
                 var quest = visible[0];
-                string action = quest.Objectives[0].Text;
-                if (lastTask == focusedTask)
+                string objective = quest.Objectives[0].Text;
+                if (walkTask == VillagePrototype.WalkTask.MovingPassenger ||
+                    walkTask == VillagePrototype.WalkTask.Follow && lastTask == VillagePrototype.WalkTask.None)
+                {
+                    if (updateBanner != null) updateBanner.gameObject.SetActive(false);
+                    return;
+                }
+                if (lastTask == walkTask)
                     foreach (var old in previous)
-                        if (old.Page == quest.Page && old.Objectives.Length > 0 && old.Objectives[0].Text == action)
+                        if (old.Page == quest.Page && old.Objectives.Length > 0 && old.Objectives[0].Text == objective)
                             return;
-                ShowUpdate(quest.Title, action);
+                ShowUpdate(quest.Title, objective);
                 return;
             }
-            if (lastTask.HasValue && updateBanner != null)
+            if (lastTask != VillagePrototype.WalkTask.None && updateBanner != null)
                 updateBanner.gameObject.SetActive(false);
 
             foreach (var quest in visible)
@@ -127,7 +135,7 @@ namespace Workerborn
                     }
         }
 
-        internal void ShowUpdate(string heading, string next)
+        private void ShowUpdate(string heading, string next)
         {
             if (updateBanner == null)
             {

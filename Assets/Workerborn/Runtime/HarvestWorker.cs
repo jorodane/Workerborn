@@ -103,6 +103,7 @@ namespace Workerborn
                 (CanPerformWorldActions || village.Hud.IsShopOpen)));
         internal bool CanRequestInteraction(WorldInteractable target) =>
             target is GroundPickup ? AcceptsGroundItemCommands : AcceptsMovementCommands &&
+                !(target is VillageInteractable && target.TryGetComponent<HarvestWorker>(out var person) && person.RidingPerson) &&
                 (CanPerformWorldActions || village?.IsCarryTarget(target) == true || target is VillageBuildingDoor door && door == dialogueDoor && dialoguePartner != null);
         internal bool CanInteractWith(WorldInteractable target) => CanRequestInteraction(target) &&
             (target is GroundPickup || CurrentMount == null ||
@@ -559,6 +560,8 @@ namespace Workerborn
             ReadNavigationPosition();
         }
 
+        private readonly RaycastHit[] movementHits = new RaycastHit[12];
+
         private Vector3 SweepMovement(Vector3 origin, Vector3 displacement, out RaycastHit hit)
         {
             const float skin = .035f;
@@ -572,8 +575,26 @@ namespace Workerborn
             Vector3 bottom = origin + Vector3.up * (radius + .08f);
             Vector3 top = origin + Vector3.up * Mathf.Max(radius + .08f, agent.height - radius);
             Vector3 direction = displacement / distance;
-            return Physics.CapsuleCast(bottom, top, radius, direction, out hit, distance + skin, blockers, QueryTriggerInteraction.Ignore)
-                ? direction * Mathf.Clamp(hit.distance - skin, 0f, distance) : displacement;
+            var hits = movementHits;
+            int count = Physics.CapsuleCastNonAlloc(bottom, top, radius, direction, hits, distance + skin, blockers, QueryTriggerInteraction.Ignore);
+            if (count == hits.Length)
+            {
+                hits = Physics.CapsuleCastAll(bottom, top, radius, direction, distance + skin, blockers, QueryTriggerInteraction.Ignore);
+                count = hits.Length;
+            }
+            float nearest = distance + skin;
+            for (int i = 0; i < count; i++)
+            {
+                if (hits[i].distance >= nearest) continue;
+                var collider = hits[i].collider;
+                // Tree picking meshes include transparent leaf cards. The trunk has
+                // its own solid volume, also used to carve the navigation surface.
+                if (collider.gameObject.layer == VillageMapProp.PointerGeometryLayer &&
+                    collider.GetComponentInParent<LoggingTree>() is { StandingCollision: not null }) continue;
+                hit = hits[i];
+                nearest = hit.distance;
+            }
+            return hit.collider == null ? displacement : direction * Mathf.Max(0f, nearest - skin);
         }
 
         // The prompt and the repeating key must always identify the same drop.

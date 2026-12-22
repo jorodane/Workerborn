@@ -25,11 +25,14 @@ namespace Workerborn
         [Header("P09 attachment")]
         [SerializeField, Range(0, CharacterLook.OutfitCount)]
         private int p09ArmorSet;
+        [SerializeField, Range(0, CharacterLook.OutfitCount), Tooltip("Male variant. Zero keeps the shared set.")]
+        private int maleP09ArmorSet;
         [SerializeField] private bool useP09Grip;
         [SerializeField] private Vector3 p09Position;
         [SerializeField] private Vector3 p09EulerAngles;
 
         public int P09ArmorSet => p09ArmorSet;
+        public int ArmorSetFor(CharacterLook look) => look.Male && maleP09ArmorSet > 0 ? maleP09ArmorSet : p09ArmorSet;
         public Vector3 GripPosition(bool p09) => p09 && useP09Grip ? p09Position : localPosition;
         public Vector3 GripRotation(bool p09) => p09 && useP09Grip ? p09EulerAngles : localEulerAngles;
         public CharacterPartSlot Slot => slot;

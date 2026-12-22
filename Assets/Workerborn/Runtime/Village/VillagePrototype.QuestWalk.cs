@@ -6,6 +6,7 @@ namespace Workerborn
     public sealed partial class VillagePrototype
     {
         private const float WalkSpeechRange = 8f;
+        private bool returningToParty;
         private ConversationInteraction activeQuestWalk;
         private readonly HashSet<HarvestWorker> walkParty = new();
         internal QuestWalkDefinition PresentedWalk => activeQuestWalk != null && hud.IsCurrentDialogue(activeQuestWalk)
@@ -153,6 +154,7 @@ namespace Workerborn
 
         private void EndWalkPresentation()
         {
+            returningToParty = false;
             ReleaseWalkPassengers();
             walkParty.Clear();
             hud.SetWalkHudHidden(false);
@@ -208,11 +210,16 @@ namespace Workerborn
             string name = leader != null ? leader.DisplayName?.Trim() : null;
             if (string.IsNullOrEmpty(name))
                 name = "대상";
-            char last = name[name.Length - 1];
-            bool hasFinalConsonant = last >= '가' && last <= '힣' && (last - '가') % 28 != 0;
-            objective = new QuestObjective($"{name}{(hasFinalConsonant ? "을" : "를")} 따라가며 대화하기",
+            objective = new QuestObjective($"{NameWithObjectParticle(name)} 따라가며 대화하기",
                 progress.checkpoint >= quest.WalkAndTalk.Count);
             return true;
+        }
+
+        private static string NameWithObjectParticle(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "동료를";
+            char last = name[name.Length - 1];
+            return name + (last >= '가' && last <= '힣' && (last - '가') % 28 != 0 ? "을" : "를");
         }
 
         internal void ReadQuestProgress(List<QuestProgress> progress)
@@ -277,6 +284,13 @@ namespace Workerborn
                 EndQuestWalk();
                 return;
             }
+            // Pause the same cue until the party is back in earshot, including at the rest site.
+            returningToParty = hud.IsCurrentDialogue(interaction) && !InWalkSpeechRange(interaction.Partner);
+            if (returningToParty)
+            {
+                interaction.BlockWalkLine(true);
+                return;
+            }
             if (dropOffs.Count > 0)
             {
                 if (ReachedRestSites()) FinishQuestWalk(interaction);
@@ -290,13 +304,6 @@ namespace Workerborn
                 return;
             }
             var checkpoint = walk.CheckpointAt(progress.checkpoint);
-            // Keep the current line when the player takes a detour. The party
-            // can keep travelling, but the next cue waits for a reunion.
-            if (hud.IsCurrentDialogue(interaction) && !InWalkSpeechRange(interaction.Partner))
-            {
-                interaction.BlockWalkLine(true);
-                return;
-            }
             var gate = checkpoint != null && checkpoint.Rescues.Length > 0
                 ? UpdateWalkRescue(interaction, checkpoint, progress.nextLine) : WalkGate.Continue;
             interaction.BlockWalkLine(gate == WalkGate.Action);

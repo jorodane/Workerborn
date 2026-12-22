@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: traveler_boots
   displayName: 피난길의 가죽신
-  description: 니브와 같은 차림으로 길을 나설 때 챙긴 가죽신.
+  description: 눈길을 떠나기 전 챙긴 가죽신.
   icon: {fileID: 21300000, guid: d34438d57cd55c91bf63c000481083a6, type: 3}
   worldPrefab: {fileID: 100001, guid: def2d903d61e5ec4a7ecb10a372c102f, type: 3}
   width: 1

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: traveler_gloves
   displayName: 피난길의 손목 보호대
-  description: 니브와 같은 차림으로 길을 나설 때 챙긴 손목 보호대.
+  description: 눈길을 떠나기 전 챙긴 손목 보호대.
   icon: {fileID: 21300000, guid: 11db81a4f13e55a292f60a8d8d53a45d, type: 3}
   worldPrefab: {fileID: 100001, guid: 05927e5f79365e5f824397a8b33f69b0, type: 3}
   width: 1

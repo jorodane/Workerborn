@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: traveler_coat
   displayName: 피난길의 무명 상의
-  description: 니브와 같은 차림으로 길을 나설 때 챙긴 무명 상의.
+  description: 눈길을 떠나기 전 챙긴 무명 상의.
   icon: {fileID: 21300000, guid: 92261839317a5df7a4501cafd2967dbe, type: 3}
   worldPrefab: {fileID: 100001, guid: e823135146b55a8681ead9fc7786d530, type: 3}
   width: 2

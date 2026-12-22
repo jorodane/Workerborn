@@ -267,6 +267,7 @@ namespace Workerborn
             ["시작 화면으로"] = "Return to title",
             ["서버 관리"] = "Server admin",
             ["닫기"] = "Close",
+            ["새로 저장"] = "Save new",
             ["저장하고 게임 종료"] = "Save and quit",
             ["참가자"] = "Players",
             ["가이드"] = "Guide",

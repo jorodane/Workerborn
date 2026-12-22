@@ -8,6 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NUnitLite" Version="3.14.0" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/WorldRecordFile.cs" Link="WorldRecordFile.cs" />
+    <Compile Include="../../Assets/Workerborn/Tests/EditMode/WorldRecordFileTests.cs" Link="WorldRecordFileTests.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/HarvestCycle.cs" Link="HarvestCycle.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/ItemDyeTests.cs" Link="ItemDyeTests.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/LuckyHarvestPlanner.cs" Link="LuckyHarvestPlanner.cs" />

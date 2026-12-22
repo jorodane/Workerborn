@@ -1266,33 +1266,34 @@ namespace Workerborn
             RestoreCharacterAction(worker, restoredWorld);
         }
 
-        public bool SaveGame(bool notify)
+        // Background checkpoints only synchronize online players. Local records
+        // are written exclusively by an explicit save command.
+        public bool SaveGame(bool manual)
         {
-            if (!initialized)
+            if (!initialized || !manual && !IsOnline)
                 return false;
             if (IsOnline)
             {
                 bool submitted = Session.Checkpoint(CaptureSave());
                 if (submitted)
                     submittedClockPause = State.RequestsClockPause;
-                if (notify)
+                if (manual)
                     hud.ShowToast(submitted ? "현재 진행 상황을 방에 전송했습니다." : "저장 요청을 보내지 못했습니다.");
                 nextSave = Time.unscaledTime + 15f;
                 return submitted;
             }
             if (usesSelectedWorld)
             {
-                bool saved = Session?.SaveSolo(State.ExportWorld(), CaptureSave()) == true;
-                if (notify || !saved)
-                    hud.ShowToast(saved ? "월드를 저장했습니다." : "월드를 저장하지 못했습니다.");
-                nextSave = Time.unscaledTime + 15f;
+                bool creating = NeedsLocalRecord;
+                bool saved = Session.SaveSolo(State.ExportWorld(), CaptureSave());
+                hud.ShowToast(!saved ? "월드를 저장하지 못했습니다." : creating ? "새 기록으로 저장했습니다." : "월드를 저장했습니다.");
                 return saved;
             }
-            if (notify)
-                hud.ShowToast("시작 화면에서 월드를 선택해야 진행 상황을 저장할 수 있습니다.");
+            hud.ShowToast("시작 화면에서 월드를 선택해야 진행 상황을 저장할 수 있습니다.");
             return false;
         }
 
+        internal bool NeedsLocalRecord => usesSelectedWorld && Session?.NeedsLocalRecord == true;
         public bool CanReloadSavedGame => initialized && !State.AwaitingIncarnation && usesSelectedWorld && Session.HasLocalSave;
 
         public void ReloadSavedGame()
@@ -1395,7 +1396,7 @@ namespace Workerborn
             // Send the changed progress immediately, even for quest stages that
             // change without a dialogue or a world command.
             bool progressChanged = IsOnline && submittedClockPause != State.RequestsClockPause;
-            bool autosaveDue = (IsOnline || usesSelectedWorld) && Time.unscaledTime >= nextSave;
+            bool autosaveDue = IsOnline && Time.unscaledTime >= nextSave;
             if (!HasLuckyHarvests && (progressChanged || autosaveDue))
                 SaveGame(false);
             lighting?.SetDate(State.Day, State.Minute);

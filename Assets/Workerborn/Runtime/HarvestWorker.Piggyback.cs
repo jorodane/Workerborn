@@ -50,8 +50,7 @@ namespace Workerborn
                 body.enabled = false;
             }
             if (IsLocallyControlled)
-                village.Hud.ShowActionBubble(this, village.Hud.Library.PutDownIcon, LeavePiggyback,
-                    "여기에 내려놓기  ·  바닥 우클릭으로 자리 선택", progress: () => CarryPhase);
+                village.Hud.ShowActionBubble(this, village.Hud.Library.PutDownIcon, LeavePiggyback, progress: () => CarryPhase);
             return true;
         }
 

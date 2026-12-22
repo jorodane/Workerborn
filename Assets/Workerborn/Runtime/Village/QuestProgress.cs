@@ -183,7 +183,8 @@ namespace Workerborn
             VillageQuestPage.FarmJob => state.CurrentJobRule?.Title,
             VillageQuestPage.LegendFounding => "전설의 나무꾼 이야기",
             VillageQuestPage.EraGoal => state.EraGoal?.title,
-            VillageQuestPage.CampWork => state.PreparingSupper ? "따뜻한 한 끼" : "공용 캠프 마련",
+            VillageQuestPage.CampWork => state.PreparingSupper ? "따뜻한 한 끼" :
+                state.Journey == SoulJourney.Refugee ? "안전한 곳으로 피난하기" : "공용 캠프 마련",
             VillageQuestPage.LegendTrial => state.HasLegendGuidance(player) ? "나무꾼에게 돌아온 기회" : "전설의 나무꾼 시련",
             _ => null
         };
@@ -274,7 +275,7 @@ namespace Workerborn
                 Add(eraStatus, materials, state.CanSubmitEraGoal ? QuestFinish.Delivery : QuestFinish.None,
                     $"{eraManager}에게 전달");
             }
-            if (Begin(VillageQuestPage.CampWork, state.PreparingSupper ? "따뜻한 한 끼" : "공용 캠프 마련", 190, out var campStatus))
+            if (Begin(VillageQuestPage.CampWork, TitleFor(state, VillageQuestPage.CampWork, null), 190, out var campStatus))
             {
                 var tasks = new List<QuestObjective>();
                 if (state.PreparingSupper)
@@ -294,7 +295,7 @@ namespace Workerborn
                 }
                 else if (state.Journey == SoulJourney.Refugee)
                 {
-                    string objective = state.CampArrivalComplete ? $"{campLeader}에게 캠프 마련 요청 받기"
+                    string objective = state.CampArrivalComplete ? $"{campLeader}에게 다음 할 일을 물어보기"
                         : "바람을 피할 공터 찾기";
                     tasks.Add(new QuestObjective(objective));
                 }

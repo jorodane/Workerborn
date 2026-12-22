@@ -32,6 +32,8 @@ namespace Workerborn.Tests
                 {
                     P09Wardrobe.Apply(model.transform, look, shoes, settings, equipmentOnly: true);
                     driver.RefreshWardrobe();
+                    if (pass == 0)
+                        Assert.That(P09Wardrobe.RenderersFor(model.transform, look, EquipmentSlot.Feet, body == 1 ? 3 : 2).Any(), Is.True);
                     Assert.That(driver.TrySampleSole(true, out var l, out var lt), Is.True);
                     Assert.That(driver.TrySampleSole(false, out var r, out var rt), Is.True);
                     Assert.That(Vector3.Distance(l, lt), Is.GreaterThan(.08f));

@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: FindCampClearing
   m_EditorClassIdentifier: ''
   id: find-camp-clearing
-  title: 공용 캠프 마련
+  title: 안전한 곳으로 피난하기
   kind: 3
   importance: 190
-  description: 모이라와 공터를 찾고 쓰러진 일행 사이에 작은 모닥불을 피우자.
+  description: 일행과 함께 눈보라를 피할 곳을 찾자.
   rewardGold: 0
   rewardAP: 0
   rewardExperience: 0

@@ -43,7 +43,7 @@ namespace Workerborn
                 objectives.text = entry.Objectives[0].Text;
                 rewards.text = "";
             }
-            else if (Game.TryGetQuestWalkObjective(page, out var walk, out _))
+            else if (page != VillageQuestPage.CampWork && Game.TryGetQuestWalkObjective(page, out var walk, out _))
                 objectives.text = walk.Complete ? $"{objectives.text}\n\n<color=#8ACBFF><s>{walk.Text}</s></color>" :
                     $"{walk.Text}\n\n{objectives.text}";
         }
@@ -62,7 +62,8 @@ namespace Workerborn
             }
             if (page == VillageQuestPage.CampWork && s.HasJourneyStory)
             {
-                description.text = s.Supper == CampSupper.Fed ? "따뜻한 한 끼\n\n모이라에게 밤을 맡기고 간이 조리대 옆에서 잠을 청하자." :
+                description.text = s.Journey == SoulJourney.Refugee ? "안전한 곳으로 피난하기\n\n일행과 함께 눈보라를 피할 곳을 찾자." :
+                    s.Supper == CampSupper.Fed ? "따뜻한 한 끼\n\n모이라에게 밤을 맡기고 간이 조리대 옆에서 잠을 청하자." :
                     s.PreparingSupper ? $"따뜻한 한 끼\n\n숲 가장자리에서 버섯 {s.Rules.Story.supperQuantity}개를 따자.\n간이 조리대에서 물 900 mL와 함께 끓여 그릇에 담고 모이라에게 {s.Rules.Story.supperServings}그릇을 건네자." : s.CampFire != null
                     ? "공용 캠프 마련\n\n주변 나무에서 나뭇가지 다섯 개를 모으자. " +
                         (s.IsSkillLearned(SkillId.Ignition) ? "점화를 사용해 " : "모이라에게 돌아가 점화를 배운 뒤 ") +
@@ -72,7 +73,7 @@ namespace Workerborn
                 var camp = progress.Find(row => row.Page == page);
                 objectives.text = camp.Objectives == null ? "" : string.Join("\n", System.Array.ConvertAll(
                     System.Array.FindAll(camp.Objectives, row => string.IsNullOrEmpty(row.ItemId)), row => row.Text));
-                rewards.text = s.PreparingSupper ? "" : s.CampFire != null ? "점화 1랭크 · 따뜻한 모닥불" : "공용 천막과 식당";
+                rewards.text = s.Journey == SoulJourney.Refugee || s.PreparingSupper ? "" : s.CampFire != null ? "점화 1랭크 · 따뜻한 모닥불" : "공용 천막과 식당";
                 return;
             }
             bool configured = page switch

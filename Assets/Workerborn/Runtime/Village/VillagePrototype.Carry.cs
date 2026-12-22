@@ -53,19 +53,32 @@ namespace Workerborn
                 $"{resident.DisplayName}  ·  괜찮아. 지금은 내가 걸을게.");
         }
 
-        internal VillageQuestPage? WalkTaskPage => WaitingForPassenger || (WaitingForDrop && !worker.ChangingCarry)
-            ? activeQuestWalk?.WalkQuest?.Page : null;
+        internal enum WalkTask { None, Follow, Return, Lift, Lower, MovingPassenger }
+        internal WalkTask CurrentWalkTask => returningToParty ? WalkTask.Return :
+            WaitingForPassenger ? WalkTask.Lift :
+            (waitingForPlayer || WaitingForDrop) && worker.ChangingCarry ? WalkTask.MovingPassenger :
+            WaitingForDrop ? WalkTask.Lower :
+            PresentedWalk != null && activeQuestWalk.WalkQuest.Kind == QuestKind.CampArrival ? WalkTask.Follow : WalkTask.None;
+
+        internal VillageQuestPage? WalkTaskPage => CurrentWalkTask == WalkTask.None ? null : activeQuestWalk?.WalkQuest?.Page;
 
         private bool TryWalkTask(out string task, out VillageInteractable subject)
         {
             task = null;
             subject = null;
-            if (!WalkTaskPage.HasValue) return false;
-            var person = WaitingForPassenger ? pausedFor : worker.Passenger;
+            var action = CurrentWalkTask;
+            if (action == WalkTask.Return)
+            {
+                subject = activeQuestWalk.Target;
+                task = "일행에게 돌아가기";
+                return true;
+            }
+            if (action is not (WalkTask.Lift or WalkTask.Lower or WalkTask.MovingPassenger)) return false;
+            bool lift = waitingForPlayer;
+            var person = lift ? pausedFor : worker.Passenger;
             if (person == null || !person.TryGetComponent(out subject)) return false;
-            task = WaitingForPassenger
-                ? $"{subject.DisplayName} 업기  ·  쓰러진 동료 클릭"
-                : $"{subject.DisplayName} 내려놓기  ·  바닥 우클릭 또는 머리 위 버블";
+            string name = NameWithObjectParticle(subject.DisplayName);
+            task = lift ? $"쓰러진 {name} 업어주기" : $"{name} 내려놓기";
             return true;
         }
 
@@ -118,11 +131,8 @@ namespace Workerborn
             }
             // A passenger is assigned at the start of the lift. Only announce
             // the next objective once the animation has finished successfully.
-            bool resumed = waitingForPlayer && pausedFor != null && worker.Passenger == pausedFor;
             pausedFor = null;
             waitingForPlayer = false;
-            if (resumed && DescribeQuestWalk(interaction.WalkQuest, out var next, out _) && !next.Complete)
-                hud.ShowQuestUpdate(interaction.WalkQuest.Title, next.Text);
             return WalkGate.Continue;
         }
 

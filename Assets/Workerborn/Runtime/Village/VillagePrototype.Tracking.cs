@@ -188,7 +188,8 @@ namespace Workerborn
                     mark = QuestNpcMark.Available;
 
                 if (QuestStatus(page) == QuestProgressStatus.Active || mark != QuestNpcMark.None)
-                    yield return (QuestProgress.KeyFor(page), quest.Title, mark);
+                    yield return (QuestProgress.KeyFor(page), page == VillageQuestPage.CampWork
+                        ? QuestProgress.TitleFor(State, page, LegendPlayerId) : quest.Title, mark);
             }
 
             if (FindDialogueTopic(npc, DialogueAction.Legend) != null)

@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: traveler_belt
   m_EditorClassIdentifier: ''
   id: traveler_belt
-  displayName: 피난길의 허리치마
-  description: 니브와 같은 차림으로 길을 나설 때 챙긴 허리치마.
+  displayName: 피난길의 허리띠
+  description: 눈길을 떠나기 전 챙긴 허리띠.
   icon: {fileID: 21300000, guid: d0be9371cf00543bb2243f948ef58554, type: 3}
   worldPrefab: {fileID: 100001, guid: 38ccb3a15cab551c8d0eec45bb16e064, type: 3}
   width: 2

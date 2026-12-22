@@ -22,7 +22,7 @@ namespace Workerborn
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
-            save.onClick.AddListener(() => game.SaveGame(true));
+            save.onClick.AddListener(() => { if (game.SaveGame(true)) Refresh(); });
             load.onClick.AddListener(() => loadConfirmation.SetActive(true));
             settings.onClick.AddListener(() => hud.OpenWindow("settings")?.Refresh());
             era.onClick.AddListener(() => hud.ToggleWindow("era"));
@@ -43,6 +43,8 @@ namespace Workerborn
         public override void Refresh()
         {
             session.text = Game.SessionName;
+            save.GetComponentInChildren<TMP_Text>(true).text = Locale.Text(
+                Game.NeedsLocalRecord ? "새로 저장" : "저장");
             UiActionView.SetAvailability(load, Game.CanReloadSavedGame ? null : "불러올 수 있는 저장 기록이 없습니다.");
             era.gameObject.SetActive(Game.IsOnline);
             administration.gameObject.SetActive(Game.CanManageServer);

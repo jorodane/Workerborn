@@ -866,6 +866,7 @@ namespace Workerborn.Tests
                 FindButton(panel, "대화 끝내기").onClick.Invoke();
                 Assert.That(game.Hud.IsDialogueOpen, Is.False);
                 Assert.That(game.ClockPauses.IsPaused, Is.False);
+                Assert.That(game.SaveGame(true), Is.True);
                 var savedWorld = JsonUtility.FromJson<CampaignRecord>(File.ReadAllText(world.FilePath));
                 var restored = VillageState.Restore(savedWorld.profiles.Single().character, game.State.Rules);
                 Assert.That(restored.TryGetQuestWalk(quest.Id, out var saved), Is.True);
@@ -1795,7 +1796,7 @@ namespace Workerborn.Tests
             SelectCreatorLook(editor, changed);
             Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(changed));
             Assert.That(game.CaptureSave().incarnationDeparture, Is.EqualTo(IncarnationDeparture.EditAppearance));
-            Assert.That(game.SaveGame(false), Is.True);
+            Assert.That(game.SaveGame(true), Is.True);
             yield return ReopenWorld();
             Assert.That(game.InRebirthZone, Is.True);
             Assert.That(game.State.AwaitingIncarnation, Is.True);
@@ -2026,7 +2027,7 @@ namespace Workerborn.Tests
             var expected = forecast.ProfileForDay(nextChange);
             Assert.That(sky.weatherModule.ecosystem.currentWeather, Is.SameAs(expected));
             Assert.That((float)sky.timeModule.currentTime * 1440f, Is.EqualTo(game.State.Minute).Within(.1f));
-            Assert.That(game.SaveGame(false), Is.True);
+            Assert.That(game.SaveGame(true), Is.True);
 
             yield return ReopenWorld();
             sky = UnityEngine.Object.FindFirstObjectByType<CozyWeather>();
@@ -3433,7 +3434,7 @@ namespace Workerborn.Tests
             string cropId = character.ActiveCrop.PersistentId;
             float savedProgress = character.HarvestProgress;
             int harvested = character.CharacterState.LifetimeHarvests;
-            Assert.That(game.SaveGame(false), Is.True);
+            Assert.That(game.SaveGame(true), Is.True);
             farmer.Routine.enabled = false;
 
             yield return ReopenWorld();
@@ -3456,7 +3457,7 @@ namespace Workerborn.Tests
             PotatoCrops[0].RestoreRemaining(0);
             PotatoCrops[1].RestoreRemaining(2);
             game.State.AdvanceTime(10f);
-            Assert.That(game.SaveGame(false), Is.True);
+            Assert.That(game.SaveGame(true), Is.True);
             yield return ReopenWorld();
             Assert.That(game.State.Inventory.Count(ItemIds.Potato), Is.EqualTo(7));
             Assert.That(PotatoCrops[0].Remaining, Is.Zero);
@@ -5575,7 +5576,7 @@ namespace Workerborn.Tests
             }
 
             string id = facility.PersistentId;
-            Assert.That(game.SaveGame(false), Is.True);
+            Assert.That(game.SaveGame(true), Is.True);
             yield return ReopenWorld();
             var restored = UnityEngine.Object.FindObjectsByType<VillageFacilityStock>(FindObjectsSortMode.None)
                 .Single(stock => stock.PersistentId == id);
@@ -6268,7 +6269,10 @@ namespace Workerborn.Tests
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
                 yield return new WaitForSeconds(.65f);
                 Assert.That(Vector3.Dot(agent.nextPosition - start, direction), Is.InRange(.15f, .5f));
-                collider.enabled = false;
+                // A tree uses a separate trunk for solid collision. The same
+                // picking surface on a leaf card must not become a wall.
+                var tree = game.Crops.OfType<LoggingTree>().First(t => t.StandingCollision != null);
+                wall.transform.SetParent(tree.transform, true);
                 Physics.SyncTransforms();
                 yield return Until(() => Vector3.Dot(agent.nextPosition - start, direction) > 1f, 1f);
             }

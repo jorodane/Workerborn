@@ -148,16 +148,13 @@ namespace Workerborn
         private Action cancelBubble;
         private Func<float> bubbleProgress;
         private Sprite bubbleIcon;
-        private UiHoverHint bubbleHint;
 
-        internal void ShowActionBubble(object owner, Sprite icon, Action cancel, string hint = null,
-            Func<float> progress = null)
+        internal void ShowActionBubble(object owner, Sprite icon, Action cancel, Func<float> progress = null)
         {
             bubbleOwner = owner;
             bubbleIcon = icon;
             cancelBubble = cancel;
             bubbleProgress = progress;
-            bubbleHint.Text = hint;
             skillBubble.SetAsLastSibling();
         }
 
@@ -168,7 +165,6 @@ namespace Workerborn
             bubbleIcon = null;
             cancelBubble = null;
             bubbleProgress = null;
-            bubbleHint.Text = null;
         }
 
         private bool CancelSkill()
@@ -188,7 +184,7 @@ namespace Workerborn
             skillBalloon = balloon;
             var cancel = skillBubble.gameObject.AddComponent<Button>();
             cancel.transition = Selectable.Transition.None;
-            bubbleHint = skillBubble.gameObject.AddComponent<UiHoverHint>();
+            balloon.Follow(() => PositionSkillBubble(game.Worker));
             balloon.GetComponent<Image>().raycastTarget = true;
             cancel.onClick.AddListener(() => CancelSkill());
             skillBubble.gameObject.SetActive(false);
@@ -234,25 +230,12 @@ namespace Workerborn
 
         private readonly List<(CanvasGroup Group, float Alpha, bool Raycasts)> hiddenWalkWidgets = new();
 
-        internal void ShowQuestUpdate(string heading, string next) => questProgress?.ShowUpdate(heading, next);
-
-        internal void ShowWalkTask(bool show)
-        {
-            if (questProgress == null) return;
-            foreach (var hidden in hiddenWalkWidgets)
-                if (hidden.Group != null && hidden.Group.gameObject == questProgress.gameObject)
-                {
-                    hidden.Group.alpha = show ? hidden.Alpha : 0f;
-                    hidden.Group.blocksRaycasts = show && hidden.Raycasts;
-                }
-        }
-
         internal void SetWalkHudHidden(bool active)
         {
             if (active)
             {
-                foreach (Component widget in new Component[] { characterStatus, clock, minimap, questProgress,
-                    eraObjective, mapSchedule, shortcutControls, itemShortcuts, shiftShortcuts, pickupNames })
+                foreach (Component widget in new Component[] { characterStatus, clock, minimap,
+                    eraObjective, mapSchedule, shortcutControls, itemShortcuts, shiftShortcuts })
                 {
                     if (widget == null)
                         continue;
@@ -477,7 +460,6 @@ namespace Workerborn
                     skillBalloon.SetWorkSteps(steps.Confirmed, steps.Next, worker.WorkSequence);
                 else
                     skillBalloon.SetProgress(worker.DisplayedWorkProgress);
-                PositionSkillBubble(worker);
             }
 
             var target = game.Targeting != null ? game.Targeting.CurrentTarget : null;
@@ -564,8 +546,9 @@ namespace Workerborn
             if (worker.Passenger is { } rider && PickupNames.TryProject(game, CanvasRect, worker.StandingPosition,
                     rider.ConversationNamePosition, out var other, out _))
                 anchor.y = Mathf.Max(anchor.y, other.y);
+            // Reserve the same space when the hover-only health bar disappears.
             float clearance = localOverhead != null
-                ? localOverhead.Nameplate.Rect.rect.height * .5f + localOverhead.Nameplate.VisibleHealthHeight : 0f;
+                ? localOverhead.Nameplate.Rect.rect.height * .5f + localOverhead.Nameplate.HealthHeight : 0f;
             var canvas = CanvasRect.rect;
             var size = skillBubble.rect.size;
             anchor.x = Mathf.Clamp(anchor.x, canvas.xMin + size.x * .5f, canvas.xMax - size.x * .5f);

@@ -74,9 +74,22 @@ namespace Workerborn
             get
             {
                 var target = currentTarget.Target;
-                return target is VillageMount && target == game?.Worker?.CurrentMount ? null : target;
+                return CanPointAt(target) ? target : null;
             }
         }
+        // Use the same gate for mouse-down, held targets, nameplates and the
+        // render pass. Carry state can change after the GPU mask was captured.
+        internal bool CanPointAt(WorldInteractable target)
+        {
+            if (target == null || !target.CanInteract || game == null || game.Worker == null ||
+                game.Hud == null || !game.Hud.AllowsGroundItems || game.IsAppearanceEditing || game.WorldToolInput ||
+                !game.SharesMap(target.transform.position) || game.ObscuredByWeather(target.transform.position)) return false;
+            var worker = game.Worker;
+            if (game.Hud.IsHoldingItem)
+                return worker.AcceptsItemTransferCommands && IsItemRecipient(target);
+            return target != worker.CurrentMount && worker.CanRequestInteraction(target);
+        }
+
         internal InteractionCursor CursorKind { get; private set; }
         internal GameObject HoveredUi => hoveredUi != null ? hoveredUi : null;
         internal TimberThrowAim ThrowAim { get; private set; }
@@ -335,8 +348,7 @@ namespace Workerborn
                     {
                         var found = plate != null && plate.Target != null && plate.Target.CanTarget
                             ? plate.Target : PickTarget(cursor, control: true);
-                        if (found != null && found.CanInteract && game.SharesMap(found.transform.position) &&
-                            !game.ObscuredByWeather(found.transform.position))
+                        if (CanPointAt(found))
                         {
                             controlTarget.TryAcquire(found);
                         }
@@ -350,9 +362,7 @@ namespace Workerborn
                     target = PickTarget(cursor, control: false, confirmCurrentBounds: pressed || rightPressed);
             }
 
-            if (target != null && (!target.CanInteract || !game.SharesMap(target.transform.position) ||
-                game.ObscuredByWeather(target.transform.position) ||
-                game.ControlsBlocked && target is not GroundPickup && !(holding && worker.AcceptsItemTransferCommands)))
+            if (!CanPointAt(target))
                 target = null;
             if (rightPressed)
             {
@@ -363,13 +373,10 @@ namespace Workerborn
                     rightGround = ground;
                 game.Hud.CloseWorldContext();
             }
-            if (target == worker.CurrentMount)
-                target = null;
             ShowCursor(game.CameraRig.IsOrbiting ? InteractionCursor.Orbit :
                 ThrowAim != TimberThrowAim.None ? InteractionCursor.Throw :
                 target == null ? InteractionCursor.Default :
-                holding ? worker.AcceptsItemTransferCommands ? InteractionCursor.Manage : InteractionCursor.Default :
-                worker.CanRequestInteraction(target) ? target.CursorFor(worker) : InteractionCursor.Default);
+                holding ? InteractionCursor.Manage : target.CursorFor(worker));
             if (pointerOnWorld && target == null && playerCollider != null)
             {
                 Ray ray = game.WorldCamera.ScreenPointToRay(cursor);
@@ -479,8 +486,7 @@ namespace Workerborn
         private bool IsLivingTarget(int id)
         {
             var target = SnapshotTarget(id);
-            return target != null && target.CanTarget && target.CanInteract && game.SharesMap(target.transform.position) &&
-                !game.ObscuredByWeather(target.transform.position);
+            return target != null && target.CanTarget && CanPointAt(target);
         }
 
         private WorldInteractable PickHoverAssist(Vector2 cursor, bool fallbackOnly = false)
@@ -556,16 +562,9 @@ namespace Workerborn
             // Keep real meshes in front of it as blockers, as for item drops.
             if (TryWorldHit(ray, out var blocker) && blocker.collider != ground && blocker.distance <= distance)
                 return false;
-            if (HasMask || maskMaterial == null)
-                return true;
-            // An unrelated pending GPU readback is not a reason to disable
-            // movement on empty ground. Only defer where the click may be an
-            // interaction; normal mesh/hover-assist selection still wins.
-            foreach (var target in WorldInteractable.Active)
-                if (target != null && target.CanInteract && target != game.Worker.CurrentMount &&
-                    target.gameObject.scene == game.gameObject.scene && game.SharesMap(target.transform.position) &&
-                    TargetBoundsCover(target, ray, distance))
-                    return false;
+            // Interactive hits were handled by PickTarget before movement.
+            // An unavailable mask is not evidence of a hit. In particular,
+            // a canopy's bounding box can cover a whole stretch of clear trail.
             return true;
         }
 

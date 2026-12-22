@@ -1,9 +1,12 @@
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace Workerborn
 {
-    public sealed class SkillBalloonView : MonoBehaviour
+    // Project only after the carrier and passenger have both applied their poses.
+    [DefaultExecutionOrder(120)]
+    public sealed class SkillBalloonView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         [SerializeField]
         private Image icon;
@@ -20,7 +23,42 @@ namespace Workerborn
         private Sprite defaultIcon;
         private int workSequence = -1;
         private float stepTarget, fillPerSecond;
-        private void Awake() => defaultIcon = icon.sprite;
+        private RectTransform cancelMark;
+        private System.Action follow;
+
+        private void Awake()
+        {
+            defaultIcon = icon.sprite;
+            cancelMark = VillageUiElements.Rect("Cancel mark", transform, 0f, 0f, 40f, 40f);
+            Center(cancelMark);
+            foreach (float angle in new[] { 45f, -45f })
+            {
+                var bar = VillageUiElements.Panel("Stroke", cancelMark, 0f, 0f, 34f, 5f, Color.white, false);
+                Center(bar.rectTransform);
+                bar.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
+            }
+            cancelMark.gameObject.SetActive(false);
+
+            static void Center(RectTransform rect)
+            {
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
+                rect.anchoredPosition = Vector2.zero;
+            }
+        }
+
+        internal void Follow(System.Action updatePosition) => follow = updatePosition;
+        private void LateUpdate() => follow?.Invoke();
+        public void OnPointerEnter(PointerEventData data) => ShowCancel(true);
+        public void OnPointerExit(PointerEventData data) => ShowCancel(false);
+        private void OnDisable() => ShowCancel(false);
+
+        private void ShowCancel(bool show)
+        {
+            if (cancelMark == null) return;
+            icon.enabled = !show;
+            cancelMark.gameObject.SetActive(show);
+        }
+
         public void SetIcon(Sprite sprite) => icon.sprite = sprite != null ? sprite : defaultIcon;
         public void SetProgress(float amount)
         {

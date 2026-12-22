@@ -66,7 +66,8 @@ namespace Workerborn
                 var target = pair.Key;
                 var view = pair.Value;
                 var quest = game.Hud.QuestLabelFor(target);
-                if ((game.Hud.IsSpeakingWith(target as VillageInteractable) && !game.Hud.DialogueDisplaysSpeaker(game.Worker)) ||
+                var actor = target.GetComponent<HarvestWorker>();
+                if (game.Hud.DialogueDisplaysSpeaker(actor) ||
                     (!alt && !target.ShowNameByDefault && target != tracked && quest == null && !HasSpeech(target)) ||
                     !TryProject(game, canvas, target.transform.position, target.NamePosition, out var point, out float depth))
                 {
@@ -85,7 +86,7 @@ namespace Workerborn
                 view.SetQuestCue(quest);
                 view.SetBox(alt);
                 view.PlaceAt(point);
-                IncludeName(view, depth, target.GetComponent<HarvestWorker>());
+                IncludeName(view, depth, actor);
             }
 
             // A speaking character's caption belongs to that bubble's depth

@@ -35,7 +35,8 @@ namespace Workerborn
         internal NpcActivity CurrentActivity => Routine != null && Routine.isActiveAndEnabled ? Routine.Activity : NpcActivity.Idle;
         public override Vector3 NamePosition => remote != null ? remote.NamePosition :
             TryGetComponent<CharacterActor>(out var actor) &&
-            (Routine?.IsSeated == true || TryGetComponent<HarvestWorker>(out var worker) && worker.IsResting)
+            (Routine?.IsSeated == true || TryGetComponent<HarvestWorker>(out var worker) &&
+                (worker.IsResting || worker.RidingPerson || worker.Passenger != null))
                 ? actor.NamePosition : base.NamePosition;
 
         internal void BindRemote(RemoteVillagePlayer peer, string name)

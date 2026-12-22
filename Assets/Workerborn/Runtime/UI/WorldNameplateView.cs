@@ -77,7 +77,8 @@ namespace Workerborn
         public WorldInteractable Target => target.Target;
         internal WorldInteractable Subject => target.Subject;
         public RectTransform Rect => (RectTransform)transform;
-        internal float VisibleHealthHeight => healthBar.gameObject.activeSelf ? ((RectTransform)healthBar.transform).rect.height + 2f : 0f;
+        internal float HealthHeight => ((RectTransform)healthBar.transform).rect.height + 2f;
+        internal float VisibleHealthHeight => healthBar.gameObject.activeSelf ? HealthHeight : 0f;
 
         // The speech sprite's white interior starts 3 pixels below the top. Slicing compresses the borders on small bubbles.
         internal static float SpeechRimInset(float bubbleHeight) => 3f * Mathf.Clamp01(bubbleHeight / 66f);
@@ -201,7 +202,8 @@ namespace Workerborn
             }
             bool alt = boxVisible && WorkerbornInput.Held("Gameplay/Names");
             var current = alt ? Target : null;
-            background.raycastTarget = current != null;
+            bool actionable = current != null && targeting != null && targeting.CanPointAt(current);
+            background.raycastTarget = actionable;
             label.color = !alt ? nameColor : Subject switch
             {
                 null => nameColor,
@@ -211,9 +213,9 @@ namespace Workerborn
                 VillageInteractable npc when npc.Role != VillageRole.NoticeBoard && npc.Role != VillageRole.Shrine => npcName,
                 _ => interactionName
             };
-            if (!alt)
+            if (!actionable)
                 pointerInside = pointerDown = false;
-            bool selected = current != null && targeting != null && targeting.CurrentTarget == current;
+            bool selected = actionable && targeting.CurrentTarget == current;
             bool pressed = selected && targeting.IsPressed;
             background.color = !alt ? Color.clear : pressed || pointerDown ? pressedColor : selected || pointerInside ? hoverColor : normalColor;
         }

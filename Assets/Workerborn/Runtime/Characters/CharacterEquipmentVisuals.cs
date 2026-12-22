@@ -54,7 +54,7 @@ namespace Workerborn
                 if (part == null || entry.Value.Condition.dyes == null)
                     continue;
                 if (appearance.UsesP09 && part.P09ArmorSet > 0)
-                    dyes.Add(P09Wardrobe.RenderersFor(rig, look, entry.Key, part.P09ArmorSet), item, entry.Value.Condition);
+                    dyes.Add(P09Wardrobe.RenderersFor(rig, look, entry.Key, part.ArmorSetFor(look)), item, entry.Value.Condition);
                 else if (entry.Value.Visual != null)
                     dyes.Add(entry.Value.Visual.GetComponentsInChildren<Renderer>(true), item, entry.Value.Condition);
             }

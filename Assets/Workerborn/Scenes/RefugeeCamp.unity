@@ -404,7 +404,7 @@ MonoBehaviour:
   obstacleRoot: {fileID: 100002}
   buildBounds:
     m_Center: {x: 100, y: 5, z: 100}
-    m_Extent: {x: 35, y: 18, z: 35}
+    m_Extent: {x: 60, y: 18, z: 60}
   bakedData: {fileID: 0}
 --- !u!114 &100589
 MonoBehaviour:

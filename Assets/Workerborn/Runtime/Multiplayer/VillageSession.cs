@@ -114,6 +114,7 @@ namespace Workerborn
         public bool Online => kind.HasValue;
         public bool HasLocalWorld => selectedWorld != null && !Online;
         public bool HasLocalSave => HasLocalWorld && selectedWorld.HasSave;
+        internal bool NeedsLocalRecord => HasLocalWorld && !File.Exists(selectedWorld.FilePath);
         public PortableCharacter SelectedCharacter { get; private set; }
         public bool SteamHost => kind == SessionKind.SteamFriends && authority != null;
         public bool Busy { get; private set; }
@@ -400,7 +401,7 @@ namespace Workerborn
                         Shutdown(save: false);
                         return false;
                     }
-                    if ((Online || newCharacter) && !SaveWorld())
+                    if (Online && !SaveWorld())
                     {
                         if (newCharacter)
                             authority.DiscardUnstoredCharacter(profile);
@@ -423,12 +424,22 @@ namespace Workerborn
             }
         }
 
+        private bool loadedBackup;
+
+        private void LockWorld()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(savePath));
+            saveLock ??= new FileStream(savePath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+
         private void OpenCampaign(string path, VillageRules rules, IReadOnlyDictionary<string, string> sites, Vector3 spawn,
             int initialCharacterLimit = 0, bool requireCharacterLimit = false)
         {
             savePath = Path.GetFullPath(path);
-            Directory.CreateDirectory(Path.GetDirectoryName(savePath));
-            saveLock = new FileStream(savePath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            // A new solo game (including Quick Start) has no on-disk slot until Save.
+            loadedBackup = false;
+            if (Online || IsDedicated || VillageSaveStore.HasSaveAt(savePath))
+                LockWorld();
             authority = ReadCampaign(rules, sites, spawn);
             if (authority == null)
             {
@@ -455,8 +466,8 @@ namespace Workerborn
                     if (!IsDedicated && selectedWorld != null)
                         LaunchDirectory.Load().RemoveRetiredProfiles(record);
                     var restored = new VillageCampaign(rules, sites, spawn.x, spawn.z, record);
-                    if (candidate != savePath && File.Exists(savePath))
-                        File.Move(savePath, savePath + ".corrupt-" + DateTime.UtcNow.Ticks);
+                    // Reading a fallback is not permission to modify either record.
+                    loadedBackup = candidate != savePath;
                     return restored;
                 }
                 catch (Exception e) when (e is IOException || e is InvalidDataException || e is ArgumentException || e is UnauthorizedAccessException)
@@ -471,10 +482,10 @@ namespace Workerborn
 
         public bool SaveSolo(VillageWorldRecord world, VillageSave character)
         {
-            if (Online || authority == null)
+            if (!HasLocalWorld || authority == null || SelectedCharacter == null)
                 return false;
             authority.StoreSolo(localIdentity, world, character);
-            return SaveWorld();
+            return SaveWorld(manualSolo: true);
         }
 
         internal bool TryReloadSolo(VillageRules rules, IReadOnlyDictionary<string, string> sites, Vector3 spawn)
@@ -537,8 +548,8 @@ namespace Workerborn
                 return;
             }
             string key = selectedWorld?.Key ?? visitKey;
-            if (SelectedCharacter != null && key != null &&
-                !LaunchDirectory.Load().Store(selectedWorld, SelectedCharacter, out var error, !Online, key))
+            if (Online && SelectedCharacter != null && key != null &&
+                !LaunchDirectory.Load().Store(selectedWorld, SelectedCharacter, out var error, false, key))
                 Debug.LogWarning("Workerborn could not remember this world selection: " + error);
             InitialCharacter = null;
             FirstWorldArrival = false;
@@ -1491,19 +1502,36 @@ namespace Workerborn
             return false;
         }
 
-        private bool SaveWorld()
+        private void RegisterSolo()
         {
-            if (authority == null || savePath == null)
+            // Reuse the live identities even if the launcher list disappeared during play.
+            if (!LaunchDirectory.Load().Store(selectedWorld, SelectedCharacter, out var error,
+                selectSolo: true, visitedWorld: selectedWorld.Key))
+                throw new IOException("Could not register the saved world: " + error);
+        }
+
+        private bool SaveWorld(bool manualSolo = false)
+        {
+            if (authority == null || savePath == null || HasLocalWorld && !manualSolo)
                 return false;
             nextSave = Time.unscaledTime + SaveInterval;
             try
             {
-                string temporary = savePath + ".tmp";
-                File.WriteAllText(temporary, JsonUtility.ToJson(authority.Export()));
-                if (File.Exists(savePath))
-                    File.Replace(temporary, savePath, savePath + ".bak");
-                else
-                    File.Move(temporary, savePath);
+                if (manualSolo)
+                {
+                    bool firstWrite = saveLock == null;
+                    LockWorld();
+                    if (firstWrite && VillageSaveStore.HasSaveAt(savePath))
+                    {
+                        // A different session claimed this unsaved slot.
+                        saveLock.Dispose();
+                        saveLock = null;
+                        return false;
+                    }
+                }
+                WorldRecordFile.Write(savePath, JsonUtility.ToJson(authority.Export()), loadedBackup,
+                    manualSolo ? RegisterSolo : null);
+                loadedBackup = false;
                 return true;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
@@ -1527,7 +1555,7 @@ namespace Workerborn
 
         private void Shutdown(bool save = true)
         {
-            if (save)
+            if (save && (Online || IsDedicated))
                 SaveWorld();
             operationGeneration++;
             listener?.Stop();
@@ -1585,7 +1613,7 @@ namespace Workerborn
 
         private void OnApplicationQuit()
         {
-            if (village != null && (Online || HasLocalWorld))
+            if (village != null && Online)
                 village.SaveGame(false);
             Shutdown();
             steam.Dispose();

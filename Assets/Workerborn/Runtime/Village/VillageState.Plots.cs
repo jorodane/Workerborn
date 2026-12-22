@@ -90,7 +90,7 @@ namespace Workerborn
         {
             if (HasJourneyStory && Journey == SoulJourney.Refugee && Array.Exists(Rules.Story.campFacilities, row => row.plotId == plotId))
             {
-                reason = "공터를 찾고 캠프 마련 요청을 먼저 받아야 한다.";
+                reason = "먼저 공터를 찾고 모이라와 이야기해야 한다.";
                 return false;
             }
 

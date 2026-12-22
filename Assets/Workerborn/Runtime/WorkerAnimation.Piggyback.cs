@@ -9,6 +9,7 @@ namespace Workerborn
         private GroundPose beforeRide;
         private Transform carryHips;
         private Vector3 hipsBase;
+        private Quaternion riderSway;
 
         // Preserve the actual resting (or standing) pose in the actor's frame.
         // A new landing only changes the frame's origin and yaw. The preview,
@@ -87,6 +88,7 @@ namespace Workerborn
         internal void BeginPiggyback(WorkerAnimation carrier)
         {
             back = carrier;
+            riderSway = Quaternion.identity;
             beforeRide = humanoid && rig != null ? new GroundPose(this) : null;
             ClearGaze();
             SetRidePose(true, seatSit);
@@ -159,19 +161,36 @@ namespace Workerborn
                     foot.rotation = ankle;
                 }
             }
+            // Read the animated back before adding the deliberate carrying bend.
+            // Measure in carrier space so turning the whole pair does not wind up
+            // the rider. A short lag lets the head and feet follow each stride.
+            var frame = back.transform.rotation;
+            var toLocal = Quaternion.Inverse(frame);
+            var shoulderAxis = rightSupport.Upper.position - leftSupport.Upper.position;
+            var torso = (leftSupport.Upper.position + rightSupport.Upper.position) * .5f - baseHips.position;
+            var facing = Vector3.Cross(shoulderAxis, torso);
+            var stride = facing.sqrMagnitude < .00001f ? Quaternion.identity :
+                toLocal * Quaternion.LookRotation(facing, torso);
+            stride = Quaternion.RotateTowards(Quaternion.identity, stride, 18f);
+            riderSway = Quaternion.Slerp(riderSway, stride, 1f - Mathf.Exp(-(limp ? 10f : 15f) * Time.deltaTime));
+            var pelvis = frame * Quaternion.Slerp(Quaternion.identity, stride, .45f * seated) * toLocal;
+            var sway = frame * Quaternion.Slerp(Quaternion.identity, riderSway, .85f * seated) * toLocal;
+            var lag = frame * Quaternion.Slerp(Quaternion.identity, riderSway * Quaternion.Inverse(stride),
+                (limp ? .55f : .25f) * seated) * toLocal;
+
             var supportSpine = back.rig.GetBoneTransform(HumanBodyBones.Spine);
             float lean = hold * 19f + bend * 18f;
             supportSpine.rotation = Quaternion.AngleAxis(lean, right) * supportSpine.rotation;
             var supportHead = back.rig.GetBoneTransform(HumanBodyBones.Head);
             supportHead.rotation = Quaternion.AngleAxis(-lean * .68f, right) * supportHead.rotation;
 
-            hips.position = baseHips.position + (.14f * up - .23f * forward) * scale;
+            hips.position = baseHips.position + pelvis * (.14f * up - .23f * forward) * scale;
             var spine = rig.GetBoneTransform(HumanBodyBones.Spine);
             var shoulders = (leftArm.Upper.position + rightArm.Upper.position) * .5f;
             var incline = up + forward * (limp ? .39f : .18f) + right * (limp ? .42f : 0f);
-            spine.rotation = Quaternion.FromToRotation(shoulders - spine.position, incline) * spine.rotation;
+            spine.rotation = sway * Quaternion.FromToRotation(shoulders - spine.position, incline) * spine.rotation;
             var head = rig.GetBoneTransform(HumanBodyBones.Head);
-            head.rotation = Quaternion.AngleAxis(limp ? -22f : 0f, forward) *
+            head.rotation = lag * Quaternion.AngleAxis(limp ? -22f : 0f, forward) *
                 Quaternion.AngleAxis(limp ? 12f : -9f, right) * head.rotation;
 
             // Leave room for both heads during strides and changes of gaze.
@@ -188,9 +207,9 @@ namespace Workerborn
                 var knee = rig.GetBoneTransform(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
                 var foot = rig.GetBoneTransform(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
                 thigh.rotation = Quaternion.FromToRotation(knee.position - thigh.position,
-                    forward + side * .55f - up * .12f) * thigh.rotation;
+                    pelvis * (forward + side * .55f - up * .12f)) * thigh.rotation;
                 knee.rotation = Quaternion.FromToRotation(foot.position - knee.position,
-                    -up - forward * .6f - side * .09f) * knee.rotation;
+                    lag * (-up - forward * .6f - side * .09f)) * knee.rotation;
                 var toe = rig.GetBoneTransform(left ? HumanBodyBones.LeftToes : HumanBodyBones.RightToes);
                 if (toe != null)
                     foot.rotation = Quaternion.FromToRotation(toe.position - foot.position,

@@ -640,8 +640,9 @@ namespace Workerborn.Tests
             Assert.That(state.CampArrivalComplete, Is.False);
             var progress = new List<QuestProgress>();
             QuestProgress.Read(state, "player", "leader", "well", progress);
-            Assert.That(progress.Single(quest => quest.Page == VillageQuestPage.CampWork).Objectives.Single().Text,
-                Is.EqualTo("바람을 피할 공터 찾기"));
+            var evacuation = progress.Single(quest => quest.Page == VillageQuestPage.CampWork);
+            Assert.That(evacuation.Title, Is.EqualTo("안전한 곳으로 피난하기"));
+            Assert.That(evacuation.Objectives.Single().Text, Is.EqualTo("바람을 피할 공터 찾기"));
             Assert.That(state.TryAcceptCampWork("leader"), Is.False);
             var arrival = state.BeginQuestWalk(rules.Story.campArrivalQuestId);
             Assert.That(state.PassQuestWalkCheckpoint(arrival, 2, partyArrived: false, requirementsMet: true), Is.False);
@@ -651,7 +652,11 @@ namespace Workerborn.Tests
             Assert.That(state.TryGetQuestWalk(arrival.questId, out var next), Is.True);
             Assert.That(state.PassQuestWalkCheckpoint(next, 0, partyArrived: true, requirementsMet: true), Is.True);
             Assert.That(state.CampArrivalComplete, Is.True);
+            QuestProgress.Read(state, "player", "leader", "well", progress, campLeader: "모이라");
+            Assert.That(progress.Single(quest => quest.Page == evacuation.Page).Objectives.Single().Text,
+                Is.EqualTo("모이라에게 다음 할 일을 물어보기"));
             Assert.That(state.TryAcceptCampWork("leader"), Is.True);
+            Assert.That(QuestProgress.TitleFor(state, evacuation.Page, "player"), Is.EqualTo("공용 캠프 마련"));
             state = VillageState.Restore(state.Export(), rules);
             Assert.That(state.CampArrivalComplete, Is.True);
             QuestProgress.Read(state, "player", "leader", "well", progress);

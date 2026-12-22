@@ -21,7 +21,20 @@ Shader "Workerborn/Weather Fog"
                 float4 _Storm, _Observer;
             CBUFFER_END
 
-            float4 Vert(float3 vertex : POSITION) : SV_POSITION { return float4(vertex.xy, 0.5, 1); }
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 stormPosition : TEXCOORD0;
+            };
+
+            Varyings Vert(float3 vertex : POSITION)
+            {
+                Varyings output;
+                output.positionCS = float4(vertex.xy, 0.5, 1);
+                // Use display-space up, independent of the depth texture's UV origin.
+                output.stormPosition = vertex.xy * float2(.5, .5 * _ProjectionParams.x);
+                return output;
+            }
 
             float2 hashCell(float2 p)
             {
@@ -41,7 +54,7 @@ Shader "Workerborn/Weather Fog"
             {
                 // Long axis points downwind. Different speeds give the
                 // fine distant snow and the near streaks independent motion.
-                float2 wind = float2(.944, .330);
+                float2 wind = float2(.80, -.60);
                 p = float2(dot(p, wind), dot(p, float2(-wind.y, wind.x))) * size;
                 p.x -= time * speed;
                 float2 id = floor(p);
@@ -52,14 +65,14 @@ Shader "Workerborn/Weather Fog"
                 return (1 - smoothstep(.012, width + .032, length(d))) * smoothstep(.35, .94, r.y);
             }
 
-            half4 Frag(float4 position : SV_POSITION) : SV_Target
+            half4 Frag(Varyings input) : SV_Target
             {
                 // Other cameras (including the minimap) share the scene.
                 clip(.01 - length(TransformObjectToWorld(float3(0, 0, 0)) - _WorldSpaceCameraPos));
-                float2 uv = GetNormalizedScreenSpaceUV(position);
-                float2 p = (uv - .5) * float2(_ScaledScreenParams.x / _ScaledScreenParams.y, 1);
+                float2 uv = GetNormalizedScreenSpaceUV(input.positionCS);
+                float2 p = input.stormPosition * float2(_ScaledScreenParams.x / _ScaledScreenParams.y, 1);
                 float time = _Time.y * _Storm.z;
-                float gust = squall(p * float2(1.8, 4.8) - float2(time * .54, time * .15));
+                float gust = squall(p * float2(1.8, 4.8) - float2(time * .54, -time * .3));
                 float depth = SampleSceneDepth(uv);
                 #if !UNITY_REVERSED_Z
                     depth = lerp(UNITY_NEAR_CLIP_VALUE, 1, depth);

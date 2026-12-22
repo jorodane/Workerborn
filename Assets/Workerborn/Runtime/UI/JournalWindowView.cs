@@ -173,7 +173,10 @@ namespace Workerborn
             system=Embedded<SystemWindowView>("system",root,6f,0f,270f,560f);
             settings=Embedded<SettingsWindowView>("settings",root,280f,0f,574f,530f);
             var quit=VillageUiElements.Button(Hud,root,"Quit application",280f,492f,574f,42f);
-            quit.Bind("게임 종료",()=>quit.Bind(Locale.Text("저장하고 게임 종료"),()=>{Game.SaveGame(false);Application.Quit();}));
+            quit.Bind("게임 종료", () => quit.Bind(Locale.Text("저장하고 게임 종료"), () =>
+            {
+                if (Game.SaveGame(true)) Application.Quit();
+            }));
             var box=VillageUiElements.Panel("System information",root,862f,0f,304f,570f,new Color(.90f,.84f,.68f));
             string[] labels={"참가자","가이드","크레딧"};
             for(int i=0;i<labels.Length;i++)

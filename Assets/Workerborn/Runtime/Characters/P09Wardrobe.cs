@@ -17,13 +17,13 @@ namespace Workerborn
             // Players earn their outer clothing through their inventory.
             // NPC definitions may still specify a fixed authored outfit.
             int fallback = equipmentOnly ? 0 : look.outfit;
-            int cap = Armor(EquipmentSlot.Head, 0, gear, settings);
-            int torso = Armor(EquipmentSlot.Body, fallback, gear, settings);
-            int arms = Armor(EquipmentSlot.Hands, fallback, gear, settings);
+            int cap = Armor(EquipmentSlot.Head, 0, gear, settings, look);
+            int torso = Armor(EquipmentSlot.Body, fallback, gear, settings, look);
+            int arms = Armor(EquipmentSlot.Hands, fallback, gear, settings, look);
             // A kit's Leg piece owns the boots. The separate Waist piece includes the skirt.
-            int legs = Armor(EquipmentSlot.Feet, fallback, gear, settings);
-            int waist = Armor(EquipmentSlot.Waist, fallback, gear, settings);
-            int outer = Armor(EquipmentSlot.Outerwear, fallback, gear, settings);
+            int legs = Armor(EquipmentSlot.Feet, fallback, gear, settings, look);
+            int waist = Armor(EquipmentSlot.Waist, fallback, gear, settings, look);
+            int outer = Armor(EquipmentSlot.Outerwear, fallback, gear, settings, look);
             string chestMesh = ResolvePart(parts, body, torso, "Chest");
             string armMesh = ResolvePart(parts, body, arms, "Arm");
             string legMesh = ResolvePart(parts, body, legs, "Leg");
@@ -122,7 +122,8 @@ namespace Workerborn
             return null;
         }
 
-        private static int Armor(EquipmentSlot slot, int fallback, IReadOnlyDictionary<EquipmentSlot, string> gear, VillageSettings settings)
+        private static int Armor(EquipmentSlot slot, int fallback, IReadOnlyDictionary<EquipmentSlot, string> gear,
+            VillageSettings settings, CharacterLook look)
         {
             if (settings == null || gear == null || !gear.TryGetValue(slot, out var id))
                 return fallback;
@@ -130,7 +131,7 @@ namespace Workerborn
             // An explicitly equipped external mesh replaces that native
             // slot too. In particular an authored robe must not inherit an
             // NPC's default cape underneath it.
-            return part != null ? part.P09ArmorSet : fallback;
+            return part != null ? part.ArmorSetFor(look) : fallback;
         }
 
         private static void Set(Transform part, bool visible)
