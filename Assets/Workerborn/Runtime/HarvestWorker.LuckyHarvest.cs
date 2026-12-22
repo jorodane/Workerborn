@@ -70,7 +70,7 @@ namespace Workerborn
                     !village.CanHarvest(this, crop, showNotice: false, requireStamina: false) ||
                     !TryLuckyFooting(crop, StandingPosition, out _, out _, out _))
                     continue;
-                nearby.Add(Describe(crop, crop.WorkCostFor(state)));
+                nearby.Add(Describe(crop, crop.WorkCostFor(this)));
             }
 
             var plan = LuckyHarvestPlanner.Plan(initial, nearby, first.AttemptLuckyActions, radius, state.NewHarvestBudget());

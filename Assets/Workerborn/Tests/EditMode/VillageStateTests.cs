@@ -1240,7 +1240,7 @@ namespace Workerborn.Tests
             var state = new VillageState(new VillageRules { InitialMinute = 480 });
             double fed = state.Export().nourishment;
             Assert.That(state.Inventory.TryAdd(ItemIds.Bread, 3), Is.True);
-            Assert.That(state.SpendWorkStamina(30d), Is.True);
+            state.SpendWorkStamina(30d);
             Assert.That(state.Export().nourishment, Is.LessThan(fed));
             Assert.That(state.Inventory.Count(ItemIds.Bread), Is.EqualTo(3));
             Assert.That(state.NpcMealDue, Is.True);
@@ -1458,7 +1458,7 @@ namespace Workerborn.Tests
             var state = new VillageState(new VillageRules { HarvestExperience = 0 });
             for (int i = 0; i < 20; i++) state.TryHarvest(2, false, out _);
             Assert.That(state.TryHarvest(2, false, out _), Is.False);
-            Assert.That(state.SpendWorkStamina(state.Stamina), Is.True);
+            state.SpendWorkStamina(state.Stamina);
             Assert.That(state.WillAdvanceDay(0f, paused: false), Is.False);
             Assert.That(state.AdvanceTime(0f), Is.False);
             Assert.That(state.RecoverInSharedWorld(), Is.False);
@@ -1468,26 +1468,45 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void RunningOutDuringWorkFailsButPayingExactlyAtCompletionSucceeds()
+        public void WorkRequiresTheActualCostBeforeStartingAndChargesOnlyProgress()
         {
             var worker = new VillageState();
-            Assert.That(worker.SpendWorkStamina(98d), Is.True);
-            Assert.That(worker.SpendWorkProgress(4, 0d, .25d), Is.True);
-            Assert.That(worker.Stamina, Is.EqualTo(1d));
-            Assert.That(worker.SpendWorkProgress(4, .25d, .5d), Is.False);
+            int strike = worker.WorkEnergyCost(SkillId.UnarmedCombat, null, 3);
+            worker.SpendWorkStamina(worker.Stamina - strike + .25d);
+            Assert.That(worker.Energy, Is.EqualTo(strike), "HUD rounds fractional stamina up");
+            Assert.That(worker.CanAffordWork(strike), Is.False);
+            Assert.That(worker.Stamina, Is.EqualTo(strike - .25d));
+            worker.RecoverStamina(1.125f, sitting: false);
+            Assert.That(worker.CanAffordWork(strike), Is.True);
+            worker.SpendWorkProgress(strike, 0, .25d);
+            Assert.That(worker.CanAffordWork(strike), Is.False);
+            worker.SpendWorkProgress(strike, .25d, 1d);
             Assert.That(worker.Stamina, Is.Zero);
-            worker.RecoverStamina(3f, sitting: false);
-            Assert.That(worker.Stamina, Is.EqualTo(4d));
-            Assert.That(worker.SpendWorkProgress(4, 0d, .75d), Is.True);
-            Assert.That(worker.SpendWorkProgress(4, .75d, 1d), Is.True);
+            Assert.That(worker.CanAffordWork(strike), Is.False);
+            Assert.That(worker.CanAffordWork(0), Is.True);
+        }
+
+        [Test]
+        public void StaminaLostAfterWorkStartsDoesNotPreventCompletionOrGoNegative()
+        {
+            var worker = new VillageState();
+            worker.SpendWorkStamina(worker.Stamina - 4d);
+            Assert.That(worker.CanAffordWork(4), Is.True);
+            worker.SpendWorkProgress(4, 0d, .25d);
+            Assert.That(worker.Stamina, Is.EqualTo(3d));
+            worker.SpendWorkStamina(3d);
+            worker.SpendWorkProgress(4, .25d, 1d);
             Assert.That(worker.Stamina, Is.Zero);
+            Assert.That(worker.CompleteGather(SkillId.Harvesting, ItemIds.Potato, 1, WorkOutcome.Success,
+                _ => true, out _), Is.True);
+            Assert.That(worker.CanAffordWork(4), Is.False);
         }
 
         [Test]
         public void RecoveryDelayAndFractionSurviveSavingAndRestMasterOnlyAffectsSitting()
         {
             var worker = new VillageState();
-            Assert.That(worker.SpendWorkStamina(90.25d), Is.True);
+            worker.SpendWorkStamina(90.25d);
             worker.RecoverStamina(.5f, sitting: true);
             Assert.That(worker.Stamina, Is.EqualTo(9.75d));
             worker = VillageState.Restore(worker.Export());
@@ -1509,7 +1528,7 @@ namespace Workerborn.Tests
             worker.RecoverStamina(.5f, sitting: true);
             Assert.That(worker.Stamina, Is.EqualTo(20.5d));
 
-            Assert.That(worker.SpendWorkStamina(.5d), Is.True);
+            worker.SpendWorkStamina(.5d);
             worker.RecoverStamina(.5f, sitting: true);
             Assert.That(worker.Stamina, Is.EqualTo(20d));
             worker.RecoverStamina(60f, sitting: true);

@@ -114,6 +114,20 @@ namespace Workerborn.Tests
             Assert.That(work.Capture().trees.Single().Has(TimberPart.Stump), Is.False);
         }
 
+        [Test]
+        public void ResumingACutRequiresOnlyTheUnfinishedPartAndChargesEachSwingOnce()
+        {
+            var worker = Worker();
+            const int cost = 9;
+            worker.SpendWorkStamina(worker.Stamina - cost);
+            worker.SpendWorkStamina(TimberWork.CutStamina(cost, 0, 3500));
+            Assert.That(worker.CanAffordWork(cost), Is.False);
+            Assert.That(worker.CanAffordWork(TimberWork.CutStamina(cost, 3500)), Is.True);
+            worker.SpendWorkStamina(TimberWork.CutStamina(cost, 3500, 7000));
+            worker.SpendWorkStamina(TimberWork.CutStamina(cost, 7000, TimberWork.FullCut));
+            Assert.That(worker.Stamina, Is.Zero);
+        }
+
         [TestCase(0, 500, 20)]
         [TestCase(1, 600, 17)]
         public void FellingUsesEachImpactAndKeepsItsProgressAcrossSaves(int rank, int perHit, int hits)
@@ -128,6 +142,7 @@ namespace Workerborn.Tests
             {
                 Assert.That(Hit(), Is.EqualTo(TimberResult.InProgress));
                 Assert.That(work.CutProgress(order), Is.EqualTo(i * perHit));
+                Assert.That(work.Capture().CutProgress(order.action, order.target, order.part), Is.EqualTo(i * perHit));
                 Assert.That(work.Capture().trees.Single().falling, Is.False);
                 Assert.That(crownRolls, Is.Zero);
                 if (i == 7)
@@ -157,7 +172,7 @@ namespace Workerborn.Tests
             var worker = Worker();
             var order = new TimberOrder { action = TimberAction.Strike, target = "pine" };
             bool delivered = false;
-            Assert.That(worker.SpendWorkProgress(2, 0d, 1d), Is.True);
+            worker.SpendWorkProgress(2, 0d, 1d);
             Assert.That(Perform(order, Receive), Is.EqualTo(TimberResult.Failed));
             Assert.That(work.Capture().trees, Is.Empty);
             Assert.That(delivered, Is.False);

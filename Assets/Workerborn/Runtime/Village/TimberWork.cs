@@ -121,14 +121,17 @@ namespace Workerborn
         public TimberTreeSave[] trees = Array.Empty<TimberTreeSave>();
         public TimberLogSave[] logs = Array.Empty<TimberLogSave>();
 
-        internal int CutProgress(TimberOrder order)
+        internal int CutProgress(TimberAction action, string target, TimberPart part)
         {
-            if (order.action == TimberAction.Split && order.part == TimberPart.Log)
-                return Array.Find(logs, log => log.id == order.target)?.cut ?? 0;
-            var tree = Array.Find(trees, tree => tree.id == order.target);
-            if (tree == null)
+            if (action == TimberAction.Split && part == TimberPart.Log)
+            {
+                foreach (var log in logs)
+                    if (log.id == target) return log.cut;
                 return 0;
-            return order.action == TimberAction.Fell ? tree.fellingCut : tree.CutOf(order.part);
+            }
+            foreach (var tree in trees)
+                if (tree.id == target) return action == TimberAction.Fell ? tree.fellingCut : tree.CutOf(part);
+            return 0;
         }
     }
 
@@ -261,6 +264,8 @@ namespace Workerborn
         internal const float PieceReach = 1.8f;
         internal const int MaximumLogs = 512;
         internal const int FullCut = 10_000;
+        internal static double CutStamina(int fullCost, int from, int to = FullCut) =>
+            (double)fullCost * (to - from) / FullCut;
         private const int Trunk = 1 << (int)TimberPart.Trunk;
         private const int Stump = 1 << (int)TimberPart.Stump;
         private const int Halves = 1 << (int)TimberPart.Lower | 1 << (int)TimberPart.Upper;
@@ -364,13 +369,15 @@ namespace Workerborn
                 (height == null || pose.height >= height(pose.point) - site.BarkRadius);
         }
 
-        internal int CutProgress(TimberOrder order)
+        internal int CutProgress(TimberOrder order) => CutProgress(order.action, order.target, order.part);
+
+        internal int CutProgress(TimberAction action, string target, TimberPart part)
         {
-            if (order.action == TimberAction.Split && order.part == TimberPart.Log)
-                return logs.TryGetValue(order.target, out var log) ? log.cut : 0;
-            if (!trees.TryGetValue(order.target, out var tree))
+            if (action == TimberAction.Split && part == TimberPart.Log)
+                return logs.TryGetValue(target, out var log) ? log.cut : 0;
+            if (!trees.TryGetValue(target, out var tree))
                 return 0;
-            return order.action == TimberAction.Fell ? tree.fellingCut : tree.CutOf(order.part);
+            return action == TimberAction.Fell ? tree.fellingCut : tree.CutOf(part);
         }
 
         internal WoodlandSave Capture()
@@ -716,8 +723,8 @@ namespace Workerborn
             int carried = CountCarried(workerId);
             if (order.action == TimberAction.Lift)
             {
-                int liftCost = VillageState.WorkStaminaMultiplier * Math.Max(1, 4 - worker.LiftStaminaSaving);
-                if (carried >= worker.LiftCapacity || worker.Stamina < liftCost)
+                int liftCost = worker.LiftCost;
+                if (carried >= worker.LiftCapacity || !worker.CanAffordWork(liftCost))
                 {
                     message = carried >= worker.LiftCapacity ? "지금은 통나무를 더 들 수 없다." : "스태미나가 부족하다.";
                     return TimberResult.Rejected;
@@ -768,13 +775,18 @@ namespace Workerborn
         {
             bool throwing = order.action == TimberAction.Throw;
             int count = CountCarried(workerId);
-            int cost = throwing ? VillageState.WorkStaminaMultiplier * Math.Max(1, count + 2 - worker.LiftStaminaSaving) : 0;
+            int cost = throwing ? worker.ThrowCost(count) : 0;
             message = "들고 있는 통나무가 없다.";
             if (count == 0)
                 return TimberResult.Rejected;
-            if (throwing && (!WithinThrowRange(at, order.destination, worker.ThrowRange) || worker.Stamina < cost))
+            if (!worker.CanAffordWork(cost))
             {
-                message = worker.Stamina < cost ? "스태미나가 부족하다." : "던질 수 있는 범위를 벗어났다.";
+                message = "스태미나가 부족하다.";
+                return TimberResult.Rejected;
+            }
+            if (throwing && !WithinThrowRange(at, order.destination, worker.ThrowRange))
+            {
+                message = "던질 수 있는 범위를 벗어났다.";
                 return TimberResult.Rejected;
             }
             var point = throwing ? order.destination : at.Offset(facing, 1.25f);

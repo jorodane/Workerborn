@@ -536,10 +536,10 @@ namespace Workerborn
                 requireStamina: false, requireSameMap: requireSameMap) || !CanCarryHarvest(crop.Definition))
                 return false;
             var resident = character.CharacterState;
-            var cost = crop.WorkCostFor(resident, luckyActions > 1 ? 1f : 1f - Mathf.Clamp01(progress));
+            var cost = crop.WorkCostFor(character, luckyActions > 1 ? 1f : 1f - Mathf.Clamp01(progress));
             if (cost.Wear > resident.EquippedCondition(EquipmentSlot.MainHand).durability)
                 return false;
-            return lookingForRecovery ? cost.Stamina > resident.Stamina && cost.Stamina <= resident.StaminaLimit :
+            return lookingForRecovery ? !resident.CanAffordWork(cost.Stamina) && cost.Stamina <= resident.StaminaLimit :
                 resident.CanAffordHarvest(cost);
         }
 

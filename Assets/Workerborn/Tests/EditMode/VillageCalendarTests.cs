@@ -230,7 +230,8 @@ namespace Workerborn.Tests
             rules.Nutrition.nourishmentLossPerHour = 0f;
             var state = new VillageState(rules);
             Assert.That(state.TakeHit(20), Is.EqualTo(20));
-            Assert.That(state.SpendWorkStamina(15d), Is.True);
+            state.SpendWorkStamina(15d);
+            Assert.That(state.Stamina, Is.EqualTo(85d));
             double stamina = state.Stamina;
             Assert.That(state.WillAdvanceDay(1f, false), Is.True);
             Assert.That(state.AdvanceTime(1f), Is.False);

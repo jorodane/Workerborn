@@ -149,7 +149,8 @@ namespace Workerborn
 
         public virtual void AddContextActions(VillagePrototype village, List<WorldContextAction> actions)
         {
-            actions.Add(new WorldContextAction(InteractionVerb, () => RequestInteraction(village.Worker)));
+            actions.Add(new WorldContextAction(InteractionVerb, () => RequestInteraction(village.Worker),
+                blockedReason: CanReceiveStrike ? () => village.Worker.AttackObstacle(this) : null));
         }
 
         internal virtual void AddContextActions(VillagePrototype village, List<WorldContextAction> actions, Ray pointerRay) =>

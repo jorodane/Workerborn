@@ -845,11 +845,28 @@ namespace Workerborn
             return false;
         }
 
+        internal string AttackObstacle(WorldInteractable target) => AttackObstacle(target, out _);
+
+        private string AttackObstacle(WorldInteractable target, out int cost)
+        {
+            bool mountedStrike = CurrentMount != null && CurrentMount.CanAttack && target is MonsterInteractable { Combat: not null };
+            cost = mountedStrike ? 0 : target.StrikeStaminaCost(CharacterState, attackStaminaCost);
+            double due = target is TimberPiece piece
+                ? TimberWork.CutStamina(cost, village.TimberCutProgress(TimberAction.Split, piece.TargetId, piece.Part))
+                : cost;
+            return CharacterState.CanAffordWork(due) ? null : "스태미나가 부족하다.";
+        }
+
         public void CommandAttack(WorldInteractable target)
         {
             if (village == null || CarriedLogs > 0 || target == null || !CanRequestInteraction(target) || !target.CanReceiveStrike ||
                 CharacterState.Health <= 0 || Action == WorkerAction.Attacking || Time.time < nextStrikeAt)
                 return;
+            if (AttackObstacle(target) is { } reason)
+            {
+                Message?.Invoke(reason);
+                return;
+            }
             if (!CanInteractWith(target))
             {
                 RideToWork(target, () => CommandAttack(target));
@@ -868,12 +885,13 @@ namespace Workerborn
             if (target == null || !target.CanReceiveStrike || CarriedLogs > 0 || CharacterState.Health <= 0 ||
                 !CanInteractWith(target) || !CanReachTarget(target))
                 return;
-            var mount = CurrentMount;
-            if (mount == null && CharacterState.Stamina <= 0d)
+            // Equipment and resources can change while approaching the target.
+            if (AttackObstacle(target, out int cost) is { } reason)
             {
-                Message?.Invoke("스태미나가 부족하다.");
+                Message?.Invoke(reason);
                 return;
             }
+            var mount = CurrentMount;
             Cancel();
             Face(target.transform.position);
             strikeTarget = target;
@@ -881,7 +899,7 @@ namespace Workerborn
             WorkSequence++;
             workFeedbackUntil = 0f;
             var clip = mount == null ? target.StrikeClip(this) ?? attackClip : null;
-            strikeStaminaCost = mount == null ? target.StrikeStaminaCost(CharacterState, attackStaminaCost) : 0;
+            strikeStaminaCost = cost;
             if (target is TimberPiece piece)
             {
                 BeginAxeCut(new TimberOrder { action = TimberAction.Split, target = piece.TargetId, part = piece.Part },
@@ -920,12 +938,8 @@ namespace Workerborn
                 Face(strikeTarget.transform.position);
                 float impact = mount != null ? mount.AttackImpact : strikeTarget.StrikeImpact;
                 double effort = Mathf.Min(1f, progress / impact);
-                if (mount == null && !CharacterState.SpendWorkProgress(strikeStaminaCost, strikePaidProgress, effort))
-                {
-                    Cancel();
-                    ReportWorkExhaustion();
-                    return;
-                }
+                if (mount == null)
+                    CharacterState.SpendWorkProgress(strikeStaminaCost, strikePaidProgress, effort);
                 strikePaidProgress = effort;
                 if (progress >= impact)
                 {
@@ -1355,12 +1369,9 @@ namespace Workerborn
             Face(harvestOrigin);
             if (cropTarget is LoggingTree tree && village != null)
             {
-                var definition = tree.Definition;
-                var work = definition.WorkAnimation;
-                int stamina = CharacterState.WorkEnergyCost(definition.Skill, definition.ItemId,
-                    definition.StaminaCost > 0 ? definition.StaminaCost : CharacterState.Rules.HarvestEnergy);
+                var work = tree.Definition.WorkAnimation;
                 BeginAxeCut(new TimberOrder { action = TimberAction.Fell, target = tree.PersistentId },
-                    work?.Loop ?? attackClip, work?.LoopImpact ?? .5f, stamina);
+                    work?.Loop ?? attackClip, work?.LoopImpact ?? .5f, tree.StaminaCostFor(CharacterState));
                 return;
             }
             animationDriver?.BeginWork(cropTarget.Definition.WorkAnimation, cropTarget.Definition.HarvestSeconds);
@@ -1420,12 +1431,6 @@ namespace Workerborn
 
         internal void ShowGatherResult(bool success) =>
             animationDriver?.SetGesture(success ? WorkerGesture.GatherSuccess : WorkerGesture.GatherFailure);
-
-        internal void ReportWorkExhaustion(string message = "스태미나가 바닥나 작업에 실패했다.")
-        {
-            ShowGatherResult(false);
-            Message?.Invoke(message);
-        }
 
         internal bool InReach(Vector3 position, float range)
         {

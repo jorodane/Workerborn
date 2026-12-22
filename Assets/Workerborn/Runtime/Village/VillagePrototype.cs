@@ -539,9 +539,9 @@ namespace Workerborn
             if (tool != null && !state.HasTool(tool.Id))
                 return $"주무기에 {tool.DisplayName} 장착이 필요하다.";
             if (!requireStamina) return null;
-            var cost = target.WorkCostFor(state, fraction);
+            var cost = target.WorkCostFor(source, fraction);
             if (state.CanAffordHarvest(cost)) return null;
-            return state.Stamina + .000001d < cost.Stamina ? "한 번 작업할 스태미나가 부족하다." : "도구 내구도가 부족하다.";
+            return !state.CanAffordWork(cost.Stamina) ? "한 번 작업할 스태미나가 부족하다." : "도구 내구도가 부족하다.";
         }
 
         internal bool TryGatherFrom(HarvestWorker sourceWorker, HarvestableCrop crop)
@@ -1026,10 +1026,8 @@ namespace Workerborn
             if (worker.Passenger != null) return "업은 사람을 먼저 내려놓아야 한다.";
             if (hud.WorldActionsLocked || !worker.CanPerformWorldActions || AwaitingWorldCommand || IsWorldTransitioning)
                 return "먼저 하던 일을 마쳐야 한다.";
-            if (skill == SkillId.Throwing)
-                return worker.CarriedLogs == 0 ? "먼저 통나무를 들어 올려야 한다." : null;
-            if (skill == SkillId.Lifting)
-                return worker.CarriedLogs >= State.LiftCapacity ? "지금은 통나무를 더 들 수 없다." : null;
+            if (SkillProgression.IsTimberActive(skill))
+                return worker.TimberSkillObstacle(skill);
             if (worker.CarriedLogs > 0) return "먼저 통나무를 내려놓아야 한다.";
             if (skill == SkillId.Ignition)
             {
@@ -1042,6 +1040,7 @@ namespace Workerborn
                 var nearest = GatheringTarget(skill, out var missingTool);
                 if (nearest == null) return missingTool ?? "근처에 작업할 대상이 없다.";
                 if (nearest is HarvestableCrop crop) return HarvestObstacle(crop);
+                if (nearest is TimberPiece piece) return piece.SplitObstacle(worker);
             }
             return null;
         }

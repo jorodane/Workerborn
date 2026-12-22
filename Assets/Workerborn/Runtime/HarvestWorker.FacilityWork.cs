@@ -52,12 +52,7 @@ namespace Workerborn
             facilityWorkElapsed = Mathf.Min(duration, facilityWorkElapsed + Time.deltaTime * CharacterState.ActionSpeed);
             double progress = facilityWorkElapsed / duration;
             animationDriver?.SampleWork((float)progress);
-            if (!CharacterState.SpendWorkProgress(facilityWork.StaminaCost, facilityWorkPaid, progress))
-            {
-                Cancel();
-                ReportWorkExhaustion();
-                return;
-            }
+            CharacterState.SpendWorkProgress(facilityWork.StaminaCost, facilityWorkPaid, progress);
             facilityWorkPaid = progress;
             if (facilityWorkElapsed >= duration)
             {

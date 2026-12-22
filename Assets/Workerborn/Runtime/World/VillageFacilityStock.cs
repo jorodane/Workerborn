@@ -41,7 +41,7 @@ namespace Workerborn
         {
             Stock.AdvanceTime(now);
             return HasProduction && producer != null && !producer.AwaitingIncarnation &&
-                (!checkStamina || producer.Stamina >= StaminaCost) && Stock.CanUse &&
+                (!checkStamina || producer.CanAffordWork(StaminaCost)) && Stock.CanUse &&
                 producer.Inventory.CanAdd(OutputItem, OutputCount);
         }
 
@@ -90,10 +90,15 @@ namespace Workerborn
 
         public override void AddContextActions(VillagePrototype village, List<WorldContextAction> actions)
         {
-            base.AddContextActions(village, actions);
-            if (HasProduction)
-                actions.Add(new WorldContextAction("투입 자원 확인", () => village.Worker.CommandApproach(this,
-                    () => OnArrived(village, village.Worker))));
+            if (!HasProduction)
+            {
+                base.AddContextActions(village, actions);
+                return;
+            }
+            actions.Add(new WorldContextAction(InteractionVerb, () => RequestInteraction(village.Worker),
+                blockedReason: () => village.State.CanAffordWork(StaminaCost) ? null : "스태미나가 부족하다."));
+            actions.Add(new WorldContextAction("투입 자원 확인", () => village.Worker.CommandApproach(this,
+                () => OnArrived(village, village.Worker))));
         }
         protected override void OnArrived(VillagePrototype village, HarvestWorker worker)
         {

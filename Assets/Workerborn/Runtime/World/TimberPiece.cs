@@ -207,11 +207,12 @@ namespace Workerborn
                 worker.CommandAttack(this);
         }
 
-        private string SplitObstacle(HarvestWorker worker)
+        internal string SplitObstacle(HarvestWorker worker)
         {
             if (worker.CarriedLogs > 0) return "먼저 통나무를 내려놓아야 한다.";
             if (!worker.CharacterState.HasTool(ItemIds.Axe)) return "도끼를 주무기에 장착해야 한다.";
-            return seat != null && village.SeatInUse(seat.Position) ? "누군가 밑동에 앉아 있다." : null;
+            if (seat != null && village.SeatInUse(seat.Position)) return "누군가 밑동에 앉아 있다.";
+            return worker.AttackObstacle(this);
         }
 
         internal void PlayAxeImpact()

@@ -583,7 +583,7 @@ namespace Workerborn
             experience = 0;
             if (baseYield < 1 || baseYield > 100 || !ItemCatalog.Contains(itemId) || !SkillProgression.IsDefined(skill))
                 return Result(false, "채집 결과 설정을 확인하자.");
-            if (Stamina < cost)
+            if (!CanAffordWork(cost))
                 return Result(false, "스태미나가 부족하다.");
             if (outcome == WorkOutcome.Failure)
             {

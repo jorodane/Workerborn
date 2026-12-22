@@ -42,7 +42,7 @@ namespace Workerborn
 
         private void StartAxeSwing()
         {
-            confirmedCut = Mathf.Max(confirmedCut, village.TimberCutProgress(axeCut));
+            confirmedCut = Mathf.Max(confirmedCut, village.TimberCutProgress(axeCut.action, axeCut.target, axeCut.part));
             plannedCut = CharacterState.TimberCutAfter(axeCut.action, confirmedCut);
             axeCutResult = null;
             float duration = axeCutClip != null ? axeCutClip.length : attackDelay;
@@ -77,13 +77,8 @@ namespace Workerborn
                     return;
                 }
                 double effort = Mathf.Min(1f, phase / axeCutImpact);
-                double cost = (double)axeCutStamina * (plannedCut - confirmedCut) / TimberWork.FullCut;
-                if (!CharacterState.SpendWorkProgress(cost, strikePaidProgress, effort))
-                {
-                    Cancel();
-                    ReportWorkExhaustion();
-                    return;
-                }
+                double cost = TimberWork.CutStamina(axeCutStamina, confirmedCut, plannedCut);
+                CharacterState.SpendWorkProgress(cost, strikePaidProgress, effort);
                 strikePaidProgress = effort;
                 if (effort >= 1d)
                     HitWithAxe(target);
@@ -139,28 +134,33 @@ namespace Workerborn
             }
         }
 
+        internal string TimberSkillObstacle(SkillId skill)
+        {
+            int count = CarriedLogs;
+            if (skill == SkillId.Throwing && count == 0) return "먼저 통나무를 들어 올려야 한다.";
+            if (skill == SkillId.Lifting && count >= CharacterState.LiftCapacity) return "지금은 통나무를 더 들 수 없다.";
+            int cost = skill == SkillId.Throwing ? CharacterState.ThrowCost(count) : CharacterState.LiftCost;
+            return CharacterState.CanAffordWork(cost) ? null : "스태미나가 부족하다.";
+        }
+
         internal void PrepareTimberSkill(SkillId skill)
         {
             if (!SkillProgression.IsTimberActive(skill) || !CharacterState.IsSkillLearned(skill) ||
                 !CanPerformWorldActions || !AcceptsMovementCommands || CharacterState.AwaitingIncarnation || CharacterState.Health <= 0)
                 return;
+            bool togglingOff = skill == SkillId.Throwing ? aimingThrow : choosingLog;
+            if (!togglingOff && TimberSkillObstacle(skill) is { } reason)
+            {
+                village.TimberNotice(this, reason);
+                return;
+            }
             if (skill == SkillId.Throwing)
             {
-                if (CarriedLogs == 0)
-                {
-                    village.TimberNotice(this, "먼저 통나무를 들어 올려야 한다.");
-                    return;
-                }
                 Cancel();
                 aimingThrow = !aimingThrow;
                 choosingLog = false;
                 if (aimingThrow)
                     village.TimberNotice(this, $"던질 바닥을 클릭하자. 최대 {CharacterState.ThrowRange:0.#}m");
-                return;
-            }
-            if (CarriedLogs >= CharacterState.LiftCapacity)
-            {
-                village.TimberNotice(this, "지금은 통나무를 더 들 수 없다.");
                 return;
             }
             Cancel();
@@ -188,8 +188,13 @@ namespace Workerborn
         internal void LiftLog(TimberPiece log)
         {
             if (log == null || log.Part != TimberPart.Log || !log.CanInteract || !CanRequestInteraction(log) ||
-                CharacterState.AwaitingIncarnation || CarriedLogs >= CharacterState.LiftCapacity)
+                CharacterState.AwaitingIncarnation)
                 return;
+            if (TimberSkillObstacle(SkillId.Lifting) is { } reason)
+            {
+                village.TimberNotice(this, reason);
+                return;
+            }
             bool selectedWithSkill = choosingLog;
             if (CurrentMount != null)
             {
@@ -246,6 +251,11 @@ namespace Workerborn
                     : "통나무를 던질 바닥을 클릭하자.");
                 return;
             }
+            if (TimberSkillObstacle(SkillId.Throwing) is { } reason)
+            {
+                village.TimberNotice(this, reason);
+                return;
+            }
             Cancel();
             Face(destination);
             var order = new TimberOrder { action = TimberAction.Throw, destination = TimberLocation.Planar(destination) };
@@ -280,11 +290,7 @@ namespace Workerborn
                 return false;
 
             float step = 1.5f + CharacterState.LiftStaminaSaving * .35f;
-            if (!CharacterState.SpendWorkStamina(VillageState.WorkStaminaMultiplier * (double)distance / step) || CharacterState.Stamina <= 0d)
-            {
-                TryCancelTimberSkill();
-                ReportWorkExhaustion("스태미나가 바닥나 통나무를 내려놓았다.");
-            }
+            CharacterState.SpendWorkStamina(VillageState.WorkStaminaMultiplier * (double)distance / step);
             return true;
         }
 

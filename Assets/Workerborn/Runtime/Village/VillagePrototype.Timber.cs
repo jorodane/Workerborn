@@ -273,7 +273,8 @@ namespace Workerborn
             stump.Seat != null && SeatInUse(stump.Seat.Position);
         private float TimberSurfaceHeight(TimberPoint point) => SurfacePosition(point.x, point.z).y;
 
-        internal int TimberCutProgress(TimberOrder cut) => soloTimber?.CutProgress(cut) ?? presentedWoodland?.CutProgress(cut) ?? 0;
+        internal int TimberCutProgress(TimberAction action, string target, TimberPart part = default) =>
+            soloTimber?.CutProgress(action, target, part) ?? presentedWoodland?.CutProgress(action, target, part) ?? 0;
 
         internal bool RequestTimberWork(HarvestWorker source, TimberOrder order, Action<TimberResult, int> completed = null)
         {

@@ -10,6 +10,8 @@ namespace Workerborn
         internal int LiftCapacity => Math.Clamp(SkillBonus(SkillId.Lifting, SkillEffect.LiftCapacity), 0, 12);
         internal int LiftSpeedPercent => Math.Clamp(SkillBonus(SkillId.Lifting, SkillEffect.LiftSpeedPercent), 40, 100);
         internal int LiftStaminaSaving => Math.Clamp(SkillBonus(SkillId.Lifting, SkillEffect.LiftStaminaSaving), 0, 20);
+        internal int LiftCost => WorkStaminaMultiplier * Math.Max(1, 4 - LiftStaminaSaving);
+        internal int ThrowCost(int count) => WorkStaminaMultiplier * Math.Max(1, count + 2 - LiftStaminaSaving);
         internal float ThrowRange => Math.Clamp(SkillBonus(SkillId.Throwing, SkillEffect.ThrowRangeDecimeters), 0, 250) * .1f;
 
         internal int TimberCutPerHit(TimberAction action) => Math.Clamp((action == TimberAction.Fell ? 500 : 1_000) +

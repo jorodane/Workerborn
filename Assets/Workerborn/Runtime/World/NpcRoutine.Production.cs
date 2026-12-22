@@ -36,7 +36,7 @@ namespace Workerborn
                         }
                     if (station.CanUse && character.CharacterState.Inventory.Count(station.OutputItem) < FestivalStockTarget(work.OutputStockTarget))
                     {
-                        if (character.CharacterState.Stamina < station.StaminaCost)
+                        if (!character.CharacterState.CanAffordWork(station.StaminaCost))
                             RestForProduction();
                         else if (RouteToFacility(station))
                             character.CommandUseFacility(station);

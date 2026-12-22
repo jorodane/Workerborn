@@ -95,7 +95,7 @@ namespace Workerborn
             {
                 if (BeginInteraction(village.Worker))
                     village.Worker.CommandAttack(this);
-            }));
+            }, blockedReason: () => village.Worker.AttackObstacle(this)));
             actions.Add(new WorldContextAction("나무 베기", () =>
             {
                 if (BeginInteraction(village.Worker))

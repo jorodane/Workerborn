@@ -2300,6 +2300,61 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator InsufficientStaminaBlocksRepeatedAttackClicksBeforeMovementOrAnimation()
+        {
+            var worker = game.Worker;
+            var rabbit = UnityEngine.Object.FindObjectsByType<MonsterInteractable>(FindObjectsSortMode.None)
+                .Single(animal => animal.Combat != null);
+            var tree = game.Crops.OfType<LoggingTree>().First(t => t.CanInteract);
+            game.State.SpendWorkStamina(game.State.Stamina - .5d);
+            int sequence = worker.WorkSequence;
+            foreach (var target in new WorldInteractable[] { rabbit, tree })
+            {
+                var actions = new List<WorldContextAction>();
+                target.AddContextActions(game, actions);
+                var attack = actions.Single(a => a.Label == "공격하기");
+                Assert.That(attack.BlockedReason?.Invoke(), Does.Contain("스태미나"));
+                target.RequestInteraction(worker);
+                Assert.That(worker.Action, Is.EqualTo(WorkerAction.Idle));
+                var approach = target.transform.position + Vector3.right * (target.InteractionDistance * .8f);
+                Assert.That(NavMesh.SamplePosition(approach, out var at, .5f, NavMesh.AllAreas), Is.True);
+                Assert.That(worker.WarpTo(at.position), Is.True);
+                for (int attempt = 0; attempt < 3; attempt++)
+                    target.RequestInteraction(worker);
+                Assert.That(worker.WorkSequence, Is.EqualTo(sequence));
+                Assert.That(worker.Action, Is.EqualTo(WorkerAction.Idle));
+                Assert.That(game.State.Stamina, Is.EqualTo(.5d));
+            }
+            int cost = tree.StrikeStaminaCost(game.State, 3);
+            game.State.RecoverStamina(60f, sitting: false);
+            game.State.SpendWorkStamina(game.State.Stamina - cost);
+            Assert.That(worker.AttackObstacle(tree), Is.Null);
+            tree.RequestInteraction(worker);
+            yield return Until(() => worker.WorkSequence > sequence && worker.Action == WorkerAction.Idle, 4f);
+            Assert.That(worker.WorkSequence, Is.EqualTo(sequence + 1));
+            Assert.That(game.State.Stamina, Is.Zero.Within(.001d));
+        }
+
+        [UnityTest]
+        public IEnumerator LosingStaminaDuringWindupDoesNotCancelTheStrike()
+        {
+            var rabbit = UnityEngine.Object.FindObjectsByType<MonsterInteractable>(FindObjectsSortMode.None)
+                .Single(animal => animal.Combat != null);
+            var approach = rabbit.transform.position + Vector3.right * .75f;
+            Assert.That(NavMesh.SamplePosition(approach, out var at, .4f, NavMesh.AllAreas), Is.True);
+            Assert.That(game.Worker.WarpTo(at.position), Is.True);
+            int before = rabbit.Health;
+            rabbit.RequestInteraction(game.Worker);
+            Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Attacking));
+            game.State.SpendWorkStamina(game.State.Stamina);
+            yield return Until(() => game.Worker.Action == WorkerAction.Idle, 3f);
+            Assert.That(rabbit.Health, Is.LessThan(before));
+            Assert.That(game.State.Stamina, Is.Zero);
+            rabbit.RequestInteraction(game.Worker);
+            Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Idle));
+        }
+
+        [UnityTest]
         public IEnumerator RabbitRequiresAFreshClickForEachStrikeAndDropsLootOnDefeat()
         {
             var rabbit = UnityEngine.Object.FindObjectsByType<MonsterInteractable>(FindObjectsSortMode.None)
@@ -2659,7 +2714,7 @@ namespace Workerborn.Tests
             var visual = tree.transform.Find("Visual");
             Quaternion rest = visual.localRotation;
             Vector3 scale = visual.localScale;
-            Assert.That(tree.InteractionVerbFor(game.Worker), Is.EqualTo("나무 때리기"));
+            Assert.That(tree.InteractionVerbFor(game.Worker), Is.EqualTo("공격하기"));
             tree.RequestInteraction(game.Worker);
             yield return Until(() => Quaternion.Angle(visual.localRotation, rest) > .2f, 3f);
             Assert.That(visual.localScale, Is.EqualTo(scale));
@@ -2676,6 +2731,8 @@ namespace Workerborn.Tests
             yield return Until(() => Quaternion.Angle(visual.localRotation, rest) > .2f, swingTime + 1f);
             Assert.That(game.Worker.ActiveCrop, Is.SameAs(tree));
             Assert.That(game.Worker.DisplayedWorkSteps.Value.Confirmed, Is.EqualTo(.35f).Within(.001f));
+            Assert.That(tree.WorkCostFor(game.Worker).Stamina,
+                Is.EqualTo(tree.StaminaCostFor(game.State) * .65d).Within(.001d));
             Assert.That(tree.Felled, Is.False);
             Assert.That(visual.localScale, Is.EqualTo(scale));
             yield return Until(() => tree.Felled, swingTime * 3f + 1f);
@@ -2708,12 +2765,18 @@ namespace Workerborn.Tests
             Vector3 besideTrunk = trunk.transform.position + trunk.transform.right * .85f;
             Assert.That(NavMesh.SamplePosition(besideTrunk, out var splitAt, .8f, NavMesh.AllAreas), Is.True);
             Assert.That(game.Worker.WarpTo(splitAt.position), Is.True);
+            game.State.SpendWorkStamina(game.State.Stamina - .5d);
+            Assert.That(trunk.SplitObstacle(game.Worker), Does.Contain("스태미나"));
+            trunk.RequestInteraction(game.Worker);
+            Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Idle));
+            game.State.RecoverStamina(60f, sitting: false);
             game.UseSkill(SkillId.Woodcutting);
             yield return Until(() => game.Worker.CurrentTimberSwing == TimberSwing.Split, 2f);
             float splitTime = game.Settings.Timber.Split.length;
             yield return Until(() => game.Worker.DisplayedWorkSteps is { Confirmed: > 0f }, splitTime + 1f);
             Assert.That(trunk.CanInteract, Is.True);
             Assert.That(game.Worker.DisplayedWorkSteps.Value.Confirmed, Is.EqualTo(.4f).Within(.001f));
+            game.State.SpendWorkStamina(game.State.Stamina);
             yield return Until(() => trunk == null, splitTime * 3f + 1f);
             Assert.That(GameObject.Find("TimberAxeImpact(Clone)"), Is.Not.Null);
             var splitPieces = WorldInteractable.Active.OfType<TimberPiece>().Where(piece => piece.TargetId == tree.PersistentId).ToArray();
@@ -2963,7 +3026,7 @@ namespace Workerborn.Tests
             int day = game.State.Day;
             int slots = crop.Remaining;
             int drops = game.GroundItemCount;
-            Assert.That(game.State.SpendWorkStamina(game.State.Stamina - 1d), Is.True);
+            game.State.SpendWorkStamina(game.State.Stamina - 1d);
             game.Worker.CommandHarvest(crop);
             Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Idle));
             Assert.That(crop.IsBeingHarvested, Is.False);
@@ -3237,7 +3300,7 @@ namespace Workerborn.Tests
             var resident = farmer.GetComponent<HarvestWorker>();
             var state = resident.CharacterState;
             int before = game.RemainingHarvests;
-            Assert.That(state.SpendWorkStamina(state.Stamina - .5d), Is.True);
+            state.SpendWorkStamina(state.Stamina - .5d);
             farmer.Routine.enabled = true;
 
             yield return Until(() => resident.Action == WorkerAction.Sitting, 12f);

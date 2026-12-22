@@ -16,7 +16,7 @@ namespace Workerborn
             new HarvestWorkBudget(Stamina, EquippedWorkTool, EquippedCondition(EquipmentSlot.MainHand).durability);
 
         internal bool CanAffordHarvest(HarvestWorkCost cost) =>
-            double.IsFinite(cost.Stamina) && cost.Stamina >= 0d && Stamina + .000001d >= cost.Stamina &&
+            CanAffordWork(cost.Stamina) &&
             cost.Wear >= 0 && (cost.Wear == 0 || cost.Tool != null && cost.Tool == EquippedWorkTool &&
                 EquippedCondition(EquipmentSlot.MainHand).durability >= cost.Wear);
 

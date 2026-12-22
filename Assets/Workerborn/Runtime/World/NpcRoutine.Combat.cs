@@ -90,7 +90,10 @@ namespace Workerborn
             // Finish getting clear once committed to retreating. A few
             // regenerated stamina points must not reverse the decision
             // on each frame while the same opponent is still pursuing.
-            bool flee = retreating || injured || resident.Stamina < Mathf.Min(8, resident.StaminaLimit);
+            // Decide whether to spend stamina on the next hit between swings.
+            bool lowStamina = character.Action != WorkerAction.Attacking &&
+                (resident.Stamina < Mathf.Min(8, resident.StaminaLimit) || character.AttackObstacle(enemy) != null);
+            bool flee = retreating || injured || lowStamina;
             if (flee)
             {
                 injuryRecovery |= injured;

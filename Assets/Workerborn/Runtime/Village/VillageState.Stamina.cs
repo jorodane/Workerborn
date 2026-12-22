@@ -20,23 +20,23 @@ namespace Workerborn
             return sitting ? rate * Math.Max(1f, Rules.SeatedRecoveryMultiplier) * (1d + SeatedRecoveryBonus / 100d) : rate;
         }
 
-        internal bool SpendWorkProgress(double totalCost, double previousProgress, double progress)
-        {
-            bool covered = SpendWorkStamina(totalCost * (progress - previousProgress));
-            return covered && (progress >= 1d || Stamina > 0d);
-        }
+        internal bool CanAffordWork(double cost) =>
+            double.IsFinite(cost) && cost >= 0d && Stamina + StaminaTolerance >= cost;
 
-        internal bool SpendWorkStamina(double amount)
+        // Check the full cost before starting. Once underway, payment follows the
+        // motion so stopping early only costs the work done. Zero never interrupts it.
+        internal void SpendWorkProgress(double totalCost, double previousProgress, double progress) =>
+            SpendWorkStamina(totalCost * (progress - previousProgress));
+
+        internal void SpendWorkStamina(double amount)
         {
-            if (amount <= 0d)
-                return true;
+            if (!double.IsFinite(amount) || amount <= 0d)
+                return;
             staminaRecoveryDelay = RecoveryDelaySeconds;
-            bool enough = amount <= Stamina + StaminaTolerance;
             double spent = Math.Min(Stamina, amount);
-            double left = Stamina - amount;
+            double left = Stamina - spent;
             SetStamina(left <= StaminaTolerance ? 0d : left);
             UseNutritionForWork(spent);
-            return enough;
         }
 
         internal void RecoverStamina(float seconds, bool sitting)

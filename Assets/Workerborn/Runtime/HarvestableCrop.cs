@@ -86,11 +86,16 @@ namespace Workerborn
         internal int StaminaCostFor(VillageState state) => state.WorkEnergyCost(definition.Skill, definition.ItemId,
             definition.StaminaCost > 0 ? definition.StaminaCost : state.Rules.HarvestEnergy);
 
-        internal HarvestWorkCost WorkCostFor(VillageState state, float remainingFraction = 1f)
+        internal HarvestWorkCost WorkCostFor(HarvestWorker worker, float remainingFraction = 1f)
         {
+            var state = worker.CharacterState;
             string tool = definition.UsedTool(state);
-            return new HarvestWorkCost(StaminaCostFor(state) * (double)remainingFraction, tool,
-                tool != null ? definition.DurabilityCost : 0);
+            int fullCost = StaminaCostFor(state);
+            // Confirmed axe hits persist on the tree even if a different worker resumes.
+            double due = this is LoggingTree tree && worker.Village != null
+                ? TimberWork.CutStamina(fullCost, worker.Village.TimberCutProgress(TimberAction.Fell, tree.PersistentId))
+                : fullCost * (double)remainingFraction;
+            return new HarvestWorkCost(due, tool, tool != null ? definition.DurabilityCost : 0);
         }
 
         internal bool TryBegin(HarvestWorker worker, float progress, int savedLuckyActions = 0)
@@ -106,8 +111,8 @@ namespace Workerborn
             deferredCost = luckyActions > 1;
             if (state != null)
             {
-                workCost = WorkCostFor(state);
-                var due = deferredCost ? workCost : WorkCostFor(state, 1f - progress);
+                workCost = WorkCostFor(worker);
+                var due = deferredCost || progress <= 0f ? workCost : WorkCostFor(worker, 1f - progress);
                 if (definition.RequiredTool != null && !state.HasTool(definition.RequiredTool.Id) ||
                     !state.CanAffordHarvest(due))
                 {
@@ -139,13 +144,7 @@ namespace Workerborn
             {
                 double before = (double)cycle.Elapsed / cycle.Duration;
                 double after = (double)Mathf.Min(cycle.Duration, cycle.Elapsed + seconds) / cycle.Duration;
-                if (!state.SpendWorkProgress(workCost.Stamina, before, after))
-                {
-                    Cancel(worker);
-                    worker.ReportWorkExhaustion();
-                    NotifyInteractionCompleted();
-                    return true;
-                }
+                state.SpendWorkProgress(workCost.Stamina, before, after);
             }
             if (!cycle.Advance(seconds, gatherAttempt ??= TryGather, out bool gathered))
                 return false;
