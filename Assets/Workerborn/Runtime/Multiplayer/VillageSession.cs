@@ -217,7 +217,7 @@ namespace Workerborn
         public void CancelConnection()
         {
             if (Busy && Online && LocalPlayerId == null)
-                FailConnect("접속을 취소했다.");
+                FailConnect("접속을 취소했습니다.");
         }
 
         public void HostRoom(LocalWorld world, PortableCharacter character, bool isPublic)
@@ -233,7 +233,7 @@ namespace Workerborn
                     return;
                 if (!success)
                 {
-                    FailConnect("Steam 방을 만들지 못했다.");
+                    FailConnect("Steam 방을 만들 수 없습니다.");
                     return;
                 }
                 inviteWhenReady = !isPublic;
@@ -268,7 +268,7 @@ namespace Workerborn
                     return;
                 if (!success || steam.Owner == 0 || steam.Owner == steam.User)
                 {
-                    FailConnect("방에 입장할 수 없다. 게임 버전과 방 상태를 확인하자.");
+                    FailConnect("방에 입장할 수 없습니다. 게임 버전과 방 상태를 확인해 주십시오.");
                     return;
                 }
                 host = new Connection { Steam = steam.Owner };
@@ -282,7 +282,7 @@ namespace Workerborn
                 return;
             if (!VillageTcpPeer.TryEndpoint(address, out string server, out int port))
             {
-                MenuMessage = "서버 주소를 확인하자. 예: 127.0.0.1:7777";
+                MenuMessage = "서버 주소를 확인해 주십시오.   127.0.0.1:7777";
                 return;
             }
             Select(null, character);
@@ -290,7 +290,7 @@ namespace Workerborn
             BeginConnect(SessionKind.Dedicated, "데디케이티드 서버에 접속하는 중…");
             dialingClient = new TcpClient(AddressFamily.InterNetwork);
             try { dialing = dialingClient.ConnectAsync(server, port); }
-            catch (SocketException) { FailConnect("서버에 연결하지 못했다."); }
+            catch (SocketException) { FailConnect("서버에 연결할 수 없습니다."); }
         }
 
         private void BeginConnect(SessionKind session, string message)
@@ -306,7 +306,7 @@ namespace Workerborn
         {
             if (steam.Initialize(RequestInvitation))
                 return true;
-            MenuMessage = "Steam 연결이 필요하다. Steam에서 게임을 실행한 뒤 다시 시도해야 한다.";
+            MenuMessage = "Steam 연결이 필요합니다. Steam에서 게임을 실행한 뒤 다시 시도해 주십시오.";
             return false;
         }
 
@@ -314,7 +314,7 @@ namespace Workerborn
         {
             pendingInvite = lobby;
             if (village != null)
-                village.Hud.ShowToast("친구 방에 입장하려면 시작 화면으로 돌아가야 한다.");
+                village.Hud.ShowToast("친구 방에 입장하려면 시작 화면으로 돌아가야 합니다.");
         }
 
         public bool TryTakeInvite(out ulong lobby)
@@ -331,7 +331,7 @@ namespace Workerborn
         {
             if (!TryEntryMap(out _, out int index))
             {
-                FailConnect(selectedWorld?.HasSave == true ? "선택한 월드의 기록이나 지역을 열지 못했다." : "시작 지역을 열지 못했다.");
+                FailConnect(selectedWorld?.HasSave == true ? "선택한 월드의 기록이나 지역을 열 수 없습니다." : "시작 지역을 열 수 없습니다.");
                 return;
             }
             Busy = true;
@@ -418,7 +418,7 @@ namespace Workerborn
                 if (IsDedicated)
                     Application.Quit(1);
                 else
-                    QueueExit("선택한 월드의 저장 기록을 열지 못했다.");
+                    QueueExit("선택한 월드의 저장 기록을 열 수 없습니다.");
                 return false;
             }
         }
@@ -505,7 +505,7 @@ namespace Workerborn
             authority = restored;
             CommitInitial(profile, null);
             pendingSoloReload = profile.character;
-            reloadNotice = "저장한 월드를 불러왔다.";
+            reloadNotice = "저장한 월드를 불러왔습니다.";
             Busy = true;
             SceneManager.LoadScene(index);
             return true;
@@ -533,7 +533,7 @@ namespace Workerborn
             village = game;
             if (SteamHost && !steam.Publish(ProtocolVersion))
             {
-                QueueExit("Steam에 방을 열지 못했다. 연결 상태를 확인하자.");
+                QueueExit("Steam에 방을 열 수 없습니다. 연결 상태를 확인해 주십시오.");
                 return;
             }
             string key = selectedWorld?.Key ?? visitKey;
@@ -569,7 +569,7 @@ namespace Workerborn
         public void InviteFriends()
         {
             if (!SteamHost || !steam.Invite())
-                village?.Hud.ShowToast("Steam 오버레이에서 친구를 초대할 수 있다. 오버레이 설정을 확인하자.");
+                village?.Hud.ShowToast("Steam 오버레이에서 친구를 초대할 수 있습니다. 오버레이 설정을 확인해 주십시오.");
         }
 
         public bool Checkpoint(VillageSave character)
@@ -700,7 +700,7 @@ namespace Workerborn
             }
             if (host == null || !Send(host, packet))
             {
-                village.Hud.ShowToast("서버에 요청을 보내지 못했다.");
+                village.Hud.ShowToast("서버에 요청을 보내지 못했습니다.");
                 return false;
             }
             waitingForRequest = packet.request;
@@ -719,7 +719,7 @@ namespace Workerborn
                 var character = village.CaptureSave();
                 if (!FlushGatheredDrops(character))
                 {
-                    village.Hud.ShowToast("채집 결과를 서버에 보내고 있다. 잠시 후 다시 나가자.");
+                    village.Hud.ShowToast("채집 결과를 서버에 전송 중입니다. 잠시 후 다시 시도해 주십시오.");
                     return;
                 }
                 if (Send(host, new SessionPacket { type = SessionMessage.Leave, character = character }))
@@ -767,7 +767,7 @@ namespace Workerborn
                 if (dialing.IsFaulted || !dialingClient.Connected)
                 {
                     _ = dialing.Exception;
-                    FailConnect("서버에 연결하지 못했다. 주소와 서버 상태를 확인하자.");
+                    FailConnect("서버에 연결할 수 없습니다. 주소와 서버 상태를 확인해 주십시오.");
                     return;
                 }
                 host = new Connection { Tcp = new VillageTcpPeer(dialingClient) };
@@ -775,13 +775,13 @@ namespace Workerborn
                 dialingClient = null;
                 if (!Send(host, new SessionPacket { type = SessionMessage.DiscoverWorld }))
                 {
-                    FailConnect("서버에 연결하지 못했다.");
+                    FailConnect("서버에 연결할 수 없습니다.");
                     return;
                 }
             }
             if (Busy && Online && LocalPlayerId == null && now >= connectBy)
             {
-                FailConnect("접속 응답 시간이 지났다.");
+                FailConnect("접속 대기 시간이 초과되었습니다.");
                 return;
             }
             if (host != null)
@@ -798,9 +798,9 @@ namespace Workerborn
                     host.Steam != 0 && !steam.IsInRoom(host.Steam)))
                 {
                     if (village == null && LocalPlayerId == null)
-                        FailConnect("방이나 서버와 연결이 끊겼다.");
+                        FailConnect("방 또는 서버와의 연결이 끊어졌습니다.");
                     else
-                        QueueExit(leaveBy > 0 ? "" : "방이나 서버와 연결이 끊겼다.");
+                        QueueExit(leaveBy > 0 ? "" : "방 또는 서버와의 연결이 끊어졌습니다.");
                     return;
                 }
             }
@@ -808,7 +808,7 @@ namespace Workerborn
             if (waitingForRequest != 0 && now >= requestBy)
             {
                 waitingForRequest = 0;
-                QueueExit("서버 요청 시간이 지났다. 방에 다시 입장하자.");
+                QueueExit("서버 응답 시간이 초과되었습니다. 방에 다시 입장해 주십시오.");
                 return;
             }
             UpdateHarvestRequests();
@@ -974,7 +974,7 @@ namespace Workerborn
                 return;
             if (packet.version != ProtocolVersion || packet.kind != kind)
             {
-                Send(connection, new SessionPacket { type = SessionMessage.Error, message = "서버와 게임 버전이 다르다." });
+                Send(connection, new SessionPacket { type = SessionMessage.Error, message = "서버와 게임 버전이 다릅니다." });
                 return;
             }
             connection.LastSeen = Time.unscaledTime;
@@ -1060,7 +1060,7 @@ namespace Workerborn
                 var appearance = packet.appearance;
                 if (appearance == null || !PortableCharacter.ValidId(appearance.id))
                 {
-                    Send(connection, new SessionPacket { type = SessionMessage.Error, message = "입장할 캐릭터를 고르자." });
+                    Send(connection, new SessionPacket { type = SessionMessage.Error, message = "입장할 캐릭터를 선택해 주십시오." });
                     return;
                 }
                 string name = PortableCharacter.CleanName(appearance.name, "일꾼");
@@ -1074,18 +1074,18 @@ namespace Workerborn
                     identity = packet.token;
                 else
                 {
-                    Send(connection, new SessionPacket { type = SessionMessage.Error, value = 1, message = "이 서버에 이전 접속 기록이 없다. 다시 입장하자." });
+                    Send(connection, new SessionPacket { type = SessionMessage.Error, value = 1, message = "이 서버에 이전 접속 기록이 없습니다. 다시 입장해 주십시오." });
                     return;
                 }
                 string portableId = connection.Tcp == null ? null : appearance.id;
                 if (authority.IsBanned(identity, portableId))
                 {
-                    Send(connection, new SessionPacket { type = SessionMessage.Error, message = "서버에서 차단된 캐릭터다." });
+                    Send(connection, new SessionPacket { type = SessionMessage.Error, message = "서버에서 차단된 캐릭터입니다." });
                     return;
                 }
                 if (connection.Tcp != null && string.IsNullOrEmpty(packet.token) && authority.HasPortableCharacter(portableId))
                 {
-                    Send(connection, new SessionPacket { type = SessionMessage.Error, message = "이 월드에서 사용하던 캐릭터다. 기존 접속 기록으로 입장하자." });
+                    Send(connection, new SessionPacket { type = SessionMessage.Error, message = "이 월드에서 사용하던 캐릭터입니다. 기존 접속 기록으로 입장해 주십시오." });
                     return;
                 }
                 bool newDedicatedCharacter = connection.Tcp != null && string.IsNullOrEmpty(packet.token);
@@ -1097,7 +1097,7 @@ namespace Workerborn
                 if (newDedicatedCharacter && !SaveWorld())
                 {
                     authority.DiscardUnstoredCharacter(joined);
-                    Send(connection, new SessionPacket { type = SessionMessage.Error, message = "월드에 새 캐릭터를 저장하지 못했다." });
+                    Send(connection, new SessionPacket { type = SessionMessage.Error, message = "월드에 새 캐릭터를 저장할 수 없습니다." });
                     return;
                 }
                 connection.Identity = identity;
@@ -1118,19 +1118,19 @@ namespace Workerborn
         }
 
         private string JoinFailure(string identity) => !authority.HasIdentity(identity) && !authority.HasFreeCharacterSlot
-            ? $"월드 캐릭터 정원 {authority.CharacterLimit}명이 찼다. 이 월드에서 만들었던 캐릭터로 입장하자."
-            : "방이 가득 찼거나 이 캐릭터가 이미 접속 중이다.";
+            ? $"월드 캐릭터 정원 {authority.CharacterLimit}명이 찼습니다. 이 월드에서 사용하던 캐릭터로 입장해 주십시오."
+            : "방이 가득 찼거나 이 캐릭터가 이미 접속 중입니다.";
 
         private void CampaignCommand(string identity, SessionPacket packet, Connection connection)
         {
             if (packet.action == CampaignAction.SetCharacterLimit)
             {
                 string feedback = CanManageProfile(identity) ? ExecuteAdministration(ServerAdminAction.SetCharacterLimit, null, packet.value)
-                    : "월드 캐릭터 정원을 변경하려면 운영 권한이 필요하다.";
+                    : "월드 캐릭터 정원을 변경하려면 운영 권한이 필요합니다.";
                 SendProfile(identity, connection, feedback, packet.request, includeCharacter: false, transition: false);
                 return;
             }
-            string message = "시대 정보가 변경됐다. 다시 시도해야 한다.";
+            string message = "시대 정보가 변경되었습니다. 다시 시도해 주십시오.";
             bool success = authority.Checkpoint(identity, packet.character) &&
                 authority.Perform(identity, packet.action, packet.argument, packet.value, CanManageProfile(identity), out message,
                     packet.hasIncarnationLook ? packet.incarnationLook : (CharacterLook?)null, packet.ignition, packet.kitchen, packet.vessel);
@@ -1216,7 +1216,7 @@ namespace Workerborn
             if (packet.version != ProtocolVersion || packet.kind != kind)
             {
                 if (LocalPlayerId == null)
-                    FailConnect("서버와 게임 버전이 다르다.");
+                    FailConnect("서버와 게임 버전이 다릅니다.");
                 return;
             }
             lastHostMessage = Time.unscaledTime;
@@ -1310,7 +1310,7 @@ namespace Workerborn
         private void SendDedicatedHello(Connection connection, string token)
         {
             if (!Send(connection, new SessionPacket { type = SessionMessage.Hello, appearance = SelectedCharacter, token = token }))
-                FailConnect("서버에 접속 기록을 보내지 못했다.");
+                FailConnect("서버에 접속 기록을 보내지 못했습니다.");
         }
 
         private void ForgetDedicatedToken()
@@ -1374,7 +1374,7 @@ namespace Workerborn
             if (status == null)
                 return;
             if (status.deadline > 0 && status.deadline != Status?.deadline)
-                village?.Hud.ShowToast("시대 전환이 예고됐다. 메뉴의 공동 환생 창에서 참여를 결정할 수 있다.");
+                village?.Hud.ShowToast("시대 전환이 예고되었습니다. 메뉴의 공동 환생 창에서 참여 여부를 선택할 수 있습니다.");
             bool changed = Status?.canAnnounce != status.canAnnounce;
             Status = status;
             if (!status.canAnnounce)
@@ -1472,7 +1472,7 @@ namespace Workerborn
                 return false;
             }
             Debug.Log("월드를 저장하고 서버를 종료한다.");
-            QueueExit(IsDedicated ? "" : "월드를 저장하고 Steam 방을 닫았다.");
+            QueueExit(IsDedicated ? "" : "월드를 저장하고 Steam 방을 닫았습니다.");
             return true;
         }
 
@@ -1487,7 +1487,7 @@ namespace Workerborn
 
             authority.World.characterLimit = previousLimit;
             authority.World.requirementCharacters = previousRequirements;
-            message = "캐릭터 정원 변경을 저장하지 못했다.";
+            message = "캐릭터 정원 변경을 저장하지 못했습니다.";
             return false;
         }
 

@@ -105,7 +105,7 @@ profile_confirm, profile_confirm_label = button('Save name', card, '생성하기
 # Fixed side panels. The centre remains the real character and camera.
 cloud = full('Cloud editor', root, active=0)
 heading = text('Cloud heading', cloud, '첫 생의 모습', (600, 44), (0, -25), 28, anchor=(.5, 1), bold=True)
-continuity = text('Continuity', cloud, '실제 모습을 보며 원하는 외형을 선택하세요.', (790, 30), (0, -64), 17, anchor=(.5, 1))
+continuity = text('Continuity', cloud, '원하는 외형을 선택해 주십시오.', (790, 30), (0, -64), 17, anchor=(.5, 1))
 tabs_root = centered('Appearance tabs', cloud, (590, 42), (0, -108), anchor=(.5, 1))
 text('Controls hint', cloud, '좌클릭 · 우클릭 드래그로 회전   |   휠로 확대 / 축소',
      (720, 28), (0, 90), 16, anchor=(.5, 0))
@@ -255,7 +255,7 @@ confirm, _ = button('Confirm', actions, '외형 확정', (188, 50), (142, 0), ac
 arrival = centered('Arrival confirmation', cloud, (468, 112), (0, 60), bg=paper, anchor=(.5, 0))
 arrival['g']['m_IsActive'] = 0
 bubble_image(arrival, paper)
-question = text('Arrival question', arrival, '이 모습으로 환생할까요?', (440, 38), (0, 29), 20, bold=True)
+question = text('Arrival question', arrival, '이 모습으로 환생하시겠습니까?', (440, 38), (0, 29), 20, bold=True)
 keep, _ = button('Keep editing', arrival, '계속 편집', (188, 44), (-106, -27))
 arrive, _ = button('Confirm arrival', arrival, '예, 진행', (188, 44), (106, -27), accent)
 

@@ -56,6 +56,9 @@ namespace Workerborn
             }
             forest = FindFirstObjectByType<TitleForest>();
             directory = LaunchDirectory.Load();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            AddQuickStart();
+#endif
             Locale.BindLabels(gameObject);
             settings = Instantiate(preferences, settingsHolder);
             Locale.Changed += RefreshHeading;
@@ -89,6 +92,39 @@ namespace Workerborn
             address.onSubmit.AddListener(_ => Connect());
             Show(startPanel);
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private void AddQuickStart()
+        {
+            // Reuse the solo row before binding its click and localization handlers.
+            var quick = Instantiate(singlePlayer, startPanel.transform);
+            quick.name = "Quick start";
+            quick.transform.SetSiblingIndex(singlePlayer.transform.GetSiblingIndex() + 1);
+            quick.GetComponentInChildren<TMP_Text>().text = "빠른 시작 (테스트)";
+            quick.onClick.AddListener(QuickStart);
+
+            var first = ((RectTransform)singlePlayer.transform).anchoredPosition;
+            var step = ((RectTransform)multiplayer.transform).anchoredPosition - first;
+            // The title leaves a quarter row above Play Solo and the rest below Quit.
+            var rows = new[] { singlePlayer, quick, multiplayer, options, quit };
+            for (int i = 0; i < rows.Length; i++)
+                ((RectTransform)rows[i].transform).anchoredPosition = first + step * (i - .25f);
+        }
+
+        private void QuickStart()
+        {
+            if (current != startPanel || session.Busy || session.Online || CharacterCreationFlow.BlocksGameplay)
+                return;
+
+            var world = LocalWorld.New();
+            var character = PortableCharacter.New();
+            string suffix = " " + world.id.Substring(0, 6).ToUpperInvariant();
+            world.name = Locale.Text("테스트 월드") + suffix;
+            character.name = Locale.Text("일꾼") + suffix;
+            character.look = CharacterLook.Randomized(new System.Random());
+            session.SinglePlayer(world, character);
+        }
+#endif
 
         private static void Quit()
         {
@@ -188,7 +224,7 @@ namespace Workerborn
                 return;
             }
             string empty = invitation != 0 ? "초대받은 월드를 확인하는 중…" :
-                session.SearchingRooms ? "친구와 공개 월드를 찾는 중…" : "지금 입장할 수 있는 월드가 없다.";
+                session.SearchingRooms ? "친구와 공개 월드를 찾는 중…" : "현재 입장할 수 있는 월드가 없습니다.";
             roomList.Populate(rooms, r => r.Name, r => r.Detail, SelectRoom, Locale.Text(empty));
             int index = rooms.FindIndex(r => r.Lobby == selectedRoom?.Lobby);
             selectedRoom = index >= 0 ? rooms[index] : null;
@@ -216,7 +252,7 @@ namespace Workerborn
                 return;
             if (!VillageTcpPeer.TryEndpoint(address.text, out string server, out int port))
             {
-                message = "서버 주소를 확인하자.   127.0.0.1:7777";
+                message = "서버 주소를 확인해 주십시오.   127.0.0.1:7777";
                 return;
             }
             string endpoint = $"{server}:{port}";
@@ -239,7 +275,7 @@ namespace Workerborn
             if (invitation != 0 && Time.unscaledTime > inviteUntil)
             {
                 Browse();
-                message = "초대받은 방을 찾을 수 없다.";
+                message = "초대받은 방을 찾을 수 없습니다.";
             }
             if (current == setup.gameObject)
                 setup.SetBusy(session.Busy);

@@ -350,9 +350,9 @@ namespace Workerborn
             if (!string.IsNullOrEmpty(notice))
                 hud.ShowToast(notice);
             if (IsAppearanceTrial)
-                hud.ShowToast("외형 시험 중 · 진행은 저장하지 않는다.");
+                hud.ShowToast("외형 시험 중 · 진행 상황은 저장되지 않습니다.");
             if (IsLayoutPreview)
-                hud.ShowToast($"{layoutPreviewEra}시대 맵 시험 중 · 진행은 저장하지 않는다.");
+                hud.ShowToast($"{layoutPreviewEra}시대 맵 시험 중 · 진행 상황은 저장되지 않습니다.");
         }
 
 #if UNITY_EDITOR
@@ -1275,7 +1275,7 @@ namespace Workerborn
                 if (submitted)
                     submittedClockPause = State.RequestsClockPause;
                 if (notify)
-                    hud.ShowToast(submitted ? "방에 현재 진행을 보냈다." : "저장 요청을 보내지 못했다.");
+                    hud.ShowToast(submitted ? "현재 진행 상황을 방에 전송했습니다." : "저장 요청을 보내지 못했습니다.");
                 nextSave = Time.unscaledTime + 15f;
                 return submitted;
             }
@@ -1283,12 +1283,12 @@ namespace Workerborn
             {
                 bool saved = Session?.SaveSolo(State.ExportWorld(), CaptureSave()) == true;
                 if (notify || !saved)
-                    hud.ShowToast(saved ? "저장했다." : "월드 저장에 실패했다.");
+                    hud.ShowToast(saved ? "월드를 저장했습니다." : "월드를 저장하지 못했습니다.");
                 nextSave = Time.unscaledTime + 15f;
                 return saved;
             }
             if (notify)
-                hud.ShowToast("타이틀에서 월드를 선택해야 진행을 저장할 수 있다.");
+                hud.ShowToast("시작 화면에서 월드를 선택해야 진행 상황을 저장할 수 있습니다.");
             return false;
         }
 
@@ -1298,7 +1298,7 @@ namespace Workerborn
         {
             if (!CanReloadSavedGame)
             {
-                hud.ShowToast("불러올 저장 기록을 열지 못했다.");
+                hud.ShowToast("저장 기록을 불러올 수 없습니다.");
                 return;
             }
             TryWorldTransition(() =>
@@ -1306,7 +1306,7 @@ namespace Workerborn
                 if (Session.TryReloadSolo(State.Rules, AuthoredSites(), spawnPoint.position))
                     initialized = false;
                 else
-                    hud.ShowToast("불러올 저장 기록을 열지 못했다.");
+                    hud.ShowToast("저장 기록을 불러올 수 없습니다.");
             });
         }
 

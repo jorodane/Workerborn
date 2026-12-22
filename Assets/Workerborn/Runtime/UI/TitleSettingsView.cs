@@ -240,7 +240,7 @@ namespace Workerborn
             string help = tab switch
             {
                 3 => listening != null ? "새 키 입력 · Esc로 취소" : "바꿀 키를 선택한 뒤 새 키 누르기.",
-                4 when Enabled(UiNarrator.Preference) && !UiNarrator.Available => "이 기기에서는 음성 읽기를 사용할 수 없다.",
+                4 when Enabled(UiNarrator.Preference) && !UiNarrator.Available => "이 기기에서는 음성 읽기를 사용할 수 없습니다.",
                 5 => "국가를 선택하면 기본 언어도 바뀝니다.",
                 _ => "변경한 설정은 바로 적용됩니다."
             };

@@ -1452,7 +1452,7 @@ namespace Workerborn.Tests
             SelectCreatorLook(editor, look);
             FindButton(editor, "외형 확정").onClick.Invoke();
             Assert.That(game.AppearanceCameraAllowed, Is.False);
-            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 첫 생을 시작할까?"), Is.True);
+            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 첫 생을 시작하시겠습니까?"), Is.True);
             FindButton(editor, "계속 편집").onClick.Invoke();
             Assert.That(editor.DraftLook, Is.EqualTo(look));
             FindButton(editor, "외형 확정").onClick.Invoke();
@@ -1756,7 +1756,7 @@ namespace Workerborn.Tests
             Assert.That(game.PlayerActor.CurrentLook, Is.EqualTo(changed));
             Assert.That(game.State.LifeLook, Is.EqualTo(oldLook));
             FindButton(editor, "외형 확정").onClick.Invoke();
-            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 환생할까?"), Is.True);
+            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 환생하시겠습니까?"), Is.True);
             FindButton(editor, "계속 편집").onClick.Invoke();
             Assert.That(game.AppearanceCameraAllowed, Is.True);
             Assert.That(editor.DraftLook, Is.EqualTo(changed));
@@ -1797,7 +1797,7 @@ namespace Workerborn.Tests
             Assert.That(editor.DraftLook, Is.EqualTo(oldLook));
             SelectCreatorLook(editor, changed);
             FindButton(editor, "외형 확정").onClick.Invoke();
-            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 환생할까?"), Is.True);
+            Assert.That(editor.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "이 모습으로 환생하시겠습니까?"), Is.True);
             FindButton(editor, "예, 진행").onClick.Invoke();
             yield return Until(() => !game.InRebirthZone && !game.IsWorldTransitioning, 8f);
             Assert.That(game.State.AppearanceChange, Is.EqualTo(LifeAppearanceChange.Different));

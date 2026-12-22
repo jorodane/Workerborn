@@ -467,12 +467,12 @@ namespace Workerborn
         {
             if (!WorldCapacity.IsValid(limit))
             {
-                message = $"캐릭터 정원은 1명부터 {WorldCapacity.MaxCharacters}명까지 설정할 수 있다.";
+                message = $"캐릭터 정원은 1명부터 {WorldCapacity.MaxCharacters}명까지 설정할 수 있습니다.";
                 return false;
             }
             if (limit < CreatedCharacters)
             {
-                message = $"이미 생성된 캐릭터 {CreatedCharacters}명보다 정원을 줄일 수 없다.";
+                message = $"이미 생성된 캐릭터 {CreatedCharacters}명보다 정원을 줄일 수 없습니다.";
                 return false;
             }
 
@@ -480,7 +480,7 @@ namespace Workerborn
             World.characterLimit = limit;
             World.requirementCharacters = Math.Min(World.requirementCharacters, limit);
             SyncConnectedWorld();
-            message = $"월드 캐릭터 정원을 {limit}명으로 설정했다.";
+            message = $"월드 캐릭터 정원을 {limit}명으로 설정했습니다.";
             return true;
         }
 
@@ -621,7 +621,7 @@ namespace Workerborn
             {
                 if (!CanAdvance)
                 {
-                    message = "시대 퀘스트를 완료하자.";
+                    message = "시대 퀘스트를 완료해야 합니다.";
                     return false;
                 }
                 if (action == CampaignAction.VoteForEra)
@@ -636,8 +636,8 @@ namespace Workerborn
                 else
                 {
                     message = action == CampaignAction.ParticipateInEra
-                        ? "예고된 시대 전환이 없다."
-                        : "시대 전환 예고는 호스트가 관리한다.";
+                        ? "예고된 시대 전환이 없습니다."
+                        : "시대 전환 예고는 호스트가 관리합니다.";
                     return false;
                 }
                 return true;
@@ -714,16 +714,16 @@ namespace Workerborn
                 deadline = 0;
                 foreach (var p in profiles.Values)
                     p.optedIn = false;
-                message = "시대 전환 예고를 철회했다.";
+                message = "시대 전환 예고를 철회했습니다.";
                 return true;
             }
             if (action != CampaignAction.AnnounceEra || !CanAdvance || days < 1 || days > 365)
             {
-                message = "시대 퀘스트를 완료한 뒤 인게임 1일 이상 예고하자.";
+                message = "시대 퀘스트를 완료한 뒤 게임 내 시간으로 최소 하루 전에 예고해야 합니다.";
                 return false;
             }
             deadline = World.Clock + days * 1440d;
-            message = $"인게임 {days}일 뒤 시대 전환을 예고했다.";
+            message = $"게임 내 시간으로 {days}일 뒤에 시대가 전환됩니다.";
             return true;
         }
 

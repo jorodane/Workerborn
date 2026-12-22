@@ -3045,9 +3045,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '마지막 저장을 불러올까?
+  m_text: '마지막 저장 기록을 불러오시겠습니까?
 
-    저장하지 않은 진행은 사라진다.'
+    저장하지 않은 진행 상황은 사라집니다.'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 983a7b11a9c95d02b17b50fcf036fa03, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 983a7b11a9c95d02b17b50fcf036fa03, type: 2}

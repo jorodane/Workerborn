@@ -114,6 +114,31 @@ namespace Workerborn
         internal static float UnitInterval(float value) => float.IsNaN(value) ? 0f : Math.Clamp(value, 0f, 1f);
         public bool Male => body == 1;
 
+        internal static CharacterLook Randomized(Random random)
+        {
+            int Shape() => random.Next(-35, 36);
+            return new CharacterLook
+            {
+                body = random.Next(2),
+                hair = random.Next(1, HairCount + 1),
+                face = random.Next(1, FaceCount + 1),
+                beard = random.Next(BeardCount + 1),
+                hairColor = random.Next(HairColorCount + 1),
+                eyeColor = random.Next(EyeColorCount + 1),
+                skinColor = random.Next(SkinColorCount + 1),
+                faceShape = new CharacterFaceShape
+                {
+                    eyeSize = Shape(), eyeSpacing = Shape(), eyeHeight = Shape(), noseHeight = Shape(),
+                    noseWidth = Shape(), mouthSize = Shape(), jawWidth = Shape(), chinLength = Shape()
+                },
+                bodyShape = new CharacterBodyShape
+                {
+                    height = Shape(), shoulders = Shape(), arms = Shape(), build = Shape(),
+                    waist = Shape(), hips = Shape(), abdomen = Shape(), bust = Shape()
+                }
+            }.Validated();
+        }
+
         public CharacterLook Validated() => new CharacterLook
         {
             body = Male ? 1 : 0,

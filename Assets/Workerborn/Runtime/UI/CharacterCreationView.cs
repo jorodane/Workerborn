@@ -103,7 +103,7 @@ namespace Workerborn
                 if (request != null)
                     FinishScene(null);
                 else if (profileStatus != null)
-                    profileStatus.text = "캐릭터 편집 화면을 불러올 수 없다.";
+                    profileStatus.text = "캐릭터 편집 화면을 불러올 수 없습니다.";
                 return;
             }
             Locale.BindLabels(gameObject);
@@ -546,8 +546,8 @@ namespace Workerborn
             beardValue.text = Locale.Text(beard ? CharacterLook.DisplayValue(AppearanceControl.Beard, draft.beard) : "해당 없음");
             colorPicker.Refresh(draft, supported);
             continuity.text = Locale.Text(request.Life > 1
-                ? draft.SameAppearance(original) ? "이전 생과 같은 모습이다." : "이전 생과 달라진 모습이다."
-                : "실제 모습을 보며 원하는 외형을 선택하자.");
+                ? draft.SameAppearance(original) ? "이전 생과 같은 모습입니다." : "이전 생과 달라진 모습입니다."
+                : "원하는 외형을 선택해 주십시오.");
             if (UsesWorldActor)
                 world.ApplyAppearanceDraft(draft);
             else
@@ -570,7 +570,7 @@ namespace Workerborn
                 return;
             if (request == null)
             {
-                profileStatus.text = "실제 캐릭터 생성은 시작 화면에서 진행하자.";
+                profileStatus.text = "캐릭터는 시작 화면에서 생성할 수 있습니다.";
                 return;
             }
             draftName = PortableCharacter.CleanName(characterName.text, "일꾼");
@@ -579,7 +579,7 @@ namespace Workerborn
             var settings = VillageStartup.Load()?.PlayerSettings;
             if (settings == null || settings.Player == null || settings.Player.BasePrefab == null || settings.Player.Idle == null)
             {
-                profileStatus.text = "기본 캐릭터를 불러오지 못했다.";
+                profileStatus.text = "기본 캐릭터를 불러올 수 없습니다.";
                 Debug.LogError("The title character editor needs a player appearance with a model and idle clip in VillageStartup.", this);
                 return;
             }
@@ -589,7 +589,7 @@ namespace Workerborn
             if (!ShowAppearance(actor, camera, settings))
             {
                 profileStage.SetActive(false);
-                profileStatus.text = "캐릭터 외형 편집을 열지 못했다.";
+                profileStatus.text = "캐릭터 외형 편집 화면을 열 수 없습니다.";
                 return;
             }
             standaloneCamera.SetActive(true);
@@ -609,7 +609,7 @@ namespace Workerborn
             world.Worker.Cancel();
             foreach (var page in pages) page.page.SetActive(false);
             tabBar.SetActive(false);
-            arrivalQuestion.text = Locale.Text(request.Mode == CharacterCreationMode.Rebirth ? "이 모습으로 환생할까?" : "이 모습으로 첫 생을 시작할까?");
+            arrivalQuestion.text = Locale.Text(request.Mode == CharacterCreationMode.Rebirth ? "이 모습으로 환생하시겠습니까?" : "이 모습으로 첫 생을 시작하시겠습니까?");
             actionButtons.SetActive(false);
             arrivalConfirmation.SetActive(true);
             EventSystem.current?.SetSelectedGameObject(null);

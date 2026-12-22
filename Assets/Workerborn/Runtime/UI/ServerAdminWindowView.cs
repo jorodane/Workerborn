@@ -46,7 +46,7 @@ namespace Workerborn
                 Hud.OpenWindow("era")?.Refresh();
             });
             save.onClick.AddListener(() => Send(ServerAdminAction.Save));
-            stop.onClick.AddListener(() => Confirm("월드를 저장하고 모든 접속을 종료할까?", () => Send(ServerAdminAction.Stop)));
+            stop.onClick.AddListener(() => Confirm("월드를 저장하고 모든 접속을 종료하시겠습니까?", () => Send(ServerAdminAction.Stop)));
             delete.onClick.AddListener(DeleteSelected);
             confirm.onClick.AddListener(() =>
             {
@@ -86,7 +86,7 @@ namespace Workerborn
             applyLimit.interactable = status != null;
             if (status == null)
             {
-                overview.text = "서버 정보를 불러오는 중이다.";
+                overview.text = "서버 정보를 불러오는 중입니다.";
                 capacity.text = "";
                 SetLog("");
                 rendered = null;
@@ -107,7 +107,7 @@ namespace Workerborn
             overview.text = $"{endpoint}   ·   동시 접속 {status.connected}/{WorldCapacity.MaxConnections}명   ·   평균 지연 {rtt}";
             capacity.text = $"캐릭터 {status.characters.Length}/{status.characterLimit}명   ·   현재 시대 기준 {status.requirementCharacters}명";
             UpdateRoster(status.characters);
-            SetLog(status.recentLog.Length == 0 ? "아직 운영 기록이 없다." : string.Join("\n", status.recentLog));
+            SetLog(status.recentLog.Length == 0 ? "아직 운영 기록이 없습니다." : string.Join("\n", status.recentLog));
         }
 
         private void UpdateRoster(DedicatedAdminCharacter[] characters)
@@ -144,13 +144,13 @@ namespace Workerborn
         {
             var character = SelectedCharacter;
             string reason = CanChange(character) ? null : character == null
-                ? "먼저 캐릭터를 선택해야 한다." : "방장 캐릭터는 변경할 수 없다.";
+                ? "먼저 캐릭터를 선택해 주십시오." : "방장 캐릭터는 변경할 수 없습니다.";
             ban.Bind(character?.banned == true ? "차단 해제" : "차단", ToggleBan, reason);
             role.Bind(character?.canManage == true ? "운영 권한 해제" : "운영 권한 부여", ToggleRole, reason);
             UiActionView.SetAvailability(delete, reason);
             if (character == null)
             {
-                player.text = "캐릭터를 고르자.";
+                player.text = "캐릭터를 선택해 주십시오.";
                 return;
             }
             player.text = $"{character.name}  ·  {character.RoleLabel}  ·  {character.Presence}\n플레이어 ID  {character.id}\n\n" +
@@ -176,7 +176,7 @@ namespace Workerborn
             if (int.TryParse(characterLimit.text, out int limit) && WorldCapacity.IsValid(limit))
                 Send(ServerAdminAction.SetCharacterLimit, value: limit);
             else
-                Hud.ShowToast($"캐릭터 정원은 1명에서 {WorldCapacity.MaxCharacters}명 사이로 정해야 한다.");
+                Hud.ShowToast($"캐릭터 정원은 1명부터 {WorldCapacity.MaxCharacters}명까지 설정할 수 있습니다.");
         }
 
         private void ToggleBan()
@@ -192,9 +192,9 @@ namespace Workerborn
             if (!CanChange(character))
                 return;
             if (character.canManage)
-                Confirm($"‘{character.name}’의 운영 권한을 해제할까?", () => Send(ServerAdminAction.RevokeOperator, character.id));
+                Confirm($"‘{character.name}’의 운영 권한을 해제하시겠습니까?", () => Send(ServerAdminAction.RevokeOperator, character.id));
             else
-                Confirm($"‘{character.name}’에게 정원·캐릭터·운영 권한 관리와 서버 종료 권한을 부여할까?",
+                Confirm($"‘{character.name}’에게 정원·캐릭터·운영 권한 관리와 서버 종료 권한을 부여하시겠습니까?",
                     () => Send(ServerAdminAction.GrantOperator, character.id));
         }
 
@@ -202,14 +202,14 @@ namespace Workerborn
         {
             var character = SelectedCharacter;
             if (CanChange(character))
-                Confirm($"‘{character.name}’의 이 월드 소지품과 성장 기록을 삭제할까?",
+                Confirm($"이 월드에서 ‘{character.name}’의 소지품과 성장 기록을 삭제하시겠습니까?",
                     () => Send(ServerAdminAction.DeleteCharacter, character.id));
         }
 
         private void Send(ServerAdminAction action, string target = null, int value = 0)
         {
             if (!Game.SendAdministration(action, target, value))
-                Hud.ShowToast("서버에 운영 명령을 보내지 못했다.");
+                Hud.ShowToast("서버에 운영 명령을 보내지 못했습니다.");
             Refresh();
         }
 

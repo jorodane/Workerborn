@@ -6,6 +6,26 @@ namespace Workerborn.Tests
     public sealed class CharacterLookTests
     {
         [Test]
+        public void RandomizedCharactersVaryAcrossBodiesAndKeepNormalStartingGearAndExpression()
+        {
+            var random = new Random(723);
+            bool male = false, female = false, stylized = false, native = false;
+            for (int i = 0; i < 100; i++)
+            {
+                var look = CharacterLook.Randomized(random);
+                Assert.That(look, Is.EqualTo(look.Validated()));
+                Assert.That(look.outfit, Is.Zero);
+                Assert.That(look.expression, Is.Zero);
+                Assert.That(look.Male ? look.bodyShape.bust : look.beard, Is.Zero);
+                male |= look.Male;
+                female |= !look.Male;
+                native |= look.hair <= CharacterLook.NativeHairCount;
+                stylized |= look.hair > CharacterLook.NativeHairCount;
+            }
+            Assert.That(male && female && native && stylized, Is.True);
+        }
+
+        [Test]
         public void LegacyAppearanceUsesTheNeutralMeshAndAuthoredColors()
         {
             var old = new CharacterLook { body = 1, hair = 4, face = 3, outfit = 7 };

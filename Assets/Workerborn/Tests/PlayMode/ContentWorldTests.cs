@@ -90,11 +90,13 @@ namespace Workerborn.Tests
                 Assert.That(button.interactable, Is.True, label);
                 button.onClick.Invoke();
             }
-            Assert.That(menu.GetComponentsInChildren<Button>().Length, Is.EqualTo(4));
+            Assert.That(menu.GetComponentsInChildren<Button>().Length, Is.EqualTo(5));
+            Assert.That(Find("빠른 시작 (테스트)").interactable, Is.True);
             var camera = Camera.main;
             Assert.That(camera.orthographic, Is.False);
             Quaternion initial = camera.transform.rotation;
             Click("게임 종료");
+            Assert.That(menu.GetComponentsInChildren<TMP_Text>().Any(label => label.text == "게임을 종료하시겠습니까?"), Is.True);
             Click("취소");
             Click("환경설정");
             var settings = menu.GetComponentInChildren<TitleSettingsView>();
@@ -147,7 +149,9 @@ namespace Workerborn.Tests
             yield return Until(() => forest.Guest != null && forest.Guest != previous &&
                 forest.Guest.CurrentAction == (int)WorkerMotion.Idle, 10f);
             Click("캐릭터 삭제");
-            Assert.That(menu.GetComponentsInChildren<TMP_Text>().Any(label => label.text.Contains(solo.name) && label.text.Contains("삭제할까")), Is.True);
+            Assert.That(menu.GetComponentsInChildren<TMP_Text>().Any(label => label.text == $"‘{solo.name}’ 캐릭터를 삭제하시겠습니까?"), Is.True);
+            Assert.That(menu.GetComponentsInChildren<TMP_Text>().Any(label =>
+                label.text == "내 월드에서 이 캐릭터로 진행한 모든 기록이 삭제됩니다.\n다른 서버의 기록은 유지됩니다."), Is.True);
             Click("취소");
             Assert.That(LaunchDirectory.Load().characters.Count, Is.EqualTo(2));
             Click("새 월드 만들기");
@@ -155,6 +159,7 @@ namespace Workerborn.Tests
             Click("월드 만들기");
             Assert.That(LaunchDirectory.Load().SoloWorld.name, Is.EqualTo("두 번째 공터"));
             Click("월드 삭제");
+            Assert.That(menu.GetComponentsInChildren<TMP_Text>().Any(label => label.text == "‘두 번째 공터’ 월드를 삭제하시겠습니까?"), Is.True);
             Click("삭제");
             Assert.That(LaunchDirectory.Load().SoloWorld.id, Is.EqualTo(home.id));
             Click("‹   뒤로");
@@ -196,6 +201,50 @@ namespace Workerborn.Tests
             Assert.That(forest.Guest, Is.Null);
             Assert.That(Find("다음").interactable, Is.True);
             Assert.That(Object.FindFirstObjectByType<VillagePrototype>(), Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator QuickStartCreatesANewSoloPairAndLeavesThePreviousSaveUntouched()
+        {
+            string title = AssetRoot + "Scenes/MainMenu.unity";
+            yield return SceneManager.LoadSceneAsync(title, LoadSceneMode.Single);
+            LocalWorld firstWorld = null;
+            PortableCharacter firstCharacter = null;
+            byte[] saved = null;
+            for (int run = 1; run <= 2; run++)
+            {
+                var menu = Object.FindFirstObjectByType<FrontEndMenu>();
+                var quick = menu.GetComponentsInChildren<Button>().Single(button => button.name == "Quick start");
+                quick.onClick.Invoke();
+                yield return Until(() => Object.FindFirstObjectByType<VillagePrototype>()?.State != null, 12f);
+                scene = SceneManager.GetActiveScene();
+                var game = Object.FindFirstObjectByType<VillagePrototype>();
+                var catalog = LaunchDirectory.Load();
+                Assert.That(scene.path, Is.EqualTo(AssetRoot + "Scenes/RefugeeCamp.unity"));
+                Assert.That(CharacterCreationFlow.IsOpen, Is.False);
+                Assert.That(catalog.worlds.Count, Is.EqualTo(run));
+                Assert.That(catalog.characters.Count, Is.EqualTo(run));
+                var world = catalog.SoloWorld;
+                var character = catalog.PreferredCharacter(world.Key);
+                Assert.That(world.HasSave, Is.True);
+                Assert.That(game.State.LifeLook, Is.EqualTo(character.look));
+                Assert.That(game.State.Equipment[EquipmentSlot.Body], Is.EqualTo("traveler_coat"));
+                Assert.That(game.Hud.CurrentDialogue?.WalkQuest?.Kind, Is.EqualTo(QuestKind.CampArrival));
+                if (run == 2)
+                {
+                    Assert.That(world.id, Is.Not.EqualTo(firstWorld.id));
+                    Assert.That(character.id, Is.Not.EqualTo(firstCharacter.id));
+                    Assert.That(catalog.PreferredCharacter(firstWorld.Key).id, Is.EqualTo(firstCharacter.id));
+                    Assert.That(File.ReadAllBytes(firstWorld.FilePath), Is.EqualTo(saved));
+                    break;
+                }
+                firstWorld = world;
+                firstCharacter = character;
+                yield return Until(() => !game.IsWorldTransitioning, 5f);
+                VillageSession.Instance.ReturnToMenu();
+                yield return Until(() => SceneManager.GetActiveScene().path == title, 10f);
+                saved = File.ReadAllBytes(world.FilePath);
+            }
         }
 
         [UnityTest]

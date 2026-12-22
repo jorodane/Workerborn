@@ -119,7 +119,7 @@ namespace Workerborn
             Hud.RegisterInventory(Inventory);
             equipmentHint = VillageUiElements.Label("Item controls", root, style, 12, 452, 846, 64, 17, Slate,
                 TextAlignmentOptions.Center, wrap: true);
-            equipmentHint.text = "장비를 선택하면 착용한 모습을 확인할 수 있다.\n아이템을 든 채로 모닥불이나 동료를 클릭하면 건넬 수 있다.";
+            equipmentHint.text = "장비를 선택하면 착용한 모습을 확인할 수 있습니다.\n아이템을 든 채로 모닥불이나 동료를 클릭하면 건넬 수 있습니다.";
             var frame = VillageUiElements.Panel("Dressing mirror", root, 866, 0, 302, 570, new Color(.28f,.38f,.41f));
             var portrait = VillageUiElements.AddGraphic<RawImage>(VillageUiElements.Rect("Equipped character",
                 frame.transform, 2, 2, 298, 566));
@@ -215,7 +215,7 @@ namespace Workerborn
             string Line(string name, string label) => Locale.Text(label) + "   " + GameplayBindings.Guide(name) + "\n";
             return Line("Move", "이동") + Line("Target", "대상 고정") + Line("Sit", "앉기 · 탑승") +
                 Line("Inventory", "소지품") + Line("ShortcutBank", "보조 단축키") + Line("Chat", "채팅") +
-                Line("Cancel", "취소") + Locale.Text("바닥 클릭으로 이동, 우클릭 드래그로 회전, 휠로 확대하거나 축소할 수 있다.");
+                Line("Cancel", "취소") + Locale.Text("바닥 클릭으로 이동하고, 우클릭 드래그로 회전하며, 휠로 확대하거나 축소할 수 있습니다.");
         }
 
         private void Fit()
@@ -376,7 +376,7 @@ namespace Workerborn
                 BindUpgrade(maximum,affordable,$"+모든 AP ({Mathf.Max(0,affordable-rank)})",()=>game.UpgradeSkillToMaximum(chosen));
                 use.gameObject.SetActive(SkillProgression.CanActivate(chosen));
                 if (SkillProgression.CanActivate(chosen)) use.SetAvailability(game.SkillObstacle(chosen));
-                description.text=SkillsWindowView.Describe(state,chosen)+(SkillProgression.CanActivate(chosen)?"\n\n아이콘을 단축키로 끌어 등록하자.":"");
+                description.text=SkillsWindowView.Describe(state,chosen)+(SkillProgression.CanActivate(chosen)?"\n\n아이콘을 단축키 칸으로 끌어 등록할 수 있습니다.":"");
                 RefreshBar();
 
                 void BindUpgrade(UiActionView button,int target,string label,Action action)
@@ -384,8 +384,8 @@ namespace Workerborn
                     bool valid=target>rank&&target<=SkillProgression.MaxRank;
                     int cost=valid?state.Rules.Skill(chosen).UpgradeCost(rank,target):0;
                     button.gameObject.SetActive(true);
-                    string reason = rank >= SkillProgression.MaxRank ? "이미 최고 랭크다." :
-                        !valid || state.AP < cost ? "승급할 AP가 부족하다." : null;
+                    string reason = rank >= SkillProgression.MaxRank ? "이미 최고 랭크입니다." :
+                        !valid || state.AP < cost ? "승급에 필요한 AP가 부족합니다." : null;
                     button.Bind(valid?$"{label} · AP {cost:N0}":label,()=>{action();previewRank=0;Refresh();}, reason);
                 }
             }
