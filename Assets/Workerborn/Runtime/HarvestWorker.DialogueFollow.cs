@@ -31,6 +31,25 @@ namespace Workerborn
                 village.Hud.CloseDialogue(animate: true);
         }
 
+        // Rejoining is a movement command within the current conversation. It
+        // must also work while carrying someone or outside speaking distance.
+        internal VillageInteractable DialogueFollowTarget =>
+            IsLocallyControlled && village != null && !village.WorldToolInput && AcceptsMovementCommands &&
+            (!PreparedLanding.HasValue || village.CurrentWalkTask == VillagePrototype.WalkTask.Return) &&
+            village.Hud is { DialogueStartedInReach: true, CurrentDialogue: { IsActive: true, WalkQuest: not null,
+                PlayerSteering: true, Partner: { isActiveAndEnabled: true, RidingPerson: false, IsResting: false } leader } dialogue } &&
+            SharesMap(leader.StandingPosition) ? dialogue.Target : null;
+
+        internal bool TryResumeDialogueFollow(VillageInteractable target)
+        {
+            if (target == null || target != DialogueFollowTarget) return false;
+            Cancel();
+            village.Hud.CurrentDialogue.PlayerSteering = false;
+            nextDialoguePath = 0f;
+            UpdateDialogueFollow(rejoin: true);
+            return true;
+        }
+
         internal void RestoreWalkPose(float phase)
         {
             if (!IsWalking)
@@ -40,9 +59,11 @@ namespace Workerborn
             animationDriver?.RestoreWalkCycle(phase, village?.WalkPace(this) ?? 1f);
         }
 
-        internal void UpdateDialogueFollow()
+        internal void UpdateDialogueFollow(bool rejoin = false)
         {
-            if (village != null && village.HoldingWalk(this)) return;
+            // Rescue and drop-off stop the formation. An explicit click can
+            // still bring the player back to the waiting party.
+            if (!rejoin && !followingDialogue && village != null && village.HoldingWalk(this)) return;
             // Continue following a live walk during its reveal.
             if (CharacterCreationFlow.IsOpen || village == null || village.AwaitingWorldCommand ||
                 village.IsWorldTransitioning && village.PresentedWalk == null)
@@ -63,6 +84,13 @@ namespace Workerborn
                 return;
             }
 
+            // A stationary story response after a walk must leave the player
+            // where they chose to put their passenger down.
+            if (hud.CurrentDialogue is { WalkQuest: null, BlocksPlayerInput: true })
+            {
+                StopDialogueFollow();
+                return;
+            }
             if (!hud.DialogueStartedInReach || !target.TryGetComponent<HarvestWorker>(out var partner) || partner == this)
             {
                 StopDialogueFollow();
@@ -87,8 +115,8 @@ namespace Workerborn
                 return;
             }
             StopFollowingDialogueDoor();
-            // Reaching a clicked point or releasing WASD should leave the player
-            // there. A new walk gets its own automatic formation.
+            // Reaching a clicked point or releasing WASD leaves the player
+            // there until they choose to rejoin the guide.
             if (hud.CurrentDialogue is { WalkQuest: not null, PlayerSteering: true })
             {
                 StopDialogueFollow();

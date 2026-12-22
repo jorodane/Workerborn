@@ -26,6 +26,19 @@ namespace Workerborn.Tests
             return rules;
         }
 
+        [TestCase(-1f)]
+        [TestCase(1f)]
+        public void ConversationTurnsOnlyAfterASustainedLookOutsideTheHeadArc(float side)
+        {
+            var turn = new ConversationTurn();
+            Assert.That(turn.ShouldStep(side * 44.9f, 2f), Is.False);
+            Assert.That(turn.ShouldStep(side * 90f, .15f), Is.False);
+            Assert.That(turn.ShouldStep(side * 43f, .01f), Is.False);
+            Assert.That(turn.ShouldStep(side * 45f, .1f), Is.False);
+            Assert.That(turn.ShouldStep(side * 45f, .1f), Is.True);
+            Assert.That(turn.ShouldStep(0f, .01f), Is.False);
+        }
+
         [Test]
         public void PlacementTapChoosesAdjacentGridAndHoldKeepsItsExactAngle()
         {
@@ -93,6 +106,44 @@ namespace Workerborn.Tests
             Assert.That(campaign.RequestCarry("b", CarryRequest.Accept, helper.id), Is.True);
             campaign.Disconnect("a");
             Assert.That(Rider().carrierId, Is.Null);
+        }
+
+        [TestCase("a")]
+        [TestCase("b")]
+        public void BothRidersFindOpenGroundIfTheSpaceBehindIsBlocked(string releaseBy)
+        {
+            var campaign = new VillageCampaign(Rules(), Sites, 0f, 0f);
+            campaign.Connect("a", "하나", out var helper);
+            campaign.Connect("b", "둘", out var passenger);
+            campaign.Connect("c", "셋", out _);
+            foreach (var id in new[] { "a", "b", "c" }) Incarnate(campaign, id);
+            campaign.Move("c", new SessionAvatar { x = 1 });
+            campaign.ConfigureMounts(Array.Empty<(MountSave, float)>(), (x, z) => Math.Abs(x) > .8f && Math.Abs(z) < .25f);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Offer, passenger.id), Is.True);
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Accept, helper.id), Is.True);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Place, passenger.id, new CarryLanding(1f, 0, 0, 0)), Is.False);
+            Assert.That(campaign.RequestCarry(releaseBy, CarryRequest.Release, null), Is.True);
+            var rider = campaign.Avatars().Single(a => a.id == passenger.id);
+            Assert.That(rider.carrierId, Is.Null.Or.Empty);
+            Assert.That(rider.x, Is.InRange(-CarryLanding.MaxDistance, -.8f));
+            Assert.That(Math.Abs(rider.z), Is.LessThan(.25f));
+        }
+
+        [Test]
+        public void CarrierWaitsForSpaceButPassengerMayStillDismount()
+        {
+            var campaign = new VillageCampaign(Rules(), Sites, 0f, 0f);
+            campaign.Connect("a", "하나", out var helper);
+            campaign.Connect("b", "둘", out var passenger);
+            Incarnate(campaign, "a");
+            Incarnate(campaign, "b");
+            campaign.ConfigureMounts(Array.Empty<(MountSave, float)>(), (_, _) => false);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Offer, passenger.id), Is.True);
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Accept, helper.id), Is.True);
+            Assert.That(campaign.RequestCarry("a", CarryRequest.Release, null), Is.False);
+            Assert.That(campaign.Avatars().Single(a => a.id == passenger.id).carrierId, Is.EqualTo(helper.id));
+            Assert.That(campaign.RequestCarry("b", CarryRequest.Release, null), Is.True);
+            Assert.That(campaign.Avatars().Single(a => a.id == passenger.id).carrierId, Is.Null.Or.Empty);
         }
 
         [Test]

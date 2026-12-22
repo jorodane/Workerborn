@@ -7,6 +7,69 @@ namespace Workerborn
         private Vector3? groundRestClaim;
         private float groundRestRadius;
         private Quaternion groundRestFacing;
+        internal Transform RestMat { get; private set; }
+        internal Vector3 MatCenter { get; private set; }
+        private Vector3 matDirection;
+
+        internal void SpreadRestMat(Vector3 from, float delay = 0f)
+        {
+            if (questState?.RestMat == null || RestMat != null) return;
+            ShowRestMat(questState.RestMat, MatCenter, matDirection);
+            if (RestMat.TryGetComponent<MeshRenderer>(out var mesh))
+            {
+                var edge = RestMat.forward * Mathf.Sign(Vector3.Dot(from - MatCenter, RestMat.forward));
+                StartCoroutine(UnfoldMat(RestMat, edge * (mesh.localBounds.extents.z * RestMat.lossyScale.z), delay));
+            }
+        }
+
+        private void RefreshRestMat(QuestNpcState assignment)
+        {
+            if (assignment?.RestMat == null)
+            {
+                ClearRestMat();
+                return;
+            }
+            // A loaded camp has no live carrier. Rebuild the cloth from the
+            // settled pose, without persisting another world object or collider.
+            if (RestMat == null && character.IsCollapsed && character.TryGetComponent<WorkerAnimation>(out var motion) &&
+                motion.TryLyingAxis(out var head, out var feet, out _))
+                ShowRestMat(assignment.RestMat, (head + feet) * .5f, head - feet);
+        }
+
+        private void ShowRestMat(GameObject prefab, Vector3 center, Vector3 along)
+        {
+            if (RestMat != null) return;
+            along = Vector3.ProjectOnPlane(along, Vector3.up).normalized;
+            var across = Vector3.Cross(along, Vector3.up);
+            Vector3 Surface(Vector3 p) => game.SurfacePosition(p.x, p.z);
+            var length = Surface(center + along) - Surface(center - along);
+            var width = Surface(center + across * .5f) - Surface(center - across * .5f);
+            var facing = Quaternion.LookRotation(width, Vector3.Cross(width, length));
+            RestMat = Instantiate(prefab, Surface(center) + Vector3.up * .015f, facing, game.GroundGuideRoot).transform;
+        }
+
+        // Keep the long edge beside the guide's hand fixed as the cloth opens.
+        private static System.Collections.IEnumerator UnfoldMat(Transform cloth, Vector3 edge, float delay)
+        {
+            var size = cloth.localScale;
+            var center = cloth.position;
+            for (float time = -delay; cloth != null && time < .65f; time += Time.deltaTime)
+            {
+                float spread = Mathf.SmoothStep(.02f, 1f, time / .65f);
+                cloth.localScale = new Vector3(size.x, size.y, size.z * spread);
+                cloth.position = center + edge * (1f - spread);
+                yield return null;
+            }
+            if (cloth == null) yield break;
+            cloth.localScale = size;
+            cloth.position = center;
+        }
+
+        private void ClearRestMat()
+        {
+            if (RestMat != null) Destroy(RestMat.gameObject);
+            RestMat = null;
+        }
 
         private bool IsWatchfulBreak => state == RoutineState.Scheduled && questState == null &&
             activeSchedule?.Activity == NpcActivity.Resting && npc.Definition.Personality.StandDuringBreaks &&

@@ -128,6 +128,7 @@ namespace Workerborn
             if (game.IsWorldTransitioning || character.IsLuckyHarvesting)
                 return;
             var assignment = game.NpcQuestState(character.CharacterId);
+            RefreshRestMat(assignment);
             if (questState?.Posture == QuestPosture.Collapse && assignment?.Posture != QuestPosture.Collapse &&
                 character.IsCollapsed)
             {
@@ -603,6 +604,7 @@ namespace Workerborn
             questState = game.NpcQuestState(character.CharacterId);
             if (questState?.Posture != QuestPosture.Collapse) return null;
             Vector3? best = null;
+            Vector3 along = Vector3.forward;
             float limit = 6f;
             foreach (var facility in FindObjectsByType<VillageFacility>(FindObjectsSortMode.None))
             {
@@ -610,8 +612,16 @@ namespace Workerborn
                 var point = new FacilityTarget(facility, questState.Activity, standingOffset: questState.StandingOffset).Position;
                 float distance = Vector3.Distance(origin, point);
                 if (distance >= limit) continue;
-                best = point;
+                best = game.NavigationPosition(point);
+                along = Vector3.ProjectOnPlane(facility.StandingPoint.forward, Vector3.up).normalized;
                 limit = distance;
+            }
+            if (best is Vector3 site && questState.RestMat != null && character.Carrier is { } carrier &&
+                carrier.TryPrepareRestMat(site, along, out var center))
+            {
+                MatCenter = game.NavigationPosition(center);
+                matDirection = along;
+                return carrier.PreparedLanding.Value.Position;
             }
             return best;
         }
@@ -698,6 +708,7 @@ namespace Workerborn
 
         private void OnDisable()
         {
+            ClearRestMat();
             conversation?.End();
             if (character != null)
                 ChangeState(RoutineState.Inactive, cancelAction: !character.IsLocallyControlled && !character.IsResting);

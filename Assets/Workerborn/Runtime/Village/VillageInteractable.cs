@@ -55,6 +55,7 @@ namespace Workerborn
 
         public override string InteractionVerbFor(HarvestWorker worker)
         {
+            if (worker != null && worker.DialogueFollowTarget == this) return "함께 걷기";
             if (TryGetComponent<HarvestWorker>(out var resident))
             {
                 if (resident.IsCollapsed) return worker.CanLift(resident) ? "업기" : "쓰러진 상태";
@@ -68,6 +69,7 @@ namespace Workerborn
 
         protected override void Interact(HarvestWorker worker)
         {
+            if (worker.TryResumeDialogueFollow(this)) return;
             if (TryGetComponent<HarvestWorker>(out var person) && person.IsCollapsed)
             {
                 if (worker.CanLift(person)) worker.Village?.OfferCarry(person);
@@ -85,7 +87,13 @@ namespace Workerborn
 
         public override void AddContextActions(VillagePrototype village, List<WorldContextAction> actions)
         {
-            if (TryGetComponent<HarvestWorker>(out var resident) && resident != village.Worker &&
+            if (village.Worker.DialogueFollowTarget == this)
+            {
+                actions.Add(new WorldContextAction(InteractionVerbFor(village.Worker), () => village.Worker.TryResumeDialogueFollow(this)));
+                return;
+            }
+            if (TryGetComponent<HarvestWorker>(out var resident) && resident.RestingUnderCare) return;
+            if (resident != null && resident != village.Worker &&
                 (resident.IsCollapsed || !resident.IsResting && !resident.RidingPerson))
             {
                 actions.Add(new WorldContextAction("업기", () => village.OfferCarry(resident),

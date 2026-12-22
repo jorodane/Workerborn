@@ -77,14 +77,20 @@ namespace Workerborn
                 return CanPointAt(target) ? target : null;
             }
         }
+
+        // A walk may reserve normal world actions while allowing a single
+        // selectable guide. Keep the regular mesh/outline and nameplate paths.
+        private bool CanPickTargets => game.Hud.AllowsGroundItems || game.Worker.DialogueFollowTarget != null;
+
         // Use the same gate for mouse-down, held targets, nameplates and the
         // render pass. Carry state can change after the GPU mask was captured.
         internal bool CanPointAt(WorldInteractable target)
         {
             if (target == null || !target.CanInteract || game == null || game.Worker == null ||
-                game.Hud == null || !game.Hud.AllowsGroundItems || game.IsAppearanceEditing || game.WorldToolInput ||
+                game.Hud == null || game.IsAppearanceEditing || game.WorldToolInput ||
                 !game.SharesMap(target.transform.position) || game.ObscuredByWeather(target.transform.position)) return false;
             var worker = game.Worker;
+            if (!game.Hud.AllowsGroundItems) return target == worker.DialogueFollowTarget;
             if (game.Hud.IsHoldingItem)
                 return worker.AcceptsItemTransferCommands && IsItemRecipient(target);
             return target != worker.CurrentMount && worker.CanRequestInteraction(target);
@@ -309,7 +315,8 @@ namespace Workerborn
             }
 
             var ui = hoveredUi = UiAt(cursor);
-            if (game.IsAppearanceEditing || game.DialogueBlocksInput || game.WorldToolInput)
+            bool canPick = CanPickTargets;
+            if (game.IsAppearanceEditing || game.DialogueBlocksInput && !canPick || game.WorldToolInput)
             {
                 // A walk can reserve world interactions without taking over steering.
                 // Placement still owns its confirmation click.
@@ -327,7 +334,7 @@ namespace Workerborn
             var worker = game.Worker;
             bool aimingThrow = worker.AimingTimberThrow && worker.CanPerformWorldActions && !game.ControlsBlocked;
             worldPointer = cursor;
-            pointerOnWorld = !overUi && !aimingThrow && game.Hud.AllowsGroundItems && !game.Hud.IsHoldingItem;
+            pointerOnWorld = !overUi && !aimingThrow && canPick && !game.Hud.IsHoldingItem;
             bool control = WorkerbornInput.Held("Gameplay/Target");
             bool pressed = WorkerbornInput.Pressed("Gameplay/Interact");
             bool rightPressed = WorkerbornInput.Pressed("Camera/OrbitRight");
@@ -335,7 +342,7 @@ namespace Workerborn
             if (aimingThrow && !overUi && !game.CameraRig.IsOrbiting)
                 UpdateThrowAim(cursor, worker);
             bool holding = game.Hud.IsHoldingItem;
-            if (!aimingThrow && game.Hud.AllowsGroundItems)
+            if (!aimingThrow && canPick)
             {
                 if (holding)
                     target = HeldItemTarget(cursor);
@@ -389,7 +396,7 @@ namespace Workerborn
                 {
                     if (rightTarget.Target != null)
                         game.Hud.OpenWorldContext(rightTarget.Target, cursor);
-                    else if (!rightTarget.IsAssigned && !overUi && !game.Hud.HasQuantityPrompt)
+                    else if (!rightTarget.IsAssigned && !overUi && game.Hud.AllowsGroundItems && !game.Hud.HasQuantityPrompt)
                     {
                         if (!rightGround.HasValue || !pointerOnWorld || ui != null ||
                             !game.Hud.TryOpenGroundContext(rightGround.Value, cursor))
@@ -415,7 +422,7 @@ namespace Workerborn
                 worker.LeavePiggyback();
                 return;
             }
-            if (!game.Hud.AllowsGroundItems)
+            if (!canPick)
                 return;
             if (game.Hud.IsHoldingItem)
             {
@@ -512,8 +519,10 @@ namespace Workerborn
                     continue;
                 var target = hit.collider.GetComponentInParent<WorldInteractable>();
                 if (target == null || !target.CanInteract || target.gameObject.scene != game.gameObject.scene ||
-                    !game.SharesMap(target.transform.position) || fallbackOnly && target is not
-                        (VillageBuildingDoor or VillageBed or VillageMount or CampfireView or VillageInteractable { IsRemotePlayer: true }))
+                    !game.SharesMap(target.transform.position) || !CanPointAt(target))
+                    continue;
+                if (fallbackOnly && target != game.Worker.DialogueFollowTarget && target is not
+                    (VillageBuildingDoor or VillageBed or VillageMount or CampfireView or VillageInteractable { IsRemotePlayer: true }))
                     continue;
 
                 target.GetComponentsInChildren(false, actorGeometry);
@@ -618,7 +627,7 @@ namespace Workerborn
             if (game == null)
                 return;
             var selected = CurrentTarget;
-            if (selected == null || !selected.CanInteract || !game.Hud.AllowsGroundItems || flatKitOutline == null)
+            if (selected == null || flatKitOutline == null)
             {
                 link?.Hide();
                 game.Hud.SetSelectionOutline(null);
@@ -638,7 +647,7 @@ namespace Workerborn
         private void RenderForWorldCamera(ScriptableRenderContext context, Camera camera)
         {
             if (CharacterCreationFlow.IsOpen || game == null || game.IsAppearanceEditing || camera != game.WorldCamera || maskMaterial == null ||
-                Screen.width < 1 || Screen.height < 1 || !game.Hud.AllowsGroundItems)
+                Screen.width < 1 || Screen.height < 1 || !CanPickTargets)
                 return;
 
             var active = RenderTexture.active;

@@ -45,6 +45,7 @@ MonoBehaviour:
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
     standingOffset: {x: 3, y: 0}
     posture: 1
+    restMat: {fileID: 8501855558680903636, guid: fcf84cab6749c714b983a7fe92f053dc, type: 3}
   - characterId: campwoodcutter
     stages: 4
     activity: 5
@@ -56,6 +57,7 @@ MonoBehaviour:
     facility: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
     standingOffset: {x: -3, y: 0}
     posture: 1
+    restMat: {fileID: 8501855558680903636, guid: fcf84cab6749c714b983a7fe92f053dc, type: 3}
   walkAndTalk:
     characterId: campcook
     stages: 4
@@ -79,7 +81,8 @@ MonoBehaviour:
     - destination: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
       requirements: []
       requireDialogueCompletion: 1
-      arrivalLine: 여기라면 바람을 피할 수 있겠어. 난 키어런을 눕힐게. 넌 니브를 내 곁에 눕혀 줘.
+      arrivalLine: 여기라면 바람을 피할 수 있겠어. 키어런부터 눕히고 니브가 누울 자리도 마련할게.
+      restMatLine: 눈 위에 천을 깔았어. 이리 와서 여기 니브를 눕혀 줘.
       rescues:
       - collapseOnLine: 2
         afterLines: 2

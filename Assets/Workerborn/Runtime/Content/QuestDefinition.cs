@@ -212,7 +212,9 @@ namespace Workerborn
 
         [SerializeField] private WalkRescue[] rescues;
         [SerializeField, TextArea] private string arrivalLine;
+        [SerializeField, TextArea] private string restMatLine;
         internal string ArrivalLine => arrivalLine;
+        internal string RestMatLine => restMatLine;
         internal WalkRescue[] Rescues => rescues ?? Array.Empty<WalkRescue>();
         internal VillageFacilityType Destination => destination;
         internal NpcConversationLine[] Lines => lines ?? Array.Empty<NpcConversationLine>();
@@ -238,6 +240,9 @@ namespace Workerborn
         [SerializeField, Tooltip("Let the resident sleep and eat carried food while waiting in this quest state.")]
         private bool allowBasicNeeds;
         [SerializeField] private QuestPosture posture;
+        [SerializeField, Tooltip("Optional cloth for this patient's assigned rest site. Its local X axis runs from feet to head.")]
+        private GameObject restMat;
+        internal GameObject RestMat => posture == QuestPosture.Collapse ? restMat : null;
         internal QuestPosture Posture => posture;
 
         internal NpcActivity Activity => activity;

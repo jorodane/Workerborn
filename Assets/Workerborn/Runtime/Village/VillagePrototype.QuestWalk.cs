@@ -13,7 +13,7 @@ namespace Workerborn
             ? activeQuestWalk.WalkQuest?.WalkAndTalk : null;
         internal bool DialogueBlocksInput => !WaitingForPassenger && !WaitingForDrop && hud?.CurrentDialogue?.BlocksPlayerInput == true;
         internal float WalkPace(HarvestWorker traveler) =>
-            walkParty.Contains(traveler) ? PresentedWalk?.Pace ?? 1f : 1f;
+            walkParty.Contains(traveler) && dropOffs.Count == 0 ? PresentedWalk?.Pace ?? 1f : 1f;
         private float walkSpeechSeconds;
         private int walkSpeechRevision;
 
@@ -293,6 +293,7 @@ namespace Workerborn
             }
             if (dropOffs.Count > 0)
             {
+                interaction.BlockWalkLine(false);
                 if (ReachedRestSites()) FinishQuestWalk(interaction);
                 return;
             }
@@ -327,7 +328,7 @@ namespace Workerborn
                 ResetWalkSpeech(interaction);
                 SaveGame(false);
             }
-            else if (ApproachRestSites())
+            else if (ApproachRestSites(checkpoint))
                 interaction.ShowWalkArrival(checkpoint.ArrivalLine);
             else
                 FinishQuestWalk(interaction);

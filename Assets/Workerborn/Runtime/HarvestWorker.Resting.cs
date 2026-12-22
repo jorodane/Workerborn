@@ -5,7 +5,7 @@ namespace Workerborn
 {
     public sealed partial class HarvestWorker
     {
-        internal const float SeatSpaceRadius = .36f;
+        internal const float SeatSpaceRadius = NpcRestPolicy.SeatSpaceRadius;
         internal const float GroundSitRadius = .62f;
         internal const float GroundSleepRadius = 1.12f;
         // Crossed feet extend about 30 cm in front of the ground-sit origin.

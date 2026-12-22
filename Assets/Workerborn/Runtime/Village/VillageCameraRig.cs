@@ -195,16 +195,19 @@ namespace Workerborn
             var ui = transitioning ? null : game?.Targeting?.UiAt(position);
             bool overUi = profileEditor != null ? profileEditor.PointerOverEditor(position) :
                 ui != null && ui.GetComponentInParent<WorldNameplateView>() == null;
-            if (WorkerbornInput.Pressed("Camera/OrbitRight") && (canOrbit || game?.Hud.AllowsGroundItems == true) && !overUi)
+            // The action bubble owns left clicks only. A drag may start here,
+            // but releasing it just outside the button must not click the world.
+            bool orbitSurface = !overUi || ui != null && ui.GetComponentInParent<SkillBalloonView>() != null;
+            if (WorkerbornInput.Pressed("Camera/OrbitRight") && (canOrbit || game?.Hud.AllowsGroundItems == true) && orbitSurface)
             {
                 rightPressed = true;
                 rightDragged = false;
                 rightViewMoved = false;
-                rightClickAllowed = !transitioning && !editing;
+                rightClickAllowed = !transitioning && !editing && !overUi;
                 pressPoint = position;
             }
 
-            if (WorkerbornInput.Pressed("Camera/OrbitMiddle") && canOrbit && !overUi)
+            if (WorkerbornInput.Pressed("Camera/OrbitMiddle") && canOrbit && orbitSurface)
                 middlePressed = true;
             if (WorkerbornInput.Released("Camera/OrbitMiddle"))
                 middlePressed = false;

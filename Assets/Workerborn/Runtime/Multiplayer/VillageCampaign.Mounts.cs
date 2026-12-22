@@ -10,6 +10,23 @@ namespace Workerborn
     internal struct CarryLanding
     {
         internal const float MaxDistance = 1.35f;
+
+
+        // Both client placement and passenger-initiated dismounts prefer
+        // behind the carrier, then alternate left and right on two arcs.
+        internal static IEnumerable<CarryLanding> Nearby(float x, float y, float z, float yaw, bool lying)
+        {
+            for (int i = 0; i < 12; i++)
+            {
+                float angle = yaw + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 30;
+                float radians = angle * (MathF.PI / 180f);
+                float dx = -MathF.Sin(radians), dz = -MathF.Cos(radians);
+                float facing = angle + (lying ? 90f : 0f);
+                yield return new CarryLanding(x + dx * .85f, y, z + dz * .85f, facing);
+                yield return new CarryLanding(x + dx * 1.24f, y, z + dz * 1.24f, facing);
+            }
+        }
+
         public float x, y, z, yaw;
 
         internal CarryLanding(float x, float y, float z, float yaw)
@@ -79,26 +96,43 @@ namespace Workerborn
                 (avatar.restPose == (int)WorkerRestPose.None || asPassenger && avatar.restPose == (int)WorkerRestPose.Collapse);
         }
 
+        private bool LandingClear(SessionAvatar passenger, CarryLanding site)
+        {
+            if (mountGround?.Invoke(site.x, site.z) == false) return false;
+            foreach (var actor in avatars.Values)
+            {
+                if (actor == passenger || Math.Abs(actor.y - site.y) > 1.25f) continue;
+                float x = site.x - actor.x, z = site.z - actor.z;
+                if (NpcRestPolicy.FootprintsOverlap(x * x + z * z, NpcRestPolicy.SeatSpaceRadius, NpcRestPolicy.SeatSpaceRadius))
+                    return false;
+            }
+            return true;
+        }
+
         internal bool RequestCarry(string identity, CarryRequest action, string otherId, CarryLanding landing = default)
         {
             if (!avatars.TryGetValue(identity, out var self)) return false;
             if (action == CarryRequest.Release)
             {
-                // A passenger can always get off, even if the carrier hasn't
-                // picked a site. Keep the two actors apart on open ground.
-                if (!string.IsNullOrEmpty(self.carrierId) &&
-                    avatars.Values.FirstOrDefault(player => player.id == self.carrierId) is { } carrier)
+                // A passenger can always dismount. Search the same nearby
+                // ground for either initiator, even without a client preview.
+                var passenger = !string.IsNullOrEmpty(self.carrierId) ? self :
+                    avatars.Values.FirstOrDefault(player => player.carrierId == self.id);
+                if (passenger != null && avatars.Values.FirstOrDefault(player => player.id == passenger.carrierId) is { } carrier)
                 {
-                    double yaw = carrier.yaw * Math.PI / 180d;
-                    float behindX = carrier.x - .85f * (float)Math.Sin(yaw);
-                    float behindZ = carrier.z - .85f * (float)Math.Cos(yaw);
-                    if (mountGround?.Invoke(behindX, behindZ) != false)
+                    bool landed = false;
+                    foreach (var site in CarryLanding.Nearby(carrier.x, carrier.y, carrier.z, carrier.yaw,
+                        passenger.restPose == (int)WorkerRestPose.Collapse))
                     {
-                        self.x = behindX;
-                        self.y = carrier.y;
-                        self.z = behindZ;
-                        self.yaw = carrier.yaw;
+                        if (!LandingClear(passenger, site)) continue;
+                        passenger.x = site.x;
+                        passenger.y = site.y;
+                        passenger.z = site.z;
+                        passenger.yaw = site.yaw;
+                        landed = true;
+                        break;
                     }
+                    if (!landed && passenger != self) return false;
                 }
                 ClearCarry(self);
                 return true;
@@ -111,7 +145,7 @@ namespace Workerborn
                 if (other.carrierId != self.id || !FiniteCoordinate(landing.x) || !FiniteCoordinate(landing.z) ||
                     !FiniteCoordinate(landing.y) || !FiniteCoordinate(landing.yaw) ||
                     x * x + z * z > CarryLanding.MaxDistance * CarryLanding.MaxDistance ||
-                    Math.Abs(landing.y - self.y) > .65f || mountGround?.Invoke(landing.x, landing.z) == false)
+                    Math.Abs(landing.y - self.y) > .65f || !LandingClear(other, landing))
                     return false;
                 ClearCarry(other);
                 other.x = landing.x;

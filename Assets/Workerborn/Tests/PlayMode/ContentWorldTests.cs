@@ -767,6 +767,14 @@ namespace Workerborn.Tests
                 Assert.That(game.Hud.CurrentDialogue, Is.SameAs(dialogue));
                 Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
 
+                Assert.That(worker.DialogueFollowTarget, Is.SameAs(game.CampLeader));
+                Assert.That(game.Targeting.CanPointAt(game.CampLeader), Is.True);
+                Assert.That(game.CampLeader.InteractionVerbFor(worker), Is.EqualTo("함께 걷기"));
+                game.CampLeader.RequestInteraction(worker);
+                Assert.That(game.Hud.CurrentDialogue, Is.SameAs(dialogue));
+                Assert.That(dialogue.PlayerSteering, Is.False);
+                Assert.That(worker.DialogueFollowTarget, Is.Null);
+
                 var kieran = game.QuestResident("campwoodcutter");
                 yield return Until(() => dialogue.LineActor == kieran && kieran.IsCollapsed && !dialogue.WalkLineBlocked, 12f);
                 var panel = Object.FindFirstObjectByType<ConversationWindowView>();
@@ -915,17 +923,35 @@ namespace Workerborn.Tests
             Assert.That(game.Targeting.CanPointAt(kieran.GetComponent<VillageInteractable>()), Is.False);
             Assert.That(liftBubble.GetComponent<UiHoverHint>(), Is.Null);
             liftBubble.OnPointerEnter(null);
-            Assert.That(liftBubble.transform.Find("Cancel mark").gameObject.activeSelf, Is.True);
-            Assert.That(liftBubble.Icon.enabled, Is.False);
-            liftBubble.OnPointerExit(null);
+            var mark = liftBubble.transform.Find("Cancel mark");
+            Assert.That(mark.gameObject.activeSelf, Is.True);
             Assert.That(liftBubble.Icon.enabled, Is.True);
-            yield return Until(() => game.WaitingForDrop, 84f);
+            Assert.That(liftBubble.Icon.sprite, Is.SameAs(game.Hud.Library.PutDownIcon));
+            var strokes = mark.GetComponentsInChildren<Image>();
+            Assert.That(strokes.Length, Is.EqualTo(2));
+            Assert.That(strokes.All(s => s.color.r > s.color.g && s.color.a > 0 && s.color.a < 1 && !s.raycastTarget), Is.True);
+            liftBubble.OnPointerExit(null);
+            Assert.That(mark.gameObject.activeSelf, Is.False);
+
+            yield return Until(() => game.PreparingRestMat, 84f);
+            Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
+            Assert.That(game.WaitingForDrop, Is.False);
+            Assert.That(game.CurrentWalkTask, Is.EqualTo(VillagePrototype.WalkTask.PrepareSite));
+            Assert.That(game.Worker.PreparedLanding.HasValue, Is.True);
+            var bed = game.Worker.PreparedLanding.Value;
+            game.Worker.LeavePiggyback();
+            Assert.That(game.Worker.ChangingCarry, Is.False);
+            yield return Until(() => game.WaitingForDrop, 30f);
             yield return null;
-            Assert.That(UpdateLine("Next objective"), Is.EqualTo("니브를 내려놓기"));
-            yield return Until(() => leader.Passenger == null, 20f);
+            Assert.That(UpdateLine("Next objective"), Is.EqualTo("빈 천 위에 니브 눕히기"));
+            Assert.That(leader.Passenger, Is.Null);
+            Assert.That(kieran.IsCollapsed, Is.True);
+            Assert.That(kieran.GetComponent<NpcRoutine>().RestMat, Is.Not.Null);
+            Assert.That(patient.Routine.RestMat, Is.Not.Null);
+            Assert.That(game.QuestTrackingTarget(VillageQuestPage.CampWork), Is.SameAs(game.CampLeader));
             var stopped = game.Worker.StandingPosition;
             Assert.That(game.Hud.CurrentDialogue.Line, Does.Contain("눕혀 줘"));
-            Assert.That(tracker.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("니브를 내려놓기")), Is.True);
+            Assert.That(tracker.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("빈 천 위에 니브 눕히기")), Is.True);
             Assert.That(dialogue.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "다음"), Is.False);
             yield return new WaitForSeconds(.5f);
             Assert.That(game.Worker.Passenger, Is.SameAs(fallen));
@@ -949,7 +975,21 @@ namespace Workerborn.Tests
                 InputSystem.RemoveDevice(sitKeyboard);
             }
 
-            var landingPoint = stopped + Vector3.right;
+            // Neither the bubble nor the ground menu should walk a carrier
+            // to the cloth or silently drop the passenger on the snow.
+            var side = bed.Position - game.Worker.MatSide * .98f;
+            game.Worker.CommandMove(bed.Position - game.Worker.MatSide * 2f);
+            yield return Until(() => game.Worker.Action == WorkerAction.Idle, 5f);
+            game.Worker.LeavePiggyback();
+            Assert.That(game.Worker.ChangingCarry, Is.False);
+            game.Worker.CommandMove(bed.Position);
+            yield return Until(() => game.Worker.InReach(bed.Position, .2f) && game.Worker.Action == WorkerAction.Idle, 5f);
+            Assert.That(game.Worker.ResolveLanding(bed.Position, bed.Yaw, out var blocked), Is.False);
+            Assert.That(blocked.Obstacle, Does.Contain("옆에 서자"));
+            game.Worker.CommandMove(side);
+            yield return Until(() => game.Worker.InReach(side, .25f) && game.Worker.Action == WorkerAction.Idle, 5f);
+            stopped = game.Worker.StandingPosition;
+            var landingPoint = bed.Position + Vector3.forward * .35f;
             void ChoosePlacement()
             {
                 Assert.That(game.Hud.TryOpenGroundContext(landingPoint, game.WorldCamera.WorldToScreenPoint(landingPoint)), Is.True);
@@ -966,7 +1006,7 @@ namespace Workerborn.Tests
             var passengerPreview = Object.FindObjectsByType<MeshFilter>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .First(p => p.transform.parent != null && p.transform.parent.name == "Placement preview");
             Assert.That(passengerPreview.transform.parent.gameObject.activeInHierarchy, Is.True);
-            Assert.That(Vector3.ProjectOnPlane(passengerPreview.transform.parent.position - landingPoint, Vector3.up).magnitude,
+            Assert.That(Vector3.ProjectOnPlane(passengerPreview.transform.parent.position - bed.Position, Vector3.up).magnitude,
                 Is.LessThan(.11f));
             Assert.That(passengerPreview.sharedMesh.vertexCount, Is.Positive);
             Assert.That(passengerPreview.GetComponent<Collider>(), Is.Null);
@@ -987,6 +1027,7 @@ namespace Workerborn.Tests
             Assert.That(game.Worker.InReach(stopped, .05f), Is.True);
             Assert.That(fallen.IsCollapsed, Is.True);
             Assert.That(fallen.InReach(stopped, CarryLanding.MaxDistance), Is.True);
+            Assert.That(fallen.InReach(bed.Position, .11f), Is.True);
             yield return null;
             Assert.That(liftBubble.gameObject.activeSelf, Is.False);
             Assert.That(leader.Passenger, Is.Null);
@@ -1041,6 +1082,24 @@ namespace Workerborn.Tests
                 .Select(n => n.GetComponent<HarvestWorker>()).ToArray();
             Assert.That(companions.Length, Is.EqualTo(2));
             yield return Until(() => companions.All(n => n.IsCollapsed), 12f);
+            foreach (var companion in companions)
+            {
+                var resident = companion.GetComponent<VillageInteractable>();
+                Assert.That(companion.RestingUnderCare, Is.True);
+                Assert.That(game.Worker.CanLift(companion), Is.False);
+                Assert.That(game.Worker.CanRequestInteraction(resident), Is.False);
+                Assert.That(game.Targeting.CanPointAt(resident), Is.False);
+                var actions = new List<WorldContextAction>();
+                resident.AddContextActions(game, actions);
+                Assert.That(actions, Is.Empty);
+                resident.RequestInteraction(game.Worker);
+                Assert.That(game.Worker.Passenger, Is.Null);
+                var mat = resident.Routine.RestMat;
+                Assert.That(mat, Is.Not.Null);
+                Assert.That(mat.GetComponentInChildren<Collider>(), Is.Null);
+                Assert.That(companion.GetComponent<WorkerAnimation>().TryLyingAxis(out var head, out var feet, out _), Is.True);
+                Assert.That(Vector3.ProjectOnPlane(mat.position - (head + feet) * .5f, Vector3.up).magnitude, Is.LessThan(.22f));
+            }
             Assert.That(Object.FindObjectsByType<AnimalNpc>(FindObjectsSortMode.None), Is.Empty);
             Assert.That(game.State.CampFireSites().Count(), Is.EqualTo(1));
             Assert.That(game.State.NeedsCampFire, Is.True);
@@ -1316,6 +1375,7 @@ namespace Workerborn.Tests
             yield return Until(() => game.State.Supper == CampSupper.Morning, 16f);
             Assert.That(game.ClockPauses.IsPaused, Is.False);
             yield return Until(() => companions.All(n => !n.IsCollapsed), 8f);
+            Assert.That(companions.All(n => !n.RestingUnderCare && n.GetComponent<NpcRoutine>().RestMat == null), Is.True);
         }
 
         private static void MakeSoup(VillageState state)

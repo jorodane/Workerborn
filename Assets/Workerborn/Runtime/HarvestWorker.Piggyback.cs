@@ -18,10 +18,14 @@ namespace Workerborn
         private Collider passengerBody;
         private Vector3 groundAnchor;
         private Quaternion groundFacing;
+        internal PlacementPose? PreparedLanding { get; private set; }
+        internal Vector3 MatSide { get; private set; }
+        internal bool RestingUnderCare => IsCollapsed && village != null &&
+            village.NpcQuestState(CharacterId)?.Posture == QuestPosture.Collapse;
         private bool NetworkRide => IsReplica || Passenger != null && Passenger.IsReplica || Carrier != null && Carrier.IsReplica;
 
         internal bool CanLift(HarvestWorker person) => person != null && person != this &&
-            isActiveAndEnabled && person.isActiveAndEnabled && CanMount && person.CanMount &&
+            isActiveAndEnabled && person.isActiveAndEnabled && CanMount && person.CanMount && !person.RestingUnderCare &&
             !IsResting && !IsStandingUp && !IsEating && !IsLuckyHarvesting &&
             Action is WorkerAction.Idle or WorkerAction.Moving &&
             (person.IsCollapsed || !person.IsResting && !person.IsStandingUp && !person.IsEating && !person.IsLuckyHarvesting &&
@@ -39,6 +43,7 @@ namespace Workerborn
             CarryPhase = 0;
             groundAnchor = person.transform.position;
             groundFacing = person.transform.rotation;
+            PrepareCarryTurn();
             person.CarriedUnconscious = unconscious || person.IsCollapsed;
             person.animationDriver?.BeginPiggyback(animationDriver);
             person.StandUpFromBed();
@@ -64,9 +69,49 @@ namespace Workerborn
             animationDriver?.PosePiggyback(Carrier, CarriedUnconscious);
         }
 
+        // Orient the saved ground pose along the cloth. The actor's pivot
+        // need not be midway between their head and feet.
+        internal bool TryPrepareRestMat(Vector3 site, Vector3 along, out Vector3 center)
+        {
+            center = default;
+            if (Passenger == null) return false;
+            // Resolve terrain before the cloth is visible. A passing actor
+            // may cause a wait at release, but must never move a visible mat.
+            if (!TryLandingSurface(site, out var ground))
+            {
+                bool found = false;
+                foreach (var candidate in CarryLanding.Nearby(site.x, site.y, site.z, 0f, true))
+                {
+                    if (!TryLandingSurface(new Vector3(candidate.x, site.y, candidate.z), out ground)) continue;
+                    found = true;
+                    break;
+                }
+                if (!found) return false;
+            }
+            site = village.NavigationPosition(ground);
+            center = site;
+            float yaw = 0f;
+            if (Passenger.animationDriver != null &&
+                Passenger.animationDriver.LandingAxis(site, 0f, out var head, out var feet, out _))
+            {
+                yaw = Vector3.SignedAngle(head - feet, along, Vector3.up);
+                center += Quaternion.Euler(0f, yaw, 0f) * ((head + feet) * .5f - site);
+            }
+            PreparedLanding = new PlacementPose(site, yaw);
+            MatSide = Vector3.Cross(Vector3.up, along);
+            return true;
+        }
+
         internal bool ApproachRestSite(Vector3 point)
         {
             Cancel();
+            if (PreparedLanding is { } bed)
+            {
+                if (TryLanding(bed.Position, bed.Yaw, out _)) return false;
+                // Approach the side, leaving the length of the mat clear.
+                var side = MatSide * (Vector3.Dot(StandingPosition - point, MatSide) < 0f ? -.97f : .97f);
+                return NavigateNear(point + side, 0f, walk: true) || NavigateNear(point - side, 0f, walk: true);
+            }
             return !InReach(point, .95f) && NavigateNear(point, .78f, walk: true);
         }
 
@@ -75,15 +120,35 @@ namespace Workerborn
         internal void LowerPassenger(PlacementPose? destination = null)
         {
             if (Passenger == null || lowering) return;
+            if (!destination.HasValue && CarryPhase >= 1f)
+            {
+                if (!TryNearbyLanding(out var nearby))
+                {
+                    if (IsLocallyControlled) village.Hud.ShowToast(nearby.Obstacle);
+                    return;
+                }
+                destination = nearby;
+            }
             if (!IsReplica) Cancel();
             if (IsLocallyControlled) village.EndPassengerPlacement();
-            if (CarryPhase >= 1f || destination.HasValue)
+            if (destination is { } landing)
             {
-                var landing = destination ?? NearbyLanding();
                 groundAnchor = landing.Position;
                 groundFacing = Quaternion.Euler(0, landing.Yaw, 0);
+                PrepareCarryTurn();
             }
             lowering = true;
+        }
+
+        private void PrepareCarryTurn()
+        {
+            if (IsReplica) return;
+            animationDriver?.SetGazeTarget(null);
+            // Face away once, stepping around before the passenger settles.
+            // Cancel() has discarded any turn queued on the approach.
+            PlanStandingTurn(StandingPosition - groundAnchor);
+            if (turnSteps > 0)
+                turnStepSeconds = Mathf.Min(turnStepSeconds, .54f / turnSteps);
         }
 
         // The immediate path is also used when actors are removed or reset.
@@ -101,7 +166,9 @@ namespace Workerborn
                 groundAnchor = StandingPosition;
                 groundFacing = transform.rotation;
             }
+            if (!IsReplica && ChangingCarry) StopStandingTurn();
             Passenger = null;
+            PreparedLanding = null;
             person.Carrier = null;
             person.transform.SetPositionAndRotation(groundAnchor, groundFacing);
             if (person.passengerBody != null) person.passengerBody.enabled = true;
@@ -122,15 +189,27 @@ namespace Workerborn
             lowering = false;
         }
 
+        private bool TryLandingSurface(Vector3 point, out Vector3 ground) =>
+            TryRestFooting(point, Passenger.CarriedUnconscious ? GroundSleepRadius : SeatSpaceRadius, out ground) &&
+            Vector3.ProjectOnPlane(ground - point, Vector3.up).sqrMagnitude <= .01f;
+
         internal bool TryLanding(Vector3 point, float yaw, out PlacementPose pose)
         {
             bool lying = Passenger != null && Passenger.CarriedUnconscious;
-            pose = new PlacementPose(point, yaw, "가까운 곳을 선택하자");
-            if (Passenger == null || ChangingCarry || !InReach(point, CarryLanding.MaxDistance)) return false;
-            pose = new PlacementPose(point, yaw, "여기에는 내려놓을 공간이 부족하다");
-            if (!SharesMap(point) || !TryRestFooting(point, lying ? GroundSleepRadius : SeatSpaceRadius, out var spot) ||
-                Vector3.ProjectOnPlane(spot - point, Vector3.up).sqrMagnitude > .01f || agent.Raycast(spot, out _)) return false;
+            bool onMat = PreparedLanding.HasValue;
+            if (onMat && IsLocallyControlled && village.PreparingRestMat)
+            {
+                pose = new PlacementPose(point, yaw, "모이라가 천을 다 펼칠 때까지 기다리자.");
+                return false;
+            }
+            pose = new PlacementPose(point, yaw, onMat ? "빈 천 옆으로 다가가자." : "가까운 곳을 선택하자.");
+            if (Passenger == null || ChangingCarry || !InReach(point, CarryLanding.MaxDistance) ||
+                PreparedLanding is { } bed && (Vector3.ProjectOnPlane(point - bed.Position, Vector3.up).sqrMagnitude > .01f ||
+                    Mathf.Abs(Mathf.DeltaAngle(yaw, bed.Yaw)) > .01f)) return false;
+            pose = new PlacementPose(point, yaw, onMat ? "천 위를 비우고 옆에 서자." : "여기에는 내려놓을 공간이 부족하다.");
+            if (!TryLandingSurface(point, out var spot) || agent.Raycast(spot, out _)) return false;
             point = village.NavigationPosition(spot);
+            if (!InReach(point, CarryLanding.MaxDistance)) return false;
             if (lying && Passenger.animationDriver != null &&
                 Passenger.animationDriver.LandingAxis(point, yaw, out var head, out var feet, out float width))
             {
@@ -145,18 +224,37 @@ namespace Workerborn
             return true;
         }
 
-        private PlacementPose NearbyLanding()
+        internal bool ResolveLanding(Vector3 point, float yaw, out PlacementPose pose)
         {
-            // Keep the carrier planted. Prefer clear ground just behind their
-            // heels, with the lying body across the direction of travel.
-            float yaw = transform.eulerAngles.y;
-            for (int i = 0; i < 12; i++)
+            if (PreparedLanding is { } bed)
+                return TryLanding(bed.Position, bed.Yaw, out pose);
+            if (TryLanding(point, yaw, out pose)) return true;
+            if (Passenger == null || ChangingCarry || !InReach(point, CarryLanding.MaxDistance)) return false;
+
+            // Nudge a blocked cursor onto adjacent clear ground without
+            // changing the yaw the player chose. Preview the resolved pose.
+            for (int i = 0; i < 8; i++)
             {
-                float angle = yaw + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 30;
-                var point = StandingPosition - Quaternion.Euler(0, angle, 0) * Vector3.forward * .91f;
-                if (TryLanding(point, angle + (Passenger.CarriedUnconscious ? 90f : 0f), out var pose)) return pose;
+                var offset = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward * .35f;
+                if (TryLanding(point + offset, yaw, out var nearby))
+                {
+                    pose = nearby;
+                    return true;
+                }
             }
-            return new PlacementPose(StandingPosition, yaw);
+            return false;
+        }
+
+        private bool TryNearbyLanding(out PlacementPose pose)
+        {
+            if (PreparedLanding is { } bed)
+                return TryLanding(bed.Position, bed.Yaw, out pose);
+            var start = StandingPosition;
+            float yaw = transform.eulerAngles.y;
+            foreach (var site in CarryLanding.Nearby(start.x, start.y, start.z, yaw, Passenger.CarriedUnconscious))
+                if (TryLanding(new Vector3(site.x, site.y, site.z), site.yaw, out pose)) return true;
+            pose = new PlacementPose(StandingPosition, yaw, "주변에 내려놓을 자리가 없다.");
+            return false;
         }
 
         internal void LeavePiggyback()
@@ -167,10 +265,16 @@ namespace Workerborn
             {
                 if (Time.unscaledTime < nextRelease) return;
                 nextRelease = Time.unscaledTime + .3f;
-                if (!RidingPerson)
+                if (!RidingPerson && !ChangingCarry)
                 {
+                    if (!TryNearbyLanding(out var nearby))
+                    {
+                        village.Hud.ShowToast(nearby.Obstacle);
+                        return;
+                    }
                     village.EndPassengerPlacement();
-                    if (!ChangingCarry && PlacePassenger(NearbyLanding())) return;
+                    PlacePassenger(nearby);
+                    return;
                 }
                 VillageSession.Instance?.SendCarry(CarryRequest.Release);
                 return;
@@ -180,7 +284,7 @@ namespace Workerborn
 
         internal bool PlacePassenger(PlacementPose pose)
         {
-            if (Passenger == null || ChangingCarry || pose.Obstacle != null) return false;
+            if (pose.Obstacle != null || !TryLanding(pose.Position, pose.Yaw, out pose)) return false;
             if (NetworkRide)
                 return VillageSession.Instance?.SendCarry(CarryRequest.Place, Passenger.PlayerId,
                     new CarryLanding(pose.Position.x, pose.Position.y, pose.Position.z, pose.Yaw)) == true;
@@ -196,16 +300,19 @@ namespace Workerborn
             if (ChangingCarry)
             {
                 CarryPhase = Mathf.MoveTowards(CarryPhase, lowering ? 0f : 1f, Time.deltaTime / (lowering ? 1.3f : 1.55f));
-                var away = Vector3.ProjectOnPlane(StandingPosition - groundAnchor, Vector3.up);
-                if (!IsReplica && away.sqrMagnitude > .001f)
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(away), 435f * Time.deltaTime);
+                if (!IsReplica && turnSteps > 0) AdvanceStandingTurn();
                 if (lowering && CarryPhase == 0f) PutDown();
                 return true;
             }
             if (IsReplica) return true;
             if (IsResting || characterState?.Health <= 0)
             {
-                LeavePiggyback();
+                if (Passenger != null && !NetworkRide)
+                {
+                    if (TryNearbyLanding(out var safe)) LowerPassenger(safe);
+                    else PutDown();
+                }
+                else LeavePiggyback();
                 return true;
             }
             if (RidingPerson && IsLocallyControlled && !village.MovementBlocked &&

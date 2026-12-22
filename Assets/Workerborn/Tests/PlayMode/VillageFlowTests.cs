@@ -525,6 +525,89 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator AConversationWithinTheHeadArcLeavesTheFeetPlanted()
+        {
+            var player = game.Worker;
+            var farmer = game.FindInteraction(VillageRole.Farmer);
+            var resident = farmer.GetComponent<HarvestWorker>();
+            Assert.That(resident.WarpTo(NearbyDestination(1.25f, direct: true)), Is.True);
+            var toward = Vector3.ProjectOnPlane(resident.StandingPosition - player.StandingPosition, Vector3.up);
+            var facing = Quaternion.AngleAxis(-33f, Vector3.up) * Quaternion.LookRotation(toward);
+            player.transform.rotation = facing;
+            farmer.RequestInteraction(player);
+            var motion = player.GetComponent<WorkerAnimation>();
+            yield return new WaitForSeconds(.6f);
+            Assert.That(motion.Gaze.yaw, Is.GreaterThan(12f));
+            Assert.That(motion.StandingTurnAngle, Is.Zero);
+            Assert.That(Quaternion.Angle(player.transform.rotation, facing), Is.LessThan(1f));
+        }
+
+        [UnityTest]
+        public IEnumerator ALiftReplacesAnApproachTurnAndReleaseFindsFreeGround()
+        {
+            var player = game.Worker;
+            var passenger = game.FindInteraction(VillageRole.Farmer).GetComponent<HarvestWorker>();
+            Assert.That(passenger.WarpTo(NearbyDestination(.55f, direct: true)), Is.True);
+            var toward = Vector3.ProjectOnPlane(passenger.StandingPosition - player.StandingPosition, Vector3.up).normalized;
+            player.transform.rotation = Quaternion.LookRotation(toward);
+            player.TurnInPlace(Vector3.Cross(toward, Vector3.up));
+            Assert.That(player.Lift(passenger), Is.True);
+            player.TurnInPlace(toward);
+            yield return Until(() => player.CarryPhase >= .7f, 3f);
+            for (float until = Time.time + 1.1f; Time.time < until; )
+            {
+                Assert.That(Vector3.Dot(player.transform.forward, -toward), Is.GreaterThan(.99f));
+                yield return null;
+            }
+            var start = player.StandingPosition;
+            Assert.That(player.TryLanding(start + toward * .55f, 25f, out _), Is.False);
+            Assert.That(player.ResolveLanding(start + toward * .55f, 25f, out var adjusted), Is.True);
+            Assert.That(adjusted.Yaw, Is.EqualTo(25f));
+            Assert.That(player.TryLanding(adjusted.Position, adjusted.Yaw, out _), Is.True);
+            player.LeavePiggyback();
+            yield return Until(() => !passenger.RidingPerson, 3f);
+            Assert.That(player.InReach(start, .05f), Is.True);
+            Assert.That(passenger.InReach(start, CarryLanding.MaxDistance), Is.True);
+            Assert.That(passenger.InReach(start, HarvestWorker.SeatSpaceRadius * 2f), Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator ActionBubblePassesRightAndMiddleDragsToTheCameraOnly()
+        {
+            var mouse = InputSystem.AddDevice<Mouse>();
+            int cancels = 0;
+            game.Hud.ShowActionBubble(this, game.Hud.Library.PutDownIcon, () => cancels++);
+            try
+            {
+                yield return null;
+                var bubble = game.Hud.GetComponentInChildren<SkillBalloonView>();
+                yield return null; // Project the active bubble in LateUpdate.
+                foreach (ushort buttons in new ushort[] { 2, 4 })
+                {
+                    Vector2 start = Center(bubble.transform);
+                    Assert.That(game.Targeting.UiAt(start).GetComponentInParent<SkillBalloonView>(), Is.SameAs(bubble));
+                    float yaw = game.CameraRig.CaptureOrbit().Yaw;
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = start, buttons = buttons });
+                    yield return null;
+                    var delta = Vector2.right * 60f;
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = start + delta, delta = delta, buttons = buttons });
+                    yield return null;
+                    Assert.That(game.CameraRig.IsOrbiting, Is.True);
+                    Assert.That(Mathf.Abs(Mathf.DeltaAngle(game.CameraRig.CaptureOrbit().Yaw, yaw)), Is.GreaterThan(1f));
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = start + delta });
+                    yield return null;
+                    Assert.That(game.CameraRig.RightClickThisFrame, Is.False);
+                    Assert.That(cancels, Is.Zero);
+                }
+            }
+            finally
+            {
+                game.Hud.HideActionBubble(this);
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator StartingADialogueTurnsIdleParticipantsAndBlocksIndependentWorldActions()
         {
             var player = game.Worker;
@@ -908,8 +991,11 @@ namespace Workerborn.Tests
                 Assert.That(NextIsVisible(), Is.False);
                 Assert.That(player.InReach(start, .4f), Is.True);
                 SetField(walk, "autoAdvance", false);
-                player.CommandMove(end);
-                yield return Until(() => player.InReach(end, .4f) && NextIsVisible(), 8f);
+                Assert.That(player.DialogueFollowTarget, Is.SameAs(farmer));
+                farmer.RequestInteraction(player);
+                Assert.That(attached.PlayerSteering, Is.False);
+                Assert.That(attached.Line, Is.EqualTo(finalLine));
+                yield return Until(() => player.InReach(end, farmer.InteractionDistance + .25f) && NextIsVisible(), 8f);
                 Assert.That(game.Hud.CurrentDialogue, Is.SameAs(attached));
                 FindButton(panel, "대화 끝내기").onClick.Invoke();
                 Assert.That(game.Hud.IsDialogueOpen, Is.False);

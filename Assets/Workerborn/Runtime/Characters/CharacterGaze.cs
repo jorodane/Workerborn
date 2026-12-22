@@ -2,6 +2,21 @@ using System;
 
 namespace Workerborn
 {
+    // Gaze responds immediately. Commit the feet only when the partner
+    // stays outside the comfortable arc through a brief pause in walking.
+    internal struct ConversationTurn
+    {
+        private const float HeadOnlyDegrees = 45f;
+        private const float SettleSeconds = .2f;
+        private float outsideSeconds;
+
+        internal bool ShouldStep(float yaw, float deltaSeconds)
+        {
+            outsideSeconds = MathF.Abs(yaw) >= HeadOnlyDegrees ? outsideSeconds + deltaSeconds : 0f;
+            return outsideSeconds >= SettleSeconds;
+        }
+    }
+
     [Serializable]
     public struct CharacterGaze
     {

@@ -11,11 +11,16 @@ namespace Workerborn
         private float liftAfter;
         private string pendingOffer;
         internal bool WaitingForPassenger => waitingForPlayer && pausedFor != null && !pausedFor.RidingPerson && Time.time >= liftAfter;
-        internal bool WaitingForDrop => dropOffs.Count > 0 && worker.Passenger != null;
+        private enum MatStep { None, WaitForGuide, Approach, Reach, Spread }
+        private MatStep matStep;
+        private float matStepUntil;
+        private string matReadyLine;
+        internal bool PreparingRestMat => matStep != MatStep.None;
+        internal bool WaitingForDrop => dropOffs.Count > 0 && worker.Passenger != null && !PreparingRestMat;
         internal bool IsCarryTarget(WorldInteractable target) => WaitingForPassenger && target != null &&
             target.TryGetComponent<HarvestWorker>(out var person) && person == pausedFor;
         private readonly List<(HarvestWorker carrier, Vector3 site)> dropOffs = new();
-        private float dropOffDeadline;
+        private float dropOffDeadline, nextDropCheck, nextClearSpaceHint;
         internal bool HoldingWalk(HarvestWorker member) =>
             (pausedFor != null || dropOffs.Count > 0) && walkParty.Contains(member);
 
@@ -53,8 +58,9 @@ namespace Workerborn
                 $"{resident.DisplayName}  ·  괜찮아. 지금은 내가 걸을게.");
         }
 
-        internal enum WalkTask { None, Follow, Return, Lift, Lower, MovingPassenger }
+        internal enum WalkTask { None, Follow, Return, Lift, PrepareSite, Lower, MovingPassenger }
         internal WalkTask CurrentWalkTask => returningToParty ? WalkTask.Return :
+            PreparingRestMat ? WalkTask.PrepareSite :
             WaitingForPassenger ? WalkTask.Lift :
             (waitingForPlayer || WaitingForDrop) && worker.ChangingCarry ? WalkTask.MovingPassenger :
             WaitingForDrop ? WalkTask.Lower :
@@ -67,10 +73,10 @@ namespace Workerborn
             task = null;
             subject = null;
             var action = CurrentWalkTask;
-            if (action == WalkTask.Return)
+            if (action is WalkTask.Return or WalkTask.PrepareSite)
             {
                 subject = activeQuestWalk.Target;
-                task = "일행에게 돌아가기";
+                task = action == WalkTask.Return ? "일행에게 돌아가기" : "모이라가 천을 펼칠 때까지 기다리기";
                 return true;
             }
             if (action is not (WalkTask.Lift or WalkTask.Lower or WalkTask.MovingPassenger)) return false;
@@ -78,7 +84,14 @@ namespace Workerborn
             var person = lift ? pausedFor : worker.Passenger;
             if (person == null || !person.TryGetComponent(out subject)) return false;
             string name = NameWithObjectParticle(subject.DisplayName);
-            task = lift ? $"쓰러진 {name} 업어주기" : $"{name} 내려놓기";
+            if (!lift && worker.PreparedLanding.HasValue)
+            {
+                // The guide stands beside the cloth. Tracking the carried
+                // passenger would just point back at the player.
+                subject = activeQuestWalk.Target;
+                task = $"빈 천 위에 {name} 눕히기";
+            }
+            else task = lift ? $"쓰러진 {name} 업어주기" : $"{name} 내려놓기";
             return true;
         }
 
@@ -138,34 +151,60 @@ namespace Workerborn
 
         // Only NPCs follow their assignment. Human carriers choose their own
         // footing and release action, without a countdown or an automatic route.
-        private bool ApproachRestSites()
+        private bool ApproachRestSites(QuestWalkCheckpoint checkpoint)
         {
+            nextDropCheck = nextClearSpaceHint = 0f;
+            dropOffDeadline = Time.time + 14f;
             foreach (var member in walkParty)
             {
                 if (member == null || member.Passenger == null || !walkParty.Contains(member.Passenger)) continue;
                 var routine = member.Passenger.GetComponent<NpcRoutine>();
                 var point = routine?.AssignedRestSite(member.StandingPosition);
                 if (member == worker)
+                {
                     member.StopDialogueFollow();
+                    if (member.PreparedLanding.HasValue)
+                    {
+                        matReadyLine = checkpoint.RestMatLine;
+                        matStep = MatStep.WaitForGuide;
+                    }
+                }
                 else if (!point.HasValue || !member.ApproachRestSite(point.Value))
                     LowerAtSite(member, point);
                 dropOffs.Add((member, point ?? member.StandingPosition));
             }
-            dropOffDeadline = Time.time + 14f;
             return dropOffs.Count > 0;
         }
 
-        private static void LowerAtSite(HarvestWorker carrier, Vector3? site)
+        private void LowerAtSite(HarvestWorker carrier, Vector3? site)
         {
-            carrier.Cancel();
-            if (site.HasValue && carrier.TryLanding(site.Value, carrier.transform.eulerAngles.y, out var pose))
+            if (carrier.Action == WorkerAction.Moving) carrier.Cancel();
+            if (carrier.PreparedLanding is { } bed)
+            {
+                if (!carrier.InReach(bed.Position, CarryLanding.MaxDistance))
+                {
+                    carrier.ApproachRestSite(bed.Position);
+                    dropOffDeadline = Time.time + 14f;
+                    return;
+                }
+                carrier.Passenger.GetComponent<NpcRoutine>().SpreadRestMat(carrier.StandingPosition);
+            }
+            if (site.HasValue && carrier.ResolveLanding(site.Value, carrier.transform.eulerAngles.y, out var pose))
                 carrier.LowerPassenger(pose);
-            else
+            else if (!carrier.PreparedLanding.HasValue)
                 carrier.LowerPassenger();
+            else if (Time.time >= nextClearSpaceHint)
+            {
+                hud.ShowToast("모이라가 동료를 눕힐 수 있게 자리를 비켜 주자.");
+                nextClearSpaceHint = Time.time + 5f;
+            }
         }
 
         private bool ReachedRestSites()
         {
+            if (PreparingRestMat) UpdateRestMat();
+            bool checkSpace = Time.time >= nextDropCheck;
+            if (checkSpace) nextDropCheck = Time.time + .25f;
             for (int i = dropOffs.Count - 1; i >= 0; --i)
             {
                 var (carrier, site) = dropOffs[i];
@@ -174,12 +213,78 @@ namespace Workerborn
                     dropOffs.RemoveAt(i);
                     continue;
                 }
-                if (carrier == worker || carrier.ChangingCarry) continue;
-                if (!carrier.InReach(site, 1f) && carrier.Action == WorkerAction.Moving && Time.time < dropOffDeadline)
+                if (carrier == worker || carrier.ChangingCarry || !checkSpace) continue;
+                if (carrier.Action == WorkerAction.Moving && Time.time < dropOffDeadline)
                     continue;
                 LowerAtSite(carrier, site);
             }
             return dropOffs.Count == 0;
+        }
+
+        // The guide first puts their own passenger down, then crosses the
+        // clearing and spreads the second mat from its outside edge. Reserve
+        // the inside edge for the player, who remains free to move throughout.
+        private void UpdateRestMat()
+        {
+            var guide = activeQuestWalk.Partner;
+            var patient = worker.Passenger != null ? worker.Passenger.GetComponent<NpcRoutine>() : null;
+            if (patient == null || guide == null)
+            {
+                matStep = MatStep.None;
+                return;
+            }
+            var center = patient.MatCenter;
+            var motion = guide.GetComponent<WorkerAnimation>();
+            if (matStep == MatStep.WaitForGuide)
+            {
+                if (guide.Passenger != null) return;
+                var side = worker.MatSide;
+                if (Vector3.Dot(center - guide.StandingPosition, side) < 0f) side = -side;
+                var stand = NavigationPosition(center + side * .92f);
+                if (!guide.TryGetReachablePoint(stand, 0f, out _))
+                    stand = NavigationPosition(center - side * .92f);
+                guide.CommandMove(stand, walk: true, precise: true);
+                matStep = MatStep.Approach;
+                matStepUntil = Time.time + 9f;
+                return;
+            }
+            if (matStep == MatStep.Approach)
+            {
+                var toward = Vector3.ProjectOnPlane(center - guide.StandingPosition, Vector3.up);
+                if (Time.time < matStepUntil)
+                {
+                    if (guide.Action == WorkerAction.Moving) return;
+                    if (Vector3.Angle(guide.transform.forward, toward) > 8f)
+                    {
+                        guide.TurnInPlace(toward);
+                        return;
+                    }
+                }
+                if (guide.InReach(center, 1.25f) && guide.SitOnGround(closeWork: true))
+                {
+                    matStep = MatStep.Reach;
+                    matStepUntil = Time.time + 2f;
+                    return;
+                }
+            }
+            if (matStep == MatStep.Reach)
+            {
+                if (motion != null && motion.IsSittingDown && Time.time < matStepUntil) return;
+                var edge = Vector3.ProjectOnPlane(guide.StandingPosition - center, Vector3.up).normalized;
+                motion?.ReachWhileSeated(1.4f, null, center + edge * .37f);
+            }
+            if (matStep != MatStep.Spread)
+            {
+                patient.SpreadRestMat(guide.StandingPosition, delay: .35f);
+                matStep = MatStep.Spread;
+                matStepUntil = Time.time + 1.4f;
+                return;
+            }
+            if (Time.time < matStepUntil) return;
+            motion?.StopSeatedReach();
+            guide.Cancel();
+            matStep = MatStep.None;
+            activeQuestWalk.ShowWalkArrival(matReadyLine);
         }
 
         private bool positioningPassenger;
@@ -196,7 +301,7 @@ namespace Workerborn
             BeginPlacement(null, 1f, (point, facility, yaw) =>
             {
                 if (facility != null) return new PlacementPose(point, yaw, "바닥을 고르자");
-                worker.TryLanding(point, yaw, out var pose);
+                worker.ResolveLanding(point, yaw, out var pose);
                 return pose;
             }, pose =>
             {
@@ -219,6 +324,13 @@ namespace Workerborn
 
         private void ReleaseWalkPassengers()
         {
+            if (PreparingRestMat && activeQuestWalk?.Partner is { } guide && guide.Passenger == null)
+            {
+                guide.GetComponent<WorkerAnimation>()?.StopSeatedReach();
+                guide.Cancel();
+            }
+            matStep = MatStep.None;
+            matReadyLine = null;
             pausedFor = null;
             waitingForPlayer = false;
             foreach (var drop in dropOffs)
@@ -279,8 +391,11 @@ namespace Workerborn
                 rect.anchoredPosition = new Vector2(0, 90);
             }
             passengerHint.gameObject.SetActive(true);
-            string action = pose == null ? "바닥을 고르자" : pose.Value.Obstacle ?? "클릭해서 내려놓기";
-            passengerHint.text = $"{action}   ·   Q / E 회전   ·   Esc 위치 선택 취소";
+            bool onMat = game.Worker.PreparedLanding.HasValue;
+            string action = pose == null ? "바닥을 고르자" :
+                pose.Value.Obstacle ?? (onMat ? "클릭해서 천 위에 눕히기" : "클릭해서 내려놓기");
+            passengerHint.text = onMat ? $"{action}   ·   Esc 위치 선택 취소" :
+                $"{action}   ·   Q / E 회전   ·   Esc 위치 선택 취소";
         }
 
         internal void ClearPassengerHint()

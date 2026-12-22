@@ -33,7 +33,8 @@ namespace Workerborn
             Center(cancelMark);
             foreach (float angle in new[] { 45f, -45f })
             {
-                var bar = VillageUiElements.Panel("Stroke", cancelMark, 0f, 0f, 34f, 5f, Color.white, false);
+                var bar = VillageUiElements.Panel("Stroke", cancelMark, 0f, 0f, 46f, 5f,
+                    new Color32(246, 62, 54, 190), false);
                 Center(bar.rectTransform);
                 bar.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
             }
@@ -55,7 +56,6 @@ namespace Workerborn
         private void ShowCancel(bool show)
         {
             if (cancelMark == null) return;
-            icon.enabled = !show;
             cancelMark.gameObject.SetActive(show);
         }
 

@@ -72,6 +72,7 @@ namespace Workerborn
 
     internal static class NpcRestPolicy
     {
+        internal const float SeatSpaceRadius = .36f;
         internal static bool FootprintsOverlap(float horizontalDistanceSquared, float firstRadius, float secondRadius)
         {
             float spacing = firstRadius + secondRadius;

@@ -88,6 +88,7 @@ namespace Workerborn
         private float turnStartYaw, turnTargetYaw, turnStepAngle, turnStepSeconds, turnSeconds;
         private int turnSteps;
         private ConversationInteraction facingConversation;
+        private ConversationTurn conversationTurn;
         private Vector3? dutyDirection;
         internal bool IsReplica { get; private set; }
         internal Vector3 ConversationNamePosition => actor != null ? actor.NamePosition :
@@ -103,8 +104,11 @@ namespace Workerborn
                 (CanPerformWorldActions || village.Hud.IsShopOpen)));
         internal bool CanRequestInteraction(WorldInteractable target) =>
             target is GroundPickup ? AcceptsGroundItemCommands : AcceptsMovementCommands &&
-                !(target is VillageInteractable && target.TryGetComponent<HarvestWorker>(out var person) && person.RidingPerson) &&
-                (CanPerformWorldActions || village?.IsCarryTarget(target) == true || target is VillageBuildingDoor door && door == dialogueDoor && dialoguePartner != null);
+                !(target is VillageInteractable && target.TryGetComponent<HarvestWorker>(out var person) &&
+                    (person.RidingPerson || person.RestingUnderCare)) &&
+                (CanPerformWorldActions || village?.IsCarryTarget(target) == true ||
+                    target is VillageInteractable guide && guide == DialogueFollowTarget ||
+                    target is VillageBuildingDoor door && door == dialogueDoor && dialoguePartner != null);
         internal bool CanInteractWith(WorldInteractable target) => CanRequestInteraction(target) &&
             (target is GroundPickup || CurrentMount == null ||
                 target is VillageInteractable { CanTarget: true } ||
@@ -262,6 +266,9 @@ namespace Workerborn
             actor = GetComponent<CharacterActor>();
             agent = GetComponent<NavMeshAgent>();
             agent.updatePosition = village == null || village.GroundTerrain == null;
+            // Steering always starts from the visible pose. A stopped agent
+            // must never restore its last travel heading after a scripted turn.
+            agent.updateRotation = false;
             agent.speed = runSpeed;
             agent.angularSpeed = 540f;
             agent.acceleration = 1000f;
@@ -323,6 +330,8 @@ namespace Workerborn
                 float speed = followingDialogue ? DialogueTravelSpeed() : TravelSpeed(IsWalking);
                 if (!Mathf.Approximately(agent.speed, speed))
                     agent.speed = speed;
+                if (agent.hasPath && !agent.pathPending && !agent.isStopped)
+                    TurnWhileMoving(agent.desiredVelocity);
                 UpdateMovement();
             }
             else if (axeCut != null && !awaitingAutomaticHarvest)
@@ -333,6 +342,9 @@ namespace Workerborn
                 UpdateHarvest();
             else if (Action == WorkerAction.Attacking && !awaitingAutomaticHarvest)
                 UpdateAttack();
+            // An arrival callback can start a lift halfway through this tick.
+            // From that point the carry animation owns the turn and gaze.
+            if (ChangingCarry || RidingPerson) return;
             if (IsLocallyControlled)
                 UpdateDialogueFollow();
             if (!working && !carried)
@@ -426,7 +438,6 @@ namespace Workerborn
                 if (!agent.Warp(foothold))
                     return false;
                 agent.isStopped = true;
-                agent.updateRotation = false;
                 transform.rotation = facing;
                 onSeat = true;
                 occupiedSeat = nearest;
@@ -524,7 +535,6 @@ namespace Workerborn
             {
                 Cancel();
                 agent.isStopped = false;
-                agent.updateRotation = false;
             }
             manualMoving = true;
             manualWalking = WorkerbornInput.Held("Gameplay/Walk");
@@ -536,10 +546,16 @@ namespace Workerborn
             Vector3 direction = Vector3.ClampMagnitude(right * input.x + forward * input.y, 1f);
             agent.speed = TravelSpeed(IsWalking);
             MoveWithWorldCollision(direction * (agent.speed * Time.deltaTime));
+            TurnWhileMoving(direction);
+            return true;
+        }
+
+        private void TurnWhileMoving(Vector3 direction)
+        {
+            direction.y = 0f;
             if (direction.sqrMagnitude > .001f)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction),
                     agent.angularSpeed * Time.deltaTime);
-            return true;
         }
 
         private void MoveWithWorldCollision(Vector3 displacement)
@@ -1473,18 +1489,19 @@ namespace Workerborn
         internal bool HasDirectPathTo(HarvestWorker person) => agent != null && agent.isOnNavMesh &&
             !agent.Raycast(person.StandingPosition, out _);
 
-        internal void FaceConversationPartner(Vector3 position)
-        {
-            TurnInPlace(position - transform.position);
-        }
-
-        private bool CanTurnInPlace => !IsReplica && Action == WorkerAction.Idle && !IsStandingUp && !IsEating &&
-            !IsResting && CurrentMount == null && CharacterState is not { Health: <= 0 };
+        private bool CanTurnInPlace => !IsReplica && !ChangingCarry && !RidingPerson &&
+            Action == WorkerAction.Idle && !IsStandingUp && !IsEating && !IsResting &&
+            CurrentMount == null && CharacterState is not { Health: <= 0 };
 
         internal void TurnInPlace(Vector3 direction)
         {
+            if (CanTurnInPlace) PlanStandingTurn(direction);
+        }
+
+        private void PlanStandingTurn(Vector3 direction)
+        {
             direction.y = 0f;
-            if (!CanTurnInPlace || direction.sqrMagnitude < .001f)
+            if (direction.sqrMagnitude < .001f)
                 return;
             float targetYaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
             if (turnSteps > 0 && Mathf.Abs(Mathf.DeltaAngle(turnTargetYaw, targetYaw)) < 1f)
@@ -1513,6 +1530,11 @@ namespace Workerborn
                 StopStandingTurn();
                 return;
             }
+            AdvanceStandingTurn();
+        }
+
+        private void AdvanceStandingTurn()
+        {
             turnSeconds += Time.deltaTime;
             float steps = turnSeconds / turnStepSeconds;
             int completed = Mathf.Min((int)steps, turnSteps - 1);
@@ -1528,6 +1550,7 @@ namespace Workerborn
         {
             turnSteps = 0;
             turnSeconds = 0f;
+            conversationTurn = default;
             animationDriver?.StopStandingTurn();
         }
 
@@ -1548,19 +1571,29 @@ namespace Workerborn
             bool changed = facingConversation != conversation;
             facingConversation = conversation;
             if (conversation?.IsPointingForLine(this) == true)
+            {
+                conversationTurn = default;
                 return;
+            }
             if (changed)
                 StopStandingTurn();
             if (!CanTurnInPlace || turnSteps != 0)
+            {
+                conversationTurn = default;
                 return;
+            }
 
             var partner = conversation?.Other(this);
             if (partner != null && partner.isActiveAndEnabled && SharesMap(partner.StandingPosition) &&
                 InReach(partner.StandingPosition, ConversationRange))
             {
-                FaceConversationPartner(partner.StandingPosition);
+                var offset = partner.StandingPosition - StandingPosition;
+                offset.y = 0f;
+                if (conversationTurn.ShouldStep(Vector3.SignedAngle(transform.forward, offset, Vector3.up), Time.deltaTime))
+                    TurnInPlace(offset);
                 return;
             }
+            conversationTurn = default;
             if (dutyDirection is Vector3 direction)
                 TurnInPlace(direction);
         }
@@ -1588,7 +1621,7 @@ namespace Workerborn
             }
             int id = animationDriver.PlayEmote(gesture, village.Settings.ConversationClip(gesture), seconds, aim);
             if (id != 0 && gesture == ConversationGesture.Point)
-                FaceConversationPartner(aim);
+                TurnInPlace(aim - StandingPosition);
             return id;
         }
 
@@ -1600,8 +1633,6 @@ namespace Workerborn
             StopStandingTurn();
             StopEating();
             followingDialogue = false;
-            if (manualMoving && agent != null)
-                agent.updateRotation = true;
             manualMoving = false;
             walkPath = false;
             if (cropTarget != null)
@@ -1647,8 +1678,6 @@ namespace Workerborn
                 seatVisual.localPosition = seatVisualBase;
             seatVisual = null;
             SeatLift = 0f;
-            if (agent != null)
-                agent.updateRotation = true;
         }
 
         private void ClearStandUp()
