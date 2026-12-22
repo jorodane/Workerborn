@@ -52,13 +52,14 @@ namespace Workerborn
     internal readonly struct QuestObjective
     {
         internal readonly string Text;
+        internal readonly string Label;
         internal readonly bool Complete;
         internal readonly string ItemId;
         internal readonly int Owned, Required;
 
         internal QuestObjective(string text, bool complete = false)
         {
-            Text = text;
+            Label = Text = text;
             Complete = complete;
             ItemId = null;
             Owned = Required = 0;
@@ -67,6 +68,7 @@ namespace Workerborn
         internal QuestObjective(string name, int amount, int required)
         {
             required = Math.Max(0, required);
+            Label = name;
             Text = $"{name} ({Math.Clamp(amount, 0, required):N0}/{required:N0})";
             Complete = amount >= required;
             ItemId = null;
@@ -83,7 +85,8 @@ namespace Workerborn
             Owned = Math.Max(0, owned);
             Required = Math.Max(0, required);
             Complete = Owned >= Required;
-            Text = $"{ItemCatalog.Get(itemId).Name} ({Owned:N0}/{Required:N0})";
+            Label = ItemCatalog.Get(itemId).Name;
+            Text = $"{Label} ({Owned:N0}/{Required:N0})";
         }
     }
 
@@ -123,6 +126,36 @@ namespace Workerborn
             Objectives = objectives;
             Finish = finish;
             FinishText = finishText;
+        }
+
+        // A progress row may change quests without changing page. Match the
+        // authored objectives, never their formatted live counters.
+        internal bool HasUpdateFrom(QuestProgress old)
+        {
+            if (Status == QuestProgressStatus.Completed)
+                return old.Status == QuestProgressStatus.Active;
+            if (Status != QuestProgressStatus.Active) return false;
+            if (old.Status != Status || old.Page != Page || old.Title != Title || old.Finish != Finish ||
+                old.FinishText != FinishText || old.Objectives.Length != Objectives.Length) return true;
+            for (int i = 0; i < Objectives.Length; i++)
+            {
+                var before = old.Objectives[i];
+                var now = Objectives[i];
+                if (before.ItemId != now.ItemId || before.Label != now.Label || before.Required != now.Required ||
+                    now.ItemId == null && before.Complete != now.Complete) return true;
+            }
+            return ObjectivesComplete != old.ObjectivesComplete || NextAfterGathering(old) != null;
+        }
+
+        internal string NextInstruction()
+        {
+            if (Status == QuestProgressStatus.Completed) return "퀘스트 완료";
+            if (Finish != QuestFinish.None && FinishText != null) return FinishText;
+            foreach (var objective in Objectives)
+                if (!objective.Complete && objective.ItemId == null) return objective.Text;
+            foreach (var objective in Objectives)
+                if (!objective.Complete) return $"{objective.Label} {objective.Required:N0}개 모으기";
+            return "목표 달성";
         }
 
         // Compare two observations of the same requirements. Entering a stage
@@ -234,6 +267,7 @@ namespace Workerborn
         {
             VillageQuestPage.EraGoal when state.HasEraQuest =>
                 state.EraGoalProposed ? QuestProgressStatus.Completed : state.AwaitingIncarnation ? QuestProgressStatus.Inactive : QuestProgressStatus.Active,
+            VillageQuestPage.CampWork when state.Opening == WalkOpening.LookAround => QuestProgressStatus.Inactive,
             VillageQuestPage.CampWork when state.HasJourneyStory =>
                 state.PreparingSupper ? QuestProgressStatus.Active :
                 state.CampStage != CampPhase.Establish ? QuestProgressStatus.Completed :
@@ -288,8 +322,8 @@ namespace Workerborn
                         if (state.GatheringSupperIngredients)
                             tasks.Add(QuestObjective.Item(story.supperIngredient, state.SupperIngredients, story.supperQuantity));
                         if (!state.CanServeSupper)
-                            tasks.Add(new QuestObjective(state.Supper == CampSupper.Gathering ? "동료가 솥을 걸 때까지 기다리기" :
-                                $"{rules.Kitchen.Name(story.supperDish)} 끓여 담기 ({state.SupperBowls}/{story.supperServings})"));
+                            tasks.Add(state.Supper == CampSupper.Gathering ? new QuestObjective("동료가 솥을 걸 때까지 기다리기") :
+                                new QuestObjective($"{rules.Kitchen.Name(story.supperDish)} 끓여 담기", state.SupperBowls, story.supperServings));
                         tasks.Add(new QuestObjective($"{campLeader}에게 동료들 몫 건네기"));
                     }
                 }
@@ -314,7 +348,7 @@ namespace Workerborn
                     {
                         if (!state.CampFireLit)
                             tasks.Add(QuestObjective.Item(recipe.material, state.Inventory.AvailableCount(recipe.material), recipe.quantity));
-                        tasks.Add(new QuestObjective($"스킬창 또는 퀵슬롯에서 점화 사용 · 원 안에 {recipe.title} 피우기", state.CampFireLit));
+                        tasks.Add(new QuestObjective($"점화로 표시된 원 안에 {recipe.title} 피우기", state.CampFireLit));
                     }
                 }
                 else

@@ -124,6 +124,7 @@ namespace Workerborn
             {
                 if (!TryNearbyLanding(out var nearby))
                 {
+                    if (TryStepBesideMat(commit: true)) return;
                     if (IsLocallyControlled) village.Hud.ShowToast(nearby.Obstacle);
                     return;
                 }
@@ -195,7 +196,6 @@ namespace Workerborn
 
         internal bool TryLanding(Vector3 point, float yaw, out PlacementPose pose)
         {
-            bool lying = Passenger != null && Passenger.CarriedUnconscious;
             bool onMat = PreparedLanding.HasValue;
             if (onMat && IsLocallyControlled && village.PreparingRestMat)
             {
@@ -206,28 +206,83 @@ namespace Workerborn
             if (Passenger == null || ChangingCarry || !InReach(point, CarryLanding.MaxDistance) ||
                 PreparedLanding is { } bed && (Vector3.ProjectOnPlane(point - bed.Position, Vector3.up).sqrMagnitude > .01f ||
                     Mathf.Abs(Mathf.DeltaAngle(yaw, bed.Yaw)) > .01f)) return false;
-            pose = new PlacementPose(point, yaw, onMat ? "천 위를 비우고 옆에 서자." : "여기에는 내려놓을 공간이 부족하다.");
+            pose = new PlacementPose(point, yaw, onMat ? "지금은 천 옆에 자리가 없다." : "여기에는 내려놓을 공간이 부족하다.");
             if (!TryLandingSurface(point, out var spot) || agent.Raycast(spot, out _)) return false;
             point = village.NavigationPosition(spot);
-            if (!InReach(point, CarryLanding.MaxDistance)) return false;
-            if (lying && Passenger.animationDriver != null &&
+            if (!InReach(point, CarryLanding.MaxDistance) || !LandingClear(point, yaw)) return false;
+            pose = new PlacementPose(point, yaw);
+            return true;
+        }
+
+        private bool LandingClear(Vector3 point, float yaw, Vector3? afterStep = null)
+        {
+            bool Blocked(Vector3 sample, float width)
+            {
+                if (afterStep is not Vector3 footing)
+                    return village.RestSpaceInUse(Passenger, sample, width) || agent.Raycast(sample, out _);
+                float distanceSquared = Vector3.ProjectOnPlane(sample - footing, Vector3.up).sqrMagnitude;
+                return NpcRestPolicy.FootprintsOverlap(distanceSquared, width, SeatSpaceRadius) ||
+                    village.RestSpaceInUse(Passenger, sample, width, movingAside: this) ||
+                    NavMesh.Raycast(footing, sample, out _, NavigationFilter);
+            }
+
+            if (Passenger.CarriedUnconscious && Passenger.animationDriver != null &&
                 Passenger.animationDriver.LandingAxis(point, yaw, out var head, out var feet, out float width))
             {
                 for (int i = 0; i <= 4; i++)
                 {
                     var sample = Vector3.Lerp(feet, head, i * .25f);
-                    if (village.RestSpaceInUse(Passenger, sample, width) || agent.Raycast(sample, out _)) return false;
+                    if (Blocked(sample, width)) return false;
                 }
+                return true;
             }
-            else if (village.RestSpaceInUse(Passenger, point, SeatSpaceRadius)) return false;
-            pose = new PlacementPose(point, yaw);
-            return true;
+            return !Blocked(point, SeatSpaceRadius);
+        }
+
+        // Check reach from the actual cloth, including its short ends. The
+        // passenger stays attached until the normal movement callback fires.
+        private bool TryStepBesideMat(bool commit)
+        {
+            if (!IsLocallyControlled || ChangingCarry || NetworkRide || !village.WaitingForDrop ||
+                PreparedLanding is not { } bed || Passenger == null ||
+                !Passenger.TryGetComponent<NpcRoutine>(out var patient) || patient.RestMat == null ||
+                !patient.RestMat.TryGetComponent<MeshRenderer>(out var cloth) ||
+                !InReach(patient.RestMat.TransformPoint(cloth.localBounds.ClosestPoint(
+                    patient.RestMat.InverseTransformPoint(StandingPosition))), CarryLanding.MaxDistance) ||
+                !TryLandingSurface(bed.Position, out var spot))
+                return false;
+
+            var side = MatSide * (Vector3.Dot(StandingPosition - patient.MatCenter, MatSide) < 0f ? -.97f : .97f);
+            for (int i = 0; i < 2; i++, side = -side)
+            {
+                if (!TryApproachPath(patient.MatCenter + side, 0f, out var path, out var foot) ||
+                    PathLength(path) > 3.6f || Vector3.Distance(foot, spot) > CarryLanding.MaxDistance ||
+                    village.RestSpaceInUse(Passenger, foot, SeatSpaceRadius, movingAside: this) ||
+                    !LandingClear(spot, bed.Yaw, foot)) continue;
+                if (!commit) return true;
+                village.EndPassengerPlacement();
+                if (!FollowMovePath(path, foot, walk: true, precise: true)) return false;
+                // ClearInteractionTargets discards this on manual movement or cancellation.
+                onGroundArrival = () =>
+                {
+                    if (Passenger == null || Passenger.GetComponent<NpcRoutine>() != patient || !village.WaitingForDrop) return;
+                    if (TryLanding(bed.Position, bed.Yaw, out var landing)) LowerPassenger(landing);
+                    else village.Hud.ShowToast(landing.Obstacle);
+                };
+                return true;
+            }
+            return false;
         }
 
         internal bool ResolveLanding(Vector3 point, float yaw, out PlacementPose pose)
         {
             if (PreparedLanding is { } bed)
-                return TryLanding(bed.Position, bed.Yaw, out pose);
+            {
+                if (TryLanding(bed.Position, bed.Yaw, out pose)) return true;
+                if (!TryStepBesideMat(commit: false)) return false;
+                pose = bed;
+                return true;
+            }
             if (TryLanding(point, yaw, out pose)) return true;
             if (Passenger == null || ChangingCarry || !InReach(point, CarryLanding.MaxDistance)) return false;
 
@@ -284,7 +339,11 @@ namespace Workerborn
 
         internal bool PlacePassenger(PlacementPose pose)
         {
-            if (pose.Obstacle != null || !TryLanding(pose.Position, pose.Yaw, out pose)) return false;
+            if (pose.Obstacle != null) return false;
+            if (!TryLanding(pose.Position, pose.Yaw, out var landing))
+                return PreparedLanding is { } bed && bed.Position == pose.Position &&
+                    Mathf.Abs(Mathf.DeltaAngle(bed.Yaw, pose.Yaw)) < .01f && TryStepBesideMat(commit: true);
+            pose = landing;
             if (NetworkRide)
                 return VillageSession.Instance?.SendCarry(CarryRequest.Place, Passenger.PlayerId,
                     new CarryLanding(pose.Position.x, pose.Position.y, pose.Position.z, pose.Yaw)) == true;

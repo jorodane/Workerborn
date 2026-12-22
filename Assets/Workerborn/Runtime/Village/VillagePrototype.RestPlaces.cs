@@ -50,11 +50,12 @@ namespace Workerborn
             return false;
         }
 
-        internal bool RestSpaceInUse(HarvestWorker requesting, Vector3 point, float radius, bool includeStanding = true)
+        internal bool RestSpaceInUse(HarvestWorker requesting, Vector3 point, float radius, bool includeStanding = true,
+            HarvestWorker movingAside = null)
         {
             foreach (var resident in RestParticipants())
             {
-                if (resident == requesting)
+                if (resident == requesting || resident == movingAside)
                     continue;
                 if (resident.TryRestFootprint(out var rest, out float space, point))
                 {

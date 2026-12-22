@@ -8,9 +8,53 @@ namespace Workerborn
 {
     internal sealed class QuestMaterialTooltip : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
-        internal VillageHud Hud;
-        internal string Item;
+        private VillageHud Hud;
+        internal string Item { get; private set; }
+        private int owned, required;
+        private VillageQuestPage? page;
         private bool hovered;
+        private Outline glow;
+        private float pulseStart, direction;
+
+        internal void Bind(VillageHud hud, VillageQuestPage? quest, QuestObjective objective)
+        {
+            if (page != quest || Item != objective.ItemId || required != objective.Required)
+            {
+                Hide();
+                EndPulse();
+            }
+            else if (quest.HasValue && owned != objective.Owned && isActiveAndEnabled)
+            {
+                glow ??= gameObject.AddComponent<Outline>();
+                glow.effectDistance = new Vector2(3f, -3f);
+                glow.enabled = true;
+                direction = objective.Owned > owned ? 1f : -1f;
+                pulseStart = Time.unscaledTime;
+            }
+            Hud = hud;
+            Item = objective.ItemId;
+            page = quest;
+            owned = objective.Owned;
+            required = objective.Required;
+        }
+
+        private void Update()
+        {
+            if (direction == 0f) return;
+            float t = (Time.unscaledTime - pulseStart) / .38f;
+            if (t >= 1f) { EndPulse(); return; }
+            float weight = Mathf.Sin(Mathf.PI * t);
+            glow.effectColor = new Color(1f, .8f, .29f, weight * .85f);
+            if (!TitleSettingsView.ReducedMotion)
+                transform.localScale = Vector3.one * (1f + direction * .12f * weight);
+        }
+
+        private void EndPulse()
+        {
+            if (glow != null) glow.enabled = false;
+            direction = 0f;
+            transform.localScale = Vector3.one;
+        }
 
         public void OnPointerEnter(PointerEventData data)
         {
@@ -19,7 +63,12 @@ namespace Workerborn
         }
 
         public void OnPointerExit(PointerEventData data) => Hide();
-        private void OnDisable() => Hide();
+        private void OnDisable()
+        {
+            Hide();
+            EndPulse();
+            page = null;
+        }
         private void Hide()
         {
             if (hovered && Hud != null) Hud.HideItemTooltip();
@@ -48,7 +97,7 @@ namespace Workerborn
             size = tileSize;
         }
 
-        internal float Show(VillagePrototype game, QuestObjective[] objectives, float width)
+        internal float Show(VillagePrototype game, QuestObjective[] objectives, float width, VillageQuestPage? page = null)
         {
             int count = 0;
             int columns = Mathf.Max(1, Mathf.FloorToInt((width + 5f) / (size + 5f)));
@@ -59,7 +108,10 @@ namespace Workerborn
                 if (count == tiles.Count)
                     tiles.Add(CreateTile());
                 var tile = tiles[count];
-                VillageUiElements.Place(tile.Background.rectTransform,count%columns*(size+5f),count/columns*(size+5f),size,size);
+                var rect = tile.Background.rectTransform;
+                rect.pivot = new Vector2(.5f, .5f);
+                rect.anchoredPosition = new Vector2(count % columns * (size + 5f) + size * .5f,
+                    -(count / columns * (size + 5f) + size * .5f));
                 tile.Background.gameObject.SetActive(true);
                 tile.Icon.sprite = game.Settings.FindItem(objective.ItemId)?.Icon;
                 tile.Icon.enabled = tile.Icon.sprite != null;
@@ -67,8 +119,7 @@ namespace Workerborn
                 tile.Fallback.text = ItemCatalog.Get(objective.ItemId).Name;
                 tile.Count.text = $"({objective.Owned:N0}/{objective.Required:N0})";
                 tile.Count.color = objective.Complete ? new Color(.37f,1f,.56f) : Color.white;
-                tile.Tooltip.Hud = game.Hud;
-                tile.Tooltip.Item = objective.ItemId;
+                tile.Tooltip.Bind(game.Hud, page, objective);
                 count++;
             }
             for(int i=count;i<tiles.Count;i++)tiles[i].Background.gameObject.SetActive(false);

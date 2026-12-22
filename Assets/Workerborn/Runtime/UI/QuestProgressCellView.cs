@@ -57,7 +57,7 @@ namespace Workerborn
             title.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, titleHeight);
             float bodyTop = 10f + titleHeight + 4f;
             float bodyWidth = Mathf.Max(1f, objectives.rectTransform.rect.width);
-            float iconHeight = materials.Show(hud.Owner, quest.Objectives, bodyWidth);
+            float iconHeight = materials.Show(hud.Owner, quest.Objectives, bodyWidth, Page);
             objectives.rectTransform.anchoredPosition = Vector2.down * bodyTop;
             float bodyHeight = lines.Length == 0 ? 0f :
                 Mathf.Ceil(objectives.GetPreferredValues(objectives.text, bodyWidth, Mathf.Infinity).y);

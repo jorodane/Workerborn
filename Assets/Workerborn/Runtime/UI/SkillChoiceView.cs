@@ -31,6 +31,7 @@ namespace Workerborn
     internal sealed class SkillChoiceView : MaskableGraphic
     {
         private Action refresh;
+        internal RectTransform Confirmation { get; private set; }
         internal void RefreshCosts() => refresh?.Invoke();
 
         internal static GameObject Show(VillageHud hud, RectTransform canvas, TMP_Text style, IReadOnlyList<SkillChoice> choices)
@@ -48,6 +49,7 @@ namespace Workerborn
             var title = Label("Selection", disc, style, 22, 115, 276, 32, 22, ink, TextAlignmentOptions.Center);
             var cost = new QuestMaterialIcons(disc, style, 54);
             var confirm = VillageUiElements.Button(hud, disc, "Confirm", 88, 219, 144, 42);
+            background.Confirmation = (RectTransform)confirm.transform;
             int index = 0;
             void Display(int offset)
             {

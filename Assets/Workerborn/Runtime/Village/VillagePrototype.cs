@@ -338,6 +338,8 @@ namespace Workerborn
             Session?.Attach(this);
             if (resumeWalk != null)
                 ResumeQuestWalk(resumeWalk, firstWorldArrival);
+            else if (State.Opening == WalkOpening.LookAround)
+                hud.ShowToast("여긴 어디지…? 눈보라에 아무것도 안 보인다. 주위를 둘러보자.");
             nextSave = Time.unscaledTime + 15f;
             if (restoredWorld != null)
             {
@@ -485,6 +487,11 @@ namespace Workerborn
                 return;
             if (speaker.IsLocallyControlled)
             {
+                if (State.Opening == WalkOpening.LookAround && target == CampLeader)
+                {
+                    hud.ShowToast("잠깐, 여긴 어디지? 주위를 둘러보자.");
+                    return;
+                }
                 if (hud.IsSpeakingWith(target))
                     return;
                 if (target.IsRemotePlayer)

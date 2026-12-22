@@ -14,6 +14,7 @@ namespace Workerborn
         private int shownShortcutOffset = -1;
         private ItemShortcutBarView shiftShortcuts;
         private RectTransform skillShortcutGhost;
+        private SkillId draggedSkill;
         private Vector2 shortcutHome;
         private float shortcutScale = 1f;
         private bool shiftLatched;
@@ -134,6 +135,8 @@ namespace Workerborn
                 var announcement = (RectTransform)areaAnnouncement.transform;
                 Rect canvas = CanvasRect.rect;
                 float y = shortcutHome.y - visibleRows - DockMargin;
+                if (questProgress != null && questProgress.AnnouncementRect is { } notice)
+                    y = Mathf.Min(y, BoundsOnCanvas(notice).yMin - canvas.yMax - DockMargin);
                 if (inventory != null)
                 {
                     Rect bag = BoundsOnCanvas(inventory.Rect);
@@ -269,12 +272,17 @@ namespace Workerborn
             var icon = Instantiate(library.Item, transform);
             icon.ShowIconOnly();
             icon.DisplayIcon(game.Settings.FindSkill(skill)?.Icon, game.State.Rules.Skill(skill).Name);
+            draggedSkill = skill;
             skillShortcutGhost = icon.Rect;
             skillShortcutGhost.anchorMin = skillShortcutGhost.anchorMax = new Vector2(.5f, .5f);
             skillShortcutGhost.pivot = new Vector2(.5f, .5f);
             skillShortcutGhost.sizeDelta = new Vector2(42f, 42f);
             MoveSkillShortcutDrag(screen);
             UpdateShortcutRows();
+            // Keep both drop targets reachable even on a short canvas.
+            itemShortcuts.transform.SetAsLastSibling();
+            shiftShortcuts.transform.SetAsLastSibling();
+            skillShortcutGhost.SetAsLastSibling();
             return true;
         }
 

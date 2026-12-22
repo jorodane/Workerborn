@@ -144,6 +144,7 @@ MonoBehaviour:
   questProgress: {fileID: 960101013}
   shortcutControls: {fileID: 972260002}
   inventoryButton: {fileID: 972260007}
+  skillsButton: {fileID: 100672}
   shiftButton: {fileID: 972260016}
   navigationButtonHints:
   - button: {fileID: 100663}

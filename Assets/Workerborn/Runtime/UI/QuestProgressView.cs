@@ -12,6 +12,11 @@ namespace Workerborn
         private CanvasGroup updateBanner;
         private TMP_Text updateHeading, nextObjective;
         private float bannerUntil;
+        private bool Announcing => updateBanner != null && updateBanner.gameObject.activeSelf;
+        internal RectTransform AnnouncementRect => Announcing ? (RectTransform)updateBanner.transform : null;
+        private bool initialized;
+        private VillageQuestPage displayedPage;
+        private readonly List<(VillageQuestPage page, string heading, string next)> pending = new();
         private readonly List<QuestProgress> visible = new List<QuestProgress>();
         private readonly HashSet<VillageQuestPage> activeQuests = new HashSet<VillageQuestPage>();
         private readonly Dictionary<VillageQuestPage, float> completedUntil = new Dictionary<VillageQuestPage, float>();
@@ -26,6 +31,9 @@ namespace Workerborn
         {
             game = village;
             progress.Clear();
+            initialized = false;
+            pending.Clear();
+            if (updateBanner != null) updateBanner.gameObject.SetActive(false);
             activeQuests.Clear();
             completedUntil.Clear();
             foreach (var cell in cells)
@@ -41,6 +49,8 @@ namespace Workerborn
                 updateBanner.alpha = Mathf.SmoothStep(0f, 1f, remaining / .45f);
                 if (remaining <= 0f) updateBanner.gameObject.SetActive(false);
             }
+            if (pending.Count > 0 && Time.unscaledTime >= bannerUntil)
+                PresentNext();
             if (game != null && (game.WalkTaskPage != focusedTask || game.CurrentWalkTask != walkTask ||
                 Time.unscaledTime >= nextExpiry || legendPlaces != game.State.LegendPlacesAvailable))
                 Refresh();
@@ -86,7 +96,8 @@ namespace Workerborn
             // Failed or otherwise withdrawn quests must not be treated as completed later.
             activeQuests.RemoveWhere(page => game.QuestStatus(page) != QuestProgressStatus.Active);
             visible.Sort(CompareImportance);
-            ShowQuestUpdate(lastTask);
+            if (initialized) AnnounceChanges(lastTask);
+            initialized = true;
             for (int i = 0; i < cells.Length; i++)
             {
                 if (i < visible.Count)
@@ -102,37 +113,39 @@ namespace Workerborn
             return importance != 0 ? importance : left.Page.CompareTo(right.Page);
         }
 
-        private void ShowQuestUpdate(VillagePrototype.WalkTask lastTask)
+        private void AnnounceChanges(VillagePrototype.WalkTask lastTask)
         {
-            // The opening objective belongs in the tracker. Announce later changes
-            // only once, and only after the passenger animation completes.
-            if (focusedTask.HasValue && visible.Count > 0 && visible[0].Objectives.Length > 0)
+            // Tracking filters and the current dialogue change which cells are
+            // visible. Neither changes the underlying quest history.
+            foreach (var quest in progress)
             {
-                var quest = visible[0];
-                string objective = quest.Objectives[0].Text;
-                if (walkTask == VillagePrototype.WalkTask.MovingPassenger ||
-                    walkTask == VillagePrototype.WalkTask.Follow && lastTask == VillagePrototype.WalkTask.None)
+                if (quest.Page == focusedTask && walkTask == VillagePrototype.WalkTask.MovingPassenger)
                 {
-                    if (updateBanner != null) updateBanner.gameObject.SetActive(false);
-                    return;
+                    if (displayedPage == quest.Page && updateBanner != null) updateBanner.gameObject.SetActive(false);
+                    pending.RemoveAll(entry => entry.page == quest.Page);
+                    continue;
                 }
-                if (lastTask == walkTask)
-                    foreach (var old in previous)
-                        if (old.Page == quest.Page && old.Objectives.Length > 0 && old.Objectives[0].Text == objective)
-                            return;
-                ShowUpdate(quest.Title, objective);
-                return;
+                var old = previous.Find(entry => entry.Page == quest.Page);
+                if (!quest.HasUpdateFrom(old) &&
+                    !(lastTask == VillagePrototype.WalkTask.MovingPassenger && lastTask != walkTask && quest.Page == focusedTask)) continue;
+                string collected = quest.NextAfterGathering(old);
+                var notice = (page: quest.Page, heading: collected == null ? quest.Title : $"{quest.Title}에 필요한 아이템을 모두 모았다.",
+                    next: collected ?? quest.NextInstruction());
+                int index = pending.FindIndex(entry => entry.page == quest.Page);
+                if (index >= 0) pending[index] = notice;
+                else if (Announcing && displayedPage == quest.Page)
+                    ShowUpdate(notice.heading, notice.next);
+                else pending.Add(notice);
             }
-            if (lastTask != VillagePrototype.WalkTask.None && updateBanner != null)
-                updateBanner.gameObject.SetActive(false);
+            if (pending.Count > 0 && !Announcing) PresentNext();
+        }
 
-            foreach (var quest in visible)
-                foreach (var old in previous)
-                    if (quest.NextAfterGathering(old) is { } next)
-                    {
-                        ShowUpdate($"{quest.Title}에 필요한 아이템을 모두 모았다.", next);
-                        return;
-                    }
+        private void PresentNext()
+        {
+            var notice = pending[0];
+            pending.RemoveAt(0);
+            displayedPage = notice.page;
+            ShowUpdate(notice.heading, notice.next);
         }
 
         private void ShowUpdate(string heading, string next)
@@ -157,6 +170,7 @@ namespace Workerborn
                     label.richText = false;
                 }
             }
+            updateBanner.transform.SetAsLastSibling();
             updateHeading.text = heading;
             nextObjective.text = next;
             updateBanner.alpha = 1;

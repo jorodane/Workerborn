@@ -68,12 +68,11 @@ MonoBehaviour:
     autoAdvance: 1
     walkPace: 0.43
     hideHud: 1
-    cameraDistance: 5.65
     cameraPitchOffset: -9
     revealSeconds: 3.8
     followUpStages: 8
     followUpTopic: 12
-    actionLabel: 일행과 대화 이어가기
+    actionLabel: 함께 걷기
     companions:
     - camphunter
     - campwoodcutter

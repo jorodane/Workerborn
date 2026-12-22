@@ -129,7 +129,7 @@ namespace Workerborn
         internal float SeatLift { get; private set; }
         internal bool IsStandingUp => animationDriver?.IsStandingUp == true;
         public bool IsWalking => Action == WorkerAction.Moving &&
-            (manualMoving ? manualWalking : walkPath);
+            (manualMoving ? manualWalking : walkPath && village?.RunningWithParty(this) != true);
         public bool HasPendingDrop => pendingDrop != null;
         internal bool IsApproachingInteraction => Action == WorkerAction.Moving &&
             (pendingDrop != null || pickupTarget.IsAssigned || interactionTarget != null);

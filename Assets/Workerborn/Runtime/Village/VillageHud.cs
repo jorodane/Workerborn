@@ -25,6 +25,7 @@ namespace Workerborn
         [SerializeField] private ItemShortcutBarView itemShortcuts;
         [SerializeField] private RectTransform shortcutControls;
         [SerializeField] private Button inventoryButton;
+        [SerializeField] private Button skillsButton;
         [SerializeField] private Button shiftButton;
         [SerializeField] private NavigationButtonHint[] navigationButtonHints = Array.Empty<NavigationButtonHint>();
         [SerializeField] private GroundTrackingGuide trackingGuide;
@@ -418,6 +419,7 @@ namespace Workerborn
             }
 
             UpdateWorldFeedback();
+            UpdateTutorial();
         }
 
         internal void SetCommandPending(bool pending)

@@ -14,6 +14,51 @@ namespace Workerborn
         internal bool DialogueBlocksInput => !WaitingForPassenger && !WaitingForDrop && hud?.CurrentDialogue?.BlocksPlayerInput == true;
         internal float WalkPace(HarvestWorker traveler) =>
             walkParty.Contains(traveler) && dropOffs.Count == 0 ? PresentedWalk?.Pace ?? 1f : 1f;
+        private bool catchingUp;
+        private float nextRouteCheck;
+
+        internal bool RunningWithParty(HarvestWorker traveler) => catchingUp && traveler != worker &&
+            walkParty.Contains(traveler) && !HoldingWalk(traveler);
+
+        // Project onto the guide's remaining path, including bends. Keep each
+        // resident's own destination and formation, even if the player detours.
+        internal static float DistanceAhead(Vector3[] corners, Vector3 player)
+        {
+            float walked = 0f, ahead = 0f, nearest = 2.6f * 2.6f;
+            for (int i = 1; i < corners.Length; i++)
+            {
+                var leg = corners[i] - corners[i - 1];
+                float length = leg.magnitude;
+                if (length < .01f) continue;
+                float offset = Mathf.Clamp(Vector3.Dot(player - corners[i - 1], leg) / length, 0f, length);
+                var point = corners[i - 1] + leg * (offset / length);
+                float distance = (point - player).sqrMagnitude;
+                if (distance < nearest)
+                {
+                    nearest = distance;
+                    ahead = walked + offset;
+                }
+                walked += length;
+            }
+            return ahead;
+        }
+
+        private void MatchPartyPace(ConversationInteraction interaction)
+        {
+            var guide = interaction.Partner;
+            if (!interaction.PlayerSteering || HoldingWalk(guide) || guide.Action != WorkerAction.Moving ||
+                !worker.SharesMap(guide.StandingPosition))
+            {
+                catchingUp = false;
+                return;
+            }
+            if (Time.time < nextRouteCheck) return;
+            nextRouteCheck = Time.time + .12f;
+            var agent = guide.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            catchingUp = agent != null && agent.isOnNavMesh && agent.hasPath && !agent.pathPending &&
+                DistanceAhead(agent.path.corners, worker.StandingPosition) > (catchingUp ? .65f : 2.1f);
+        }
+
         private float walkSpeechSeconds;
         private int walkSpeechRevision;
 
@@ -154,7 +199,8 @@ namespace Workerborn
 
         private void EndWalkPresentation()
         {
-            returningToParty = false;
+            returningToParty = catchingUp = false;
+            nextRouteCheck = 0f;
             ReleaseWalkPassengers();
             walkParty.Clear();
             hud.SetWalkHudHidden(false);
@@ -176,7 +222,7 @@ namespace Workerborn
             if (walk?.IsConfigured != true || string.IsNullOrWhiteSpace(quest.Id) || State.AwaitingIncarnation)
                 return false;
             bool started = State.TryGetQuestWalk(quest.Id, out progress);
-            if (!started && walk.StartOnFirstEntry)
+            if (walk.StartOnFirstEntry && (!started || State.Opening == WalkOpening.LookAround))
                 return false;
             return walk.CanStartAt(quest.DialogueStage(State));
         }
@@ -210,6 +256,11 @@ namespace Workerborn
             string name = leader != null ? leader.DisplayName?.Trim() : null;
             if (string.IsNullOrEmpty(name))
                 name = "대상";
+            if (quest.WalkAndTalk.StartOnFirstEntry && State.Opening == WalkOpening.Rejoin)
+            {
+                objective = new QuestObjective($"{name}에게 돌아가기");
+                return true;
+            }
             objective = new QuestObjective($"{NameWithObjectParticle(name)} 따라가며 대화하기",
                 progress.checkpoint >= quest.WalkAndTalk.Count);
             return true;
@@ -243,7 +294,8 @@ namespace Workerborn
                 if (!DescribeQuestWalk(quest, out var objective, out _))
                     continue;
                 int index = quests.FindIndex(progress => progress.Page == quest.Page);
-                if (index >= 0 && WalkTaskPage == quest.Page)
+                if (index >= 0 && (WalkTaskPage == quest.Page ||
+                    quest.WalkAndTalk.StartOnFirstEntry && State.Opening == WalkOpening.Rejoin))
                     quests[index] = new QuestProgress(quest.Page, quest.Title, quest.Importance, QuestProgressStatus.Active, new[] { objective });
                 else if (index >= 0)
                     quests[index] = quests[index].WithWalkObjective(objective);
@@ -273,8 +325,25 @@ namespace Workerborn
             return true;
         }
 
+        private float surveyedAngle;
+
+        internal void ObserveOrbit(float degrees)
+        {
+            if (!initialized || IsWorldTransitioning || IsAppearanceEditing || State.Opening != WalkOpening.LookAround) return;
+            surveyedAngle += degrees;
+            if (surveyedAngle < 18f || !State.LookedAround()) return;
+            hud.ShowToast("맞다. 피난길에 일행을 놓쳤지. 저기 모이라가 보인다.");
+            hud.RefreshWindows();
+            SaveGame(false);
+        }
+
         private void UpdateQuestWalk()
         {
+            if (State.Opening == WalkOpening.Rejoin && !hud.IsDialogueOpen && !WorldToolInput &&
+                worker.Action == WorkerAction.Idle && worker.AcceptsInteractionCommands && worker.CanPerformWorldActions &&
+                CampLeader is { } guide && worker.InReach(guide.transform.position, guide.InteractionDistance) &&
+                AvailableQuestWalk(guide) != null)
+                worker.TryInteractInReach(guide);
             RefreshDialogueEvent();
             if (activeQuestWalk == null || IsWorldTransitioning)
                 return;
@@ -285,8 +354,10 @@ namespace Workerborn
                 return;
             }
             // Pause the same cue until the party is back in earshot, including at the rest site.
-            returningToParty = hud.IsCurrentDialogue(interaction) && !InWalkSpeechRange(interaction.Partner);
-            if (returningToParty)
+            MatchPartyPace(interaction);
+            bool outOfRange = hud.IsCurrentDialogue(interaction) && !InWalkSpeechRange(interaction.Partner);
+            returningToParty = outOfRange && !catchingUp;
+            if (outOfRange)
             {
                 interaction.BlockWalkLine(true);
                 return;

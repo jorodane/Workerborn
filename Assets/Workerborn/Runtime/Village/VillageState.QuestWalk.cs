@@ -5,9 +5,13 @@ namespace Workerborn
 {
     internal enum QuestWalkPhase { Inactive, Walking, FollowUp }
 
+    // Zero preserves walks already in progress in earlier saves.
+    public enum WalkOpening { None, LookAround, Rejoin }
+
     internal sealed class QuestWalkRule
     {
         internal int CheckpointCount;
+        internal bool TeachMovement;
         internal Func<VillageState, QuestWalkSave, QuestWalkPhase> Phase;
     }
 
@@ -18,6 +22,7 @@ namespace Workerborn
         public int checkpoint;
         public int nextLine;
         public bool suspended;
+        public WalkOpening opening;
     }
 
     public sealed partial class VillageState
@@ -35,12 +40,34 @@ namespace Workerborn
             string id = Rules.FirstWalkId;
             if (id != null && !questWalks.ContainsKey(id) && Rules.Walks.TryGetValue(id, out var rule) &&
                 rule.Phase(this, default) == QuestWalkPhase.Walking)
-                BeginQuestWalk(id);
+            {
+                questWalks.Add(id, new QuestWalkSave
+                {
+                    questId = id,
+                    opening = rule.TeachMovement ? WalkOpening.LookAround : WalkOpening.None
+                });
+                Version++;
+            }
+        }
+
+        internal WalkOpening Opening => Rules.FirstWalkId is { } id && TryGetQuestWalk(id, out var progress) &&
+            progress.opening != WalkOpening.None && progress.checkpoint == 0 && progress.nextLine == 0 &&
+            Rules.Walks.TryGetValue(id, out var rule) && rule.TeachMovement && rule.Phase(this, progress) == QuestWalkPhase.Walking
+                ? progress.opening : WalkOpening.None;
+
+        internal bool LookedAround()
+        {
+            if (Opening != WalkOpening.LookAround) return false;
+            var progress = questWalks[Rules.FirstWalkId];
+            progress.opening = WalkOpening.Rejoin;
+            questWalks[progress.questId] = progress;
+            Version++;
+            return true;
         }
 
         internal bool IsQuestWalkActive(string id) => !string.IsNullOrEmpty(id) &&
-            TryGetQuestWalk(id, out var progress) && !progress.suspended && Rules.Walks.TryGetValue(id, out var rule) &&
-            rule.Phase(this, progress) != QuestWalkPhase.Inactive;
+            TryGetQuestWalk(id, out var progress) && !progress.suspended && progress.opening == WalkOpening.None &&
+            Rules.Walks.TryGetValue(id, out var rule) && rule.Phase(this, progress) != QuestWalkPhase.Inactive;
 
         internal void SuspendQuestWalk(string id)
         {
@@ -53,8 +80,9 @@ namespace Workerborn
 
         internal QuestWalkSave BeginQuestWalk(string id)
         {
-            if (questWalks.TryGetValue(id, out var progress) && !progress.suspended)
+            if (questWalks.TryGetValue(id, out var progress) && !progress.suspended && progress.opening == WalkOpening.None)
                 return progress;
+            progress.opening = WalkOpening.None;
             progress.questId = id;
             progress.suspended = false;
             questWalks[id] = progress;
@@ -86,7 +114,7 @@ namespace Workerborn
         private bool IsCurrentWalkProgress(QuestWalkSave expected) =>
             !string.IsNullOrEmpty(expected.questId) && questWalks.TryGetValue(expected.questId, out var current) &&
             current.checkpoint == expected.checkpoint && current.nextLine == expected.nextLine &&
-            current.suspended == expected.suspended;
+            current.suspended == expected.suspended && current.opening == WalkOpening.None && expected.opening == WalkOpening.None;
 
         private QuestWalkSave[] ExportQuestWalks()
         {

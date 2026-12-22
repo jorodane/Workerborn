@@ -43,7 +43,7 @@ namespace Workerborn
         private bool leftPressed, leftDragged;
         private Vector2 pressPoint;
         private Vector2 leftPressPoint;
-        private float walkShot, walkCameraDistance, walkPitchOffset;
+        private float walkShot, walkPitchOffset;
         private bool appearanceFocusZoom;
         private float focusDistanceTo, zoomVelocity;
         private bool EditingAppearance => profileEditor != null || game?.IsAppearanceEditing == true;
@@ -64,8 +64,11 @@ namespace Workerborn
         internal void RotateBy(Vector2 delta)
         {
             ReturnAppearanceFocus();
+            float oldPitch = pitch;
             yaw += delta.x * orbitSensitivity;
             pitch = Mathf.Clamp(pitch - delta.y * orbitSensitivity, pitchLimits.x, pitchLimits.y);
+            if (game != null && !EditingAppearance)
+                game.ObserveOrbit(new Vector2(delta.x * orbitSensitivity, pitch - oldPitch).magnitude);
         }
 
         internal void FocusAppearance(bool face)
@@ -293,7 +296,6 @@ namespace Workerborn
             if (game != null && game.PresentedWalk is { } walk && !TitleSettingsView.ReducedMotion)
             {
                 walkShot = 1f;
-                walkCameraDistance = walk.CameraDistance;
                 walkPitchOffset = walk.CameraPitchOffset;
             }
             else
@@ -354,8 +356,7 @@ namespace Workerborn
             float shot = Mathf.SmoothStep(0f, 1f, walkShot);
             float angle = Mathf.Clamp(pitch + walkPitchOffset * shot, pitchLimits.x, pitchLimits.y);
             Quaternion rotation = Quaternion.Euler(angle, yaw, 0f);
-            float arm = walkCameraDistance > 0f ? Mathf.Lerp(distance, Mathf.Min(distance, walkCameraDistance), shot) : distance;
-            Vector3 position = focus + rotation * Vector3.back * arm;
+            Vector3 position = focus + rotation * Vector3.back * distance;
             float floor = anchor.y + .2f;
             if (game?.CurrentInterior != null)
                 floor = game.CurrentInterior.Area.max.y + cameraComponent.nearClipPlane + .2f;

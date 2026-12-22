@@ -221,6 +221,13 @@ namespace Workerborn
                 Line("Cancel", "취소") + Locale.Text("바닥 클릭으로 이동하고, 우클릭 드래그로 회전하며, 휠로 확대하거나 축소할 수 있습니다.");
         }
 
+        internal RectTransform SkillGuideTarget(SkillId skill, out bool icon)
+        {
+            icon = false;
+            if (Selected != Tab.Character) return (RectTransform)tabs[(int)Tab.Character].transform;
+            return skills.GuideTarget(skill, out icon);
+        }
+
         private void Fit()
         {
             Vector2 size=Hud.CanvasRect.rect.size;
@@ -274,6 +281,18 @@ namespace Workerborn
             private SkillId? selected;
             private int category;
             private int previewRank;
+
+            internal RectTransform GuideTarget(SkillId skill, out bool icon)
+            {
+                foreach (var cell in cells)
+                    if (cell.Skill == skill && cell.Back.gameObject.activeInHierarchy)
+                    {
+                        icon = true;
+                        return cell.Icon.rectTransform;
+                    }
+                icon = false;
+                return (RectTransform)filters[Category(skill)].transform;
+            }
 
             internal SkillGrid(VillagePrototype game,VillageHud hud,TMP_Text style,Transform parent,float x)
             {

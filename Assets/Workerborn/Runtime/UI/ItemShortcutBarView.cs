@@ -7,6 +7,8 @@ namespace Workerborn
         [SerializeField] private ItemShortcutSlotView[] slots;
         internal RectTransform Rect => (RectTransform)transform;
 
+        internal RectTransform Slot(int index) => (RectTransform)slots[index].transform;
+
         internal void Bind(VillageHud hud)
         {
             for (int index = 0; index < slots.Length; index++)

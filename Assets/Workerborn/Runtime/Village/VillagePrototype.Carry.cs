@@ -22,7 +22,9 @@ namespace Workerborn
         private readonly List<(HarvestWorker carrier, Vector3 site)> dropOffs = new();
         private float dropOffDeadline, nextDropCheck, nextClearSpaceHint;
         internal bool HoldingWalk(HarvestWorker member) =>
-            (pausedFor != null || dropOffs.Count > 0) && walkParty.Contains(member);
+            (pausedFor != null || dropOffs.Count > 0) && walkParty.Contains(member) ||
+            member != worker && State.Opening != WalkOpening.None &&
+            State.IsRefugeePartyBeforeCamp(SubjectId(member.GetComponent<VillageInteractable>()));
 
         internal void OfferCarry(HarvestWorker person)
         {

@@ -33,7 +33,7 @@ namespace Workerborn
             Game.ReadQuestProgress(progress);
             var entry = progress.Find(row => row.Page == QuestProgress.DisplayPage(page));
             var items = entry.Objectives ?? (page == VillageQuestPage.EraGoal ? QuestProgress.EraObjectives(Game.State) : System.Array.Empty<QuestObjective>());
-            float iconHeight = materials.Show(Game, items, 298f);
+            float iconHeight = materials.Show(Game, items, 298f, page);
             VillageUiElements.Place(materials.Rect, 10f, 8f, 298f, iconHeight);
             objectives.rectTransform.anchoredPosition = new Vector2(10f, -8f-iconHeight);
             objectives.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(40f,278f-iconHeight));

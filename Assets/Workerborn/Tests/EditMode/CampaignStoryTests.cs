@@ -261,6 +261,32 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void QuestNoticesFollowObjectivesAndTitlesButNotLiveCounters()
+        {
+            QuestProgress Row(string title, string objective, int amount, QuestFinish finish = QuestFinish.None) =>
+                new QuestProgress(VillageQuestPage.CampWork, title, 1, QuestProgressStatus.Active,
+                    new[] { QuestObjective.Item(ItemIds.Branch, amount, 5), new QuestObjective(objective, amount, 5) },
+                    finish, finish == QuestFinish.Report ? "보고하기" : null);
+            var first = Row("피난", "모이라에게 돌아가기", 0);
+            var gathering = Row("캠프", "모으기", 0);
+            var partial = Row("캠프", "모으기", 4);
+            Assert.That(first.HasUpdateFrom(default), Is.True);
+            Assert.That(gathering.HasUpdateFrom(first), Is.True);
+            Assert.That(partial.HasUpdateFrom(gathering), Is.False);
+            Assert.That(gathering.HasUpdateFrom(partial), Is.False);
+            Assert.That(Row("캠프", "피우기", 4).HasUpdateFrom(partial), Is.True);
+            Assert.That(Row("식사", "모으기", 4).HasUpdateFrom(partial), Is.True);
+            var report = Row("캠프", "모으기", 5, QuestFinish.Report);
+            Assert.That(report.HasUpdateFrom(partial), Is.True);
+            Assert.That(report.NextInstruction(), Is.EqualTo("보고하기"));
+            Assert.That(report.HasUpdateFrom(report), Is.False);
+            Assert.That(partial.HasUpdateFrom(report), Is.True);
+            var done = new QuestProgress(first.Page, report.Title, 1, QuestProgressStatus.Completed, Array.Empty<QuestObjective>());
+            Assert.That(done.HasUpdateFrom(report), Is.True);
+            Assert.That(done.HasUpdateFrom(done), Is.False);
+        }
+
+        [Test]
         public void LastMaterialRevealsNextObjectiveOnlyOnCrossingTheRequirement()
         {
             var state = VillageState.CreatePlayer(FireRules(), default);
@@ -280,6 +306,7 @@ namespace Workerborn.Tests
             Assert.That(almost.NextAfterGathering(start), Is.Null);
             state.Inventory.TryAdd(ItemIds.Branch, 1);
             var ready = Read();
+            Assert.That(ready.HasUpdateFrom(almost), Is.True);
             Assert.That(ready.NextAfterGathering(almost), Is.EqualTo("모이라에게 돌아가 점화 배우기"));
             Assert.That(ready.NextAfterGathering(default), Is.Null);
             Assert.That(Read().NextAfterGathering(ready), Is.Null);
@@ -736,7 +763,9 @@ namespace Workerborn.Tests
             var traveler = VillageState.CreatePlayer(rules, default);
             traveler.BeginFirstWalk();
             Assert.That(traveler.RequestsClockPause, Is.True);
-            Assert.That(traveler.TryGetQuestWalk(quest.Id, out var progress), Is.True);
+            Assert.That(traveler.Opening, Is.EqualTo(WalkOpening.LookAround));
+            Assert.That(traveler.LookedAround(), Is.True);
+            var progress = traveler.BeginQuestWalk(quest.Id);
             Assert.That(traveler.PassQuestWalkCheckpoint(progress, 0, true, true), Is.True);
             Assert.That(traveler.RequestsClockPause, Is.True);
             Assert.That(traveler.TryAcceptCampWork(rules.Story.campLeaderId), Is.True);
@@ -818,6 +847,37 @@ namespace Workerborn.Tests
                     ? QuestWalkPhase.Walking : state.CanBeginCampWork && progress.checkpoint == checkpoints
                     ? QuestWalkPhase.FollowUp : QuestWalkPhase.Inactive
             });
+        }
+
+        [Test]
+        public void LookingAroundAndRejoiningSurviveSaveWithoutReplayingTheOpening()
+        {
+            var rules = Rules();
+            ConfigureFirstWalk(rules, "road");
+            rules.Walks["road"].TeachMovement = true;
+            var first = VillageState.CreatePlayer(rules, default);
+            first.BeginFirstWalk();
+            Assert.That(first.Opening, Is.EqualTo(WalkOpening.LookAround));
+            Assert.That(first.IsQuestWalkActive("road"), Is.False);
+            Assert.That(QuestProgress.StatusFor(first, VillageQuestPage.CampWork, null), Is.EqualTo(QuestProgressStatus.Inactive));
+            var restored = VillageState.Restore(first.Export(), rules);
+            Assert.That(restored.Opening, Is.EqualTo(WalkOpening.LookAround));
+            Assert.That(restored.TryGetQuestWalk("road", out var before), Is.True);
+            Assert.That(restored.PassQuestWalkCheckpoint(before, 0, true, true), Is.False);
+            Assert.That(restored.LookedAround(), Is.True);
+            Assert.That(restored.LookedAround(), Is.False);
+            var ready = VillageState.Restore(restored.Export(), rules);
+            ready.BeginFirstWalk();
+            Assert.That(ready.Opening, Is.EqualTo(WalkOpening.Rejoin));
+            Assert.That(QuestProgress.StatusFor(ready, VillageQuestPage.CampWork, null), Is.EqualTo(QuestProgressStatus.Active));
+            Assert.That(ready.IsQuestWalkActive("road"), Is.False);
+            var walk = ready.BeginQuestWalk("road");
+            Assert.That(ready.ConfirmQuestWalkLine(walk, 1), Is.True);
+            var ongoing = VillageState.Restore(ready.Export(), rules);
+            ongoing.BeginFirstWalk();
+            Assert.That(ongoing.Opening, Is.EqualTo(WalkOpening.None));
+            Assert.That(ongoing.IsQuestWalkActive("road"), Is.True);
+            Assert.That(ongoing.TryGetQuestWalk("road", out var line) && line.nextLine == 1, Is.True);
         }
 
         [Test]

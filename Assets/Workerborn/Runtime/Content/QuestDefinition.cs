@@ -68,6 +68,7 @@ namespace Workerborn
             rules.Walks.Add(id, new QuestWalkRule
             {
                 CheckpointCount = walkAndTalk.Count,
+                TeachMovement = kind == QuestKind.CampArrival && walkAndTalk.StartOnFirstEntry,
                 Phase = WalkPhase
             });
             if (walkAndTalk.StartOnFirstEntry)
@@ -154,7 +155,6 @@ namespace Workerborn
         [SerializeField] private bool autoAdvance;
         [SerializeField, Range(.1f, 1f)] private float walkPace = 1f;
         [SerializeField] private bool hideHud;
-        [SerializeField, Min(0)] private float cameraDistance;
         [SerializeField] private float cameraPitchOffset;
         [SerializeField, Min(0)] private float revealSeconds;
         [SerializeField, Tooltip("Keep the event active at the destination while this topic awaits a response. None ends the event on arrival.")]
@@ -173,7 +173,6 @@ namespace Workerborn
         internal bool AutoAdvance => autoAdvance;
         internal float Pace => walkPace > 0f ? walkPace : 1f;
         internal bool HideHud => hideHud;
-        internal float CameraDistance => cameraDistance;
         internal float CameraPitchOffset => cameraPitchOffset;
         internal float RevealSeconds => revealSeconds;
         internal bool CanFollowUpAt(DialogueQuestStage stage) => (followUpStages & stage) != 0;
