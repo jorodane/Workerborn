@@ -201,6 +201,7 @@ namespace Workerborn
             toastStartedAt = Time.unscaledTime;
             toastText.text = message;
             toast.alpha = toastInitialAlpha;
+            if (CookingOpen) toast.transform.SetAsLastSibling();
             toast.gameObject.SetActive(true);
             string shortMessage = message.Length > 42 ? message.Substring(0, 41) + "…" : message;
             if (lastLoggedMessage != message)
@@ -310,6 +311,15 @@ namespace Workerborn
             if (AppearanceUiConcealed || CharacterCreationFlow.BlocksGameplay || WorkerbornInput.Current == null || game == null ||
                 game.State.HasDepartedForIncarnation || game.IsWorldTransitioning)
                 return;
+            if (CookingOpen)
+            {
+                if (WorkerbornInput.Pressed("Gameplay/Cancel"))
+                {
+                    var kitchen = (CookingWindowView)views["kitchen"];
+                    if (!kitchen.Back()) CloseWindow(kitchen.Id);
+                }
+                return;
+            }
             bool hasPointer = WorkerbornInput.TryGetPointerPosition(out var cursor);
             if (hasPointer && !game.AwaitingWorldCommand &&
                 (WorkerbornInput.Pressed("Gameplay/Interact") || WorkerbornInput.Pressed("Camera/OrbitRight")))
@@ -329,7 +339,7 @@ namespace Workerborn
                 return;
             }
 
-            if (game.DialogueBlocksInput || game.WorldToolInput || CookingOpen)
+            if (game.DialogueBlocksInput || game.WorldToolInput)
                 return;
             if (WorkerbornInput.Pressed("Gameplay/Inventory"))
                 ToggleWindow("inventory");
@@ -491,6 +501,7 @@ namespace Workerborn
             }
             if (IsHoldingItem && !disabledHint)
                 verb = Measuring ? null : HeldTransferHint(target);
+            if (CookingOpen && !disabledHint) verb = null;
             bool show = !string.IsNullOrEmpty(verb) && skillShortcutGhost == null;
             hoverTip.gameObject.SetActive(show);
             if (show)
@@ -684,7 +695,6 @@ namespace Workerborn
             for (int index = windowFocus.Count - 1; index >= 0; index--)
             {
                 var view = windowFocus[index];
-                if (view is CookingWindowView kitchen && kitchen.IsOpen && kitchen.CloseBook()) return true;
                 if (view == null || !view.IsOpen)
                 {
                     windowFocus.RemoveAt(index);

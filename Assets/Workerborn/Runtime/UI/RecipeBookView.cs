@@ -71,7 +71,10 @@ namespace Workerborn
             var dish = list.ElementAtOrDefault(index);
             heading.text = dish?.title ?? "아직 배운 조리법이 없다.";
             text.text = dish == null ? "" : dish.Directions(rules);
-            page.text = dish == null ? "" : $"{index + 1} / {list.Length}";
+            previous.gameObject.SetActive(list.Length > 1);
+            next.gameObject.SetActive(list.Length > 1);
+            page.gameObject.SetActive(list.Length > 1);
+            page.text = $"{index + 1} / {list.Length}";
             previous.Bind("‹", () => { index--; Refresh(); }, index > 0);
             next.Bind("›", () => { index++; Refresh(); }, index + 1 < list.Length);
             if (choose != null)

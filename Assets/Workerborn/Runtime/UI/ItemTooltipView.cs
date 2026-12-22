@@ -32,10 +32,13 @@ namespace Workerborn
             {
                 string material = contents.Empty ? "비어 있음" : kitchen?.Name(contents.id) ?? contents.id;
                 info += $"\n{material}   {contents.ml:N0} / {item.CapacityMl:N0} mL  ({VesselGauge.Percent(contents.ml, item.CapacityMl)})";
+                if (contents.Mixed)
+                    foreach (var part in contents.parts)
+                        info += $"\n{kitchen?.Name(part.id) ?? part.id}   {part.ml:N0} mL  ({VesselGauge.Percent(part.ml, contents.ml)})";
             }
-            if (kitchen?.Dish(contents.id) is { } dish)
+            if (Game?.State?.Edible(contents) == true)
             {
-                info += $"\n포만감 +{Mathf.CeilToInt(dish.fullness * (float)contents.ml / kitchen.servingMl)}";
+                info += $"\n포만감 +{System.Math.Ceiling(Game.State.Serving(contents).Fullness)}";
                 if (contents.ingredients is { Length: > 0 })
                     info += "\n재료  " + string.Join(", ", System.Array.ConvertAll(contents.ingredients, kitchen.Name));
             }

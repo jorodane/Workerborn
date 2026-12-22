@@ -23,6 +23,7 @@ namespace Workerborn
         {
             VesselContents.Snow => new Color32(226, 246, 255, 255),
             VesselContents.Water => new Color32(84, 195, 213, 255),
+            VesselContents.Mixture => new Color32(139, 208, 172, 255),
             _ => new Color32(245, 172, 80, 255)
         };
 
@@ -104,13 +105,13 @@ namespace Workerborn
             verb = Label("Activity", root, font, Start, 104, Span, 24, 16, ink, TextAlignmentOptions.Center);
         }
 
-        internal void Show(Vector2 size, bool kitchen, string title, string id, Sprite sprite)
+        internal void Show(Vector2 size, string title, string id, Sprite sprite)
         {
             root.gameObject.SetActive(true);
             root.SetAsLastSibling();
-            float width = kitchen ? size.x * .42f : size.x - 20;
+            float width = size.x - 20;
             root.localScale = Vector3.one * Mathf.Min(1, width / Width, size.y / 220);
-            root.anchoredPosition = kitchen ? new Vector2(-size.x * .28f, size.y * .06f) : new Vector2(0, -size.y * .24f);
+            root.anchoredPosition = new Vector2(0, -size.y * .24f);
             heading.text = title;
             material = id;
             icon.sprite = sprite;

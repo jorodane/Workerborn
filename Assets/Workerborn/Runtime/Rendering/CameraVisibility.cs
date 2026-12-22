@@ -26,6 +26,7 @@ namespace Workerborn
         [SerializeField, Min(.01f)]
         private float fadeInSeconds = .28f;
         private Camera view;
+        private VillageCameraRig rig;
         private int cameraOpacityProperty;
         private readonly HashSet<Renderer> hidden = new HashSet<Renderer>();
         private readonly RaycastHit[] sightHits = new RaycastHit[64];
@@ -74,7 +75,11 @@ namespace Workerborn
             cameraOpacityProperty = Shader.PropertyToID("_CameraOpacity");
         }
 
-        public void Initialize(Transform followedPlayer) => player = followedPlayer;
+        public void Initialize(Transform followedPlayer)
+        {
+            player = followedPlayer;
+            rig = GetComponent<VillageCameraRig>();
+        }
         private void OnEnable()
         {
             RenderPipelineManager.beginCameraRendering += BeginCamera;
@@ -89,6 +94,7 @@ namespace Workerborn
 
         public void RefreshVisibility()
         {
+            if (rig == null) TryGetComponent(out rig);
             hidden.Clear();
             hiddenProps.Clear();
             if (player == null)
@@ -165,7 +171,7 @@ namespace Workerborn
             float padding = containmentPadding + fadeLeadDistance + (view != null ? view.nearClipPlane : .08f);
             foreach (var target in WorldInteractable.Active)
             {
-                if (target == null || !target.CanInteract || target.GetComponent<CapsuleCollider>() != null)
+                if (target == null || rig != null && target == rig.KitchenFocus || !target.CanInteract || target.GetComponent<CapsuleCollider>() != null)
                     continue;
                 var renderers = target.GetComponentsInChildren<Renderer>();
                 Bounds bounds = default;
@@ -269,9 +275,16 @@ namespace Workerborn
             if (camera != view)
                 return;
             Restore();
+            var hearth = rig != null ? rig.KitchenFocus : null;
             foreach (var pair in states)
-                if (pair.Key != null && pair.Value.Opacity < 1)
+                if (pair.Key != null && pair.Value.Opacity < 1 &&
+                    (hearth == null || !pair.Key.transform.IsChildOf(hearth.transform)))
                     ApplyProperties(pair.Key, pair.Value.Opacity);
+            // The crossbar passes directly over the opening. Only omit it in
+            // this camera, leaving the pot, ingredients, flame and hands intact.
+            if (hearth != null)
+                foreach (var part in hearth.Stand)
+                    if (part != null) ApplyProperties(part, 0f);
         }
 
         private void ApplyProperties(Renderer renderer, float opacity)

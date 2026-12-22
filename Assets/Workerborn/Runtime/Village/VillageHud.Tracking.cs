@@ -119,7 +119,7 @@ namespace Workerborn
             }
             bool aiming = game.Worker.AimingTimberThrow && !game.ControlsBlocked && skillShortcutGhost == null &&
                 game.Targeting != null && game.IsTimberGround(TimberLocation.Planar(game.Worker.StandingPosition));
-            trackingGuide?.Display(game, aiming ? null : DisplayedTrackingTarget);
+            trackingGuide?.Display(game, aiming || CookingOpen ? null : DisplayedTrackingTarget);
             trackingGuide?.DisplayThrow(game, aiming, game.Targeting != null ? game.Targeting.ThrowAim : TimberThrowAim.None);
         }
 

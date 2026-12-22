@@ -6,7 +6,7 @@ namespace Workerborn
     public enum CookingAction
     {
         PourWater, RefillWater, Add, Pour, Season, Undo, Begin, Gesture,
-        Portion, PortionAll, FillWater, Pack, Mount, Discard, TakeLadle, Melt, Draw, TakeJug, CookLonger
+        Portion, PortionAll, FillWater, Pack, Mount, Discard, TakeLadle, Melt, Draw, TakeJug, CookLonger, TakeBowl, Drink
     }
 
     [Serializable]
@@ -52,6 +52,9 @@ namespace Workerborn
             if (cmd.revision != pot.revision || pot.revision == int.MaxValue)
                 return Result(false, "솥의 내용물이 바뀌었다. 다시 확인하자.");
 
+            if (cmd.action == CookingAction.Drink)
+                return TryDrink(cmd.entry, cmd.expected, cmd.amount);
+
             var bag = Inventory.Copy();
             string error = Cook(rules, cmd, pot, bag, IsLit(fires[index]));
             if (error != null) return Result(false, error);
@@ -81,8 +84,8 @@ namespace Workerborn
                 pot.vessel = item.ItemId;
                 if (!item.Condition.contents.Empty)
                 {
-                    if (rules.CanPour(item.Condition.contents.id)) pot.inputs = new[] { item.Condition.contents };
-                    else pot.output = item.Condition.contents;
+                    if (rules.Dish(item.Condition.contents.id) is { pourable: false }) pot.output = item.Condition.contents;
+                    else pot.inputs = item.Condition.contents.Portions().ToArray();
                 }
                 return null;
             }
@@ -90,6 +93,12 @@ namespace Workerborn
             {
                 if (!bag.TryAdd(rules.ladle, 1)) return "가방에 국자를 놓을 자리가 없다.";
                 pot.ladleTaken = true;
+                return null;
+            }
+            if (cmd.action == CookingAction.TakeBowl && pot.supplied && pot.bowls > 0)
+            {
+                if (!bag.TryAdd(rules.bowl, 1)) return noSpace;
+                pot.bowls--;
                 return null;
             }
             if (cmd.action == CookingAction.TakeJug && pot.supplied && !pot.jugTaken)
@@ -110,11 +119,16 @@ namespace Workerborn
             if (!pot.Mounted) return "먼저 솥을 걸어야 한다.";
             if (cmd.action == CookingAction.Draw && pot.Drawable(rules))
             {
-                if (amount < 1 || amount > pot.Volume) return missing;
-                var liquid = pot.Mixture(pot.inputs[0].id);
-                if (!Fill(liquid.Take(amount), cmd.entry)) return noSpace;
-                pot.inputs = liquid.Empty ? Array.Empty<VesselContents>() : new[] { liquid };
-                pot.addedSaltMg = 0;
+                // Only the liquid leaves the pot. Whole ingredients stay intact.
+                var mixture = VesselContents.Mix(pot.inputs.Where(i => rules.CanPour(i.id)));
+                if (amount < 1 || amount > mixture.ml) return missing;
+                int seasoning = (int)((long)pot.addedSaltMg * amount / pot.Volume);
+                var portion = mixture.Take(amount);
+                portion.Season(seasoning);
+                if (!Fill(portion, cmd.entry)) return noSpace;
+                var solids = pot.inputs.Where(i => !rules.CanPour(i.id));
+                pot.inputs = solids.Concat(mixture.Portions()).ToArray();
+                pot.addedSaltMg -= seasoning;
                 return null;
             }
             if (cmd.action == CookingAction.Pack)
@@ -130,6 +144,24 @@ namespace Workerborn
                 pot.output = default;
                 pot.step = pot.addedSaltMg = 0;
                 pot.recipe = null;
+                return null;
+            }
+            if (cmd.action == CookingAction.Pour && !pot.Cooking)
+            {
+                if (item == null || item.Spec.CapacityMl <= 0) return missing;
+                var condition = item.Condition;
+                var incoming = pot.output;
+                if (amount > pot.Capacity - pot.Volume ||
+                    !VesselTransfer.Move(ref condition.contents, ref incoming, pot.Capacity, amount)) return missing;
+                // Topping up the same finished dish keeps it ready. Adding
+                // another material starts a batch with the original dish intact.
+                if (pot.Ready && !incoming.Mixed) pot.output = incoming;
+                else
+                {
+                    pot.output = default;
+                    pot.inputs = pot.inputs.Concat(incoming.Portions()).ToArray();
+                }
+                bag.SetCondition(item, condition);
                 return null;
             }
             if (pot.Ready)
@@ -181,12 +213,6 @@ namespace Workerborn
                     if (item == null || item.Spec.IngredientMl <= 0 || amount <= 0 ||
                         amount > pot.Capacity / item.Spec.IngredientMl || !bag.TryRemoveAt(item.Id, amount)) return missing;
                     return Add(new VesselContents { id = item.ItemId, ml = item.Spec.IngredientMl * amount });
-                case CookingAction.Pour:
-                    if (item == null || !rules.CanPour(item.Condition.contents.id) || amount <= 0 || amount > item.Condition.contents.ml) return missing;
-                    var contents = item.Condition.contents;
-                    var part = contents.Take(amount);
-                    bag.SetCondition(item, new EquipmentCondition { contents = contents });
-                    return Add(part);
                 case CookingAction.Season:
                     if (amount != 1 || !pot.CanSeason ||
                         item?.ItemId != ItemIds.Salt || !bag.TryRemoveAt(item.Id, amount)) return missing;
@@ -195,7 +221,7 @@ namespace Workerborn
                 case CookingAction.Undo:
                     if (pot.inputs.Length == 0) return missing;
                     var last = pot.inputs[pot.inputs.Length - 1];
-                    if (last.id == VesselContents.Water && pot.supplied && !pot.jugTaken && pot.waterMl + last.ml <= rules.waterCapacityMl)
+                    if (last.id == VesselContents.Water && last.saltMg == 0 && pot.supplied && !pot.jugTaken && pot.waterMl + last.ml <= rules.waterCapacityMl)
                         pot.waterMl += last.ml;
                     else if (rules.CanPour(last.id))
                     {

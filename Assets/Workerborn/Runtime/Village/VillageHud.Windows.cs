@@ -207,7 +207,7 @@ namespace Workerborn
                 bool document = game.State.TryGetDocumentPage(item.ItemId, out _);
                 var spec = item.Spec;
                 string use = document ? "펼치기" : spec.TaughtSkill.HasValue ? "읽기" :
-                    spec.EquipmentSlot != EquipmentSlot.None ? "장착" : game.State.CanConsume(item) ? (item.Condition.contents.id == VesselContents.Water ? "마시기" : "먹기") : spec.HealthRestore > 0 ? "사용" : null;
+                    spec.EquipmentSlot != EquipmentSlot.None ? "장착" : game.State.CanConsume(item) ? (game.State.Drinkable(item.Condition.contents) ? "마시기" : "먹기") : spec.HealthRestore > 0 ? "사용" : null;
                 if (use != null)
                     actions.Add(new WorldContextAction(use, UseSelectedInventoryItem,
                         blockedReason: () => UseItemObstacle(game.State.CarriedItem(item.Id))));

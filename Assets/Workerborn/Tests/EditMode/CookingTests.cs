@@ -106,6 +106,116 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void MeasuredDrinksRespectTheHeldSnapshotAndFullnessLimit()
+        {
+            var s = Start();
+            s.Rules.Nutrition.fullnessCapacity = 6;
+            Do(s, CookingAction.TakeJug);
+            var jug = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.WaterJug);
+            Assert.That(s.DrinkLimit(jug), Is.EqualTo(300));
+            Assert.That(s.TryEatFood(jug.Id), Is.False);
+            var cmd = Command(s, CookingAction.Drink, 150, jug.Id);
+            cmd.expected = jug.Condition.contents;
+            Assert.That(s.TryCook(cmd, Point), Is.True);
+            Assert.That(s.Fullness, Is.EqualTo(3));
+            Assert.That(s.Inventory.Find(jug.Id).Condition.contents.ml, Is.EqualTo(1650));
+            Assert.That(s.TryCook(cmd, Point), Is.False, "Replaying a partial sip");
+            cmd.expected = s.Inventory.Find(jug.Id).Condition.contents;
+            foreach (int invalid in new[] { -1, 0, 151, 1800 })
+            {
+                cmd.amount = invalid;
+                Assert.That(s.TryCook(cmd, Point), Is.False);
+            }
+            cmd.amount = 150;
+            Assert.That(s.TryCook(cmd, Point), Is.True);
+            Assert.That(s.Fullness, Is.EqualTo(6));
+            Assert.That(s.DrinkLimit(s.Inventory.Find(jug.Id)), Is.Zero);
+            Assert.That(s.Inventory.Find(jug.Id).Condition.contents.ml, Is.EqualTo(1500));
+            Assert.That(s.KitchenAt(Point).Volume, Is.Zero);
+        }
+
+        [Test]
+        public void PartialSoupDrinkAndInventoryEatingConsumeTheSameServing()
+        {
+            var s = Start();
+            MakeSoup(s);
+            var bowl = s.Inventory.Entries.First(e => e.ItemId == ItemIds.Bowl);
+            var drink = Command(s, CookingAction.Drink, 120, bowl.Id);
+            drink.expected = bowl.Condition.contents;
+            Assert.That(s.TryCook(drink, Point), Is.True);
+            Assert.That(s.Fullness, Is.EqualTo(8));
+            var saved = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(saved.Inventory.Find(bowl.Id).Condition.contents.ml, Is.EqualTo(180));
+            Assert.That(saved.TryEatFood(bowl.Id), Is.True);
+            Assert.That(saved.Fullness, Is.EqualTo(20));
+            Assert.That(saved.Inventory.Find(bowl.Id).Condition.contents.Empty, Is.True);
+            Assert.That(saved.Inventory.Count(ItemIds.Bowl), Is.EqualTo(4));
+        }
+
+        [Test]
+        public void SwappingDirectionLeavesWholeIngredientsAndPreservesSeasoning()
+        {
+            var s = Start();
+            Do(s, CookingAction.TakeBowl);
+            int bowl = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Bowl).Id;
+            Assert.That(s.KitchenAt(Point).bowls, Is.EqualTo(3));
+            Do(s, CookingAction.Add, 1);
+            Do(s, CookingAction.PourWater, 300);
+            Assert.That(s.Inventory.TryAdd(ItemIds.Salt, 1), Is.True);
+            Do(s, CookingAction.Season, 1);
+            Do(s, CookingAction.Draw, 130, bowl);
+            var pot = s.KitchenAt(Point);
+            var held = s.Inventory.Find(bowl);
+            Assert.That(pot.Count(ItemIds.Mushroom), Is.EqualTo(100));
+            Assert.That(pot.PlanTransfer(s.Rules.Kitchen, held, false, out var draw, out var material), Is.Null);
+            Assert.That(material, Is.EqualTo(VesselContents.Water));
+            Assert.That(draw.Limit, Is.EqualTo(170));
+            Assert.That(pot.PlanTransfer(s.Rules.Kitchen, held, true, out var pour, out _), Is.Null);
+            Assert.That(pour.Limit, Is.EqualTo(130));
+            Assert.That(s.TryCook(Command(s, CookingAction.Draw, 171, bowl), Point), Is.False);
+            Do(s, CookingAction.Pour, 130, bowl);
+            Assert.That(s.KitchenAt(Point).Salt, Is.EqualTo(1000));
+            Do(s, CookingAction.Begin);
+            Do(s, CookingAction.Gesture, path: Slice);
+            Do(s, CookingAction.Gesture, path: Stir);
+            var before = s.KitchenAt(Point).output;
+            Do(s, CookingAction.Portion, 102, bowl);
+            Do(s, CookingAction.Pour, 102, bowl);
+            Assert.That(s.KitchenAt(Point).output, Is.EqualTo(before));
+            Assert.That(s.Inventory.Find(bowl).Condition.contents.Empty, Is.True);
+            Do(s, CookingAction.TakeJug);
+            int jug = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.WaterJug).Id;
+            Do(s, CookingAction.Pour, 100, jug);
+            var blend = s.KitchenAt(Point);
+            Assert.That(blend.Count(VesselContents.Water), Is.EqualTo(100));
+            Assert.That(blend.Count(before.id), Is.EqualTo(400));
+            Assert.That(blend.Salt, Is.EqualTo(1000));
+            Do(s, CookingAction.Draw, 250, bowl);
+            var half = s.Inventory.Find(bowl).Condition.contents;
+            Assert.That(half.AmountOf(before.id), Is.EqualTo(200));
+            Assert.That(half.AmountOf(VesselContents.Water), Is.EqualTo(50));
+            Assert.That(half.saltMg, Is.EqualTo(500));
+            Assert.That(s.KitchenAt(Point).Salt, Is.EqualTo(500));
+        }
+
+        [Test]
+        public void SoupSavedAfterTheOldSliceStepCanFinishWithASingleStir()
+        {
+            var s = Start();
+            Do(s, CookingAction.Add, 1);
+            Do(s, CookingAction.PourWater, 300);
+            Do(s, CookingAction.Begin);
+            Do(s, CookingAction.Gesture, path: Slice);
+            var old = s.Export();
+            s.Rules.Kitchen.recipes[0].steps = new[] { new CookingStep { motion = CookingMotion.Stir } };
+            var resumed = VillageState.Restore(old, s.Rules);
+            Assert.That(old.fires.Single().kitchen.step, Is.EqualTo(1));
+            Assert.That(resumed.KitchenAt(Point).step, Is.Zero);
+            Do(resumed, CookingAction.Gesture, path: Stir);
+            Assert.That(resumed.KitchenAt(Point).output.ml, Is.EqualTo(400));
+        }
+
+        [Test]
         public void CookingAndTastingUseTheRecipesOwnDonenessAndActualVesselVolume()
         {
             var state = Start();

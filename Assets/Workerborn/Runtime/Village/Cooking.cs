@@ -118,58 +118,6 @@ namespace Workerborn
         }
     }
 
-    // Volume is measured in whole millilitres. A divided serving carries its
-    // share of the salt and its source ingredients, including those in stock.
-    [Serializable]
-    public struct VesselContents : IEquatable<VesselContents>
-    {
-        public const string Water = "water";
-        public const string Snow = "snow";
-        public string id;
-        public int ml, saltMg;
-        public string[] ingredients;
-        public IngredientState[] preparation;
-        internal bool Empty => ml == 0;
-        internal bool HasIngredient(string item) => id == item || Array.IndexOf(ingredients ?? Array.Empty<string>(), item) >= 0;
-        internal Seasoning Seasoning => ml <= 0 ? Seasoning.None :
-            saltMg < 4 * ml ? Seasoning.Mild : saltMg <= 8 * ml ? Seasoning.Balanced :
-            saltMg <= 12 * ml ? Seasoning.Salty : Seasoning.Excessive;
-
-        internal string Taste => Seasoning switch
-        {
-            Seasoning.Mild => "담백한 맛",
-            Seasoning.Balanced => "알맞은 간",
-            Seasoning.Salty => "짭짤한 맛",
-            Seasoning.Excessive => "너무 짠맛",
-            _ => ""
-        };
-
-        internal bool Valid(int capacity) => ml > 0 && ml <= capacity && !string.IsNullOrWhiteSpace(id) &&
-            (preparation == null || preparation.Length <= 64 && Array.TrueForAll(preparation, r =>
-                !string.IsNullOrEmpty(r.id) && r.id.Length <= 80 && r.cooked is >= 0 and <= 100)) &&
-            id.Length <= 80 && saltMg >= 0 && saltMg <= 100L * ml && (ingredients?.Length ?? 0) <= 64 &&
-            (ingredients == null || Array.TrueForAll(ingredients, x => !string.IsNullOrEmpty(x) && x.Length <= 80));
-
-        internal VesselContents Take(int amount)
-        {
-            if (amount <= 0 || amount > ml) throw new ArgumentOutOfRangeException(nameof(amount));
-            var portion = this;
-            portion.ml = amount;
-            portion.saltMg = (int)((long)saltMg * amount / ml);
-            ml -= amount;
-            saltMg -= portion.saltMg;
-            if (ml == 0) this = default;
-            return portion;
-        }
-
-        public bool Equals(VesselContents other) => ml == other.ml && (ml == 0 ||
-            id == other.id && saltMg == other.saltMg &&
-            (preparation ?? Array.Empty<IngredientState>()).SequenceEqual(other.preparation ?? Array.Empty<IngredientState>()) &&
-            (ingredients ?? Array.Empty<string>()).SequenceEqual(other.ingredients ?? Array.Empty<string>()));
-        public override bool Equals(object obj) => obj is VesselContents other && Equals(other);
-        public override int GetHashCode() => ml == 0 ? 0 : HashCode.Combine(id, ml, saltMg);
-    }
-
     [Serializable]
     public sealed class IngredientRatio
     {
@@ -265,7 +213,7 @@ namespace Workerborn
             FoodFlavor.Fresh => "산뜻한 맛", _ => "순한 맛"
         };
 
-        internal bool ValidFor(bool mixed = false) => !string.IsNullOrWhiteSpace(id) && id.Length <= 80 && id != VesselContents.Water && id != VesselContents.Snow &&
+        internal bool ValidFor(bool mixed = false) => !string.IsNullOrWhiteSpace(id) && id.Length <= 80 && id != VesselContents.Water && id != VesselContents.Snow && id != VesselContents.Mixture &&
             Enum.IsDefined(typeof(CookingCategory), category) && heatPerPass is >= 0 and <= 100 &&
             batchMl is >= 0 and <= KitchenRules.Limit &&
             !string.IsNullOrWhiteSpace(title) && minimumMl is > 0 and <= KitchenRules.Limit &&
@@ -342,9 +290,16 @@ namespace Workerborn
 
         internal bool Liquid(string id) => id == VesselContents.Water || Dish(id)?.pourable == true;
 
-        internal bool CanPour(string id) => id == VesselContents.Snow || Liquid(id);
+        // A vessel can hold materials outside the food catalogue. Only
+        // discrete inventory ingredients have to stay in whole units.
+        internal bool CanPour(string id) => !string.IsNullOrEmpty(id) && id != VesselContents.Mixture &&
+            (!ItemCatalog.Contains(id) || ItemCatalog.Get(id).IngredientMl == 0);
 
-        internal string Name(string id) => id == VesselContents.Water ? "물" : id == VesselContents.Snow ? "눈" : Dish(id)?.title ??
+        internal string Describe(VesselContents contents, bool quantities = false) =>
+            string.Join(" + ", contents.Portions().Select(c => Name(c.id) + (quantities ? $" {c.ml:N0} mL" : "")));
+
+        internal string Name(string id) => id == VesselContents.Water ? "물" : id == VesselContents.Snow ? "눈" :
+            id == VesselContents.Mixture ? "혼합물" : Dish(id)?.title ??
             (ItemCatalog.Contains(id) ? ItemCatalog.Get(id).Name : id);
 
         internal DishRecipe Match(KitchenState pot)
@@ -353,6 +308,7 @@ namespace Workerborn
                 if (Supports(recipe, pot.vessel) && recipe.Matches(pot)) return recipe;
             // A mixed soup needs at least one liquid and one solid ingredient.
             if (Supports(mixedDish, pot.vessel) && pot.Volume >= mixedDish.minimumMl &&
+                pot.inputs.All(x => Liquid(x.id) || !CanPour(x.id)) &&
                 pot.inputs.Any(x => Liquid(x.id)) &&
                 pot.inputs.Any(x => ItemCatalog.Contains(x.id) && ItemCatalog.Get(x.id).IngredientMl > 0))
                 return mixedDish;
@@ -382,8 +338,45 @@ namespace Workerborn
         internal bool Ready => !output.Empty;
         internal KitchenState Copy() => (KitchenState)MemberwiseClone();
         internal int Count(string id) => inputs.Where(x => x.id == id).Sum(x => x.ml);
-        internal bool Drawable(KitchenRules rules) => !Ready && !Cooking && inputs.Length > 0 &&
-            rules.CanPour(inputs[0].id) && inputs.All(i => i.id == inputs[0].id);
+        internal string DrawId(KitchenRules rules)
+        {
+            if (Cooking) return null;
+            if (Ready) return output.id;
+            string liquid = null;
+            foreach (var input in inputs)
+            {
+                if (!rules.CanPour(input.id)) continue;
+                if (liquid != null && input.id != liquid) return VesselContents.Mixture;
+                liquid = input.id;
+            }
+            return liquid;
+        }
+
+        internal bool Drawable(KitchenRules rules) => !Ready && DrawId(rules) != null;
+
+        internal string PlanTransfer(KitchenRules rules, InventoryEntry hand, bool pour,
+            out TransferMeasure measure, out string material)
+        {
+            var held = hand.Condition.contents;
+            material = pour ? held.id : DrawId(rules);
+            int available = pour ? Capacity - Volume : Ready ? output.ml :
+                inputs.Where(i => rules.CanPour(i.id)).Sum(i => i.ml);
+            measure = new TransferMeasure(hand.Spec.CapacityMl, held.ml, available, pour);
+            if (!Mounted) return "먼저 솥을 걸어야 한다.";
+            if (Cooking) return "아직 조리 중이다.";
+            if (pour)
+            {
+                if (held.Empty) return "용기가 비어 있다.";
+                if (measure.Limit <= 0) return "솥에 더 들어갈 자리가 없다.";
+            }
+            else
+            {
+                if (material == null) return "지금은 솥에서 덜어낼 수 없다.";
+                if (measure.Limit <= 0) return "용기에 더 담을 공간이 없다.";
+            }
+            return null;
+        }
+
         internal int Salt => addedSaltMg + inputs.Sum(x => x.saltMg);
         internal bool CanSeason => Volume > 0 && Salt + 1000 <= 20 * Volume;
         internal VesselContents Mixture(string result, bool includeInputs = false) => new VesselContents
@@ -403,7 +396,7 @@ namespace Workerborn
                 return false;
             foreach (var input in inputs)
             {
-                if (!input.Valid(Capacity)) return false;
+                if (input.Mixed || !input.Valid(Capacity)) return false;
                 if (rules.CanPour(input.id)) continue;
                 if (!ItemCatalog.Contains(input.id) || ItemCatalog.Get(input.id).IngredientMl <= 0 ||
                     input.ml % ItemCatalog.Get(input.id).IngredientMl != 0) return false;

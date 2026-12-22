@@ -175,6 +175,11 @@ namespace Workerborn
         {
             RightClickThisFrame = false;
             IsOrbiting = false;
+            if (KitchenFocus != null)
+            {
+                ResetOrbit();
+                return;
+            }
             bool editing = EditingAppearance;
             if (editing && !(profileEditor != null ? profileEditor.AllowsEditorInput : game.AppearanceCameraAllowed))
             {
@@ -296,11 +301,44 @@ namespace Workerborn
             UpdatePose();
         }
 
-        internal CampfireView KitchenFocus { get; set; }
-        private float cookingShot;
+        internal CampfireView KitchenFocus { get; private set; }
+        private float kitchenApproach, drinkLift;
+
+        internal void SetKitchenShot(CampfireView station, float approach = 0, float lift = 0)
+        {
+            KitchenFocus = station;
+            kitchenApproach = approach;
+            drinkLift = lift;
+            if (target != null) UpdatePose();
+        }
+
+        // Keep the character's side of the hearth, independent of orbit yaw,
+        // the stand's placement rotation and the cook's animated head bob.
+        private void FrameKitchen()
+        {
+            focus = KitchenFocus.Rim;
+            var eye = AppearanceHeadFocus;
+            var heading = Vector3.ProjectOnPlane(focus - eye, Vector3.up);
+            var forward = heading.sqrMagnitude > .001f ? heading.normalized : target.forward;
+            float scale = KitchenFocus.transform.lossyScale.x;
+            var from = eye + forward * .23f;
+            var lean = focus + (Vector3.up * .69f - forward * .44f) * scale;
+            var position = Vector3.Lerp(from, lean, kitchenApproach);
+            // Leave the bottom third clear for the quantities and actions.
+            float offset = Mathf.Atan(.18f * Mathf.Tan(cameraComponent.fieldOfView * .5f * Mathf.Deg2Rad));
+            float down = (Mathf.Atan2(.69f, .44f) + offset) * Mathf.Rad2Deg * kitchenApproach;
+            position = Vector3.Lerp(position, eye + forward * .12f, drinkLift);
+            down = Mathf.Lerp(down, 21f, drinkLift);
+            transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward) * Quaternion.Euler(down, 0, 0));
+        }
 
         private void UpdatePose()
         {
+            if (KitchenFocus != null)
+            {
+                FrameKitchen();
+                return;
+            }
             Vector3 anchor = target.position;
             if (EditingAppearance && AppearanceActor is { } actor)
             {
@@ -317,19 +355,6 @@ namespace Workerborn
             float angle = Mathf.Clamp(pitch + walkPitchOffset * shot, pitchLimits.x, pitchLimits.y);
             Quaternion rotation = Quaternion.Euler(angle, yaw, 0f);
             float arm = walkCameraDistance > 0f ? Mathf.Lerp(distance, Mathf.Min(distance, walkCameraDistance), shot) : distance;
-            if (KitchenFocus != null)
-            {
-                cookingShot = TitleSettingsView.ReducedMotion ? 1 : Mathf.MoveTowards(cookingShot, 1, Time.unscaledDeltaTime * 3);
-                var point = KitchenFocus.Rim;
-                var heading = Vector3.ProjectOnPlane(anchor - point, Vector3.up);
-                if (heading.sqrMagnitude < .01f) heading = Vector3.forward;
-                Quaternion overhead = Quaternion.LookRotation(Quaternion.AngleAxis(24, Vector3.up) * heading.normalized, Vector3.up) *
-                    Quaternion.Euler(61, 0, 0);
-                rotation = Quaternion.Slerp(rotation, overhead, cookingShot);
-                arm = Mathf.Lerp(arm, 1.32f, cookingShot);
-                focus = Vector3.Lerp(focus, point - overhead * Vector3.up * .11f, cookingShot);
-            }
-            else cookingShot = 0;
             Vector3 position = focus + rotation * Vector3.back * arm;
             float floor = anchor.y + .2f;
             if (game?.CurrentInterior != null)

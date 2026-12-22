@@ -53,6 +53,7 @@ namespace Workerborn
             }
             Swirl(Surface + transform.forward);
         }
+        internal Renderer[] Stand { get; private set; } = System.Array.Empty<Renderer>();
         private int previewFrame = -1;
         private int dryVolume;
         internal Vector3 Rim => contents != null ? contents.Rim : transform.TransformPoint(Vector3.up * .79f);
@@ -75,7 +76,7 @@ namespace Workerborn
                 jugContents?.Show(VesselContents.Water, pot.waterMl, game.State.Rules.Kitchen.waterCapacityMl);
             }
             string material = pot.Ready ? pot.output.id : pot.inputs.Length == 1 ? pot.inputs[0].id :
-                pot.Drawable(game.State.Rules.Kitchen) ? pot.inputs[0].id : pot.recipe;
+                pot.DrawId(game.State.Rules.Kitchen) ?? pot.recipe;
             var rules = game.State.Rules.Kitchen;
             dryVolume = 0;
             foreach (var input in pot.inputs)
@@ -127,7 +128,8 @@ namespace Workerborn
             if (fire.cooking)
             {
                 if (game.Settings.CookingStand != null)
-                    Instantiate(game.Settings.CookingStand, view.transform, false);
+                    view.Stand = Instantiate(game.Settings.CookingStand, view.transform, false)
+                        .GetComponentsInChildren<Renderer>();
                 if (fire.kitchen?.Mounted == true && game.Settings.CookingPot != null)
                 {
                     var item = game.Settings.FindItem(fire.kitchen.vessel);

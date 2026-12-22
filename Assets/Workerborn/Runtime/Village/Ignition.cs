@@ -372,6 +372,16 @@ namespace Workerborn
                     if (ReferenceEquals(next, sources)) next = (HeatSource[])sources.Clone();
                     next[i].kitchen = Rules.Kitchen.NewStation();
                 }
+                // Old soup saves at step 1 were waiting for the stir after slicing.
+                // Preserve the batch and its revision without mutating a shared snapshot.
+                if (source.kitchen is { recipe: "mushroom_soup", step: 1 } batch &&
+                    Rules.Kitchen?.Dish(batch.recipe)?.steps is { Length: 1 } steps &&
+                    steps[0].motion == CookingMotion.Stir)
+                {
+                    if (ReferenceEquals(next, sources)) next = (HeatSource[])sources.Clone();
+                    next[i].kitchen = batch.Copy();
+                    next[i].kitchen.step = 0;
+                }
                 if (next[i].kitchen == null || !next[i].kitchen.Valid(Rules.Kitchen))
                     throw new ArgumentException("Invalid cooking station.");
             }

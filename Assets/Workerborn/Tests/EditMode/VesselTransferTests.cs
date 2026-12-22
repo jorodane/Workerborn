@@ -30,6 +30,101 @@ namespace Workerborn.Tests
         private static int Ladle(VillageState s) => s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Ladle).Id;
 
         [Test]
+        public void CopperAndTinKeepTheirVolumesAcrossInventoryPotAndSaveTransfers()
+        {
+            var s = Station();
+            Assert.That(s.Inventory.TryAdd(ItemIds.Bowl, 1, new EquipmentCondition
+                { contents = new VesselContents { id = "copper", ml = 240 } }), Is.True);
+            Assert.That(s.Inventory.TryAdd(ItemIds.WaterJug, 1, new EquipmentCondition
+                { contents = new VesselContents { id = "tin", ml = 90 } }), Is.True);
+            int bowl = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Bowl).Id;
+            int jug = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.WaterJug).Id;
+            int ladle = Ladle(s);
+            var pour = Plan(s, jug, 60, bowl);
+            Assert.That(s.TryTransfer(pour, Point), Is.True);
+            Assert.That(s.TryTransfer(pour, Point), Is.False);
+            var snapshot = s.Export();
+            var blend = s.Inventory.Find(bowl).Condition.contents;
+            Assert.That(blend.AmountOf("copper"), Is.EqualTo(240));
+            Assert.That(blend.AmountOf("tin"), Is.EqualTo(60));
+            Assert.That(s.CanConsume(s.Inventory.Find(bowl)), Is.False);
+            Assert.That(s.TryEatFood(bowl), Is.False);
+            Assert.That(s.TryTransfer(Plan(s, ladle, 125, bowl), Point), Is.True);
+            var held = s.Inventory.Find(ladle).Condition.contents;
+            Assert.That(held.AmountOf("copper"), Is.EqualTo(100));
+            Assert.That(held.AmountOf("tin"), Is.EqualTo(25));
+            Assert.That(Cook(s, CookingAction.Pour, 125, ladle), Is.True);
+            Assert.That(Cook(s, CookingAction.Pour, 30, jug), Is.True);
+            Assert.That(s.KitchenAt(Point).Count("tin"), Is.EqualTo(55));
+            Assert.That(Cook(s, CookingAction.Begin), Is.False);
+            Assert.That(Cook(s, CookingAction.Draw, 31, bowl), Is.True);
+            var resumed = VillageState.Restore(s.Export(), s.Rules);
+            var cup = resumed.Inventory.Find(bowl).Condition.contents;
+            Assert.That(cup.AmountOf("copper"), Is.EqualTo(160));
+            Assert.That(cup.AmountOf("tin"), Is.EqualTo(46));
+            Assert.That(cup.AmountOf("copper") + resumed.KitchenAt(Point).Count("copper"), Is.EqualTo(240));
+            Assert.That(cup.AmountOf("tin") + resumed.KitchenAt(Point).Count("tin"), Is.EqualTo(90));
+            Assert.That(VillageState.Restore(snapshot, s.Rules).Inventory.Find(bowl).Condition.contents, Is.EqualTo(blend));
+        }
+
+        [Test]
+        public void EachWholeMillilitreSplitConservesEveryMaterialAndItsSalt()
+        {
+            var original = VesselContents.Mix(new[]
+            {
+                new VesselContents { id = "copper", ml = 173 },
+                new VesselContents { id = "tin", ml = 57, saltMg = 37 },
+                new VesselContents { id = "zinc", ml = 19 }
+            });
+            for (int amount = 1; amount <= original.ml; ++amount)
+            {
+                var remaining = original;
+                var portion = remaining.Take(amount);
+                Assert.That(portion.Valid(amount), Is.True);
+                Assert.That(portion.ml, Is.EqualTo(amount));
+                Assert.That(remaining.ml + portion.ml, Is.EqualTo(original.ml));
+                Assert.That(VesselContents.Mix(new[] { remaining, portion }), Is.EqualTo(original));
+            }
+            var invalid = original;
+            invalid.ml++;
+            Assert.That(invalid.Valid(300), Is.False);
+            var empty = default(VesselContents);
+            Assert.That(VesselTransfer.Move(ref invalid, ref empty, 300, 1), Is.False);
+            Assert.That(empty.Empty, Is.True);
+            Assert.That(VesselTransfer.Move(ref original, ref empty, 120, 121), Is.False);
+            Assert.That(original.ml, Is.EqualTo(249));
+        }
+
+        [Test]
+        public void MixedDrinksCountEachPartAndPourBackAsRecipeInputs()
+        {
+            var s = Station();
+            var mixed = VesselContents.Mix(new[]
+            {
+                new VesselContents { id = "stock", ml = 150, ingredients = new[] { ItemIds.Mushroom },
+                    preparation = new[] { new IngredientState { id = ItemIds.Mushroom, cooked = 55 } } },
+                new VesselContents { id = VesselContents.Water, ml = 150 }
+            });
+            Assert.That(s.Inventory.TryAdd(ItemIds.Bowl, 1, new EquipmentCondition { contents = mixed }), Is.True);
+            var bowl = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Bowl);
+            Assert.That(s.CanConsume(bowl), Is.True);
+            var drink = new KitchenCommand { action = CookingAction.Drink, entry = bowl.Id, expected = mixed, amount = 100,
+                point = Point, revision = s.KitchenAt(Point).revision };
+            Assert.That(s.TryCook(drink, Point), Is.True);
+            Assert.That(s.Fullness, Is.EqualTo(5));
+            Assert.That(Cook(s, CookingAction.Pour, 200, bowl.Id), Is.True);
+            var pot = s.KitchenAt(Point);
+            Assert.That(pot.Count(VesselContents.Water), Is.EqualTo(100));
+            Assert.That(pot.Count("stock"), Is.EqualTo(100));
+            Assert.That(pot.inputs.Single(i => i.id == "stock").preparation.Single().cooked, Is.EqualTo(55));
+            Assert.That(s.Inventory.TryAdd(ItemIds.Mushroom, 1), Is.True);
+            Assert.That(Cook(s, CookingAction.PourWater, 100), Is.True);
+            Assert.That(Cook(s, CookingAction.Add, 1, s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Mushroom).Id), Is.True);
+            Assert.That(Cook(s, CookingAction.Begin), Is.True);
+            Assert.That(s.KitchenAt(Point).recipe, Is.EqualTo("mushroom_soup"));
+        }
+
+        [Test]
         public void PreparationMovesNothingAndTheReleaseTimeDeterminesTheExactVolume()
         {
             var fill = new TransferMeasure(300, 0, 500, false);

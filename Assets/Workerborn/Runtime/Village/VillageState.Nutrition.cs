@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Workerborn
 {
@@ -16,6 +17,7 @@ namespace Workerborn
         public int mealWindowMinutes = 120;
         public float hungryStaminaFraction = .55f;
         public int breadFullness = 20;
+        public int waterFullnessPerServing = 6;
         public float breadNourishment = .33f;
     }
 
@@ -116,35 +118,54 @@ namespace Workerborn
             return Result(false, AwaitingIncarnation || NeedsRest ? "지금은 음식을 먹을 수 없다." : "가방에 빵이 없다.");
         }
 
-        internal bool CanEatFood(InventoryEntry entry, out string message, bool avoidOvereating = false)
+        internal bool CanEatFood(InventoryEntry entry, out string message, bool avoidOvereating = false, int amountMl = 0)
         {
             SyncNutrition();
             message = null;
             if (AwaitingIncarnation || NeedsRest)
                 message = "지금은 음식을 먹을 수 없다.";
-            else if (entry == null || entry.IsListed || !CanConsume(entry))
+            else if (entry == null || entry.IsListed || amountMl < 0 || amountMl > entry.Condition.contents.ml || !CanConsume(entry))
                 message = "가방에 먹을 음식이 없다.";
-            else if (!CanFinishServing(entry, avoidOvereating))
+            else if (fullness + Serving(entry, amountMl).Fullness > (avoidOvereating ? OvereatingThreshold : FullnessLimit) + .0001d)
                 message = "배가 부르다. 조금 소화한 뒤에 먹자.";
             return message == null;
         }
 
-        internal bool CanConsume(InventoryEntry entry) => IsMeal(entry) ||
-            (!entry.Condition.contents.Empty && entry.Condition.contents.id == VesselContents.Water);
-        internal bool IsMeal(InventoryEntry entry) => entry.Spec.IsFood || Meal(entry) is { fullness: > 0 };
+        internal bool CanConsume(InventoryEntry entry) => entry.Condition.contents.Empty
+            ? entry.Spec.IsFood : Edible(entry.Condition.contents);
+
+        internal bool Edible(VesselContents contents) => !contents.Empty && contents.Portions().All(part =>
+            part.id == VesselContents.Water || Rules.Kitchen?.Dish(part.id) is { fullness: > 0 });
+
+        internal bool Drinkable(VesselContents contents) => !contents.Empty && Rules.Kitchen != null &&
+            contents.Portions().All(part => Rules.Kitchen.Liquid(part.id));
+
+        internal bool IsMeal(InventoryEntry entry) => entry.Condition.contents.id != VesselContents.Water && CanConsume(entry);
 
         internal DishRecipe Meal(InventoryEntry entry) => entry.Condition.contents.Empty ? null :
             Rules.Kitchen?.Dish(entry.Condition.contents.id);
 
-        private (double Fullness, float Nourishment) Serving(InventoryEntry entry)
+        private (double Fullness, float Nourishment) Serving(InventoryEntry entry, int amountMl = 0)
         {
-            if (entry.Condition.contents.id == VesselContents.Water) return (0, 0);
-            var recipe = Meal(entry);
-            if (recipe == null) return Serving(entry.Spec);
             var meal = entry.Condition.contents;
-            double portion = (double)meal.ml / Rules.Kitchen.servingMl;
-            float quality = meal.Seasoning == Seasoning.Excessive ? .5f : 1f;
-            return (recipe.fullness * portion, (float)portion * recipe.nourishment * quality);
+            if (meal.Empty) return Serving(entry.Spec);
+            return Serving(amountMl > 0 ? meal.Take(amountMl) : meal);
+        }
+
+        internal (double Fullness, float Nourishment) Serving(VesselContents portion)
+        {
+            double fill = 0;
+            float nutrition = 0;
+            int unit = Rules.Kitchen?.servingMl ?? 300;
+            foreach (var part in portion.Portions())
+            {
+                var recipe = Rules.Kitchen?.Dish(part.id);
+                int perServing = part.id == VesselContents.Water ? Math.Max(1, Rules.Nutrition.waterFullnessPerServing)
+                    : recipe?.fullness ?? 0;
+                fill += (double)part.ml * perServing / unit;
+                nutrition += (float)part.ml * (recipe?.nourishment ?? 0f) / unit;
+            }
+            return (fill, portion.Seasoning == Seasoning.Excessive ? nutrition * .5f : nutrition);
         }
 
         internal bool CanFinishServing(InventoryEntry entry, bool avoidOvereating = true) =>
@@ -153,34 +174,66 @@ namespace Workerborn
         internal bool CanFinishServing(ItemSpec food, bool avoidOvereating = true) =>
             fullness + Serving(food).Fullness <= (avoidOvereating ? OvereatingThreshold : FullnessLimit) + .0001d;
 
-        internal bool TryEatFood(int entryId)
+        internal int DrinkLimit(InventoryEntry entry)
+        {
+            if (entry == null || !Drinkable(entry.Condition.contents) || !CanEatFood(entry, out _, amountMl: 1)) return 0;
+            int limit = entry.Condition.contents.ml;
+            if (CanFinishServing(entry, false)) return limit;
+            int low = 1;
+            while (low < limit)
+            {
+                int mid = (low + limit + 1) / 2;
+                if (fullness + Serving(entry, mid).Fullness <= FullnessLimit + .0001d) low = mid;
+                else limit = mid - 1;
+            }
+            return low;
+        }
+
+        private bool TryDrink(int entryId, VesselContents expected, int amountMl)
         {
             var entry = Inventory.Find(entryId);
-            if (!CanEatFood(entry, out string message))
+            if (entry == null || amountMl <= 0 || !entry.Condition.contents.Equals(expected) || amountMl > DrinkLimit(entry))
+                return Result(false, "마실 수 있는 양을 다시 확인하자.");
+            return TryEatFood(entryId, amountMl);
+        }
+
+        internal bool TryEatFood(int entryId) => TryEatFood(entryId, 0);
+
+        private bool TryEatFood(int entryId, int amountMl)
+        {
+            var entry = Inventory.Find(entryId);
+            if (!CanEatFood(entry, out string message, amountMl: amountMl))
                 return Result(false, message);
             var food = entry.Spec;
-            var serving = Serving(entry);
-            var dish = Meal(entry);
-            var contents = entry.Condition.contents;
-            if (!contents.Empty && contents.id == VesselContents.Water)
+            var serving = Serving(entry, amountMl);
+            var condition = entry.Condition;
+            bool water = false;
+            string ate;
+            if (!condition.contents.Empty)
             {
-                Inventory.SetCondition(entry, new EquipmentCondition { contents = default });
-                return Result(true, $"시원한 물을 {contents.ml:N0} mL 마셨다.");
+                var consumed = condition.contents.Take(amountMl > 0 ? amountMl : condition.contents.ml);
+                Inventory.SetCondition(entry, condition);
+                water = consumed.id == VesselContents.Water;
+                if (water) ate = $"시원한 물을 {consumed.ml:N0} mL 마셨다.";
+                else
+                {
+                    var main = consumed.Portions().Where(p => p.id != VesselContents.Water).OrderByDescending(p => p.ml).First();
+                    // Judge cooking by the dominant dish, seasoning by the diluted serving.
+                    main.ml = consumed.ml;
+                    main.saltMg = consumed.saltMg;
+                    ate = new Tasting(Rules.Kitchen.Dish(main.id), main).Describe(Rules.Kitchen);
+                }
             }
-            string taste = dish == null ? null : new Tasting(dish, contents).Describe(Rules.Kitchen);
-            if (dish != null)
+            else
             {
-                contents.Take(contents.ml);
-                Inventory.SetCondition(entry, new EquipmentCondition { contents = contents });
+                if (!Inventory.TryRemoveAt(entryId, 1)) return Result(false, "가방에 먹을 음식이 없다.");
+                ate = food.Id == ItemIds.Bread ? "빵을 먹었다." : $"{food.Name} 1개를 먹었다.";
             }
-            else if (!Inventory.TryRemoveAt(entryId, 1))
-                return Result(false, "가방에 먹을 음식이 없다.");
-            lastMealAt = WorldMinute;
+            if (!water) lastMealAt = WorldMinute;
             fullness = Math.Min(FullnessLimit, fullness + serving.Fullness);
             int previous = StaminaLimit;
             nourishment = Math.Min(FedNourishment, nourishment + serving.Nourishment);
             RefreshUsableStaminaLimit();
-            string ate = dish != null ? taste : food.Id == ItemIds.Bread ? "빵을 먹었다." : $"{food.Name} 1개를 먹었다.";
             string effect = StaminaLimit > previous ? $" 최대 스태미나가 {StaminaLimit - previous} 올랐다." : "";
             string overeating = Overeating > 0f ? " 너무 많이 먹은 듯하다." : "";
             return Result(true, ate + effect + overeating);

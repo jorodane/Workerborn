@@ -29,8 +29,7 @@ MonoBehaviour:
       category: 0
       heatPerPass: 60
       instructions:
-      - 숲버섯 한 개를 깨끗이 손질합니다.
-      - 손질한 숲버섯과 물 300 mL를 솥에 넣고 끓입니다.
+      - 숲버섯 한 개와 물 300 mL를 솥에 넣고 끓입니다.
       - 바닥에 눌어붙지 않도록 저어 가며 뭉근하게 익힙니다.
       - 버섯 향이 충분히 우러나면 그릇에 담습니다.
       flavor: 1
@@ -40,7 +39,6 @@ MonoBehaviour:
       - {id: mushroom, parts: 1, checkDoneness: 1, minCooked: 88, maxCooked: 100, heatRate: 1}
       - {id: water, substitute: mushroom_stock, parts: 3}
       steps:
-      - {motion: 0}
       - {motion: 1}
       pourable: 1
       fullness: 24

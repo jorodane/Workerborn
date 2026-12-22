@@ -14,9 +14,6 @@ namespace Workerborn
         internal Action Miss;
         internal Action<Vector3> MoveTool;
         internal Action StopTool;
-        internal Func<Component, bool> Measure;
-        internal Action<Component> Release;
-        private bool measuring;
         private readonly List<CookingPoint> path = new(CookingGesture.MaxPoints);
         private CookingMotion? motion;
         private int? pointer;
@@ -38,20 +35,14 @@ namespace Workerborn
 
         internal void Display(CookingMotion? step, bool accept)
         {
-            if (step != motion || !accept || measuring) ResetDrag();
+            if (step != motion || !accept) ResetDrag();
             motion = step;
-            raycastTarget = accept && (step.HasValue || Measure != null);
+            raycastTarget = accept && step.HasValue;
         }
 
         public void OnPointerDown(PointerEventData data)
         {
             if (data.button != PointerEventData.InputButton.Left || !raycastTarget || pointer.HasValue) return;
-            if (Measure?.Invoke(this) == true)
-            {
-                measuring = true;
-                pointer = data.pointerId;
-                return;
-            }
             if (!motion.HasValue) return;
             pointer = data.pointerId;
             Record(data);
@@ -59,18 +50,12 @@ namespace Workerborn
 
         public void OnDrag(PointerEventData data)
         {
-            if (!measuring && pointer == data.pointerId) Record(data);
+            if (pointer == data.pointerId) Record(data);
         }
 
         public void OnPointerUp(PointerEventData data)
         {
             if (pointer != data.pointerId) return;
-            if (measuring)
-            {
-                ResetDrag();
-                Release?.Invoke(this);
-                return;
-            }
             Record(data);
             bool success = motion.HasValue && CookingGesture.Completed(motion.Value, path);
             var samples = success ? path.ToArray() : null;
@@ -102,8 +87,7 @@ namespace Workerborn
 
         private void ResetDrag()
         {
-            if (pointer.HasValue && !measuring) StopTool?.Invoke();
-            measuring = false;
+            if (pointer.HasValue) StopTool?.Invoke();
             pointer = null;
             path.Clear();
         }

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 
 namespace Workerborn
 {
@@ -38,29 +39,202 @@ namespace Workerborn
         public VesselContents held, other;
     }
 
+    [Serializable]
+    public struct VesselPart : IEquatable<VesselPart>
+    {
+        public string id;
+        public int ml, saltMg;
+        public string[] ingredients;
+        public IngredientState[] preparation;
+
+        internal VesselPart(VesselContents material)
+        {
+            id = material.id;
+            ml = material.ml;
+            saltMg = material.saltMg;
+            ingredients = material.ingredients;
+            preparation = material.preparation;
+        }
+
+        internal VesselContents Contents => new()
+        {
+            id = id, ml = ml, saltMg = saltMg, ingredients = ingredients, preparation = preparation
+        };
+
+        public bool Equals(VesselPart other) => Contents.Equals(other.Contents);
+    }
+
+    // Volume is measured in whole millilitres. A divided serving carries its
+    // share of the salt and its source ingredients, including those in stock.
+    [Serializable]
+    public struct VesselContents : IEquatable<VesselContents>
+    {
+        public const string Water = "water";
+        public const string Snow = "snow";
+        public const string Mixture = "mixture";
+
+        // The old, single-material representation remains the fast path and
+        // the save format for pure contents. Never serialize a recursive tree.
+        public VesselPart[] parts;
+        internal bool Mixed => id == Mixture;
+        internal IEnumerable<VesselContents> Portions()
+        {
+            if (Empty) yield break;
+            if (!Mixed) yield return this;
+            else foreach (var part in parts) yield return part.Contents;
+        }
+
+        internal int AmountOf(string material) => Mixed
+            ? parts.FirstOrDefault(part => part.id == material).ml : id == material ? ml : 0;
+
+        public string id;
+        public int ml, saltMg;
+        public string[] ingredients;
+        public IngredientState[] preparation;
+        internal bool Empty => ml == 0;
+        internal bool HasIngredient(string item) => Mixed ? parts.Any(p => p.Contents.HasIngredient(item)) :
+            id == item || Array.IndexOf(ingredients ?? Array.Empty<string>(), item) >= 0;
+        internal Seasoning Seasoning => ml <= 0 ? Seasoning.None :
+            saltMg < 4 * ml ? Seasoning.Mild : saltMg <= 8 * ml ? Seasoning.Balanced :
+            saltMg <= 12 * ml ? Seasoning.Salty : Seasoning.Excessive;
+
+        internal string Taste => Seasoning switch
+        {
+            Seasoning.Mild => "담백한 맛",
+            Seasoning.Balanced => "알맞은 간",
+            Seasoning.Salty => "짭짤한 맛",
+            Seasoning.Excessive => "너무 짠맛",
+            _ => ""
+        };
+
+        internal bool Valid(int capacity)
+        {
+            if (ml <= 0 || ml > capacity || string.IsNullOrWhiteSpace(id)) return false;
+            if (!Mixed) return !(parts?.Length > 0) && ValidMaterial();
+            if (parts == null || parts.Length < 2 || parts.Length > 64 ||
+                ingredients?.Length > 0 || preparation?.Length > 0) return false;
+            long total = 0, salt = 0;
+            string previous = null;
+            foreach (var part in parts)
+            {
+                if (part.id == Mixture || string.CompareOrdinal(previous, part.id) >= 0 || !part.Contents.Valid(ml)) return false;
+                previous = part.id;
+                total += part.ml;
+                salt += part.saltMg;
+            }
+            return total == ml && salt == saltMg;
+        }
+
+        private bool ValidMaterial() =>
+            (preparation == null || preparation.Length <= 64 && Array.TrueForAll(preparation, r =>
+                !string.IsNullOrEmpty(r.id) && r.id.Length <= 80 && r.cooked is >= 0 and <= 100)) &&
+            id.Length <= 80 && saltMg >= 0 && saltMg <= 100L * ml && (ingredients?.Length ?? 0) <= 64 &&
+            (ingredients == null || Array.TrueForAll(ingredients, x => !string.IsNullOrEmpty(x) && x.Length <= 80));
+
+        internal VesselContents Take(int amount)
+        {
+            if (amount <= 0 || amount > ml) throw new ArgumentOutOfRangeException(nameof(amount));
+            if (amount == ml)
+            {
+                var all = this;
+                this = default;
+                return all;
+            }
+            if (Mixed) return SplitMixture(amount);
+            var portion = this;
+            portion.ml = amount;
+            portion.saltMg = (int)((long)saltMg * amount / ml);
+            ml -= amount;
+            saltMg -= portion.saltMg;
+            return portion;
+        }
+
+        internal void Season(int mg)
+        {
+            if (mg <= 0) return;
+            saltMg += mg;
+            if (!Mixed) return;
+            parts = (VesselPart[])parts.Clone();
+            int remaining = ml;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                int share = (int)((long)mg * parts[i].ml / remaining);
+                parts[i].saltMg += share;
+                remaining -= parts[i].ml;
+                mg -= share;
+            }
+        }
+
+        private VesselContents SplitMixture(int amount)
+        {
+            // Allocate whole mL by largest remainder. Ties follow the stable
+            // material order so the host and preview never invent or lose a mL.
+            var materials = Portions().ToArray();
+            int total = ml;
+            var shares = materials.Select(m => (int)((long)m.ml * amount / total)).ToArray();
+            int extra = amount - shares.Sum();
+            foreach (int i in Enumerable.Range(0, shares.Length)
+                .OrderByDescending(i => (long)materials[i].ml * amount % total).Take(extra))
+                shares[i]++;
+            var taken = new VesselContents[materials.Length];
+            for (int i = 0; i < shares.Length; i++)
+                if (shares[i] > 0) taken[i] = materials[i].Take(shares[i]);
+            this = Pack(materials);
+            return Pack(taken);
+        }
+
+        // Coalesce equal materials only. A blend is not a new recipe and
+        // retains each component's doneness, seasoning and ingredient history.
+        internal static VesselContents Mix(IEnumerable<VesselContents> contents)
+        {
+            var materials = contents.SelectMany(c => c.Portions()).GroupBy(c => c.id)
+                .OrderBy(g => g.Key, StringComparer.Ordinal).Select(group =>
+                {
+                    var values = group.ToArray();
+                    if (values.Length == 1) return values[0];
+                    return new VesselContents
+                    {
+                        id = group.Key, ml = values.Sum(c => c.ml), saltMg = values.Sum(c => c.saltMg),
+                        preparation = IngredientState.Combine(values),
+                        ingredients = values.SelectMany(c => c.ingredients ?? Array.Empty<string>())
+                            .Distinct().OrderBy(id => id, StringComparer.Ordinal).ToArray()
+                    };
+                });
+            return Pack(materials);
+        }
+
+        private static VesselContents Pack(IEnumerable<VesselContents> sorted)
+        {
+            var materials = sorted.Where(m => !m.Empty).ToArray();
+            if (materials.Length < 2) return materials.FirstOrDefault();
+            return new VesselContents
+            {
+                id = Mixture, ml = materials.Sum(m => m.ml), saltMg = materials.Sum(m => m.saltMg),
+                parts = materials.Select(m => new VesselPart(m)).ToArray()
+            };
+        }
+
+        public bool Equals(VesselContents other) => ml == other.ml && (ml == 0 ||
+            id == other.id && saltMg == other.saltMg &&
+            (parts ?? Array.Empty<VesselPart>()).SequenceEqual(other.parts ?? Array.Empty<VesselPart>()) &&
+            (preparation ?? Array.Empty<IngredientState>()).SequenceEqual(other.preparation ?? Array.Empty<IngredientState>()) &&
+            (ingredients ?? Array.Empty<string>()).SequenceEqual(other.ingredients ?? Array.Empty<string>()));
+        public override bool Equals(object obj) => obj is VesselContents other && Equals(other);
+        public override int GetHashCode() => ml == 0 ? 0 : HashCode.Combine(id, ml, saltMg);
+    }
+
     internal static class VesselTransfer
     {
         internal const float Reach = 1.65f;
 
-        internal static bool Compatible(VesselContents source, VesselContents destination) =>
-            !source.Empty && (destination.Empty || source.id == destination.id);
-
         internal static bool Move(ref VesselContents source, ref VesselContents destination, int capacity, int amount)
         {
             if (capacity <= 0 || capacity > KitchenRules.Limit || amount <= 0 || amount > source.ml ||
-                amount > capacity - destination.ml || !Compatible(source, destination)) return false;
+                amount > capacity - destination.ml || !source.Valid(KitchenRules.Limit) ||
+                !destination.Empty && !destination.Valid(capacity)) return false;
             var remaining = source;
             var portion = remaining.Take(amount);
-            if (!destination.Empty)
-            {
-                if (portion.preparation?.Length > 0 || destination.preparation?.Length > 0)
-                    portion.preparation = IngredientState.Combine(new[] { destination, portion });
-                portion.ml += destination.ml;
-                portion.saltMg += destination.saltMg;
-                portion.ingredients = (destination.ingredients ?? Array.Empty<string>())
-                    .Concat(portion.ingredients ?? Array.Empty<string>()).Distinct()
-                    .OrderBy(id => id, StringComparer.Ordinal).ToArray();
-            }
+            if (!destination.Empty) portion = VesselContents.Mix(new[] { destination, portion });
             if (!portion.Valid(capacity)) return false;
             destination = portion;
             source = remaining;
@@ -107,11 +281,6 @@ namespace Workerborn
                 var other = Inventory.Find(cmd.target);
                 if (other == null || other.IsListed || other.Spec.CapacityMl <= 0 || !cmd.other.Equals(other.Condition.contents))
                     return false;
-                if (pour && !VesselTransfer.Compatible(cmd.held, cmd.other))
-                {
-                    error = "다른 내용물이 들어 있다. 섞으려면 솥에 붓자.";
-                    return false;
-                }
                 if (!pour) material = cmd.other.id;
                 available = pour ? other.Spec.CapacityMl - cmd.other.ml : cmd.other.ml;
             }
