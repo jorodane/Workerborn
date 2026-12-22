@@ -66,7 +66,7 @@ MonoBehaviour:
     preventExit: 1
     blockPlayerInput: 1
     autoAdvance: 1
-    walkPace: 0.43
+    walkPace: 0.9
     hideHud: 1
     cameraPitchOffset: -9
     revealSeconds: 3.8
@@ -82,33 +82,140 @@ MonoBehaviour:
       requireDialogueCompletion: 1
       arrivalLine: 여기라면 바람을 피할 수 있겠어. 키어런부터 눕히고 니브가 누울 자리도 마련할게.
       restMatLine: 눈 위에 천을 깔았어. 이리 와서 여기 니브를 눕혀 줘.
+      approach:
+      - {x: 261.753, y: -172.286}
+      - {x: 268, y: -169}
+      - {x: 277, y: -168.4}
+      - {x: 286, y: -172}
+      - {x: 293, y: -181}
+      - {x: 295.5, y: -193}
+      - {x: 293.6, y: -207}
+      - {x: 290.4, y: -218}
+      - {x: 286, y: -228}
+      - {x: 282, y: -239}
+      - {x: 278, y: -248}
+      - {x: 276.836, y: -254.012}
+      greeting:
+        partnerSpeaks: 0
+        speakerId: campwoodcutter
+        text: 저기 온다!
+      trail:
+      - {x: 276.836, y: -254.012}
+      - {x: 266, y: -252}
+      - {x: 255, y: -255}
+      - {x: 244, y: -260}
+      - {x: 233, y: -264}
+      - {x: 222, y: -271}
+      - {x: 211, y: -272.6}
+      - {x: 202, y: -267}
+      - {x: 195, y: -260}
+      - {x: 188, y: -250}
+      - {x: 184, y: -239}
+      - {x: 176, y: -229}
+      - {x: 166, y: -221}
+      - {x: 155, y: -216}
       rescues:
-      - collapseOnLine: 2
-        afterLines: 2
+      - collapseOnLine: 8
+        afterLines: 8
+        trailStop: 3
+        fall: {fileID: -9179554878028218266, guid: 8195e65b8c093dc448003dde6ac80318, type: 3}
         passenger: campwoodcutter
         carrier: campcook
-      - collapseOnLine: 4
-        afterLines: 4
+      - collapseOnLine: 17
+        afterLines: 17
+        trailStop: 7
         passenger: camphunter
         carrier: ''
       lines:
       - partnerSpeaks: 1
-        text: ……그래도 멈추면 안 돼. 내 발자국 보여? 거기만 보고 와.
+        text: 왔구나! 한참을 불러도 대답이 없어서 다시 올라가려던 참이야.
         gesture: 0
       - partnerSpeaks: 0
-        speakerId: campwoodcutter
-        text: 모이라…… 잠깐만. 다리에 힘이……
-        gesture: 0
-      - partnerSpeaks: 1
-        text: 키어런! ……내가 업을게. 넌 니브 곁에 있어 줘.
+        text: 미안해. 바위 뒤에서 잠깐 숨을 돌렸는데, 길을 잘못 들었나 봐.
         gesture: 0
       - partnerSpeaks: 0
         speakerId: camphunter
-        text: 나도…… 발끝에 감각이 없어. 조금만 쉬었다……
+        text: 키어런이 끝까지 기다리자고 했어. 휘파람 소리가 들렸다나?
+        gesture: 0
+      - partnerSpeaks: 0
+        speakerId: campwoodcutter
+        text: 넌 어릴 때도 길을 잃으면 꼭 그렇게 휘파람을 불었잖아.
+        gesture: 0
+      - partnerSpeaks: 0
+        text: 나 오늘은 안 불었는데… 바람이었나?
+        gesture: 0
+      - partnerSpeaks: 0
+        speakerId: camphunter
+        text: 어쩐지. 옛날엔 그 소리만 나면 온 동네 개들이 다 짖었잖아.
         gesture: 0
       - partnerSpeaks: 1
-        text: 니브! ……네가 니브를 업어 줘. 내가 앞장설게.
+        text: 키어런, 왜 자꾸 발을 끌어? 이리 와. 내 팔 잡아.
+        gesture: 0
+      - partnerSpeaks: 0
+        speakerId: campwoodcutter
+        text: 괜찮아. 잠깐… 발이, 내 맘대로 안…
         gesture: 0
       - partnerSpeaks: 1
-        text: 잠깐. 저기 나뭇가지가 안 흔들려. 바위 뒤로 가 보자.
+        text: 키어런! …숨은 쉬어. 내가 업을게. 넌 니브 곁에 있어 줘.
+        gesture: 0
+      - partnerSpeaks: 0
+        speakerId: camphunter
+        text: 내 손이 시리다니까 자긴 하나도 안 춥댔는데…
+        gesture: 0
+      - partnerSpeaks: 0
+        text: 니브, 네 손도 차가워. 손가락을 계속 움직여 봐.
+        gesture: 0
+      - partnerSpeaks: 1
+        text: 바람이 골짜기를 타고 올라와. 이 굽이만 지나면 좀 나을 거야.
+        gesture: 0
+      - partnerSpeaks: 0
+        speakerId: camphunter
+        text: 우리 집 부엌 창문도 저렇게 울었지. 기억나, 모이라?
+        gesture: 0
+      - partnerSpeaks: 1
+        text: 그럼. 네가 밀가루 반죽으로 틈을 다 막아 놨잖아.
+        gesture: 0
+      - partnerSpeaks: 0
+        speakerId: camphunter
+        text: 아침에 보니까 참새들이 다 쪼아 먹었더라…
+        gesture: 0
+      - partnerSpeaks: 0
+        text: 니브? 잠깐, 내 손 좀 봐. 손가락이 몇 개 보여?
+        gesture: 0
+      - partnerSpeaks: 0
+        speakerId: camphunter
+        text: 둘… 아니, 잠깐만. 눈이 자꾸 감겨…
+        gesture: 0
+      - partnerSpeaks: 1
+        text: 니브! …네가 니브를 업어 줘. 내가 앞장설게.
+        gesture: 0
+      - partnerSpeaks: 1
+        text: 턱이 너무 숙여지지 않게 받쳐 줘. 그래, 그렇게.
+        gesture: 0
+      - partnerSpeaks: 0
+        text: 숨소리가 귀에 닿아. 아직은 고르게 쉬고 있어.
+        gesture: 0
+      - partnerSpeaks: 1
+        text: 다행이다. 바람부터 막고, 마른 가지를 모아 불을 피우자.
+        gesture: 0
+      - partnerSpeaks: 0
+        text: 불이 붙으면 내가 솥을 걸게. 다들 따뜻한 걸 좀 먹어야지.
+        gesture: 0
+      - partnerSpeaks: 1
+        text: 니브가 깨면 제일 먼저 뭘 찾을지 알아?
+        gesture: 0
+      - partnerSpeaks: 0
+        text: 설마 그 딱딱한 호밀빵?
+        gesture: 0
+      - partnerSpeaks: 1
+        text: 네 몫도 남겨 뒀다고 몇 번을 말하던지.
+        gesture: 0
+      - partnerSpeaks: 0
+        text: 날이 풀리면 같이 빵을 굽자. 이번엔 창문 틈은 나무로 막고.
+        gesture: 0
+      - partnerSpeaks: 1
+        text: 그래. 창이 남쪽으로 난 집에서. 종일 해가 들게.
+        gesture: 0
+      - partnerSpeaks: 1
+        text: 저기 봐. 나뭇가지가 안 흔들려. 저 바위 뒤로 가 보자.
         gesture: 4

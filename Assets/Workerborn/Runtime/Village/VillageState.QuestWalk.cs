@@ -23,6 +23,7 @@ namespace Workerborn
         public int nextLine;
         public bool suspended;
         public WalkOpening opening;
+        public bool greeted;
     }
 
     public sealed partial class VillageState
@@ -60,6 +61,17 @@ namespace Workerborn
             if (Opening != WalkOpening.LookAround) return false;
             var progress = questWalks[Rules.FirstWalkId];
             progress.opening = WalkOpening.Rejoin;
+            questWalks[progress.questId] = progress;
+            Version++;
+            return true;
+        }
+
+        internal bool MarkWalkGreeting()
+        {
+            if (Opening != WalkOpening.Rejoin) return false;
+            var progress = questWalks[Rules.FirstWalkId];
+            if (progress.greeted) return false;
+            progress.greeted = true;
             questWalks[progress.questId] = progress;
             Version++;
             return true;

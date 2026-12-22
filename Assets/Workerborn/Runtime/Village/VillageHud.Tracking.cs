@@ -149,7 +149,7 @@ namespace Workerborn
                 // Only quest UI / documents / quest pins cause temporary tracking.
                 // Hovering an NPC or an entrance itself is ordinary world interaction.
                 bool emphasized = hoveredPage == page || hoveredMarker == marker ||
-                    page == VillageQuestPage.CampWork && game.State.Opening == WalkOpening.Rejoin;
+                    page == VillageQuestPage.CampWork && (game.State.Opening == WalkOpening.Rejoin || game.State.CanMakeWish);
                 if (emphasized && hoveredQuestTarget == null)
                     hoveredQuestTarget = MapCueTarget(trackingTarget);
                 bool tracked = IsTrackingQuest(page) && TrackedTarget == marker;

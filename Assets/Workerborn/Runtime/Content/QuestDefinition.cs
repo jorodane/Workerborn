@@ -193,6 +193,10 @@ namespace Workerborn
         [Min(0)] public int collapseOnLine;
         [Tooltip("Number of confirmed lines before the carrier starts helping.")]
         [Min(0)] public int afterLines;
+        [Tooltip("Wait here for the collapse line. Index into the checkpoint trail, or zero for a dialogue-only cue.")]
+        [Min(0)] public int trailStop;
+        [Tooltip("Optional fall, sampled through to the final resting pose.")]
+        public AnimationClip fall;
         public string passenger;
         [Tooltip("Leave empty for the player to carry this companion.")]
         public string carrier;
@@ -209,6 +213,14 @@ namespace Workerborn
         private bool requireDialogueCompletion;
         [SerializeField] private NpcConversationLine[] lines;
 
+        [SerializeField, Tooltip("World X/Z from the solo start to the meeting point.")]
+        private Vector2[] approach;
+        [SerializeField] private NpcConversationLine greeting;
+        [SerializeField, Tooltip("World X/Z from the meeting point to the destination. The facility controls the final approach.")]
+        private Vector2[] trail;
+        internal Vector2[] Approach => approach ?? Array.Empty<Vector2>();
+        internal NpcConversationLine Greeting => greeting;
+        internal Vector2[] Trail => trail ?? Array.Empty<Vector2>();
         [SerializeField] private WalkRescue[] rescues;
         [SerializeField, TextArea] private string arrivalLine;
         [SerializeField, TextArea] private string restMatLine;

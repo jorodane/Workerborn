@@ -1797,7 +1797,7 @@ namespace Workerborn
         internal bool IsResting => animationDriver != null && animationDriver.RestPose != WorkerRestPose.None;
         internal bool OccupiesBed(VillageBed bed) => animationDriver != null && animationDriver.CurrentBed == bed;
 
-        internal float BeginCollapse()
+        internal float BeginCollapse(AnimationClip fall = null)
         {
             if (animationDriver == null)
                 return .6f;
@@ -1806,7 +1806,7 @@ namespace Workerborn
                 EndRiding(false, parkForTravel: true);
                 Cancel();
                 StandUpFromBed();
-                animationDriver.SetRestPose(WorkerRestPose.Collapse, village.Settings.RestAnimation(WorkerRestPose.Collapse));
+                animationDriver.SetRestPose(WorkerRestPose.Collapse, fall != null ? fall : village.Settings.RestAnimation(WorkerRestPose.Collapse));
             }
             return animationDriver.RestSecondsRemaining;
         }

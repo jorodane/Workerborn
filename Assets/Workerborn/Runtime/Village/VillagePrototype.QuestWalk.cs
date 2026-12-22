@@ -13,7 +13,7 @@ namespace Workerborn
             ? activeQuestWalk.WalkQuest?.WalkAndTalk : null;
         internal bool DialogueBlocksInput => !WaitingForPassenger && !WaitingForDrop && hud?.CurrentDialogue?.BlocksPlayerInput == true;
         internal float WalkPace(HarvestWorker traveler) =>
-            walkParty.Contains(traveler) && dropOffs.Count == 0 ? PresentedWalk?.Pace ?? 1f : 1f;
+            walkParty.Contains(traveler) && dropOffs.Count == 0 ? (PresentedWalk?.Pace ?? 1f) * TrailStride(traveler) : 1f;
         private bool catchingUp;
         private float nextRouteCheck;
 
@@ -56,7 +56,7 @@ namespace Workerborn
             nextRouteCheck = Time.time + .12f;
             var agent = guide.GetComponent<UnityEngine.AI.NavMeshAgent>();
             catchingUp = agent != null && agent.isOnNavMesh && agent.hasPath && !agent.pathPending &&
-                DistanceAhead(agent.path.corners, worker.StandingPosition) > (catchingUp ? .65f : 2.1f);
+                DistanceAhead(RemainingTrail(agent.path.corners), worker.StandingPosition) > (catchingUp ? .65f : 2.1f);
         }
 
         private float walkSpeechSeconds;
@@ -167,6 +167,7 @@ namespace Workerborn
             foreach (string id in quest.WalkAndTalk.Companions)
                 if (QuestResident(id) is { } companion)
                     walkParty.Add(companion);
+            StartWalkTrail(checkpoint, interaction.Partner, progress.nextLine);
             if (quest.WalkAndTalk.HideHud)
                 hud.SetWalkHudHidden(true);
             ResetWalkSpeech(interaction);
@@ -203,6 +204,7 @@ namespace Workerborn
             nextRouteCheck = 0f;
             ReleaseWalkPassengers();
             walkParty.Clear();
+            ClearWalkTrail();
             hud.SetWalkHudHidden(false);
         }
 
@@ -332,18 +334,15 @@ namespace Workerborn
             if (!initialized || IsWorldTransitioning || IsAppearanceEditing || State.Opening != WalkOpening.LookAround) return;
             surveyedAngle += degrees;
             if (surveyedAngle < 18f || !State.LookedAround()) return;
-            hud.ShowToast("맞다. 피난길에 일행을 놓쳤지. 저기 모이라가 보인다.");
+            hud.ShowToast("피난길에 고개를 넘다 일행을 놓쳤구나. 바위 사이로 난 길을 따라 내려가 보자.");
             hud.RefreshWindows();
             SaveGame(false);
         }
 
         private void UpdateQuestWalk()
         {
-            if (State.Opening == WalkOpening.Rejoin && !hud.IsDialogueOpen && !WorldToolInput &&
-                worker.Action == WorkerAction.Idle && worker.AcceptsInteractionCommands && worker.CanPerformWorldActions &&
-                CampLeader is { } guide && worker.InReach(guide.transform.position, guide.InteractionDistance) &&
-                AvailableQuestWalk(guide) != null)
-                worker.TryInteractInReach(guide);
+            if (State.Opening == WalkOpening.Rejoin && !hud.IsDialogueOpen && !WorldToolInput && !IsWorldTransitioning)
+                ApproachWalkParty();
             RefreshDialogueEvent();
             if (activeQuestWalk == null || IsWorldTransitioning)
                 return;
@@ -354,6 +353,7 @@ namespace Workerborn
                 return;
             }
             // Pause the same cue until the party is back in earshot, including at the rest site.
+            AdvanceWalkTrail();
             MatchPartyPace(interaction);
             bool outOfRange = hud.IsCurrentDialogue(interaction) && !InWalkSpeechRange(interaction.Partner);
             returningToParty = outOfRange && !catchingUp;
@@ -378,6 +378,8 @@ namespace Workerborn
             var checkpoint = walk.CheckpointAt(progress.checkpoint);
             var gate = checkpoint != null && checkpoint.Rescues.Length > 0
                 ? UpdateWalkRescue(interaction, checkpoint, progress.nextLine) : WalkGate.Continue;
+            if (gate == WalkGate.Continue && WaitingForTrailCue(checkpoint, progress.nextLine))
+                gate = WalkGate.Action;
             interaction.BlockWalkLine(gate == WalkGate.Action);
             if (gate != WalkGate.Continue) return;
             if (checkpoint == null || progress.nextLine < checkpoint.RequiredLineCount ||
@@ -396,6 +398,7 @@ namespace Workerborn
             {
                 State.TryGetQuestWalk(quest.Id, out var advanced);
                 interaction.ShowWalkCheckpoint(quest, advanced, nextCheckpoint);
+                StartWalkTrail(nextCheckpoint, interaction.Partner, advanced.nextLine);
                 ResetWalkSpeech(interaction);
                 SaveGame(false);
             }

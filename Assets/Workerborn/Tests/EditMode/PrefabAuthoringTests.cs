@@ -310,7 +310,39 @@ namespace Workerborn.Tests
             var terrain = AssetDatabase.LoadAssetAtPath<TerrainData>(root + "Terrains/RefugeeHighlands.asset");
             Assert.That(terrain, Is.Not.Null);
             Assert.That(terrain, Is.Not.SameAs(AssetDatabase.LoadAssetAtPath<TerrainData>(root + "Terrains/TerrainMeadows.asset")));
-            Assert.That(terrain.GetInterpolatedHeight(.60f, .60f), Is.LessThan(.1f));
+            var opening = AssetDatabase.LoadAssetAtPath<QuestDefinition>(root + "Data/Quests/FindCampClearing.asset")
+                .WalkAndTalk.CheckpointAt(0);
+            Assert.That(opening.Greeting.Text, Is.EqualTo("저기 온다!"));
+            Assert.That(opening.Approach.Last(), Is.EqualTo(opening.Trail.First()));
+            Assert.That(Vector2.Distance(opening.Approach.First(), opening.Approach.Last()), Is.GreaterThan(60f));
+            Assert.That(opening.Rescues.Length, Is.EqualTo(2));
+            Assert.That(opening.Rescues[0].fall, Is.Not.Null);
+            Assert.That(opening.Rescues[0].trailStop, Is.LessThan(opening.Rescues[1].trailStop));
+            int previousLine = 0;
+            foreach (var cue in opening.Rescues)
+            {
+                Assert.That(cue.trailStop, Is.InRange(1, opening.Trail.Length - 2));
+                Assert.That(cue.collapseOnLine, Is.GreaterThan(previousLine + 4));
+                Assert.That(opening.Lines[cue.collapseOnLine - 1].SpeakerId, Is.EqualTo(cue.passenger));
+                Assert.That(opening.Lines[cue.afterLines].PartnerSpeaks, Is.True);
+                previousLine = cue.afterLines;
+            }
+            // Check each straight path request as well as the flanks used by the two companions.
+            foreach (var points in new[] { opening.Approach, opening.Trail })
+                for (int i = 1; i < points.Length; i++)
+                {
+                    Vector2 direction = points[i] - points[i - 1];
+                    Vector2 across = Vector2.Perpendicular(direction.normalized);
+                    int samples = Mathf.CeilToInt(direction.magnitude * 2);
+                    for (int j = 0; j <= samples; j++)
+                        for (int side = -1; side <= 1; side++)
+                        {
+                            Vector2 p = Vector2.Lerp(points[i - 1], points[i], (float)j / samples) + across * (side * 2f);
+                            float u = .5f + p.x / terrain.size.x, v = .5f + p.y / terrain.size.z;
+                            Assert.That(terrain.GetInterpolatedHeight(u, v), Is.GreaterThan(3f));
+                            Assert.That(terrain.GetSteepness(u, v), Is.LessThan(35f), $"Trail at {p}");
+                        }
+                }
 
             var tent = AssetDatabase.LoadAssetAtPath<PlotFacilityDefinition>(root + "Data/Plots/RefugeeTent.asset");
             var dining = AssetDatabase.LoadAssetAtPath<PlotFacilityDefinition>(root + "Data/Plots/CampDining.asset");

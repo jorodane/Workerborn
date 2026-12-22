@@ -41,7 +41,7 @@ namespace Workerborn
             }
 
             Vector3 feet = game.Worker.StandingPosition;
-            Vector3 toward = target.transform.position - feet;
+            Vector3 toward = game.TrailHeading(feet, target);
             toward.y = 0f;
             Vector3 direction = toward.normalized;
             if (Visible && origin == feet && Direction == direction && floor == bounds)

@@ -100,7 +100,7 @@ MonoBehaviour:
     category: 생존
     title: 식량이 바닥을 드러냈다
     condition: 캠프에서 이틀 이상 지낸 뒤 식량이 부족한 일행이 세 명 이상이면 위기가 찾아옵니다.
-    unlocks: 식량을 찾아 북쪽 숲 탐색하기
+    unlocks: 식량을 찾아 고갯길로 돌아가기
     kind: 1
     phase: 3
     entrySkills: []

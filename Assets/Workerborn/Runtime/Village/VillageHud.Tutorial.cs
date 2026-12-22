@@ -5,7 +5,7 @@ namespace Workerborn
     public sealed partial class VillageHud
     {
         private TutorialFocus tutorial;
-        private enum Lesson { Look, Move, Skills, Character, Life, Drag, Drop, Replace, Bank, Use, Place }
+        private enum Lesson { Look, Move, Join, Skills, Character, Life, Drag, Drop, Replace, Bank, Use, Place }
         private Lesson? shownLesson;
         private int shownSlot;
 
@@ -28,7 +28,9 @@ namespace Workerborn
                 journal != null && journal.Selected == JournalWindowView.Tab.System) return false;
             if (state.Opening != WalkOpening.None)
                 return journal == null && !game.WorldToolInput &&
-                    Teach(state.Opening == WalkOpening.LookAround ? Lesson.Look : Lesson.Move);
+                    Teach(state.Opening == WalkOpening.LookAround ? Lesson.Look :
+                        game.CampLeader is { } leader && game.Worker.InReach(leader.transform.position, 10f) &&
+                        game.Targeting.CanPointAt(leader) ? Lesson.Join : Lesson.Move);
 
             if (!state.NeedsCampFire || state.CampFireLit || !state.IsSkillLearned(SkillId.Ignition)) return false;
             if (game.IgnitionInput && choicesView != null && choicesView.activeInHierarchy)
@@ -78,7 +80,8 @@ namespace Workerborn
                 tutorial.Caption.text = lesson switch
                 {
                     Lesson.Look => "마우스 오른쪽 버튼이나 휠을 누른 채 드래그해 둘러보기",
-                    Lesson.Move => $"{GameplayBindings.Guide("Move")} 또는 바닥 클릭으로 이동  ·  모이라를 클릭해 합류하기",
+                    Lesson.Move => $"{GameplayBindings.Guide("Move")} 또는 바닥 클릭으로 이동  ·  고갯길을 따라 모이라에게 돌아가기",
+                    Lesson.Join => "모이라에게 다가가거나 모이라를 클릭해 합류하기",
                     Lesson.Skills => $"스킬 창 열기  ·  {GameplayBindings.Guide("Skills")}",
                     Lesson.Character => "스텟 · 스킬 탭 열기",
                     Lesson.Life => "생활 탭에서 점화 찾기",

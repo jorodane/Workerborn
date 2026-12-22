@@ -48,7 +48,7 @@ namespace Workerborn
             if (IsOnline && worker.Action != WorkerAction.Idle)
                 return;
             if (PerformWorld(CampaignAction.ObserveCampShortage))
-                hud.ShowToast(State.Rules.Story.search);
+                hud.ShowToast("먹을 게 얼마 안 남았다. 처음 지나온 고갯길의 바위틈을 살펴보자.");
         }
 
         private void RefreshStoryRelic()

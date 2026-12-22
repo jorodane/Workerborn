@@ -38,7 +38,7 @@ namespace Workerborn
             return page switch
             {
                 VillageQuestPage.EraGoal => s.HasEraQuest && !s.EraGoalProposed,
-                VillageQuestPage.CampWork => s.IsPrologue && (s.CampStage == CampPhase.Establish || s.PreparingSupper),
+                VillageQuestPage.CampWork => s.IsPrologue && (s.CampStage == CampPhase.Establish || s.PreparingSupper || s.CanMakeWish),
                 VillageQuestPage.FirstWork => s.Rules.HasIntroQuest && s.FarmAvailable && s.IntroAccepted && !s.IntroClaimed,
                 VillageQuestPage.Expansion => s.ExpansionQuestActive || s.FarmUpgradePending,
                 VillageQuestPage.FarmFoundation => !s.FarmAvailable,
@@ -73,6 +73,7 @@ namespace Workerborn
                 case VillageQuestPage.CampWork:
                     if (!s.HasJourneyStory || !s.IsPrologue)
                         return null;
+                    if (s.CanMakeWish) return StoryRelic;
                     if (s.PreparingSupper)
                     {
                         if (s.NeedsSupperIngredients) return HarvestTrackingTarget(s.Rules.Story.supperIngredient);
@@ -165,6 +166,7 @@ namespace Workerborn
                 if (quest == null)
                     continue;
                 var page = quest.Page;
+                if (page == VillageQuestPage.CampWork && State.CanMakeWish) continue;
                 bool walking = TryGetQuestWalkObjective(page, out var objective, out var leader) && !objective.Complete;
                 bool provider = SuppliesQuest(npc.Definition, quest) ||
                     quest.WalkAndTalk is { IsConfigured: true } route && QuestResident(route.CharacterId) is { } guide &&

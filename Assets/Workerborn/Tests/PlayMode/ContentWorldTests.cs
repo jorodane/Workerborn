@@ -470,7 +470,7 @@ namespace Workerborn.Tests
                 game.Worker.IsWalking, 3f);
             yield return null;
             Assert.That(game.PresentedWalk, Is.Not.Null);
-            Assert.That(game.WalkPace(game.Worker), Is.EqualTo(.43f));
+            Assert.That(game.WalkPace(game.Worker), Is.EqualTo(game.PresentedWalk.Pace));
             Assert.That(game.ClockPauses.IsPaused, Is.True);
             Assert.That(game.State.Equipment[EquipmentSlot.Body], Is.EqualTo("traveler_coat"));
             Assert.That(game.State.Equipment.ContainsKey(EquipmentSlot.Legs), Is.False);
@@ -487,20 +487,22 @@ namespace Workerborn.Tests
             var travelers = party.Append(game.Worker).ToArray();
             // Joining on foot blends from the idle pose over several frames.
             yield return Until(() => travelers.All(actor => actor.GetComponent<WorkerAnimation>().WalkWeight >= .2f) &&
-                party.All(actor => actor.GetComponent<WorkerAnimation>().WalkWeight >= .41f), 2f);
+                party.All(actor => actor.GetComponent<WorkerAnimation>().WalkWeight >= game.PresentedWalk.Pace - .02f), 2f);
             Assert.That(travelers.All(actor => actor.GetComponent<WorkerAnimation>().CurrentAction == (int)WorkerMotion.Walk), Is.True);
             foreach (var traveler in travelers)
             {
                 var motion = traveler.GetComponent<WorkerAnimation>();
-                Assert.That(motion.WalkRate, Is.EqualTo(1d));
                 if (traveler == game.Worker)
-                    Assert.That(motion.WalkWeight, Is.InRange(.2f, .95f)); // Follows at the leader's pace plus catch-up.
+                    Assert.That(motion.WalkWeight, Is.InRange(.2f, 1f)); // Follows at the leader's pace plus catch-up.
                 else
-                    Assert.That(motion.WalkWeight, Is.EqualTo(.43f).Within(.02f));
+                {
+                    Assert.That(motion.WalkRate, Is.EqualTo(1d));
+                    Assert.That(motion.WalkWeight, Is.EqualTo(game.PresentedWalk.Pace).Within(.02f));
+                }
             }
-            var startZ = travelers.Select(actor => actor.StandingPosition.z).ToArray();
+            var starts = travelers.Select(actor => actor.StandingPosition).ToArray();
             yield return Until(() => !game.IsWorldTransitioning &&
-                travelers.Select((actor, i) => actor.StandingPosition.z - startZ[i]).All(distance => distance > .2f), 5f);
+                travelers.Select((actor, i) => Vector3.Distance(actor.StandingPosition, starts[i])).All(distance => distance > .2f), 5f);
             Assert.That(game.ControlsBlocked, Is.False);
             Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
             Assert.That(game.Hud.AllowsGroundItems, Is.False);
@@ -725,7 +727,7 @@ namespace Workerborn.Tests
             }
         }
 
-        private static IEnumerator RejoinRefugees(VillagePrototype game, bool onFoot = false)
+        private static IEnumerator RejoinRefugees(VillagePrototype game, bool onFoot = false, bool walkRoad = false)
         {
             yield return Until(() => !game.IsWorldTransitioning, 6f);
             yield return null;
@@ -734,7 +736,9 @@ namespace Workerborn.Tests
             Assert.That(game.QuestStatus(VillageQuestPage.CampWork), Is.EqualTo(QuestProgressStatus.Inactive));
             Assert.That(game.Hud.GetComponentInChildren<TutorialFocus>().Caption.text, Does.Contain("둘러보기"));
             var leader = game.CampLeader.GetComponent<HarvestWorker>();
-            Assert.That(game.Worker.InReach(leader.StandingPosition, 4f), Is.False);
+            Assert.That(game.Worker.InReach(leader.StandingPosition, 60f), Is.False);
+            Assert.That(game.Targeting.CanPointAt(game.CampLeader), Is.False);
+            Assert.That(game.StoryRelic.gameObject.activeSelf, Is.False);
             Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
             var camera = game.CameraRig;
             camera.RotateBy(Vector2.right * 4);
@@ -749,9 +753,29 @@ namespace Workerborn.Tests
                 Is.EqualTo("모이라에게 돌아가기"));
             Assert.That(game.Hud.GetComponentInChildren<TutorialFocus>().Caption.text, Does.Contain("모이라"));
             Assert.That(leader.Action, Is.EqualTo(WorkerAction.Idle));
+            var opening = game.Settings.CampArrivalQuest.WalkAndTalk.CheckpointAt(0);
+            var start = game.Worker.StandingPosition;
+            Assert.That(game.TrailHeading(start, game.CampLeader).normalized.x, Is.GreaterThan(.7f));
+            Assert.That(game.State.TryGetQuestWalk(game.State.Rules.FirstWalkId, out var before) && !before.greeted, Is.True);
+            var waypoints = opening.Approach;
+            for (int i = walkRoad ? 1 : waypoints.Length - 2; i < waypoints.Length - 1; i++)
+            {
+                var point = game.SurfacePosition(waypoints[i].x, waypoints[i].y);
+                Assert.That(game.Worker.TryGetReachablePoint(point, 0f, out var pathPoint), Is.True, $"Bend {i}");
+                if (walkRoad)
+                {
+                    game.Worker.CommandMove(pathPoint);
+                    yield return Until(() => game.Worker.InReach(point, .45f), 9f);
+                }
+                else Assert.That(game.Worker.WarpTo(pathPoint), Is.True);
+            }
+            yield return Until(() => game.State.TryGetQuestWalk(game.State.Rules.FirstWalkId, out var joined) && joined.greeted, 2f);
+            Assert.That(game.Hud.CurrentDialogue, Is.Null);
             Assert.That(game.Targeting.CanPointAt(game.CampLeader), Is.True);
+            var orbit = camera.CaptureOrbit();
+            camera.BlendOrbit(orbit, new VillageCameraRig.OrbitPose(225f, orbit.Pitch, orbit.Distance), 1f);
             if (onFoot)
-                game.Worker.CommandMove(leader.StandingPosition + Vector3.back * (game.CampLeader.InteractionDistance * .65f),
+                game.Worker.CommandMove(leader.StandingPosition + Vector3.forward * (game.CampLeader.InteractionDistance * .65f),
                     walk: false, precise: true);
             else
                 game.CampLeader.RequestInteraction(game.Worker);
@@ -783,7 +807,7 @@ namespace Workerborn.Tests
             var agent = leader.GetComponent<UnityEngine.AI.NavMeshAgent>();
             float pace = agent.speed;
             Vector3 destination = agent.destination;
-            game.Worker.CommandMove(leader.StandingPosition + Vector3.forward * 6f);
+            game.Worker.CommandMove(Vector3.MoveTowards(leader.StandingPosition, destination, 6f));
             yield return Until(() => game.RunningWithParty(leader) && agent.speed > pace && !leader.IsWalking, 3f);
             Assert.That(agent.destination, Is.EqualTo(destination));
             Assert.That(game.Hud.CurrentDialogue.PlayerSteering, Is.True);
@@ -857,7 +881,7 @@ namespace Workerborn.Tests
                 Assert.That(worker.DialogueFollowTarget, Is.Null);
 
                 var kieran = game.QuestResident("campwoodcutter");
-                yield return Until(() => dialogue.LineActor == kieran && kieran.IsCollapsed && !dialogue.WalkLineBlocked, 12f);
+                yield return Until(() => dialogue.LineActor == kieran && kieran.IsCollapsed && !dialogue.WalkLineBlocked, 65f);
                 var panel = Object.FindFirstObjectByType<ConversationWindowView>();
                 var subject = kieran.GetComponent<VillageInteractable>();
                 game.CameraRig.enabled = false;
@@ -905,7 +929,7 @@ namespace Workerborn.Tests
             Assert.That(game.State.FacilityAt("refugee-shelter"), Is.Null);
             Assert.That(game.State.FacilityAt("camp-kitchen"), Is.Null);
             Assert.That(game.PerformWorld(CampaignAction.AcceptCampWork, game.CampLeader.Definition.Id), Is.False);
-            yield return RejoinRefugees(game);
+            yield return RejoinRefugees(game, walkRoad: true);
             Assert.That(game.AvailableQuestWalk(game.CampLeader), Is.Not.Null);
             Assert.That(game.RelatedQuests(game.CampLeader).Any(quest => quest.Mark == QuestNpcMark.Available), Is.False);
             Assert.That(game.Hud.CurrentDialogue?.WalkQuest?.Kind, Is.EqualTo(QuestKind.CampArrival));
@@ -921,12 +945,23 @@ namespace Workerborn.Tests
             var leader = game.CampLeader.GetComponent<HarvestWorker>();
             var kieran = game.QuestResident("campwoodcutter");
             var nieve = game.QuestResident("camphunter");
-            yield return Until(() => conversation.LineActor == kieran && kieran.IsCollapsed && !conversation.WalkLineBlocked, 15f);
+            var trail = game.PresentedWalk.CheckpointAt(0);
+            Vector3 Stop(int index)
+            {
+                Vector2 point = trail.Trail[trail.Rescues[index].trailStop];
+                return game.SurfacePosition(point.x, point.y);
+            }
+            Assert.That(kieran.IsCollapsed || nieve.IsCollapsed, Is.False);
+            // Even fast-forwarding to the last exchange cannot trigger a fall back at the fork.
+            while (!conversation.WalkLineBlocked && game.AdvanceWalkLine(conversation)) yield return null;
+            yield return Until(() => conversation.LineActor == kieran && kieran.IsCollapsed && !conversation.WalkLineBlocked, 65f);
+            Assert.That(kieran.InReach(Stop(0), 2.1f), Is.True);
             Assert.That(leader.Passenger, Is.Null);
             Assert.That(nieve.IsCollapsed, Is.False);
             Assert.That(dialogue.TryAdvancePage(), Is.True);
             yield return Until(() => conversation.LineActor == leader && leader.Passenger == kieran, 15f);
-            yield return Until(() => conversation.LineActor == nieve && nieve.IsCollapsed && !conversation.WalkLineBlocked, 20f);
+            yield return Until(() => conversation.LineActor == nieve && nieve.IsCollapsed && !conversation.WalkLineBlocked, 70f);
+            Assert.That(nieve.InReach(Stop(1), 2.1f), Is.True);
             Assert.That(game.WaitingForPassenger, Is.False);
             Assert.That(game.Hud.transform.Find("Quest update")?.gameObject.activeSelf, Is.Not.True);
             Assert.That(dialogue.TryAdvancePage(), Is.True);
@@ -949,8 +984,8 @@ namespace Workerborn.Tests
             Assert.That(update.gameObject.activeSelf, Is.False, "Refreshing the same task must not repeat the notice.");
             var beforeDetour = game.Worker.StandingPosition;
             string pausedLine = conversation.Line;
-            // Flat snow behind the start used to be outside the navigation bounds.
-            Assert.That(game.Worker.TryGetReachablePoint(game.SurfacePosition(100f, 60f), 0f, out var detour), Is.True);
+            // Backtrack along the valley far enough to lose the speaker.
+            Assert.That(game.Worker.TryGetReachablePoint(Stop(0), 0f, out var detour), Is.True);
             Assert.That(game.Worker.WarpTo(detour), Is.True);
             yield return Until(() => game.CurrentWalkTask == VillagePrototype.WalkTask.Return &&
                 update.gameObject.activeSelf && UpdateLine("Next objective") == "일행에게 돌아가기", 2f);
@@ -1015,7 +1050,7 @@ namespace Workerborn.Tests
             liftBubble.OnPointerExit(null);
             Assert.That(mark.gameObject.activeSelf, Is.False);
 
-            yield return Until(() => game.PreparingRestMat, 84f);
+            yield return Until(() => game.PreparingRestMat, 100f);
             Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
             Assert.That(game.WaitingForDrop, Is.False);
             Assert.That(game.CurrentWalkTask, Is.EqualTo(VillagePrototype.WalkTask.PrepareSite));
@@ -1618,7 +1653,15 @@ namespace Workerborn.Tests
             }
             Assert.That(game.PerformWorld(CampaignAction.ObserveCampShortage), Is.True);
             Assert.That(game.State.CanMakeWish, Is.True);
-            game.Hud.OpenDialogue(game.StoryRelic);
+            yield return Until(() => game.StoryRelic.gameObject.activeSelf, 2f);
+            Assert.That(game.QuestTrackingTarget(VillageQuestPage.CampWork), Is.SameAs(game.StoryRelic));
+            var clearing = game.State.Rules.CampJoinPoint.Value;
+            var direction = game.TrailHeading(game.SurfacePosition(clearing.X, clearing.Z), game.StoryRelic);
+            Assert.That(direction.x, Is.Positive);
+            Assert.That(direction.z, Is.Negative, "Retrace the road before crossing the ridge.");
+            Assert.That(game.Worker.WarpTo(game.SurfacePosition(261.753f, -172.286f)), Is.True);
+            game.StoryRelic.RequestInteraction(game.Worker);
+            yield return Until(() => game.Hud.IsSpeakingWith(game.StoryRelic), 5f);
             yield return Choose("부족함 없이 살고 싶다");
             yield return Until(() => game.InRebirthZone && !game.IsWorldTransitioning, 8f);
             Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.AwaitingGuide));

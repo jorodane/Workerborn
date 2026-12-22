@@ -126,7 +126,7 @@ namespace Workerborn
                     worker.StopDialogueFollow();
                     foreach (var member in walkParty)
                         if (member != null && member != worker && !member.RidingPerson && !member.IsResting) member.Cancel();
-                    liftAfter = Time.time + Mathf.Max(.55f, person.BeginCollapse());
+                    liftAfter = Time.time + Mathf.Max(.55f, person.BeginCollapse(rescue.fall));
                 }
                 if (Time.time < liftAfter) return WalkGate.Action;
                 if (fallCue) return inDialogue ? WalkGate.Next : WalkGate.Continue;

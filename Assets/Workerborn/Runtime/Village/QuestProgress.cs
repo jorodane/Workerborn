@@ -216,7 +216,7 @@ namespace Workerborn
             VillageQuestPage.FarmJob => state.CurrentJobRule?.Title,
             VillageQuestPage.LegendFounding => "전설의 나무꾼 이야기",
             VillageQuestPage.EraGoal => state.EraGoal?.title,
-            VillageQuestPage.CampWork => state.PreparingSupper ? "따뜻한 한 끼" :
+            VillageQuestPage.CampWork => state.CanMakeWish ? "먹을 것을 찾아서" : state.PreparingSupper ? "따뜻한 한 끼" :
                 state.Journey == SoulJourney.Refugee ? "안전한 곳으로 피난하기" : "공용 캠프 마련",
             VillageQuestPage.LegendTrial => state.HasLegendGuidance(player) ? "나무꾼에게 돌아온 기회" : "전설의 나무꾼 시련",
             _ => null
@@ -269,7 +269,7 @@ namespace Workerborn
                 state.EraGoalProposed ? QuestProgressStatus.Completed : state.AwaitingIncarnation ? QuestProgressStatus.Inactive : QuestProgressStatus.Active,
             VillageQuestPage.CampWork when state.Opening == WalkOpening.LookAround => QuestProgressStatus.Inactive,
             VillageQuestPage.CampWork when state.HasJourneyStory =>
-                state.PreparingSupper ? QuestProgressStatus.Active :
+                state.CanMakeWish || state.PreparingSupper ? QuestProgressStatus.Active :
                 state.CampStage != CampPhase.Establish ? QuestProgressStatus.Completed :
                 state.IsPrologue ? QuestProgressStatus.Active : QuestProgressStatus.Inactive,
             VillageQuestPage.FarmFoundation when state.Rules.Foundation != null =>
@@ -312,7 +312,9 @@ namespace Workerborn
             if (Begin(VillageQuestPage.CampWork, TitleFor(state, VillageQuestPage.CampWork, null), 190, out var campStatus))
             {
                 var tasks = new List<QuestObjective>();
-                if (state.PreparingSupper)
+                if (state.CanMakeWish)
+                    tasks.Add(new QuestObjective("처음 지나온 고갯길의 바위틈 살펴보기"));
+                else if (state.PreparingSupper)
                 {
                     if (state.Supper == CampSupper.Fed)
                         tasks.Add(new QuestObjective("간이 조리대 옆에서 잠들기"));

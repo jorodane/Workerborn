@@ -641,6 +641,11 @@ namespace Workerborn.Tests
             state = VillageState.Restore(state.Export(), rules);
             Assert.That(state.LifeLook, Is.EqualTo(look));
             Assert.That(state.CampStage, Is.EqualTo(CampPhase.Searching));
+            var search = new List<QuestProgress>();
+            QuestProgress.Read(state, "player", "leader", "well", search);
+            var food = search.Single(q => q.Page == VillageQuestPage.CampWork);
+            Assert.That(food.Status, Is.EqualTo(QuestProgressStatus.Active));
+            Assert.That(food.Objectives.Single().Text, Does.Contain("고갯길"));
             Assert.That(state.IsSkillLearned(SkillId.SoulGrowth), Is.False);
             Assert.That(state.TryMakeWish("wrong relic"), Is.False);
             Assert.That(state.TryMakeWish("relic"), Is.True);
@@ -864,11 +869,15 @@ namespace Workerborn.Tests
             Assert.That(restored.Opening, Is.EqualTo(WalkOpening.LookAround));
             Assert.That(restored.TryGetQuestWalk("road", out var before), Is.True);
             Assert.That(restored.PassQuestWalkCheckpoint(before, 0, true, true), Is.False);
+            Assert.That(restored.MarkWalkGreeting(), Is.False);
             Assert.That(restored.LookedAround(), Is.True);
             Assert.That(restored.LookedAround(), Is.False);
+            Assert.That(restored.MarkWalkGreeting(), Is.True);
+            Assert.That(restored.MarkWalkGreeting(), Is.False);
             var ready = VillageState.Restore(restored.Export(), rules);
             ready.BeginFirstWalk();
             Assert.That(ready.Opening, Is.EqualTo(WalkOpening.Rejoin));
+            Assert.That(ready.MarkWalkGreeting(), Is.False);
             Assert.That(QuestProgress.StatusFor(ready, VillageQuestPage.CampWork, null), Is.EqualTo(QuestProgressStatus.Active));
             Assert.That(ready.IsQuestWalkActive("road"), Is.False);
             var walk = ready.BeginQuestWalk("road");

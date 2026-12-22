@@ -1,0 +1,200 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Workerborn
+{
+    public sealed partial class VillagePrototype
+    {
+        private QuestWalkCheckpoint trailCheckpoint;
+        private Vector2[] returnTrail;
+        private int trailIndex;
+        private bool reachedTrailStop;
+        private readonly HashSet<HarvestWorker> sentToBend = new();
+
+        private void ApproachWalkParty()
+        {
+            var guide = CampLeader;
+            if (guide == null || !worker.SharesMap(guide.transform.position) ||
+                !worker.InReach(guide.transform.position, 10f) || ObscuredByWeather(guide.transform.position)) return;
+
+            var opening = settings.CampArrivalQuest?.WalkAndTalk.CheckpointAt(0);
+            if (opening != null && !string.IsNullOrWhiteSpace(opening.Greeting.Text) &&
+                QuestResident(opening.Greeting.SpeakerId) is { } caller && !ObscuredByWeather(caller.StandingPosition) &&
+                State.MarkWalkGreeting())
+            {
+                caller.TurnInPlace(worker.StandingPosition - caller.StandingPosition);
+                hud.SayNearbyCharacter(caller, opening.Greeting.Text);
+            }
+            if (worker.Action == WorkerAction.Idle && worker.AcceptsInteractionCommands && worker.CanPerformWorldActions &&
+                worker.InReach(guide.transform.position, guide.InteractionDistance) && AvailableQuestWalk(guide) != null)
+                worker.TryInteractInReach(guide);
+        }
+
+        // A direct bearing points into the ridge. Project onto the polyline, then look
+        // a few metres along it so the guide curves through bends without flipping.
+        private static int ProjectOnTrail(Vector2[] points, Vector2 feet, out Vector2 closest)
+        {
+            int end = 1;
+            float nearest = float.PositiveInfinity;
+            closest = points[0];
+            for (int i = 1; i < points.Length; i++)
+            {
+                Vector2 leg = points[i] - points[i - 1];
+                if (leg.sqrMagnitude < .001f) continue;
+                float t = Mathf.Clamp01(Vector2.Dot(feet - points[i - 1], leg) / leg.sqrMagnitude);
+                Vector2 point = points[i - 1] + leg * t;
+                float distance = (point - feet).sqrMagnitude;
+                if (distance >= nearest) continue;
+                nearest = distance;
+                end = i;
+                closest = point;
+            }
+            return end;
+        }
+
+        internal Vector3 TrailHeading(Vector3 feet, WorldInteractable target)
+        {
+            Vector3 direct = target.transform.position - feet;
+            var opening = settings.CampArrivalQuest?.WalkAndTalk.CheckpointAt(0);
+            if (opening == null || opening.Approach.Length < 2) return direct;
+            bool returning = relicRevealed == true && target == StoryRelic;
+            if (!returning && (State.Opening != WalkOpening.Rejoin || target != CampLeader)) return direct;
+            Vector2 here = new(feet.x, feet.z);
+            var path = opening.Approach;
+            if (returning)
+            {
+                // Treat the fork as an ordinary bend on the way back to the relic.
+                if (returnTrail == null)
+                {
+                    returnTrail = new Vector2[opening.Trail.Length + opening.Approach.Length];
+                    opening.Approach.CopyTo(returnTrail, 0);
+                    opening.Trail.CopyTo(returnTrail, opening.Approach.Length);
+                    Array.Reverse(returnTrail);
+                }
+                path = returnTrail;
+            }
+            int end = ProjectOnTrail(path, here, out var closest);
+            float remaining = 5f;
+            for (int i = end; i < path.Length; i++)
+            {
+                float length = Vector2.Distance(closest, path[i]);
+                if (length >= remaining)
+                {
+                    Vector2 ahead = Vector2.MoveTowards(closest, path[i], remaining) - here;
+                    return new Vector3(ahead.x, 0f, ahead.y);
+                }
+                remaining -= length;
+                closest = path[i];
+            }
+            return direct;
+        }
+
+        private void ClearWalkTrail()
+        {
+            trailCheckpoint = null;
+            sentToBend.Clear();
+            reachedTrailStop = false;
+        }
+
+        private void StartWalkTrail(QuestWalkCheckpoint checkpoint, HarvestWorker guide, int confirmed)
+        {
+            ClearWalkTrail();
+            if (checkpoint.Trail.Length < 3) return;
+            trailCheckpoint = checkpoint;
+            var feet = guide.StandingPosition;
+            trailIndex = ProjectOnTrail(checkpoint.Trail, new Vector2(feet.x, feet.z), out _);
+            // Reopening a saved conversation must not skip a still-pending rescue.
+            foreach (var rescue in checkpoint.Rescues)
+                if (rescue != null && rescue.trailStop > 0 && confirmed < rescue.afterLines)
+                    trailIndex = Mathf.Min(trailIndex, rescue.trailStop);
+        }
+
+        private Vector2 TrailPoint(QuestNpcState assignment)
+        {
+            Vector2[] points = trailCheckpoint.Trail;
+            Vector2 forward = (points[trailIndex] - points[trailIndex - 1]).normalized;
+            Vector2 offset = assignment?.StandingOffset ?? Vector2.zero;
+            return points[trailIndex] + new Vector2(forward.y, -forward.x) * offset.x + forward * offset.y;
+        }
+
+        // Shorten the struggling traveler's stride over the last few metres.
+        private float TrailStride(HarvestWorker member)
+        {
+            if (trailCheckpoint == null || member == worker || reachedTrailStop) return 1f;
+            foreach (var rescue in trailCheckpoint.Rescues)
+                if (rescue != null && rescue.trailStop == trailIndex && QuestResident(rescue.passenger) == member)
+                {
+                    Vector2 goal = TrailPoint(NpcQuestState(member.CharacterId));
+                    var feet = member.StandingPosition;
+                    float gap = Vector2.Distance(new Vector2(feet.x, feet.z), goal);
+                    return Mathf.SmoothStep(.45f, 1f, gap / 6f);
+                }
+            return 1f;
+        }
+
+        // The player keeps the normal follow / direct steering controls. Only
+        // residents receive intermediate destinations, one command per bend.
+        internal bool FollowWalkTrail(HarvestWorker member, QuestNpcState assignment)
+        {
+            if (trailCheckpoint == null || member == worker || !walkParty.Contains(member) ||
+                trailIndex >= trailCheckpoint.Trail.Length - 1) return false;
+            if (member.Action == WorkerAction.Moving && sentToBend.Contains(member)) return true;
+            Vector2 goal = TrailPoint(assignment);
+            if (!member.InReach(new Vector3(goal.x, 0, goal.y), .4f) && member.EnsureNavigation())
+            {
+                member.CommandMove(SurfacePosition(goal.x, goal.y), walk: true);
+                if (member.Action == WorkerAction.Moving) sentToBend.Add(member);
+            }
+            return true;
+        }
+
+        private void AdvanceWalkTrail()
+        {
+            if (trailCheckpoint == null || trailIndex >= trailCheckpoint.Trail.Length - 1 ||
+                HoldingWalk(activeQuestWalk.Partner)) return;
+            bool stop = false;
+            foreach (var rescue in trailCheckpoint.Rescues)
+                if (rescue != null && rescue.trailStop == trailIndex &&
+                    QuestResident(rescue.passenger) is { } passenger && !passenger.RidingPerson)
+                    stop = true;
+            foreach (var member in walkParty)
+            {
+                if (member == null || member == worker || member.RidingPerson) continue;
+                Vector2 goal = TrailPoint(NpcQuestState(member.CharacterId));
+                if (!member.InReach(new Vector3(goal.x, 0f, goal.y), stop ? .5f : 1.65f)) return;
+            }
+            reachedTrailStop = stop;
+            if (stop) return;
+            trailIndex++;
+            sentToBend.Clear();
+        }
+
+        private bool WaitingForTrailCue(QuestWalkCheckpoint checkpoint, int confirmed)
+        {
+            if (trailCheckpoint == null || checkpoint != trailCheckpoint) return false;
+            foreach (var rescue in checkpoint.Rescues)
+                if (rescue != null && confirmed + 2 == rescue.collapseOnLine &&
+                    rescue.trailStop > 0 && rescue.trailStop < checkpoint.Trail.Length - 1)
+                    return trailIndex < rescue.trailStop || trailIndex == rescue.trailStop && !reachedTrailStop;
+            // The final line points at the shelter. Keep it for the last bend.
+            return confirmed + 2 == checkpoint.Lines.Length && checkpoint.Lines[confirmed + 1].Gesture == ConversationGesture.Point &&
+                trailIndex < checkpoint.Trail.Length - 1;
+        }
+
+        private Vector3[] RemainingTrail(Vector3[] corners)
+        {
+            if (trailCheckpoint == null) return corners;
+            var points = trailCheckpoint.Trail;
+            int last = points.Length - 1;
+            foreach (var rescue in trailCheckpoint.Rescues)
+                if (rescue != null && rescue.trailStop >= trailIndex) last = Mathf.Min(last, rescue.trailStop);
+            if (last <= trailIndex) return corners;
+            int index = corners.Length;
+            Array.Resize(ref corners, index + last - trailIndex);
+            for (int i = trailIndex + 1; i <= last; i++)
+                corners[index++] = SurfacePosition(points[i].x, points[i].y);
+            return corners;
+        }
+    }
+}

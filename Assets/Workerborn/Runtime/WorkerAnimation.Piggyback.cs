@@ -7,6 +7,7 @@ namespace Workerborn
     {
         private WorkerAnimation back;
         private GroundPose beforeRide;
+        private AnimationClip restingClip;
         private Transform carryHips;
         private Vector3 hipsBase;
         private Quaternion riderSway;
@@ -89,6 +90,9 @@ namespace Workerborn
         {
             back = carrier;
             riderSway = Quaternion.identity;
+            // The landing preview and the final pose must agree even for a forward fall.
+            restingClip = RestPose == WorkerRestPose.Collapse && graph.IsValid() && clips[RestInput].IsValid()
+                ? clips[RestInput].GetAnimationClip() : null;
             beforeRide = humanoid && rig != null ? new GroundPose(this) : null;
             ClearGaze();
             SetRidePose(true, seatSit);
@@ -100,7 +104,8 @@ namespace Workerborn
             back = null;
             beforeRide = null;
             SetRidePose(false, null);
-            if (collapsed) SetRestPose(WorkerRestPose.Collapse, rest, 1f);
+            if (collapsed) SetRestPose(WorkerRestPose.Collapse, restingClip != null ? restingClip : rest, 1f);
+            restingClip = null;
             // The transition has already reached its final pose. Don't crossfade
             // through the seated clip a second time on the first frame on land.
             if (!graph.IsValid()) return;

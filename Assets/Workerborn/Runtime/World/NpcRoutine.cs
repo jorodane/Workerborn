@@ -150,6 +150,11 @@ namespace Workerborn
                         character.CharacterState.ListSurplus(sale.item.Id, FestivalStockTarget(sale.keep));
             }
 
+            if (game.FollowWalkTrail(character, assignment))
+            {
+                questState = assignment;
+                return;
+            }
             if (game.ActiveWalkCheckpoint(character) is { } checkpoint)
             {
                 questState = assignment;
