@@ -234,6 +234,8 @@ namespace Workerborn
 
         private readonly List<(CanvasGroup Group, float Alpha, bool Raycasts)> hiddenWalkWidgets = new();
 
+        internal void ShowQuestUpdate(string heading, string next) => questProgress?.ShowUpdate(heading, next);
+
         internal void ShowWalkTask(bool show)
         {
             if (questProgress == null) return;

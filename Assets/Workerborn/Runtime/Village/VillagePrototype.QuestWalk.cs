@@ -16,11 +16,13 @@ namespace Workerborn
         private float walkSpeechSeconds;
         private int walkSpeechRevision;
 
+        private bool InWalkSpeechRange(HarvestWorker leader) =>
+            worker.SharesMap(leader.StandingPosition) && worker.InReach(leader.StandingPosition, WalkSpeechRange);
+
         internal ConversationInteraction NearbyWalkSpeech => !hud.IsDialogueOpen && !IsWorldTransitioning &&
             activeQuestWalk is { IsActive: true, HasWalkLineToConfirm: true, LineActor: { } actor, Partner: { } leader } &&
             actor != null && actor.isActiveAndEnabled && leader != null && leader.isActiveAndEnabled &&
-            worker.SharesMap(leader.StandingPosition) && worker.InReach(leader.StandingPosition, WalkSpeechRange)
-            ? activeQuestWalk : null;
+            InWalkSpeechRange(leader) ? activeQuestWalk : null;
 
         internal HarvestWorker QuestResident(string id) =>
             string.IsNullOrWhiteSpace(id) ? null : FindCharacter(State.Rules.ResidentId(id));
@@ -288,12 +290,17 @@ namespace Workerborn
                 return;
             }
             var checkpoint = walk.CheckpointAt(progress.checkpoint);
-            if (checkpoint != null && checkpoint.Rescues.Length > 0)
+            // Keep the current line when the player takes a detour. The party
+            // can keep travelling, but the next cue waits for a reunion.
+            if (hud.IsCurrentDialogue(interaction) && !InWalkSpeechRange(interaction.Partner))
             {
-                var gate = UpdateWalkRescue(interaction, checkpoint, progress.nextLine);
-                interaction.BlockWalkLine(gate == WalkGate.Action);
-                if (gate != WalkGate.Continue) return;
+                interaction.BlockWalkLine(true);
+                return;
             }
+            var gate = checkpoint != null && checkpoint.Rescues.Length > 0
+                ? UpdateWalkRescue(interaction, checkpoint, progress.nextLine) : WalkGate.Continue;
+            interaction.BlockWalkLine(gate == WalkGate.Action);
+            if (gate != WalkGate.Continue) return;
             if (checkpoint == null || progress.nextLine < checkpoint.RequiredLineCount ||
                 !State.PassQuestWalkCheckpoint(progress, checkpoint.RequiredLineCount,
                     target.Routine != null && target.Routine.WalkPartyArrived(checkpoint, worker) &&
@@ -357,7 +364,8 @@ namespace Workerborn
 
         internal bool AdvanceWalkLine(ConversationInteraction interaction)
         {
-            if (interaction == null || interaction != activeQuestWalk || !interaction.ConfirmWalkLine())
+            if (interaction == null || interaction != activeQuestWalk || interaction.Partner == null ||
+                !InWalkSpeechRange(interaction.Partner) || !interaction.ConfirmWalkLine())
                 return false;
             if (interaction.TryAdvanceLine(out var actor, out var line))
                 interaction.PlayLineGesture(actor, line, ConversationInteraction.GestureSeconds(line));

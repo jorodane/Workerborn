@@ -450,8 +450,9 @@ namespace Workerborn.Tests
             var startZ = travelers.Select(actor => actor.StandingPosition.z).ToArray();
             yield return Until(() => !game.IsWorldTransitioning &&
                 travelers.Select((actor, i) => actor.StandingPosition.z - startZ[i]).All(distance => distance > .2f), 5f);
-            Assert.That(game.ControlsBlocked, Is.True);
-            Assert.That(game.Worker.AcceptsDirectMovement, Is.False);
+            Assert.That(game.ControlsBlocked, Is.False);
+            Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
+            Assert.That(game.Hud.AllowsGroundItems, Is.False);
 #if !UNITY_SERVER
             if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
             {
@@ -476,7 +477,7 @@ namespace Workerborn.Tests
             game.Hud.CloseDialogue();
             game.OpenConversation(game.CampLeader);
             Assert.That(game.Hud.CurrentDialogue, Is.SameAs(ongoing));
-            Assert.That(game.Worker.AcceptsDirectMovement, Is.False);
+            Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
             Assert.That(game.PresentedWalk, Is.Not.Null);
             Assert.That(game.State.Minute, Is.EqualTo(780f));
 
@@ -671,6 +672,76 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator RefugeeWalkAcceptsSteeringAndPinsTheCurrentSpeakerToTheCameraEdge()
+        {
+            yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);
+            scene = SceneManager.GetActiveScene();
+            var game = Object.FindFirstObjectByType<VillagePrototype>();
+            yield return Until(() => !game.IsWorldTransitioning, 6f);
+            var worker = game.Worker;
+            var dialogue = game.Hud.CurrentDialogue;
+            var camera = game.WorldCamera;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            try
+            {
+                var start = worker.StandingPosition;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
+                yield return Until(() => Vector3.Dot(worker.StandingPosition - start, camera.transform.right) > .25f, 2f);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return Until(() => worker.Action == WorkerAction.Idle, 2f);
+                var stopped = worker.StandingPosition;
+                yield return new WaitForSeconds(.4f);
+                Assert.That(worker.InReach(stopped, .05f), Is.True);
+                Assert.That(game.Hud.CurrentDialogue, Is.SameAs(dialogue));
+
+                // Route a real click through the restricted world input path.
+                Vector2 cursor = default;
+                Vector3 destination = default;
+                bool found = false;
+                foreach (float side in new[] { .7f, .3f, .8f, .2f })
+                {
+                    cursor = camera.ViewportToScreenPoint(new Vector3(side, .23f));
+                    if (game.Targeting.UiAt(cursor) != null || !game.Targeting.TryMovementPoint(cursor, out destination) ||
+                        worker.InReach(destination, .5f) || !worker.TryGetReachablePoint(destination, 0f, out _)) continue;
+                    found = true;
+                    break;
+                }
+                Assert.That(found, Is.True, "Expected clear ground near the moving party.");
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor, buttons = 1 });
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor });
+                yield return Until(() => worker.InReach(destination, .3f) && worker.Action == WorkerAction.Idle, 4f);
+                Assert.That(game.Hud.CurrentDialogue, Is.SameAs(dialogue));
+                Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
+
+                var kieran = game.QuestResident("campwoodcutter");
+                yield return Until(() => dialogue.LineActor == kieran && kieran.IsCollapsed && !dialogue.WalkLineBlocked, 12f);
+                var panel = Object.FindFirstObjectByType<ConversationWindowView>();
+                var subject = kieran.GetComponent<VillageInteractable>();
+                game.CameraRig.enabled = false;
+                foreach (float side in new[] { 1f, -1f })
+                {
+                    // Right and in front, then left and behind the lens.
+                    camera.transform.SetPositionAndRotation(subject.NamePosition - new Vector3(10f, 0f, 1f) * side,
+                        Quaternion.identity);
+                    yield return null;
+                    float edge = (game.Hud.CanvasRect.rect.width - panel.Rect.rect.width) * .5f - 10f;
+                    Assert.That(panel.Rect.anchoredPosition.x, Is.EqualTo(side * edge).Within(.5f));
+                }
+                Assert.That(panel.TryAdvancePage(), Is.True);
+                Assert.That(game.Hud.CurrentDialogue, Is.SameAs(dialogue));
+                Assert.That(dialogue.LineActor, Is.SameAs(dialogue.Partner));
+            }
+            finally
+            {
+                game.CameraRig.enabled = true;
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RefugeesReceiveCareUntilTheFirstMorning()
         {
             yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);
@@ -715,6 +786,7 @@ namespace Workerborn.Tests
             yield return Until(() => conversation.LineActor == leader && leader.Passenger == kieran, 15f);
             yield return Until(() => conversation.LineActor == nieve && nieve.IsCollapsed && !conversation.WalkLineBlocked, 20f);
             Assert.That(game.WaitingForPassenger, Is.False);
+            Assert.That(game.Hud.transform.Find("Quest update")?.gameObject.activeSelf, Is.Not.True);
             Assert.That(dialogue.TryAdvancePage(), Is.True);
             yield return Until(() => game.WaitingForPassenger, 15f);
             yield return null;
@@ -724,8 +796,15 @@ namespace Workerborn.Tests
             var tracker = game.Hud.GetComponentInChildren<QuestProgressView>();
             Assert.That(tracker.GetComponent<CanvasGroup>().alpha, Is.Positive);
             Assert.That(tracker.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("니브 업기")), Is.True);
+            var update = game.Hud.transform.Find("Quest update").GetComponent<CanvasGroup>();
+            Assert.That(update.blocksRaycasts, Is.False);
+            Assert.That(UpdateLine("Quest update heading"), Is.EqualTo("공용 캠프 마련"));
+            Assert.That(UpdateLine("Next objective"), Is.EqualTo("니브 업기  ·  쓰러진 동료 클릭"));
             Assert.That(leader.Passenger, Is.SameAs(kieran));
             Assert.That(game.State.CampArrivalComplete, Is.False);
+            yield return Until(() => !update.gameObject.activeSelf, 6f);
+            tracker.Refresh();
+            Assert.That(update.gameObject.activeSelf, Is.False, "Refreshing the same task must not repeat the notice.");
             var patient = game.Interactables.Single(n => game.IsCarryTarget(n));
             Assert.That(patient.InteractionVerbFor(game.Worker), Is.EqualTo("업기"));
             Assert.That(patient.CursorFor(game.Worker), Is.EqualTo(InteractionCursor.PickUp));
@@ -735,14 +814,18 @@ namespace Workerborn.Tests
             Assert.That(game.Worker.ChangingCarry, Is.True);
             Assert.That(fallen.CarriedUnconscious, Is.True);
             yield return Until(() => game.Worker.CarryPhase >= .35f, 3f);
+            Assert.That(update.gameObject.activeSelf, Is.False);
             var liftBubble = game.Hud.GetComponentInChildren<SkillBalloonView>(true);
             liftBubble.GetComponent<Button>().onClick.Invoke();
             yield return Until(() => game.WaitingForPassenger && fallen.IsCollapsed, 4f);
+            yield return null;
+            Assert.That(UpdateLine("Next objective"), Does.StartWith("니브 업기"));
             Assert.That(game.Worker.Passenger, Is.Null);
             Assert.That(game.PresentedWalk, Is.Not.Null);
             patient.RequestInteraction(game.Worker);
             yield return Until(() => game.Worker.Passenger == fallen && !game.Worker.ChangingCarry, 6f);
             yield return null;
+            Assert.That(UpdateLine("Next objective"), Is.EqualTo("모이라를 따라가며 대화하기"));
             CheckPiggybackPose(game.Worker);
             CheckPiggybackPose(leader);
             Assert.That(liftBubble.gameObject.activeInHierarchy, Is.True);
@@ -760,7 +843,10 @@ namespace Workerborn.Tests
             Assert.That(BubbleGap(), Is.InRange(-5f, 50f));
             Assert.That(liftBubble.Icon.sprite, Is.SameAs(game.Hud.Library.PutDownIcon));
             Assert.That(liftBubble.Icon.sprite, Is.Not.Null);
-            yield return Until(() => game.WaitingForDrop && leader.Passenger == null, 84f);
+            yield return Until(() => game.WaitingForDrop, 84f);
+            yield return null;
+            Assert.That(UpdateLine("Next objective"), Is.EqualTo("니브 내려놓기  ·  바닥 우클릭 또는 머리 위 버블"));
+            yield return Until(() => leader.Passenger == null, 20f);
             var stopped = game.Worker.StandingPosition;
             Assert.That(game.Hud.CurrentDialogue.Line, Does.Contain("눕혀 줘"));
             Assert.That(tracker.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("니브 내려놓기")), Is.True);
@@ -831,6 +917,8 @@ namespace Workerborn.Tests
             Assert.That(game.Worker.Passenger, Is.Null);
             Assert.That(game.PresentedWalk, Is.Null);
             Assert.That(game.Hud.CurrentDialogue, Is.SameAs(conversation));
+            Assert.That(game.Worker.AcceptsDirectMovement, Is.False, "The stationary follow-up still owns the controls.");
+            Assert.That(update.gameObject.activeSelf, Is.False);
             Assert.That(game.ClockPauses.IsPaused, Is.True);
             Assert.That(game.WeatherVisibility, Is.EqualTo(weather));
             Assert.That(game.State.WorldMinute, Is.EqualTo(startMinute));
@@ -947,7 +1035,7 @@ namespace Workerborn.Tests
             Assert.That(game.State.Inventory.TryAdd(ItemIds.Branch, 5), Is.True);
             game.Hud.RefreshWindows();
             string UpdateLine(string id) => game.Hud.GetComponentsInChildren<TMP_Text>().Single(t => t.name == id).text;
-            Assert.That(UpdateLine("Materials gathered"), Is.EqualTo("공용 캠프 마련에 필요한 아이템을 모두 모았다."));
+            Assert.That(UpdateLine("Quest update heading"), Is.EqualTo("공용 캠프 마련에 필요한 아이템을 모두 모았다."));
             Assert.That(UpdateLine("Next objective"), Is.EqualTo("모이라에게 돌아가 점화 배우기"));
             game.Hud.OpenDialogue(game.CampLeader);
             yield return null;

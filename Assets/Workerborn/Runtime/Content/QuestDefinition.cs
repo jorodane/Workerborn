@@ -149,7 +149,7 @@ namespace Workerborn
         [SerializeField, Tooltip("Start in progress for the first player in a new world. Other players do not start this walk.")]
         private bool startOnFirstEntry;
         [SerializeField] private bool preventExit;
-        [SerializeField, Tooltip("Block direct movement and world commands. Dialogue, camera and system menu remain active.")]
+        [SerializeField, Tooltip("Block world commands during the walk and direct movement during the follow-up. Walking, dialogue and the camera stay available on the route.")]
         private bool blockPlayerInput;
         [SerializeField] private bool autoAdvance;
         [SerializeField, Range(.1f, 1f)] private float walkPace = 1f;

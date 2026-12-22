@@ -95,8 +95,9 @@ namespace Workerborn
                 {
                     pausedFor = person;
                     waitingForPlayer = false;
+                    worker.StopDialogueFollow();
                     foreach (var member in walkParty)
-                        if (member != null && !member.RidingPerson && !member.IsResting) member.Cancel();
+                        if (member != null && member != worker && !member.RidingPerson && !member.IsResting) member.Cancel();
                     liftAfter = Time.time + Mathf.Max(.55f, person.BeginCollapse());
                 }
                 if (Time.time < liftAfter) return WalkGate.Action;
@@ -115,8 +116,13 @@ namespace Workerborn
                     helper.CommandApproachCharacter(person, HarvestWorker.LiftReach, () => helper.Lift(person));
                 return WalkGate.Action;
             }
+            // A passenger is assigned at the start of the lift. Only announce
+            // the next objective once the animation has finished successfully.
+            bool resumed = waitingForPlayer && pausedFor != null && worker.Passenger == pausedFor;
             pausedFor = null;
             waitingForPlayer = false;
+            if (resumed && DescribeQuestWalk(interaction.WalkQuest, out var next, out _) && !next.Complete)
+                hud.ShowQuestUpdate(interaction.WalkQuest.Title, next.Text);
             return WalkGate.Continue;
         }
 
@@ -130,7 +136,7 @@ namespace Workerborn
                 var routine = member.Passenger.GetComponent<NpcRoutine>();
                 var point = routine?.AssignedRestSite(member.StandingPosition);
                 if (member == worker)
-                    member.Cancel();
+                    member.StopDialogueFollow();
                 else if (!point.HasValue || !member.ApproachRestSite(point.Value))
                     LowerAtSite(member, point);
                 dropOffs.Add((member, point ?? member.StandingPosition));
@@ -169,7 +175,7 @@ namespace Workerborn
         private bool positioningPassenger;
 
         internal bool CanPlacePassenger => worker.Passenger != null && !worker.ChangingCarry &&
-            !ControlsBlocked && !WorldToolInput;
+            !ControlsBlocked && !DialogueBlocksInput && !WorldToolInput;
 
         internal void BeginPassengerPlacement(Vector3 ground)
         {

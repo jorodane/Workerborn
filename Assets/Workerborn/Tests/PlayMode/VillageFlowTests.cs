@@ -893,6 +893,23 @@ namespace Workerborn.Tests
                 Assert.That(pending.Text, Is.EqualTo("미라를 따라가며 대화하기"));
                 Assert.That(pending.Complete, Is.False);
                 Assert.That(marker, Is.SameAs(farmer));
+
+                // The open conversation stays on the unread line during a detour,
+                // even if this event normally advances on its own.
+                var attached = game.Hud.CurrentDialogue;
+                player.CommandMove(start);
+                yield return Until(() => player.InReach(start, .4f) && attached.WalkLineBlocked, 8f);
+                SetField(walk, "autoAdvance", true);
+                yield return new WaitForSecondsRealtime(ConversationInteraction.ReadingSeconds(finalLine) + .2f);
+                Assert.That(game.Hud.CurrentDialogue, Is.SameAs(attached));
+                Assert.That(attached.Line, Is.EqualTo(finalLine));
+                Assert.That(game.AdvanceWalkLine(attached), Is.False);
+                Assert.That(NextIsVisible(), Is.False);
+                Assert.That(player.InReach(start, .4f), Is.True);
+                SetField(walk, "autoAdvance", false);
+                player.CommandMove(end);
+                yield return Until(() => player.InReach(end, .4f) && NextIsVisible(), 8f);
+                Assert.That(game.Hud.CurrentDialogue, Is.SameAs(attached));
                 FindButton(panel, "대화 끝내기").onClick.Invoke();
                 Assert.That(game.Hud.IsDialogueOpen, Is.False);
                 Assert.That(game.NearbyWalkSpeech?.Line, Is.EqualTo(finalLine));

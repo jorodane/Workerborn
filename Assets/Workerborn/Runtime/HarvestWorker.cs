@@ -510,7 +510,7 @@ namespace Workerborn
                 return false;
             }
 
-            LeaveDialogueForMovement();
+            TakeDirectControl();
             if (Action == WorkerAction.Sitting)
                 Cancel();
             if (IsStandingUp)
@@ -774,7 +774,7 @@ namespace Workerborn
         {
             if (!AcceptsDirectMovement || !TryApproachPath(destination, 0f, out var path, out _))
                 return;
-            LeaveDialogueForMovement();
+            TakeDirectControl();
             if (!DeferUntilStanding(() => CommandMove(destination, walk, precise)))
                 FollowMovePath(path, destination, walk, precise);
         }

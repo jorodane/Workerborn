@@ -121,7 +121,8 @@ namespace Workerborn
         public IReadOnlyList<HarvestableCrop> Crops => crops;
         public IReadOnlyList<VillageInteractable> Interactables => npcs;
         internal int PrewarmGroundPickups => prewarmGroundPickups;
-        internal bool MovementBlocked => IsWorldTransitioning || DialogueBlocksInput || (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
+        internal bool MovementBlocked => IsWorldTransitioning || (DialogueBlocksInput && PresentedWalk == null) ||
+            (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
             State?.HasDepartedForIncarnation == true || CharacterCreationFlow.IsOpen ||
             hud != null && (hud.WorldActionsLocked || hud.IsHoldingItem || hud.IsChatTyping);
         public bool ControlsBlocked => MovementBlocked || AwaitingWorldCommand;

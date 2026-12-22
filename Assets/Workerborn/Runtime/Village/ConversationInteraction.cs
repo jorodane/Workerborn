@@ -51,6 +51,7 @@ namespace Workerborn
         internal int WalkCheckpoint { get; private set; }
         internal bool HasWalkLineToConfirm { get; private set; }
         internal bool WalkLineBlocked { get; private set; }
+        internal bool PlayerSteering { get; set; }
         internal void BlockWalkLine(bool blocked)
         {
             if (WalkLineBlocked == blocked) return;

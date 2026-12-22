@@ -22,10 +22,12 @@ namespace Workerborn
             { IsShopOpen: true, AllowsGroundItems: true, HasQuantityPrompt: false, IsHoldingItem: false };
         internal bool AcceptsDirectMovement => AcceptsMovementCommands || CanWalkAwayFromTrade;
 
-        private void LeaveDialogueForMovement()
+        private void TakeDirectControl()
         {
-            // Manual steering replaces the route, not the walk conversation.
-            if (IsLocallyControlled && village?.Hud.CurrentDialogue is { WalkQuest: null })
+            if (!IsLocallyControlled || village?.Hud.CurrentDialogue is not { } dialogue) return;
+            if (dialogue.WalkQuest != null)
+                dialogue.PlayerSteering = true;
+            else
                 village.Hud.CloseDialogue(animate: true);
         }
 
@@ -85,6 +87,13 @@ namespace Workerborn
                 return;
             }
             StopFollowingDialogueDoor();
+            // Reaching a clicked point or releasing WASD should leave the player
+            // there. A new walk gets its own automatic formation.
+            if (hud.CurrentDialogue is { WalkQuest: not null, PlayerSteering: true })
+            {
+                StopDialogueFollow();
+                return;
+            }
             bool moving = partner.Action == WorkerAction.Moving;
             bool hasLeaderPath = moving && partner.agent != null && partner.agent.isOnNavMesh;
             if (!moving && InReach(partner.StandingPosition, target.InteractionDistance) && HasDirectPathTo(partner))
@@ -231,7 +240,7 @@ namespace Workerborn
             return Mathf.Min(TravelSpeed(false), Mathf.Max(pace * .55f, pace + Mathf.Clamp(correction, -.55f, .75f)));
         }
 
-        private void StopDialogueFollow()
+        internal void StopDialogueFollow()
         {
             if (followingDialogue)
                 Cancel();

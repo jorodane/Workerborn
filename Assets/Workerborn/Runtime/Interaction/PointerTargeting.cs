@@ -298,10 +298,10 @@ namespace Workerborn
             var ui = hoveredUi = UiAt(cursor);
             if (game.IsAppearanceEditing || game.DialogueBlocksInput || game.WorldToolInput)
             {
-                // A choice panel leaves ground movement available. Once a preview
-                // owns the pointer, its click is reserved for placement.
-                if (!game.IsAppearanceEditing && !game.DialogueBlocksInput && game.CanMoveDuringTool &&
-                    !game.PlacementInput && ui == null && WorkerbornInput.Pressed("Gameplay/Interact"))
+                // A walk can reserve world interactions without taking over steering.
+                // Placement still owns its confirmation click.
+                bool steer = game.WorldToolInput ? game.CanMoveDuringTool && !game.PlacementInput : game.PresentedWalk != null;
+                if (!game.IsAppearanceEditing && steer && ui == null && WorkerbornInput.Pressed("Gameplay/Interact"))
                     MoveOnGround(cursor);
                 currentTarget = pressTarget = rightTarget = default;
                 rightGround = null;

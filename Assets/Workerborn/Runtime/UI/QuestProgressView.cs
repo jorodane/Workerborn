@@ -10,7 +10,7 @@ namespace Workerborn
         private readonly List<QuestProgress> progress = new List<QuestProgress>();
         private readonly List<QuestProgress> previous = new();
         private CanvasGroup updateBanner;
-        private TMP_Text collected, nextObjective;
+        private TMP_Text updateHeading, nextObjective;
         private float bannerUntil;
         private readonly List<QuestProgress> visible = new List<QuestProgress>();
         private readonly HashSet<VillageQuestPage> activeQuests = new HashSet<VillageQuestPage>();
@@ -49,6 +49,7 @@ namespace Workerborn
             if (game == null)
                 return;
             var state = game.State;
+            var lastTask = focusedTask;
             focusedTask = game.WalkTaskPage;
             game.Hud.ShowWalkTask(focusedTask.HasValue);
             legendPlaces = state.LegendPlacesAvailable;
@@ -83,7 +84,7 @@ namespace Workerborn
             // Failed or otherwise withdrawn quests must not be treated as completed later.
             activeQuests.RemoveWhere(page => game.QuestStatus(page) != QuestProgressStatus.Active);
             visible.Sort(CompareImportance);
-            ShowGatheringUpdate();
+            ShowQuestUpdate(lastTask);
             for (int i = 0; i < cells.Length; i++)
             {
                 if (i < visible.Count)
@@ -99,18 +100,34 @@ namespace Workerborn
             return importance != 0 ? importance : left.Page.CompareTo(right.Page);
         }
 
-        private void ShowGatheringUpdate()
+        private void ShowQuestUpdate(VillageQuestPage? lastTask)
         {
+            // An action requested mid-conversation is the only focused objective.
+            // Repainting the tracker must not restart the announcement timer.
+            if (focusedTask.HasValue && visible.Count > 0 && visible[0].Objectives.Length > 0)
+            {
+                var quest = visible[0];
+                string action = quest.Objectives[0].Text;
+                if (lastTask == focusedTask)
+                    foreach (var old in previous)
+                        if (old.Page == quest.Page && old.Objectives.Length > 0 && old.Objectives[0].Text == action)
+                            return;
+                ShowUpdate(quest.Title, action);
+                return;
+            }
+            if (lastTask.HasValue && updateBanner != null)
+                updateBanner.gameObject.SetActive(false);
+
             foreach (var quest in visible)
                 foreach (var old in previous)
                     if (quest.NextAfterGathering(old) is { } next)
                     {
-                        ShowUpdate(quest.Title, next);
+                        ShowUpdate($"{quest.Title}에 필요한 아이템을 모두 모았다.", next);
                         return;
                     }
         }
 
-        private void ShowUpdate(string title, string next)
+        internal void ShowUpdate(string heading, string next)
         {
             if (updateBanner == null)
             {
@@ -120,11 +137,11 @@ namespace Workerborn
                 updateBanner = panel.gameObject.AddComponent<CanvasGroup>();
                 updateBanner.blocksRaycasts = false;
                 var style = game.Hud.Library.ActionButton.GetComponentInChildren<TMP_Text>(true);
-                collected = VillageUiElements.Label("Materials gathered", panel.transform, style, 12, 6, 556, 28,
+                updateHeading = VillageUiElements.Label("Quest update heading", panel.transform, style, 12, 6, 556, 28,
                     18, new Color(1f, .84f, .53f), TextAlignmentOptions.Center);
                 nextObjective = VillageUiElements.Label("Next objective", panel.transform, style, 12, 34, 556, 32,
                     21, Color.white, TextAlignmentOptions.Center);
-                foreach (var label in new[] { collected, nextObjective })
+                foreach (var label in new[] { updateHeading, nextObjective })
                 {
                     label.enableAutoSizing = true;
                     label.fontSizeMin = 12;
@@ -132,7 +149,7 @@ namespace Workerborn
                     label.richText = false;
                 }
             }
-            collected.text = $"{title}에 필요한 아이템을 모두 모았다.";
+            updateHeading.text = heading;
             nextObjective.text = next;
             updateBanner.alpha = 1;
             updateBanner.gameObject.SetActive(true);

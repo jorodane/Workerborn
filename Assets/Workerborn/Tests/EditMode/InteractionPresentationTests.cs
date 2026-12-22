@@ -5,6 +5,20 @@ namespace Workerborn.Tests
 {
     public sealed class InteractionPresentationTests
     {
+        [TestCase(1, 0, 240, -30)]
+        [TestCase(-1, 0, -240, -30)]
+        [TestCase(0, 1, 0, 90)]
+        [TestCase(0, -1, 0, -150)]
+        [TestCase(4, 1, 240, 30)]
+        [TestCase(-1, -1, -120, -150)]
+        [TestCase(0, 0, 0, -150)]
+        public void OffscreenSpeakerPinsToTheUsableEdge(float x, float y, float expectedX, float expectedY)
+        {
+            var point = SpeechBubbleLayout.AtEdge(x, y, -240, 240, -150, 90);
+            Assert.That(point.X, Is.EqualTo(expectedX).Within(.001f));
+            Assert.That(point.Y, Is.EqualTo(expectedY).Within(.001f));
+        }
+
         [Test]
         public void TargetLineEndsOnAConcaveSilhouetteRatherThanItsBoundingBox()
         {

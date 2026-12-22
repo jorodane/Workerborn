@@ -287,7 +287,7 @@ namespace Workerborn
                 return;
             if (IsClosing)
             {
-                bool tracked = TryProjectSpeaker(out var origin);
+                bool tracked = TryProjectSpeaker(out var origin, out _);
                 SetMotionOrigin(tracked, origin);
                 return;
             }
@@ -305,17 +305,18 @@ namespace Workerborn
             SetOpeningOrigin(tracked ? point - (Rect.anchoredPosition + Hud.CanvasRect.rect.center) : (Vector2?)null);
         }
 
-        private bool TryProjectSpeaker(out Vector2 point)
+        private bool TryProjectSpeaker(out Vector2 point, out Vector3 head)
         {
             var actor = interaction.LineActor;
-            // NPCs already have a world nameplate anchor; the local player uses the character's head.
-            if (actor != null)
+            // The current speaker can be another party member or the player.
+            var subject = npc;
+            if (actor != null && !actor.TryGetComponent(out subject))
             {
-                if (actor.TryGetComponent<VillageInteractable>(out var subject))
-                    return PickupNames.TryProject(Game, Hud.CanvasRect, subject.transform.position, subject.NamePosition, out point, out _);
-                return PickupNames.TryProject(Game, Hud.CanvasRect, actor.StandingPosition, actor.ConversationNamePosition, out point, out _);
+                head = actor.ConversationNamePosition;
+                return PickupNames.TryProject(Game, Hud.CanvasRect, actor.StandingPosition, head, out point, out _);
             }
-            return PickupNames.TryProject(Game, Hud.CanvasRect, npc.transform.position, npc.NamePosition, out point, out _);
+            head = subject.NamePosition;
+            return PickupNames.TryProject(Game, Hud.CanvasRect, subject.transform.position, head, out point, out _);
         }
 
         private void LayoutBubble()
@@ -353,17 +354,27 @@ namespace Workerborn
             textArea.offsetMin = new Vector2(HorizontalPadding, VerticalPadding);
             textArea.offsetMax = new Vector2(-HorizontalPadding, -VerticalPadding);
 
-            var point = new Vector2(space.center.x, space.center.y - 84f);
-            bool tracked = TryProjectSpeaker(out var speakerPoint);
-            if (tracked)
-                point = speakerPoint;
             float left = space.xMin + width * .5f + 10f;
             float right = space.xMax - width * .5f - 10f;
             float bottom = space.yMin + height * .5f + below + 10f;
             float top = space.yMax - height * .5f - replyHeight - jobHeight - 18f;
-            point.y += height * .5f + BubbleHeadGap;
-            Rect.anchoredPosition = new Vector2(Mathf.Clamp(point.x, Mathf.Min(left, right), right),
-                Mathf.Clamp(point.y, Mathf.Min(bottom, top), top)) - canvas.center;
+            left = Mathf.Min(left, right);
+            bottom = Mathf.Min(bottom, top);
+            bool tracked = TryProjectSpeaker(out var speakerPoint, out var head);
+            Vector2 point;
+            if (tracked)
+                point = new Vector2(Mathf.Clamp(speakerPoint.x, left, right),
+                    Mathf.Clamp(speakerPoint.y + height * .5f + BubbleHeadGap, bottom, top));
+            else
+            {
+                // Camera-space XY keeps its sign even as the speaker passes
+                // behind the lens, where perspective projection would mirror it.
+                var camera = Game.WorldCamera.transform;
+                var bearing = camera.InverseTransformDirection(head - camera.position);
+                var edge = SpeechBubbleLayout.AtEdge(bearing.x, bearing.y, left, right, bottom, top);
+                point = new Vector2(edge.X, edge.Y);
+            }
+            Rect.anchoredPosition = point - canvas.center;
             SetMotionOrigin(tracked, speakerPoint);
         }
 
