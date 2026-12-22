@@ -106,6 +106,21 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void WaterFullnessUsesLitersIndependentlyOfRecipeServingSize()
+        {
+            var s = Start();
+            s.Rules.Kitchen.servingMl = 250;
+            var liter = new VesselContents { id = VesselContents.Water, ml = 1000 };
+            Assert.That(s.Serving(liter).Fullness, Is.EqualTo(20));
+            Assert.That(s.Serving(liter).Nourishment, Is.Zero);
+
+            var stock = new VesselContents { id = "stock", ml = 250 };
+            var mixed = VesselContents.Mix(new[] { stock, liter.Take(250) });
+            Assert.That(s.Serving(mixed).Fullness, Is.EqualTo(s.Serving(stock).Fullness + 5));
+            Assert.That(s.Serving(mixed).Nourishment, Is.EqualTo(s.Serving(stock).Nourishment));
+        }
+
+        [Test]
         public void MeasuredDrinksRespectTheHeldSnapshotAndFullnessLimit()
         {
             var s = Start();

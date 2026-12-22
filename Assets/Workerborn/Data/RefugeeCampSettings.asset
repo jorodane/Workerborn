@@ -952,7 +952,7 @@ MonoBehaviour:
     mealWindowMinutes: 120
     hungryStaminaFraction: 0.55
     breadFullness: 20
-    waterFullnessPerServing: 6
+    waterFullnessPerLiter: 20
     breadNourishment: 0.33
   rebirthDays: 15
   healthPerLevel: 2

@@ -17,7 +17,7 @@ namespace Workerborn
         public int mealWindowMinutes = 120;
         public float hungryStaminaFraction = .55f;
         public int breadFullness = 20;
-        public int waterFullnessPerServing = 6;
+        public int waterFullnessPerLiter = 20;
         public float breadNourishment = .33f;
     }
 
@@ -156,14 +156,16 @@ namespace Workerborn
         {
             double fill = 0;
             float nutrition = 0;
-            int unit = Rules.Kitchen?.servingMl ?? 300;
+            var kitchen = Rules.Kitchen;
             foreach (var part in portion.Portions())
             {
-                var recipe = Rules.Kitchen?.Dish(part.id);
-                int perServing = part.id == VesselContents.Water ? Math.Max(1, Rules.Nutrition.waterFullnessPerServing)
-                    : recipe?.fullness ?? 0;
-                fill += (double)part.ml * perServing / unit;
-                nutrition += (float)part.ml * (recipe?.nourishment ?? 0f) / unit;
+                if (part.id == VesselContents.Water)
+                    fill += (double)part.ml * Math.Max(1, Rules.Nutrition.waterFullnessPerLiter) / 1000;
+                else if (kitchen?.Dish(part.id) is { } recipe)
+                {
+                    fill += (double)part.ml * recipe.fullness / kitchen.servingMl;
+                    nutrition += (float)part.ml * recipe.nourishment / kitchen.servingMl;
+                }
             }
             return (fill, portion.Seasoning == Seasoning.Excessive ? nutrition * .5f : nutrition);
         }
