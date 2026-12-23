@@ -1604,6 +1604,7 @@ namespace Workerborn.Tests
             yield return new WaitForSecondsRealtime(.8f);
             Assert.That(game.State.Inventory.Find(jug.Id).Condition.contents.ml, Is.EqualTo(1800 - poured));
             sip.OnPointerUp(data);
+            yield return null;
             kitchen.Refresh();
             Assert.That(game.State.Inventory.Find(jug.Id).Condition.contents.ml, Is.LessThan(1800 - poured));
             Assert.That(game.State.Fullness, Is.GreaterThan(0));
@@ -1635,11 +1636,30 @@ namespace Workerborn.Tests
             game.Hud.OpenKitchen(focus.Point);
             yield return Until(() => kitchen.ReadyForInput, 4f);
             Assert.That(game.State.KitchenAt(focus.Point).selectedRecipe, Is.EqualTo("mushroom_soup"));
-            Press("모두 담기");
-            Assert.That(game.State.SupperBowls, Is.EqualTo(4));
+            Assert.That(kitchen.GetComponentsInChildren<Button>().Length, Is.EqualTo(5));
+            Press("덜어내기");
+            for (int i = 1; i <= 3; i++)
+            {
+                Press("나무 그릇");
+                var selectedBowl = kitchen.SelectedEntry;
+                Assert.That(game.State.Inventory.Find(selectedBowl).Condition.contents.Empty, Is.True);
+                Assert.That(game.State.SupperBowls, Is.EqualTo(i - 1));
+                var serve = Hold("떠내기");
+                serve.OnPointerDown(data);
+                yield return new WaitForSecondsRealtime(2.65f);
+                Assert.That(game.State.SupperBowls, Is.EqualTo(i - 1));
+                serve.OnPointerUp(data);
+                yield return null;
+                kitchen.Refresh();
+                Assert.That(game.State.Inventory.Find(selectedBowl).Condition.contents.ml, Is.EqualTo(300));
+                Assert.That(game.State.SupperBowls, Is.EqualTo(i));
+                Assert.That(game.State.KitchenAt(focus.Point).Volume, Is.EqualTo(1200 - 300 * i));
+                Press("돌아가기");
+            }
             var json = JsonUtility.ToJson(game.State.Export());
             var saved = VillageState.Restore(JsonUtility.FromJson<VillageSave>(json), game.State.Rules);
-            Assert.That(saved.SupperBowls, Is.EqualTo(4));
+            Assert.That(saved.SupperBowls, Is.EqualTo(3));
+            Assert.That(saved.KitchenAt(focus.Point).Volume, Is.EqualTo(300));
             Assert.That(saved.Fires.Single().yaw, Is.EqualTo(45f).Within(.01f));
             game.Hud.CloseWindow("kitchen");
             yield return Until(() => !game.Hud.CookingOpen, 3f);
@@ -1683,7 +1703,12 @@ namespace Workerborn.Tests
             Do(CookingAction.PourWater, 900);
             Do(CookingAction.Add, 3, state.Inventory.Entries.First(e => e.ItemId == ItemIds.Mushroom).Id);
             state.AdvanceKitchens(15f);
-            Do(CookingAction.PortionAll);
+            for (int i = 0; i < 4; i++)
+            {
+                Do(CookingAction.TakeBowl);
+                var bowl = state.Inventory.Entries.First(e => e.ItemId == ItemIds.Bowl && e.Condition.contents.Empty);
+                Do(CookingAction.Portion, 300, bowl.Id);
+            }
             Assert.That(state.SupperBowls, Is.EqualTo(4));
         }
 

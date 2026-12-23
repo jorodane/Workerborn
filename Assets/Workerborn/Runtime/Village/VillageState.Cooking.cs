@@ -5,9 +5,9 @@ namespace Workerborn
 {
     public enum CookingAction
     {
-        // Keep retired commands 5, 15 and 18 unmapped for older network peers.
+        // Keep retired commands 5, 9, 15 and 18 unmapped for older network peers.
         PourWater, RefillWater, Add, Pour, Season, Begin = 6, Gesture,
-        Portion, PortionAll, FillWater, Pack, Mount, Discard, TakeLadle, Draw = 16, TakeJug, TakeBowl = 19, Drink, SelectRecipe, Heat
+        Portion, FillWater = 10, Pack, Mount, Discard, TakeLadle, Draw = 16, TakeJug, TakeBowl = 19, Drink, SelectRecipe, Heat
     }
 
     [Serializable]
@@ -98,7 +98,7 @@ namespace Workerborn
                 pot.Volume == 0) pot.simmerSeconds = 0;
             if (!pot.Valid(rules)) return Result(false, "솥의 용량이나 재료를 확인하자.");
             if (cmd.action == CookingAction.Gesture && pot.Ready) LearnRecipe(pot.output.id);
-            if (cmd.action is CookingAction.Portion or CookingAction.PortionAll)
+            if (cmd.action == CookingAction.Portion)
                 LearnRecipe(fires[index].kitchen.output.id);
             pot.revision++;
             fires = (HeatSource[])fires.Clone();
@@ -151,7 +151,7 @@ namespace Workerborn
             if (cmd.action == CookingAction.FillWater && pot.supplied)
             {
                 if (amount < 1 || amount > pot.waterMl) return missing;
-                if (!Fill(new VesselContents { id = VesselContents.Water, ml = amount }, cmd.entry)) return noSpace;
+                if (!Fill(new VesselContents { id = VesselContents.Water, ml = amount })) return noSpace;
                 pot.waterMl -= amount;
                 return null;
             }
@@ -176,7 +176,7 @@ namespace Workerborn
                 int seasoning = (int)((long)pot.addedSaltMg * amount / pot.Volume);
                 var portion = mixture.Take(amount);
                 portion.Season(seasoning);
-                if (!Fill(portion, cmd.entry)) return noSpace;
+                if (!Fill(portion)) return noSpace;
                 var solids = pot.inputs.Where(i => !rules.CanPour(i.id));
                 pot.inputs = solids.Concat(mixture.Portions()).ToArray();
                 pot.addedSaltMg -= seasoning;
@@ -222,18 +222,9 @@ namespace Workerborn
             }
             if (pot.Ready)
             {
-                if (cmd.action != CookingAction.Portion && cmd.action != CookingAction.PortionAll)
-                    return "완성된 요리를 먼저 담자.";
-                if (cmd.action == CookingAction.Portion)
-                {
-                    if (amount < 1 || amount > pot.output.ml) return missing;
-                    return Fill(pot.output.Take(amount), cmd.entry) ? null : noSpace;
-                }
-                // An explicit count fills that many whole bowls and leaves the rest in the pot.
-                if (amount < 0 || amount > pot.output.ml / rules.servingMl) return missing;
-                for (int i = 0; pot.Ready && (amount == 0 || i < amount); i++)
-                    if (!Fill(pot.output.Take(Math.Min(rules.servingMl, pot.output.ml)), 0)) return noSpace;
-                return null;
+                if (cmd.action != CookingAction.Portion) return "완성된 요리를 먼저 담자.";
+                if (amount < 1 || amount > pot.output.ml) return missing;
+                return Fill(pot.output.Take(amount)) ? null : noSpace;
             }
             if (pot.Cooking)
             {
@@ -281,23 +272,15 @@ namespace Workerborn
                 return null;
             }
 
-            bool Fill(VesselContents portion, int entryId)
+            // A transfer always targets the vessel the player picked. Taking a
+            // spare from the station is a separate action, even for an empty bag.
+            bool Fill(VesselContents portion)
             {
-                var vessel = entryId != 0 ? bag.Find(entryId) : bag.Entries.FirstOrDefault(e =>
-                    !e.IsListed && e.ItemId == rules.bowl && e.Condition.contents.Empty);
-                if (vessel != null)
-                {
-                    var fill = vessel.Condition.contents;
-                    if (vessel.IsListed || !VesselTransfer.Move(ref portion, ref fill, vessel.Spec.CapacityMl, portion.ml))
-                        return false;
-                    bag.SetCondition(vessel, new EquipmentCondition { contents = fill });
-                }
-                else
-                {
-                    if (entryId != 0 || pot.bowls < 1 || ItemCatalog.Get(rules.bowl).CapacityMl < portion.ml ||
-                        !bag.TryAdd(rules.bowl, 1, new EquipmentCondition { contents = portion })) return false;
-                    pot.bowls--;
-                }
+                if (item == null) return false;
+                var condition = item.Condition;
+                if (!VesselTransfer.Move(ref portion, ref condition.contents, item.Spec.CapacityMl, portion.ml))
+                    return false;
+                bag.SetCondition(item, condition);
                 return true;
             }
         }

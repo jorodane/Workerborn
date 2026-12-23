@@ -70,12 +70,25 @@ namespace Workerborn.Tests
             Assert.That(state.TryCook(cmd, cmd.point), Is.True, action + " " + state.LastMessage);
         }
 
+        private static int EmptyBowl(VillageState state)
+        {
+            InventoryEntry Find() => state.Inventory.Entries.FirstOrDefault(e =>
+                e.ItemId == ItemIds.Bowl && !e.IsListed && e.Condition.contents.Empty);
+            var bowl = Find();
+            if (bowl != null) return bowl.Id;
+            Do(state, CookingAction.TakeBowl);
+            return Find().Id;
+        }
+
+        private static void Scoop(VillageState state, int ml = 300) =>
+            Do(state, CookingAction.Portion, ml, EmptyBowl(state));
+
         internal static void MakeSoup(VillageState state)
         {
             Do(state, CookingAction.Add, 3);
             Do(state, CookingAction.PourWater, 900);
             state.AdvanceKitchens(10);
-            Do(state, CookingAction.PortionAll);
+            for (int i = 0; i < 4; i++) Scoop(state);
             Assert.That(state.SupperBowls, Is.EqualTo(4));
         }
 
@@ -119,7 +132,7 @@ namespace Workerborn.Tests
             var output = s.KitchenAt(Point).output;
             Assert.That(output.id, Is.EqualTo("mushroom_soup"));
             Assert.That(s.Rules.Kitchen.Name(output), Is.EqualTo("묽은 Soup"));
-            Do(s, CookingAction.PortionAll, 3);
+            for (int i = 0; i < 3; i++) Scoop(s);
             s = VillageState.Restore(s.Export(), s.Rules);
             Assert.That(s.Inventory.Entries.Count(e => e.Condition.contents.diluted), Is.EqualTo(3));
             Assert.That(s.CanServeSupper, Is.True);
@@ -142,7 +155,7 @@ namespace Workerborn.Tests
             Assert.That(s.KitchenAt(Point).Ready, Is.False);
             s.AdvanceKitchens(6);
             Assert.That(s.KitchenAt(Point).output.diluted, Is.True);
-            Do(s, CookingAction.PortionAll);
+            for (int i = 0; i < 3; i++) Scoop(s);
             Assert.That(s.CanServeSupper, Is.True);
         }
 
@@ -466,9 +479,12 @@ namespace Workerborn.Tests
             Assert.That(previous.fires.Single().kitchen.Volume, Is.EqualTo(300));
             guest.AdvanceKitchens(5);
             Assert.That(guest.KitchenAt(Point).output.ml, Is.EqualTo(1200));
-            var cmd = Command(guest, CookingAction.PortionAll);
+            int bowl = EmptyBowl(guest);
+            var cmd = Command(guest, CookingAction.Portion, 300, bowl);
             Assert.That(guest.TryCook(cmd, Point), Is.True);
             Assert.That(guest.TryCook(cmd, Point), Is.False);
+            Assert.That(guest.SupperBowls, Is.EqualTo(1));
+            for (int i = 0; i < 3; i++) Scoop(guest);
             Assert.That(guest.TryServeSupper("leader"), Is.True);
             guest = VillageState.Restore(guest.Export(), state.Rules);
             var meal = guest.Inventory.Entries.Single(e => !e.Condition.contents.Empty);
@@ -483,7 +499,7 @@ namespace Workerborn.Tests
         public void DividedStockPreservesSeasoningAndFlavorAcrossPourSaveAndSecondRecipe()
         {
             var s = Start();
-            Do(s, CookingAction.FillWater, 300);
+            Do(s, CookingAction.FillWater, 300, EmptyBowl(s));
             var water = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Bowl);
             Do(s, CookingAction.Pour, 300, water.Id);
             Do(s, CookingAction.PourWater, 200);
@@ -492,7 +508,8 @@ namespace Workerborn.Tests
             Assert.That(s.Inventory.TryAdd(ItemIds.Salt, 4), Is.True);
             for (int i = 0; i < 3; ++i) Do(s, CookingAction.Season, 1);
             s.AdvanceKitchens(10);
-            Do(s, CookingAction.PortionAll);
+            Scoop(s);
+            Scoop(s);
             var bowls = s.Inventory.Entries.Where(e => e.ItemId == ItemIds.Bowl).ToArray();
             Assert.That(bowls.Length, Is.EqualTo(2));
             Assert.That(bowls[0].Condition.contents.id, Is.EqualTo("stock"));
@@ -511,7 +528,9 @@ namespace Workerborn.Tests
             Assert.That(soup.Seasoning, Is.EqualTo(Seasoning.Balanced));
             var taste = new FoodPreference { favorites = new[] { "stock" }, flavor = FoodFlavor.Earthy, seasoning = Seasoning.Balanced };
             Assert.That(taste.Score(ItemIds.Bowl, s.Rules.Kitchen.Dish(soup.id), soup), Is.EqualTo(6));
-            Do(s, CookingAction.PortionAll);
+            Scoop(s);
+            Scoop(s);
+            Scoop(s, 200);
             var portions = s.Inventory.Entries.Select(e => e.Condition.contents).Where(c => !c.Empty).ToArray();
             Assert.That(portions.Select(c => c.ml), Is.EquivalentTo(new[] { 300, 300, 200 }));
             Assert.That(portions.Sum(c => c.saltMg), Is.EqualTo(4000));
@@ -560,7 +579,7 @@ namespace Workerborn.Tests
         public void EmptyWaterReturnsABowlAndCannotEraseCookedFood()
         {
             var s = Start();
-            Do(s, CookingAction.FillWater, 300);
+            Do(s, CookingAction.FillWater, 300, EmptyBowl(s));
             var id = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Bowl).Id;
             Assert.That(s.IsMeal(s.Inventory.Find(id)), Is.False);
             s.Rules.OutdoorGround = (_, _) => true;
@@ -678,7 +697,36 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void VesselIsPortableAndBulkServingIsAtomicWhenBowlsRunOut()
+        public void ServingUsesOnlyTheSelectedBowlAndRejectsRetiredBatchCommands()
+        {
+            var s = Start();
+            Do(s, CookingAction.Add, 3);
+            Do(s, CookingAction.PourWater, 900);
+            s.AdvanceKitchens(10);
+            int first = EmptyBowl(s);
+            Do(s, CookingAction.TakeBowl);
+            int second = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Bowl && e.Id != first).Id;
+            int revision = s.KitchenAt(Point).revision;
+            Assert.That(s.TryCook(Command(s, (CookingAction)9), Point), Is.False);
+            Assert.That(s.TryCook(Command(s, (CookingAction)9, 2), Point), Is.False);
+            Assert.That(s.TryCook(Command(s, CookingAction.Portion, 300), Point), Is.False);
+            Assert.That(s.TryCook(Command(s, CookingAction.Portion, 600, second), Point), Is.False);
+            Assert.That(s.KitchenAt(Point).revision, Is.EqualTo(revision));
+            Assert.That(s.KitchenAt(Point).Volume, Is.EqualTo(1200));
+
+            Do(s, CookingAction.Portion, 125, second);
+            Assert.That(s.SupperBowls, Is.Zero);
+            Assert.That(s.Inventory.Find(second).Condition.contents.ml, Is.EqualTo(125));
+            Do(s, CookingAction.Portion, 175, second);
+            Assert.That(s.SupperBowls, Is.EqualTo(1));
+            Assert.That(s.KitchenAt(Point).Volume, Is.EqualTo(900));
+            Assert.That(s.Inventory.Find(first).Condition.contents.Empty, Is.True);
+            Assert.That(s.Inventory.Count(ItemIds.Bowl), Is.EqualTo(2));
+            Assert.That(s.KitchenAt(Point).bowls, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void RemountedPotCannotDispenseIntoUnselectedBowls()
         {
             var s = Start();
             Do(s, CookingAction.Pack);
@@ -688,10 +736,10 @@ namespace Workerborn.Tests
             Do(s, CookingAction.Add, 6);
             Do(s, CookingAction.PourWater, 1800);
             s.AdvanceKitchens(10);
-            Assert.That(s.TryCook(Command(s, CookingAction.PortionAll), Point), Is.False);
+            Assert.That(s.TryCook(Command(s, CookingAction.Portion, 300), Point), Is.False);
             Assert.That(s.KitchenAt(Point).bowls, Is.EqualTo(4));
             Assert.That(s.Inventory.Count(ItemIds.Bowl), Is.Zero);
-            Do(s, CookingAction.Portion, 300);
+            Scoop(s);
             Assert.That(s.KitchenAt(Point).Volume, Is.EqualTo(2100));
         }
     }

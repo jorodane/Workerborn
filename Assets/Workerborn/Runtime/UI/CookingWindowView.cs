@@ -432,7 +432,7 @@ namespace Workerborn
                 ingredients[i].icon.gameObject.SetActive(false);
                 ingredients[i].name.gameObject.SetActive(false);
             }
-            instruction.text = pot.Ready ? $"완성  ·  {pot.Volume / Rules.servingMl}그릇을 담을 수 있다." :
+            instruction.text = pot.Ready ? "덜어내기에서 빈 용기를 고르자." :
                 !pot.Mounted ? "" : guide != null ? guide.Ingredients(Rules) : "재료를 골라 넣자.";
         }
 
@@ -460,6 +460,9 @@ namespace Workerborn
             targetGauge.ShowParts(guide.ratios.Select(r => (r.id, r.parts)), guide.ratios.Sum(r => r.parts));
         }
 
+        private bool ServingSupper(KitchenState pot) => pot.supplied && Game.State.Supper == CampSupper.Cooking &&
+            pot.Ready && pot.output.id == Game.State.Rules.Story?.supperDish;
+
         private void Home(KitchenState pot, string wait)
         {
             if (!pot.Mounted)
@@ -470,22 +473,17 @@ namespace Workerborn
             }
             if (!pot.Cooking)
             {
+                if (ServingSupper(pot))
+                    instruction.text = Game.State.CanServeSupper ? "모이라에게 건넬 수프를 다 담았다." :
+                        $"덜어내기에서 {ItemCatalog.Get(Rules.bowl).Name}을 고르자.";
                 Choice("추가하기", "+", () => Navigate(Page.Add), wait);
-                Choice("덜어내기", "−", () => Navigate(Page.Remove), wait, Rules.ladle);
+                Choice("덜어내기", "−", () => Navigate(Page.Remove), wait, pot.Ready ? Rules.bowl : Rules.ladle);
                 if (Rules.recipes.Any(r => Game.State.KnowsRecipe(r) && Rules.Supports(r, pot.vessel)))
                     Choice("조리법 선택", "book", () =>
                     {
                         book.Open();
                     }, wait);
-                if (pot.Ready)
-                {
-                    int empty = pot.bowls + inventory.Entries.Count(e => !e.IsListed && e.ItemId == Rules.bowl && e.Condition.contents.Empty);
-                    bool limited = empty * Rules.servingMl < pot.Volume;
-                    Choice(limited ? $"{empty}그릇 담기" : "모두 담기", "↓",
-                        () => Send(CookingAction.PortionAll, limited ? empty : 0),
-                        wait ?? (empty == 0 ? "요리를 담을 빈 그릇이 없다." : null), Rules.bowl);
-                }
-                else if (Rules.Match(pot)?.category == CookingCategory.Cold)
+                if (!pot.Ready && Rules.Match(pot)?.category == CookingCategory.Cold)
                     Choice("손질하기", "◇", () => Send(CookingAction.Begin), wait, pot.vessel);
                 Choice("화력 조절", "♨", () => Send(CookingAction.Heat, pot.heat == 1 ? -2 : pot.heat + 1),
                     wait ?? (lit ? null : "불이 꺼졌다. 연료를 더 넣자."), note: Strength(pot.heat));
@@ -578,7 +576,8 @@ namespace Workerborn
             page = Math.Min(page, pages - 1);
             if (choices.Count == 0) instruction.text = adding ? "넣을 재료가 없다." : "덜어낼 용기가 없다.";
             else if (pages > 1) instruction.text = $"{(adding ? "추가하기" : "덜어내기")}   {page + 1} / {pages}";
-            else if (guide == null) instruction.text = !pot.Mounted ? "가방에 있는 솥을 걸자." :
+            else if (!adding && pot.Ready) instruction.text = "빈 용기를 고르고 떠내기를 길게 누르자.";
+            else if (guide == null || pot.Ready) instruction.text = !pot.Mounted ? "가방에 있는 솥을 걸자." :
                 adding ? "재료는 하나씩, 용기는 원하는 양만큼 넣자." : "덜어낼 용기를 고르자.";
             if (page > 0) Choice("이전", "‹", () => Turn(-1));
             for (int i = page * Slots; i < Math.Min(choices.Count, (page + 1) * Slots); i++) choices[i]();
@@ -666,7 +665,15 @@ namespace Workerborn
             reading.text = held.Mixed ? Rules.Describe(held, true) : both ? swapHint :
                 reason ?? $"{action} 버튼을 길게 눌러 양을 조절하자.";
             if (both && held.Mixed) instruction.text = swapHint;
-            else if (guide == null) instruction.text = reason ?? $"{action}   ·   최대 {transfer.Limit:N0} mL";
+            else if (ServingSupper(pot))
+            {
+                int filled = Game.State.SupperBowls, needed = Game.State.Rules.Story.supperServings;
+                bool fullBowl = entry.ItemId == Rules.bowl && held.id == pot.output.id && held.ml >= Rules.servingMl;
+                instruction.text = filled >= needed ? "모이라에게 건넬 수프를 다 담았다." :
+                    fullBowl ? $"돌아가서 다음 그릇을 고르자.  ({filled}/{needed})" :
+                    $"{ItemCatalog.Get(Rules.bowl).Name}에 {Rules.servingMl:N0} mL씩 담자.  ({filled}/{needed})";
+            }
+            else if (guide == null || pot.Ready) instruction.text = reason ?? $"{action}   ·   최대 {transfer.Limit:N0} mL";
 
             void Measure(Component owner, CookingAction operation, TransferMeasure measure, string id)
             {
