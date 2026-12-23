@@ -325,10 +325,10 @@ namespace Workerborn
             float scale = KitchenFocus.transform.lossyScale.x;
             var from = eye + forward * .23f;
             var lean = focus + (Vector3.up * .69f - forward * .44f) * scale;
-            var position = Vector3.Lerp(from, lean, kitchenApproach);
-            // Leave the bottom third clear for the quantities and actions.
-            float offset = Mathf.Atan(.18f * Mathf.Tan(cameraComponent.fieldOfView * .5f * Mathf.Deg2Rad));
-            float down = (Mathf.Atan2(.69f, .44f) + offset) * Mathf.Rad2Deg * kitchenApproach;
+            var position = Vector3.Lerp(from, lean, Mathf.Lerp(.35f, 1f, kitchenApproach));
+            // Centre the opening between the arc of actions and the lower readouts.
+            float offset = Mathf.Atan(-.055f * Mathf.Tan(cameraComponent.fieldOfView * .5f * Mathf.Deg2Rad));
+            float down = (Mathf.Atan2(.69f, .44f) + offset) * Mathf.Rad2Deg * Mathf.Lerp(.5f, 1f, kitchenApproach);
             position = Vector3.Lerp(position, eye + forward * .12f, drinkLift);
             down = Mathf.Lerp(down, 21f, drinkLift);
             transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward) * Quaternion.Euler(down, 0, 0));

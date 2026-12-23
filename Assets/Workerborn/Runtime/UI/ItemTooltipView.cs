@@ -30,11 +30,11 @@ namespace Workerborn
             if (item.IngredientMl > 0) info += $"\n조리량  {item.IngredientMl} mL / 개";
             if (item.CapacityMl > 0)
             {
-                string material = contents.Empty ? "비어 있음" : kitchen?.Name(contents.id) ?? contents.id;
+                string material = contents.Empty ? "비어 있음" : kitchen?.Name(contents) ?? contents.id;
                 info += $"\n{material}   {contents.ml:N0} / {item.CapacityMl:N0} mL  ({VesselGauge.Percent(contents.ml, item.CapacityMl)})";
                 if (contents.Mixed)
                     foreach (var part in contents.parts)
-                        info += $"\n{kitchen?.Name(part.id) ?? part.id}   {part.ml:N0} mL  ({VesselGauge.Percent(part.ml, contents.ml)})";
+                        info += $"\n{kitchen?.Name(part.Contents) ?? part.id}   {part.ml:N0} mL  ({VesselGauge.Percent(part.ml, contents.ml)})";
             }
             if (Game?.State?.Edible(contents) == true)
             {

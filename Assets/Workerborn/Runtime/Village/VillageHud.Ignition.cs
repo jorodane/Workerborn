@@ -8,20 +8,70 @@ namespace Workerborn
 {
     public sealed partial class VillageHud
     {
-        private TMP_Text effectsLabel;
+        private RectTransform effectRow;
+        private (Image slot, Image timer, UiHoverHint hint) warmth, rested, burning;
+
+        private (Image, Image, UiHoverHint) Effect(string name, Color color, Sprite sprite)
+        {
+            var disc = Panel(name, effectRow, 0, 0, 44, 44, color);
+            disc.sprite = library.SkillBalloon.GetComponent<Image>().sprite;
+            if (sprite != null)
+            {
+                var icon = Panel("Icon", disc.transform, 9, 9, 26, 26, Color.white, false);
+                icon.sprite = sprite;
+                icon.preserveAspect = true;
+            }
+            else
+            {
+                var sun = AddGraphic<CalendarGlyph>(VillageUiElements.Rect("Sun", disc.transform, 8, 8, 28, 28));
+                sun.Configure(CalendarGlyph.Kind.Weather);
+                sun.raycastTarget = false;
+            }
+            var timer = Panel("Time remaining", disc.transform, 0, 0, 44, 44, Color.Lerp(color, Color.white, .58f), false);
+            timer.sprite = library.SkillBalloon.Progress.sprite;
+            timer.type = Image.Type.Filled;
+            timer.fillMethod = Image.FillMethod.Radial360;
+            timer.fillOrigin = (int)Image.Origin360.Top;
+            timer.fillClockwise = true;
+            var hint = disc.gameObject.AddComponent<UiHoverHint>();
+            hint.Text = name;
+            return (disc, timer, hint);
+        }
+
         private void DisplayFireEffects(VillageState state)
         {
-            if (effectsLabel == null)
+            if (characterStatus == null) return;
+            if (effectRow == null)
             {
                 if (!state.Warm && state.BurningSeconds <= 0 && state.RestedSeconds <= 0) return;
-                effectsLabel = Label("Status effects", CanvasRect, toastText, 18, 266, 330, 64, 17, Color.white,
-                    TextAlignmentOptions.Left, wrap: true);
-                effectsLabel.raycastTarget = false;
+                effectRow = VillageUiElements.Rect("Status effects", characterStatus.Rect, 0, characterStatus.Rect.rect.height + 6, 160, 44);
+                warmth = Effect("따뜻함", new Color32(141, 87, 30, 245), null);
+                rested = Effect("휴식함", new Color32(32, 111, 96, 245), game.Settings.FindSkill(SkillId.RestMaster)?.Icon);
+                burning = Effect("불이 붙음", new Color32(166, 47, 37, 245), game.Settings.FindSkill(SkillId.Ignition)?.Icon);
             }
-            string warm = state.Warm ? "<color=#FFDD89>따뜻함</color>  " : "";
-            string rest = state.RestedSeconds > 0 ? $"<color=#95E9C9>휴식함 {Mathf.CeilToInt(state.RestedSeconds)}초</color>  " : "";
-            string burning = state.BurningSeconds > 0 ? $"<color=#FF8066>불이 붙음 {Mathf.CeilToInt(state.BurningSeconds)}초</color>" : "";
-            effectsLabel.text = warm + rest + burning;
+            int index = 0;
+            Show(warmth, state.Warm ? 1 : 0, 0);
+            Show(rested, state.RestedSeconds, 30);
+            Show(burning, state.BurningSeconds, 4);
+            effectRow.gameObject.SetActive(index > 0);
+            if (itemActivity != null)
+            {
+                // The feed stretches to the bottom. Keep its bottom inset and
+                // let it compute the number of cards from the remaining height.
+                var feed = (RectTransform)itemActivity.transform;
+                float top = characterStatus.Rect.offsetMax.y - characterStatus.Rect.rect.height - 12;
+                if (index > 0) top -= effectRow.rect.height + 6;
+                feed.offsetMax = new Vector2(feed.offsetMax.x, top);
+            }
+
+            void Show((Image slot, Image timer, UiHoverHint hint) effect, float remaining, int duration)
+            {
+                effect.slot.gameObject.SetActive(remaining > 0);
+                if (remaining <= 0) return;
+                effect.slot.rectTransform.anchoredPosition = new Vector2(51 * index++, 0);
+                effect.timer.fillAmount = duration == 0 ? 1 : Mathf.Clamp01(remaining / duration);
+                if (duration > 0) effect.hint.Text = $"{effect.slot.name}  ·  {Mathf.CeilToInt(remaining)}초";
+            }
         }
 
         private GameObject firePanel;

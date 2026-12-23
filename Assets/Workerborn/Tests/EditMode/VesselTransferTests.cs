@@ -120,8 +120,8 @@ namespace Workerborn.Tests
             Assert.That(s.Inventory.TryAdd(ItemIds.Mushroom, 1), Is.True);
             Assert.That(Cook(s, CookingAction.PourWater, 100), Is.True);
             Assert.That(Cook(s, CookingAction.Add, 1, s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Mushroom).Id), Is.True);
-            Assert.That(Cook(s, CookingAction.Begin), Is.True);
-            Assert.That(s.KitchenAt(Point).recipe, Is.EqualTo("mushroom_soup"));
+            s.AdvanceKitchens(10);
+            Assert.That(s.KitchenAt(Point).output.id, Is.EqualTo("mushroom_soup"));
         }
 
         [Test]
@@ -228,7 +228,7 @@ namespace Workerborn.Tests
             }
             var snowy = s.ExportWorld();
             Assert.That(Cook(s, CookingAction.Begin), Is.False);
-            Assert.That(Cook(s, CookingAction.Melt), Is.True);
+            s.AdvanceKitchens(1);
             Assert.That(snowy.fires.Single().kitchen.Count(VesselContents.Snow), Is.EqualTo(300));
             Assert.That(s.KitchenAt(Point).Count(VesselContents.Water), Is.EqualTo(300));
             Assert.That(Cook(s, CookingAction.Draw, 66, tool), Is.True);
@@ -239,8 +239,8 @@ namespace Workerborn.Tests
             Assert.That(Cook(s, CookingAction.Pour, 66, tool), Is.True);
             Assert.That(s.Inventory.TryAdd(ItemIds.Mushroom, 1), Is.True);
             Assert.That(Cook(s, CookingAction.Add, 1, s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Mushroom).Id), Is.True);
-            Assert.That(Cook(s, CookingAction.Begin), Is.True);
-            Assert.That(s.KitchenAt(Point).recipe, Is.EqualTo("mushroom_soup"));
+            s.AdvanceKitchens(10);
+            Assert.That(s.KitchenAt(Point).output.id, Is.EqualTo("mushroom_soup"));
         }
 
         [Test]
@@ -252,7 +252,7 @@ namespace Workerborn.Tests
             Assert.That(s.TryTransfer(Plan(s, pot, 1385), Point), Is.True);
             Assert.That(Cook(s, CookingAction.Mount, entry: pot), Is.True);
             s.AdvanceTime(1500);
-            Assert.That(Cook(s, CookingAction.Melt), Is.False);
+            s.AdvanceKitchens(30);
             Assert.That(s.KitchenAt(Point).Count(VesselContents.Snow), Is.EqualTo(1385));
         }
 

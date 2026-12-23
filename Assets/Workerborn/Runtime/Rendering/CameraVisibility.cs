@@ -11,6 +11,7 @@ namespace Workerborn
     {
         [SerializeField]
         private Transform player;
+        private readonly System.Collections.Generic.List<Renderer> cookRenderers = new();
         [SerializeField]
         private Vector3 lowerSightPoint = new Vector3(0, .6f, 0);
         [SerializeField]
@@ -280,11 +281,16 @@ namespace Workerborn
                 if (pair.Key != null && pair.Value.Opacity < 1 &&
                     (hearth == null || !pair.Key.transform.IsChildOf(hearth.transform)))
                     ApplyProperties(pair.Key, pair.Value.Opacity);
-            // The crossbar passes directly over the opening. Only omit it in
-            // this camera, leaving the pot, ingredients, flame and hands intact.
-            if (hearth != null)
-                foreach (var part in hearth.Stand)
-                    if (part != null) ApplyProperties(part, 0f);
+            // Only hide the cook in this close-up. Restore their renderers
+            // before any other camera draws, and keep the moving vessel visible.
+            if (hearth == null) return;
+            foreach (var part in hearth.Stand)
+                if (part != null) ApplyProperties(part, 0f);
+            if (player == null) return;
+            var vessel = player.GetComponent<WorkerAnimation>()?.HeldVesselRoot;
+            player.GetComponentsInChildren(false, cookRenderers);
+            foreach (var part in cookRenderers)
+                if (vessel == null || !part.transform.IsChildOf(vessel)) ApplyProperties(part, 0f);
         }
 
         private void ApplyProperties(Renderer renderer, float opacity)
@@ -293,6 +299,7 @@ namespace Workerborn
                 return;
             if (opacity <= .001f)
             {
+                if (renderer.forceRenderingOff) return;
                 savedVisibility.Add((renderer, renderer.forceRenderingOff));
                 renderer.forceRenderingOff = true;
                 return;

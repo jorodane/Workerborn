@@ -5,8 +5,9 @@ namespace Workerborn
 {
     public enum CookingAction
     {
-        PourWater, RefillWater, Add, Pour, Season, Undo, Begin, Gesture,
-        Portion, PortionAll, FillWater, Pack, Mount, Discard, TakeLadle, Melt, Draw, TakeJug, CookLonger, TakeBowl, Drink
+        // Keep retired commands 5, 15 and 18 unmapped for older network peers.
+        PourWater, RefillWater, Add, Pour, Season, Begin = 6, Gesture,
+        Portion, PortionAll, FillWater, Pack, Mount, Discard, TakeLadle, Draw = 16, TakeJug, TakeBowl = 19, Drink, SelectRecipe, Heat
     }
 
     [Serializable]
@@ -15,6 +16,7 @@ namespace Workerborn
         public FirePoint point;
         public int revision, entry, amount;
         public CookingAction action;
+        public string recipeId;
         public CookingPoint[] path;
         public bool measured;
         public VesselContents expected;
@@ -39,6 +41,38 @@ namespace Workerborn
         internal bool CanMountPot => Inventory.Entries.Any(e =>
             !e.IsListed && e.Spec.Cookware);
 
+        internal void AdvanceKitchens(float seconds)
+        {
+            var next = AdvanceKitchens(fires, Rules.Kitchen, WorldMinute, seconds,
+                Supper == CampSupper.Cooking ? Rules.Story?.supperDish : null);
+            if (ReferenceEquals(next, fires)) return;
+            for (int i = 0; i < next.Length; i++)
+            {
+                if (next[i].kitchen?.revision == fires[i].kitchen?.revision) continue;
+                if (next[i].kitchen?.Ready == true) LearnRecipe(next[i].kitchen.output.id);
+                Version++;
+            }
+            fires = next;
+        }
+
+        internal static HeatSource[] AdvanceKitchens(HeatSource[] sources, KitchenRules rules, double minute, float seconds, string preferred)
+        {
+            if (sources == null || rules == null || !float.IsFinite(seconds) || seconds <= 0) return sources;
+            var next = sources;
+            for (int i = 0; i < sources.Length; i++)
+            {
+                var fire = sources[i];
+                if (!fire.cooking || fire.kitchen is not { Mounted: true } current || current.revision >= int.MaxValue - 1) continue;
+                if (current.Temperature <= 20 && (current.Volume == 0 || current.heat == -2 || fire.expiresAt <= minute))
+                    continue;
+                var pot = current.Copy();
+                if (!pot.AdvanceHeat(rules, fire.expiresAt > minute, seconds, pot.supplied ? preferred : null)) continue;
+                if (ReferenceEquals(next, sources)) next = (HeatSource[])sources.Clone();
+                next[i].kitchen = pot;
+            }
+            return next;
+        }
+
         // Commit the inventory and hearth together. A second cook cannot replay
         // an input, serve a batch twice or finish a different cook's gesture.
         internal bool TryCook(KitchenCommand cmd, FirePoint actor)
@@ -56,10 +90,16 @@ namespace Workerborn
                 return TryDrink(cmd.entry, cmd.expected, cmd.amount);
 
             var bag = Inventory.Copy();
-            string error = Cook(rules, cmd, pot, bag, IsLit(fires[index]));
+            if (cmd.action == CookingAction.SelectRecipe && !string.IsNullOrEmpty(cmd.recipeId) &&
+                !KnowsRecipe(rules.Dish(cmd.recipeId))) return Result(false, "아직 모르는 조리법이다.");
+            string error = Cook(rules, cmd, pot, bag);
             if (error != null) return Result(false, error);
+            if (cmd.action is CookingAction.PourWater or CookingAction.Pour or CookingAction.Add or CookingAction.Draw or CookingAction.Discard ||
+                pot.Volume == 0) pot.simmerSeconds = 0;
             if (!pot.Valid(rules)) return Result(false, "솥의 용량이나 재료를 확인하자.");
             if (cmd.action == CookingAction.Gesture && pot.Ready) LearnRecipe(pot.output.id);
+            if (cmd.action is CookingAction.Portion or CookingAction.PortionAll)
+                LearnRecipe(fires[index].kitchen.output.id);
             pot.revision++;
             fires = (HeatSource[])fires.Clone();
             fires[index].cooking = pot.Mounted || pot.supplied;
@@ -68,10 +108,9 @@ namespace Workerborn
             return Result(true, null, false);
         }
 
-        private static string Cook(KitchenRules rules, KitchenCommand cmd, KitchenState pot, GridInventory bag, bool lit)
+        private static string Cook(KitchenRules rules, KitchenCommand cmd, KitchenState pot, GridInventory bag)
         {
             const string noSpace = "빈 그릇이나 가방 공간이 부족하다.";
-            const string cold = "불이 꺼졌다. 연료를 더 넣자.";
             const string missing = "재료와 양을 다시 확인하자.";
             var item = bag.Find(cmd.entry);
             if (item?.IsListed == true || cmd.measured && cmd.entry != 0 &&
@@ -117,6 +156,18 @@ namespace Workerborn
                 return null;
             }
             if (!pot.Mounted) return "먼저 솥을 걸어야 한다.";
+            if (cmd.action == CookingAction.Heat)
+            {
+                if (amount is < -2 or > 1) return missing;
+                pot.heat = amount;
+                return null;
+            }
+            if (cmd.action == CookingAction.SelectRecipe)
+            {
+                if (!string.IsNullOrEmpty(cmd.recipeId) && !rules.Supports(rules.Dish(cmd.recipeId), pot.vessel)) return missing;
+                pot.selectedRecipe = cmd.recipeId;
+                return null;
+            }
             if (cmd.action == CookingAction.Draw && pot.Drawable(rules))
             {
                 // Only the liquid leaves the pot. Whole ingredients stay intact.
@@ -135,7 +186,8 @@ namespace Workerborn
             {
                 if (pot.Volume != 0) return "솥을 비운 뒤에 챙기자.";
                 if (!bag.TryAdd(pot.vessel, 1)) return "가방에 솥을 놓을 자리가 없다.";
-                pot.vessel = null;
+                pot.vessel = pot.selectedRecipe = null;
+                pot.temperature = pot.heat = 0;
                 return null;
             }
             if (cmd.action == CookingAction.Discard && pot.Volume > 0)
@@ -159,22 +211,17 @@ namespace Workerborn
                 else
                 {
                     pot.output = default;
-                    pot.inputs = pot.inputs.Concat(incoming.Portions()).ToArray();
+                    pot.inputs = pot.inputs.Concat(incoming.Portions().Select(v =>
+                    {
+                        v.addedHot = pot.Boiling;
+                        return v;
+                    })).ToArray();
                 }
                 bag.SetCondition(item, condition);
                 return null;
             }
             if (pot.Ready)
             {
-                if (cmd.action == CookingAction.CookLonger)
-                {
-                    var dish = rules.Dish(pot.output.id);
-                    if (!lit) return cold;
-                    if (dish.category == CookingCategory.Cold || !CookingGesture.Completed(dish.steps.Last().motion, cmd.path))
-                        return missing;
-                    dish.CookLonger(ref pot.output);
-                    return null;
-                }
                 if (cmd.action != CookingAction.Portion && cmd.action != CookingAction.PortionAll)
                     return "완성된 요리를 먼저 담자.";
                 if (cmd.action == CookingAction.Portion)
@@ -191,7 +238,6 @@ namespace Workerborn
             if (pot.Cooking)
             {
                 var recipe = rules.Dish(pot.recipe);
-                if (!lit) return cold;
                 if (cmd.action != CookingAction.Gesture || !CookingGesture.Completed(recipe.steps[pot.step].motion, cmd.path))
                     return "표시된 방향을 따라 다시 움직여 보자.";
                 if (++pot.step == recipe.steps.Length)
@@ -218,33 +264,10 @@ namespace Workerborn
                         item?.ItemId != ItemIds.Salt || !bag.TryRemoveAt(item.Id, amount)) return missing;
                     pot.addedSaltMg += amount * 1000;
                     return null;
-                case CookingAction.Undo:
-                    if (pot.inputs.Length == 0) return missing;
-                    var last = pot.inputs[pot.inputs.Length - 1];
-                    if (last.id == VesselContents.Water && last.saltMg == 0 && pot.supplied && !pot.jugTaken && pot.waterMl + last.ml <= rules.waterCapacityMl)
-                        pot.waterMl += last.ml;
-                    else if (rules.CanPour(last.id))
-                    {
-                        if (!Fill(last, 0)) return noSpace;
-                    }
-                    else if (!bag.TryAdd(last.id, last.ml / ItemCatalog.Get(last.id).IngredientMl)) return noSpace;
-                    pot.inputs = pot.inputs.Take(pot.inputs.Length - 1).ToArray();
-                    if (pot.Volume == 0) pot.addedSaltMg = 0;
-                    return null;
-                case CookingAction.Melt:
-                    if (!lit) return cold;
-                    if (pot.Count(VesselContents.Snow) == 0) return missing;
-                    pot.inputs = pot.inputs.Select(input =>
-                    {
-                        if (input.id == VesselContents.Snow) input.id = VesselContents.Water;
-                        return input;
-                    }).ToArray();
-                    return null;
                 case CookingAction.Begin:
                     if (pot.Count(VesselContents.Snow) > 0) return "먼저 눈을 녹여야 한다.";
-                    if (!lit) return cold;
                     var dish = rules.Match(pot);
-                    if (dish == null) return "재료의 비율과 최소량을 확인하자.";
+                    if (dish?.category != CookingCategory.Cold) return "불 위에 두면 저절로 익는다.";
                     pot.recipe = dish.id;
                     return null;
                 default: return missing;
@@ -253,6 +276,7 @@ namespace Workerborn
             string Add(VesselContents input)
             {
                 if (input.ml > pot.Capacity - pot.Volume) return "솥에 더 들어갈 자리가 없다.";
+                input.addedHot = pot.Boiling;
                 pot.inputs = pot.inputs.Append(input).ToArray();
                 return null;
             }
@@ -294,16 +318,62 @@ namespace Workerborn
             }
         }
 
-        internal bool NeedsSupperIngredients => GatheringSupperIngredients && SupperIngredients < Rules.Story.supperQuantity;
+        // Observed from actual plants and drops, not stamina or harvesting eligibility.
+        // Online commands repeat this check against the authority's harvest ledger.
+        private bool campMushroomsExhausted;
+        internal bool CampMushroomsExhausted
+        {
+            get => campMushroomsExhausted;
+            set
+            {
+                if (value == campMushroomsExhausted) return;
+                campMushroomsExhausted = value;
+                Version++;
+            }
+        }
+        internal bool NeedsSupperIngredients => PreparingSupper && GatheringSupperIngredients &&
+            !CampMushroomsExhausted && SupperIngredients < Rules.Story.supperQuantity;
+
+        internal bool CanDeferSupper => CanPostponeMeal(0);
+
+        private bool CanPostponeMeal(int otherSoupMl)
+        {
+            if (!CampMushroomsExhausted || Supper != CampSupper.Cooking || CanServeSupper) return false;
+            var story = Rules.Story;
+            if (Inventory.AvailableCount(story.supperIngredient) > 0 || CursorItem?.ItemId == story.supperIngredient) return false;
+            int soup = otherSoupMl;
+            if (CursorItem?.Condition.contents.id == story.supperDish) soup += CursorItem.Condition.contents.ml;
+            foreach (var item in Inventory.Entries)
+                if (!item.IsListed && item.Condition.contents.id == story.supperDish) soup += item.Condition.contents.ml;
+            foreach (var fire in fires)
+            {
+                if (fire.kitchen is not { Mounted: true } pot) continue;
+                if (pot.Count(story.supperIngredient) > 0 && pot.inputs.All(v =>
+                    v.id == VesselContents.Snow || Rules.Kitchen.Dish(story.supperDish).ratios.Any(r => r.Accepts(v.id))))
+                    return false;
+                if (pot.output.id == story.supperDish) soup += pot.output.ml;
+                if (pot.inputs.All(v => v.id == story.supperDish || v.id == VesselContents.Water || v.id == VesselContents.Snow))
+                    soup += pot.Count(story.supperDish);
+            }
+            return soup < story.supperServings * Rules.Kitchen.servingMl;
+        }
+
+        internal bool TryDeferSupper(string leader, int otherSoupMl = 0)
+        {
+            if (!CanPostponeMeal(otherSoupMl) || leader != Rules.Story.campLeaderId)
+                return Result(false, "아직 준비할 수 있는 식사가 남아 있다.");
+            Supper = CampSupper.Deferred;
+            return Result(true, null, false);
+        }
 
         internal bool GatheringSupperIngredients
         {
             get
             {
-                if (CanServeSupper || Supper == CampSupper.Fed) return false;
+                if (CanServeSupper || CanRestAtHearth) return false;
                 int hearth = HearthIndex;
                 var pot = hearth >= 0 ? fires[hearth].kitchen : null;
-                return pot?.Ready != true && pot?.Cooking != true;
+                return pot?.Cooking != true && (pot?.Ready != true || pot.output.id != Rules.Story.supperDish);
             }
         }
 

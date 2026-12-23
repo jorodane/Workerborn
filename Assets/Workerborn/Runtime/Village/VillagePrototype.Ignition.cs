@@ -36,7 +36,7 @@ namespace Workerborn
 
         internal void RestAtHearth()
         {
-            if (State.Supper != CampSupper.Fed || worker.IsResting || AwaitingWorldCommand) return;
+            if (!State.CanRestAtHearth || worker.IsResting || AwaitingWorldCommand) return;
             if (!worker.BeginGroundSleep(worker.transform.rotation))
             {
                 hud.ShowToast("불 옆에 누울 공간을 확보해야 한다.");
@@ -51,7 +51,7 @@ namespace Workerborn
             if (!worker.IsGroundSleeping) yield break;
             worker.WakeFromSleep();
             while (worker.IsResting) yield return null;
-            if (State.Supper == CampSupper.Fed && PerformWorld(CampaignAction.WakeAtHearth) && !IsOnline)
+            if (State.CanRestAtHearth && PerformWorld(CampaignAction.WakeAtHearth) && !IsOnline)
                 ResetDailyResources();
         }
 
@@ -131,14 +131,18 @@ namespace Workerborn
             for (int i = 0; i < State.Fires.Count; ++i)
             {
                 var fire = State.Fires[i];
+                float flame = !State.IsLit(fire) ? 0 : fire.kitchen?.heat switch
+                {
+                    -2 => .26f, -1 => .65f, 1 => 1.2f, _ => 1f
+                };
                 if (i < activeFires.Count && activeFires[i].Represents(fire))
                 {
                     activeFires[i].RefreshContents(fire.kitchen);
-                    activeFires[i].Burn(State.IsLit(fire) ? 1f : 0f);
+                    activeFires[i].Burn(flame);
                     continue;
                 }
                 var view = CampfireView.Place(this, fire, FirePosition(fire));
-                view.Burn(State.IsLit(fire) ? 1f : 0f);
+                view.Burn(flame);
                 if (i == activeFires.Count)
                     activeFires.Add(view);
                 else

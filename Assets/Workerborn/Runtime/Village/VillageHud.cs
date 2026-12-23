@@ -437,6 +437,7 @@ namespace Workerborn
         {
             if (worldFade == null)
                 return;
+            if (active && !worldFade.gameObject.activeSelf) worldFade.transform.SetAsLastSibling();
             worldFade.alpha = opacity;
             if (worldFade.gameObject.activeSelf != active)
             {

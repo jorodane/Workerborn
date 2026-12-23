@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -16,7 +17,7 @@ namespace Workerborn
         private readonly Image icon, ring, tag;
         private readonly TMP_Text caption, symbol, detail;
         private readonly VesselGauge gauge;
-        private readonly RectTransform book;
+        private readonly RectTransform book, bin;
         private bool enabled;
         private int releasedFrame = -1;
 
@@ -41,6 +42,13 @@ namespace Workerborn
                 for (int line = 0; line < 3; ++line)
                     Panel("Line", leaf.transform, 4, 6 + line * 6, line == 2 ? 7 : 11, 2, new Color32(121, 86, 52, 255), false);
             }
+            bin = Rect("Trash", Root, 39, 17, 32, 38);
+            var red = new Color32(255, 152, 125, 255);
+            Panel("Handle", bin, 10, 0, 12, 4, red, false);
+            Panel("Lid", bin, 0, 5, 32, 4, red, false);
+            Panel("Can", bin, 4, 11, 24, 25, red, false);
+            for (int i = 0; i < 3; i++)
+                Panel("Groove", bin, 9 + 6 * i, 15, 2, 16, new Color32(94, 57, 52, 255), false);
             tag = Panel("Caption", Root, 1, 74, 108, 32, Color.white, false);
             Bubble(tag, hud.Library);
             tag.color = new Color32(23, 39, 48, 236);
@@ -71,7 +79,7 @@ namespace Workerborn
         }
 
         internal void Bind(string name, string label, string glyph, Sprite sprite, Action click, string reason,
-            string note, string material, int ml, int capacity, Action<Component> begin, Action<Component> release)
+            string note, string material, int ml, int capacity, Action<Component> begin, Action<Component> release, VesselContents held)
         {
             Root.name = name;
             Root.gameObject.SetActive(true);
@@ -81,9 +89,11 @@ namespace Workerborn
             tag.rectTransform.sizeDelta = new Vector2(108, capacity > 0 ? 60 : detail.enabled ? 50 : 32);
             icon.sprite = sprite;
             icon.enabled = sprite != null;
-            symbol.text = sprite == null && glyph != "book" ? glyph : "";
+            symbol.text = sprite == null && glyph != "book" && glyph != "trash" ? glyph : "";
             book.gameObject.SetActive(glyph == "book");
-            if (capacity > 0) gauge.Show(material, ml, capacity);
+            bin.gameObject.SetActive(glyph == "trash");
+            if (held.Mixed) gauge.ShowParts(held.Portions().Select(p => (p.id, p.ml)), capacity);
+            else if (capacity > 0) gauge.Show(material, ml, capacity);
             else gauge.Hide();
             enabled = string.IsNullOrEmpty(reason);
             ring.color = enabled ? new Color32(234, 199, 107, 255) : new Color32(170, 175, 177, 255);

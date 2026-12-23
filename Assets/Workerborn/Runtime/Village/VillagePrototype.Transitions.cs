@@ -14,6 +14,12 @@ namespace Workerborn
 
         public bool IsWorldTransitioning { get; private set; }
 
+        internal void LeaveKitchen(Action close)
+        {
+            if (TitleSettingsView.ReducedMotion) close();
+            else TryWorldTransition(close);
+        }
+
         private bool TryWorldTransition(Action commit, float coverDelay = 0f, float revealSeconds = RevealDuration)
         {
             if (IsWorldTransitioning)

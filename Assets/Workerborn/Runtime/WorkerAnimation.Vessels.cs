@@ -5,6 +5,7 @@ namespace Workerborn
     public sealed partial class WorkerAnimation
     {
         private GameObject vesselProp;
+        internal Transform HeldVesselRoot => vesselProp != null ? vesselProp.transform : null;
         private ItemDefinition heldVessel;
         private VesselFill vesselFill;
         private TransferMeasure vesselMeasure;
@@ -189,9 +190,7 @@ namespace Workerborn
                 var rotation = Quaternion.LookRotation(forward) * Quaternion.Euler(tilt * weight, 0, 0);
                 var goal = Vector3.Lerp(rest, contact, weight) - rotation * vesselGrip;
                 ReachLimb(shoulder, elbow, hand, goal, transform.right - forward * .5f);
-                var position = hand.position + rotation * vesselGrip;
-                if (!sip && overVessel && !pouringVessel) position = Vector3.Lerp(position, contact, weight);
-                prop.SetPositionAndRotation(position, rotation);
+                prop.SetPositionAndRotation(Vector3.Lerp(rest, contact, weight), rotation);
             }
             else
             {

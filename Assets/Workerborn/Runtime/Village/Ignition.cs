@@ -115,12 +115,13 @@ namespace Workerborn
         }
     }
 
-    public enum CampSupper { None, Gathering, Cooking, Fed, Morning }
+    public enum CampSupper { None, Gathering, Cooking, Fed, Morning, Deferred }
 
     public sealed partial class VillageState
     {
         public CampSupper Supper { get; private set; }
-        internal bool PreparingSupper => Supper is CampSupper.Gathering or CampSupper.Cooking or CampSupper.Fed;
+        internal bool CanRestAtHearth => Supper is CampSupper.Fed or CampSupper.Deferred;
+        internal bool PreparingSupper => CanRestAtHearth || Supper is CampSupper.Gathering or CampSupper.Cooking;
         internal bool CanServeSupper => Supper == CampSupper.Cooking &&
             Rules.Story.supperServings > 0 && SupperBowls >= Rules.Story.supperServings;
         internal int HearthIndex => Array.FindIndex(fires, fire => string.IsNullOrEmpty(fire.facility) &&
@@ -156,7 +157,7 @@ namespace Workerborn
         internal bool TryWakeAtHearth(FirePoint point)
         {
             int index = HearthIndex;
-            if (Supper != CampSupper.Fed || index < 0 || !point.Within(fires[index].point, 3f))
+            if (!CanRestAtHearth || index < 0 || !point.Within(fires[index].point, 3f))
                 return false;
             Supper = CampSupper.Morning;
             RestUntilWake(StaminaLimit, collapsed: false);
@@ -250,6 +251,28 @@ namespace Workerborn
         internal IgnitionRecipe CampFire => Rules.Recipe(Rules.Story?.campFireRecipe);
         internal bool NeedsCampFire => IsPrologue && CampStage == CampPhase.Establish &&
             CampArrivalComplete && CampFire != null;
+        internal bool HasCampFuel => CampFire is { } recipe && Inventory.AvailableCount(recipe.material) >= recipe.quantity;
+
+        // Only loose, unoccupied fires before the first camp is established can
+        // be packed up. This also works for a misplaced fire in an older save.
+        private int MisplacedFire => NeedsCampFire && !CampFireLit && Journey == SoulJourney.CampHelper
+            ? Array.FindLastIndex(fires, f => f.recipe == CampFire.id && string.IsNullOrEmpty(f.facility) &&
+                !f.cooking && f.kitchen?.Mounted != true && IsLit(f) && !AtFireSite(f.point)) : -1;
+        internal bool CanReclaimFire => MisplacedFire >= 0;
+        internal bool CanReceiveFuel => CampFire is { } recipe && Inventory.CanAdd(recipe.material, recipe.quantity);
+        internal bool TryReclaimFire(string leader)
+        {
+            int index = MisplacedFire;
+            if (index < 0 || leader != Rules.Story.campLeaderId) return false;
+            var recipe = CampFire;
+            if (!Inventory.TryAdd(recipe.material, recipe.quantity))
+                return Result(false, "나뭇가지를 챙길 공간이 없다. 가방을 비우고 다시 오자.");
+            var remaining = new List<HeatSource>(fires);
+            remaining.RemoveAt(index);
+            fires = remaining.ToArray();
+            return Result(true, null, false);
+        }
+
         internal bool CanLearnIgnition => Journey == SoulJourney.CampHelper && RankOf(SkillId.Ignition) < 1 &&
             CampFire is { } recipe && Inventory.AvailableCount(recipe.material) >= recipe.quantity;
 
@@ -372,15 +395,16 @@ namespace Workerborn
                     if (ReferenceEquals(next, sources)) next = (HeatSource[])sources.Clone();
                     next[i].kitchen = Rules.Kitchen.NewStation();
                 }
-                // Old soup saves at step 1 were waiting for the stir after slicing.
-                // Preserve the batch and its revision without mutating a shared snapshot.
-                if (source.kitchen is { recipe: "mushroom_soup", step: 1 } batch &&
-                    Rules.Kitchen?.Dish(batch.recipe)?.steps is { Length: 1 } steps &&
-                    steps[0].motion == CookingMotion.Stir)
+                // Resume pre-thermal saves without replaying a gesture or consuming inputs again.
+                if (source.kitchen is { Cooking: true } batch && Rules.Kitchen?.Dish(batch.recipe) is { } dish &&
+                    dish.category != CookingCategory.Cold && batch.step >= 0 &&
+                    (batch.step < dish.steps.Length || batch.recipe == "mushroom_soup" && batch.step == 1))
                 {
                     if (ReferenceEquals(next, sources)) next = (HeatSource[])sources.Clone();
-                    next[i].kitchen = batch.Copy();
-                    next[i].kitchen.step = 0;
+                    var resumed = batch.Copy();
+                    resumed.step = 0;
+                    resumed.recipe = null;
+                    next[i].kitchen = resumed;
                 }
                 if (next[i].kitchen == null || !next[i].kitchen.Valid(Rules.Kitchen))
                     throw new ArgumentException("Invalid cooking station.");

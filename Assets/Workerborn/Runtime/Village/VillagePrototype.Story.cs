@@ -158,6 +158,23 @@ namespace Workerborn
             }, coverDelay: .35f);
         }
 
+        private static string SupperAdvice(VillageState state)
+        {
+            if (state.Supper == CampSupper.Deferred) return "수프는 나중에 끓이자. 넌 불 옆에서 좀 쉬어.";
+            if (state.CanDeferSupper) return "이 근처 버섯은 다 땄구나. 수프는 나중에 천천히 먹이자. 일단 캠프부터 꾸리자. 내가 지킬 테니 넌 불 옆에서 좀 쉬어.";
+            var story = state.Rules.Story;
+            if (state.Supper == CampSupper.Fed) return story.supperReady;
+            if (state.CanServeSupper) return "냄새가 좋다. 네 몫은 챙겼지? 셋이 먹을 건 내게 줄래?";
+            if (state.Supper != CampSupper.Cooking || state.HearthIndex < 0) return story.requestFood;
+
+            var pot = state.Fires[state.HearthIndex].kitchen;
+            if (pot?.output.id == story.supperDish && pot.Volume >= state.Rules.Kitchen.servingMl)
+                return "수프 냄새가 나는구나. 나무 그릇에 담아 오면 내가 아이들에게 먹일게.";
+            if (state.SnowOnGround && pot != null && (pot.waterMl < state.Rules.Kitchen.waterCapacityMl || pot.Ready))
+                return "물이 모자라면 빈 통을 챙겨서 눈밭을 우클릭해 봐. 눈을 퍼담아 솥에 부으면 불 위에서 녹을 거야. 물이 조금 많아도 괜찮아.";
+            return story.requestFood;
+        }
+
         private IEnumerable<(DialogueTopicDefinition Topic, bool OpenOnTalk)> StoryTopics(VillageInteractable npc, VillageState state)
         {
             var story = state.Rules.Story;
@@ -172,8 +189,7 @@ namespace Workerborn
                     yield return (new DialogueTopicDefinition
                     {
                         action = DialogueAction.CampSurvival,
-                        text = state.Supper == CampSupper.Fed ? story.supperReady : state.CanServeSupper
-                            ? "냄새가 좋다. 네 몫은 챙겼지? 셋이 먹을 건 내게 줄래?" : story.requestFood
+                        text = SupperAdvice(state)
                     }, true);
                 else if (state.CanBeginCampWork)
                     yield return (new DialogueTopicDefinition
@@ -191,7 +207,9 @@ namespace Workerborn
                     yield return (new DialogueTopicDefinition
                     {
                         action = DialogueAction.CampSurvival,
-                        text = state.IsSkillLearned(SkillId.Ignition) ? story.guideIgnition : story.gatherFuel
+                        text = state.CanReclaimFire && !state.CanReceiveFuel ? "모닥불은 내가 거둘게. 나뭇가지를 받아 갈 자리를 좀 비우고 와 줘." :
+                            state.CanReclaimFire ? "그 자리는 아이들에게서 너무 멀어. 내가 모닥불을 거둬서 나뭇가지를 돌려줄게. 원 안에 다시 피워 줘." :
+                            state.HasCampFuel && state.IsSkillLearned(SkillId.Ignition) ? story.guideIgnition : story.gatherFuel
                     }, true);
                 else
                     yield return (new DialogueTopicDefinition

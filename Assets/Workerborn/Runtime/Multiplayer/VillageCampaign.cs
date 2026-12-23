@@ -18,7 +18,7 @@ namespace Workerborn
         AcceptFoundation, DeliverTimber, SelectFarmSite, DonateGold, DonateItems,
         Rebirth, VoteForEra, AnnounceEra, ParticipateInEra, CancelAnnouncement,
         RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation, CancelIncarnationDeparture,
-        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth, Cook, TransferContents
+        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth, Cook, TransferContents, ReclaimFire, DeferSupper
     }
 
     [Serializable]
@@ -678,6 +678,8 @@ namespace Workerborn
                     (vessel.target != 0 || string.IsNullOrEmpty(profile.character.interior.id)) && state.TryTransfer(vessel, FireActor(profile)),
                 CampaignAction.Cook => string.IsNullOrEmpty(profile.character.interior.id) && state.TryCook(kitchen, FireActor(profile)),
                 CampaignAction.SetCookingPot => state.TrySetCookingPot(),
+                CampaignAction.ReclaimFire => state.TryReclaimFire(argument),
+                CampaignAction.DeferSupper => DeferSupper(state, identity, argument),
                 CampaignAction.ServeSupper => state.TryServeSupper(argument),
                 CampaignAction.WakeAtHearth => string.IsNullOrEmpty(profile.character.interior.id) && state.TryWakeAtHearth(FireActor(profile)),
                 CampaignAction.BeginIgnition => StartFanning(profile, state, ignition),
@@ -730,8 +732,34 @@ namespace Workerborn
         public bool WillAdvance(float seconds) => !ClockPauses.IsPaused && CanAdvance &&
             (connected.Count > 0 && connected.SetEquals(votes) || deadline > 0 && World.Clock + seconds * rules.MinutesPerSecond >= deadline);
 
+        private bool DeferSupper(VillageState state, string identity, string leader)
+        {
+            if (state.Supper != CampSupper.Cooking) return false;
+            var sites = HarvestSites().Where(h => h.id.StartsWith("camp-mushrooms-", StringComparison.Ordinal)).ToArray();
+            var otherItems = connected.Where(key => key != identity).SelectMany(key => profiles[key].character.inventory)
+                .Where(e => !e.listed).Select(e => (e.itemId, e.condition.contents))
+                .Concat(SharedGroundDrops.Select(d => (d.itemId, d.condition.contents))).ToArray();
+            state.CampMushroomsExhausted = sites.Length > 0 && sites.All(h => h.remaining == 0) &&
+                !otherItems.Any(e => e.itemId == rules.Story.supperIngredient);
+            int soup = otherItems.Where(e => e.contents.id == rules.Story.supperDish).Sum(e => e.contents.ml);
+            return state.TryDeferSupper(leader, soup);
+        }
+
+        private float kitchenElapsed;
+
         public bool Tick(float seconds)
         {
+            if (float.IsFinite(seconds) && seconds > 0 && (kitchenElapsed += seconds) >= .2f)
+            {
+                var heated = VillageState.AdvanceKitchens(World.fires, rules.Kitchen, World.Clock, kitchenElapsed,
+                    World.supper == CampSupper.Cooking ? rules.Story?.supperDish : null);
+                kitchenElapsed = 0;
+                if (!ReferenceEquals(heated, World.fires))
+                {
+                    World.fires = heated;
+                    SyncConnectedWorld();
+                }
+            }
             if (ClockPauses.IsPaused)
                 return false;
             int day = World.day;

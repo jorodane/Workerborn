@@ -14,14 +14,19 @@ namespace Workerborn
     internal sealed class CookingWindowView : VillageWindowView
     {
         private enum Page { Home, Add, Remove, Vessel }
-        private const int Slots = 4, Width = 1040, Height = 245;
+        private const int Slots = 4, Width = 1040, Height = 162;
         private static readonly Color Gold = new Color32(255, 218, 136, 255);
         private readonly List<CookingBubble> bubbles = new();
         private RectTransform controls, status, companion;
         private CanvasGroup display;
         private Image veil, approach;
         private TMP_Text style, title, contents, quantity, instruction, heldTitle, heldAmount, reading;
-        private VesselGauge potGauge, handGauge;
+        private VesselGauge potGauge, handGauge, actualGauge, targetGauge;
+        private TMP_Text targetLabel, actualLabel;
+        private readonly List<(Image icon, TMP_Text name)> ingredients = new();
+        private RectTransform confirmation;
+        private int lastHeld;
+        private KitchenState lastPot;
         private CookingSurface surface;
         private RecipeBookView book;
         private FirePoint target;
@@ -69,7 +74,7 @@ namespace Workerborn
 
         private RectTransform Readout(string name, int x)
         {
-            var image = Panel(name, controls, x, 0, 414, 102, Color.white, false);
+            var image = Panel(name, controls, x, 0, 414, Height, Color.white, false);
             Bubble(image, Hud.Library);
             image.color = new Color32(21, 39, 49, 235);
             return image.rectTransform;
@@ -96,23 +101,44 @@ namespace Workerborn
             title = Text(status, "Heat", 18, 6, 186, 25, 17, Gold);
             quantity = Text(status, "Volume", 198, 6, 198, 25, 16, Color.white, TextAlignmentOptions.MidlineRight);
             potGauge = new VesselGauge(status, 18, 34, 378, 11);
-            contents = Text(status, "Contents", 18, 47, 378, 22, 15, Color.white);
-            instruction = Text(status, "Hint", 18, 69, 378, 22, 14, Gold);
+            contents = Text(status, "Contents", 18, 50, 378, 27, 15, Color.white);
+            actualLabel = Text(status, "Actual", 18, 86, 108, 22, 14, Color.white);
+            targetLabel = Text(status, "Recipe", 18, 110, 108, 22, 14, Gold);
+            actualGauge = new VesselGauge(status, 130, 90, 266, 14);
+            targetGauge = new VesselGauge(status, 130, 114, 266, 14);
+            instruction = Text(status, "Hint", 18, 132, 378, 22, 14, Gold);
             companion = Readout("In hand", 526);
             heldTitle = Text(companion, "Vessel", 18, 6, 180, 25, 17, Gold);
             heldAmount = Text(companion, "Held volume", 198, 6, 198, 25, 16, Color.white, TextAlignmentOptions.MidlineRight);
             Panel("Preparation", companion, 18, 34, 62, 11, new Color32(54, 73, 80, 255), false);
             approach = Panel("Reach", companion, 18, 34, 0, 11, Gold, false);
             handGauge = new VesselGauge(companion, 85, 34, 311, 11);
-            reading = Text(companion, "Measure", 18, 53, 378, 32, 16, Color.white);
+            reading = Text(companion, "Measure", 18, 57, 378, 78, 16, Color.white);
             book = new RecipeBookView(game, hud, Rect, style, dish =>
             {
-                guide = dish;
+                Send(CookingAction.SelectRecipe, recipeId: dish.id);
                 book.Root.gameObject.SetActive(false);
                 dirty = true;
             });
             book.Root.anchorMin = book.Root.anchorMax = book.Root.pivot = Vector2.one * .5f;
             book.Root.anchoredPosition = Vector2.zero;
+            confirmation = Panel("Discard confirmation", Rect, 0, 0, 0, 0, new Color(0, 0, 0, .56f), true).rectTransform;
+            Stretch(confirmation);
+            var dialog = Panel("Confirm", confirmation, 0, 0, 400, 158, Color.white, true);
+            Bubble(dialog, Hud.Library);
+            var box = dialog.rectTransform;
+            box.anchorMin = box.anchorMax = box.pivot = Vector2.one * .5f;
+            box.anchoredPosition = Vector2.zero;
+            Text(box, "Question", 16, 19, 368, 53, 20, new Color(.1f, .18f, .2f), TextAlignmentOptions.Center)
+                .text = "솥의 내용물을 모두 버리시겠습니까?";
+            VillageUiElements.Button(hud, box, "Cancel discard", 26, 89, 166, 42).Bind("취소", CancelDiscard);
+            VillageUiElements.Button(hud, box, "Confirm discard", 208, 89, 166, 42).Bind("버리기", () =>
+            {
+                if (!confirmClear) return;
+                CancelDiscard();
+                Send(CookingAction.Discard);
+            });
+            CancelDiscard();
             book.Root.gameObject.SetActive(false);
         }
 
@@ -143,6 +169,8 @@ namespace Workerborn
             mode = Page.Home;
             pendingSupply = null;
             guide = null;
+            lastPot = null;
+            CancelDiscard();
             showing = dirty = true;
             confirmClear = previewing = drinking = ReadyForInput = false;
             lift = 0;
@@ -168,8 +196,12 @@ namespace Workerborn
 
         internal bool Back()
         {
-            if (book.Root.gameObject.activeSelf) book.Root.gameObject.SetActive(false);
-            else if (mode == Page.Home) return false;
+            if (confirmClear) CancelDiscard();
+            else if (book.Root.gameObject.activeSelf)
+            {
+                if (!book.Back()) book.Root.gameObject.SetActive(false);
+            }
+            else if (mode == Page.Home) Close();
             else Navigate(mode == Page.Vessel ? shelf : Page.Home);
             return true;
         }
@@ -182,12 +214,11 @@ namespace Workerborn
             if (Game != null && Game.CameraRig != null) Game.CameraRig.SetKitchenShot(null);
         }
 
-        private void Send(CookingAction action, int amount = 0, int entry = 0, CookingPoint[] path = null)
+        private void Send(CookingAction action, int amount = 0, int entry = 0, CookingPoint[] path = null, string recipeId = null)
         {
-            if (Game.AwaitingWorldCommand || Hud.MeasuringVessel || Game.Worker.IsEating) return;
-            confirmClear = false;
+            if (confirmClear || Game.AwaitingWorldCommand || Hud.MeasuringVessel || Game.Worker.IsEating) return;
             Game.Cook(new KitchenCommand { action = action, point = target, amount = amount,
-                revision = revision, entry = entry, path = path });
+                revision = revision, entry = entry, path = path, recipeId = recipeId });
             dirty = true;
         }
 
@@ -199,9 +230,7 @@ namespace Workerborn
             if (!showing || fire == null) return;
             bool reduced = TitleSettingsView.ReducedMotion;
             float elapsed = Time.unscaledTime - entered;
-            // Switch to eye level under black. Uncover the horizon first,
-            // then dolly in and tilt down together, without changing orbit settings.
-            const float cover = .22f, reveal = .32f, tiltStart = .36f, tiltDuration = .88f;
+            const float cover = .18f, reveal = .24f, tiltStart = .2f, tiltDuration = .5f;
             float opacity = elapsed < cover ? elapsed / cover : 1 - (elapsed - cover) / reveal;
             veil.color = new Color(0, 0, 0, reduced ? 0 : Mathf.Clamp01(opacity));
             if (!reduced && elapsed < cover) return;
@@ -226,6 +255,17 @@ namespace Workerborn
             float rowWidth = Mathf.Max(selected > 0 ? 850 : 440, count * 114);
             controls.localScale = Vector3.one * Mathf.Min(1, Mathf.Min((size.x - 20) / rowWidth, size.y * .34f / Height));
             book.Root.localScale = Vector3.one * Mathf.Min(1, Mathf.Min((size.x - 24) / 518, (size.y - 24) / 388));
+            // Keep the top row clear of the rim. Lower the outer actions
+            // into an arc, with a minimum pitch wide enough for each hit box.
+            float scale = controls.localScale.x;
+            float span = Mathf.Min((size.x - 24) / scale - 112, Mathf.Max(0, count - 1) * 171);
+            for (int i = 0; i < count; i++)
+            {
+                float t = count < 2 ? 0 : 2f * i / (count - 1) - 1;
+                float drop = t * t * Mathf.Min(170, .21f * size.y / scale);
+                bubbles[i].Root.anchoredPosition = new Vector2(Width * .5f + span * .5f * t,
+                    (size.y - 10) / scale - Height - 82 - drop);
+            }
             bool choosing = book.Root.gameObject.activeSelf;
             controls.gameObject.SetActive(!choosing);
             surface.gameObject.SetActive(!choosing);
@@ -258,11 +298,16 @@ namespace Workerborn
                 dirty = true;
             }
             if (!ReadyForInput || Hud.MeasuringVessel) return;
+            if (station.kitchen != null && lastPot != station.kitchen)
+            {
+                lastPot = station.kitchen;
+                ShowHeat(lastPot, state.IsLit(station));
+            }
             if (!dirty && revision == version && inventory == state.Inventory && bagVersion == inventory.Version &&
                 (mode != Page.Vessel || fullness == state.Fullness) &&
                 busy == Game.AwaitingWorldCommand && eating == Game.Worker.IsEating && lit == state.IsLit(station)) return;
             dirty = false;
-            if (revision != version) confirmClear = false;
+            if (revision != version) CancelDiscard();
             revision = version;
             inventory = state.Inventory;
             bagVersion = inventory.Version;
@@ -274,9 +319,10 @@ namespace Workerborn
             if (book.Cookware != pot.vessel)
             {
                 book.Cookware = pot.vessel;
-                if (!Rules.Supports(guide, pot.vessel)) guide = null;
                 book.Root.gameObject.SetActive(false);
             }
+            guide = Rules.Dish(pot.selectedRecipe);
+            if (!state.KnowsRecipe(guide) || !Rules.Supports(guide, pot.vessel)) guide = null;
             if (!busy && pendingSupply != null)
             {
                 var supply = inventory.Entries.FirstOrDefault(e => e.ItemId == pendingSupply && !priorEntries.Contains(e.Id));
@@ -291,7 +337,14 @@ namespace Workerborn
             string wait = busy ? "앞선 작업이 아직 끝나지 않았다." : eating ? "아직 먹는 중이다." : null;
             ShowPot(pot);
             companion.gameObject.SetActive(mode == Page.Vessel);
-            status.anchoredPosition = new Vector2(mode == Page.Vessel ? 100 : 313, 0);
+            bool withRecipe = guide != null && !pot.Ready;
+            status.sizeDelta = new Vector2(414, withRecipe ? Height : 118);
+            companion.sizeDelta = status.sizeDelta;
+            float top = status.sizeDelta.y - Height;
+            status.anchoredPosition = new Vector2(mode == Page.Vessel ? 100 : 313, top);
+            companion.anchoredPosition = new Vector2(526, top);
+            instruction.rectTransform.anchoredPosition = new Vector2(18, 30 - status.sizeDelta.y);
+            reading.rectTransform.sizeDelta = new Vector2(378, status.sizeDelta.y - 70);
             surface.Display(null, false);
             switch (mode)
             {
@@ -303,50 +356,108 @@ namespace Workerborn
             {
                 var root = bubbles[i].Root;
                 if (i >= count) root.gameObject.SetActive(false);
-                else root.anchoredPosition = new Vector2(Width / 2f + (i - (count - 1) * .5f) * 114, -178);
             }
         }
 
         private void Choice(string label, string glyph, Action click, string reason = null, string item = null,
             string name = null, string note = null, string material = null, int ml = 0, int capacity = 0,
-            Action<Component> begin = null, Action<Component> release = null)
+            Action<Component> begin = null, Action<Component> release = null, VesselContents held = default)
         {
             if (count == bubbles.Count) bubbles.Add(new CookingBubble(Hud, controls, style));
-            var sprite = item == null ? null : Game.Settings.FindItem(item)?.Icon;
+            var sprite = glyph == "♨" ? Game.Settings.FindSkill(SkillId.Ignition)?.Icon :
+                item == null ? null : Game.Settings.FindItem(item)?.Icon;
             bubbles[count++].Bind(name ?? label, label, glyph, sprite, click, reason,
-                note, material, ml, capacity, begin, release);
+                note, material, ml, capacity, begin, release, held);
         }
 
-        private void Close() => Hud.CloseWindow(Id);
+        private void Close()
+        {
+            if (!showing || Game.IsWorldTransitioning) return;
+            showing = false;
+            display.blocksRaycasts = false;
+            Game.LeaveKitchen(() =>
+            {
+                display.blocksRaycasts = true;
+                Hud.CloseWindow(Id);
+            });
+        }
+
+        private static string Strength(int heat) => heat switch { -2 => "가열 멈춤", -1 => "약불", 1 => "강불", _ => "중불" };
+
+        private void ShowHeat(KitchenState pot, bool burning)
+        {
+            if (!pot.Mounted) { title.text = "조리대"; return; }
+            var dish = pot.Ready ? Rules.Dish(pot.output.id) : Rules.Match(pot,
+                pot.supplied && Game.State.Supper == CampSupper.Cooking ? Game.State.Rules.Story?.supperDish : null);
+            string stage = !burning ? "꺼짐" : pot.heat == -2 ? "가열 멈춤" : pot.Ready ? "완성" :
+                pot.Boiling && dish?.category != CookingCategory.Fry ? "끓는 중" : Strength(pot.heat);
+            string timer = !pot.Ready && dish != null && pot.simmerSeconds > 0 ?
+                $"  {pot.simmerSeconds:0.0}/{dish.secondsAtHeat:0}초" : "";
+            title.text = $"솥  ·  {stage}  {pot.Temperature:0}°C{timer}";
+            title.color = burning && pot.heat > -2 ? Gold : Color.gray;
+        }
 
         private void ShowPot(KitchenState pot)
         {
-            title.text = (pot.Mounted ? ItemCatalog.Get(pot.vessel).Name : "조리대") + (lit ? "  ·  불이 타고 있다" : "  ·  불이 꺼졌다");
-            title.color = lit ? Gold : Color.gray;
-            PotLevel(pot, pot.Volume, pot.DrawId(Rules) ?? pot.recipe);
-            contents.text = pot.Ready ? $"{Rules.Name(pot.output.id)}  ·  {pot.Volume / Rules.servingMl}그릇" :
-                pot.Volume == 0 ? (pot.Mounted ? "솥이 비어 있다." : "걸어 둘 솥을 고르자.") :
-                string.Join("   ·   ", pot.inputs.GroupBy(i => i.id).Select(g =>
+            ShowHeat(pot, lit);
+            var parts = pot.Ready ? new[] { pot.output } : pot.inputs;
+            PotLevel(pot, parts);
+            contents.text = pot.Volume == 0 ? (pot.Mounted ? "솥이 비어 있다." : "걸어 둘 솥을 고르자.") : "";
+            var rows = parts.GroupBy(v => v.id).Select(g => (g.First(), g.Sum(p => p.ml))).ToList();
+            if (pot.addedSaltMg > 0) rows.Add((new VesselContents { id = ItemIds.Salt }, pot.addedSaltMg / 1000));
+            float width = 378f / Mathf.Max(1, rows.Count);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var (part, ml) = rows[i];
+                if (i == ingredients.Count)
                 {
-                    int ml = g.Sum(input => input.ml);
-                    int unit = ItemCatalog.Contains(g.Key) ? ItemCatalog.Get(g.Key).IngredientMl : 0;
-                    return Rules.Name(g.Key) + (unit > 0 ? $" {ml / unit}개" : $" {ml:N0} mL");
-                })) + (pot.addedSaltMg > 0 ? $"   ·   소금 {pot.addedSaltMg / 1000} mL" : "");
-            instruction.text = guide != null && !pot.Ready ? guide.title + "   " + guide.Percentages(Rules, pot) :
-                pot.Ready ? "그릇에 담거나 용기에 덜어낼 수 있다." :
-                pot.Mounted ? "재료를 골라 넣자." : "";
+                    var icon = Panel("Ingredient", status, 0, 50, 29, 29, Color.white, false);
+                    icon.preserveAspect = true;
+                    ingredients.Add((icon, Text(status, "Ingredient quantity", 0, 50, 110, 29, 15, Color.white)));
+                }
+                var slot = ingredients[i];
+                slot.icon.gameObject.SetActive(true);
+                slot.name.gameObject.SetActive(true);
+                slot.icon.rectTransform.anchoredPosition = new Vector2(18 + width * i, -50);
+                slot.icon.sprite = Game.Settings.FindItem(part.id)?.Icon ??
+                    Game.Settings.FindItem(part.id == VesselContents.Water ? ItemIds.WaterJug : Rules.bowl)?.Icon;
+                slot.name.rectTransform.anchoredPosition = new Vector2(50 + width * i, -50);
+                slot.name.rectTransform.sizeDelta = new Vector2(Mathf.Max(10, width - 34), 29);
+                slot.name.color = VesselGauge.Tint(part.id);
+                int unit = ItemCatalog.Contains(part.id) ? ItemCatalog.Get(part.id).IngredientMl : 0;
+                slot.name.text = Rules.Name(part) + (unit > 0 ? $" ×{ml / unit}" : $" {ml:N0} mL");
+            }
+            for (int i = rows.Count; i < ingredients.Count; i++)
+            {
+                ingredients[i].icon.gameObject.SetActive(false);
+                ingredients[i].name.gameObject.SetActive(false);
+            }
+            instruction.text = pot.Ready ? $"완성  ·  {pot.Volume / Rules.servingMl}그릇을 담을 수 있다." :
+                !pot.Mounted ? "" : guide != null ? guide.Ingredients(Rules) : "재료를 골라 넣자.";
         }
 
-        private void PotLevel(KitchenState pot, int ml, string material)
+        private void PotLevel(KitchenState pot, IEnumerable<VesselContents> parts)
         {
+            actualLabel.text = targetLabel.text = "";
+            targetGauge.Hide();
+            actualGauge.Hide();
             if (!pot.Mounted)
             {
                 quantity.text = "솥 없음";
                 potGauge.Hide();
                 return;
             }
-            quantity.text = $"{ml:N0} / {pot.Capacity:N0} mL   {VesselGauge.Percent(ml, pot.Capacity)}";
-            potGauge.Show(material, ml, pot.Capacity);
+            var groups = parts.GroupBy(v => v.id).Select(g => (id: g.Key, ml: g.Sum(v => v.ml))).ToArray();
+            int total = groups.Sum(g => g.ml);
+            quantity.text = $"{total:N0} / {pot.Capacity:N0} mL   {VesselGauge.Percent(total, pot.Capacity)}";
+            potGauge.ShowParts(groups, pot.Capacity);
+            if (guide == null || pot.Ready) return;
+            actualLabel.text = "현재 비율";
+            targetLabel.text = guide.title;
+            var actual = guide.ratios.Select(r => (r.id, groups.Where(g => r.Accepts(g.id)).Sum(g => g.ml)));
+            var others = groups.Where(g => !guide.ratios.Any(r => r.Accepts(g.id)));
+            actualGauge.ShowParts(actual.Concat(others), total);
+            targetGauge.ShowParts(guide.ratios.Select(r => (r.id, r.parts)), guide.ratios.Sum(r => r.parts));
         }
 
         private void Home(KitchenState pot, string wait)
@@ -364,8 +475,7 @@ namespace Workerborn
                 if (Rules.recipes.Any(r => Game.State.KnowsRecipe(r) && Rules.Supports(r, pot.vessel)))
                     Choice("조리법 선택", "book", () =>
                     {
-                        book.Refresh();
-                        book.Root.gameObject.SetActive(true);
+                        book.Open();
                     }, wait);
                 if (pot.Ready)
                 {
@@ -375,46 +485,39 @@ namespace Workerborn
                         () => Send(CookingAction.PortionAll, limited ? empty : 0),
                         wait ?? (empty == 0 ? "요리를 담을 빈 그릇이 없다." : null), Rules.bowl);
                 }
-                else if (pot.Volume > 0) StartChoice(pot, wait);
+                else if (Rules.Match(pot)?.category == CookingCategory.Cold)
+                    Choice("손질하기", "◇", () => Send(CookingAction.Begin), wait, pot.vessel);
+                Choice("화력 조절", "♨", () => Send(CookingAction.Heat, pot.heat == 1 ? -2 : pot.heat + 1),
+                    wait ?? (lit ? null : "불이 꺼졌다. 연료를 더 넣자."), note: Strength(pot.heat));
             }
             else Discard(wait);
             Choice("닫기", "×", Close);
 
-            var dish = Rules.Dish(pot.Ready ? pot.output.id : pot.recipe);
-            bool simmer = pot.Ready && dish.category != CookingCategory.Cold &&
-                pot.output.preparation?.Any(p => p.cooked < 100) == true;
-            if (!pot.Cooking && !simmer) return;
-            var motion = simmer ? dish.steps.Last().motion : dish.steps[pot.step].motion;
-            bool utensil = pot.supplied && !pot.ladleTaken || inventory.AvailableCount(Rules.ladle) > 0;
-            instruction.text = !lit ? "불을 먼저 피워야 한다." : !utensil ? "조리할 도구가 필요하다." :
-                simmer ? "한 번 더 저어 익히거나 그릇에 담자." : motion switch
-                {
-                    CookingMotion.Slice => "손질하기   ·   솥 위에서 아래로 길게 긋자.",
-                    CookingMotion.Flip => "뒤집기   ·   솥 위에서 위로 밀어 올리자.",
-                    _ => "끓이기   ·   솥 안을 한 바퀴 젓자."
-                };
-            surface.Finish = path => Send(simmer ? CookingAction.CookLonger : CookingAction.Gesture, path: path);
-            surface.Display(motion, utensil && lit && wait == null);
+            if (!pot.Cooking) return;
+            var motion = Rules.Dish(pot.recipe).steps[pot.step].motion;
+            instruction.text = motion switch
+            {
+                CookingMotion.Slice => "손질하기   ·   솥 위에서 아래로 길게 긋자.",
+                CookingMotion.Flip => "뒤집기   ·   솥 위에서 위로 밀어 올리자.",
+                _ => "섞기   ·   솥 안을 한 바퀴 젓자."
+            };
+            surface.Finish = path => Send(CookingAction.Gesture, path: path);
+            surface.Display(motion, wait == null);
         }
 
-        private void StartChoice(KitchenState pot, string wait)
+        private void CancelDiscard()
         {
-            bool snow = pot.Count(VesselContents.Snow) > 0;
-            string reason = wait ?? (!lit ? "먼저 불을 피워야 한다." :
-                !snow && Rules.Match(pot) == null ? "재료의 비율과 최소량을 확인하자." : null);
-            Choice(snow ? "눈 녹이기" : "조리 시작", "♨", () =>
-            {
-                Navigate(Page.Home);
-                Send(snow ? CookingAction.Melt : CookingAction.Begin);
-            }, reason, pot.vessel);
+            confirmClear = false;
+            confirmation.gameObject.SetActive(false);
         }
 
         private void Discard(string wait)
         {
-            Choice(confirmClear ? "버리기 확인" : "내용물 버리기", "×", () =>
+            Choice("내용물 버리기", "trash", () =>
             {
-                if (confirmClear) Send(CookingAction.Discard);
-                else confirmClear = dirty = true;
+                confirmClear = true;
+                confirmation.gameObject.SetActive(true);
+                confirmation.SetAsLastSibling();
             }, wait);
         }
 
@@ -458,7 +561,7 @@ namespace Workerborn
                 else if (spec.CapacityMl > 0)
                 {
                     choices.Add(() => Choice(spec.Name, "○", () => SelectVessel(entry), wait, entry.ItemId, name,
-                        held.Empty ? "비어 있음" : $"{Rules.Describe(held)} {held.ml:N0} mL", held.id, held.ml, spec.CapacityMl));
+                        held.Empty ? "비어 있음" : $"{Rules.Describe(held)} {held.ml:N0} mL", held.id, held.ml, spec.CapacityMl, held: held));
                 }
                 else if (adding && (spec.IngredientMl > 0 || entry.ItemId == ItemIds.Salt))
                 {
@@ -480,7 +583,6 @@ namespace Workerborn
             if (page > 0) Choice("이전", "‹", () => Turn(-1));
             for (int i = page * Slots; i < Math.Min(choices.Count, (page + 1) * Slots); i++) choices[i]();
             if (page + 1 < pages) Choice("다음", "›", () => Turn(1));
-            if (adding && !pot.Ready && pot.Volume > 0) StartChoice(pot, wait);
             if (!adding)
             {
                 if (pot.Volume == 0) Choice("솥 챙기기", "↑", () =>
@@ -490,7 +592,6 @@ namespace Workerborn
                 }, wait, pot.vessel);
                 else
                 {
-                    if (!pot.Ready) Choice("마지막 재료 빼기", "−", () => Send(CookingAction.Undo), wait);
                     Discard(wait);
                 }
             }
@@ -508,7 +609,8 @@ namespace Workerborn
         {
             shelf = mode;
             selected = entry.Id;
-            pour = mode == Page.Add && !entry.Condition.contents.Empty;
+            lastHeld = entry.Condition.contents.ml;
+            pour = lastHeld > 0;
             Navigate(Page.Vessel);
         }
 
@@ -518,8 +620,14 @@ namespace Workerborn
             int capacity = entry.Spec.CapacityMl;
             var toPot = pot.PlanTransfer(Rules, entry, true, out var pouring, out var pourId);
             var toHand = pot.PlanTransfer(Rules, entry, false, out var drawing, out var drawId);
-            if (held.Empty || pour && toPot != null && toHand == null) pour = false;
-            else if (!pour && toHand != null && toPot == null) pour = true;
+            if (lastHeld != held.ml)
+            {
+                lastHeld = held.ml;
+                pour = !held.Empty;
+            }
+            // If the pot itself is full, the only valid direction is out.
+            if (pour && toPot != null && toHand == null) pour = false;
+            if (!pour && toHand != null && toPot == null) pour = true;
             bool both = toPot == null && toHand == null;
             var transfer = pour ? pouring : drawing;
             string material = pour ? pourId : drawId;
@@ -550,9 +658,9 @@ namespace Workerborn
             Choice("돌아가기", "‹", () => Navigate(shelf));
             Choice("닫기", "×", Close);
             heldTitle.text = held.Mixed ? entry.Spec.Name :
-                entry.Spec.Name + "  ·  " + (held.Empty ? "비어 있음" : Rules.Name(held.id));
+                entry.Spec.Name + "  ·  " + (held.Empty ? "비어 있음" : Rules.Name(held));
             heldAmount.text = $"{held.ml:N0} / {capacity:N0} mL   {VesselGauge.Percent(held.ml, capacity)}";
-            handGauge.Show(held.id, held.ml, capacity, pour);
+            handGauge.ShowParts(held.Portions().Select(v => (v.id, v.ml)), capacity);
             approach.rectTransform.sizeDelta = new Vector2(0, 11);
             const string swapHint = "짧게 눌러 방향 전환   ·   길게 눌러 양 조절";
             reading.text = held.Mixed ? Rules.Describe(held, true) : both ? swapHint :
@@ -579,15 +687,23 @@ namespace Workerborn
                     drinking = sip;
                     int amount = current.Amount(elapsed);
                     int left = current.Remaining(amount);
+                    var inHand = held;
                     if (!sip)
                     {
-                        PotLevel(pot, pot.Volume + (current.Pour ? amount : -amount), id);
+                        var liquid = pot.Ready ? pot.output : VesselContents.Mix(pot.inputs.Where(v => Rules.CanPour(v.id)));
+                        if (amount > 0)
+                        {
+                            if (current.Pour) VesselTransfer.Move(ref inHand, ref liquid, pot.Capacity, amount);
+                            else VesselTransfer.Move(ref liquid, ref inHand, capacity, amount);
+                        }
+                        PotLevel(pot, pot.inputs.Where(v => !Rules.CanPour(v.id)).Concat(liquid.Portions()));
                         if (pot.Volume == 0 && amount > 0) contents.text = Rules.Describe(held);
                         if (held.Empty && amount > 0) heldTitle.text = entry.Spec.Name + "  ·  " + Rules.Name(id);
                     }
+                    else if (amount > 0) inHand.Take(amount);
                     heldAmount.text = $"{left:N0} / {capacity:N0} mL   {VesselGauge.Percent(left, capacity)}";
                     approach.rectTransform.sizeDelta = new Vector2(62 * Mathf.Clamp01((float)(elapsed / TransferMeasure.Preparation)), 11);
-                    handGauge.Show(id, left, capacity, current.Pour);
+                    handGauge.ShowParts(inHand.Portions().Select(v => (v.id, v.ml)), capacity);
                     reading.text = elapsed < TransferMeasure.Preparation ? "준비 중" :
                         $"{(sip ? "마시기" : action)}   {amount:N0} mL   ·   {(amount == current.Limit ? "한도에 닿았다." : "놓으면 멈춘다.")}";
                 }

@@ -23278,8 +23278,209 @@ Transform:
   - {fileID: 940000038}
   - {fileID: 940000040}
   - {fileID: 940000042}
+  - {fileID: 946190013}
+  - {fileID: 946190015}
+  - {fileID: 946190017}
   m_Father: {fileID: 100002}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &946190012
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 940000031}
+    m_Modifications:
+    - target: {fileID: 100001, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_Name
+      value: Forest mushrooms 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -10
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.24371
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -5
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 100025, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: persistentId
+      value: camp-mushrooms-6
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+--- !u!4 &946190013 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+  m_PrefabInstance: {fileID: 946190012}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &946190014
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 940000031}
+    m_Modifications:
+    - target: {fileID: 100001, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_Name
+      value: Forest mushrooms 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -3
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.15441
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 100025, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: persistentId
+      value: camp-mushrooms-7
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+--- !u!4 &946190015 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+  m_PrefabInstance: {fileID: 946190014}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &946190016
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 940000031}
+    m_Modifications:
+    - target: {fileID: 100001, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_Name
+      value: Forest mushrooms 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 9
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.53042
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -8
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 100025, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+      propertyPath: persistentId
+      value: camp-mushrooms-8
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+--- !u!4 &946190017 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 100002, guid: 6f3a615a78f44b34bca72595115e8640, type: 3}
+  m_PrefabInstance: {fileID: 946190016}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &940000033
 PrefabInstance:
   m_ObjectHideFlags: 0

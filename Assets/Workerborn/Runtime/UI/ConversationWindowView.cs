@@ -689,7 +689,12 @@ namespace Workerborn
                         completeOnLeave = () => RespondToWorld(CampaignAction.LearnIgnition, VillagePrototype.SubjectId(npc));
                     return prose;
                 case DialogueAction.CampSurvival:
-                    if (s.CanServeSupper)
+                    if (VillagePrototype.SubjectId(npc) != s.Rules.Story?.campLeaderId) return prose;
+                    if (s.CanReclaimFire && s.CanReceiveFuel)
+                        completeOnLeave = () => RespondToWorld(CampaignAction.ReclaimFire, VillagePrototype.SubjectId(npc));
+                    else if (s.CanDeferSupper)
+                        completeOnLeave = () => RespondToWorld(CampaignAction.DeferSupper, VillagePrototype.SubjectId(npc));
+                    else if (s.CanServeSupper)
                         Reply("수프를 나눠 준다", () => RespondToWorld(CampaignAction.ServeSupper, VillagePrototype.SubjectId(npc)));
                     return prose;
                 case DialogueAction.Wish:

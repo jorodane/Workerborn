@@ -32,7 +32,7 @@ namespace Workerborn
                         game.CampLeader is { } leader && game.Worker.InReach(leader.transform.position, 10f) &&
                         game.Targeting.CanPointAt(leader) ? Lesson.Join : Lesson.Move);
 
-            if (!state.NeedsCampFire || state.CampFireLit || !state.IsSkillLearned(SkillId.Ignition)) return false;
+            if (!state.NeedsCampFire || state.CampFireLit || !state.HasCampFuel || state.CanReclaimFire || !state.IsSkillLearned(SkillId.Ignition)) return false;
             if (game.IgnitionInput && choicesView != null && choicesView.activeInHierarchy)
             {
                 var confirm = choicesView.GetComponent<SkillChoiceView>().Confirmation;

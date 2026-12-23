@@ -55,8 +55,8 @@ namespace Workerborn
                     heading = "따뜻한 한 끼";
                     var story = s.Rules.Story;
                     int count = s.SupperIngredients;
-                    text.AppendLine(s.Supper == CampSupper.Fed ? "간이 조리대 옆에서 잠들기" :
-                        s.NeedsSupperIngredients ? $"숲버섯 따기 ({count}/{story.supperQuantity})" :
+                    text.AppendLine(s.CanRestAtHearth ? "간이 조리대 옆에서 잠들기" :
+                        s.CanDeferSupper ? "모이라와 저녁 상의하기" : s.NeedsSupperIngredients ? $"숲버섯 따기 ({count}/{story.supperQuantity})" :
                         s.CanServeSupper ? "모이라에게 수프 건네기" : s.Supper == CampSupper.Gathering ?
                         "모이라가 솥을 걸 때까지 기다리기" : $"{s.Rules.Kitchen.Name(story.supperDish)} 끓여 담기 ({s.SupperBowls}/{story.supperServings})");
                 }
@@ -65,7 +65,8 @@ namespace Workerborn
                 else if (s.NeedsCampFire && s.CampFire is { } recipe)
                 {
                     int owned = s.Inventory.AvailableCount(recipe.material);
-                    if (owned < recipe.quantity)
+                    if (s.CanReclaimFire) text.AppendLine("모이라와 모닥불 회수하기");
+                    else if (owned < recipe.quantity)
                         text.AppendLine($"{ItemCatalog.Get(recipe.material).Name} ({owned}/{recipe.quantity})");
                     else if (s.CanLearnIgnition)
                         text.AppendLine($"{game.CampLeader?.DisplayName}에게 점화 배우기");

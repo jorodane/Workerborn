@@ -44,6 +44,7 @@ namespace Workerborn
     {
         public string id;
         public int ml, saltMg;
+        public bool diluted, addedHot;
         public string[] ingredients;
         public IngredientState[] preparation;
 
@@ -51,6 +52,8 @@ namespace Workerborn
         {
             id = material.id;
             ml = material.ml;
+            diluted = material.diluted;
+            addedHot = material.addedHot;
             saltMg = material.saltMg;
             ingredients = material.ingredients;
             preparation = material.preparation;
@@ -58,7 +61,7 @@ namespace Workerborn
 
         internal VesselContents Contents => new()
         {
-            id = id, ml = ml, saltMg = saltMg, ingredients = ingredients, preparation = preparation
+            id = id, ml = ml, saltMg = saltMg, diluted = diluted, addedHot = addedHot, ingredients = ingredients, preparation = preparation
         };
 
         public bool Equals(VesselPart other) => Contents.Equals(other.Contents);
@@ -89,6 +92,7 @@ namespace Workerborn
 
         public string id;
         public int ml, saltMg;
+        public bool diluted, addedHot;
         public string[] ingredients;
         public IngredientState[] preparation;
         internal bool Empty => ml == 0;
@@ -127,7 +131,7 @@ namespace Workerborn
 
         private bool ValidMaterial() =>
             (preparation == null || preparation.Length <= 64 && Array.TrueForAll(preparation, r =>
-                !string.IsNullOrEmpty(r.id) && r.id.Length <= 80 && r.cooked is >= 0 and <= 100)) &&
+                !string.IsNullOrEmpty(r.id) && r.id.Length <= 80 && r.cooked is >= 0 and <= 100 && r.fraction is >= 0 and < 1)) &&
             id.Length <= 80 && saltMg >= 0 && saltMg <= 100L * ml && (ingredients?.Length ?? 0) <= 64 &&
             (ingredients == null || Array.TrueForAll(ingredients, x => !string.IsNullOrEmpty(x) && x.Length <= 80));
 
@@ -195,6 +199,7 @@ namespace Workerborn
                     return new VesselContents
                     {
                         id = group.Key, ml = values.Sum(c => c.ml), saltMg = values.Sum(c => c.saltMg),
+                        diluted = values.Any(c => c.diluted), addedHot = values.All(c => c.addedHot),
                         preparation = IngredientState.Combine(values),
                         ingredients = values.SelectMany(c => c.ingredients ?? Array.Empty<string>())
                             .Distinct().OrderBy(id => id, StringComparer.Ordinal).ToArray()
@@ -215,7 +220,7 @@ namespace Workerborn
         }
 
         public bool Equals(VesselContents other) => ml == other.ml && (ml == 0 ||
-            id == other.id && saltMg == other.saltMg &&
+            id == other.id && saltMg == other.saltMg && diluted == other.diluted && addedHot == other.addedHot &&
             (parts ?? Array.Empty<VesselPart>()).SequenceEqual(other.parts ?? Array.Empty<VesselPart>()) &&
             (preparation ?? Array.Empty<IngredientState>()).SequenceEqual(other.preparation ?? Array.Empty<IngredientState>()) &&
             (ingredients ?? Array.Empty<string>()).SequenceEqual(other.ingredients ?? Array.Empty<string>()));

@@ -141,6 +141,9 @@ namespace Workerborn
             {
                 if (QuestProgress.DisplayPage(page) != page || game.QuestStatus(page) != QuestProgressStatus.Active)
                     continue;
+                if (page == VillageQuestPage.CampWork && game.State.NeedsSupperIngredients)
+                    foreach (var crop in game.SupperCrops())
+                        questMapCues[crop] = new QuestMapCue(true, false, false);
                 var destination = game.QuestMapDestination(page, out var trackingTarget);
                 var marker = MapCueTarget(destination, requireOpen: false);
                 if (marker == null)
@@ -149,7 +152,7 @@ namespace Workerborn
                 // Only quest UI / documents / quest pins cause temporary tracking.
                 // Hovering an NPC or an entrance itself is ordinary world interaction.
                 bool emphasized = hoveredPage == page || hoveredMarker == marker ||
-                    page == VillageQuestPage.CampWork && (game.State.Opening == WalkOpening.Rejoin || game.State.CanMakeWish);
+                    page == VillageQuestPage.CampWork && (game.State.Opening == WalkOpening.Rejoin || game.State.CanMakeWish || game.State.NeedsSupperIngredients);
                 if (emphasized && hoveredQuestTarget == null)
                     hoveredQuestTarget = MapCueTarget(trackingTarget);
                 bool tracked = IsTrackingQuest(page) && TrackedTarget == marker;

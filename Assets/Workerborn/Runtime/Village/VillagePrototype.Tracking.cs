@@ -74,9 +74,10 @@ namespace Workerborn
                     if (!s.HasJourneyStory || !s.IsPrologue)
                         return null;
                     if (s.CanMakeWish) return StoryRelic;
+                    if (s.CanReclaimFire || s.CanDeferSupper) return CampLeader;
                     if (s.PreparingSupper)
                     {
-                        if (s.NeedsSupperIngredients) return HarvestTrackingTarget(s.Rules.Story.supperIngredient);
+                        if (s.NeedsSupperIngredients) return HarvestTrackingTarget(s.Rules.Story.supperIngredient, requireReady: false);
                         if (!s.CanServeSupper && s.HearthIndex >= 0 && s.HearthIndex < activeFires.Count)
                             return activeFires[s.HearthIndex];
                         return CampLeader;
@@ -177,7 +178,7 @@ namespace Workerborn
                 var mark = provider ? QuestProgress.MarkFor(State, page, LegendPlayerId) : QuestNpcMark.None;
                 DialogueAction action = page switch
                 {
-                    VillageQuestPage.CampWork => State.PreparingSupper ? DialogueAction.CampSurvival : DialogueAction.Ignition,
+                    VillageQuestPage.CampWork => State.PreparingSupper || State.CanReclaimFire ? DialogueAction.CampSurvival : DialogueAction.Ignition,
                     VillageQuestPage.FarmFoundation => DialogueAction.Foundation,
                     VillageQuestPage.FirstWork => DialogueAction.IntroQuest,
                     VillageQuestPage.Expansion => DialogueAction.Contribution,
@@ -216,6 +217,22 @@ namespace Workerborn
             if (job == null)
                 return null;
             return State.Inventory.Count(job.ItemId) >= State.JobRequirement ? provider : HarvestTrackingTarget(job.ItemId, requireReady);
+        }
+
+        internal System.Collections.Generic.IEnumerable<HarvestableCrop> SupperCrops()
+        {
+            foreach (var crop in allCrops)
+                if (crop != null && crop.Definition?.ItemId == State.Rules.Story.supperIngredient &&
+                    crop.isActiveAndEnabled && crop.Remaining > 0) yield return crop;
+        }
+
+        private void UpdateSupperStock()
+        {
+            if (State.Supper != CampSupper.Cooking) return;
+            string item = State.Rules.Story.supperIngredient;
+            State.CampMushroomsExhausted = !SupperCrops().Any() &&
+                !pickups.Any(p => p != null && p.isActiveAndEnabled && p.ItemId == item) &&
+                !localGroundDrops.Active.Any(drop => drop.itemId == item);
         }
 
         private WorldInteractable HarvestTrackingTarget(string item, bool requireReady = true)

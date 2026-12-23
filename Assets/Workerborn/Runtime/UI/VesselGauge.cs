@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,6 +9,7 @@ namespace Workerborn
     internal sealed class VesselGauge
     {
         private readonly Image track, fill;
+        private readonly List<Image> segments = new();
         private readonly float width;
         internal VesselGauge(Transform parent, float x, float y, float width, float height)
         {
@@ -24,8 +26,45 @@ namespace Workerborn
             VesselContents.Snow => new Color32(226, 246, 255, 255),
             VesselContents.Water => new Color32(84, 195, 213, 255),
             VesselContents.Mixture => new Color32(139, 208, 172, 255),
-            _ => new Color32(245, 172, 80, 255)
+            ItemIds.Mushroom => new Color32(248, 168, 89, 255),
+            "mushroom_stock" => new Color32(168, 203, 116, 255),
+            "mushroom_soup" => new Color32(255, 210, 120, 255),
+            ItemIds.Salt => new Color32(231, 242, 246, 255),
+            _ => Color.HSVToRGB(Hue(id), .49f, .96f)
         };
+
+        private static float Hue(string id)
+        {
+            int hue = 0;
+            if (id != null) foreach (char c in id) hue = (hue * 31 + c) % 360;
+            return hue / 360f;
+        }
+
+        internal void ShowParts(IEnumerable<(string id, int ml)> portions, int capacity)
+        {
+            track.gameObject.SetActive(true);
+            fill.gameObject.SetActive(false);
+            int n = 0;
+            float x = 2;
+            foreach (var part in portions)
+            {
+                if (part.ml <= 0 || capacity <= 0) continue;
+                if (n == segments.Count)
+                {
+                    var image = Panel("Material", track.transform, 0, 2, 0, fill.rectTransform.sizeDelta.y, Color.white, false);
+                    image.transform.SetAsFirstSibling();
+                    segments.Add(image);
+                }
+                var strip = segments[n++];
+                float length = (width - 4) * part.ml / capacity;
+                strip.gameObject.SetActive(true);
+                strip.color = Tint(part.id);
+                strip.rectTransform.anchoredPosition = new Vector2(x, -2);
+                strip.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, length);
+                x += length;
+            }
+            for (; n < segments.Count; ++n) segments[n].gameObject.SetActive(false);
+        }
 
         // A small remainder should never look like an empty or full vessel.
         internal static string Percent(int ml, int capacity)
@@ -43,6 +82,8 @@ namespace Workerborn
         internal void Show(string id, int ml, int capacity, bool right = false)
         {
             track.gameObject.SetActive(true);
+            fill.gameObject.SetActive(true);
+            foreach (var segment in segments) segment.gameObject.SetActive(false);
             float size = (width - 4) * Mathf.Clamp01((float)ml / capacity);
             var rect = fill.rectTransform;
             rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, size);

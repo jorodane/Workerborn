@@ -96,7 +96,7 @@ namespace Workerborn
         public override string DisplayName => source.cooking ? "간이 조리대" : recipe?.title ?? "";
         public override Vector3 NamePosition => transform.position + Vector3.up * 1.22f;
         public override bool CanInteract => interactive && base.CanInteract;
-        private bool CanSleep => game.State.Supper == CampSupper.Fed && source.kitchen?.supplied == true;
+        private bool CanSleep => game.State.CanRestAtHearth && source.kitchen?.supplied == true;
         private bool CanCook => game.State.Rules.Kitchen != null && string.IsNullOrEmpty(source.facility) &&
             (source.cooking || game.State.CanMountPot);
         private void OpenKitchen() => game.Hud.OpenKitchen(source.point);

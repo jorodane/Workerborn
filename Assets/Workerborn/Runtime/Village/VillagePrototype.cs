@@ -1363,12 +1363,20 @@ namespace Workerborn
             return save;
         }
 
+        private float kitchenElapsed;
+
         private void Update()
         {
             if (!initialized)
                 return;
             UpdatePlacement();
             UpdateIgnition();
+            UpdateSupperStock();
+            if (!IsOnline && !IsWorldTransitioning && (kitchenElapsed += Time.deltaTime) >= .2f)
+            {
+                State.AdvanceKitchens(kitchenElapsed);
+                kitchenElapsed = 0;
+            }
             long now = PickupUtcNow;
             ReleaseLocalGroundDrops(now);
             hud.SetCommandPending(AwaitingWorldCommand);
