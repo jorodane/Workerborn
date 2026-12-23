@@ -47,7 +47,7 @@ namespace Workerborn
             }
 
             if (obstacleRoot != null)
-                foreach (var marker in obstacleRoot.GetComponentsInChildren<VillageNavigationBlocker>(true))
+                foreach (var marker in VillageNavigationBlocker.WorldObstacles(obstacleRoot))
                 {
                     if (marker.CarvesAtRuntime || !marker.isActiveAndEnabled || marker.Volume == null || !marker.Volume.enabled)
                         continue;
@@ -72,7 +72,7 @@ namespace Workerborn
                 generated = null;
             }
             if (obstacleRoot != null)
-                foreach (var marker in obstacleRoot.GetComponentsInChildren<VillageNavigationBlocker>(true))
+                foreach (var marker in VillageNavigationBlocker.WorldObstacles(obstacleRoot))
                 {
                     if (!marker.CarvesAtRuntime)
                         continue;

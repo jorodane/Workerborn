@@ -60,6 +60,7 @@ namespace Workerborn
         private Vector3 dropPoint;
         private const float ApproachUpdateInterval = .18f;
         private const float ApproachMoveThreshold = .18f;
+        private static readonly float[] AlternateApproachAngles = { 45f, -45f, 90f, -90f, 135f, -135f, 180f };
         private WorldTargetReference approachTarget;
         private HarvestWorker approachCharacter;
         private Vector3 approachTargetPosition;
@@ -1014,7 +1015,11 @@ namespace Workerborn
             }
             if (DeferUntilStanding(() => Approach(target, point, arrival)))
                 return;
-            NavigateToInteraction(target, point, arrival);
+            if (!NavigateToInteraction(target, point, arrival) && IsLocallyControlled && NeedsInteractionSight(target))
+            {
+                if (Action == WorkerAction.Moving) Cancel();
+                Message?.Invoke("가까이 다가갈 길이 없다.");
+            }
         }
 
         private bool NavigateToInteraction(WorldInteractable target, Vector3? point, System.Action arrival)
@@ -1164,23 +1169,42 @@ namespace Workerborn
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.01f)
                 direction = Vector3.back;
-            Vector3 approach = target + direction.normalized * Mathf.Min(offset, direction.magnitude);
-            if (offset > 0 && village != null && village.GroundTerrain != null)
-                approach = village.SurfacePosition(approach.x, approach.z);
             var filter = NavigationFilter;
             NavMeshPath route = null;
             Vector3 footing = default;
-            if (!TryFooting(approach, requireSight) && (!requireSight || offset <= 0f || !TryFooting(target, false)))
+            Vector3 approach = target + direction.normalized * Mathf.Min(offset, direction.magnitude);
+            if (!TryFooting(approach) && !TryAnotherSide())
                 return false;
             path = route;
             point = footing;
             return true;
 
-            bool TryFooting(Vector3 desired, bool checkSight)
+            // Keep the conversation distance when an obstacle blocks the
+            // nearest approach. Both participants need a clear line of sight.
+            bool TryAnotherSide()
             {
-                if (!NavMesh.SamplePosition(desired, out var hit, .8f, filter) || village?.SharesMap(start, hit.position) == false ||
-                    checkSight && NavMesh.Raycast(hit.position, target, out _, filter))
+                if (!requireSight || offset <= 0f) return false;
+                Vector3 radial = direction.normalized * offset;
+                foreach (float angle in AlternateApproachAngles)
+                    if (TryFooting(target + Quaternion.AngleAxis(angle, Vector3.up) * radial))
+                        return true;
+                return false;
+            }
+
+            bool TryFooting(Vector3 desired)
+            {
+                if (offset > 0 && village != null && village.GroundTerrain != null)
+                    desired = village.SurfacePosition(desired.x, desired.z);
+                if (!NavMesh.SamplePosition(desired, out var hit, .8f, filter) || village?.SharesMap(start, hit.position) == false)
                     return false;
+                if (requireSight)
+                {
+                    Vector3 gap = hit.position - target;
+                    gap.y = 0f;
+                    float clearance = Mathf.Min(offset * .6f, agent.radius * 2f);
+                    if (gap.sqrMagnitude < clearance * clearance || NavMesh.Raycast(hit.position, target, out _, filter))
+                        return false;
+                }
                 footing = hit.position;
                 route ??= new NavMeshPath();
                 bool found = origin.HasValue ? NavMesh.CalculatePath(start, footing, filter, route) : agent.CalculatePath(footing, route);
@@ -1275,7 +1299,8 @@ namespace Workerborn
                 if (canArriveEarly)
                 {
                     // If the target moved within the last sampling interval, use its current position at arrival.
-                    if (TryApproachPath(targetPosition.Value, 0f, out var finalPath, out var footing) &&
+                    if (TryApproachPath(targetPosition.Value, needsSight ? approachOffset : 0f,
+                        out var finalPath, out var footing, requireSight: needsSight) &&
                         !InReach(footing, agent.stoppingDistance + .06f) && agent.SetPath(finalPath))
                         return;
                     Cancel();

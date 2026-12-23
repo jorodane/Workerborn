@@ -727,7 +727,58 @@ namespace Workerborn.Tests
             }
         }
 
-        private static IEnumerator RejoinRefugees(VillagePrototype game, bool onFoot = false, bool walkRoad = false)
+        private static readonly string[] ReunionResidents = { "campcook", "campwoodcutter", "camphunter" };
+
+        [UnityTest]
+        public IEnumerator ClickingARefugeeStopsShortAndStartsTheGuidesWalk([ValueSource(nameof(ReunionResidents))] string residentId)
+        {
+            yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);
+            scene = SceneManager.GetActiveScene();
+            var game = Object.FindFirstObjectByType<VillagePrototype>();
+            yield return RejoinRefugees(game, clickResident: residentId);
+            var dialogue = game.Hud.CurrentDialogue;
+            Assert.That(dialogue.Partner, Is.SameAs(game.CampLeader.GetComponent<HarvestWorker>()));
+            Assert.That(dialogue.WalkQuest, Is.SameAs(game.Settings.CampArrivalQuest));
+            Assert.That(game.Hud.DialogueStartedInReach, Is.True);
+            yield return Until(() => dialogue.Partner.IsWalking && game.Worker.IsWalking, 3f);
+            Assert.That(game.Hud.CurrentDialogue, Is.SameAs(dialogue));
+        }
+
+        private static IEnumerator ClickRefugee(VillagePrototype game, VillageInteractable contact)
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                contact.RequestInteraction(game.Worker);
+                yield break;
+            }
+
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var camera = game.WorldCamera;
+            game.CameraRig.enabled = false;
+            try
+            {
+                Vector3 center = contact.TargetCenter;
+                camera.transform.position = center + new Vector3(0, 1.8f, -3f);
+                camera.transform.LookAt(center);
+                game.Targeting.InvalidatePicking();
+                Vector2 pixel = camera.WorldToScreenPoint(center);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pixel });
+                yield return Until(() => game.Targeting.CurrentTarget == contact, 3f);
+                Assert.That(game.Targeting.CursorKind, Is.EqualTo(InteractionCursor.Talk));
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pixel, buttons = 1 });
+                yield return null;
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = pixel });
+                yield return null;
+            }
+            finally
+            {
+                game.CameraRig.enabled = true;
+                InputSystem.RemoveDevice(mouse);
+            }
+        }
+
+        private static IEnumerator RejoinRefugees(VillagePrototype game, bool onFoot = false, bool walkRoad = false,
+            string clickResident = null)
         {
             yield return Until(() => !game.IsWorldTransitioning, 6f);
             yield return null;
@@ -758,6 +809,9 @@ namespace Workerborn.Tests
             Assert.That(game.TrailHeading(start, game.CampLeader).normalized.x, Is.GreaterThan(.7f));
             Assert.That(game.State.TryGetQuestWalk(game.State.Rules.FirstWalkId, out var before) && !before.greeted, Is.True);
             var waypoints = opening.Approach;
+            var meeting = waypoints[waypoints.Length - 1];
+            Assert.That(leader.InReach(game.SurfacePosition(meeting.x, meeting.y), .2f), Is.True,
+                "A resident's collision box must not force them off their authored meeting point.");
             for (int i = walkRoad ? 1 : waypoints.Length - 2; i < waypoints.Length - 1; i++)
             {
                 var point = game.SurfacePosition(waypoints[i].x, waypoints[i].y);
@@ -777,9 +831,17 @@ namespace Workerborn.Tests
             if (onFoot)
                 game.Worker.CommandMove(leader.StandingPosition + Vector3.forward * (game.CampLeader.InteractionDistance * .65f),
                     walk: false, precise: true);
+            else if (clickResident != null)
+            {
+                var contact = game.QuestResident(clickResident).GetComponent<VillageInteractable>();
+                yield return ClickRefugee(game, contact);
+                Assert.That(game.Worker.IsInteractingWith(contact), Is.True, "The click must not become a ground move.");
+            }
             else
                 game.CampLeader.RequestInteraction(game.Worker);
             yield return Until(() => game.PresentedWalk != null, 9f);
+            foreach (string id in ReunionResidents)
+                Assert.That(game.Worker.InReach(game.QuestResident(id).StandingPosition, .6f), Is.False, id);
             yield return null;
             Assert.That(game.State.Opening, Is.EqualTo(WalkOpening.None));
             Assert.That(game.Hud.GetComponentInChildren<TutorialFocus>(), Is.Null);

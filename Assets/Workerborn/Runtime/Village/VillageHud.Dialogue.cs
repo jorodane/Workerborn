@@ -86,14 +86,19 @@ namespace Workerborn
             }
             if (game.State.AwaitingIncarnation && target != game.RebirthArea?.Guide)
                 return;
+            // Reach belongs to the person we met, even when the guide
+            // answers for the group at the start of a walk.
+            bool inReach = game.Worker.SharesMap(target.transform.position) &&
+                (ongoingWalk || game.Worker.InReach(target.transform.position, target.InteractionDistance + .25f));
+            if (inReach && topic == null && offeredWalk == null && game.ReunionGuideFor(target) is { } guide)
+                target = guide;
             game.Worker.StopWorkForConversation();
             CloseDialogue();
             CloseWorldContext();
             dialogueInteraction = game.StartConversation(game.Worker, target, replace: true);
             if (dialogueInteraction == null)
                 return;
-            DialogueStartedInReach = game.Worker.SharesMap(target.transform.position) &&
-                (ongoingWalk || game.Worker.InReach(target.transform.position, target.InteractionDistance + .25f));
+            DialogueStartedInReach = inReach;
             var selected = game.IsDialogueTopicAvailable(target, topic) ? topic : null;
             if (topic == null && DialogueStartedInReach)
                 game.TryOpenQuestWalk(dialogueInteraction, offeredWalk);

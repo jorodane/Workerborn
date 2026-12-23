@@ -105,7 +105,7 @@ namespace Workerborn
                     continue;
                 serverStandingTrees.Add(pair.Key, CopyCollision(source));
             }
-            foreach (var obstacle in mapRoot.GetComponentsInChildren<VillageNavigationBlocker>(true))
+            foreach (var obstacle in VillageNavigationBlocker.WorldObstacles(mapRoot))
                 if (IsMapObjectPresent(obstacle.transform) && obstacle.TryGetComponent<BoxCollider>(out var source) && source.enabled &&
                     !source.isTrigger && !standingBoxes.Contains(source))
                     CopyCollision(source);

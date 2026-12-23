@@ -79,7 +79,7 @@ namespace Workerborn
             int rows = Mathf.Max(1, Mathf.RoundToInt(resolution * area.height / longest));
             var pixels = new Color32[columns * rows];
             Array.Fill(pixels, (Color32)new Color(.84f, .76f, .60f));
-            foreach (var marker in GetComponentsInChildren<VillageNavigationBlocker>())
+            foreach (var marker in VillageNavigationBlocker.WorldObstacles(transform, includeInactive: false))
             {
                 var volume = marker.Volume;
                 var size = new Vector2(volume.size.x, volume.size.z);

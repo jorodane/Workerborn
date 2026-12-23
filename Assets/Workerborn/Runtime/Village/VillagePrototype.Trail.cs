@@ -15,10 +15,11 @@ namespace Workerborn
         private void ApproachWalkParty()
         {
             var guide = CampLeader;
-            if (guide == null || !worker.SharesMap(guide.transform.position) ||
+            var walk = settings.CampArrivalQuest?.WalkAndTalk;
+            if (guide == null || walk == null || !worker.SharesMap(guide.transform.position) ||
                 !worker.InReach(guide.transform.position, 10f) || ObscuredByWeather(guide.transform.position)) return;
 
-            var opening = settings.CampArrivalQuest?.WalkAndTalk.CheckpointAt(0);
+            var opening = walk.CheckpointAt(0);
             if (opening != null && !string.IsNullOrWhiteSpace(opening.Greeting.Text) &&
                 QuestResident(opening.Greeting.SpeakerId) is { } caller && !ObscuredByWeather(caller.StandingPosition) &&
                 State.MarkWalkGreeting())
@@ -26,9 +27,37 @@ namespace Workerborn
                 caller.TurnInPlace(worker.StandingPosition - caller.StandingPosition);
                 hud.SayNearbyCharacter(caller, opening.Greeting.Text);
             }
-            if (worker.Action == WorkerAction.Idle && worker.AcceptsInteractionCommands && worker.CanPerformWorldActions &&
-                worker.InReach(guide.transform.position, guide.InteractionDistance) && AvailableQuestWalk(guide) != null)
-                worker.TryInteractInReach(guide);
+            if (!worker.AcceptsInteractionCommands || !worker.CanPerformWorldActions ||
+                worker.Action != WorkerAction.Idle && !worker.IsInteractingWith(guide)) return;
+
+            if (worker.InReach(guide.transform.position, guide.InteractionDistance) &&
+                AvailableQuestWalk(guide) != null && worker.TryInteractInReach(guide)) return;
+
+            // The companions stand between the pass and the guide. Stop at
+            // the front of the group even when the player clicked the guide.
+            foreach (string id in walk.Companions)
+                if (QuestResident(id) is { } member && member.TryGetComponent<VillageInteractable>(out var contact) &&
+                    worker.InReach(member.StandingPosition, contact.InteractionDistance) &&
+                    ReunionGuideFor(contact) != null && worker.TryInteractInReach(contact))
+                    return;
+        }
+
+        internal VillageInteractable ReunionGuideFor(VillageInteractable contact)
+        {
+            if (State.Opening != WalkOpening.Rejoin || settings.CampArrivalQuest is not { } quest ||
+                CampLeader is not { } guide || contact == guide || !contact.TryGetComponent<HarvestWorker>(out var member))
+                return null;
+
+            // Saved residents may be a step away from their original formation.
+            // Only let the guide answer while the group is together and visible.
+            if (!member.InReach(guide.transform.position, guide.InteractionDistance + contact.InteractionDistance) ||
+                !guide.TryGetComponent<HarvestWorker>(out var leader) || leader.IsResting || !guide.CanInteract ||
+                !worker.CanInteractWith(guide) || !InWalkSpeechRange(leader) || ObscuredByWeather(leader.StandingPosition) ||
+                !worker.HasDirectPathTo(leader) || AvailableQuestWalk(guide) != quest)
+                return null;
+            foreach (string id in quest.WalkAndTalk.Companions)
+                if (QuestResident(id) == member) return guide;
+            return null;
         }
 
         // A direct bearing points into the ridge. Project onto the polyline, then look

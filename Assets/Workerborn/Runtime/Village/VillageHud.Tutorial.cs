@@ -81,7 +81,7 @@ namespace Workerborn
                 {
                     Lesson.Look => "마우스 오른쪽 버튼이나 휠을 누른 채 드래그해 둘러보기",
                     Lesson.Move => $"{GameplayBindings.Guide("Move")} 또는 바닥 클릭으로 이동  ·  고갯길을 따라 모이라에게 돌아가기",
-                    Lesson.Join => "모이라에게 다가가거나 모이라를 클릭해 합류하기",
+                    Lesson.Join => "모이라 일행에게 다가가거나 한 명을 클릭해 합류하기",
                     Lesson.Skills => $"스킬 창 열기  ·  {GameplayBindings.Guide("Skills")}",
                     Lesson.Character => "스텟 · 스킬 탭 열기",
                     Lesson.Life => "생활 탭에서 점화 찾기",
