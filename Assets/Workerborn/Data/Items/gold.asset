@@ -21,12 +21,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: gold
   displayName: 골드
-  description: 마을에서 사용하는 금화. 한 칸에 1,000골드까지 보관한다.
+  description: 마을에서 사용하는 금화. 한 칸에 100,000골드까지 보관한다.
   icon: {fileID: 21300042, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
   worldPrefab: {fileID: 919132149155446097, guid: b5dfd5b71a989d540a7ce0972de4b4c5, type: 3}
   width: 1
   height: 1
-  maxStack: 1000
+  maxStack: 100000
   price: 1
   equipmentSlot: 0
   equipmentPart:

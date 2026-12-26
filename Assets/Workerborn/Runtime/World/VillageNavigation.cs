@@ -17,6 +17,9 @@ namespace Workerborn
         private Transform obstacleRoot;
         [SerializeField, Tooltip("World space volume for the playable region. Zero size uses the full terrain.")]
         private Bounds buildBounds;
+        [SerializeField] private bool coastal;
+        internal bool Coastal => coastal;
+        internal const float SeaLevel = 2.35f;
         [SerializeField]
         private NavMeshData bakedData;
         private NavMeshData generated;
@@ -59,6 +62,17 @@ namespace Workerborn
                 bounds = buildBounds;
             else
                 bounds.Expand(new Vector3(2f, 12f, 2f));
+            if (coastal)
+            {
+                // Keep disconnected shores separate, including the shallows between them.
+                float bottom = Mathf.Min(bounds.min.y, SeaLevel - 1);
+                sources.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.ModifierBox,
+                    transform = Matrix4x4.Translate(new Vector3(bounds.center.x, (bottom + SeaLevel) * .5f, bounds.center.z)),
+                    size = new Vector3(bounds.size.x, SeaLevel - bottom, bounds.size.z), area = 1
+                });
+            }
             return NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByID(0), sources, bounds, Vector3.zero, Quaternion.identity);
         }
 

@@ -68,9 +68,22 @@ namespace Workerborn
                 case VillageQuestPage.EraGoal:
                     if (!s.HasEraQuest || s.EraGoalProposed || s.AwaitingIncarnation)
                         return null;
-                    if (s.CanSubmitEraGoal)
-                        return EraManager;
-                    if (s.NextWork is { } next) return TownSpot(next.Site);
+                    if (s.CanSubmitEraGoal) return EraManager;
+                    if (s.ProjectReady)
+                    {
+                        if (!s.Commissioned || s.EraMaterialsDelivered) return EraManager;
+                        return TownSpot(s.EraGoal.Site);
+                    }
+                    if (s.NextWork is { } next)
+                    {
+                        if (s.Era == 6 && s.Town.Past(Milestone.Chart))
+                        {
+                            bool onIsland = worker.StandingPosition.z > 335f;
+                            if (next.Site >= WorkSite.Offshore && !onIsland) return TownSpot(WorkSite.Wharf);
+                            if (next.Site == WorkSite.Wharf && onIsland) return TownSpot(WorkSite.Offshore);
+                        }
+                        return TownSpot(next.Site);
+                    }
                     foreach (var row in s.EraGoal.materials)
                         if (s.Inventory.AvailableCount(row.itemId) < s.EraRemainingFor(row) &&
                             HarvestTrackingTarget(row.itemId) is { } resource)
@@ -170,7 +183,7 @@ namespace Workerborn
             if (npc == null || npc.Definition == null || !npc.CanInteract || npc.IsRemotePlayer || State.AwaitingIncarnation)
                 yield break;
 
-            if (State.CanSubmitEraGoal && npc == EraManager)
+            if ((State.CanSubmitEraGoal || State.ProjectReady && !State.Commissioned) && npc == EraManager)
                 yield return (QuestProgress.KeyFor(VillageQuestPage.EraGoal), State.EraGoal.title, QuestNpcMark.TurnIn);
 
             if (State.CampMorning && !State.CanMakeWish)

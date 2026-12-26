@@ -14,8 +14,10 @@ namespace Workerborn
         {
             if (era <= appliedMapEra)
                 return false;
+            bool changed = ApplyMountainPass(era);
+            if (harbourFishing != null) harbourFishing.gameObject.SetActive(era >= 6);
             eraLayout ??= mapRoot.GetComponent<VillageEraLayout>();
-            bool changed = eraLayout != null && eraLayout.Apply(appliedMapEra, era);
+            changed |= eraLayout != null && eraLayout.Apply(appliedMapEra, era);
             foreach (var plot in buildPlots.Values)
                 changed |= plot.ApplyEraAvailability(appliedMapEra, era);
             appliedMapEra = era;

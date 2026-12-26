@@ -8,6 +8,13 @@ namespace Workerborn
         [SerializeField, Tooltip("Matches the visible water. Use a MeshCollider for an irregular shoreline.")]
         private Collider surface;
 
+        internal void BindShore(CropDefinition fishing, Collider water)
+        {
+            surface = water;
+            AssignPersistentId(Settlement.FishingId);
+            Initialize(fishing, null, null);
+        }
+
         protected override float DefaultDistance => 7f;
         public override bool CanInteract => surface != null && surface.enabled && base.CanInteract;
         internal override InteractionCursor CursorFor(HarvestWorker worker) => InteractionCursor.Fish;

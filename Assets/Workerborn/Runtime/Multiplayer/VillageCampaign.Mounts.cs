@@ -221,6 +221,7 @@ namespace Workerborn
                 return true;
             }
 
+            if (id == Settlement.HorseId && World.campProjects?.settlement?.HasHorse != true) return false;
             if (BusyCarrying(avatars[identity]) || current != null || !mounts.TryGetValue(id, out var site) || character.health <= 0 ||
                 !string.IsNullOrEmpty(character.interior.id) || !mountGround(character.playerX, character.playerZ) ||
                 timber?.CountCarried(profile.id) > 0)

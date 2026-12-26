@@ -18,7 +18,7 @@ namespace Workerborn
         AcceptFoundation, DeliverTimber, SelectFarmSite, DonateGold, DonateItems,
         Rebirth, VoteForEra, AnnounceEra, ParticipateInEra, CancelAnnouncement,
         RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation, CancelIncarnationDeparture,
-        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth, Cook, TransferContents, ReclaimFire, DeferSupper, HelpCamp
+        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth, Cook, TransferContents, ReclaimFire, DeferSupper, HelpCamp, CommissionWorks
     }
 
     [Serializable]
@@ -187,6 +187,7 @@ namespace Workerborn
             this.spawnZ = spawnZ;
             if (saved != null && !CampaignRecord.HasCurrentHeader(saved.schema, saved.worldId, saved.world))
                 throw new ArgumentException("Unsupported campaign save format.");
+            if (saved != null) GoldMigration.Upgrade(saved);
             WorldId = saved?.worldId ?? Guid.NewGuid().ToString("N");
             firstArrivalRecorded = saved?.firstArrivalRecorded == true || saved?.profiles is { Length: > 0 };
             firstArrivalCharacter = saved?.firstArrivalCharacter;
@@ -361,7 +362,8 @@ namespace Workerborn
         {
             if (World.campProjects?.settlement?.market == null) return;
             var town = World.campProjects.settlement.Copy();
-            if (!town.market.Release(player)) return;
+            bool left = town.market.Release(player);
+            if (!town.supply.Release(player) && !left) return;
             var next = World.campProjects.Next();
             next.settlement = town;
             World.campProjects = next;
@@ -526,7 +528,7 @@ namespace Workerborn
         {
             state = null;
             var profile = profiles[identity];
-            if (save == null || save.schema != VillageState.CurrentSaveSchema || save.clockVersion != VillageCalendar.ClockVersion ||
+            if (save == null || save.goldUnit != GoldMigration.Unit || save.schema != VillageState.CurrentSaveSchema || save.clockVersion != VillageCalendar.ClockVersion ||
                 save.era != World.era || save.life != profile.character.life ||
                 (!string.IsNullOrEmpty(rules.MapId) && save.mapId != rules.MapId) ||
                 save.awaitingIncarnation != profile.character.awaitingIncarnation ||
@@ -668,6 +670,7 @@ namespace Workerborn
 
             ApplyWorld(profile.character);
             var state = VillageState.Restore(profile.character, rules);
+            state.MarketPosition = MarketPosition;
             if (state.AwaitingIncarnation && action is not (CampaignAction.Incarnate or CampaignAction.DepartIncarnation or CampaignAction.CancelIncarnationDeparture or CampaignAction.ReceiveEraGoal))
             {
                 message = "운명의 인도자에게서 환생을 마쳐야 한다.";
@@ -713,6 +716,7 @@ namespace Workerborn
                 CampaignAction.MakeWish => state.TryMakeWish(argument),
                 CampaignAction.ReceiveEraGoal => state.TryReceiveEraGoal(),
                 CampaignAction.ContributeEraGoal => state.TryContributeEraGoal(argument),
+                CampaignAction.CommissionWorks => state.TryCommissionWorks(argument),
                 CampaignAction.ProposeEraGoal => state.TryProposeEraGoal(argument),
                 CampaignAction.ClaimHomeBed => argument != null && rules.HomeBeds.TryGetValue(argument, out var bed) &&
                     profile.character.interior.id == bed.RoomId && state.TryClaimHomeBed(profile.id, profile.name, argument),
@@ -770,6 +774,15 @@ namespace Workerborn
             return state.TryDeferSupper(leader, soup);
         }
 
+        private FirePoint? MarketPosition(string id)
+        {
+            foreach (var identity in connected)
+                if (profiles.TryGetValue(identity, out var person) && person.id == id &&
+                    !person.character.awaitingIncarnation && string.IsNullOrEmpty(person.character.interior.id))
+                    return FireActor(person);
+            return null;
+        }
+
         private float kitchenElapsed;
 
         public bool Tick(float seconds)
@@ -793,7 +806,7 @@ namespace Workerborn
             {
                 var next = World.campProjects.Next();
                 next.settlement = town.Copy();
-                next.settlement.WorkUntil(World.Clock, rules.Calendar);
+                next.settlement.WorkUntil(World.Clock, rules.Calendar, MarketPosition, rules.CampJoinPoint);
                 World.campProjects = next;
                 SyncConnectedWorld();
             }

@@ -131,7 +131,7 @@ namespace Workerborn
             Career++;
             int earned = AddExperience(record.experience);
             string experience = earned > 0 ? $" · 경험치 {earned:N0}" : "";
-            return Result(true, $"아르바이트 완료! {record.gold}G{experience} · 경력 +1");
+            return Result(true, $"아르바이트 완료! {record.gold:N0}G{experience} · 경력 +1");
         }
 
         private void ExpireJob()
@@ -164,7 +164,7 @@ namespace Workerborn
                 if (record == null || string.IsNullOrWhiteSpace(record.id) || !ids.Add(record.id) ||
                     record.day < -1 || record.day > Day || !Enum.IsDefined(typeof(JobStatus), record.status) ||
                     record.completions < 0 || record.completions > Career ||
-                    record.quantity < 0 || record.quantity > 10000 || record.gold < 0 || record.gold > 10000 ||
+                    record.quantity < 0 || record.quantity > 10000 || record.gold < 0 || record.gold > 1000000 ||
                     record.experience < 0 || record.experience > 100000 || record.rewardItemCount < 0 ||
                     record.rewardItemCount > 10000 || record.rewardItemCount > 0 && !ItemCatalog.Contains(record.rewardItemId) ||
                     record.status == JobStatus.Active && (record.id != save.selectedJobId || record.quantity == 0 || record.day < Math.Max(1, Day - 1)))

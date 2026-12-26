@@ -393,7 +393,7 @@ namespace Workerborn
                 () =>
                 {
                     if (move) PlaceCampPiece(13, "move");
-                    else if (plan.CookingDone) hud.ShowToast("오른쪽 클릭으로 니브에게 재료를 남겨 두자.");
+                    else if (plan.CookingDone) hud.ShowToast("니브가 쓸 재료를 남겨 두자.");
                     else PerformWorld(CampaignAction.HelpCamp, "stock", plan.courses);
                 });
             pantry.Stock = true;

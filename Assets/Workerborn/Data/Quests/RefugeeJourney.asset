@@ -88,8 +88,36 @@ MonoBehaviour:
     - id: market-town
       era: 4
       workshop: 1
-      title: 단골이 건네는 첫마디
-      description: 식당과 옷 가게, 살림 가게가 들어섰다. 장터 일감을 맡아 매대를 돌보고 손님의 얘기를 듣자. 꼭 맞는 물건을 건네고 첫날의 장부를 정리하자.
+      title: 중앙 평원으로 가는 길
+      description: 장터에서 일하며 수레가 지나갈 길을 낼 비용을 모으자. 모이라가 공사를 맡아 줄 것이다.
+      proposal: "나무는 비 맞지 않게 덮어 뒀어. 이젠 고개가 얼기 전에 사람들이 다닐 길을 내는 일만 남았네.\n<page>\n다음에 이 길을 지날 땐 짐을 어깨에 안 메고 와도 될 거야."
+      managerId: campcook
+      yearsToNextEra: 2
+      commissionGold: 8000
+      materialSite: Trail
+      materials:
+      - itemId: timber
+        quantity: 12
+      nextFacilities: []
+    - id: central-plains
+      era: 5
+      workshop: 1
+      title: 평원 너머 첫 항구
+      description: 고개 너머로 짐을 나르고 평원에 터를 잡자. 북쪽 물가에 항구를 지으려면 마을을 옮길 때보다 많은 돈이 든다.
+      proposal: "물가에 나무가 저만큼이나 쌓였구나. 썰물 때부터 기둥을 박으면 되겠어.\n<page>\n네가 돌아오는 날엔 마른 발로 배에 오를 수 있게 해 둘게."
+      managerId: campcook
+      yearsToNextEra: 2
+      commissionGold: 24000
+      materialSite: HarbourYard
+      materials:
+      - itemId: timber
+        quantity: 36
+      nextFacilities: []
+    - id: tidal-ruins
+      era: 6
+      workshop: 1
+      title: 조수가 감춘 섬
+      description: 마을을 이웃에게 맡기고 배로 건너가자. 옛 수로의 흔적과 돌판의 장치를 조사해 유물을 되찾자.
       managerId: campcook
       yearsToNextEra: 0
       materials: []

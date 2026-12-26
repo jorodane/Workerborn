@@ -8,7 +8,9 @@ namespace Workerborn
     public struct MarketPost
     {
         public bool vacant;
-        public string keeper, keeperName;
+        public string keeper, keeperName, staff, staffName, failed;
+        public double failureAt;
+        internal bool Staffed => !string.IsNullOrEmpty(staff);
         public int till;
         // One ticket per counter. A reservation stays in shelf stock until hand-off.
         public int request, item, quote;
@@ -17,19 +19,19 @@ namespace Workerborn
         public double booked, returning, coveredUntil, left;
         public bool covered;
         public ShopDuty duty;
-        public int rotation, work, favoured, contracts, accounts;
+        public int rotation, work, favoured, contracts;
         public string latest;
         internal WorkSite Stop(int k) => duty switch
         {
             ShopDuty.Kitchen => WorkSite.Hearth, ShopDuty.Repairs => WorkSite.Loom,
             ShopDuty.Tools => WorkSite.Forge, ShopDuty.Survey => WorkSite.Table,
-            ShopDuty.Books => WorkSite.Square, _ => MarketState.Supplier(k)
+            ShopDuty.Books => WorkSite.Wood, _ => MarketState.Supplier(k)
         };
         internal string Doing => duty switch
         {
             ShopDuty.Kitchen => "다음 끼니 준비", ShopDuty.Repairs => "맡긴 옷 수선",
             ShopDuty.Tools => "마을 연장 손질", ShopDuty.Survey => "이웃 주문 조사",
-            ShopDuty.Books => "거래처와 정산", ShopDuty.Collect => "재고 조달", _ => "매대 관리"
+            ShopDuty.Books => "매대 손질", ShopDuty.Collect => "팔 물건 준비", _ => "매대 관리"
         };
         internal bool Away => left > 0;
         internal const int Travel = 20, Load = 20;
@@ -44,10 +46,12 @@ namespace Workerborn
             (!Assigned || vacant && !string.IsNullOrEmpty(keeperName)) &&
             (keeper?.Length ?? 0) <= 128 && (carrier?.Length ?? 0) <= 128 && (keeperName?.Length ?? 0) <= 128 &&
             rotation is >= 0 and < 6 && work is >= 0 and < 3 && favoured is >= 0 and <= 2 &&
-            contracts is >= 0 and <= 99999 && accounts is >= 0 and <= 99999 &&
+            contracts is >= 0 and <= 99999 && double.IsFinite(failureAt) && failureAt >= 0 &&
+            (staff?.Length ?? 0) <= 128 && (staffName?.Length ?? 0) <= 128 && (failed?.Length ?? 0) <= 128 &&
+            (!Staffed || !string.IsNullOrEmpty(staffName)) &&
             (int)duty is >= 0 and <= (int)ShopDuty.Books && (latest?.Length ?? 0) <= 128 &&
             double.IsFinite(left) && left >= 0 && double.IsFinite(coveredUntil) && coveredUntil >= 0 &&
-            till is >= 0 and <= 10000000 && double.IsFinite(booked) && double.IsFinite(returning) &&
+            till is >= 0 and <= 1000000000 && double.IsFinite(booked) && double.IsFinite(returning) &&
             booked >= 0 && returning >= 0 && (!table || k == 0) &&
             (request == 0 ? !Taken && returning == 0 : request > 0 && request <= MarketState.People.Length &&
                 item >= 0 && item / 2 == k && quote is > 0 and <= 100000 && (returning == 0 || table && !Taken));
@@ -99,7 +103,25 @@ namespace Workerborn
         internal string Keeper(int k)
         {
             var p = Post(k);
-            return p.Assigned ? p.keeperName : p.vacant ? "공동 매대" : Clerks[k];
+            return p.Assigned ? p.keeperName : p.vacant ? People[Relief(k)].name : Clerks[k];
+        }
+
+        internal static int Relief(int k) => k == 0 ? 0 : k == 1 ? 4 : 3;
+        internal bool Relieving(int who)
+        {
+            for (int k = 0; k < 3; k++) if (Post(k).vacant && !Post(k).Assigned && Relief(k) == who) return true;
+            return false;
+        }
+
+        internal string Attendant(int k, FirePoint counter, Func<string, FirePoint?> locate)
+        {
+            var p = Post(k);
+            bool Near(string id) => locate?.Invoke(id) is FirePoint point && point.Within(counter, 3.25f);
+            if (p.Staffed && Near(p.staff)) return p.staff;
+            if (p.Assigned) return Near(p.keeper) ? p.keeper : null;
+            if (p.Away) return null;
+            if (p.vacant && (visits[Relief(k)].shop >= 0 || Waiting(Relief(k)))) return null;
+            return ""; // Physical shopkeeper or an existing resident on relief.
         }
 
         internal string Title(int k)
@@ -119,6 +141,12 @@ namespace Workerborn
                     p.keeper = p.keeperName = null;
                     p.duty = ShopDuty.Counter;
                     p.till = 0;
+                    changed = true;
+                }
+                if (p.Staffed && (player == null || player == p.staff))
+                {
+                    p.staff = p.staffName = null;
+                    p.coveredUntil = 0;
                     changed = true;
                 }
                 if (p.Taken && (player == null || player == p.carrier))
@@ -186,14 +214,16 @@ namespace Workerborn
             }
         }
 
-        internal static WorkSite Supplier(int k) => k == 0 ? WorkSite.Store : k == 1 ? WorkSite.Tailor : WorkSite.Wood;
+        internal static WorkSite Supplier(int k) => k == 0 ? WorkSite.Hearth : k == 1 ? WorkSite.Loom : WorkSite.Wood;
 
         internal static ShopDuty Trade(int k) => k == 0 ? ShopDuty.Kitchen : k == 1 ? ShopDuty.Repairs : ShopDuty.Tools;
-        internal void Cover(int k, double now)
+        internal void Cover(int k, double now, string player, string name)
         {
             ref var p = ref posts[k];
-            if (p.vacant) return;
-            p.coveredUntil = now + 160;
+            p.staff = player;
+            p.staffName = name;
+            p.coveredUntil = now + 240;
+            if (p.Assigned) return;
             if (!p.Away) Leave(k, now, true);
             else if (now - p.left < MarketPost.Travel + MarketPost.Load) p.covered = true;
         }
@@ -203,10 +233,10 @@ namespace Workerborn
             ref var p = ref posts[k];
             p.left = now;
             p.covered = covered;
-            bool pickup = stock[2 * k].pending + stock[2 * k + 1].pending > 0;
+            bool pickup = stock[2 * k].store < 2 || stock[2 * k + 1].store < 2;
             p.duty = p.rotation switch
             {
-                _ when pickup && (covered || p.rotation % 2 == 0) => ShopDuty.Collect,
+                0 or 3 when pickup => ShopDuty.Collect,
                 2 => ShopDuty.Survey, 5 => ShopDuty.Books,
                 _ => Trade(k)
             };
@@ -244,22 +274,22 @@ namespace Workerborn
             p.contracts = Math.Min(99999, p.contracts + 1);
         }
 
-        private void FinishDuty(Settlement town, int k)
+        internal void FinishDuty(Settlement town, int k)
         {
             ref var post = ref posts[k];
             int effort = post.covered ? 3 : 1;
             switch (post.duty)
             {
                 case ShopDuty.Collect:
-                    int capacity = post.covered ? 6 : 1;
+                    int capacity = post.covered ? 3 : 1;
                     int total = 0;
                     for (int j = 0; j < 2 && capacity > 0; j++)
                     {
-                        ref var row = ref stock[2 * k + j];
-                        if (row.pending == 0 || !Produce(town, k)) continue;
-                        int load = Math.Min(row.pending, capacity);
+                        int priority = post.favoured > 0 ? post.favoured - 1 : stock[2 * k].store <= stock[2 * k + 1].store ? 0 : 1;
+                        ref var row = ref stock[2 * k + (priority + j) % 2];
+                        if (row.store >= 3 || !Produce(town, k)) continue;
+                        int load = Math.Min(3 - row.store, capacity);
                         row.store += load;
-                        row.pending -= load;
                         total += load;
                         capacity -= load;
                     }
@@ -269,11 +299,11 @@ namespace Workerborn
                     int a = 2 * k;
                     int wanted = stock[a].demand >= stock[a + 1].demand ? a : a + 1;
                     post.favoured = wanted % 2 + 1;
-                    post.latest = $"{Name(wanted)} 주문이 많아 다음 발주량을 늘렸다.";
+                    post.latest = $"{Name(wanted)}을 찾는 이가 많아 먼저 만들기로 했다.";
                     break;
                 case ShopDuty.Books:
-                    post.accounts = Math.Min(99999, post.accounts + effort);
-                    post.latest = "거래처와 다음 납품 조건을 맞췄다.";
+                    dust[k] = Math.Max(0, dust[k] - effort);
+                    post.latest = "널판의 거스러미를 깎고 먼지를 털었다.";
                     break;
                 default: TradeWork(town, k, effort); break;
             }
@@ -282,7 +312,7 @@ namespace Workerborn
         private void RunErrand(Settlement town, int k, double now, float minute, long tick)
         {
             ref var post = ref posts[k];
-            if (post.vacant || !town.MarketWork) return;
+            if (post.Assigned || !town.MarketWork) return;
             if (post.Away)
             {
                 if (now - post.left < post.Duration) return;
@@ -302,7 +332,7 @@ namespace Workerborn
         {
             ref var p = ref posts[i / 2];
             // A keeper earns three percent. Accumulate hundredths, never round a small sale up to one coin.
-            if (p.Assigned) p.till = Math.Min(10000000, p.till + price * 3);
+            if (p.Assigned) p.till = Math.Min(1000000000, p.till + price * 3);
             ref var row = ref stock[i];
             row.shelf--;
             row.sold = Math.Min(999999, row.sold + 1);
@@ -312,7 +342,7 @@ namespace Workerborn
 
     public sealed partial class VillageState
     {
-        internal string Money => MarketChange == 0 ? $"{Gold:N0}" : $"{Gold:N0}.{MarketChange:00}";
+        internal string Money => $"{Gold + MarketChange / 100m:#,0.##}";
         internal string ServiceCommand(string verb, int k) => $"service/{Era}/{Camp.revision}/{verb}/{k}";
         private bool TryService(string command, FirePoint actor, string player, string name, bool manage)
         {
@@ -328,15 +358,17 @@ namespace Workerborn
             var counter = MarketState.Site(k);
             if (parts[3] == "cover")
             {
-                if (!actor.Within(WorkPoint(counter), 4) || !town.Working || p.vacant || p.coveredUntil > WorldMinute)
-                    return false;
-                m.Cover(k, WorldMinute);
+                if (!actor.Within(WorkPoint(counter), 3.25f) || !town.Working || p.Staffed || p.keeper == player ||
+                    m.Attendant(k, WorkPoint(counter), MarketPosition) == null) return Result(false, "지금은 매대를 맡을 수 없다.");
+                foreach (var other in m.posts)
+                    if (other.staff == player) return Result(false, "이미 맡은 매대가 있다.");
+                m.Cover(k, WorldMinute, player, name);
                 SetTown(town);
-                return Result(true, $"{m.Keeper(k)}  ·  {Settlement.Name(p.Stop(k))}에서 {p.Doing} 중");
+                return Result(true, $"{m.Title(k)} · 자리를 맡았다.", false);
             }
             if (parts[3] == "role")
             {
-                if (!p.vacant || !actor.Within(WorkPoint(WorkSite.Square), 5) || p.Assigned && p.keeper != player && !manage)
+                if (!p.vacant || p.Staffed && !manage || !actor.Within(WorkPoint(WorkSite.Square), 5) || p.Assigned && p.keeper != player && !manage)
                     return Result(false, "담당자나 마을 관리자가 장부에서 변경할 수 있다.");
                 if (p.Assigned)
                 {
@@ -350,6 +382,7 @@ namespace Workerborn
                     foreach (var other in m.posts)
                         if (other.keeper == player) return Result(false, "지금 맡은 가게부터 넘기자.");
                     p.keeper = player;
+                    p.left = 0;
                     p.keeperName = name;
                     p.duty = MarketState.Trade(k);
                 }
@@ -360,7 +393,15 @@ namespace Workerborn
             {
                 if (p.keeper != player || !actor.Within(WorkPoint(p.Stop(k)), 4) || !town.Working || WorldMinute < p.coveredUntil)
                     return Result(false, "작업 시간과 담당 장소를 확인하자.");
-                m.TradeWork(town, k, 3);
+                if (m.stock[2 * k].store < 2 || m.stock[2 * k + 1].store < 2)
+                {
+                    p.duty = ShopDuty.Collect;
+                    p.covered = true;
+                    m.FinishDuty(town, k);
+                    p.duty = MarketState.Trade(k);
+                    p.covered = false;
+                }
+                else m.TradeWork(town, k, 3);
                 p.coveredUntil = WorldMinute + 100;
                 SetTown(town);
                 return Result(true, p.latest);
@@ -386,13 +427,13 @@ namespace Workerborn
             }
             if (!finish || p.carrier != player || p.table && WorldMinute - p.booked < MarketState.Walk)
                 return Result(false, "주문한 사람이 아직 도착하지 않았다.");
-            int wage = p.table ? 1 : 3;
+            int wage = p.table ? 100 : 300;
             int bonus = p.quote * 5;
             if (!Credit(100 * wage + bonus)) return Result(false, "품삯을 받을 자리를 비워 두자.");
-            string result = $"{p.Target}  ·  전달 완료  +{wage + bonus / 100m:0.00} Gold";
+            string result = $"{p.Target}  ·  전달 완료  +{wage + bonus / 100m:#,0.##} Gold";
             m.SettleTicket(k, WorldMinute);
             m.jobs = Math.Min(999999, m.jobs + 1);
-            m.wages = Math.Min(9999999, m.wages + wage);
+            m.wages = Math.Min(MarketState.MaxWages, m.wages + wage);
             Career++;
             SetTown(town);
             return Result(true, result);

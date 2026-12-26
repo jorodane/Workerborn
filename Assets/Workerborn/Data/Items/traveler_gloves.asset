@@ -21,7 +21,7 @@ MonoBehaviour:
   width: 2
   height: 1
   maxStack: 1
-  price: 12
+  price: 1200
   equipmentSlot: 3
   maxDurability: 100
   equipmentPart: {fileID: 11400000, guid: 80c74ab7714744b38a9644eb8da061a8, type: 2}

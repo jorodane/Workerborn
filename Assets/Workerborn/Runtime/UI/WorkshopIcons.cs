@@ -9,7 +9,7 @@ namespace Workerborn
         internal static Sprite Get(string key)
         {
             if (Icons.Count == 0)
-                foreach (var sheet in new[] { "Provisions", "Talents", "Workshop", "Equipment" })
+                foreach (var sheet in new[] { "Provisions", "Talents", "TideSkills", "Workshop", "Equipment" })
                     foreach (var sprite in Resources.LoadAll<Sprite>(sheet))
                         Icons[sprite.name] = sprite;
             return key != null && Icons.TryGetValue(key, out var icon) ? icon : null;

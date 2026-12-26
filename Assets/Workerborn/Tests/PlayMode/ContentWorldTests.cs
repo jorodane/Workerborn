@@ -1870,7 +1870,8 @@ namespace Workerborn.Tests
                     Assert.That(station.Footing, Is.Not.Null, work.Title);
                     Assert.That(game.QuestTrackingTarget(VillageQuestPage.EraGoal), Is.SameAs(station), work.Title);
                     Assert.That(game.Worker.WarpTo(station.Footing.Value), Is.True, work.Title);
-                    game.Hud.OpenHandwork(work, station.transform);
+                    if (work.Game == Craft.Trade) s.Town.market.Release(game.LegendPlayerId);
+                    game.Hud.OpenHandwork(work, station.transform, work.Game == Craft.Trade);
                     yield return new WaitForSecondsRealtime(.65f);
                     var panel = game.Hud.GetComponentInChildren<WorkshopPanel>();
                     Assert.That(panel, Is.Not.Null, work.Title);
@@ -1918,7 +1919,7 @@ namespace Workerborn.Tests
                 Assert.That(s.TryIncarnate(s.LifeLook.GetValueOrDefault()), Is.True);
                 yield return null;
             }
-            Assert.That(s.FinalChapterComplete, Is.True);
+            Assert.That(s.ProjectReady && !s.CanAdvanceEra, Is.True);
             var saved = JsonUtility.FromJson<MarketState>(JsonUtility.ToJson(s.Town.market));
             Assert.That(saved.Valid && saved.served, Is.True);
             Assert.That(saved.InterviewCount, Is.GreaterThan(0));

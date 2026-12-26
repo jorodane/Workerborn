@@ -3560,7 +3560,7 @@ namespace Workerborn.Tests
             save.totalLevel = 3;
             save.introAccepted = save.introClaimed = true;
             save.career = 1;
-            save.donatedGold = 100;
+            save.donatedGold = 10000;
             save.donatedPotatoes = 20;
             save.farmUpgradePending = true;
             yield return ReopenWorld(save);

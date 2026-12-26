@@ -63,6 +63,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9ef4febfd0e64541b5785147b0e9d33d, type: 2}
   skills:
   - {fileID: 11400000, guid: c65a983e2c1f4012a3d03bc7d26738a1, type: 2}
+  - {fileID: 11400000, guid: f3129a3e8e314e35934ba04f8a2c6bad, type: 2}
+  - {fileID: 11400000, guid: 0baa95f4420d43a399b9bc7f06d5ba1a, type: 2}
   - {fileID: 11400000, guid: 621d8bbd2e435add925d683cd1874aaf, type: 2}
   - {fileID: 11400000, guid: 5c5694c0fe18556f9615ee867a0e5668, type: 2}
   - {fileID: 11400000, guid: 55e3269551d55ae1812b37132d855af6, type: 2}
@@ -454,7 +456,7 @@ MonoBehaviour:
   startHour: 21
   minutesPerSecond: 2
   wakeHour: 6
-  roomPrice: 10
+  roomPrice: 1000
   freeRestEnergy: 70
   collapseEnergy: 45
   staminaRecoveryPerSecond: 2

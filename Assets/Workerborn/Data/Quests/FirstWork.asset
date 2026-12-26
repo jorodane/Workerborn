@@ -18,13 +18,13 @@ MonoBehaviour:
   importance: 110
   description: 미라의 아르바이트를 한 번 완수하고 인사를 전한다.
   requiredCompletions: 1
-  rewardGold: 30
+  rewardGold: 3000
   rewardAP: 2
   rewardExperience: 15
   contributionItem: {fileID: 11400000, guid: 74aa858d8448591fb97f2aef6f2527f3, type: 2}
-  requiredGold: 100
+  requiredGold: 10000
   requiredItems: 20
-  goldPerContribution: 25
+  goldPerContribution: 2500
   itemsPerContribution: 5
   resultingWorldStage: 2
   dialogueOffers:

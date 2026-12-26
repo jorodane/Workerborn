@@ -254,7 +254,8 @@ namespace Workerborn
                 case VillageQuestPage.FarmJob:
                     return QuestNpcMark.None;
                 case VillageQuestPage.EraGoal:
-                    return state.CanSubmitEraGoal ? QuestNpcMark.TurnIn : QuestNpcMark.None;
+                    return state.CanSubmitEraGoal || state.ProjectReady && !state.Commissioned && state.SpendableGold >= state.ProjectAdvance
+                        ? QuestNpcMark.TurnIn : QuestNpcMark.None;
                 case VillageQuestPage.LegendFounding:
                     return state.CanRecordLegend(player) ? QuestNpcMark.TurnIn : QuestNpcMark.None;
                 case VillageQuestPage.LegendTrial:
@@ -306,9 +307,32 @@ namespace Workerborn
             if (state.Town is { } town)
             {
                 if (state.NextWork is { } work)
+                {
+                    if (town.supply.InTransit)
+                        return new[] { new QuestObjective($"{work.Title}  ({town.step + 1}/{town.Count})"),
+                            new QuestObjective($"{Settlement.Name(work.Site)}  ·  {work.Verb}"),
+                            new QuestObjective($"{town.supply.name} 운반 중  ·  곡식 4줌, 장작 4개, 물 3 L") };
                     return new[] { new QuestObjective($"{work.Title}  ({town.step + 1}/{town.Count})"),
                         new QuestObjective($"{Settlement.Name(work.Site)}  ·  {work.Verb}" + (work.Alternative != null ? " 또는 " + work.Alternative : "")) };
-                return new[] { new QuestObjective(state.FinalChapterComplete ? "첫 일감을 마쳤다. 장터에서 계속 일할 수 있다." : "모이라와 다음 계획 이야기하기") };
+                }
+                if (state.ProjectReady)
+                {
+                    if (!state.Commissioned)
+                        return new[] { new QuestObjective($"모이라에게 {state.ProjectName} 의뢰하기"),
+                            new QuestObjective($"총 {state.ProjectCost:N0} Gold  ·  선금 60%"),
+                            QuestObjective.Item(ItemIds.Gold, state.SpendableGold, state.ProjectAdvance) };
+                    if (!state.EraMaterialsDelivered)
+                    {
+                        var site = state.EraGoal.Site;
+                        var list = new List<QuestObjective> { new QuestObjective($"{Settlement.Name(site)} 깃발에 자재 내려놓기") };
+                        foreach (var row in state.EraGoal.materials)
+                            list.Add(QuestObjective.Item(row.itemId, state.DeliveredFor(row.itemId), state.RequiredFor(row)));
+                        return list.ToArray();
+                    }
+                    return new[] { new QuestObjective("모이라에게 잔금 40% 건네기"),
+                        QuestObjective.Item(ItemIds.Gold, state.SpendableGold, state.ProjectBalance) };
+                }
+                return new[] { new QuestObjective(state.FinalChapterComplete ? "섬의 조수표를 남겼다. 포구에서 다시 배를 탈 수 있다." : "모이라와 다음 계획 이야기하기") };
             }
             return Array.ConvertAll(state.EraGoal.materials, row => state.EraGoalProposed
                 ? QuestObjective.Item(row.itemId, state.RequiredFor(row), state.RequiredFor(row))
@@ -325,12 +349,15 @@ namespace Workerborn
             if (state.EraGoal is { } goal && Begin(VillageQuestPage.EraGoal, goal.title, 200, out var eraStatus))
             {
                 var materials = EraObjectives(state);
-                Add(eraStatus, materials, !goal.workshop && state.CanSubmitEraGoal ? QuestFinish.Delivery : QuestFinish.None,
+                Add(eraStatus, materials, (!goal.workshop || goal.Commission) && state.CanSubmitEraGoal ? QuestFinish.Delivery : QuestFinish.None,
                     $"{eraManager}에게 전달");
             }
             if (state.Town is { } village && Begin(VillageQuestPage.Neighbour, village.FavourName, 115, out var neighbour) &&
                 village.Favour is { } favour)
-                Add(neighbour, new[] { new QuestObjective($"{Settlement.Name(favour.Site)}  ·  {favour.Verb}") });
+                Add(neighbour, village.era == 5 ? new[] {
+                    new QuestObjective($"물가에 남은 식량 {village.supply.Meals}끼"),
+                    new QuestObjective(village.supply.InTransit ? $"{village.supply.name} 운반 중  ·  물가에 짐 풀기" : "평원 짐수레에서 식재료와 땔감 싣기")
+                } : new[] { new QuestObjective($"{Settlement.Name(favour.Site)}  ·  {favour.Verb}") });
             if (Begin(VillageQuestPage.CampShelter, TitleFor(state,VillageQuestPage.CampShelter,null), 189, out var shelter))
                 Add(shelter, new[] { new QuestObjective(state.Camp.barracks ? state.Camp.Furnishing : "모이라에게 막사 지을 자리 물어보기") });
             if (Begin(VillageQuestPage.CampKitchen, TitleFor(state,VillageQuestPage.CampKitchen,null), 188, out var kitchen))

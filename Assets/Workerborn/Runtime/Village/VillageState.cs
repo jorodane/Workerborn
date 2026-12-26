@@ -150,7 +150,7 @@ namespace Workerborn
         public bool introClaimed;
         public int hiddenQuestProgress;
         public QuestWalkSave[] questWalks = Array.Empty<QuestWalkSave>();
-        public int donatedGold;
+        public int donatedGold, goldUnit;
         public int donatedPotatoes;
         public bool farmUpgradePending;
         public int farmLevel = 1;
@@ -300,7 +300,7 @@ namespace Workerborn
         public const int MaxEnergy = 100;
         public const int JobStart = 8 * 60;
         public const int JobEnd = 18 * 60;
-        public const int RequiredDonationGold = 100;
+        public const int RequiredDonationGold = 10000;
         public const int RequiredDonationPotatoes = 20;
         public const float MinutesPerSecond = 3f;
         public int Day { get; private set; } = 1;
@@ -698,7 +698,7 @@ namespace Workerborn
             }
             if (itemId == ItemIds.Bag)
             {
-                if (spec.Price > 0 && !Inventory.TryRemove(ItemIds.Gold, spec.Price))
+                if (cost > 0 && !Inventory.TryRemove(ItemIds.Gold, cost))
                     return Result(false, "골드가 부족하다.");
                 SetEquippedItem(EquipmentSlot.Bag, spec);
                 SetBagCapacity(Inventory, true);
@@ -714,8 +714,8 @@ namespace Workerborn
         private bool ConfirmItemPurchase(string itemId, int quantity, int gold, bool equipped = false)
         {
             string item = ItemCatalog.Get(itemId).Name;
-            Result(true, equipped ? $"{item} 구입 및 장착. {gold}G를 지불했다." :
-                $"{item} {quantity}개 구입! {gold}G를 지불했다.", announce: false);
+            Result(true, equipped ? $"{item} 구입 및 장착. {gold:N0}G를 지불했다." :
+                $"{item} {quantity}개 구입! {gold:N0}G를 지불했다.", announce: false);
             ItemPurchased?.Invoke(itemId, quantity, gold);
             return true;
         }
@@ -897,13 +897,13 @@ namespace Workerborn
             if (amount <= 0)
                 return Result(false, "필요한 자금은 모두 모였다.");
             if (Gold < amount)
-                return Result(false, $"기부하려면 {amount}G가 필요하다.");
+                return Result(false, $"기부하려면 {amount:N0}G가 필요하다.");
             int reward = DonatedGold + amount >= ExpansionGoldRequired && DonatedPotatoes >= ExpansionItemsRequired ? Rules.ExpansionRewardGold : 0;
             if (!Inventory.TryExchange(ItemIds.Gold, amount, ItemIds.Gold, reward))
                 return Result(false, "기부 보상을 받을 소지품 공간이 부족하다.");
             DonatedGold += amount;
             CheckDonation();
-            return Result(true, FarmUpgradePending ? "농장 확장 준비 완료! 시대 전환을 진행할 수 있다." : $"마을에 {amount}G를 기부했다. ({DonatedGold}/{ExpansionGoldRequired}G)");
+            return Result(true, FarmUpgradePending ? "농장 확장 준비 완료! 시대 전환을 진행할 수 있다." : $"마을에 {amount:N0}G를 기부했다. ({DonatedGold:N0}/{ExpansionGoldRequired:N0}G)");
         }
 
         public bool TryDonatePotatoes()
@@ -1072,7 +1072,7 @@ namespace Workerborn
                 introClaimed = IntroClaimed,
                 hiddenQuestProgress = this.hiddenQuestProgress,
                 questWalks = ExportQuestWalks(),
-                donatedGold = DonatedGold,
+                donatedGold = DonatedGold, goldUnit = GoldMigration.Unit,
                 donatedPotatoes = DonatedPotatoes,
                 farmUpgradePending = FarmUpgradePending,
                 farmLevel = FarmLevel,
@@ -1104,6 +1104,7 @@ namespace Workerborn
                 throw new ArgumentException("Unsupported village save format.");
             if (!string.IsNullOrEmpty(rules.MapId) && save.mapId != rules.MapId)
                 throw new ArgumentException("The save belongs to a different map.");
+            GoldMigration.Upgrade(save);
             // An earlier era may have collected more than the current era requires.
             int highestScale = save.characterLimit > 0 ? WorldCapacity.MaxCharacters : 1;
             if (save.day < 1 || save.lifeDay < 1 || save.life < 1 || save.day > 1000000 || save.life > 1000000 || save.lifeDay > save.day ||
@@ -1170,7 +1171,7 @@ namespace Workerborn
                 Experience = save.experience,
                 TotalLevel = save.totalLevel,
                 AP = save.ap,
-                Career = save.career, MarketChange = Math.Clamp(save.marketChange, 0, 99),
+                Career = save.career, MarketChange = Math.Clamp(save.marketChange, 0, 9900),
                 LifetimeHarvests = save.lifetimeHarvests,
                 IntroAccepted = rules.HasIntroQuest && save.introAccepted,
                 IntroClaimed = rules.HasIntroQuest && save.introClaimed,
@@ -1187,6 +1188,8 @@ namespace Workerborn
                 LastGuideLife = save.lastGuideLife,
                 Inventory = inventory
             };
+            // A full bag keeps the old fractional payout on the ledger until space is free.
+            if (state.MarketChange >= 100) state.Credit(0);
             state.RestoreIncarnationState(save);
             state.ApplyHeatSources(save.fires);
             state.Supper = save.supper;

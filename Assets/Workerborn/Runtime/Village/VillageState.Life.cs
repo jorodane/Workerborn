@@ -24,7 +24,7 @@ namespace Workerborn
         public int foundationStage;
         public int timberDelivered;
         public string farmSiteId;
-        public int donatedGold;
+        public int donatedGold, goldUnit;
         public int donatedItems;
         public bool expansionReady;
         public int characterLimit;
@@ -267,7 +267,7 @@ namespace Workerborn
             foundationStage = (int)FoundationStage,
             timberDelivered = TimberDelivered,
             farmSiteId = FarmSiteId,
-            donatedGold = DonatedGold,
+            donatedGold = DonatedGold, goldUnit = GoldMigration.Unit,
             donatedItems = DonatedPotatoes,
             expansionReady = FarmUpgradePending,
             characterLimit = CharacterLimit,

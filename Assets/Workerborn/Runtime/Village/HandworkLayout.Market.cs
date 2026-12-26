@@ -43,7 +43,7 @@ namespace Workerborn
                 if (mine && p.till > 0)
                 {
                     Card(x + 136, 254, 164, 45, Slate);
-                    Text($"정산  {p.till / 100m:0.00} G", x + 140, 254, 156, 42, 16, Sea);
+                    Text($"정산  {p.till / 100m:#,0.##} G", x + 140, 254, 156, 42, 16, Sea);
                     taps.Add((Collect + k, x + 136, 254, 164, 45));
                 }
                 else Text(p.Assigned ? $"{market.Keeper(k)} · {Settlement.Name(p.Stop(k))}" : "공동 매대 · 매출의 3%", x + 132, 254, 174, 40, 14, Paper);
@@ -57,7 +57,7 @@ namespace Workerborn
                 Text(MarketState.People[i].name, 144, y + 4, 108, 38, 19, Gold, -1);
                 Text(market.Notebook(i), 264, y + 4, 825, 38, 17, market.notes[i] == 0 ? Muted : Paper, -1);
             }
-            Text(market.KnowsCustomers ? "단골 세 사람의 취향을 알게 됐다. 추천한 상품이 팔리면 이제 5 Gold를 받는다." :
+            Text(market.KnowsCustomers ? $"단골 세 사람의 취향을 알게 됐다. 추천한 상품이 팔리면 이제 {market.SalePay:N0} Gold를 받는다." :
                 "세 사람의 취향을 들으면 판매 수당이 늘어난다. 계절과 축제에 따라 오늘 찾는 물건은 달라질 수 있다.",
                 130, 588, 982, 48, 18, Gold);
         }
@@ -98,7 +98,7 @@ namespace Workerborn
             if (onDuty)
             {
                 Text(m.dust[shop] == 0 ? "깨끗함" : "먼지가 쌓였다", 215, 466, 198, 35, 16, Muted, 1);
-                Button(MarketAction.Sweep, m.dust[shop] > 0 ? $"청소   +{(m.dust[shop] >= 3 ? 2 : 1)} G" : "청소", 433, 464, 178);
+                Button(MarketAction.Sweep, m.dust[shop] > 0 ? $"청소   +{m.SweepPay(shop):N0} G" : "청소", 433, 464, 178);
             }
             for (int k = 0; k < 2; k++)
             {
@@ -108,15 +108,13 @@ namespace Workerborn
                 Icon(MarketState.Items[i], 48, y + 7, 56);
                 Text(MarketState.Name(i), 115, y, 210, 33, 18, Paper, -1);
                 string supply = $"진열 {m.Available(i)}/{MarketState.Slots}   창고 {row.store}";
-                if (row.pending > 0)
-                    supply += (shop == 0 && town.grain == 0 ? "   곡식 부족" : shop == 1 && town.water < 300 ? "   물 부족" :
-                        shop == 2 && town.wood == 0 ? "   장작 부족" : $"   입고 예정 {row.pending}");
-                else supply += $"   판매 {row.sold}";
+                supply += $"   판매 {row.sold}";
                 Text(supply, 115, y + 32, 210, 29, 15, row.shelf == 0 ? Gold : Muted, -1);
                 if (onDuty)
                 {
-                    Button(MarketAction.FillA + k, "진열", 336, y + 14, 132, row.shelf < MarketState.Slots && row.store > 0);
-                    Button(MarketAction.OrderA + k, "발주", 479, y + 14, 132);
+                    bool canFill = row.shelf < MarketState.Slots && row.store > 0;
+                    Button(MarketAction.FillA + k, canFill ? $"진열  +{MarketState.DisplayPay:N0} G" : "진열", 336, y + 14, 132, canFill);
+                    Text($"{m.Price(i):N0} G", 479, y + 14, 122, 39, 18, Gold, 1);
                 }
 
             }
@@ -143,11 +141,11 @@ namespace Workerborn
                     post.latest != null ? post.latest :
                     !town.Working ? "마을에 먹을 게 없어 다들 기운을 못 내. 산딸기를 좀 구해 올 수 있을까?" :
                     state.Minute < 360 || state.Minute >= 1200 ? "다들 집에 갔어. 아침 여섯 시부터 다시 장을 보러 올 거야." :
-                    "지금은 한산하네. 손님이 없는 동안 매대를 정리하고, 부족한 건 주문해 두자.";
+                    "지금은 한산하네. 손님이 없는 동안 매대를 정리하고, 빈자리에 물건을 채워 두자.";
                 Text(receipt ?? tip, 673, 512, 552, 70, 19, Paper, -1);
                 var goal = state.NextWork;
                 string hint = goal != null ? $"{Settlement.Name(goal.Site)}   ·   {goal.Verb}" :
-                    $"청소와 진열, 발주는 건별로 정산한다. 추천한 물건이 팔리면 {(m.KnowsCustomers ? 5 : 4)} Gold를 받는다.";
+                    $"청소와 진열은 건별로 정산한다. 추천한 물건이 팔리면 {m.SalePay:N0} Gold를 받는다.";
                 Text(hint, 673, 599, 552, 69, 17, Sea, -1);
             }
             int carrying = m.Carrying(player);

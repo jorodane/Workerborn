@@ -90,6 +90,9 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Market.cs" Link="VillageState.Market.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/HandworkLayout.Market.cs" Link="HandworkLayout.Market.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/MarketService.cs" Link="MarketService.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/RoadSupply.cs" Link="RoadSupply.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/PublicWorks.cs" Link="PublicWorks.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/GoldMigration.cs" Link="GoldMigration.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/Settlement.cs" Link="Settlement.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/SettlementStory.cs" Link="SettlementStory.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/Handwork.Bench.cs" Link="Handwork.Bench.cs" />

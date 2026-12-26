@@ -547,9 +547,11 @@ namespace Workerborn.Tests
             return s;
         }
 
-        private static VillageState MarketTown()
+        private static VillageState MarketTown() => OpenMarkets(4);
+
+        private static VillageState OpenMarkets(int chapters)
         {
-            var s = NewTown(4);
+            var s = NewTown(chapters);
             for (int era = 1; era <= 3; era++)
             {
                 var save = s.Export();
@@ -581,6 +583,259 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void LegacyMarketConvertsCoinsQuotesAndAccruedCommissionsOnlyOnce()
+        {
+            var s = MarketTown();
+            s.Town.step = s.Town.Count;
+            var market = s.Town.market;
+            for (int i = 0; i < market.visits.Length; ++i) market.visits[i].purse = 28;
+            market.SetCrew(2);
+            var square = s.WorkPoint(WorkSite.Square);
+            Assert.That(s.TryCampAction(s.ServiceCommand("role", 0), 0, square, "owner", "가게 주인"), Is.True);
+            s.Town.market.RecordSale(0, 11); // legacy commission: 0.33
+            s.Town.market.wages = 3;
+            ref var order = ref s.Town.market.posts[0];
+            order.request = 1;
+            order.quote = 11;
+            order.booked = s.WorldMinute;
+            Assert.That(s.Inventory.TryAdd(ItemIds.Gold, 18), Is.True);
+            var save = s.Export();
+            save.goldUnit = 0;
+            save.marketChange = 55;
+            var old = save.campProjects;
+            s = VillageState.Restore(save, s.Rules);
+            Assert.That(s.Gold, Is.EqualTo(1855));
+            Assert.That(s.MarketChange, Is.Zero);
+            Assert.That(s.Town.market.wages, Is.EqualTo(300));
+            Assert.That(s.Town.market.Post(0).quote, Is.EqualTo(1100));
+            Assert.That(s.Town.market.Post(0).till, Is.EqualTo(3300));
+            Assert.That(s.Town.market.visits[0].purse, Is.EqualTo(2800));
+            Assert.That(old.settlement.market.Post(0).till, Is.EqualTo(33));
+            Assert.That(VillageState.Restore(save, s.Rules).Gold, Is.EqualTo(1855));
+            s = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(s.TryCampAction(s.ServiceCommand("collect", 0), 0, square, "owner"), Is.True);
+            Assert.That(s.Gold, Is.EqualTo(1888));
+            Assert.That(s.MarketChange, Is.Zero);
+        }
+
+        [Test]
+        public void FullLegacyWalletKeepsEveryWholeCoinUntilItCanCollectTheRemainder()
+        {
+            var s = MarketTown();
+            var save = s.Export();
+            var bag = new GridInventory(save.inventoryColumns, save.inventoryRows);
+            int stacks = bag.Columns * bag.Rows;
+            int capacity = ItemCatalog.Get(ItemIds.Gold).MaxStack;
+            Assert.That(bag.TryAdd(ItemIds.Gold, stacks * capacity), Is.True);
+            save.inventory = bag.Export();
+            foreach (var entry in save.inventory) entry.quantity /= 100;
+            save.goldUnit = 0;
+            save.marketChange = 39;
+            foreach (ref var visit in save.campProjects.settlement.market.visits.AsSpan())
+                visit.purse /= 100;
+            s = VillageState.Restore(save, s.Rules);
+            Assert.That(s.Gold, Is.EqualTo(stacks * capacity));
+            Assert.That(s.Inventory.TryRemove(ItemIds.Gold, 40), Is.True);
+            s = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(s.Gold, Is.EqualTo(stacks * capacity - 1));
+            Assert.That(s.MarketChange, Is.Zero);
+        }
+
+        [Test]
+        public void SmallCommissionsAccumulateBeforePaymentAndSurviveSaving()
+        {
+            var s = MarketTown();
+            s.Town.step = s.Town.Count;
+            var square = s.WorkPoint(WorkSite.Square);
+            s.Town.market.SetCrew(2);
+            Assert.That(s.TryCampAction(s.ServiceCommand("role", 0), 0, square, "owner", "가게 주인"), Is.True);
+            foreach (int price in new[] { 1011, 1089 })
+            {
+                s.Town.market.RecordSale(0, price);
+                Assert.That(s.TryCampAction(s.ServiceCommand("collect", 0), 0, square, "owner"), Is.True);
+                s = VillageState.Restore(s.Export(), s.Rules);
+                Assert.That(s.Gold, Is.EqualTo(price == 1011 ? 30 : 63));
+                Assert.That(s.MarketChange, Is.EqualTo(price == 1011 ? 33 : 0));
+            }
+        }
+
+        [TestCase(4, 8000, 12, "Trail")]
+        [TestCase(5, 24000, 36, "HarbourYard")]
+        public void CommissionIsPaidBeforeSiteWorkAndBalanceOnlyToMoira(int era, int price, int quantity, string site)
+        {
+            var s = OpenMarkets(6);
+            if (era == 5)
+            {
+                s.Town.step = s.Town.Count;
+                Assert.That(s.TryProposeEraGoal("leader"), Is.True);
+                Assert.That(s.TryAdvanceEra(), Is.True);
+                ReceiveAndIncarnate(s);
+            }
+            var goal = s.EraGoal;
+            goal.managerId = "campcook";
+            goal.materialSite = site;
+            goal.commissionGold = price;
+            goal.materials = new[] { new MaterialRequirement { itemId = ItemIds.Timber, quantity = quantity } };
+            Assert.That(s.Inventory.TryAdd(ItemIds.Gold, price), Is.True);
+            Assert.That(s.TryCommissionWorks("campcook"), Is.False);
+            s.Town.step = s.Town.Count;
+            var at = s.WorkPoint(goal.Site);
+            int fee = s.ProjectCost, down = s.ProjectAdvance, count = s.RequiredFor(goal.materials[0]);
+            Assert.That(s.Gold, Is.EqualTo(fee));
+            Assert.That(down, Is.EqualTo(price * 3 / 5));
+            Assert.That(s.Inventory.TryAdd(ItemIds.Timber, count + 3), Is.True);
+            Assert.That(s.TryCampAction(s.SiteCommand(ItemIds.Timber), -1, at), Is.False);
+            Assert.That(s.TryProposeEraGoal("campcook"), Is.False);
+            Assert.That(s.TryCommissionWorks("wrong"), Is.False);
+            Assert.That(s.Inventory.TryRemove(ItemIds.Gold, fee - down + 1), Is.True);
+            Assert.That(s.TryCommissionWorks("campcook"), Is.False);
+            Assert.That(s.Inventory.TryAdd(ItemIds.Gold, 1), Is.True);
+            Assert.That(s.TryCommissionWorks("campcook"), Is.True);
+            Assert.That(s.Gold, Is.Zero);
+            Assert.That(s.PaidGold, Is.EqualTo(down));
+            Assert.That(s.CanAdvanceEra || s.CanSubmitEraGoal || s.TryCommissionWorks("campcook"), Is.False);
+            var ticket = s.SiteCommand(ItemIds.Timber);
+            Assert.That(s.TryCampAction(ticket, -1, s.WorkPoint(WorkSite.Diner)), Is.False);
+            Assert.That(s.TryCampAction(ticket, 999, at), Is.False);
+            Assert.That(s.TryCampAction(s.SiteCommand(ItemIds.Gold), -1, at), Is.False);
+            Assert.That(s.AcceptsSiteDrop(ItemIds.Timber, at), Is.True);
+            Assert.That(s.Inventory.TryRemove(ItemIds.Timber, 7), Is.True);
+            var before = s.ExportWorld();
+            Assert.That(s.TryCampAction(ticket, -1, at), Is.True);
+            Assert.That(s.DeliveredFor(ItemIds.Timber), Is.EqualTo(count - 4));
+            Assert.That(s.CanSubmitEraGoal, Is.False);
+            Assert.That(before.eraProject.delivered.Length, Is.Zero);
+            s = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(s.ProjectBalance, Is.EqualTo(fee - down));
+            var lumber = s.WorkAt(WorkSite.Lumber);
+            Assert.That(s.TryCampAction(s.WorkCommand(lumber), lumber.Goal, s.WorkPoint(lumber.Site)), Is.True);
+            Assert.That(s.Inventory.TryAdd(ItemIds.Timber, 3), Is.True);
+            Assert.That(s.TryCampAction(ticket, -1, at), Is.False);
+            int stack = s.Inventory.Entries.First(x => x.ItemId == ItemIds.Timber).Id;
+            Assert.That(s.TryCampAction(s.SiteCommand(ItemIds.Timber), stack, at), Is.True);
+            Assert.That(s.Inventory.Count(ItemIds.Timber), Is.EqualTo(3));
+            Assert.That(s.EraMaterialsDelivered && !s.CanAdvanceEra, Is.True);
+            Assert.That(s.TryProposeEraGoal("campcook"), Is.False);
+            Assert.That(s.Inventory.TryAdd(ItemIds.Gold, fee - down), Is.True);
+            Assert.That(s.TryProposeEraGoal("wrong"), Is.False);
+            Assert.That(s.TryProposeEraGoal("campcook"), Is.True);
+            Assert.That(s.TryProposeEraGoal("campcook"), Is.False);
+            Assert.That(s.Gold, Is.Zero);
+            Assert.That(s.PaidGold, Is.EqualTo(fee));
+            Assert.That(s.CanAdvanceEra && s.TryAdvanceEra(), Is.True);
+            Assert.That(s.PaidGold, Is.Zero);
+            Assert.That(s.Inventory.Count(ItemIds.Timber), Is.Zero);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HaulSuppliesAcrossThePassAndFollowEitherIslandRoute(bool side)
+        {
+            var s = OpenMarkets(6);
+            s.Town.step = s.Town.Count;
+            void Do(WorkOrder work, int choice = 0)
+            {
+                Assert.That(s.WorkAt(work.Site)?.Id, Is.EqualTo(work.Id));
+                var cmd = s.WorkCommand(work);
+                var at = s.WorkPoint(work.Site);
+                Assert.That(s.TryCampAction(cmd, work.Game == Craft.Decide ? choice : work.Goal, at), Is.True, work.Title + " " + s.LastMessage);
+                Assert.That(s.TryCampAction(cmd, 0, at), Is.False);
+            }
+            void NextEra()
+            {
+                Assert.That(s.TryProposeEraGoal("leader"), Is.True);
+                Assert.That(s.TryAdvanceEra(), Is.True);
+                s = VillageState.Restore(s.Export(), s.Rules);
+                ReceiveAndIncarnate(s);
+            }
+            NextEra();
+            Assert.That(s.Era, Is.EqualTo(5));
+            Do(s.NextWork);
+            var town = s.Town;
+            var pack = s.NextWork;
+            Assert.That(pack.Id, Is.EqualTo(Milestone.Pack));
+            Assert.That(s.TryCampAction(s.WorkCommand(pack), 0, s.WorkPoint(WorkSite.Depot)), Is.False);
+            int grain = town.grain;
+            town.grain = 0;
+            Assert.That(s.TryCampAction(s.WorkCommand(pack), 0, s.WorkPoint(pack.Site)), Is.False);
+            town.grain = grain;
+            int before = s.Gold;
+            Do(pack);
+            Assert.That(s.Town.grain, Is.EqualTo(grain - 4));
+            Assert.That(s.Town.wood, Is.EqualTo(town.wood - 4));
+            Assert.That(s.Town.water, Is.EqualTo(town.water - 3000));
+            Assert.That(s.Town.supply.Meals, Is.Zero);
+            s = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(s.Town.supply.InTransit, Is.True);
+            Do(s.NextWork, side ? 1 : 0);
+            Do(s.NextWork);
+            int step = s.Town.step;
+            Assert.That(s.TryCampAction(s.WorkCommand(s.NextWork), 0, s.WorkPoint(WorkSite.Depot), "other"), Is.False);
+            Assert.That(s.Town.supply.Release("single-player"), Is.True);
+            Do(s.NextWork);
+            Assert.That(s.Town.step, Is.EqualTo(step));
+            Assert.That(s.Town.grain, Is.EqualTo(grain - 4));
+            Do(s.NextWork);
+            Assert.That(s.Gold, Is.EqualTo(before + 800));
+            Assert.That(s.Town.supply.Meals, Is.EqualTo(4));
+            Assert.That(s.WorkPoint(WorkSite.Hearth).z, Is.Positive);
+            Assert.That(s.WorkPoint(WorkSite.Diner).z, Is.Negative);
+            Do(s.NextWork);
+            Assert.That(s.WorkPoint(WorkSite.Diner).z, Is.Positive);
+            Assert.That(s.Town.grain, Is.EqualTo(grain - 1));
+            Assert.That(s.Town.Finished && s.Town.FavourAvailable, Is.True);
+            Do(s.Town.Favour);
+            Do(s.Town.Favour);
+            Assert.That(s.Town.supply.Meals, Is.EqualTo(4));
+            Assert.That(s.Town.Favour, Is.Null);
+            s.AdvanceTime(2161f / s.Rules.MinutesPerSecond);
+            Assert.That(s.Town.Favour?.Site, Is.EqualTo(WorkSite.Depot));
+            if (s.Town.grain < 4)
+            {
+                Do(s.WorkAt(WorkSite.Berry));
+                if (s.Town.grain < 4) Do(s.WorkAt(WorkSite.Berry));
+            }
+            if (s.Town.wood < 4) Do(s.WorkAt(WorkSite.Wood));
+            if (s.Town.water < 3000) Do(s.WorkAt(WorkSite.Cistern));
+            Do(s.Town.Favour);
+            Do(s.Town.Favour);
+            Assert.That(s.Town.supply.Meals, Is.EqualTo(5));
+            NextEra();
+            Assert.That(s.Town.supply.Meals, Is.Zero);
+            Assert.That(s.Town.OnPlain, Is.True);
+            var pier = s.WorkAt(WorkSite.Pier);
+            Assert.That(s.WorkBlock(pier), Is.Null);
+            Do(pier);
+            Assert.That(s.Inventory.Count(ItemIds.FishingRod), Is.EqualTo(1));
+            Assert.That(s.RankOf(SkillId.Fishing), Is.Positive);
+            Assert.That(s.WorkBlock(s.WorkAt(WorkSite.Pier)), Is.Not.Null);
+            Assert.That(s.Inventory.TryRemove(ItemIds.FishingRod, 1), Is.True);
+            Assert.That(s.WorkBlock(s.WorkAt(WorkSite.Pier)), Is.Not.Null);
+            Assert.That(s.Inventory.TryAdd(ItemIds.Timber, 1), Is.True);
+            Do(s.WorkAt(WorkSite.Pier));
+            Assert.That(s.Inventory.Count(ItemIds.Timber), Is.Zero);
+            while (s.NextWork is { } ruin)
+            {
+                int choice = ruin.Id == Milestone.Trace && side ? 1 : 0;
+                if (ruin.Id == Milestone.ReleasePin)
+                {
+                    Assert.That(ruin.Site, Is.EqualTo(side ? WorkSite.Channel : WorkSite.Lock));
+                    if (!side)
+                    {
+                        Do(ruin, s.Town.rightPin ? 0 : 1);
+                        Assert.That(s.NextWork.Id, Is.EqualTo(ruin.Id));
+                        Assert.That(s.Town.alarms, Is.EqualTo(1));
+                        choice = s.Town.rightPin ? 1 : 0;
+                    }
+                }
+                Do(ruin, choice);
+            }
+            Assert.That(s.RankOf(SkillId.Search), Is.Positive);
+            Assert.That(s.RankOf(SkillId.Disarm), Is.EqualTo(side ? 0 : 1));
+            Assert.That(s.FinalChapterComplete && s.Town.Valid, Is.True);
+        }
+
+        [Test]
         public void PaidChoresDoNotInviteCustomersOrPayTwice()
         {
             var s = MarketTown();
@@ -591,6 +846,9 @@ namespace Workerborn.Tests
             Assert.That(Act(WorkSite.Diner, MarketAction.Sweep), Is.False);
             Assert.That(s.TryCampAction(s.WorkCommand(s.NextWork), 0, square), Is.True);
             int before = s.Gold;
+            var layout = new HandworkLayout();
+            layout.DrawMarket(WorkSite.Diner, s, -1, null);
+            Assert.That(layout.Art.Any(row => row.Content?.Contains("+200 G") == true), Is.True);
             string ticket = s.MarketCommand(WorkSite.Diner);
             Assert.That(s.TryCampAction(ticket, 0, square), Is.False);
             Assert.That(s.TryCampAction(s.WorkCommand(s.NextWork), 1, s.WorkPoint(WorkSite.Diner)), Is.False);
@@ -602,7 +860,7 @@ namespace Workerborn.Tests
             Assert.That(s.Town.market.stock[2].store, Is.EqualTo(1));
             Assert.That(old.market.stock[2].store, Is.EqualTo(3));
             Assert.That(old.market.dust[0], Is.EqualTo(3));
-            Assert.That(s.Gold - before, Is.EqualTo(3));
+            Assert.That(s.Gold - before, Is.EqualTo(300));
             Assert.That(s.Town.market.jobs, Is.EqualTo(2));
             Assert.That(s.Town.market.visits, Is.EqualTo(old.market.visits));
             Assert.That(Act(WorkSite.Diner, MarketAction.Taste), Is.False);
@@ -644,8 +902,8 @@ namespace Workerborn.Tests
             var m = s.Town.market;
             m.stock[0].demand = 6;
             int quoted = s.CounterPrice(0, ItemIds.Bread);
-            Assert.That(quoted, Is.EqualTo(ItemCatalog.Get(ItemIds.Bread).Price + 2));
-            Assert.That(s.Inventory.TryAdd(ItemIds.Gold, 100), Is.True);
+            Assert.That(quoted, Is.EqualTo(ItemCatalog.Get(ItemIds.Bread).Price + 200));
+            Assert.That(s.Inventory.TryAdd(ItemIds.Gold, 10000), Is.True);
             int purse = s.Gold;
             var here = s.WorkPoint(WorkSite.Diner);
             string buy = s.CounterCommand(0, 0, -1, true);
@@ -698,7 +956,7 @@ namespace Workerborn.Tests
             s.Town.step = s.Town.Count;
             int i = k * 2;
             ref var p = ref s.Town.market.posts[k];
-            p.request = 1; p.item = i; p.quote = 11; p.table = serve; p.booked = s.WorldMinute - 21;
+            p.request = 1; p.item = i; p.quote = 1100; p.table = serve; p.booked = s.WorldMinute - 21;
             var target = s.WorkPoint(p.Destination);
             var here = s.WorkPoint(MarketState.Site(k));
             int before = s.Gold, stock = s.Town.market.stock[i].shelf;
@@ -714,8 +972,8 @@ namespace Workerborn.Tests
             Assert.That(s.TryCampAction(give, 0, target, "a"), Is.False);
             Assert.That(s.Town.market.stock[i].shelf, Is.EqualTo(stock - 1));
             Assert.That(s.Town.market.Available(i), Is.EqualTo(stock - 1));
-            Assert.That(s.Gold, Is.EqualTo(before + (serve ? 1 : 3)));
-            Assert.That(VillageState.Restore(s.Export(), s.Rules).MarketChange, Is.EqualTo(55));
+            Assert.That(s.Gold, Is.EqualTo(before + (serve ? 100 : 300) + 55));
+            Assert.That(VillageState.Restore(s.Export(), s.Rules).MarketChange, Is.Zero);
         }
 
         [Test]
@@ -741,6 +999,31 @@ namespace Workerborn.Tests
             Assert.That(Toggle(0, "b"), Is.True);
             Assert.That(s.Town.market.Available(0), Is.EqualTo(1));
             Assert.That(s.Town.market.Valid, Is.True);
+        }
+
+        [TestCase(false, false, 20, true)]
+        [TestCase(true, false, 20, false)]
+        [TestCase(false, true, 20, false)]
+        [TestCase(false, false, 0, false)] // The owner returns just in time.
+        public void EmptyCounterOnlyCostsTheJobWhenAShopperActuallyGivesUp(bool comesBack, bool quiet, int headStart, bool failed)
+        {
+            double start = VillageCalendar.Clock(5, 480);
+            var town = Settlement.Start(4, null, start);
+            town.step = 1;
+            var m = town.market;
+            m.Cover(0, start, "clerk", "나");
+            for (int j = 0; j < m.visits.Length; j++)
+                m.visits[j] = new MarketVisit { shop = -1, purse = 7000 };
+            int i = MarketState.Preference(0, 0, 5, new SeasonalCalendarRules().DateAt(5));
+            if (!quiet) { m.visits[0].shop = 0; m.visits[0].departed = start - headStart; }
+            FirePoint? Position(string id) => comesBack && m.nextTick > start + 80 ?
+                town.Point(WorkSite.Diner, (155,-216)) : null;
+            town.WorkUntil(start + 60, locate: Position);
+            Assert.That(m.Post(0).Staffed, Is.True);
+            town.WorkUntil(start + 100 - headStart, locate: Position);
+            Assert.That(m.Post(0).Staffed, Is.EqualTo(!failed));
+            Assert.That(m.Post(0).failed == "clerk", Is.EqualTo(failed));
+            Assert.That(m.stock[i].sold, Is.EqualTo(!failed && !quiet ? 1 : 0));
         }
 
         [Test]
@@ -774,27 +1057,27 @@ namespace Workerborn.Tests
         {
             var s = MarketTown();
             Assert.That(s.TryCampAction(s.WorkCommand(s.NextWork), 0, s.WorkPoint(WorkSite.Square)), Is.True);
-            Assert.That(s.Inventory.TryAdd(ItemIds.Gold, 100), Is.True);
+            Assert.That(s.Inventory.TryAdd(ItemIds.Gold, 10000), Is.True);
             bool Act(MarketAction action) => s.TryCampAction(s.MarketCommand(WorkSite.Diner), (int)action, s.WorkPoint(WorkSite.Diner));
             int money = s.Gold;
-            Assert.That(Act(MarketAction.BuyA), Is.True);
-            Assert.That(Act(MarketAction.BuyA), Is.True);
-            Assert.That(Act(MarketAction.BuyA), Is.False);
+            bool Buy() => s.TryCampAction(s.CounterCommand(0, 0, -1, false), 1, s.WorkPoint(WorkSite.Diner));
+            Assert.That(Buy(), Is.True);
+            Assert.That(Buy(), Is.True);
+            Assert.That(Buy(), Is.False);
             Assert.That(s.Inventory.Count(ItemIds.Bread), Is.EqualTo(2));
             Assert.That(s.Gold, Is.EqualTo(money - 2 * ItemCatalog.Get(ItemIds.Bread).Price));
             Assert.That(Act(MarketAction.FillA), Is.True);
             Assert.That(s.Town.market.stock[0].shelf, Is.EqualTo(3));
             Assert.That(s.Town.market.stock[0].store, Is.Zero);
-            Assert.That(Act(MarketAction.OrderA), Is.True);
-            Assert.That(Act(MarketAction.OrderA), Is.False);
-            int pending = s.Town.market.stock[0].pending;
             int grain = s.Town.grain;
-            s.AdvanceTime(31);
-            Assert.That(s.Town.market.stock[0].store, Is.Zero, "Stock only arrives after a collection trip.");
-            for (int n = 0; n < 45 && s.Town.market.stock[0].pending > 0; n++) s.AdvanceTime(20);
-            Assert.That(s.Town.market.stock[0].pending, Is.Zero);
+            Assert.That(s.TryCampAction(s.ServiceCommand("cover", 0), 0, s.WorkPoint(WorkSite.Diner)), Is.True);
+            Assert.That(s.Town.market.Post(0).duty, Is.EqualTo(ShopDuty.Collect));
+            Assert.That(Buy(), Is.False);
+            s.AdvanceTime(31f / s.Rules.MinutesPerSecond);
+            Assert.That(s.Town.market.stock[0].store, Is.Zero);
+            s.AdvanceTime(90f / s.Rules.MinutesPerSecond);
             Assert.That(s.Town.market.stock[0].store + s.Town.market.stock[0].shelf + s.Town.market.stock[0].sold,
-                Is.GreaterThanOrEqualTo(5 + pending));
+                Is.EqualTo(8));
             Assert.That(s.Town.grain, Is.LessThan(grain));
         }
 
@@ -838,7 +1121,7 @@ namespace Workerborn.Tests
             Assert.That(s.Town.market.InterviewCount, Is.GreaterThanOrEqualTo(3));
             layout.DrawNotebook(s, -1);
             Assert.That(layout.At(1214, 62), Is.EqualTo(HandworkLayout.Close));
-            Assert.That(layout.Art.Any(x => x.Content?.Contains("판매 수당") == true || x.Content?.Contains("5 Gold") == true), Is.True);
+            Assert.That(layout.Art.Any(x => x.Content?.Contains("판매 수당") == true || x.Content?.Contains("500 Gold") == true), Is.True);
         }
 
         [Test]
@@ -1155,7 +1438,7 @@ namespace Workerborn.Tests
             }
             t.step = t.Count;
             var meal = new Handwork(t.Job(WorkSite.Table));
-            layout.Draw(meal, t, -1, true);
+            layout.Draw(meal, t, -1, t.Blocked(meal.Order, true));
             Assert.That(layout.At(640, 563), Is.EqualTo(-1));
             Assert.That(layout.Art.Any(m => m.Content == t.Blocked(meal.Order, true)), Is.True);
             layout.Draw(meal, t, -1);

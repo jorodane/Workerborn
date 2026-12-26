@@ -38,6 +38,7 @@ namespace Workerborn
         internal void ApplyHandoffInventory(VillageState snapshot)
         {
             Inventory.ReplaceWith(snapshot.Inventory);
+            MarketChange = snapshot.MarketChange;
             CursorItem = snapshot.CursorItem?.Copy();
             cursorItemWasSplit = snapshot.cursorItemWasSplit;
             Version++;

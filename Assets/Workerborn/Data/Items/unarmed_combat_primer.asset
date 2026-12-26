@@ -20,7 +20,7 @@ MonoBehaviour:
   width: 1
   height: 1
   maxStack: 1
-  price: 15
+  price: 1500
   healthRestore: 0
   teachesSkill: 1
   taughtSkill: 3

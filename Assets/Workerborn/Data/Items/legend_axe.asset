@@ -21,7 +21,7 @@ MonoBehaviour:
   width: 1
   height: 3
   maxStack: 1
-  price: 12
+  price: 1200
   confirmQuickSale: 1
   equipmentSlot: 5
   maxDurability: 100

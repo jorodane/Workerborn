@@ -219,6 +219,7 @@ namespace Workerborn
             if (Session?.SelectedCharacter != null && !IsEditorTrial)
                 player.ApplyProfileLook(Session.SelectedCharacter.look);
 
+            CreateHarbourFishing();
             allCrops.AddRange(mapRoot.GetComponentsInChildren<HarvestableCrop>(true));
             pickupPool = new GroundPickupPool(groundPickupTemplate, droppedItems, worldCamera.GetComponent<CameraVisibility>(), RemovePickup);
             foreach (var item in settings.Items)
@@ -700,6 +701,9 @@ namespace Workerborn
             var prefab = DropPrefabFor(entry, source);
             if (prefab == null || !source.SharesMap(destination))
                 return false;
+
+            if (source == worker && state.AcceptsSiteDrop(entry.ItemId, new FirePoint(destination.x, destination.z)))
+                return PerformWorld(CampaignAction.HelpCamp, state.SiteCommand(entry.ItemId), entry.Id);
 
             var end = SurfacePosition(destination.x, destination.z) + Vector3.up * .08f;
             Vector3 origin = source.transform.position + Vector3.up * .45f;
@@ -1424,6 +1428,7 @@ namespace Workerborn
         private void TickClock(float elapsed)
         {
             int day = State.Day;
+            if (!IsOnline && State.Town?.market != null) State.MarketPosition ??= id => id == LegendPlayerId && CurrentInterior == null ? PlayerPoint : null;
             bool rested = IsOnline || ClockPauses.IsPaused ? State.RecoverInSharedWorld() : State.AdvanceTime(elapsed);
             if (!rested && State.Day != day)
             {
@@ -1442,6 +1447,7 @@ namespace Workerborn
 
         private void OnDestroy()
         {
+            if (tidalWater != null) Destroy(tidalWater);
             foreach (var patch in thaw.Values) Destroy(patch.mesh);
             foreach (var material in campPaint.Values) Destroy(material);
             CancelPlacement(false);

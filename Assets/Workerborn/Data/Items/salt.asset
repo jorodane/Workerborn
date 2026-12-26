@@ -20,5 +20,5 @@ MonoBehaviour:
   width: 1
   height: 1
   maxStack: 99
-  price: 1
+  price: 100
   groundPrefab: {fileID: 100008, guid: 2230f30d5cc249a9b9196b92c5ef47d9, type: 3}

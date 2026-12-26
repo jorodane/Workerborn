@@ -15,14 +15,14 @@ namespace Workerborn
         [SerializeField, TextArea(3, 10)] private string description;
         [Header("Completion and rewards")]
         [SerializeField, Min(1)] private int requiredCompletions = 1;
-        [SerializeField, Min(0)] private int rewardGold = 30;
+        [SerializeField, Min(0)] private int rewardGold = 3000;
         [SerializeField, Min(0)] private int rewardAP = 2;
         [SerializeField, Min(0)] private int rewardExperience = 15;
         [Header("World contribution")]
         [SerializeField] private ItemDefinition contributionItem;
-        [SerializeField, Min(0)] private int requiredGold = 100;
+        [SerializeField, Min(0)] private int requiredGold = 10000;
         [SerializeField, Min(1)] private int requiredItems = 20;
-        [SerializeField, Min(1)] private int goldPerContribution = 25;
+        [SerializeField, Min(1)] private int goldPerContribution = 2500;
         [SerializeField, Min(1)] private int itemsPerContribution = 5;
         [SerializeField, Min(1)] private int resultingWorldStage = 2;
         [Header("Document")]

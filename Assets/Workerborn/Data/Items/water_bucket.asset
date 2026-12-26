@@ -21,7 +21,7 @@ MonoBehaviour:
   width: 2
   height: 2
   maxStack: 1
-  price: 5
+  price: 500
   capacityMl: 1800
   vesselProfile: {x: 0.033, y: 0.32, z: 0.172, w: 0.227}
   vesselCenter: {x: 0.055, y: 0}

@@ -7,7 +7,7 @@ namespace Workerborn
     {
         [Min(0)] public int requiredCompletions;
         [Min(1)] public int quantity = 6;
-        [Min(0)] public int gold = 45;
+        [Min(0)] public int gold = 4500;
         [Min(0)] public int experience = 35;
         public ItemDefinition rewardItem;
         [Min(0)] public int rewardItemCount;

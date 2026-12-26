@@ -411,9 +411,10 @@ MonoBehaviour:
   ground: {fileID: 0}
   terrain: {fileID: 2034113349}
   obstacleRoot: {fileID: 100002}
+  coastal: 1
   buildBounds:
-    m_Center: {x: 210, y: 46, z: -220}
-    m_Extent: {x: 118, y: 59, z: 84}
+    m_Center: {x: 170, y: 60, z: 55}
+    m_Extent: {x: 162, y: 80, z: 365}
   bakedData: {fileID: 0}
 --- !u!114 &100589
 MonoBehaviour:

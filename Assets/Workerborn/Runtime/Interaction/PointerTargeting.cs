@@ -258,7 +258,7 @@ namespace Workerborn
         }
 
         private bool IsItemRecipient(WorldInteractable target) => target != null && target.CanInteract &&
-            target.gameObject.scene == game.gameObject.scene && (target is VillageFacilityStock or CampfireView ||
+            target.gameObject.scene == game.gameObject.scene && (target is VillageFacilityStock or CampfireView or CampWorkSpot { MaterialPile: true } ||
                 target.TryGetComponent<HarvestWorker>(out var recipient) && recipient != game.Worker);
 
         private WorldInteractable PickReceiverCollider(Vector2 screen)

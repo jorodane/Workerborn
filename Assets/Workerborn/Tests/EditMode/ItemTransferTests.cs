@@ -142,7 +142,7 @@ namespace Workerborn.Tests
             var seller = new VillageState(PrototypeTestContent.Rules());
             var buyer = new VillageState(seller.Rules);
             Assert.That(seller.Inventory.TryAdd(ItemIds.Bread, 8), Is.True);
-            Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 100), Is.True);
+            Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 10000), Is.True);
             seller.ListSurplus(ItemIds.Bread, 3);
             var listing = seller.ListingFor(ItemIds.Bread);
             Assert.That(listing.Quantity, Is.EqualTo(5));
@@ -152,7 +152,7 @@ namespace Workerborn.Tests
             Assert.That(seller.ListingFor(ItemIds.Bread).Quantity, Is.EqualTo(3));
             int cost = 2 * ItemCatalog.Get(ItemIds.Bread).Price;
             Assert.That(seller.Gold, Is.EqualTo(cost));
-            Assert.That(buyer.Gold, Is.EqualTo(100 - cost));
+            Assert.That(buyer.Gold, Is.EqualTo(10000 - cost));
             Assert.That(seller.TrySellPersonalShopItem(buyer, listing.Id, 4), Is.False);
             Assert.That(seller.TrySellPersonalShopItem(buyer, listing.Id, 1, placeOnCursor: true), Is.False);
             Assert.That(seller.ListingFor(ItemIds.Bread).Quantity, Is.EqualTo(3));

@@ -31,6 +31,9 @@ namespace Workerborn
 
         private void RefreshSettlement()
         {
+            if (plainsHorse != null && plainsHorse.activeSelf != (State.Town?.HasHorse == true))
+                plainsHorse.SetActive(State.Town?.HasHorse == true);
+            RefreshSaddleBags();
             if (!State.TownActive || InRebirthZone)
             {
                 if (workDistrict != null)
@@ -52,9 +55,14 @@ namespace Workerborn
                 return;
             }
             atTable = feasting;
-            if (workDistrict == null || lastTown?.era != town.era)
+            if (workDistrict == null || lastTown?.era != town.era || lastTown.OnPlain != town.OnPlain ||
+                lastTown.Past(Milestone.Unload) != town.Past(Milestone.Unload))
             {
-                if (workDistrict != null) Destroy(workDistrict.gameObject);
+                if (workDistrict != null)
+                {
+                    workDistrict.gameObject.SetActive(false);
+                    Destroy(workDistrict.gameObject);
+                }
                 workDistrict = Node(mapRoot, "공동 작업장", Vector3.zero);
                 sites.Clear();
                 artisans.Clear();
@@ -70,8 +78,20 @@ namespace Workerborn
                         site is WorkSite.Mill or WorkSite.Loom or WorkSite.Tailor or WorkSite.Drain && town.era < 3 ||
                         site is WorkSite.Wash or WorkSite.Line && town.era < 2 ||
                         site == WorkSite.Spring && town.era > 1 || site == WorkSite.Survey && town.era > 3 ||
+                        site >= WorkSite.Trail && town.era < 4 ||
+                        site == WorkSite.Trail && town.era != 4 || site == WorkSite.HarbourYard && town.era != 5 ||
+                        site is WorkSite.Saddle or WorkSite.Ridge && town.era < 5 ||
+                        site is >= WorkSite.Caravan and <= WorkSite.Wharf && town.era < 5 ||
+                        (site is >= WorkSite.Offshore and <= WorkSite.Vault || site == WorkSite.Pier) && town.era < 6 ||
                         site >= WorkSite.Square && town.era < 3) continue;
                     MakeSite(site);
+                }
+                if (town.era == 4) AddArtisan(WorkSite.Trail, "하람", 180);
+                if (town.era >= 5)
+                {
+                    AddArtisan(town.OnPlain ? WorkSite.Depot : WorkSite.Caravan, "하람", 180);
+                    AddArtisan(town.era == 5 ? WorkSite.Wharf : WorkSite.Pier, "이솔", 193);
+                    if (town.era >= 6) AddArtisan(WorkSite.Offshore, "여울", 208);
                 }
                 AddArtisan(WorkSite.Field, "에다", 54);
                 AddArtisan(WorkSite.Berry, "로언", 66);
@@ -99,16 +119,14 @@ namespace Workerborn
                 spot.Use = order == null ? null : () => OpenStation(site);
                 if (order?.Game == Craft.Trade)
                 {
-                    bool serve = town.LearningTrade;
-                    spot.Verb = serve ? "매대에서 일하기" : "물건 사기";
-                    spot.Use = () => OpenStation(site, serve);
-                    spot.AlternateVerb = serve ? "물건 사기" : "매대에서 일하기";
-                    spot.Alternate = town.MarketWork ? () =>
-                    {
-                        if (CounterFooting(spot.transform.position, !serve, out var other))
-                            worker.CommandApproachAt(spot, other, () => OpenStation(site, !serve));
-                    } : null;
-                    if (CounterFooting(spot.transform.position, serve, out var stand)) spot.Footing = stand;
+                    int k = MarketState.Index(site);
+                    bool mine = town.market.Post(k).staff == LegendPlayerId || town.market.Post(k).keeper == LegendPlayerId;
+                    spot.Verb = mine ? "매대 돌보기" : "말 걸기";
+                    spot.Use = () => OpenStation(site, mine);
+                    spot.AlternateVerb = "아르바이트";
+                    spot.Alternate = town.MarketWork && !mine ? () => ApproachCounter(k, true) : null;
+                    spot.AlternateBlocked = () => CoverBlock(k);
+                    if (CounterFooting(spot.transform.position, mine, out var stand)) spot.Footing = stand;
                 }
                 if (town.market != null && !MarketState.IsShop(site))
                 {
@@ -143,6 +161,7 @@ namespace Workerborn
                         if (give) { spot.Title = verb; break; }
                     }
                 }
+                if (site >= WorkSite.Trail) ConfigureExpedition(spot, site, order, town);
                 spot.GetComponent<BoxCollider>().enabled = spot.Use != null;
             }
             if (floodwater != null) floodwater.gameObject.SetActive(town.era == 3 && !town.Past(Milestone.Clear));
@@ -183,6 +202,7 @@ namespace Workerborn
                 if (town.market != null && location < WorkSite.Diner) continue;
                 bool working = town.Working || !town.Past(Milestone.Serve) && town.Past(Milestone.Share) &&
                     location == (town.hunter ? WorkSite.Berry : WorkSite.Field);
+                if (location == WorkSite.Wharf && town.era == 5) working &= town.supply.Meals > 0;
                 var actor = workerAt.Value;
                 if (location == WorkSite.Tailor && town.Past(Milestone.Spin) && !town.Past(Milestone.Weave))
                     location = WorkSite.Loom;
@@ -219,6 +239,12 @@ namespace Workerborn
         {
             if (hud.WorldActionsLocked || hud.IsDialogueOpen || AwaitingWorldCommand || IsWorldTransitioning ||
                 State.WorkAt(site) is not WorkOrder order || TownSpot(site) == null) return;
+            if (order.Game == Craft.Trade)
+            {
+                int k = MarketState.Index(site);
+                if (!serve && AtCounter(k) == null) { hud.ShowToast("주변에 점원이 없다."); return; }
+                if (serve && CoverBlock(k) is string reason) { hud.ShowToast(reason); return; }
+            }
             hud.OpenHandwork(order, sites[site].transform, serve);
         }
 
@@ -241,6 +267,16 @@ namespace Workerborn
             {
                 motion.UseDefaultGestures(settings);
                 artisans.Add(place, motion);
+                if (State.Town?.market != null && (MarketState.IsShop(place) || place is WorkSite.Field or WorkSite.Tailor or WorkSite.Forge))
+                {
+                    var clerk = root.gameObject.AddComponent<MarketKeeper>();
+                    clerk.Initialize(VillageRole.Merchant, title, "");
+                    var hit = root.gameObject.AddComponent<CapsuleCollider>();
+                    hit.isTrigger = true;
+                    hit.center = Vector3.up * .8f;
+                    hit.height = 1.6f;
+                    hit.radius = .29f;
+                }
             }
         }
 
@@ -285,6 +321,9 @@ namespace Workerborn
                             ml = 1800;
                             if (id == Milestone.Cook || t.Working) liquid = t.hunter ? "forest_stew" : "mushroom_soup";
                         }
+                        break;
+                    case WorkSite.Well:
+                        ml = id == Milestone.DrawWell ? Mathf.RoundToInt(2400 * ratio) : t.Past(Milestone.DrawWell) || t.era > 5 ? 2400 : 0;
                         break;
                     case WorkSite.Cistern:
                         ml = id is Milestone.Reserve or Milestone.TopUp or Milestone.TestTap or Milestone.Flush ?
@@ -334,6 +373,11 @@ namespace Workerborn
                 if (!worker.TryGetReachablePoint(desired, 0, out var stand) || Vector3.Distance(stand, point) > 3) continue;
                 spot.Footing = stand;
                 break;
+            }
+            if (site >= WorkSite.Trail)
+            {
+                DressExpedition(root, site);
+                return;
             }
             void Box(float x, float y, float z, float w, float h, float d, Color c) =>
                 Piece(root, new Vector3(x, y, z), new Vector3(w, h, d), c);

@@ -40,7 +40,8 @@ namespace Workerborn
         internal HarvestSiteStatus[] ClaimHarvest(string identity, string token, HarvestClaim[] claims, int era, int day)
         {
             harvestSites.ResetFor(World.era, World.day);
-            if (!IsConnected(identity) || era != World.era || day != World.day)
+            if (!IsConnected(identity) || era != World.era || day != World.day ||
+                era < 6 && claims != null && System.Array.Exists(claims, c => c?.id == Settlement.FishingId))
                 return System.Array.Empty<HarvestSiteStatus>();
             return harvestSites.Acquire(identity, token, claims, (id, remaining) =>
                 soloHarvestDay == day && soloHarvestEra == era && soloHarvestStock.TryGetValue(id, out int old)

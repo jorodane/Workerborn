@@ -11,19 +11,26 @@ namespace Workerborn
         public MarketState shops;
         internal MarketState market => era >= 4 ? shops : null;
         internal bool MarketWork => era > 4 || era == 4 && Past(Milestone.Hire);
-        internal bool LearningTrade => era == 4 && MarketWork && !Past(Milestone.Ledger);
-        public int sharpened;
+        internal const string FishingId = "northern-harbour-fishing";
+        internal const string HorseId = "plains-horse";
+        internal bool HasHorse => era > 5 || era == 5 && Past(Milestone.Horse);
+        internal bool OnPlain => era > 5 || era == 5 && Past(Milestone.Transfer);
+        public bool roadside, bypass, rightPin;
+        public RoadSupply supply;
+        public int alarms;
+        public int sharpened, fabric;
         public int era, step, tools, colour, food, wood, water, carried, grain, mended;
         public bool mineSide, hunter, firstAxe, indoor, fedCook;
         public double nextMeal, harvestAt, feastUntil;
         public int plot;
         public bool pickingBerries, bakedForField, strapWoven, paddedStrap;
-        internal string FavourName => era switch { 1 => "밭으로 보낼 빵", 2 => "한 사람 몫의 연장", 4 => "세 사람의 단골 수첩", _ => "한쪽 어깨의 짐" };
+        internal string FavourName => era switch { 1 => "밭으로 보낼 빵", 2 => "한 사람 몫의 연장", 4 => "세 사람의 단골 수첩", 5 => "물가에 저녁거리 나르기", _ => "한쪽 어깨의 짐" };
         internal string FavourReward => era switch
         {
             1 => "공동 식탁에 빵 열두 인분을 보탠다.",
             2 => firstAxe ? "에다가 더 많은 곡식을 거둔다." : "키어런이 더 많은 장작을 팬다.",
-            4 => "손님에게 맞는 물건을 팔 때마다 품삯을 1 Gold 더 받는다.",
+            4 => $"손님에게 맞는 물건을 팔 때마다 품삯을 {MarketState.RegularBonus:N0} Gold 더 받는다.",
+            5 => $"물가의 일꾼들이 이틀 동안 식사할 수 있다. 짐을 풀면 품삯으로 {RoadSupply.Pay:N0} Gold를 받는다.",
             _ => "브란이 한 번에 물을 300 mL 더 나른다."
         };
         internal bool FavourAvailable => era switch
@@ -32,9 +39,10 @@ namespace Workerborn
             2 => Past(Milestone.Hinge),
             3 => Past(Milestone.Sew),
             4 => Past(Milestone.Ledger),
+            5 => OnPlain,
             _ => false
         };
-        internal bool FavourComplete => era switch { 1 => bakedForField, 2 => tools == (Axe | Sickle), 4 => market.KnowsCustomers, _ => paddedStrap };
+        internal bool FavourComplete => era switch { 1 => bakedForField, 2 => tools == (Axe | Sickle), 4 => market.KnowsCustomers, 5 => !supply.NeedsLoad, _ => paddedStrap };
         internal WorkOrder Favour => !FavourAvailable || FavourComplete ? null : era switch
         {
             1 => Array.Find(SettlementStory.Jobs, o => o.Id == Milestone.Bake),
@@ -42,13 +50,14 @@ namespace Workerborn
             4 => MarketOrder(new(Milestone.Regulars, WorkSite.Diner, Craft.Trade, "bread", FavourName, "핀",
                 "어제 왔던 손님이 오늘 다시 오면 좋아하는 걸 기억해 주고 싶어. 세 사람만이라도 같이 적어 볼래?",
                 $"서로 다른 주민의 취향 듣기 ({market.InterviewCount}/3)")),
+            5 => supply.InTransit ? RoadSupply.Drop : RoadSupply.Pickup,
             _ => strapWoven ? SettlementStory.MendStrap : SettlementStory.WeaveStrap
         };
         public const int Sickle = 1, Axe = 2;
         internal int Count => SettlementStory.Chapter(era).Length;
         internal bool Finished => step == Count;
         internal bool Working => food > 0;
-        internal bool Valid => sharpened is >= 0 and <= 3 && era is >= 1 and <= 4 && (era != 4 || market?.Valid == true) &&
+        internal bool Valid => supply.Valid(era) && fabric is >= 0 and <= 12 && sharpened is >= 0 and <= 3 && era is >= 1 and <= 6 && alarms is >= 0 and <= 999 && (era < 4 || market?.Valid == true) &&
             step >= 0 && step <= Count && tools is >= 0 and <= 3 &&
             colour is >= 0 and <= 2 && food is >= 0 and <= 60 && wood is >= 0 and <= 60 &&
             water is >= 0 and <= 30000 && carried is >= 0 and <= 10000 && grain is >= 0 and <= 60 &&
@@ -59,9 +68,10 @@ namespace Workerborn
         {
             // Site choice and personal memories survive. Supplies and tools belong to this era only.
             era = era, mineSide = old?.mineSide == true, fedCook = old?.fedCook == true,
-            shops = era == 4 ? MarketState.Open(now) : null,
-            food = era is 2 or 4 ? 24 : 0, wood = era is 2 or 4 ? 16 : 0, grain = era is 2 or 4 ? 14 : 0,
-            water = era is 2 or 4 ? 16000 : 0, nextMeal = now + 720
+            shops = era >= 4 ? MarketState.Open(now) : null,
+            roadside = old?.roadside == true, fabric = era >= 4 ? 5 : 0,
+            food = era is 2 or >= 4 ? 24 : 0, wood = era is 2 or >= 4 ? 16 : 0, grain = era is 2 or >= 4 ? 14 : 0,
+            water = era is 2 or >= 4 ? 16000 : 0, nextMeal = now + 720
         };
 
         internal bool Past(Milestone id)
@@ -79,12 +89,29 @@ namespace Workerborn
             return copy;
         }
         internal bool Has(int tool) => (tools & tool) != 0;
-        internal WorkOrder Current(bool missed)
+        internal WorkOrder Current(bool missed, int search = 0, int disarm = 0)
         {
             if (Finished) return null;
             var o = SettlementStory.Chapter(era)[step];
             switch (o.Id)
             {
+                case Milestone.Unload or Milestone.UnpackDock when !supply.InTransit:
+                    return RoadSupply.Recover(OnPlain, o.Id);
+                case Milestone.Trace when search > 1:
+                    return new(o.Id, o.Site, o.Game, o.Icon, o.Title, "나",
+                        "줄 끝의 조개껍질이 떨린다. 동쪽엔 경보가 있다. 서쪽 발자국은 물에 잠기지 않는 높은 턱을 따라 나 있다.", o.Verb, 1, o.Alternative);
+                case Milestone.Mechanism when bypass:
+                    return new(o.Id, WorkSite.Channel, Craft.Decide, "Search", "빗물 빠지는 틈", "여울",
+                        "바람이 불 때마다 이 돌틈에서 물방울이 튀어. 움푹 팬 아래쪽을 잡고 같이 밀자.", "숨은 수로 열기");
+                case Milestone.ReleasePin when bypass:
+                    return new(o.Id, WorkSite.Channel, Craft.Decide, "Search", "거꾸로 난 발자국", "나",
+                        "신발 앞코에만 진흙이 묻어 있다. 여길 빠져나온 사람은 뒷걸음질로 내려왔구나. 물때 위로 마른 턱이 길게 이어진다.", "마른 턱을 따라 건너기");
+                case Milestone.ReleasePin:
+                    return new(o.Id, o.Site, o.Game, o.Icon, o.Title, o.Speaker,
+                        (alarms == 0 ? "" : "돌판이 기울고 종이 울렸다. 추가 반대로 넘어갔다. ") +
+                        (disarm > 1 ? (rightPin ? "오른쪽 줄이 팽팽하다. 쐐기를 댈 자국이 보인다." : "왼쪽 줄이 팽팽하다. 쐐기를 댈 자국이 보인다.") :
+                         rightPin ? "물이 오른쪽 줄에 맺히자 곧장 튕겨 나간다. 왼쪽에는 물방울이 늘어진다." :
+                        "오른쪽 줄에는 물방울이 늘어진다. 왼쪽에서는 맺히기도 전에 튕겨 나간다."), o.Verb, 1, o.Alternative);
                 case Milestone.Sweep:
                 case Milestone.Display:
                 case Milestone.Listen:
@@ -142,6 +169,12 @@ namespace Workerborn
         internal WorkOrder Job(WorkSite site)
         {
             if (era == 1 && !Past(Milestone.Serve) || era == 3 && !Past(Milestone.Rouse)) return null;
+            if (site == WorkSite.Lumber && era >= 4)
+                return new(Milestone.HewTimber, site, Craft.Strike, "timber", "곧은 나무 고르기", "키어런",
+                    "갈라진 건 불에 넣고, 결이 곧은 건 남겨 뒀어. 이쪽 끝에 흠만 잘라 내면 돼.", "목재 4개 다듬기", 4);
+            if (site == WorkSite.Pier && era >= 6)
+                return new(Milestone.Rod, site, Craft.Decide, "fishing_rod", "잔물결을 읽는 법", "이솔",
+                    "여기선 해 뜨기 전에 입질이 제일 좋아. 찌가 한 번 툭 잠기거든 가만히 기다려 봐. 놈이 미끼를 제대로 물 때까지.", "낚싯대 받기");
             if (market != null && site == WorkSite.Square && MarketWork) return SettlementStory.Notes;
             if (market != null && MarketState.IsShop(site))
             {
@@ -171,6 +204,10 @@ namespace Workerborn
 
         internal string Blocked(WorkOrder order, bool cannotEat = false) => order.Id switch
         {
+            Milestone.Pack or Milestone.PackDock or Milestone.Unload or Milestone.UnpackDock
+                when RoadSupply.IsPickup(order) && !supply.packed && (grain < RoadSupply.Grain || wood < RoadSupply.Wood || water < RoadSupply.Water)
+                    => "곡식 4줌, 장작 4개, 물 3 L가 필요하다. 밭과 장작더미, 물독을 살피자.",
+            Milestone.HewTimber when wood < 4 => "장작더미에 곧은 나무가 모자란다. 먼저 나무를 더 모으자.",
             Milestone.Irrigate when water < 1200 => "공동 물독에 물을 먼저 채우자.",
             Milestone.Reap when plot != 3 => "아직 덜 여물었다. 물을 준 뒤 반나절은 지나야 한다.",
             Milestone.Reap when grain >= 60 => "곡식 선반이 가득 찼다. 공동 솥에서 빵을 굽자.",
@@ -187,6 +224,19 @@ namespace Workerborn
         {
             switch (order.Id)
             {
+                case Milestone.HewTimber:
+                    wood -= 4;
+                    return "장작더미에서 곧은 나무를 골라 목재 4개를 다듬었다.";
+                case Milestone.Horse: return "고개를 함께 넘을 말이 생겼다.";
+                case Milestone.Pitch:
+                    roadside = choice == 1;
+                    return roadside ? "수레길을 따라 터를 골랐다. 목재를 더 나를 수 있다." : "샘 옆에 터를 잡았다. 물 나르는 길이 짧아졌다.";
+                case Milestone.DrawWell: return "평원에서 처음 길어 올린 물을 돌샘 곁에 받았다.";
+                case Milestone.Transfer: return "평원에 장이 섰다. 물가에 머무는 사람들에게 저녁거리를 가져다줄 수 있다.";
+                case Milestone.Trace: bypass = choice == 1; break;
+                case Milestone.Mechanism: rightPin = (long)now % 2 == 0; break;
+                case Milestone.Seal: return "수문의 조수 그릇을 찾아냈다. 포구로 돌아가자.";
+                case Milestone.Record: return "조수표를 포구에 남겼다. 섬을 오가는 길이 생겼다.";
                 case Milestone.WeaveStrap:
                     strapWoven = true;
                     return "띠를 다 짰다. 세라의 의류점에서 물지게 멜빵에 덧대자.";
@@ -255,21 +305,36 @@ namespace Workerborn
         internal bool ShiftDue(double now) => Working && now >= nextMeal || plot == 2 && now >= harvestAt ||
             market != null && now >= market.nextTick;
 
-        internal void WorkUntil(double now, SeasonalCalendarRules calendar = null)
+        internal void WorkUntil(double now, SeasonalCalendarRules calendar = null,
+            Func<string, FirePoint?> locate = null, (float x, float z)? origin = null)
         {
             if (plot == 2 && now >= harvestAt) plot = 3;
             while (ShiftDue(now))
             {
                 if (market != null && market.nextTick <= now && (!Working || market.nextTick <= nextMeal))
                 {
-                    market.Tick(this, calendar ??= new SeasonalCalendarRules());
+                    market.Tick(this, calendar ??= new SeasonalCalendarRules(), locate, origin ?? (155f, -216f));
                     if (!Working && now - market.nextTick > MarketState.Return)
                         market.nextTick += Math.Floor((now - market.nextTick - MarketState.Return) / MarketState.Interval) * MarketState.Interval;
                     continue;
                 }
+                if (era == 5 && OnPlain) supply.FeedWharf();
                 nextMeal += 720;
+                if (OnPlain)
+                {
+                    wood = Math.Min(60, wood + (roadside ? 5 : 3));
+                    water = Math.Min(30000, water + (roadside ? 2400 : 3900));
+                }
+                if (era == 6)
+                {
+                    grain = Math.Min(60, grain + 10);
+                    wood = Math.Min(60, wood + 6);
+                    water = Math.Min(30000, water + 4500);
+                    food = Math.Max(18, food);
+                }
                 food = Math.Max(0, food - 6);
                 if (!Working) continue;
+                if (era >= 4) fabric = Math.Min(12, fabric + 1);
                 if (sharpened > 0)
                 {
                     sharpened--;
@@ -281,22 +346,41 @@ namespace Workerborn
                 water = Math.Min(30000, water + (paddedStrap ? 1500 : 1200));
                 if (grain < 2 || water < 1800 || wood < 2) continue;
                 grain -= 2; water -= 1800; wood -= 2;
-                food += 5;
+                food = Math.Min(60, food + (era == 6 ? 7 : 5));
             }
         }
 
         internal FirePoint Point(WorkSite site, (float x, float z) origin)
         {
             if (site == WorkSite.Spring) return new FirePoint(263, -250);
+            if (site >= WorkSite.Trail)
+                return site switch
+                {
+                    WorkSite.Lumber => OnPlain ? new(39, 21) : new(origin.x - 12, origin.z - 2),
+                    WorkSite.Pier => new(146, 312), WorkSite.HarbourYard => new(154, 310),
+                    WorkSite.Trail => new(143, -199), WorkSite.Saddle => new(103, -158),
+                    WorkSite.Ridge => new(78, -126), WorkSite.Caravan => new(148, -208),
+                    WorkSite.Plain => new(49, 17), WorkSite.Well => new(43, 17),
+                    WorkSite.Depot => new(57, 19), WorkSite.Wharf => new(150, 312),
+                    WorkSite.Offshore => new(205, 358), WorkSite.Slab => new(217, 371),
+                    WorkSite.Channel => new(210, 390), WorkSite.Lock => new(230, 388),
+                    _ => new(241, 393)
+                };
+            if (OnPlain || era == 5 && Past(Milestone.Unload) && site is WorkSite.Store or WorkSite.Hearth)
+            {
+                origin = (49, 22);
+                if (site == WorkSite.Hearth) return new(roadside ? 55 : 44, 20);
+                if (site == WorkSite.Store) return new(roadside ? 57 : 47, 22);
+            }
             (float x, float z) p = site switch
             {
                 WorkSite.Hearth => (1.8f, -1.4f), WorkSite.Berry => (12, -6),
-                WorkSite.Cistern => (-3, -2), WorkSite.Field => (8, -3),
-                WorkSite.Wood => (-10, 1), WorkSite.Copper => (20, -8),
+                WorkSite.Cistern => OnPlain ? (-4, -4) : (-3, -2), WorkSite.Field => OnPlain ? (11, 1) : (8, -3),
+                WorkSite.Wood => OnPlain ? (-11, 2) : (-10, 1), WorkSite.Copper => (20, -8),
                 WorkSite.Tin => (27, -10), WorkSite.Bank => (14, -3),
                 WorkSite.Kiln => (5, -8), WorkSite.Forge => mineSide ? (11, -8) : (-1, -6),
-                WorkSite.Drain => (9, -6), WorkSite.Wash => (-5, 1), WorkSite.Line => (-8, 4),
-                WorkSite.Mill => (-9, -2), WorkSite.Loom => (-8, -4), WorkSite.Tailor => (-6, -2),
+                WorkSite.Drain => (9, -6), WorkSite.Wash => OnPlain ? (-6, 4) : (-5, 1), WorkSite.Line => (-8, 4),
+                WorkSite.Mill => (-9, -2), WorkSite.Loom => OnPlain ? (-10, -5) : (-8, -4), WorkSite.Tailor => OnPlain ? (-7, 1) : (-6, -2),
                 WorkSite.Square => (-2.5f, 3.1f), WorkSite.Diner => (-5, 8),
                 WorkSite.Cloth => (0, 8), WorkSite.Goods => (5, 8),
                 WorkSite.Table => (1, 2.7f), WorkSite.Store => (4, 1), _ => (3, -4)
@@ -306,6 +390,12 @@ namespace Workerborn
 
         internal static string Name(WorkSite site) => site switch
         {
+            WorkSite.HarbourYard => "북쪽 물가 자재터", WorkSite.Lumber => "키어런의 나무 작업대", WorkSite.Pier => "낚시 잔교",
+            WorkSite.Trail => "북쪽 고갯길", WorkSite.Saddle => "돌무더기", WorkSite.Ridge => "고개 이정표",
+            WorkSite.Caravan => "하람의 수레", WorkSite.Plain => "들판의 말뚝", WorkSite.Well => "돌샘",
+            WorkSite.Depot => "짐수레", WorkSite.Wharf => "북쪽 물가", WorkSite.Offshore => "섬 선착장",
+            WorkSite.Slab => "홈이 파인 돌판", WorkSite.Channel => "마른 수로", WorkSite.Lock => "종을 매단 추",
+            WorkSite.Vault => "밀물의 수문",
             WorkSite.Hearth => "공동 솥", WorkSite.Berry => "산딸기 덤불", WorkSite.Spring => "언 물가",
             WorkSite.Cistern => "공동 물독", WorkSite.Field => "계단밭", WorkSite.Wood => "장작더미",
             WorkSite.Copper => "구리 노두", WorkSite.Tin => "주석 광맥", WorkSite.Bank => "흙 둑",
@@ -325,7 +415,7 @@ namespace Workerborn
         internal bool FinalChapterComplete => Town?.Finished == true && Rules.Story.Goal(Era + 1) == null;
         internal bool CommerceOpen => Rules.Story?.Goal(1)?.workshop != true ||
             Era >= 4 || Era == 3 && Town?.Past(Milestone.MarketBell) == true;
-        internal WorkOrder NextWork => Town?.Current(Camp.missedSupper);
+        internal WorkOrder NextWork => Town?.Current(Camp.missedSupper, RankOf(SkillId.Search), RankOf(SkillId.Disarm));
         internal FirePoint WorkPoint(WorkSite site) => Town.Point(site, Rules.CampJoinPoint ?? (155f, -216f));
 
         private void SetTown(Settlement town)
@@ -350,12 +440,14 @@ namespace Workerborn
             }
         }
 
+        internal Func<string, FirePoint?> MarketPosition;
+
         private void RunShifts()
         {
             var current = Camp.settlement;
             if (current == null || current.era != Era || !current.ShiftDue(WorldMinute)) return;
             var town = current.Copy();
-            town.WorkUntil(WorldMinute, Rules.Calendar);
+            town.WorkUntil(WorldMinute, Rules.Calendar, MarketPosition, Rules.CampJoinPoint);
             SetTown(town);
             Version++;
             if (current.Working && !town.Working) Result(true, "식량이 떨어져 일손이 멈췄다. 덤불에서 산딸기를 따자.");
@@ -365,23 +457,62 @@ namespace Workerborn
         {
             if (!TownActive) return null;
             var current = NextWork;
-            return current?.Site == site ? current : Town.Job(site);
+            if (current?.Site == site) return current;
+            if (site == WorkSite.Pier && Town.era >= 6 && IsSkillLearned(SkillId.Fishing))
+                return new(Milestone.Rod, site, Craft.Decide, ItemIds.FishingRod, "새 낚싯대", "이솔",
+                    "결이 곧은 나무 한 토막이면 돼. 줄은 내가 남겨 둔 게 있어.", "목재 1개로 낚싯대 만들기");
+            return Town.Job(site);
+        }
+
+        internal string WorkBlock(WorkOrder order)
+        {
+            if (order.Id == Milestone.Rod)
+            {
+                if (HasTool(ItemIds.FishingRod) || Inventory.Count(ItemIds.FishingRod) > 0 || CursorItem?.ItemId == ItemIds.FishingRod)
+                    return "이미 낚싯대가 있다.";
+                if (IsSkillLearned(SkillId.Fishing) && Inventory.AvailableCount(ItemIds.Timber) == 0)
+                    return "낚싯대를 만들 목재 한 개가 필요하다.";
+            }
+            return Town.Blocked(order, order.Id == Milestone.RestoreMeal && CannotEatAtTable);
         }
 
         internal bool CannotEatAtTable => NeedsRest || Fullness >= FullnessLimit;
 
         internal string WorkCommand(WorkOrder order) => $"town/{Era}/{Camp.revision}/{(int)order.Site}/{(int)order.Id}";
 
-        private bool TryWork(string command, int value, FirePoint actor)
+        private bool TryWork(string command, int value, FirePoint actor, string player, string name)
         {
             var parts = command.Split('/');
-            if (!TownActive || parts.Length != 5 || !int.TryParse(parts[3], out int index) || index < 0 || index > (int)WorkSite.Goods ||
+            if (!TownActive || parts.Length != 5 || !int.TryParse(parts[3], out int index) || index < 0 || index > (int)WorkSite.Pier ||
                 WorkAt((WorkSite)index) is not WorkOrder order || order.Game is Craft.Trade or Craft.Notebook || WorkCommand(order) != command || !actor.Valid || !actor.Within(WorkPoint(order.Site), 5))
                 return Result(false, "작업 위치와 지금 할 일을 다시 확인하자.");
-            if (Town.Blocked(order, order.Id == Milestone.RestoreMeal && CannotEatAtTable) is string reason) return Result(false, reason);
+            if (WorkBlock(order) is string reason) return Result(false, reason);
             if (order.Game == Craft.Decide ? value != 0 && !(value == 1 && order.Alternative != null) : value != order.Goal)
                 return Result(false, "아직 작업이 끝나지 않았다.");
             var town = Town.Copy();
+            if (order.Id is Milestone.Pack or Milestone.PackDock or Milestone.Unload or Milestone.UnpackDock)
+                return Haul(town, order, player, name);
+            if (order.Id == Milestone.HewTimber && !Inventory.TryAdd(ItemIds.Timber, 4))
+                return Result(false, "목재를 담을 자리를 비워 두자.");
+            if (order.Id == Milestone.Rod)
+            {
+                bool first = !IsSkillLearned(SkillId.Fishing);
+                if (!Inventory.TryExchange(ItemIds.Timber, first ? 0 : 1, ItemIds.FishingRod, 1))
+                    return Result(false, first ? "낚싯대를 받을 자리가 없다." : "새 낚싯대를 만들 목재 한 개와 빈자리가 필요하다.");
+                LearnSkill(SkillId.Fishing, 1);
+                return Result(true, first ? "이솔에게 낚시를 배웠다. 낚싯대를 받았다." : "목재로 새 낚싯대를 만들었다.");
+            }
+            if (order.Id == Milestone.Transfer)
+                town.supply.JoinVillage(town);
+            if (order.Id == Milestone.ReleasePin && !town.bypass && town.rightPin != (value == 1))
+            {
+                town.alarms = Math.Min(999, town.alarms + 1);
+                town.rightPin = !town.rightPin;
+                SetTown(town);
+                return Result(true, "종이 울렸다. 추의 방향이 뒤바뀌었다.");
+            }
+            if (order.Id is Milestone.Chart or Milestone.Land or Milestone.Trace) LearnSkill(SkillId.Search, 1);
+            if (order.Id is Milestone.Mechanism or Milestone.ReleasePin && !town.bypass) LearnSkill(SkillId.Disarm, 1);
             string result = town.Complete(order, value, WorldMinute);
             bool main = NextWork?.Id == order.Id;
             if (main)

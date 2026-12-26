@@ -41,7 +41,7 @@ namespace Workerborn
             icon.sprite = definition != null ? definition.Icon : null;
             icon.enabled = icon.sprite != null;
             fallback.text = icon.enabled ? "" : ItemCatalog.Get(itemId).Name;
-            count.text = !condition.contents.Empty ? $"{condition.contents.ml}mL" : quantity > 1 ? quantity.ToString() : "";
+            count.text = !condition.contents.Empty ? $"{condition.contents.ml}mL" : quantity > 1 ? quantity.ToString("N0") : "";
             ShowDyeSwatches(condition.dyes is { Length: > 0 } && ItemCatalog.Contains(itemId) ? ItemCatalog.Get(itemId) : null, condition);
         }
 

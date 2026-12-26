@@ -31,7 +31,7 @@ MonoBehaviour:
   width: 1
   height: 3
   maxStack: 1
-  price: 60
+  price: 6000
   equipmentSlot: 5
   maxDurability: 100
   equipmentPart:

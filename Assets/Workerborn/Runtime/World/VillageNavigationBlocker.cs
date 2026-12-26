@@ -23,6 +23,7 @@ namespace Workerborn
 
         internal void EnableCarving()
         {
+            carvesAtRuntime = true;
             var volume = Volume;
             if (!TryGetComponent<NavMeshObstacle>(out var obstacle))
                 obstacle = gameObject.AddComponent<NavMeshObstacle>();

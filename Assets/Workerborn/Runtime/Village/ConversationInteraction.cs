@@ -262,21 +262,20 @@ namespace Workerborn
         internal int Counter { get; private set; } = -1;
         private GridInventory displayed;
         private int first = -1, second = -1;
-        internal void OpenCounter(int shop)
+        internal void MeetKeeper(int shop)
         {
             Counter = shop;
-            Window = ConversationWindow.MerchantShop;
             SetStoryLock(true);
-            CounterStock();
         }
+
+        internal string CounterLine => Target != null && Target.IsRemotePlayer ? Target.DisplayName :
+            Counter == 0 ? "방금 빵을 꺼냈어. 끝이 바삭한 게 좋아, 아니면 부드러운 쪽이 좋아?" :
+            Counter == 1 ? "오늘 볕이 좋아서 옷이 잘 말랐어. 이쪽으로 와서 한번 대 봐." :
+            "이 그릇은 밑을 조금 더 넓게 깎았어. 이젠 탁자에서 덜 흔들릴 거야.";
 
         internal GridInventory CounterStock()
         {
             if (!IsActive || Counter < 0 || game.State.Town?.market is not MarketState m) return null;
-            var p = m.Post(Counter);
-            SpeakerName = m.Title(Counter);
-            Line = p.Away ? $"{m.Keeper(Counter)}  ·  {p.Doing} 중. 진열된 물건은 장부에 값을 치르고 가져갈 수 있다." :
-                p.vacant ? $"{m.Keeper(Counter)}  ·  부족한 상품은 이곳에 납품할 수 있다." : "마음에 드는 걸 골라 봐. 모자란 물건은 내가 사들일게.";
             int a = m.Available(Counter * 2), b = m.Available(Counter * 2 + 1);
             if (first != a || second != b)
             {
@@ -293,6 +292,14 @@ namespace Workerborn
                 return false;
             if (HasShop)
                 return true;
+            if (Counter >= 0)
+            {
+                if (Target == null || game.AtCounter(Counter) != Target) return false;
+                Window = ConversationWindow.MerchantShop;
+                SpeakerName = Target.DisplayName;
+                Line = Target.IsRemotePlayer ? game.State.Town.market.Title(Counter) : CounterLine;
+                return true;
+            }
             if (Partner == null || Partner.IsReplica)
                 return false;
             if (Target != null && (Target.Definition?.AcceptsPlayerSales == true ||

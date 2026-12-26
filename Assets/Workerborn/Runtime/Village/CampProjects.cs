@@ -34,9 +34,10 @@ namespace Workerborn
             courses is >= 0 and <= 3 && meals is >= 0 and <= 3 && double.IsFinite(nextDinner) && double.IsFinite(nextFuel) && venison is >= 0 and <= 100 && mushrooms is >= 0 and <= 100 &&
             lamps is >= 0 and <= 4 && (!installing || logging && lamps < 4) && (angles == null || angles.Length <= Furniture + 4) &&
             (!reported || hunting) && (!logging || ReadyForLight);
+        internal CampProjects Copy() => (CampProjects)MemberwiseClone();
         internal CampProjects Next()
         {
-            var copy = (CampProjects)MemberwiseClone();
+            var copy = Copy();
             copy.revision++;
             return copy;
         }
@@ -109,10 +110,11 @@ namespace Workerborn
         internal bool TryCampAction(string action, int value, FirePoint actor,
             string player = "single-player", string name = "일꾼", bool manage = false)
         {
+            if (action?.StartsWith("site/", StringComparison.Ordinal) == true) return TryLeaveMaterials(action, value, actor);
             if (action?.StartsWith("counter/", StringComparison.Ordinal) == true) return TryCounter(action, value, actor);
             if (action?.StartsWith("service/", StringComparison.Ordinal) == true) return TryService(action, actor, player, name, manage);
-            if (action?.StartsWith("market/", StringComparison.Ordinal) == true) return TryMarket(action, value, actor);
-            if (action?.StartsWith("town/", StringComparison.Ordinal) == true) return TryWork(action, value, actor);
+            if (action?.StartsWith("market/", StringComparison.Ordinal) == true) return TryMarket(action, value, actor, player);
+            if (action?.StartsWith("town/", StringComparison.Ordinal) == true) return TryWork(action, value, actor, player, name);
             int index = HearthIndex;
             if (!ExtendedCamp || !IsPrologue || (CampStage != CampPhase.Survival && !IsCampSearch) || index < 0 ||
                 !actor.Valid || !actor.Within(fires[index].point, 36) || (!CampMorning && !MakingBeds))

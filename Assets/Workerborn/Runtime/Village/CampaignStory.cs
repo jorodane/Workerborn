@@ -21,11 +21,18 @@ namespace Workerborn
         public int era = 1;
         public int yearsToNextEra = 1;
         public bool workshop;
+        public int commissionGold;
+        public string materialSite;
+        internal bool Commission => commissionGold > 0;
+        internal WorkSite Site => Enum.TryParse<WorkSite>(materialSite, out var site) ? site : default;
+        internal int Cost(int population) => (int)Math.Min(int.MaxValue, (long)commissionGold * Math.Max(1, population));
         public MaterialRequirement[] materials;
         public PlotPlacement[] nextFacilities;
 
         internal bool IsConfigured => era > 0 && !string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(title) &&
-            !string.IsNullOrWhiteSpace(managerId) && materials != null && (materials.Length == 0 ? workshop :
+            !string.IsNullOrWhiteSpace(managerId) && materials != null && commissionGold >= 0 &&
+            (!Commission || workshop && Site is WorkSite.Trail or WorkSite.HarbourYard && materials.Length > 0 &&
+                materials.All(row => row != null && row.itemId != ItemIds.Gold)) && (materials.Length == 0 ? workshop :
                 CampaignStoryRules.ValidMaterials(materials, allowEmpty: false) && materials.All(row => ItemCatalog.Contains(row.itemId)));
     }
 
@@ -80,6 +87,7 @@ namespace Workerborn
     {
         public string goalId;
         public MaterialRequirement[] delivered = Array.Empty<MaterialRequirement>();
+        public int paidGold;
         public bool proposed;
     }
 
@@ -99,7 +107,7 @@ namespace Workerborn
             ? CampStage is CampPhase.Searching or CampPhase.Journey : HasWorldProgress(Rules.Story.searchRequires);
         internal bool NeedsEraGoalFromGuide => HasJourneyStory && AwaitingIncarnation &&
             (Journey == SoulJourney.AwaitingGuide || acceptedEraGoal != EraGoal?.id);
-        public bool EraGoalProposed => EraGoal != null && eraProject?.goalId == EraGoal.id && eraProject.proposed && EraMaterialsDelivered;
+        public bool EraGoalProposed => EraGoal != null && eraProject?.goalId == EraGoal.id && eraProject.proposed && EraMaterialsDelivered && (!EraGoal.Commission || PaidGold >= ProjectCost);
         public bool EraMaterialsDelivered => EraGoal != null && EraGoal.materials.All(row => DeliveredFor(row.itemId) >= RequiredFor(row));
         private bool CampIsOperating => CampStage is CampPhase.Survival or CampPhase.Searching or CampPhase.Journey;
         internal bool CampClearingFound => campClearingFound || CampIsOperating || FinishedWalk(Rules.Story?.campArrivalQuestId);
@@ -117,7 +125,8 @@ namespace Workerborn
         internal int EraRemainingFor(MaterialRequirement row) => Math.Max(0, RequiredFor(row) - DeliveredFor(row.itemId));
         internal bool CanSubmitEraGoal => HasEraQuest && !AwaitingIncarnation && !EraGoalProposed &&
             (!EraGoal.workshop || Rules.Story.Goal(Era + 1) != null && Town?.Finished == true) &&
-            EraGoal.materials.All(row => Inventory.AvailableCount(row.itemId) >= EraRemainingFor(row));
+            (EraGoal.Commission ? Commissioned && EraMaterialsDelivered && SpendableGold >= ProjectBalance :
+                EraGoal.materials.All(row => Inventory.AvailableCount(row.itemId) >= EraRemainingFor(row)));
         internal bool CanMakeWish => Journey == SoulJourney.CampHelper && IsCampSearch && !AwaitingIncarnation && Rules.GuidedIncarnation;
         internal bool IsCampEstablished => Rules.Story != null &&
             (string.IsNullOrEmpty(Rules.Story.campFireRecipe) || CampFireLit) &&
@@ -235,6 +244,8 @@ namespace Workerborn
             if (!CanApplyEraFacilities(goal))
                 return Result(false, "다음 시대의 시설 배치 설정을 확인하자.");
             var inventory = Inventory.Copy();
+            if (goal.Commission && ProjectBalance > 0 && !inventory.TryRemove(ItemIds.Gold, ProjectBalance))
+                return Result(false, "공사 잔금이 모자란다.");
             foreach (var row in goal.materials)
             {
                 int remaining = EraRemainingFor(row);
@@ -244,7 +255,7 @@ namespace Workerborn
             Inventory.ReplaceWith(inventory);
             eraProject = new EraProjectSave
             {
-                goalId = goal.id, proposed = true,
+                goalId = goal.id, proposed = true, paidGold = ProjectCost,
                 delivered = goal.materials.Select(row => new MaterialRequirement
                 { itemId = row.itemId, quantity = Math.Max(RequiredFor(row), DeliveredFor(row.itemId)) }).ToArray()
             };
@@ -316,7 +327,8 @@ namespace Workerborn
                 var saved = value.delivered?.FirstOrDefault(entry => entry != null && entry.itemId == row.itemId);
                 rows.Add(new MaterialRequirement { itemId = row.itemId, quantity = Math.Max(0, saved?.quantity ?? 0) });
             }
-            return new EraProjectSave { goalId = goal.id, delivered = rows.ToArray(), proposed = value.proposed };
+            return new EraProjectSave { goalId = goal.id, delivered = rows.ToArray(), proposed = value.proposed,
+                paidGold = Math.Max(0, value.paidGold) };
         }
 
         private bool ApplyStoryWorld(VillageWorldRecord world)
@@ -326,7 +338,7 @@ namespace Workerborn
             CampPhase nextStage = world.campStage == CampPhase.None ? CampPhase.Journey : world.campStage;
             bool changed = CampStage != nextStage || CampEstablishedAt != world.campEstablishedAt ||
                 world.campClearingFound && !campClearingFound;
-            bool projectChanged = eraProject?.goalId != world.eraProject?.goalId || eraProject?.proposed != world.eraProject?.proposed;
+            bool projectChanged = eraProject?.goalId != world.eraProject?.goalId || eraProject?.proposed != world.eraProject?.proposed || eraProject?.paidGold != world.eraProject?.paidGold;
             if (!projectChanged && world.eraProject?.delivered != null)
                 projectChanged = world.eraProject.delivered.Any(row => row != null && DeliveredFor(row.itemId) != row.quantity);
             CampStage = nextStage;

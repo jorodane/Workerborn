@@ -19,6 +19,26 @@ MonoBehaviour:
   campCrate: {fileID: 5240462788006214415, guid: bfa26d9d4a2c65541a441db41de7a084, type: 3}
   campBag: {fileID: 572034210147796440, guid: 24b317b908f71d445839ae0bec04db73, type: 3}
   campLamp: {fileID: 1848226375451237612, guid: 91a59a864683ad74ab4caf74600f299c, type: 3}
+  plainsHorse: {fileID: 100001, guid: b3013afb2cee562d92d5e1bcbb13a720, type: 3}
+  journeyProps:
+  - {fileID: 1618310165938123508, guid: ac82f76def940e141b1e072e746a312f, type: 3}
+  - {fileID: 6758660250289803375, guid: c7c1d22f58af4214591facb23bcaba24, type: 3}
+  - {fileID: 1784516968236288167, guid: 576b32009623a7d48b69e54c123b3e04, type: 3}
+  - {fileID: 2086265219946859027, guid: 0254b0f9ed3bbb54687a88a46f5a8504, type: 3}
+  - {fileID: 2769568623919297241, guid: 1ee5710fbb2b073409a4c6843a75c377, type: 3}
+  - {fileID: 1588324658806122, guid: 9d05e0cabe0f8c641b0a87ecc3a9017e, type: 3}
+  - {fileID: 1111534484382968, guid: 58460dec29312364795e00549bdfc146, type: 3}
+  - {fileID: 5750198853607023804, guid: d18f1adad3bc433448799703bdb56ee5, type: 3}
+  - {fileID: 1848226375451237612, guid: 91a59a864683ad74ab4caf74600f299c, type: 3}
+  - {fileID: 1143248677326112234, guid: f97c7a40290a5ef44abb88fac83b7a81, type: 3}
+  - {fileID: 5240462788006214415, guid: bfa26d9d4a2c65541a441db41de7a084, type: 3}
+  - {fileID: 8111975153976208121, guid: 2aabd76f021d3524a9fa4514ed264577, type: 3}
+  - {fileID: 5450062107363932231, guid: 6567704810e833b4699ec28628e3f7b4, type: 3}
+  - {fileID: 552195023076999605, guid: d01a9e34ac4d742469eb09605cee6395, type: 3}
+  - {fileID: 8726831095658847638, guid: 97340bd3e4f7c124c9acc833a566fb51, type: 3}
+  - {fileID: 8617376759752819219, guid: 0d94127bc4a9ffd42bc875619c232437, type: 3}
+  - {fileID: 2129397341412540919, guid: 27953f015db2c1a4c9c2c22512797377, type: 3}
+  harbourFishing: {fileID: 11400000, guid: d5adade0556b45c98c531a37acfcb019, type: 2}
   marketStalls:
   - {fileID: 2493668378160724548, guid: d3facbed16a1da248b356bc949ea54e7, type: 3}
   - {fileID: 8192105050692310429, guid: 1786df2ff14948b4399d552c256b7134, type: 3}
@@ -104,6 +124,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9ef4febfd0e64541b5785147b0e9d33d, type: 2}
   skills:
   - {fileID: 11400000, guid: c65a983e2c1f4012a3d03bc7d26738a1, type: 2}
+  - {fileID: 11400000, guid: f3129a3e8e314e35934ba04f8a2c6bad, type: 2}
+  - {fileID: 11400000, guid: 0baa95f4420d43a399b9bc7f06d5ba1a, type: 2}
   - {fileID: 11400000, guid: 621d8bbd2e435add925d683cd1874aaf, type: 2}
   - {fileID: 11400000, guid: 5c5694c0fe18556f9615ee867a0e5668, type: 2}
   - {fileID: 11400000, guid: 55e3269551d55ae1812b37132d855af6, type: 2}
@@ -975,7 +997,7 @@ MonoBehaviour:
   startHour: 13
   minutesPerSecond: 2
   wakeHour: 6
-  roomPrice: 10
+  roomPrice: 1000
   freeRestEnergy: 70
   collapseEnergy: 45
   staminaRecoveryPerSecond: 2

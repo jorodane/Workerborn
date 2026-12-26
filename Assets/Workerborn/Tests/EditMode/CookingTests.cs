@@ -707,7 +707,7 @@ namespace Workerborn.Tests
         {
             var s = Start();
             var buyer = VillageState.CreatePlayer(s.Rules, default);
-            Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 10), Is.True);
+            Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 1000), Is.True);
             var dish = s.Rules.Kitchen.Dish("mushroom_soup");
             var preference = new FoodPreference { seasoning = Seasoning.Balanced };
             foreach (int mg in new[] { 0, 2700, 1600 })

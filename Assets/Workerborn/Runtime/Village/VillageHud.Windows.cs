@@ -427,6 +427,18 @@ namespace Workerborn
             var target = game.Targeting.HeldItemTarget(screen);
             if (target != null)
             {
+                if (target is CampWorkSpot { MaterialPile: true })
+                {
+                    var held = game.State.CarriedItem(draggedEntry);
+                    if (held == null || !game.State.AcceptsSiteDrop(held.ItemId, game.State.WorkPoint(game.State.EraGoal.Site)))
+                    {
+                        ShowToast("여기에 놓을 자재가 아니다.");
+                        return;
+                    }
+                    if (game.Worker.CommandDrop(draggedEntry, target.transform.position) && (draggedEntry != 0 || game.State.CursorItem == null))
+                        CancelItemDrag();
+                    return;
+                }
                 if (target is CampfireView hearth && !droppedByDrag && TryMeasurePot(hearth)) return;
                 if (target is CampfireView or VillageFacilityStock)
                     game.Worker.CommandDepositItem(draggedEntry, target, _ => RefreshHeldStack());
@@ -450,6 +462,9 @@ namespace Workerborn
         {
             var held = game.State.CarriedItem(draggedEntry);
             if (held == null) return null;
+            if (target is CampWorkSpot { MaterialPile: true })
+                return game.State.AcceptsSiteDrop(held.ItemId, game.State.WorkPoint(game.State.EraGoal.Site)) ?
+                    "공사 자재 내려놓기" : "여기에 놓을 자재가 아니다.";
             if (target == null)
             {
                 if (held.Spec.CapacityMl <= 0 || releaseHeldOnMouseUp || draggedEntry <= 0) return null;

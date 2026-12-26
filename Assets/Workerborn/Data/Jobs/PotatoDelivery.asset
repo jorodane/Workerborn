@@ -33,17 +33,17 @@ MonoBehaviour:
   tiers:
   - requiredCompletions: 0
     quantity: 6
-    gold: 45
+    gold: 4500
     experience: 35
   - requiredCompletions: 3
     quantity: 10
-    gold: 80
+    gold: 8000
     experience: 60
   - requiredCompletions: 8
     quantity: 16
-    gold: 140
+    gold: 14000
     experience: 100
   extraQuantity: 4
-  extraGold: 30
+  extraGold: 3000
   extraExperience: 20
   contractItem: {fileID: 11400000, guid: a6775afb11c05a77a0b1f68fa97eebd7, type: 2}

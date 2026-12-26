@@ -10,7 +10,7 @@ namespace Workerborn
         {
             var goal = rules.Story.Goal(World.era);
             var progress = World.eraProject;
-            return goal != null && progress?.goalId == goal.id && progress.proposed &&
+            return goal != null && progress?.goalId == goal.id && progress.proposed && (!goal.Commission || progress.paidGold >= goal.Cost(World.requirementCharacters)) &&
                 goal.materials.All(row => (progress.delivered?.FirstOrDefault(entry => entry?.itemId == row.itemId)?.quantity ?? 0) >=
                     (long)row.quantity * Math.Max(1, World.requirementCharacters));
         }

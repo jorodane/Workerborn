@@ -30,7 +30,7 @@ MonoBehaviour:
   width: 1
   height: 1
   maxStack: 10
-  price: 10
+  price: 1000
   equipmentSlot: 0
   equipmentPart:
     fileID: 0

@@ -65,10 +65,20 @@ namespace Workerborn
                 description.text = "시대 목표\n" + s.EraGoal.title + "\n\n" + s.EraGoal.description;
                 if (s.Town is { } town)
                 {
+                    if (s.ProjectReady)
+                    {
+                        string terms = $"총 {s.ProjectCost:N0} Gold   ·   선금 {s.ProjectAdvance:N0}   /   잔금 {s.ProjectCost - s.ProjectAdvance:N0}";
+                        objectives.text = terms + "\n\n" + (!s.Commissioned ?
+                            "모이라에게 선금을 건네고 자재와 위치를 확인하자." :
+                            s.EraMaterialsDelivered ? "자재를 옮겼다. 모이라에게 잔금을 건네자." :
+                            $"{Settlement.Name(s.EraGoal.Site)}의 깃발 아래에 {s.MaterialsAtSite}를 놓자. 키어런의 나무 작업대에서도 목재를 구할 수 있다.");
+                        rewards.text = s.Era == 4 ? "다음 세대에 평원길과 말 이용" : "다음 세대에 항구와 바다낚시 이용";
+                        return;
+                    }
                     objectives.text = s.NextWork is { } work
                         ? $"{work.Title}  ·  {Settlement.Name(work.Site)}\n\n{work.Speaker}\n{work.Line}" :
-                        s.FinalChapterComplete ? "첫 일감을 마쳤다. 장터에서 계속 일할 수 있다." : "모이라에게 돌아가자.";
-                    rewards.text = s.Era == 4 ? "장터 일감과 판매 수당" : s.Era == 3 ? "시장과 개인 간 거래" : s.Era == 1 ? "제련소와 대장간" : "의류점";
+                        s.FinalChapterComplete ? "섬의 조수표를 남겼다. 항구에서 다시 배를 탈 수 있다." : "모이라에게 돌아가자.";
+                    rewards.text = s.Era == 6 ? "조수표와 섬 항로" : s.Era == 5 ? "평원 이주, 항구와 바다낚시" : s.Era == 4 ? "장터 일감과 중앙 평원으로 가는 길" : s.Era == 3 ? "시장과 개인 간 거래" : s.Era == 1 ? "제련소와 대장간" : "의류점";
                     return;
                 }
                 objectives.text = s.EraGoalProposed ? "완료" : s.CanSubmitEraGoal
@@ -149,7 +159,7 @@ namespace Workerborn
             {
                 var job = s.CurrentJobRule;
                 description.text = job.Title + "\n\n" + job.Description;
-                rewards.text = $"보수\n{s.JobReward} Gold\n경험치 {s.ScaledExperience(s.JobExperience)}";
+                rewards.text = $"보수\n{s.JobReward:N0} Gold\n경험치 {s.ScaledExperience(s.JobExperience)}";
                 if (s.JobRewardItemCount > 0)
                     rewards.text += $"\n{ItemCatalog.Get(s.JobRewardItemId).Name} ×{s.JobRewardItemCount}";
                 string provider = Game.QuestProvider(page)?.DisplayName ?? "의뢰인";
@@ -167,7 +177,7 @@ namespace Workerborn
                 if (page == VillageQuestPage.TimberContract)
                 {
                     description.text = (Game.Settings.FindItem(quest.DocumentItemId)?.DisplayName ?? quest.Title) + $"\n\n필요한 {material}을 {provider}에게 납품하자.";
-                    rewards.text = $"보상\n{quest.RewardGold} Gold\nAP {quest.RewardAP}\n경험치 {s.ScaledExperience(quest.RewardExperience)}";
+                    rewards.text = $"보상\n{quest.RewardGold:N0} Gold\nAP {quest.RewardAP}\n경험치 {s.ScaledExperience(quest.RewardExperience)}";
                     objectives.text = $"누적 납품  {s.TimberDelivered:N0}/{s.TimberRequired:N0}\n\n" +
                         (delivered ? "납품 완료" : s.CanConfirmTimberDelivery ? $"요구량을 채웠다. {provider}에게 납품 완료를 확인하자." :
                             "도끼를 장착해 나무를 베자. 밑동이나 줄기를 내려찍어 통나무를 만들고, 통나무를 한 번 더 내려찍으면 목재를 얻을 수 있다.");
@@ -190,8 +200,8 @@ namespace Workerborn
             bool expansion = page == VillageQuestPage.Expansion;
             description.text = expansion ? r.ExpansionTitle + "\n\n" + r.ExpansionDescription : r.IntroTitle + "\n\n" + r.IntroDescription;
             rewards.text = expansion
-                ? $"시대 전환 후 농장 확장\n{r.ExpansionRewardGold} Gold\nAP {r.ExpansionRewardAP}\n경험치 {s.ScaledExperience(r.ExpansionRewardExperience)}"
-                : $"보상\n{r.IntroGold} Gold\nAP {r.IntroAP}\n경험치 {s.ScaledExperience(r.IntroExperience)}";
+                ? $"시대 전환 후 농장 확장\n{r.ExpansionRewardGold:N0} Gold\nAP {r.ExpansionRewardAP}\n경험치 {s.ScaledExperience(r.ExpansionRewardExperience)}"
+                : $"보상\n{r.IntroGold:N0} Gold\nAP {r.IntroAP}\n경험치 {s.ScaledExperience(r.IntroExperience)}";
             objectives.text = expansion
                 ? $"기부금  {s.DonatedGold:N0}/{s.ExpansionGoldRequired:N0}G\n\n{ItemCatalog.Get(r.DonationItemId).Name}  {s.DonatedPotatoes:N0}/{s.ExpansionItemsRequired:N0}\n\n" +
                     (s.FarmUpgradePending ? "[완료] 시대 전환 가능" : s.CanConfirmExpansion ? "요구량을 채웠다. 확장 준비를 확인하자." : "[진행 중]")

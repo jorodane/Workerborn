@@ -26,6 +26,9 @@ namespace Workerborn
         [SerializeField] internal GameObject campKnife;
         [SerializeField] internal GameObject workPaper;
         [SerializeField] internal GameObject workFire;
+        [SerializeField] internal CropDefinition harbourFishing;
+        [SerializeField] internal GameObject plainsHorse;
+        [SerializeField] internal GameObject[] journeyProps;
         [SerializeField] internal GameObject[] marketStalls;
         [SerializeField] internal GameObject[] benchModels;
         [SerializeField] internal GameObject workGrate;
@@ -110,7 +113,7 @@ namespace Workerborn
         [SerializeField, Range(0, 23)]
         private int wakeHour = 6;
         [SerializeField, Min(0)]
-        private int roomPrice = 10;
+        private int roomPrice = 1000;
         [SerializeField, Range(1, 100)]
         private int freeRestEnergy = 70;
         [SerializeField, Range(1, 100)]

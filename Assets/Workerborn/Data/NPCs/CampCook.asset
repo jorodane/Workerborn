@@ -26,7 +26,7 @@ MonoBehaviour:
   startingFood: {fileID: 11400000, guid: c4f8e31f38b352b8a65b30d4a2bf847d, type: 2}
   startingFoodCount: 2
   mealStockTarget: 2
-  shoppingGold: 45
+  shoppingGold: 4500
   interactionDistance: 1.8
   palate:
     favorites:

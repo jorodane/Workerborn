@@ -172,7 +172,7 @@ namespace Workerborn
             if (pot?.output.id == story.supperDish && pot.Volume >= state.Rules.Kitchen.servingMl)
                 return "수프 냄새가 나는구나. 나무 그릇에 담아 오면 내가 아이들에게 먹일게.";
             if (state.SnowOnGround && pot != null && (pot.waterMl < state.Rules.Kitchen.waterCapacityMl || pot.Ready))
-                return "물이 모자라면 빈 통을 챙겨서 눈밭을 우클릭해 봐. 눈을 퍼담아 솥에 부으면 불 위에서 녹을 거야. 물이 조금 많아도 괜찮아.";
+                return "옛날엔 우물이 얼면 어머니가 눈을 녹여 쓰셨어. 저기 나뭇가지에 갓 내린 건 깨끗할 거야.";
             return story.requestFood;
         }
 
@@ -195,6 +195,8 @@ namespace Workerborn
                         "저 언덕에 말뚝을 박던 사람이 그랬어. 힘이 남을 때 빈손으로 언덕을 오르고, 가벼워진 쇠를 들고 내려오자고." :
                         "저 물독 바로 옆에 지어야 한다고 고집을 부렸지. 갈증이 나면 일하던 손 그대로 찬물을 받을 수 있게."),
                     4 => Talk("새로 온 이웃들", "라온은 손님이 얘길 마칠 때까지 국을 따뜻하게 데워 둬. 리에는 옷을 사 간 사람이 다음에 무슨 색을 입고 오는지 기억하고.\n<page>\n핀은 남 얘기 듣는 게 좋아서 그릇을 판대. 그러다가 국자 한 자루 파는 데 해가 다 져 버렸지 뭐야."),
+                    5 => Talk("고개를 오가는 길", "건너편 저녁 연기가 끊어지면 하람이 안절부절못해. 일하는 사람들은 끼니 거르는 걸 아무렇지 않게 여기거든.\n<page>\n그러는 자기도 매일 식은 밥을 먹지. 오늘은 그 사람 몫도 싸 줘야겠다."),
+                    6 => Talk("떠나는 배", "처음엔 노를 저어도 배가 제자리였다니까. 이솔이 밤새 바람이랑 싸웠는데 아침에 보니 말뚝에 밧줄이 그대로지 뭐야."),
                     _ => Talk("다음에 큰물이 오면", "가게 벽에 물자국을 남겨 두려고. 여길 지나가는 아이들이 궁금해서 물어보겠지.\n<page>\n그때마다 왜 장터를 높은 곳에 지었는지 얘기해 줄 거야. 설마 또 오겠어, 하고 잊어버리지 않게.")
                 };
             }
@@ -215,7 +217,7 @@ namespace Workerborn
                     yield return Talk("오늘 저녁", town.hunter ? "로언이 잡아 온 토끼 한 마리가 이렇게 여럿을 먹일 줄 누가 알았겠어?" :
                         "에다가 눈 밑에 묻어 둔 감자라서 그런지 단맛이 나. 곱게 으깨면 속이 편할 거야.");
                 if (town.era == 4)
-                    yield return Talk("장터에서 일하려면?", "장터 한가운데 장부를 펼쳐 봐. 라온이 일감을 적어 놨어. 일감을 맡고 나면 거기서 어느 가게에 누가 왔는지도 볼 수 있어. 손님이 오면 오늘 뭘 찾는지 먼저 물어봐.\n<page>\n" + town.market.News(state.Day, state.Date));
+                    yield return Talk("요즘 장터는 어때?", "어제 라온이 잠깐 자리를 비운 사이에 빵을 다 팔았어. 내 몫까지 판 줄도 모르고. 덕분에 점심은 같이 먹었지.");
                 else if (state.DinnerComplete)
                     yield return Talk("저녁을 먹고 나면?", "모이라가 높은 길목에 처마를 잇고 싶대. 비 오는 날에도 물건을 펼쳐 놓을 수 있게. 같이 설계도를 보러 갈까?");
             }
@@ -282,12 +284,25 @@ namespace Workerborn
                     2 => "들리니? 네가 고른 터에서 망치 소리가 들려오는구나. 두 해 동안 새벽마다 도란이 문을 열었지.\n<page>\n이번에는 너도 그 소리를 내는 법을 배워 보렴. 하루를 아낀 손으로 사람들은 무엇을 만들까?",
                     3 => "세라가 옷 가게를 열던 날이었단다. 밤새 쏟아진 비로 개울이 넘쳤지.\n<page>\n세라는 옷을 걸 자리에 젖은 이불부터 널었어. 밤새 깨어 있던 사람들에게 먹을 걸 좀 구해 주겠니?",
                     4 => "그 처마 밑에 가게가 세 곳이나 생겼어. 빵 냄새가 여기까지 날 것 같구나.\n<page>\n이번엔 사람들 이야기에 귀를 기울여 보렴. 어제까지 찾던 옷도 오늘은 달라질 수 있으니까.",
+                    5 => "네가 떠난 뒤 모이라가 고개에 길을 냈단다. 들판에 등불이 하나씩 늘더구나.\n<page>\n바람 소리밖에 없던 들에서 이젠 누가 밥 짓는 냄새를 맡고 돌아올까? 하람이 짐을 묶고 널 기다리는구나.",
+                    6 => "네가 맡긴 항구가 완성됐단다. 새벽이면 이솔이 잔교에 낚싯대를 늘어놓지.\n<page>\n썰물에 드러나는 섬에선 오래전부터 누군가 물때를 적어 왔단다. 여울이 보여 주고 싶은 게 있다더구나.",
                     _ => story.guide
                 } : "훌륭하구나. 그대가 마련한 것은 다음 세대를 살아갈 이들의 힘이 되었단다.\n<page>\n다음 시대에 필요한 일이 무엇인지 함께 살펴보자.";
                 yield return (new DialogueTopicDefinition { action = DialogueAction.EraGuidance, text = state.ReturningFromEra ? next : story.guide }, true);
             }
 
             var goal = state.EraGoal;
+            if (state.ProjectReady && subject == goal.managerId && !state.CanSubmitEraGoal)
+                yield return (new DialogueTopicDefinition
+                {
+                    action = DialogueAction.EraProposal,
+                    keyword = state.Commissioned ? "공사는 어떻게 돼 가?" : state.ProjectName + " 의뢰",
+                    text = !state.Commissioned ? goal.Site == WorkSite.Trail
+                        ? $"어제도 골목에 수레 두 대가 꼈어. 고개 너머 들까지 길을 내는 데 {state.ProjectCost:N0}골드가 든대. 먼저 {state.ProjectAdvance:N0}골드를 주고, 재목을 다 나르면 나머지 {state.ProjectCost - state.ProjectAdvance:N0}골드를 주기로 했어."
+                        : $"또 밤새 배를 붙들고 있었어. 이젠 항구를 짓자. 목수들이 부른 값은 {state.ProjectCost:N0}골드야. 먼저 {state.ProjectAdvance:N0}골드가 필요해. 남은 {state.ProjectCost - state.ProjectAdvance:N0}골드는 재목이 다 모일 때 주면 돼."
+                        : !state.EraMaterialsDelivered ? state.SiteBrief :
+                        "재목은 다 모였어. 품삯을 마저 치르면 나머지는 내가 맡을게."
+                }, true);
             if (state.HasEraQuest && !state.AwaitingIncarnation && goal != null && subject == goal.managerId &&
                 (state.CanSubmitEraGoal || state.EraGoalProposed))
                 yield return (new DialogueTopicDefinition

@@ -21,7 +21,7 @@ MonoBehaviour:
   width: 2
   height: 1
   maxStack: 50
-  price: 2
+  price: 200
   equipmentSlot: 0
   equipmentPart: {fileID: 0}
   groundPrefab: {fileID: 100008, guid: e96fec44260b5a11ad94f12fb97f2201, type: 3}

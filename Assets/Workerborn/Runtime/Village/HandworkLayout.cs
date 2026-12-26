@@ -81,6 +81,14 @@ namespace Workerborn
             Stock(0, "bread", town.food + "인분");
             Stock(1, "water", $"{town.water / 1000f:0.#} L");
             Stock(2, "firewood", town.wood + "개");
+            if (town.era == 5)
+            {
+                Card(28, 215, 204, 123);
+                Text(town.supply.InTransit ? "운반 중  ·  " + town.supply.name : town.OnPlain ? "물가의 식량" : "평원으로 보낼 짐", 44, 225, 174, 24, 15, Gold, -1);
+                Text("곡식 4줌  ·  장작 4개", 44, 252, 174, 24, 15, Paper, -1);
+                Text($"물 3 L  ·  품삯 {RoadSupply.Pay:N0} G", 44, 278, 174, 24, 15, Paper, -1);
+                Text(town.OnPlain ? $"물가에 {town.supply.Meals}끼 남음" : "평원 짐수레에 내려놓기", 44, 303, 174, 24, 15, Sea, -1);
+            }
             if (town.era > 1 || town.Past(Milestone.Harvest))
             {
                 Card(28, 146, 204, 56);
@@ -98,7 +106,7 @@ namespace Workerborn
             }
         }
 
-        internal void Draw(Handwork task, Settlement town, int highlighted, bool cannotEat = false)
+        internal void Draw(Handwork task, Settlement town, int highlighted, string disabledReason = null)
         {
             Art.Clear();
             taps.Clear();
@@ -106,7 +114,7 @@ namespace Workerborn
             var o = task.Order;
             var mode = o.Game;
             bool choice = mode == Craft.Decide;
-            string blocked = town.Blocked(o, cannotEat);
+            string blocked = disabledReason ?? town.Blocked(o);
             if (task.AtBench) { Bench(task, town, blocked); return; }
             Card(274, 26, 732, 132);
             Shape(Ink.Disc, 294, 49, 84, 84, Slate);
@@ -126,7 +134,7 @@ namespace Workerborn
                 string left = o.Id switch
                 {
                     Milestone.Tool => "sickle", Milestone.Rescue => "wheat", Milestone.Share => "potato", Milestone.Survey => "copperOre",
-                    Milestone.Dye or Milestone.DyeAgain => "dye", _ => o.Icon
+                    Milestone.Pitch => "water_bucket", Milestone.Dye or Milestone.DyeAgain => "dye", _ => o.Icon
                 };
                 Bubble(blocked == null ? 0 : -1, first, 563, 102, left, o.Verb, blocked == null);
                 if (blocked != null)
@@ -140,6 +148,7 @@ namespace Workerborn
                     {
                         Milestone.Tool => "blade", Milestone.Rescue => "berries", Milestone.Share => "venison",
                         Milestone.Survey => "water_bucket", Milestone.Hang => "Ignition",
+                        Milestone.Pitch => "timber", Milestone.Trace => "Search", Milestone.ReleasePin => "Disarm",
                         Milestone.Dye or Milestone.DyeAgain => "Dye", Milestone.Serve => "yoke", _ => "Sewing"
                     }, o.Alternative);
                 return;

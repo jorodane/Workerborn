@@ -33,6 +33,7 @@ namespace Workerborn
         private DialogueTopicDefinition topic;
         private bool atOpening, smallTalkOpen;
         internal bool AwaitingWorldReply => waitingForWorldReply;
+        private bool systemNotice;
         private bool confirmingRebirth, confirmingEra, waitingForWorldReply, resumeGuideAfterReply;
         private UiActionView nextPage, goBack, previousAnswers, nextAnswers;
         private TMP_Text answerCounter;
@@ -315,7 +316,7 @@ namespace Workerborn
             page = pageCount = 1;
             body.pageToDisplay = 1;
             body.text = passages.Length > 1 ? passages[index].Trim() : passages[index];
-            if (!interaction.IsPeer)
+            if (!interaction.IsPeer && !systemNotice)
                 GameAudio.Speak(speaker.text, body.text);
         }
 
@@ -583,6 +584,7 @@ namespace Workerborn
                 return;
             replyCount = 0;
             completeOnLeave = null;
+            systemNotice = false;
             speaker.text = npc.DisplayName;
             speaker.richText = false;
             body.richText = !interaction.IsPeer;
@@ -591,6 +593,14 @@ namespace Workerborn
             var job = Game.JobFor(npc);
             jobWasOpen = job?.IsOpen(state) == true;
             seenConversationVersion = interaction.Version;
+            if (interaction.Counter >= 0)
+            {
+                jobInfo.SetActive(false);
+                RefreshSharing();
+                Reply("물건 보기", () => Hud.OpenShop(npc));
+                ShowLine(interaction.CounterLine, publish: false);
+                return;
+            }
             if (interaction.IsPeer || interaction.HasSequence)
             {
                 jobInfo.SetActive(false);
@@ -671,7 +681,7 @@ namespace Workerborn
             string response = TopicResponse(action, state, prose);
             if (atOpening && completeOnLeave == null)
                 AddTopicChoices();
-            ShowLine(response);
+            ShowLine(response, publish: !systemNotice);
         }
 
         private bool CampConversation(VillageState state)
@@ -720,7 +730,7 @@ namespace Workerborn
                         null : "도끼로 통나무를 패서 목재 세 개를 모으자.");
                     ShowLine("기둥부터 세우고 불을 밝히자. 목재는 구했어?");
                 }
-                else if (camp.lamps == 0) ShowLine(camp.Built ? "이제 니브도 좀 도와주겠어?" : "막사 옆 자재를 누르면 다음 작업을 할 수 있어.");
+                else if (camp.lamps == 0) ShowLine(camp.Built ? "이제 니브도 좀 도와주겠어?" : "막사 옆에 기둥이랑 천을 챙겨 뒀어. 내가 이쪽을 잡을게.");
                 else return false;
             }
             else if (id == "camphunter" && camp.reported && !camp.CookingDone)
@@ -855,12 +865,31 @@ namespace Workerborn
                 case DialogueAction.EraGuidance:
                     Reply(s.IsSkillLearned(SkillId.SoulGrowth) ? "시대 목표를 받는다" : "영혼의 성장과 시대 목표를 받는다",
                         () => RespondToWorld(CampaignAction.ReceiveEraGoal, resumeGuide: true));
-                    return prose + (s.EraGoal != null ? $"\n<page>\n{s.EraGoal.title}\n{s.EraGoal.description}" : "");
+                    return prose;
                 case DialogueAction.EraProposal:
-                    if (s.CanSubmitEraGoal || s.EraGoalProposed)
+                    if (s.ProjectReady && !s.Commissioned)
                     {
-                        Reply("시대 목표를 완료하고 다음 시대로", () => Game.CompleteEraGoal(npc));
-                        return prose + "\n<page>\n시대가 바뀌면 소지품·장비·골드와 마을 비축량이 초기화됩니다. 시설과 전설의 기록은 유지됩니다.";
+                        string terms = $"선금 {s.ProjectAdvance:N0} Gold 건네기";
+                        Reply(terms, () => RespondToWorld(CampaignAction.CommissionWorks, VillagePrototype.SubjectId(npc)),
+                            s.SpendableGold < s.ProjectAdvance ? $"선금이 {s.ProjectAdvance - s.SpendableGold:N0} Gold 모자란다." : null);
+                        return prose;
+                    }
+                    if (s.ProjectReady && !s.EraMaterialsDelivered) return prose;
+                    if (s.CanSubmitEraGoal || s.EraGoalProposed || s.ProjectReady)
+                    {
+                        string pay = s.ProjectReady ? $"잔금 {s.ProjectBalance:N0} Gold 건네기" : "다음 시대로";
+                        if (!confirmingEra)
+                        {
+                            Reply(pay, () => { confirmingEra = true; Refresh(); },
+                                s.CanSubmitEraGoal || s.EraGoalProposed ? null : "공사 잔금이 모자란다.");
+                            return prose;
+                        }
+                        systemNotice = true;
+                        speaker.text = "시대 전환 확인";
+                        Reply("확인", () => Game.CompleteEraGoal(npc));
+                        Reply("취소", () => { confirmingEra = false; Refresh(); });
+                        return (s.ProjectReady ? $"잔금 {s.ProjectBalance:N0} Gold를 지불합니다.\n" : "") +
+                            "시대를 넘기시겠습니까? 소지품·장비·골드와 마을 비축량이 초기화됩니다. 시설과 전설의 기록은 유지됩니다.";
                     }
                     return prose;
                 case DialogueAction.Foundation:
@@ -876,14 +905,14 @@ namespace Workerborn
                         Reply(s.CanConfirmTimberDelivery ? "납품 완료를 확인한다" : "목재를 납품한다",
                             () => RespondToWorld(CampaignAction.DeliverTimber),
                             s.CanConfirmTimberDelivery || owned > 0 ? null : "납품할 목재가 없다.");
-                    return $"{prose}\n\n누적 납품  {s.TimberDelivered:N0}/{s.TimberRequired:N0}  ·  소지 목재 {owned:N0}";
+                    return prose;
                 case DialogueAction.Job:
                     return JobResponse(s, prose);
                 case DialogueAction.IntroQuest:
                     if (!s.CanClaimIntroQuest)
                         return prose;
                     Reply("보상을 받는다", () => Respond(() => Game.Perform(Game.State.TryClaimIntroQuest), "고생했어. 다음에 또 함께 일하자."));
-                    return $"{prose}\n\n{r.IntroDescription}\n보상  {r.IntroGold} Gold  ·  AP {r.IntroAP}";
+                    return prose;
                 case DialogueAction.Contribution:
                     if (s.CanConfirmExpansion)
                         Reply("확장 준비를 확인한다", () => RespondToWorld(CampaignAction.DonateGold));
@@ -892,8 +921,8 @@ namespace Workerborn
                         if (s.ExpansionQuestActive && s.DonatedGold < s.ExpansionGoldRequired)
                         {
                             int gold = Math.Min(r.DonationGoldStep, s.ExpansionGoldRequired - s.DonatedGold);
-                            Reply($"{gold} Gold 기부", () => RespondToWorld(CampaignAction.DonateGold),
-                                s.Gold < gold ? $"{gold - s.Gold} Gold가 더 필요하다." : null);
+                            Reply($"{gold:N0} Gold 기부", () => RespondToWorld(CampaignAction.DonateGold),
+                                s.Gold < gold ? $"{gold - s.Gold:N0} Gold가 더 필요하다." : null);
                         }
                         if (s.ExpansionQuestActive && s.DonatedPotatoes < s.ExpansionItemsRequired)
                         {
@@ -903,14 +932,12 @@ namespace Workerborn
                                 missing > 0 ? $"{ItemCatalog.Get(r.DonationItemId).Name} {missing}개가 더 필요하다." : null);
                         }
                     }
-                    return $"{prose}\n\n{r.ExpansionDescription}\n자금 {s.DonatedGold:N0}/{s.ExpansionGoldRequired:N0} Gold\n" +
-                        $"{ItemCatalog.Get(r.DonationItemId).Name} {s.DonatedPotatoes:N0}/{s.ExpansionItemsRequired:N0}";
+                    return prose;
                 case DialogueAction.Rest:
                     if (!Game.CanEnterGuestRoom(npc))
                         return "여관 안에서 이야기해 주면 방을 안내해 줄게.";
                     Reply("내 방으로 들어간다", () => Game.EnterGuestRoom(npc));
-                    string wake = Game.IsOnline ? "" : $"\n기상  {VillageClockView.TimeLabel(r.WakeMinute)}";
-                    return $"{prose}{wake}\n\n방에서 침대를 눌러 잠을 청할 수 있다.";
+                    return prose;
                 case DialogueAction.Rebirth:
                     return RebirthResponse(s, prose);
                 case DialogueAction.Legend:
@@ -970,6 +997,8 @@ namespace Workerborn
         {
             if (confirmingRebirth || confirmingEra)
             {
+                systemNotice = true;
+                speaker.text = confirmingEra ? "시대 전환 확인" : "환생 확인";
                 string text = (confirmingEra ? "시대 전환" : "일반 환생") + "\n이번 생의 레벨·능력치·소지품·장비·골드가 초기화됩니다." +
                     $"\n\n스킬 랭크·AP {s.AP}·아르바이트 경력 {s.Career}회는 유지됩니다.";
                 if (confirmingEra)
@@ -984,10 +1013,7 @@ namespace Workerborn
                 Reply("공동 환생", Game.AdvanceEra);
             else
                 Reply("시대 전환", () => { confirmingEra = true; Refresh(); }, s.CanAdvanceEra ? null : "먼저 시대 목표를 달성해야 한다.");
-            return $"{prose}\n\n현재 {s.Era}시대\n" + (s.CanRebirth
-                ? "일반 환생 가능"
-                : $"일반 환생까지 인게임 {Math.Ceiling(s.RebirthMinutesLeft / 60d):N0}시간") +
-                (s.CanAdvanceEra ? "\n시대 퀘스트를 완료했습니다." : "\n시대 퀘스트가 진행 중입니다.");
+            return prose;
         }
 
         private void Respond(Func<bool> operation, string response)

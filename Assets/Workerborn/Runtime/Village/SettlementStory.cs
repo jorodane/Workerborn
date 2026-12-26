@@ -5,7 +5,8 @@ namespace Workerborn
     internal enum WorkSite
     {
         Hearth, Berry, Spring, Cistern, Field, Wood, Copper, Tin, Bank, Kiln,
-        Forge, Drain, Wash, Line, Mill, Loom, Tailor, Table, Store, Survey, Square, Diner, Cloth, Goods
+        Forge, Drain, Wash, Line, Mill, Loom, Tailor, Table, Store, Survey, Square, Diner, Cloth, Goods,
+        Trail, Saddle, Ridge, Caravan, Plain, Well, Depot, Wharf, Offshore, Slab, Channel, Lock, Vault, Lumber, Pier, HarbourYard
     }
 
     internal enum Craft { Decide, Gather, Meter, Strike, Heat, Smelt, Hammer, Temper, Hone, Scrub, Weave, Stitch, Sow, Loom, Trade, Notebook }
@@ -20,7 +21,9 @@ namespace Workerborn
         Colour, Dye, Dry, Sort, Deliver, Simmer, SetTable, Dinner,
         Forage, Chop, TopUp, ExtraTool, Mending, DyeAgain, Bake, Plant, Irrigate, Reap, RestoreMeal,
         WeaveStrap, MendStrap,
-        MarketPlan, Canopy, MarketStands, MarketBell, Hire, Sweep, Display, Listen, Recommend, Ledger, Shop, Notes, Regulars
+        MarketPlan, Canopy, MarketStands, MarketBell, Hire, Sweep, Display, Listen, Recommend, Ledger, Shop, Notes, Regulars,
+        Horse, Pitch, DrawWell, Unload, Transfer, HewTimber, Rod,
+        Chart, Land, Trace, Mechanism, ReleasePin, Seal, Record, Pack, PackDock, UnpackDock
     }
 
     internal sealed class WorkOrder
@@ -195,17 +198,51 @@ namespace Workerborn
         private static readonly WorkOrder[] Market =
         {
             new(Milestone.Hire, WorkSite.Square, Craft.Decide, "bread", "장터의 첫 일감", "라온",
-                "점심 손님이 다 빠져도 일은 남아. 가게마다 손이 모자라거든. 한 건씩 셈해서 바로 줄게.", "장터 아르바이트 맡기"),
+                "반죽에 손을 대자마자 누가 빵을 사러 와. 벌써 세 번이나 손을 씻었어. 잠시만 대신 봐 주겠어?", "장터 아르바이트 맡기"),
             new(Milestone.Sweep, WorkSite.Diner, Craft.Trade, "wooden_bowl", "발자국부터", "라온",
                 "문턱에 묻은 흙이 그릇에까지 튀었네. 손님이 남긴 먼지를 털어 줄래?", "먼지가 쌓인 매대 청소하기"),
             new(Milestone.Display, WorkSite.Cloth, Craft.Trade, "shirt", "빈자리가 보이면", "리에",
-                "진열대가 비면 다 팔린 줄 알고 그냥 돌아가더라. 창고 선반에서 꺼내다 채워 줘. 모자라면 발주도 부탁해.", "창고 물건 진열하기"),
+                "아침에 말린 옷을 아직 못 내놨어. 저렇게 비어 있으면 다 팔린 줄 알고 그냥들 가더라고.", "창고 물건 진열하기"),
             new(Milestone.Listen, WorkSite.Goods, Craft.Trade, "wooden_ladle", "어떤 걸 찾을까?", "핀",
                 "말없이 서 있는 분도 다 사정이 있어. 먼저 말을 걸어 봐. 축제를 준비하는 건지 늘 쓰던 걸 찾는 건지.", "가게를 찾은 손님의 취향 묻기"),
             new(Milestone.Recommend, WorkSite.Diner, Craft.Trade, "bread", "그 사람의 몫", "라온",
                 "지난번에 에다는 뜨거운 국물 대신 빵을 샀어. 밭까지 들고 가려고. 지금 온 손님은 뭘 찾을까?", "손님에게 맞는 상품 추천하기"),
             new(Milestone.Ledger, WorkSite.Square, Craft.Decide, "wooden_bowl", "다음 장날의 약속", "핀",
                 "그분, 다음에도 네가 골라 달라더라. 장부 옆에 이름을 적어 두자. 내일도 청소든 진열이든 일한 만큼 쳐 줄게.", "단골 장부에 첫 줄 적기")
+        };
+
+        private static readonly WorkOrder[] Plains =
+        {
+            new(Milestone.Horse, WorkSite.Caravan, Craft.Decide, "timber", "먼 길의 동반자", "하람",
+                "길을 낸 사람이 네 얘기를 듣는다면 얼마나 기뻐할까. 이 녀석도 저 고개는 나보다 잘 알아. 목덜미를 한번 쓰다듬어 줘.", "밤색 말의 고삐 받기"),
+            new(Milestone.Pack, WorkSite.Caravan, Craft.Decide, "wheat", "고개 너머 첫 끼니", "하람",
+                "저쪽엔 솥 놓을 자리만 있어. 물통은 양쪽에 하나씩, 곡식은 비에 젖지 않게 가운데 묶어 놨어. 그 위에 장작도 좀 얹어 갈래?", "평원으로 갈 짐 싣기"),
+            new(Milestone.Pitch, WorkSite.Plain, Craft.Decide, "timber", "빈 들판에 첫 말뚝", M,
+                "샘 쪽에 솥을 두면 물지게가 가벼워져. 길 쪽이면 수레에서 내려 놓기가 편하고. 어느 쪽에서 먼저 연기가 올라오면 좋겠어?", "샘 가까이", 1, "수레길 옆"),
+            new(Milestone.DrawWell, WorkSite.Well, Craft.Meter, "water_bucket", "이끼가 젖은 틈", B,
+                "돌 밑에서 물이 배어 나와. 밤새 고인 물은 버렸고, 이제 맑은 물이 나기 시작했어. 먼저 한 통만 길어 보자.", "첫 물 3 L 받기", 3000),
+            new(Milestone.Unload, WorkSite.Depot, Craft.Decide, "wooden_bowl", "깨진 그릇 하나 없이", "하람",
+                "무거운 짐은 여기 내려놓자. 솥부터 옮기면 뒤에 오는 사람들한테 따뜻한 걸 내줄 수 있겠지?", "솥과 식재 창고 옮기기"),
+            new(Milestone.Transfer, WorkSite.Hearth, Craft.Decide, "bread", "손님이 걸어올 길", N,
+                "국을 떠서 여기까지 왔더니 장터 사람들은 아직도 옛 자리를 지키고 있더라. 식기 전에 다 같이 먹고 싶은데.", "장터와 작업장 옮기기")
+        };
+
+        private static readonly WorkOrder[] Voyage =
+        {
+            new(Milestone.Chart, WorkSite.Wharf, Craft.Decide, "wooden_bowl", "저쪽 섬에서 온 그릇", "여울",
+                "그릇 바닥에 조개가 붙어 있어. 안쪽에 새긴 건 물길 같고. 저 섬에서 같은 무늬를 본 적 있어. 썰물 때 같이 가 보자.", "조각을 맞대고 항로 찾기"),
+            new(Milestone.Land, WorkSite.Offshore, Craft.Decide, "timber", "사라진 선착장", "여울",
+                "이 돌을 봐. 배를 묶어 둔 밧줄 자국이야. 모래에 묻힌 흔적을 찾을 때는 빛을 옆에서 비추면 잘 보여.", "선착장 흔적 수색하기"),
+            new(Milestone.Trace, WorkSite.Slab, Craft.Decide, "Search", "먼지가 쌓이지 않는 돌", I,
+                "돌판 옆 틈에 가는 줄이 걸려 있다. 서쪽 수로엔 젖은 발자국이 남아 있다. 누군가 저쪽으로 돌아갔을지도 모른다.", "돌판 장치 조사", 1, "발자국을 따라 우회"),
+            new(Milestone.Mechanism, WorkSite.Lock, Craft.Decide, "Search", "울리지 않는 종", "여울",
+                "발판을 누르면 저 추에 매달린 종이 울릴 거야. 해안의 짐승들이 몰려오기 전에 줄이 팽팽한 쪽을 먼저 고정해.", "추의 홈 수색하기"),
+            new(Milestone.ReleasePin, WorkSite.Lock, Craft.Decide, "Disarm", "추를 받칠 쐐기", I,
+                "팽팽한 쪽에 닳은 자국이 있다.", "왼쪽 줄 고정", 1, "오른쪽 줄 고정"),
+            new(Milestone.Seal, WorkSite.Vault, Craft.Decide, "wooden_bowl", "두 길이 만나는 곳", I,
+                "문 안쪽에 물때가 남아 있다. 바깥의 그릇과 같은 무늬다. 이곳은 밀물이 드나들던 물시계였을까?", "수문 안의 유물 꺼내기"),
+            new(Milestone.Record, WorkSite.Wharf, Craft.Decide, "wooden_bowl", "물이 돌아오는 시간", "여울",
+                "이 그릇에 물이 차는 동안 바다가 얼마나 빠지는지 적어 두자. 다음에 누가 저 섬으로 가든, 집으로 돌아올 시간은 알아야 하잖아.", "포구에 조수표 남기기")
         };
 
         internal static readonly WorkOrder Notes = new(Milestone.Notes, WorkSite.Square, Craft.Notebook,
@@ -216,7 +253,7 @@ namespace Workerborn
         internal static readonly WorkOrder MendStrap = new(Milestone.MendStrap, WorkSite.Tailor, Craft.Stitch,
             "Sewing", "두 손이 빈 아침", B, "왼쪽 끈이 자꾸 흘러서 늘 한 손으로 붙들었어. 여기 네 손가락만큼 줄여 박아 볼까?", "멜빵 덧대기", 8);
 
-        internal static WorkOrder[] Chapter(int era) => era switch { 1 => Hunger, 2 => Forge, 3 => Flood, 4 => Market, _ => Array.Empty<WorkOrder>() };
+        internal static WorkOrder[] Chapter(int era) => era switch { 1 => Hunger, 2 => Forge, 3 => Flood, 4 => Market, 5 => Plains, 6 => Voyage, _ => Array.Empty<WorkOrder>() };
 
         internal static readonly WorkOrder[] Jobs =
         {

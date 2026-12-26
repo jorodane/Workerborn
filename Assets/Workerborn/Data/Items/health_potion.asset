@@ -20,7 +20,7 @@ MonoBehaviour:
   width: 1
   height: 1
   maxStack: 10
-  price: 15
+  price: 1500
   healthRestore: 30
   equipmentSlot: 0
   equipmentPart: {fileID: 0}

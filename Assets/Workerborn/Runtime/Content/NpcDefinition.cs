@@ -155,7 +155,7 @@ namespace Workerborn
 
         internal float MealCost(ItemSpec food)
         {
-            float cost = food.Price * .2f;
+            float cost = food.Price * .002f;
             if (preferredFoods != null)
                 for (int i = 0; i < preferredFoods.Length; i++)
                     if (preferredFoods[i] != null && preferredFoods[i].Id == food.Id)

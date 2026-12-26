@@ -146,6 +146,7 @@ namespace Workerborn
             npcs.AddRange(mapRoot.GetComponentsInChildren<VillageInteractable>(true));
             if (!Session.InitializeAuthority(CreateVillageRules(), AuthoredSites(), spawnPoint.position, rebirthZone))
                 return;
+            CreateHarbourFishing();
             ApplyMapEra(Session.AuthorityEra);
             Session.SeedHarvestSites(mapRoot.GetComponentsInChildren<HarvestableCrop>(true));
             InitializeMounts(headless: true);
@@ -282,6 +283,7 @@ namespace Workerborn
                 case CampaignAction.ObserveCampShortage: return Perform(() => State.TryObserveCampShortage(HungryRefugees()));
                 case CampaignAction.ReceiveEraGoal: return ApplyLocalAction(State.TryReceiveEraGoal);
                 case CampaignAction.ContributeEraGoal: return Perform(() => State.TryContributeEraGoal(argument));
+                case CampaignAction.CommissionWorks: return Perform(() => State.TryCommissionWorks(argument));
                 case CampaignAction.ProposeEraGoal: return Perform(() => State.TryProposeEraGoal(argument));
                 case CampaignAction.ClaimHomeBed: return Perform(() => State.TryClaimHomeBed(BedOwnerId(worker), LegendPlayerName, argument));
                 default: return false;

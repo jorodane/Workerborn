@@ -7,11 +7,19 @@ namespace Workerborn
     public sealed partial class VillagePrototype
     {
         private readonly Dictionary<string, VillageMount> mounts = new Dictionary<string, VillageMount>();
+        private GameObject plainsHorse;
         private string parkedMount;
         internal string ParkedMountId => parkedMount;
 
         private void InitializeMounts(bool headless = false)
         {
+            if (settings.plainsHorse != null && plainsHorse == null)
+            {
+                plainsHorse = Instantiate(settings.plainsHorse, mapRoot.transform);
+                plainsHorse.transform.position = SurfacePosition(146, -208);
+                plainsHorse.GetComponent<VillageMount>().AssignPersistentId(Settlement.HorseId);
+                plainsHorse.SetActive(false);
+            }
             foreach (var mount in mapRoot.GetComponentsInChildren<VillageMount>(true))
             {
                 var point = mount.transform.position;

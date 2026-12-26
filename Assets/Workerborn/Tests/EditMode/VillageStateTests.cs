@@ -227,7 +227,7 @@ namespace Workerborn.Tests
             var state = VillageState.Restore(save, rules);
             state.TryAcceptJob();
             Assert.That(state.JobRequirement, Is.EqualTo(10));
-            Assert.That(state.JobReward, Is.EqualTo(75));
+            Assert.That(state.JobReward, Is.EqualTo(7500));
             Assert.That(state.JobExperience, Is.EqualTo(55));
             Assert.That(VillageState.Restore(state.Export(), state.Rules).JobRequirement, Is.EqualTo(10));
         }
@@ -239,7 +239,7 @@ namespace Workerborn.Tests
             int freeCells = state.Inventory.Columns * state.Inventory.Rows - 1;
             Assert.That(state.Inventory.TryAdd(ItemIds.Potato, freeCells * ItemCatalog.Get(ItemIds.Potato).MaxStack), Is.True);
             Assert.That(state.TryBuy(ItemIds.Bread), Is.False);
-            Assert.That(state.Gold, Is.EqualTo(500));
+            Assert.That(state.Gold, Is.EqualTo(50000));
             Assert.That(state.Inventory.Count(ItemIds.Bread), Is.Zero);
         }
 
@@ -281,7 +281,7 @@ namespace Workerborn.Tests
             var state = new VillageState(PrototypeTestContent.Rules());
             foreach (var skill in SkillProgression.All.Where(skill => (int)skill < (int)SkillId.HarvestAcquisition))
                 state.LearnSkill(skill, SkillProgression.IsGathering(skill) && skill != SkillId.Fishing ? 2 : 0);
-            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, 500), Is.True);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, 50000), Is.True);
             var save = state.Export();
             save.level = 3;
             save.totalLevel = 10;
@@ -309,7 +309,7 @@ namespace Workerborn.Tests
             Assert.That(state.Level, Is.EqualTo(3));
             Assert.That(state.CanRebirth, Is.False);
             Assert.That(state.Inventory.Count(ItemIds.Potato), Is.Zero);
-            Assert.That(state.Gold, Is.EqualTo(75));
+            Assert.That(state.Gold, Is.EqualTo(7500));
         }
 
         [Test]
@@ -366,7 +366,7 @@ namespace Workerborn.Tests
             Assert.That(state.CanClaimIntroQuest, Is.False);
             Assert.That(state.TryClaimIntroQuest(), Is.False);
             Assert.That(VillageState.Restore(state.Export(), state.Rules).CanClaimIntroQuest, Is.False);
-            Assert.That(state.Gold, Is.EqualTo(75));
+            Assert.That(state.Gold, Is.EqualTo(7500));
             Assert.That(state.Career, Is.EqualTo(1));
             Assert.That(state.Inventory.Count(ItemIds.Potato), Is.EqualTo(6));
             Assert.That(state.Experience, Is.Zero);
@@ -837,7 +837,7 @@ namespace Workerborn.Tests
             }));
             var state = new VillageState(rules);
             state.LearnSkill(SkillId.UnarmedCombat);
-            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, 15), Is.True);
+            Assert.That(state.Inventory.TryAdd(ItemIds.Gold, 1500), Is.True);
             var save = state.Export();
             save.ap = 10;
             state = VillageState.Restore(save, rules);
@@ -934,7 +934,7 @@ namespace Workerborn.Tests
         [Test]
         public void MealShoppingUsesPreferencesAmongAffordableListings()
         {
-            ItemCatalog.Configure(new[] { new ItemSpec(ItemIds.Egg, "달걀", "", 1, 1, 20, 4, foodFullness: 10) });
+            ItemCatalog.Configure(new[] { new ItemSpec(ItemIds.Egg, "달걀", "", 1, 1, 20, 400, foodFullness: 10) });
             try
             {
                 var seller = new VillageState();
@@ -942,9 +942,9 @@ namespace Workerborn.Tests
                 Assert.That(seller.Inventory.TryAdd(ItemIds.Egg, 1, default, listed: true), Is.True);
                 Assert.That(seller.Inventory.TryAdd(ItemIds.Bread, 1, default, listed: true), Is.True);
                 float Preference(InventoryEntry food) => food.ItemId == ItemIds.Bread ? 0f : 1f;
-                Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 4), Is.True);
+                Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 400), Is.True);
                 Assert.That(seller.FindPersonalShopOffer(buyer, Preference)?.ItemId, Is.EqualTo(ItemIds.Egg));
-                Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 6), Is.True);
+                Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, 600), Is.True);
                 Assert.That(seller.FindPersonalShopOffer(buyer, Preference)?.ItemId, Is.EqualTo(ItemIds.Bread));
             }
             finally
@@ -1181,7 +1181,7 @@ namespace Workerborn.Tests
             Assert.That(state.Inventory.Rows, Is.EqualTo(6));
             Assert.That(state.Equipment[EquipmentSlot.Bag], Is.EqualTo(ItemIds.Bag));
             Assert.That(state.TryBuy(ItemIds.Bag), Is.False);
-            Assert.That(state.Gold, Is.EqualTo(400));
+            Assert.That(state.Gold, Is.EqualTo(40000));
         }
 
         [Test]
@@ -1424,7 +1424,7 @@ namespace Workerborn.Tests
             Assert.That(state.AP, Is.EqualTo(ap));
             Assert.That(state.Career, Is.EqualTo(4));
             Assert.That(state.TotalLevel, Is.EqualTo(total));
-            Assert.That(state.DonatedGold, Is.EqualTo(25));
+            Assert.That(state.DonatedGold, Is.EqualTo(2500));
             Assert.That(state.DonatedPotatoes, Is.EqualTo(5));
         }
 
@@ -1444,7 +1444,7 @@ namespace Workerborn.Tests
             state.TryAcceptJob();
             Assert.That(state.TrySleep(true), Is.True);
             Assert.That(state.Energy, Is.EqualTo(state.StaminaLimit));
-            Assert.That(state.Gold, Is.EqualTo(490));
+            Assert.That(state.Gold, Is.EqualTo(49000));
             Assert.That(state.Minute, Is.EqualTo(360));
             Assert.That(state.Job, Is.EqualTo(JobStatus.Failed));
             Assert.That(state.TryAcceptJob(), Is.False);

@@ -46,7 +46,7 @@ namespace Workerborn.Tests
                 Assert.That(def.InventoryIcon.rect.size, Is.EqualTo(new Vector2(spec.Width * 52 - 6, spec.Height * 52 - 6) * 3), def.Id);
                 Assert.That(def.Icon.rect.size, Is.EqualTo(new Vector2(138, 138)), def.Id);
             }
-            foreach (var order in Enumerable.Range(1, 4).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs)
+            foreach (var order in Enumerable.Range(1, 6).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs)
                 .Append(SettlementStory.WeaveStrap).Append(SettlementStory.MendStrap))
                 Assert.That(WorkshopIcons.Get(order.Icon), Is.Not.Null, order.Title);
         }
@@ -78,6 +78,22 @@ namespace Workerborn.Tests
             {
                 Assert.That(a.EquipmentPart.P09ArmorSet, Is.Not.EqualTo(b.EquipmentPart.P09ArmorSet));
             }
+        }
+
+        [Test]
+        public void CampaignPricesAndPublicWorksUseTheSameSmallCoin()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/RefugeeCampSettings.asset");
+            var coin = settings.FindItem(ItemIds.Gold).ToSpec();
+            Assert.That(coin.Price, Is.EqualTo(1));
+            Assert.That(coin.MaxStack, Is.EqualTo(100000));
+            Assert.That(settings.FindItem(ItemIds.Bread).ToSpec().Price, Is.EqualTo(1000));
+            Assert.That(settings.FindItem(ItemIds.Timber).ToSpec().Price, Is.EqualTo(300));
+            var story = AssetDatabase.LoadAssetAtPath<CampaignStoryDefinition>("Assets/Workerborn/Data/Quests/RefugeeJourney.asset");
+            var goals = story.Rules.eraGoals.Where(goal => goal.Commission).ToArray();
+            Assert.That(goals.Select(g => g.Cost(1)), Is.EqualTo(new[] { 8000, 24000 }));
+            Assert.That(goals.Select(g => g.Site), Is.EqualTo(new[] { WorkSite.Trail, WorkSite.HarbourYard }));
+            Assert.That(goals.All(g => g.IsConfigured && g.managerId == "campcook"), Is.True);
         }
 
         [Test]

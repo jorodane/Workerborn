@@ -6,7 +6,7 @@ namespace Workerborn
     public enum SkillId
     {
         Harvesting = 0, Woodcutting = 1, Carving = 2, UnarmedCombat = 3, EggGathering = 4, Fishing = 5,
-        HarvestAcquisition = 6, SoulGrowth = 8, CriticalHit = 9, Lifting = 10, Throwing = 11, RestMaster = 12, Ignition = 13
+        HarvestAcquisition = 6, SoulGrowth = 8, CriticalHit = 9, Lifting = 10, Throwing = 11, RestMaster = 12, Ignition = 13, Search = 14, Disarm = 15
     }
 
     public enum SkillEffect
@@ -56,12 +56,12 @@ namespace Workerborn
         public const int MaxRank = 100;
         public const int RanksPerGrade = 10;
         // Numeric IDs are a save contract, even when a skill is retired.
-        internal const int SlotCount = (int)SkillId.Ignition + 1;
+        internal const int SlotCount = (int)SkillId.Disarm + 1;
         public static IReadOnlyList<SkillId> All { get; } = Array.AsReadOnly(new[]
         {
             SkillId.Harvesting, SkillId.Woodcutting, SkillId.Carving, SkillId.UnarmedCombat, SkillId.EggGathering, SkillId.Fishing,
             SkillId.HarvestAcquisition, SkillId.SoulGrowth, SkillId.CriticalHit,
-            SkillId.Lifting, SkillId.Throwing, SkillId.RestMaster, SkillId.Ignition
+            SkillId.Lifting, SkillId.Throwing, SkillId.RestMaster, SkillId.Ignition, SkillId.Search, SkillId.Disarm
         });
         private static readonly SkillProgression[] defaults =
         {
@@ -98,7 +98,9 @@ namespace Workerborn
                 new SkillRankEffect(0, 0, SkillEffect.SeatedRecoveryPercent, 20),
                 new SkillRankEffect(1, MaxRank, SkillEffect.SeatedRecoveryPercent, 1)
             }),
-            new SkillProgression(SkillId.Ignition, "점화", Array.Empty<SkillRankEffect>())
+            new SkillProgression(SkillId.Ignition, "점화", Array.Empty<SkillRankEffect>()),
+            new SkillProgression(SkillId.Search, "수색", Array.Empty<SkillRankEffect>()),
+            new SkillProgression(SkillId.Disarm, "함정 해체", Array.Empty<SkillRankEffect>())
         };
 
         private readonly SkillRankEffect[] effects;

@@ -73,7 +73,7 @@ namespace Workerborn
                 }
                 layout.DrawMarket(task.Order.Site, state, hover, receiptUntil > Time.unscaledTime ? receipt : null, hud.Owner.LegendPlayerId);
             }
-            else layout.Draw(task, state.Town, hover, task.Order.Id == Milestone.RestoreMeal && state.CannotEatAtTable);
+            else layout.Draw(task, state.Town, hover, state.WorkBlock(task.Order));
             int i = 0;
             foreach (var mark in layout.Art)
             {

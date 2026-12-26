@@ -5,24 +5,24 @@ namespace Workerborn
     [Serializable]
     public struct MarketStock
     {
-        public int shelf, store, demand, pending, sold;
+        public int shelf, store, demand, sold;
         internal bool Valid => shelf is >= 0 and <= MarketState.Slots && store is >= 0 and <= 12 &&
-            demand is >= 0 and <= 8 && pending is >= 0 and <= 3 && pending + store <= 12 && sold is >= 0 and <= 999999;
+            demand is >= 0 and <= 8 && sold is >= 0 and <= 999999;
     }
 
     [Serializable]
     public struct MarketVisit
     {
         // A person's trip has one destination and one budget, even if several players are serving.
-        public int hunger, clothing, household, purse, shop, questions;
+        public int hunger, clothing, household, purse, shop, questions, waited;
         public double departed;
         public bool sold;
         internal bool Valid => hunger is >= 0 and <= 120 && clothing is >= 0 and <= 120 &&
-            household is >= 0 and <= 120 && purse is >= 0 and <= 120 && shop is >= -1 and < 3 &&
-            questions is >= 0 and <= 7 && departed >= 0 && double.IsFinite(departed);
+            household is >= 0 and <= 120 && purse is >= 0 and <= 12000 && shop is >= -1 and < 3 &&
+            waited is >= 0 and <= MarketState.Checkout && questions is >= 0 and <= 7 && departed >= 0 && double.IsFinite(departed);
     }
 
-    internal enum MarketAction { Sweep, FillA, FillB, OrderA, OrderB, BuyA, BuyB, Taste, Fashion, Budget, OfferA, OfferB }
+    internal enum MarketAction { Sweep, FillA, FillB, Taste = 7, Fashion, Budget, OfferA, OfferB }
 
     [Serializable]
     public sealed partial class MarketState
@@ -64,6 +64,10 @@ namespace Workerborn
             return n == 0 ? "아직 이야기를 나누지 못했다." : $"{meal}    /    {cloth}    /    {tool}    /    {style}";
         }
         public double nextTick;
+        internal const int MaxWages = 999999900;
+        internal const int BaseSalePay = 400, RegularBonus = 100, DisplayPay = 100;
+        internal int SweepPay(int shop) => dust[shop] >= 3 ? 200 : dust[shop] > 0 ? 100 : 0;
+        internal int SalePay => BaseSalePay + (KnowsCustomers ? RegularBonus : 0);
         public int jobs, wages;
         public bool swept, displayed, served;
         internal void Record(Milestone task)
@@ -89,7 +93,7 @@ namespace Workerborn
             get
             {
                 if (stock?.Length != Items.Length || dust?.Length != 3 || visits?.Length != People.Length || notes?.Length != People.Length ||
-                    !double.IsFinite(nextTick) || nextTick <= 0 || jobs is < 0 or > 999999 || wages is < 0 or > 9999999) return false;
+                    !double.IsFinite(nextTick) || nextTick <= 0 || jobs is < 0 or > 999999 || wages is < 0 or > MaxWages) return false;
                 foreach (var row in stock) if (!row.Valid) return false;
                 foreach (int n in notes) if (n is < 0 or > 15) return false;
                 foreach (int d in dust) if (d is < 0 or > 6) return false;
@@ -113,7 +117,7 @@ namespace Workerborn
                 m.stock[i] = new MarketStock { shelf = i == 2 ? 1 : 2, store = 3 };
             for (int i = 0; i < m.visits.Length; i++)
                 m.visits[i] = new MarketVisit { shop = -1, hunger = 93 - i * 13, clothing = 42 + i * 10,
-                    household = 40 + i * 12, purse = 28 + i * 5 };
+                    household = 40 + i * 12, purse = 2800 + i * 500 };
             return m;
         }
 
@@ -139,7 +143,7 @@ namespace Workerborn
             return -1;
         }
 
-        internal int Price(int i) => Math.Max(1, ItemCatalog.Get(Items[i]).Price + stock[i].demand / 3);
+        internal int Price(int i) => Math.Max(1, ItemCatalog.Get(Items[i]).Price + stock[i].demand / 3 * 100);
         private static int Trend(int day, int shop) => ((day - 1) / 3 + shop) % 2;
         internal string News(int day, VillageDate date) =>
             $"{date.FestivalName ?? date.SeasonName}   ·   요즘은 {Name(Trend(day, 1) + 2)} 차림이 자주 보인다.";
@@ -162,7 +166,7 @@ namespace Workerborn
             var p = People[who];
             int preferred = Preference(who, v.shop, day, date);
             if (question == MarketAction.Budget)
-                return $"오늘 쓸 돈은 {v.purse} Gold야. " + (v.purse < Price(preferred) ? "모자라면 다음에 올게." : "값만 맞으면 지금 사 갈게.");
+                return $"오늘 쓸 돈은 {v.purse:N0} Gold야. " + (v.purse < Price(preferred) ? "모자라면 다음에 올게." : "값만 맞으면 지금 사 갈게.");
             if (question == MarketAction.Fashion)
             {
                 string trend = p.fashion >= 4 ? "다들 쓰는 걸 보면 나도 한번 써 보고 싶어." :
@@ -192,11 +196,9 @@ namespace Workerborn
 
         internal int Wanted(int i, int day, SeasonalCalendarRules calendar) =>
             Math.Min(12, calendar.StockTarget(day, Slots + 1 + stock[i].demand / 2 + (Post(i / 2).favoured == i % 2 + 1 ? 1 : 0)));
-        internal bool CanOrder(int i, int day, SeasonalCalendarRules calendar) => stock[i].pending == 0 &&
-            stock[i].shelf + stock[i].store < Wanted(i, day, calendar);
 
         // No work or UI command starts a visit. The same clock drives unattended and staffed shops.
-        internal void Tick(Settlement town, SeasonalCalendarRules calendar)
+        internal void Tick(Settlement town, SeasonalCalendarRules calendar, Func<string, FirePoint?> locate, (float x, float z) origin)
         {
             double now = nextTick;
             nextTick += Interval;
@@ -204,18 +206,44 @@ namespace Workerborn
             var date = calendar.DateAt(day);
             long tick = (long)(now / Interval);
             TickOrders(now, town.Working);
-            for (int k = 0; k < 3; k++) RunErrand(town, k, now, minute, tick);
+            for (int k = 0; k < 3; k++)
+            {
+                ref var post = ref posts[k];
+                if (post.Staffed && now >= post.coveredUntil && Visitor(k, now - Interval) < 0)
+                {
+                    post.staff = post.staffName = null;
+                    post.coveredUntil = 0;
+                }
+                RunErrand(town, k, now, minute, tick);
+            }
             int occupied = 0;
             for (int who = 0; who < visits.Length; who++)
             {
                 ref var v = ref visits[who];
-                if (town.Working && tick % 6 == 0) v.purse = Math.Min(120, v.purse + 5);
+                if (town.Working && tick % 6 == 0) v.purse = Math.Min(12000, v.purse + 500);
                 if (v.shop < 0) continue;
                 double t = now - v.departed;
                 if (t >= Return) { v.shop = -1; continue; }
                 occupied |= 1 << v.shop;
                 if (t >= Walk && t < Walk + Interval) dust[v.shop] = Math.Min(6, dust[v.shop] + 1);
-                if (t >= Checkout && !v.sold && town.Working)
+                if (v.sold || !town.Working || t < Walk) continue;
+                ref var post = ref posts[v.shop];
+                bool served = Attendant(v.shop, town.Point(Site(v.shop), origin), locate) != null;
+                v.waited = served ? 0 : Math.Min(Checkout, v.waited + Interval);
+                if (t >= Checkout && !served)
+                {
+                    // A missed sale, not a boundary crossing, ends the shift.
+                    if (v.waited >= 60 && post.Staffed)
+                    {
+                        post.failed = post.staff;
+                        post.failureAt = now;
+                        post.latest = $"{People[who].name}의 발길이 끊겼다. 매대가 비어 있었다.";
+                        post.staff = post.staffName = null;
+                        post.coveredUntil = 0;
+                    }
+                    continue;
+                }
+                if (t >= Checkout)
                 {
                     int i = Preference(who, v.shop, day, date);
                     if (Available(i) > 0 && v.purse >= Price(i)) Sell(i, who);
@@ -229,7 +257,7 @@ namespace Workerborn
             {
                 int who = (int)((tick + n) % visits.Length);
                 ref var v = ref visits[who];
-                if (v.shop >= 0 || Waiting(who)) continue;
+                if (v.shop >= 0 || Waiting(who) || Relieving(who)) continue;
                 v.hunger = Math.Min(120, v.hunger + (minute >= 660 && minute < 780 || minute >= 1020 && minute < 1140 ? 10 : 4));
                 v.clothing = Math.Min(120, v.clothing + (date.IsFestival || date.Season == VillageSeason.Samhain ? 3 : 2));
                 v.household = Math.Min(120, v.household + (date.Festival == FestivalPhase.Preparation ? 5 : 2));
@@ -247,7 +275,7 @@ namespace Workerborn
                 if ((town.era > 4 || town.Past(Milestone.Ledger)) && Book(shop, who, now, day, date, tick)) continue;
                 v.shop = shop;
                 v.departed = now;
-                v.questions = 0;
+                v.questions = v.waited = 0;
                 v.sold = false;
             }
 
@@ -258,27 +286,15 @@ namespace Workerborn
                 ref var row = ref stock[i];
                 if (tick % 18 == 0) row.demand = Math.Max(0, row.demand - 1);
                 if (tick % 3 != 0) continue;
-                if (row.pending > 0 && posts[i / 2].accounts > 0)
-                {
-                    posts[i / 2].accounts--;
-                    row.store++;
-                    row.pending--;
-                }
-                if (row.pending > 0 && (posts[i / 2].vacant || !town.MarketWork) && Produce(town, i / 2))
-                {
-                    row.store += row.pending;
-                    row.pending = 0;
-                }
-                if (row.shelf == 0 && row.store > 0) { row.store--; row.shelf++; }
-                if (CanOrder(i, day, calendar) && (row.shelf + row.store <= 1 || tick % 12 == 0))
-                    row.pending = Math.Min(2, Wanted(i, day, calendar) - row.shelf - row.store);
+                if (row.shelf == 0 && row.store > 0 && !posts[i / 2].Away && !posts[i / 2].Assigned)
+                { row.store--; row.shelf++; }
             }
         }
 
         private static bool Produce(Settlement town, int shop)
         {
-            if (shop == 0 && town.grain >= 1) { town.grain--; return true; }
-            if (shop == 1 && town.water >= 300) { town.water -= 300; return true; }
+            if (shop == 0 && town.grain >= 1 && town.water >= 300 && town.wood > 0) { town.grain--; town.water -= 300; town.wood--; return true; }
+            if (shop == 1 && town.fabric > 0) { town.fabric--; return true; }
             if (shop == 2 && town.wood >= 1) { town.wood--; return true; }
             return false;
         }

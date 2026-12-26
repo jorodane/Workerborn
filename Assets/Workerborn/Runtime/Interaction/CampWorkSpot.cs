@@ -9,8 +9,9 @@ namespace Workerborn
         internal string Title, Verb;
         internal Action Use, Alternate;
         internal string AlternateVerb;
+        internal Func<string> AlternateBlocked;
         internal Vector3? Footing;
-        internal bool Stock, Quiet;
+        internal bool Stock, Quiet, MaterialPile;
         public override bool CanInteract => base.CanInteract && Use != null;
         public override bool CanTarget => CanInteract;
         public override bool ShowNameByDefault => !Quiet;
@@ -27,7 +28,7 @@ namespace Workerborn
         public override void AddContextActions(VillagePrototype village, List<WorldContextAction> actions)
         {
             base.AddContextActions(village, actions);
-            if (Alternate != null) actions.Add(new WorldContextAction(AlternateVerb, Alternate));
+            if (Alternate != null) actions.Add(new WorldContextAction(AlternateVerb, Alternate, blockedReason: AlternateBlocked));
             if (!Stock) return;
             void Store(string id, int kind) => actions.Add(new WorldContextAction(ItemCatalog.Get(id).Name + " 넣기",
                 () => village.Worker.CommandApproach(this, () => village.PerformWorld(CampaignAction.HelpCamp, "supply", kind)),

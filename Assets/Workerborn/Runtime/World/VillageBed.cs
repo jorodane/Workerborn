@@ -89,7 +89,7 @@ namespace Workerborn
             base.AddContextActions(village, actions);
             if (sharedBed || HomeId != null)
                 return;
-            actions.Add(new WorldContextAction($"푹 쉬기 ({village.State.Rules.RoomPrice} Gold)", () =>
+            actions.Add(new WorldContextAction($"푹 쉬기 ({village.State.Rules.RoomPrice:N0} Gold)", () =>
             {
                 var worker = village.Worker;
                 if (BeginInteraction(worker))

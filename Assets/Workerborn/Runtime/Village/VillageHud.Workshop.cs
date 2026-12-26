@@ -22,11 +22,17 @@ namespace Workerborn
             if (order.Game == Craft.Trade && !serve)
             {
                 if (!state.CommerceOpen || !state.TownActive) return;
+                int k = MarketState.Index(order.Site);
+                var attendant = game.AtCounter(k);
+                if (attendant == null) { ShowToast("주변에 점원이 없다."); return; }
+                game.Worker.StopWorkForConversation();
+                CloseWorldContext();
+                dialogueInteraction = game.StartConversation(game.Worker, attendant, replace: true);
+                if (dialogueInteraction == null) return;
+                dialogueInteraction.MeetKeeper(k);
+                DialogueStartedInReach = true;
                 StartShot(order, target);
-                dialogueInteraction = new ConversationInteraction(game, game.Worker, null, null);
-                dialogueInteraction.OpenCounter(MarketState.Index(order.Site));
-                ShowTradeWindows();
-                if (!IsShopOpen) CloseDialogue();
+                (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(dialogueInteraction, null);
                 return;
             }
             trial = new Handwork(order, state.Town);
@@ -43,7 +49,7 @@ namespace Workerborn
             {
                 int shop = MarketState.Index(order.Site);
                 var post = state.Town.market.Post(shop);
-                if (!post.vacant && state.Town.Working && post.coveredUntil <= state.WorldMinute)
+                if (!post.Staffed && post.keeper != game.LegendPlayerId && state.Town.Working)
                     ServeMarket(state.ServiceCommand("cover", shop), 0);
             }
         }
@@ -67,7 +73,8 @@ namespace Workerborn
         private void UpdateCounterShot()
         {
             if (targetStation == null || workShot == null || game == null || game.IsWorldTransitioning ||
-                !game.State.TownActive || game.State.Town.market == null || !IsShopOpen ||
+                !game.State.TownActive || game.State.Town.market == null ||
+                dialogueTarget == null || game.AtCounter(dialogueInteraction.Counter) != dialogueTarget ||
                 (game.Worker.StandingPosition - targetStation.position).sqrMagnitude > 16f)
             {
                 CloseDialogue();
@@ -98,6 +105,11 @@ namespace Workerborn
             {
                 CloseHandwork();
                 return;
+            }
+            if (live.Game == Craft.Trade && !game.AwaitingWorldCommand)
+            {
+                var p = game.State.Town.market.Post(MarketState.Index(live.Site));
+                if (p.staff != game.LegendPlayerId && p.keeper != game.LegendPlayerId) { CloseHandwork(); return; }
             }
             approachTime += Time.unscaledDeltaTime;
             float t = Mathf.SmoothStep(0, 1, approachTime / .42f);

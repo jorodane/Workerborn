@@ -128,7 +128,7 @@ namespace Workerborn.Tests
             rules.JobTiers = new[] { new JobTier(0, 12, 90, 70) };
             var restored = VillageState.Restore(state.Export(), rules);
             Assert.That(restored.JobRequirement, Is.EqualTo(6));
-            Assert.That(restored.JobReward, Is.EqualTo(45));
+            Assert.That(restored.JobReward, Is.EqualTo(4500));
             var next = new VillageState(rules);
             next.AdvanceTime(1f);
             Assert.That(next.Minute, Is.EqualTo(610));

@@ -196,6 +196,39 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void LegacyWorldAndWalletUseTheSameCoinUnitAfterEachReload()
+        {
+            var rules = Rules();
+            var campaign = new VillageCampaign(rules, Sites, 0, 0);
+            Assert.That(campaign.Connect("one", "A", out var profile), Is.True);
+            Incarnate(campaign, "one");
+            var record = campaign.Export();
+            record.world.goldUnit = 0;
+            record.world.donatedGold = 25;
+            var character = record.profiles.Single().character;
+            character.goldUnit = 0;
+            var bag = new GridInventory(character.inventoryColumns, character.inventoryRows);
+            Assert.That(bag.TryAdd(ItemIds.Gold, 1000), Is.True);
+            character.inventory = bag.Export();
+            character.pendingPurchase = new CursorItemSave { itemId = ItemIds.Gold, quantity = 7, splitFromInventory = true };
+            character.drops = new[] { new GroundDropSave { itemId = ItemIds.Gold, quantity = 9 } };
+            character.characters = new[] { new CharacterSave { inventory = bag.Export() } };
+            for (int round = 0; round < 2; round++)
+            {
+                campaign = new VillageCampaign(rules, Sites, 0, 0, record);
+                record = campaign.Export();
+                var saved = record.profiles.Single().character;
+                Assert.That(saved.donatedGold, Is.EqualTo(2500));
+                Assert.That(record.world.donatedGold, Is.EqualTo(2500));
+                Assert.That(saved.inventory.Single().quantity, Is.EqualTo(100000));
+                Assert.That(saved.characters.Single().inventory.Single().quantity, Is.EqualTo(100000));
+                Assert.That(saved.pendingPurchase.quantity, Is.EqualTo(700));
+                Assert.That(saved.drops.Single().quantity, Is.EqualTo(900));
+                Assert.That(saved.goldUnit, Is.EqualTo(100));
+            }
+        }
+
+        [Test]
         public void MissingGarmentStaysInStorageAcrossReconnectionWithoutAllowingUnknownLiveEquipment()
         {
             var rules = Rules();

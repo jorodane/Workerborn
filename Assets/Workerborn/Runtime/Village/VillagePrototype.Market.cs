@@ -9,6 +9,45 @@ namespace Workerborn
         private readonly Transform[] displays = new Transform[MarketState.Slots * 6];
         private readonly Dictionary<(WorkSite, int), Vector3[]> shopRoutes = new();
 
+        private double lastFailure;
+        private int previousMarketEra;
+        private FirePoint? Presence(string id)
+        {
+            var person = ResolveConversationActor(id);
+            return person != null && worker.SharesMap(person.StandingPosition) ?
+                new FirePoint(person.StandingPosition.x, person.StandingPosition.z) : null;
+        }
+
+        internal VillageInteractable AtCounter(int k)
+        {
+            if (!State.TownActive || State.Town.market is not MarketState m || !State.Town.Working) return null;
+            var site = MarketState.Site(k);
+            string id = m.Attendant(k, State.WorkPoint(site), Presence);
+            if (id == null || id == LegendPlayerId) return null;
+            if (id.Length != 0) return ResolveConversationActor(id)?.GetComponent<VillageInteractable>();
+            var start = m.Post(k).vacant ? MarketState.People[MarketState.Relief(k)].home : site;
+            return artisans.TryGetValue(start, out var clerk) && clerk.TryGetComponent<MarketKeeper>(out var keeper) &&
+                keeper.CanInteract && (keeper.transform.position - SitePoint(site)).sqrMagnitude <= 11 ? keeper : null;
+        }
+
+        internal string CoverBlock(int k)
+        {
+            if (State.Town?.market is not MarketState m || !State.Town.MarketWork) return "지금은 쉴 때다.";
+            var p = m.Post(k);
+            if (p.keeper == LegendPlayerId || p.staff == LegendPlayerId) return null;
+            if (p.Staffed) return "다른 사람이 매대를 맡고 있다.";
+            foreach (var other in m.posts)
+                if (other.staff == LegendPlayerId) return "이미 맡은 매대가 있다.";
+            return AtCounter(k) == null ? "주변에 점원이 없다." : null;
+        }
+
+        internal void ApproachCounter(int k, bool serve)
+        {
+            var site = MarketState.Site(k);
+            if (TownSpot(site) is not { } spot || !CounterFooting(spot.transform.position, serve, out var stand)) return;
+            worker.CommandApproachAt(spot, stand, () => OpenStation(site, serve));
+        }
+
         private void DressMarketStall(Transform root, int shop)
         {
             if (settings.marketStalls == null || shop >= settings.marketStalls.Length) return;
@@ -46,8 +85,24 @@ namespace Workerborn
                 var site = MarketState.Site(k);
                 if (!artisans.TryGetValue(site, out var clerk)) continue;
                 var post = market.Post(k);
+                if (previousMarketEra != State.Era) { lastFailure = 0; previousMarketEra = State.Era; }
+                if (post.failed == LegendPlayerId && post.failureAt > lastFailure)
+                {
+                    lastFailure = post.failureAt;
+                    hud.ShowToast($"아르바이트 실패 · {market.Title(k)}에서 손님이 기다리다 돌아갔다.");
+                }
                 if (clerk.gameObject.activeSelf == post.vacant) clerk.gameObject.SetActive(!post.vacant);
-                if (post.vacant) continue;
+                var relief = MarketState.People[MarketState.Relief(k)].home;
+                if (artisans.TryGetValue(relief, out var substitute))
+                    substitute.GetComponent<MarketKeeper>().Present = false;
+                if (post.vacant)
+                {
+                    if (post.Assigned || substitute == null) continue;
+                    clerk = substitute;
+                }
+                var keeper = clerk.GetComponent<MarketKeeper>();
+                keeper.Shop = k;
+                keeper.Present = !post.Away && State.Town.Working;
                 var center = SitePoint(site);
                 var start = center + Vector3.forward * .88f;
                 if (!post.Away)
@@ -86,6 +141,7 @@ namespace Workerborn
                 }
                 if (v.shop < 0)
                 {
+                    if (market.Relieving(i)) continue;
                     var origin = SitePoint(home) + Vector3.forward * 1.1f;
                     actor.transform.SetPositionAndRotation(SurfacePosition(origin.x, origin.z), Quaternion.Euler(0, 180, 0));
                     actor.SetAction((int)(State.Town.Working ? WorkerMotion.Work : WorkerMotion.GroundSit));
