@@ -16,6 +16,14 @@ namespace Workerborn
         [SerializeField] private WorldMilestone[] worldProgress;
         [SerializeField] private KitchenDefinition kitchen;
         [Header("Ignition")]
+        [SerializeField] internal AnimalCombatProfile hillDeer;
+        [SerializeField] internal GameObject deerModel;
+        [SerializeField] internal GameObject bearModel;
+        [SerializeField] internal GameObject campTable;
+        [SerializeField] internal GameObject campCrate;
+        [SerializeField] internal GameObject campBag;
+        [SerializeField] internal GameObject campLamp;
+        [SerializeField] internal GameObject campKnife;
         [SerializeField] private GameObject campfirePrefab;
         [SerializeField] private GameObject fireEffect, cookingStand, cookingPot;
         [SerializeField] private IgnitionRecipe[] ignitionRecipes;

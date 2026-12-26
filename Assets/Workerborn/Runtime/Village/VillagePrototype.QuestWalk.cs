@@ -281,7 +281,7 @@ namespace Workerborn
             string well = FindInteraction(VillageRole.Shrine)?.DisplayName ?? "시대 전환 장소";
             QuestProgress.Read(State, LegendPlayerId, Provider(VillageQuestPage.FirstWork), well, progress,
                 Provider(VillageQuestPage.FarmJob), Provider(VillageQuestPage.FarmFoundation), Provider(VillageQuestPage.Expansion),
-                EraManager?.DisplayName ?? "관리자", CampLeader?.DisplayName ?? "캠프 대표");
+                EraManager?.DisplayName ?? "관리자", CampLeader?.DisplayName ?? "캠프 대표", LightingCampFire);
             AppendQuestWalkObjectives(progress);
         }
 
@@ -355,7 +355,7 @@ namespace Workerborn
             // Pause the same cue until the party is back in earshot, including at the rest site.
             AdvanceWalkTrail();
             MatchPartyPace(interaction);
-            bool outOfRange = hud.IsCurrentDialogue(interaction) && !InWalkSpeechRange(interaction.Partner);
+            bool outOfRange = (trailCheckpoint != null || hud.IsCurrentDialogue(interaction)) && !InWalkSpeechRange(interaction.Partner);
             returningToParty = outOfRange && !catchingUp;
             if (outOfRange)
             {
@@ -379,8 +379,15 @@ namespace Workerborn
             var gate = checkpoint != null && checkpoint.Rescues.Length > 0
                 ? UpdateWalkRescue(interaction, checkpoint, progress.nextLine) : WalkGate.Continue;
             if (gate == WalkGate.Continue && WaitingForTrailCue(checkpoint, progress.nextLine))
+            {
+                // Reading time runs during travel, so crossing a cue can actually
+                // start the next line instead of starting a second waiting period.
+                if (walkSpeechRevision != interaction.SequenceLineRevision) ResetWalkSpeech(interaction);
+                walkSpeechSeconds += Time.unscaledDeltaTime;
                 gate = WalkGate.Action;
+            }
             interaction.BlockWalkLine(gate == WalkGate.Action);
+            if (gate == WalkGate.Next && trailCheckpoint != null) AdvanceWalkSpeech(interaction);
             if (gate != WalkGate.Continue) return;
             if (checkpoint == null || progress.nextLine < checkpoint.RequiredLineCount ||
                 !State.PassQuestWalkCheckpoint(progress, checkpoint.RequiredLineCount,
@@ -388,7 +395,7 @@ namespace Workerborn
                     WalkCompanionsArrived(walk, interaction.Partner),
                     checkpoint.RequirementsMet(State, target.CurrentActivity, quest.DialogueStage(State))))
             {
-                if (NearbyWalkSpeech == interaction || PresentedWalk?.AutoAdvance == true && interaction.HasWalkLineToConfirm)
+                if (interaction.HasWalkLineToConfirm && (trailCheckpoint != null || NearbyWalkSpeech == interaction || PresentedWalk?.AutoAdvance == true))
                     AdvanceWalkSpeech(interaction);
                 return;
             }
@@ -438,7 +445,9 @@ namespace Workerborn
             if (walkSpeechRevision != interaction.SequenceLineRevision)
                 ResetWalkSpeech(interaction);
             walkSpeechSeconds += Time.unscaledDeltaTime;
-            if (walkSpeechSeconds < ConversationInteraction.ReadingSeconds(interaction.Line) ||
+            float read = ConversationInteraction.ReadingSeconds(interaction.Line);
+            if (trailCheckpoint != null) read = Mathf.Clamp(read * .56f, 1.5f, 3.5f);
+            if (walkSpeechSeconds < read ||
                 hud.IsCurrentDialogue(interaction) && !hud.WalkLineVisible)
                 return;
             AdvanceWalkLine(interaction);

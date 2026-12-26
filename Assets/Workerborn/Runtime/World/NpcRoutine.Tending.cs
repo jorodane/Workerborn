@@ -85,7 +85,7 @@ namespace Workerborn
             if (!character.InReach(stand, atPot ? .16f : .03f))
             {
                 character.SetDutyDirection(null);
-                character.CommandMove(stand, walk: true, precise: !atPot);
+                character.CommandMove(stand, walk: atPot, precise: !atPot);
                 if (!atPot && character.Action != WorkerAction.Moving) visit++;
                 return true;
             }
@@ -98,7 +98,7 @@ namespace Workerborn
             }
             if (character.SitOnGround(closeWork: !atPot))
             {
-                float duration = atPot ? 3f : 5f;
+                float duration = atPot ? 3f : 12f;
                 careUntil = Time.time + duration;
                 character.GetComponent<WorkerAnimation>()?.ReachWhileSeated(duration, shoulder, workPoint);
             }

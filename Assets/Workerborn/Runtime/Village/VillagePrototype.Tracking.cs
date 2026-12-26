@@ -38,7 +38,9 @@ namespace Workerborn
             return page switch
             {
                 VillageQuestPage.EraGoal => s.HasEraQuest && !s.EraGoalProposed,
-                VillageQuestPage.CampWork => s.IsPrologue && (s.CampStage == CampPhase.Establish || s.PreparingSupper || s.CanMakeWish),
+                VillageQuestPage.CampShelter => s.BuildingCamp && !s.Camp.Built,
+                VillageQuestPage.CampKitchen => s.BuildingCamp && !s.Camp.CookingDone,
+                VillageQuestPage.CampWork => !s.BuildingCamp && s.IsPrologue && (s.CampStage == CampPhase.Establish || s.PreparingSupper || s.CampMorning || s.CanMakeWish),
                 VillageQuestPage.FirstWork => s.Rules.HasIntroQuest && s.FarmAvailable && s.IntroAccepted && !s.IntroClaimed,
                 VillageQuestPage.Expansion => s.ExpansionQuestActive || s.FarmUpgradePending,
                 VillageQuestPage.FarmFoundation => !s.FarmAvailable,
@@ -70,10 +72,16 @@ namespace Workerborn
                             HarvestTrackingTarget(row.itemId) is { } resource)
                             return resource;
                     return null;
+                case VillageQuestPage.CampShelter:
+                    return s.Camp.barracks ? workTarget : CampLeader;
+                case VillageQuestPage.CampKitchen:
+                    return KitchenTarget();
                 case VillageQuestPage.CampWork:
                     if (!s.HasJourneyStory || !s.IsPrologue)
                         return null;
+                    if (LightingCampFire) return null;
                     if (s.CanMakeWish) return StoryRelic;
+                    if (s.MakingBeds || s.CampMorning || s.ExtendedCamp && s.CanRestAtHearth) return ProjectTarget();
                     if (s.CanReclaimFire || s.CanDeferSupper) return CampLeader;
                     if (s.PreparingSupper)
                     {
@@ -161,13 +169,33 @@ namespace Workerborn
             if (State.CanSubmitEraGoal && npc == EraManager)
                 yield return (QuestProgress.KeyFor(VillageQuestPage.EraGoal), State.EraGoal.title, QuestNpcMark.TurnIn);
 
+            if (State.CampMorning && !State.CanMakeWish)
+            {
+                string subject = SubjectId(npc);
+                if (State.BuildingCamp)
+                {
+                    if (subject == "campcook" && !State.Camp.barracks)
+                        yield return (QuestProgress.KeyFor(VillageQuestPage.CampShelter), "간이 막사 건설", QuestNpcMark.Available);
+                    if (subject == "camphunter" && !State.Camp.kitchen)
+                        yield return (QuestProgress.KeyFor(VillageQuestPage.CampKitchen), "야외 조리장 건설", QuestNpcMark.Available);
+                }
+                else if (subject == State.CampContact)
+                {
+                    bool waiting = State.Camp.reported ? State.Camp.logging : State.Camp.hunting;
+                    bool done = State.Camp.reported ? State.Inventory.AvailableCount(ItemIds.Timber) >= CampProjects.Wood :
+                        State.Inventory.AvailableCount(CampProjects.Meat) >= 2*CampProjects.Herd;
+                    if (!State.Camp.installing && (!waiting || done))
+                        yield return (QuestProgress.KeyFor(VillageQuestPage.CampWork), State.CampTitle,
+                            waiting ? QuestNpcMark.TurnIn : QuestNpcMark.Available);
+                }
+            }
             var walkOffer = AvailableQuestWalk(npc);
             foreach (var quest in villageQuests)
             {
                 if (quest == null)
                     continue;
                 var page = quest.Page;
-                if (page == VillageQuestPage.CampWork && State.CanMakeWish) continue;
+                if (page == VillageQuestPage.CampWork && (State.CampMorning || State.CanMakeWish)) continue;
                 bool walking = TryGetQuestWalkObjective(page, out var objective, out var leader) && !objective.Complete;
                 bool provider = SuppliesQuest(npc.Definition, quest) ||
                     quest.WalkAndTalk is { IsConfigured: true } route && QuestResident(route.CharacterId) is { } guide &&

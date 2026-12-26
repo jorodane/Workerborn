@@ -22,7 +22,9 @@ namespace Workerborn
         LegendTrial,
         LegendGuidance,
         EraGoal,
-        CampWork
+        CampWork,
+        CampShelter,
+        CampKitchen
     }
 
     public sealed partial class VillageState

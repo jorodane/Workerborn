@@ -14,6 +14,7 @@ namespace Workerborn
         public bool campClearingFound;
         public HeatSource[] fires;
         public CampSupper supper;
+        public CampProjects campProjects;
         public WorldJournalEntry[] journal;
         public double campEstablishedAt = -1d;
         public EraProjectSave eraProject;
@@ -249,7 +250,7 @@ namespace Workerborn
             mapId = Rules.MapId,
             era = Era,
             clockVersion = VillageCalendar.ClockVersion,
-            campStage = CampStage, campClearingFound = CampClearingFound, fires = fires, supper = Supper,
+            campStage = CampStage, campClearingFound = CampClearingFound, fires = fires, supper = Supper, campProjects = Camp,
             journal = CaptureJournal(), campEstablishedAt = CampEstablishedAt, eraProject = eraProject,
             day = Day,
             minute = Minute,
@@ -278,7 +279,7 @@ namespace Workerborn
                 DonatedPotatoes != world.donatedItems || FarmUpgradePending != expansionPending ||
                 CharacterLimit != world.characterLimit || RequirementCharacters != requirementCharacters ||
                 Legend.founders.Length != world.legend.founders.Length || Legend.recognized.Length != world.legend.recognized.Length;
-            changed |= Supper != world.supper || journal.Length != (world.journal?.Length ?? 0);
+            changed |= Camp.revision != (world.campProjects?.revision ?? 0) || Supper != world.supper || journal.Length != (world.journal?.Length ?? 0);
             if (!changed && world.fires != null)
             {
                 changed = fires.Length != world.fires.Length;
@@ -287,6 +288,7 @@ namespace Workerborn
             }
             journal = world.journal ?? Array.Empty<WorldJournalEntry>();
             Supper = world.supper;
+            Camp = world.campProjects is { Valid: true } ? world.campProjects : new CampProjects();
             ApplyHeatSources(world.fires);
             Era = world.era;
             Day = world.day;

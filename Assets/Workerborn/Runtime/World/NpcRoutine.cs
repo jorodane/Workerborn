@@ -135,6 +135,7 @@ namespace Workerborn
                 character.RiseFromCollapse();
                 return;
             }
+            if (game.ResidentCampWork(character, PlayerEngaged)) return;
             if (UpdateBedSchedule(assignment) || character.IsResting)
                 return;
             if (UpdateCombatReaction())

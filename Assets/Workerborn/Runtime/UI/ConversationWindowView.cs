@@ -34,7 +34,12 @@ namespace Workerborn
         private bool atOpening, smallTalkOpen;
         internal bool AwaitingWorldReply => waitingForWorldReply;
         private bool confirmingRebirth, confirmingEra, waitingForWorldReply, resumeGuideAfterReply;
-        private UiActionView nextPage, goBack;
+        private UiActionView nextPage, goBack, previousAnswers, nextAnswers;
+        private TMP_Text answerCounter;
+        private int answerPage;
+        private const int AnswersPerPage = 9;
+        private bool TrailSpeech => interaction?.WalkQuest?.WalkAndTalk.CheckpointAt(interaction.WalkCheckpoint)?.Trail.Length > 1;
+        private int AnswerPages => (replyCount + AnswersPerPage - 1) / AnswersPerPage;
         private Sprite lockedIcon;
         private int replyCount;
         private string presentedText, followUp;
@@ -66,7 +71,7 @@ namespace Workerborn
         private const float ChoiceHeight = 36f;
         private const float ChoiceGap = 8f;
         private const float MinimumChoiceWidth = 116f;
-        private const int MaximumChoiceColumns = 4;
+        private const int MaximumChoiceColumns = 3;
         private const float ChoiceOffset = 14f;
         private const float BubbleHeadGap = 16f;
         private const float JobCardGap = 14f;
@@ -90,6 +95,22 @@ namespace Workerborn
             goBack = Instantiate(dialogueChoice, navigation);
             goBack.Bind("돌아가기", () => TryReturnFromSmallTalk());
             DisableButtonSelection(goBack.GetComponent<Button>());
+            choices.anchorMin = choices.anchorMax = navigation.anchorMin = navigation.anchorMax = new Vector2(.5f, 0);
+            choices.anchoredPosition = navigation.anchoredPosition = Vector2.zero;
+            choices.pivot = navigation.pivot = new Vector2(.5f, .5f);
+            previousAnswers = Pager("◀", -1);
+            nextAnswers = Pager("▶", 1);
+            answerCounter = Instantiate(body, choices);
+            answerCounter.text = "";
+            answerCounter.alignment = TextAlignmentOptions.Center;
+            answerCounter.raycastTarget = false;
+            answerCounter.color = Color.white;
+            answerCounter.fontSize = 16;
+            answerCounter.rectTransform.anchorMin = answerCounter.rectTransform.anchorMax = new Vector2(.5f, .5f);
+            answerCounter.rectTransform.sizeDelta = new Vector2(74, 32);
+            answerCounter.gameObject.SetActive(false);
+            Round(leave, "×", "대화 끝내기", new Color32(185, 64, 51, 255));
+            Round(goBack.GetComponent<Button>(), "↶", "돌아가기", new Color32(192, 109, 39, 255));
             lockedIcon = sharingIcon.sprite;
             sharing.onClick.AddListener(() =>
             {
@@ -98,6 +119,38 @@ namespace Workerborn
             });
             DisableButtonSelection(sharing);
             body.overflowMode = TextOverflowModes.Page;
+
+            UiActionView Pager(string glyph, int step)
+            {
+                var control = Instantiate(dialogueChoice, choices);
+                control.Bind(glyph, () =>
+                {
+                    answerPage = Mathf.Clamp(answerPage + step, 0, AnswerPages - 1);
+                    ShowPageChoices();
+                });
+                DisableButtonSelection(control.GetComponent<Button>());
+                control.gameObject.SetActive(false);
+                return control;
+            }
+
+            void Round(Button button, string glyph, string hint, Color color)
+            {
+                var image = button.GetComponent<Image>();
+                if (image != null)
+                {
+                    image.sprite = hud.Library.SkillBalloon.GetComponent<Image>().sprite;
+                    image.type = Image.Type.Simple;
+                    image.color = color;
+                }
+                var label = button.GetComponentInChildren<TMP_Text>(true);
+                label.text = glyph;
+                label.alignment = TextAlignmentOptions.Center;
+                label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+                label.fontSize = 21;
+                label.color = Color.white;
+                var tip = button.GetComponent<UiHoverHint>() ?? button.gameObject.AddComponent<UiHoverHint>();
+                tip.Text = hint;
+            }
         }
 
         internal string SharingHint(Vector2 pointer)
@@ -191,6 +244,7 @@ namespace Workerborn
                 LayoutBubble();
                 MeasurePage(restart: true);
             }
+            else if (TrailSpeech) return false;
             else if (interaction.HasWalkLineToConfirm)
             {
                 if (!Game.AdvanceWalkLine(interaction))
@@ -199,6 +253,8 @@ namespace Workerborn
             }
             else if (AdvanceSequence())
                 Refresh();
+            else if (!pagingOnly && replyCount == 0 && !smallTalkOpen && CanLeave)
+                Leave();
             else
                 return false;
             ShowPageChoices();
@@ -214,7 +270,10 @@ namespace Workerborn
                 (interaction.IsPeer || interaction.WalkQuest != null) && seenConversationVersion != interaction.Version)
                 Refresh();
             if (body.maxVisibleCharacters >= pageEnd)
+            {
+                if (TrailSpeech && HasMorePages && Time.unscaledTime - lineStarted > 2.6f) TryAdvancePage(true);
                 return;
+            }
             body.maxVisibleCharacters = Mathf.Min(pageEnd,
                 pageStart + Mathf.FloorToInt((Time.unscaledTime - lineStarted) * charactersPerSecond));
             if (body.maxVisibleCharacters >= pageEnd)
@@ -226,6 +285,7 @@ namespace Workerborn
             bool newLine = presentedText != text;
             if (newLine)
             {
+                answerPage = 0;
                 presentedText = text;
                 // Give TMP one authored passage at a time. Its own overflow
                 // pages can change on resize without changing our sizing input.
@@ -346,7 +406,7 @@ namespace Workerborn
             }
             float replyHeight = ArrangeChoices(width, layout: false);
             float jobHeight = jobInfo.activeSelf ? ((RectTransform)jobInfo.transform).rect.height + JobCardGap : 0f;
-            float below = visibleNavigation.Count > 0 ? ChoiceHeight * .5f : 0f;
+            float below = 0;
             float proseHeight = VerticalPadding * 2f + textHeight;
             float height = Mathf.Min(proseHeight, Mathf.Max(1f, space.height - replyHeight - jobHeight - below - 32f));
             Rect.sizeDelta = new Vector2(width, height);
@@ -356,15 +416,15 @@ namespace Workerborn
 
             float left = space.xMin + width * .5f + 10f;
             float right = space.xMax - width * .5f - 10f;
-            float bottom = space.yMin + height * .5f + below + 10f;
-            float top = space.yMax - height * .5f - replyHeight - jobHeight - 18f;
+            float bottom = space.yMin + height * .5f + replyHeight + below + 10f;
+            float top = space.yMax - height * .5f - jobHeight - 18f;
             left = Mathf.Min(left, right);
             bottom = Mathf.Min(bottom, top);
             bool tracked = TryProjectSpeaker(out var speakerPoint, out var head);
             Vector2 point;
             if (tracked)
                 point = new Vector2(Mathf.Clamp(speakerPoint.x, left, right),
-                    Mathf.Clamp(speakerPoint.y + height * .5f + BubbleHeadGap, bottom, top));
+                    Mathf.Clamp(speakerPoint.y + height * .5f + BubbleHeadGap + replyHeight, bottom, top));
             else
             {
                 // Camera-space XY keeps its sign even as the speaker passes
@@ -384,58 +444,49 @@ namespace Workerborn
             return Mathf.Min(maximum, Mathf.Max(MinimumChoiceWidth, (label != null ? label.GetPreferredValues(label.text).x : 0f) + 30f));
         }
 
-        // Rows grow from the bubble upward. Each response keeps its natural
-        // one-line width; only an explicitly authored newline makes two lines.
         private float ArrangeChoices(float width, bool layout)
         {
-            float limit = Mathf.Max(1f, width);
-            int first = 0;
-            float y = ChoiceOffset;
-            while (first < visibleChoices.Count)
+            if (visibleChoices.Count == 0) return 0;
+            int columns = Mathf.Min(MaximumChoiceColumns, Mathf.Max(1, Mathf.FloorToInt(width / 146f)));
+            int rows = (visibleChoices.Count + columns - 1) / columns;
+            const float rowHeight = 42f;
+            float bottom = ChoiceOffset + rows * (rowHeight + ChoiceGap);
+            bool paged = AnswerPages > 1;
+            if (layout)
             {
-                int end = first;
-                float rowWidth = 0f, rowHeight = ChoiceHeight;
-                while (end < visibleChoices.Count && end - first < MaximumChoiceColumns)
+                for (int i = 0; i < visibleChoices.Count; i++)
                 {
-                    var button = visibleChoices[end];
-                    float nextWidth = PreferredChoiceWidth(button, limit);
-                    float added = nextWidth + (end > first ? ChoiceGap : 0f);
-                    if (end > first && rowWidth + added > limit)
-                        break;
-                    rowWidth += added;
-                    var label = button.GetComponentInChildren<TMP_Text>(true);
-                    if (label != null && label.text.Contains("\n"))
-                        rowHeight = Mathf.Max(rowHeight, label.GetPreferredValues(label.text).y + 10f);
-                    end++;
+                    int row = i / columns;
+                    int count = Mathf.Min(columns, visibleChoices.Count - row * columns);
+                    float cell = Mathf.Min(254, (width + ChoiceGap) / count);
+                    var center = new Vector2((i % columns - (count - 1) * .5f) * cell,
+                        -ChoiceOffset - rowHeight / 2 - row * (rowHeight + ChoiceGap));
+                    AnimateChoice(visibleChoices[i], i, cell - ChoiceGap, Vector2.zero, center, rowHeight);
                 }
-                if (layout)
+                if (paged)
                 {
-                    float x = -rowWidth * .5f;
-                    for (int i = first; i < end; i++)
-                    {
-                        var button = visibleChoices[i];
-                        float w = PreferredChoiceWidth(button, limit);
-                        AnimateChoice(button, i, w, Vector2.down * ChoiceOffset,
-                            new Vector2(x + w * .5f, y + rowHeight * .5f), rowHeight);
-                        x += w + ChoiceGap;
-                    }
+                    float y = -bottom - 16;
+                    answerCounter.rectTransform.anchoredPosition = new Vector2(0, y);
+                    AnimateChoice((RectTransform)previousAnswers.transform, 0, 42, Vector2.zero, new Vector2(-60, y), 32);
+                    AnimateChoice((RectTransform)nextAnswers.transform, 0, 42, Vector2.zero, new Vector2(60, y), 32);
                 }
-                y += rowHeight + ChoiceGap;
-                first = end;
             }
-            return visibleChoices.Count == 0 ? 0f : y - ChoiceGap;
+            return bottom + (paged ? 36 : 0);
         }
 
         private void LayoutChoices()
         {
-            float stack = ArrangeChoices(Rect.rect.width, layout: true);
-            float navWidth = Mathf.Min(164f, Mathf.Max(1f,
-                (Rect.rect.width - ChoiceGap * (visibleNavigation.Count - 1)) / Mathf.Max(1, visibleNavigation.Count)));
-            for (int i = 0; i < visibleNavigation.Count; i++)
-                AnimateChoice(visibleNavigation[i], i, navWidth, Vector2.up * ChoiceOffset,
-                    Vector2.right * ((i - (visibleNavigation.Count - 1) * .5f) * (navWidth + ChoiceGap)));
+            ArrangeChoices(Rect.rect.width, true);
+            float x = Rect.rect.width * .5f - 10;
+            foreach (var control in visibleNavigation)
+            {
+                float w = control == nextPage.transform ? 68 : 28;
+                control.sizeDelta = new Vector2(w, 28);
+                control.anchoredPosition = new Vector2(x - w / 2, 12);
+                x -= w + 6;
+            }
             if (jobInfo.activeSelf)
-                ((RectTransform)jobInfo.transform).anchoredPosition = Vector2.up * (stack + JobCardGap);
+                ((RectTransform)jobInfo.transform).anchoredPosition = Vector2.up * JobCardGap;
         }
 
         private void AnimateChoice(RectTransform button, int index, float width, Vector2 start, Vector2 destination, float height = ChoiceHeight)
@@ -456,11 +507,26 @@ namespace Workerborn
             bool finishedTyping = body.maxVisibleCharacters >= pageEnd;
             visibleChoices.Clear();
             visibleNavigation.Clear();
-            bool changed = PresentChoice(leave.transform, CanLeave, visibleNavigation);
-            changed |= PresentChoice(goBack.transform, smallTalkOpen && interaction?.HasSequence != true, visibleNavigation);
-            changed |= PresentChoice(nextPage.transform, more && finishedTyping, visibleNavigation);
+            bool back = smallTalkOpen && interaction?.HasSequence != true;
+            bool answers = finishedTyping && !more && replyCount > 0;
+            bool ending = !TrailSpeech && CanLeave && !more && replyCount == 0 && !back;
+            bool changed = PresentChoice(leave.transform, CanLeave && !ending, visibleNavigation);
+            changed |= PresentChoice(goBack.transform, back, visibleNavigation);
+            nextPage.GetComponentInChildren<TMP_Text>(true).text = ending ? "끝" : "다음";
+            changed |= PresentChoice(nextPage.transform, !TrailSpeech && (more || ending) && finishedTyping, visibleNavigation);
+            answerPage = Mathf.Clamp(answerPage, 0, Mathf.Max(0, AnswerPages - 1));
+            bool pages = answers && AnswerPages > 1;
+            previousAnswers.gameObject.SetActive(pages);
+            nextAnswers.gameObject.SetActive(pages);
+            answerCounter.gameObject.SetActive(pages);
+            if (pages)
+            {
+                answerCounter.text = $"{answerPage + 1} / {AnswerPages}";
+                previousAnswers.GetComponent<Button>().interactable = answerPage > 0;
+                nextAnswers.GetComponent<Button>().interactable = answerPage + 1 < AnswerPages;
+            }
             for (int i = 0; i < replies.Count; i++)
-                changed |= PresentChoice(replies[i].transform, !more && i < replyCount, visibleChoices);
+                changed |= PresentChoice(replies[i].transform, answers && i < replyCount && i / AnswersPerPage == answerPage, visibleChoices);
             if (changed)
                 choicesOpenedAt = Time.unscaledTime;
             LayoutChoices();
@@ -483,6 +549,20 @@ namespace Workerborn
                 var view = Instantiate(dialogueChoice, choices.transform);
                 DisableButtonSelection(view.GetComponent<Button>());
                 view.gameObject.SetActive(false);
+                var caption = view.GetComponentInChildren<TMP_Text>(true);
+                caption.margin = new Vector4(24,0,6,0);
+                var ordinal = Instantiate(caption,view.transform);
+                ordinal.name = "Answer number";
+                ordinal.text = (replyCount + 1).ToString();
+                ordinal.margin = Vector4.zero;
+                ordinal.fontSize = 15;
+                ordinal.enableAutoSizing = false;
+                ordinal.raycastTarget = false;
+                ordinal.alignment = TextAlignmentOptions.Center;
+                ordinal.rectTransform.anchorMin = ordinal.rectTransform.anchorMax = new Vector2(0,.5f);
+                ordinal.rectTransform.pivot = new Vector2(0,.5f);
+                ordinal.rectTransform.anchoredPosition = Vector2.right*3;
+                ordinal.rectTransform.sizeDelta = new Vector2(21,30);
                 replies.Add(view);
             }
             var reply = replies[replyCount++];
@@ -506,7 +586,7 @@ namespace Workerborn
             speaker.text = npc.DisplayName;
             speaker.richText = false;
             body.richText = !interaction.IsPeer;
-            leaveLabel.text = "대화 끝내기";
+            leaveLabel.text = "×";
             var state = Game.State;
             var job = Game.JobFor(npc);
             jobWasOpen = job?.IsOpen(state) == true;
@@ -532,6 +612,12 @@ namespace Workerborn
             {
                 AddSmallTalkChoices();
                 ShowLine(presentedText, publish: false);
+                return;
+            }
+            if (atOpening && followUp == null && state.CampMorning && CampConversation(state))
+            {
+                jobInfo.SetActive(false);
+                RefreshSharing();
                 return;
             }
             if (atOpening && followUp == null)
@@ -586,6 +672,70 @@ namespace Workerborn
             if (atOpening && completeOnLeave == null)
                 AddTopicChoices();
             ShowLine(response);
+        }
+
+        private bool CampConversation(VillageState state)
+        {
+            var camp = state.Camp;
+            string id = VillagePrototype.SubjectId(npc);
+            void Offer(string label, string key, string reason = null) =>
+                Reply(label, () => RespondToWorld(CampaignAction.HelpCamp, key), reason);
+            if (id == "campwoodcutter")
+            {
+                if (!camp.hunting)
+                {
+                    Reply("내가 가야 해?", () =>
+                    {
+                        replyCount = 0;
+                        Offer("다녀올게", "hunt");
+                        ShowLine("나도 같이 가고 싶지. 그런데 밤새 불씨가 몇 번이나 꺼질 뻔했어. 난 나뭇가지를 모아야 해. 부탁할게.");
+                    });
+                    Offer("다녀올게", "hunt");
+                    ShowLine("어젯밤에 잠깐 눈을 떴는데, 언덕 너머로 사슴 떼가 지나가더라. 내 단검을 빌려줄게. 두 마리만 잡아 올 수 있을까?");
+                }
+                else if (!camp.reported)
+                {
+                    Offer("사슴 고기 건네기", "report", state.Inventory.AvailableCount(CampProjects.Meat) < 4 ?
+                        "사슴 고기 네 덩이가 필요하다." : null);
+                    ShowLine("내가 주워 온 가지는 불 옆에 쌓아 뒀어. 사슴은 찾았어?");
+                }
+                else return false;
+            }
+            else if (id == "campcook" && camp.reported)
+            {
+                if (!camp.barracks)
+                {
+                    Offer("같이 짓자", "barracks");
+                    ShowLine("밤새 다들 바람을 맞았어. 기둥이랑 천은 손질해 뒀으니 막사를 올리자. 침낭 옆에 짐을 놓고, 등잔은 탁자에, 외투는 벽에 걸면 돼.");
+                }
+                else if (camp.ReadyForLight && !camp.logging)
+                {
+                    Offer("도끼 받기", "logging");
+                    ShowLine("여기 봐. 눈을 녹이고 풀을 키우고 싶어. 우선 밤에도 빛과 온기가 퍼지도록 가로등을 세우자. 내가 도끼 쓰는 법을 알려 줄게.");
+                }
+                else if (camp.installing) ShowLine("등잔에 불을 붙이는 중이야. 발밑이 조금씩 보이기 시작하지?");
+                else if (camp.logging && camp.lamps == 0)
+                {
+                    Offer("목재 건네기", "light", state.Inventory.AvailableCount(ItemIds.Timber) >= CampProjects.Wood ?
+                        null : "도끼로 통나무를 패서 목재 세 개를 모으자.");
+                    ShowLine("기둥부터 세우고 불을 밝히자. 목재는 구했어?");
+                }
+                else if (camp.lamps == 0) ShowLine(camp.Built ? "이제 니브도 좀 도와주겠어?" : "막사 옆 자재를 누르면 다음 작업을 할 수 있어.");
+                else return false;
+            }
+            else if (id == "camphunter" && camp.reported && !camp.CookingDone)
+            {
+                if (!camp.kitchen)
+                {
+                    Offer("같이 해 보자", "kitchen");
+                    ShowLine("도마랑 식탁을 꺼냈는데 어디에 둬야 할지 모르겠어. 내가 지켜볼 테니 세 가지를 만들어 볼래? 재료는 상자에 있어.");
+                }
+                else ShowLine(camp.relocate ? camp.courses == 1 ? "식재 상자를 도마 옆으로 옮겨 볼까?" :
+                    "뜨거운 걸 멀리 들고 가면 위험해. 식탁을 솥 가까이 옮기자." :
+                    $"상자에서 재료를 꺼내 도마에서 썰고 물 300 mL랑 끓여 봐. {camp.CourseName} 한 그릇을 식탁에 놓아 줘.");
+            }
+            else return false;
+            return true;
         }
 
         private void AddTopicChoices()
@@ -698,7 +848,7 @@ namespace Workerborn
                         Reply("수프를 나눠 준다", () => RespondToWorld(CampaignAction.ServeSupper, VillagePrototype.SubjectId(npc)));
                     return prose;
                 case DialogueAction.Wish:
-                    if (s.CanMakeWish)
+                    if (s.CanMakeWish && !s.ExtendedCamp)
                         Reply("부족함 없이 살고 싶다", () => Game.PerformWorld(CampaignAction.MakeWish, VillagePrototype.SubjectId(npc)));
                     return prose;
                 case DialogueAction.EraGuidance:

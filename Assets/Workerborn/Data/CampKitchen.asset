@@ -62,6 +62,45 @@ MonoBehaviour:
       pourable: 1
       fullness: 6
       nourishment: 0.08
+    - id: forest_stew
+      title: 버섯 사슴고기 스튜
+      secondsAtHeat: 8
+      category: 0
+      instructions:
+      - 숲버섯 한 개와 사슴 고기 한 덩이를 도마에 올리고 썹니다.
+      - 썰어 둔 재료를 전부 넣고 물 300 mL를 붓습니다.
+      - 8초간 끓이고 나무 그릇에 담습니다.
+      flavor: 2
+      minimumMl: 500
+      tolerancePercent: 2
+      ratios:
+      - {id: mushroom, parts: 1}
+      - {id: venison, parts: 1}
+      - {id: water, parts: 3}
+      steps:
+      - {motion: 1}
+      pourable: 1
+      fullness: 32
+      nourishment: 0.4
+    - id: venison_broth
+      title: 사슴고기 맑은탕
+      secondsAtHeat: 8
+      category: 0
+      instructions:
+      - 사슴 고기 한 덩이를 도마에 올리고 썹니다.
+      - 썰어 둔 재료를 전부 넣고 물 300 mL를 붓습니다.
+      - 8초간 끓이고 나무 그릇에 담습니다.
+      flavor: 2
+      minimumMl: 400
+      tolerancePercent: 2
+      ratios:
+      - {id: venison, parts: 1}
+      - {id: water, parts: 3}
+      steps:
+      - {motion: 1}
+      pourable: 1
+      fullness: 32
+      nourishment: 0.4
     - id: potato_hash
       title: 감자 달걀 볶음
       secondsAtHeat: 6

@@ -51,6 +51,14 @@ namespace Workerborn
         internal bool CanBeHuntedBy(HarvestWorker worker) => worker != null && CanReceiveStrike && !returning &&
             (opponent == null || opponent == worker) && WithinHome(transform.position, Mathf.Max(.5f, combat.ChaseRadius - reach));
 
+        internal void SetupHunt(string title, string id, AnimalCombatProfile profile)
+        {
+            displayName = title;
+            AssignPersistentId(id);
+            combat = profile;
+            Health = profile.Health;
+        }
+
         private void Awake()
         {
             CharacterActor.SuppressBodyCollision(gameObject);
@@ -62,7 +70,8 @@ namespace Workerborn
             livingColliders = Array.FindAll(GetComponentsInChildren<Collider>(true), collider => collider.enabled);
             if (animator != null)
                 animator.applyRootMotion = false;
-            ResetEncounter();
+            // The disabled herd can receive its saved health before its first activation.
+            RestoreEncounter(Health > 0 ? Health : combat.Health, false);
         }
 
         public void ResetEncounter()
@@ -143,6 +152,8 @@ namespace Workerborn
             if (!CanReceiveStrike || worker.Village == null)
                 return;
             int resolvedDamage = worker.CharacterState.ResolveCombatDamage(damage, UnityEngine.Random.value, out bool critical);
+            if (combat == worker.Village.Settings.hillDeer && worker.CharacterState.HasTool(CampProjects.Dagger))
+                resolvedDamage += 8;
             ApplyStrike(worker, resolvedDamage, critical);
         }
 

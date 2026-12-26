@@ -108,6 +108,7 @@ namespace Workerborn
         public bool campClearingFound;
         public HeatSource[] fires;
         public CampSupper supper;
+        public CampProjects campProjects;
         public WorldJournalEntry[] journal;
         public float restedSeconds, burningSeconds, burnTick, warmTick;
         public SoulJourney journey;
@@ -1019,7 +1020,7 @@ namespace Workerborn
                 lifeDay = LifeDay,
                 life = Life,
                 era = Era,
-                campStage = CampStage, campClearingFound = CampClearingFound, fires = fires, supper = Supper,
+                campStage = CampStage, campClearingFound = CampClearingFound, fires = fires, supper = Supper, campProjects = Camp,
                 journal = CaptureJournal(), journey = Journey,
                 restedSeconds = RestedSeconds, burningSeconds = BurningSeconds, burnTick = burnTick, warmTick = warmTick,
                 campEstablishedAt = CampEstablishedAt, eraProject = eraProject, acceptedEraGoal = acceptedEraGoal,

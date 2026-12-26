@@ -87,7 +87,7 @@ namespace Workerborn
             Vector3 direct = target.transform.position - feet;
             var opening = settings.CampArrivalQuest?.WalkAndTalk.CheckpointAt(0);
             if (opening == null || opening.Approach.Length < 2) return direct;
-            bool returning = relicRevealed == true && target == StoryRelic;
+            bool returning = State.CanMakeWish && target == StoryRelic;
             if (!returning && (State.Opening != WalkOpening.Rejoin || target != CampLeader)) return direct;
             Vector2 here = new(feet.x, feet.z);
             var path = opening.Approach;
@@ -202,13 +202,40 @@ namespace Workerborn
         private bool WaitingForTrailCue(QuestWalkCheckpoint checkpoint, int confirmed)
         {
             if (trailCheckpoint == null || checkpoint != trailCheckpoint) return false;
+            // Each rescue splits the polyline into a stretch of dialogue.
+            // Trigger against the guide's projected distance, never the player's detours.
+            var points = checkpoint.Trail;
+            int start = 0, first = 0, end = points.Length - 1, last = checkpoint.Lines.Length - 1;
             foreach (var rescue in checkpoint.Rescues)
-                if (rescue != null && confirmed + 2 == rescue.collapseOnLine &&
-                    rescue.trailStop > 0 && rescue.trailStop < checkpoint.Trail.Length - 1)
-                    return trailIndex < rescue.trailStop || trailIndex == rescue.trailStop && !reachedTrailStop;
-            // The final line points at the shelter. Keep it for the last bend.
-            return confirmed + 2 == checkpoint.Lines.Length && checkpoint.Lines[confirmed + 1].Gesture == ConversationGesture.Point &&
-                trailIndex < checkpoint.Trail.Length - 1;
+            {
+                if (rescue == null || rescue.trailStop <= 0 || rescue.trailStop >= points.Length - 1) continue;
+                if (confirmed + 1 < rescue.collapseOnLine)
+                {
+                    end = rescue.trailStop;
+                    last = rescue.collapseOnLine - 1;
+                    if (confirmed + 1 == last)
+                        return trailIndex < end || trailIndex == end && !reachedTrailStop;
+                    break;
+                }
+                if (confirmed < rescue.afterLines) return false;
+                start = rescue.trailStop;
+                first = rescue.afterLines;
+            }
+            if (confirmed >= last || last <= first) return false;
+            var feet = activeQuestWalk.Partner.StandingPosition;
+            var position = new Vector2(feet.x, feet.z);
+            float span = 0, distance = 0;
+            for (int i = start + 1; i <= end; i++)
+            {
+                var leg = points[i] - points[i - 1];
+                float length = leg.magnitude;
+                span += length;
+                if (i < trailIndex) distance += length;
+                else if (i == trailIndex) distance += Mathf.Clamp(Vector2.Dot(position - points[i - 1], leg.normalized), 0, length);
+            }
+            // Leave room to hear the last line while entering the clearing.
+            float fraction = (confirmed + 1f - first) / (last - first);
+            return distance < span * fraction * (end == points.Length - 1 ? .88f : .94f);
         }
 
         private Vector3[] RemainingTrail(Vector3[] corners)

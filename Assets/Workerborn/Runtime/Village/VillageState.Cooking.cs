@@ -7,7 +7,7 @@ namespace Workerborn
     {
         // Keep retired commands 5, 9, 15 and 18 unmapped for older network peers.
         PourWater, RefillWater, Add, Pour, Season, Begin = 6, Gesture,
-        Portion, FillWater = 10, Pack, Mount, Discard, TakeLadle, Draw = 16, TakeJug, TakeBowl = 19, Drink, SelectRecipe, Heat
+        Portion, FillWater = 10, Pack, Mount, Discard, TakeLadle, Draw = 16, TakeJug, TakeBowl = 19, Drink, SelectRecipe, Heat, Slice, AddSlice
     }
 
     [Serializable]
@@ -18,6 +18,7 @@ namespace Workerborn
         public CookingAction action;
         public string recipeId;
         public CookingPoint[] path;
+        public int[] percentages;
         public bool measured;
         public VesselContents expected;
     }
@@ -79,8 +80,10 @@ namespace Workerborn
         {
             var rules = Rules.Kitchen;
             int index = cmd == null ? -1 : KitchenIndex(cmd.point);
-            if (index < 0 || rules == null || AwaitingIncarnation || NeedsRest ||
-                !actor.Valid || !actor.Within(fires[index].point, 2.5f))
+            bool slicing = cmd?.action == CookingAction.Slice;
+            if (index < 0 || rules == null || AwaitingIncarnation || NeedsRest || !actor.Valid ||
+                (slicing ? !Camp.kitchen || index != HearthIndex || !actor.Within(CuttingTable, 2.6f) :
+                    !actor.Within(fires[index].point, 2.5f)))
                 return Result(false, "모닥불 가까이에서 조리하자.");
             var pot = KitchenAt(cmd.point)?.Copy() ?? new KitchenState();
             if (cmd.revision != pot.revision || pot.revision == int.MaxValue)
@@ -94,7 +97,10 @@ namespace Workerborn
                 !KnowsRecipe(rules.Dish(cmd.recipeId))) return Result(false, "아직 모르는 조리법이다.");
             string error = Cook(rules, cmd, pot, bag);
             if (error != null) return Result(false, error);
-            if (cmd.action is CookingAction.PourWater or CookingAction.Pour or CookingAction.Add or CookingAction.Draw or CookingAction.Discard ||
+            if (cmd.action == CookingAction.AddSlice && Camp.kitchen && !Camp.relocate && !Camp.CookingDone &&
+                rules.Dish(Camp.Course)?.ratios.Any(r => r.id == cmd.recipeId) == true)
+                pot.preparedCourse = Camp.courses + 1;
+            if (cmd.action is CookingAction.PourWater or CookingAction.Pour or CookingAction.Add or CookingAction.AddSlice or CookingAction.Draw or CookingAction.Discard ||
                 pot.Volume == 0) pot.simmerSeconds = 0;
             if (!pot.Valid(rules)) return Result(false, "솥의 용량이나 재료를 확인하자.");
             if (cmd.action == CookingAction.Gesture && pot.Ready) LearnRecipe(pot.output.id);
@@ -116,6 +122,14 @@ namespace Workerborn
             if (item?.IsListed == true || cmd.measured && cmd.entry != 0 &&
                 (item == null || !item.Condition.contents.Equals(cmd.expected))) return missing;
             int amount = cmd.amount;
+            if (cmd.action == CookingAction.Slice)
+            {
+                if (item == null || pot.Cuts.Any(row => row.id == item.ItemId)) return "이미 손질한 재료부터 쓰자.";
+                var cut = new CutIngredient { id = item.ItemId, percentages = cmd.percentages?.ToArray() };
+                if (!cut.Valid || !bag.TryRemoveAt(item.Id, 1)) return missing;
+                pot.board = pot.Cuts.Append(cut).ToArray();
+                return null;
+            }
             if (cmd.action == CookingAction.Mount)
             {
                 if (pot.Mounted || item == null || !item.Spec.Cookware || !bag.TryRemoveAt(item.Id, 1))
@@ -246,6 +260,16 @@ namespace Workerborn
                     if (!pot.supplied || amount <= 0 || amount > pot.waterMl) return missing;
                     pot.waterMl -= amount;
                     return Add(new VesselContents { id = VesselContents.Water, ml = amount });
+                case CookingAction.AddSlice:
+                    var cut = pot.Cuts.FirstOrDefault(row => row.id == cmd.recipeId);
+                    if (cut == null || amount != cut.next) return missing;
+                    var error = Add(new VesselContents { id = cut.id, ml = cut.NextMl });
+                    if (error != null) return error;
+                    pot.board = cut.next + 1 == cut.percentages.Length
+                        ? pot.Cuts.Where(row => row != cut).ToArray()
+                        : pot.Cuts.Select(row => row != cut ? row : new CutIngredient
+                            { id = cut.id, percentages = cut.percentages, next = cut.next + 1 }).ToArray();
+                    return null;
                 case CookingAction.Add:
                     if (item == null || item.Spec.IngredientMl <= 0 || amount <= 0 ||
                         amount > pot.Capacity / item.Spec.IngredientMl || !bag.TryRemoveAt(item.Id, amount)) return missing;

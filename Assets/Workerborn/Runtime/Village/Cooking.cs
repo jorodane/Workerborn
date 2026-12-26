@@ -333,6 +333,31 @@ namespace Workerborn
             bowls = bowlCount, supplied = true };
     }
 
+    [Serializable]
+    public sealed class CutIngredient
+    {
+        public string id;
+        public int[] percentages;
+        public int next;
+
+        internal bool Valid => !string.IsNullOrEmpty(id) && ItemCatalog.Contains(id) &&
+            ItemCatalog.Get(id).IngredientMl >= 20 && percentages is { Length: >= 2 and <= 20 } &&
+            next >= 0 && next < percentages.Length && percentages.All(x => x >= 5 && x <= 95) &&
+            percentages.Sum() == 100;
+
+        // Round cumulative boundaries so even an odd-sized ingredient never
+        // loses volume as consecutive pieces enter the pot.
+        internal int NextMl
+        {
+            get
+            {
+                int total = ItemCatalog.Get(id).IngredientMl;
+                int offset = percentages.Take(next).Sum();
+                return total * (offset + percentages[next]) / 100 - total * offset / 100;
+            }
+        }
+    }
+
     // Snapshots are shared by the server, saved worlds and resident states.
     // Every action replaces its station and input array before publishing it.
     [Serializable]
@@ -343,7 +368,9 @@ namespace Workerborn
         public int heat; // -2 off, -1 low, 0 medium (old saves), 1 high
         internal float Temperature => Math.Max(20, temperature);
         internal bool Boiling => Temperature >= 100 && Volume > 0;
-        public int revision, step, waterMl, bowls, addedSaltMg;
+        public int revision, step, waterMl, bowls, addedSaltMg, preparedCourse;
+        public CutIngredient[] board = Array.Empty<CutIngredient>();
+        internal CutIngredient[] Cuts => board ?? Array.Empty<CutIngredient>();
         public bool supplied, ladleTaken, jugTaken;
         internal bool Uninitialized => revision == 0 && !Mounted && !supplied && !Ready && !Cooking &&
             (inputs == null || inputs.Length == 0) && bowls == 0 && waterMl == 0 && addedSaltMg == 0 && step == 0;
@@ -484,12 +511,13 @@ namespace Workerborn
                 Mounted && (!ItemCatalog.Contains(vessel) || !ItemCatalog.Get(vessel).Cookware) ||
                 inputs == null || inputs.Length > 64 || addedSaltMg < 0 || addedSaltMg > KitchenRules.Limit * 100)
                 return false;
+            if (Cuts.Length > 16 || Cuts.Any(c => c?.Valid != true) || Cuts.Select(c => c.id).Distinct().Count() != Cuts.Length)
+                return false;
             foreach (var input in inputs)
             {
                 if (input.Mixed || !input.Valid(Capacity)) return false;
                 if (rules.CanPour(input.id)) continue;
-                if (!ItemCatalog.Contains(input.id) || ItemCatalog.Get(input.id).IngredientMl <= 0 ||
-                    input.ml % ItemCatalog.Get(input.id).IngredientMl != 0) return false;
+                if (!ItemCatalog.Contains(input.id) || ItemCatalog.Get(input.id).IngredientMl <= 0) return false;
             }
             if (Ready) return output.Valid(Capacity) && rules.Dish(output.id) != null && !Cooking &&
                 inputs.Length == 0 && step == 0 && addedSaltMg == 0;

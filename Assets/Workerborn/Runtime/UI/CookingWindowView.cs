@@ -11,7 +11,7 @@ namespace Workerborn
     // The station in the scene is the work surface. The HUD only presents
     // the quantities and the choices available at this point in the task.
     [DefaultExecutionOrder(150)]
-    internal sealed class CookingWindowView : VillageWindowView
+    internal sealed partial class CookingWindowView : VillageWindowView
     {
         private enum Page { Home, Add, Remove, Vessel }
         private const int Slots = 4, Width = 1040, Height = 162;
@@ -161,8 +161,9 @@ namespace Workerborn
             tool = null;
         }
 
-        internal void Show(FirePoint point)
+        internal void Show(FirePoint point, Transform cutting = null)
         {
+            board = cutting;
             target = point;
             fire = null;
             page = selected = 0;
@@ -180,6 +181,11 @@ namespace Workerborn
             surface.Display(null, false);
             veil.color = Color.clear;
             Hud.FocusKitchen(this);
+            if (board != null)
+            {
+                Game.CameraRig.ChoppingBoard = board;
+                StartBoard();
+            }
             Refresh();
         }
 
@@ -208,6 +214,7 @@ namespace Workerborn
 
         private void OnDisable()
         {
+            StopBoard();
             showing = ReadyForInput = false;
             StopTool();
             if (Hud != null) Hud.LeaveKitchen();
@@ -226,7 +233,14 @@ namespace Workerborn
         {
             if (!showing || !IsOpen) return;
             Hud.FocusKitchen(this);
+            if (cutMenu != null && cutMenu.gameObject.activeSelf)
+            {
+                if (board == null || Game.State.KitchenAt(target) == null) Close();
+                else UpdateBoard();
+                return;
+            }
             Refresh();
+            DropPieces();
             if (!showing || fire == null) return;
             bool reduced = TitleSettingsView.ReducedMotion;
             float elapsed = Time.unscaledTime - entered;
@@ -278,7 +292,7 @@ namespace Workerborn
 
         public override void Refresh()
         {
-            if (!showing || !IsOpen) return;
+            if (!showing || !IsOpen || board != null) return;
             var state = Game.State;
             int index = state.KitchenIndex(target);
             var player = Game.Worker.StandingPosition;
@@ -425,7 +439,7 @@ namespace Workerborn
                 slot.name.rectTransform.sizeDelta = new Vector2(Mathf.Max(10, width - 34), 29);
                 slot.name.color = VesselGauge.Tint(part.id);
                 int unit = ItemCatalog.Contains(part.id) ? ItemCatalog.Get(part.id).IngredientMl : 0;
-                slot.name.text = Rules.Name(part) + (unit > 0 ? $" ×{ml / unit}" : $" {ml:N0} mL");
+                slot.name.text = Rules.Name(part) + (unit > 0 ? $" ×{(float)ml / unit:0.##}" : $" {ml:N0} mL");
             }
             for (int i = rows.Count; i < ingredients.Count; i++)
             {
@@ -523,6 +537,7 @@ namespace Workerborn
         {
             bool adding = mode == Page.Add;
             var choices = new List<Action>();
+            if (adding) CutChoices(pot, choices, wait);
             // Station supplies are finite. Taking one creates a real inventory
             // entry before the vessel can be used, including in shared worlds.
             void Supply(string id, CookingAction action, int amount = 0, int stock = 1)
@@ -556,12 +571,40 @@ namespace Workerborn
                         Send(CookingAction.Mount, entry: entry.Id);
                     }, wait, entry.ItemId, name));
                 }
+                else if (adding && spec.CapacityMl > 0 && !held.Empty)
+                {
+                    string obstacle = pot.PlanTransfer(Rules, entry, true, out var transfer, out var material);
+                    choices.Add(() => Choice(spec.Name, "↓", null, wait ?? obstacle, entry.ItemId, name,
+                        $"{held.ml:N0} mL · 바로 붓기", held.id, held.ml, spec.CapacityMl, held: held,
+                        begin: owner =>
+                        {
+                            var cmd = new KitchenCommand { action = CookingAction.Pour, point = target, entry = entry.Id,
+                                revision = revision, measured = true, expected = held };
+                            Hud.BeginMeasure(owner, transfer, entry.ItemId, material, amount =>
+                            {
+                                cmd.amount = amount;
+                                Game.Cook(cmd);
+                                dirty = true;
+                            }, fire.Rim, station: fire, preview: (m, elapsed) =>
+                            {
+                                previewing = true;
+                                instruction.text = $"붓기  ·  {m.Amount(elapsed):N0} mL";
+                            });
+                        }, release: owner =>
+                        {
+                            bool tap = Hud.IsMeasureTap(owner);
+                            Hud.ReleaseMeasure(owner);
+                            if (tap) Game.Cook(new KitchenCommand { action = CookingAction.Pour, entry = entry.Id,
+                                point = target, revision = revision, amount = transfer.Limit, expected = held, measured = true });
+                            dirty = true;
+                        }));
+                }
                 else if (spec.CapacityMl > 0)
                 {
                     choices.Add(() => Choice(spec.Name, "○", () => SelectVessel(entry), wait, entry.ItemId, name,
                         held.Empty ? "비어 있음" : $"{Rules.Describe(held)} {held.ml:N0} mL", held.id, held.ml, spec.CapacityMl, held: held));
                 }
-                else if (adding && (spec.IngredientMl > 0 || entry.ItemId == ItemIds.Salt))
+                else if (adding && (spec.IngredientMl > 0 || entry.ItemId == ItemIds.Salt) && !pot.Cuts.Any(c => c.id == entry.ItemId))
                 {
                     bool salt = entry.ItemId == ItemIds.Salt;
                     string reason = pot.Ready ? "완성한 요리를 먼저 담아야 한다." :

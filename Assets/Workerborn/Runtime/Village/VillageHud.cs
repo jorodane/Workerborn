@@ -597,6 +597,12 @@ namespace Workerborn
             HideItemTooltip();
         }
 
+        internal void OpenBoard(FirePoint point, Transform board)
+        {
+            if (!WorldActionsLocked && !IsHoldingItem)
+                (OpenWindow("kitchen") as CookingWindowView)?.Show(point, board);
+        }
+
         internal void OpenKitchen(FirePoint point)
         {
             if (!WorldActionsLocked && !IsHoldingItem && game.State.Rules.Kitchen != null)

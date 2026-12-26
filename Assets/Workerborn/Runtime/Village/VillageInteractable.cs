@@ -55,6 +55,8 @@ namespace Workerborn
 
         public override string InteractionVerbFor(HarvestWorker worker)
         {
+            if (worker?.Village is { } game && game.State.ExtendedCamp && this == game.StoryRelic)
+                return "살펴보기";
             if (worker != null && worker.DialogueFollowTarget == this) return "함께 걷기";
             if (TryGetComponent<HarvestWorker>(out var resident))
             {
@@ -78,7 +80,16 @@ namespace Workerborn
             if (worker.Village?.ReportUnavailableConversation(worker, this) != true)
                 worker.CommandInteract(this);
         }
-        protected override void OnArrived(VillagePrototype village, HarvestWorker worker) => village?.BeginConversation(worker, this);
+        protected override void OnArrived(VillagePrototype village, HarvestWorker worker)
+        {
+            if (village == null) return;
+            if (village.State.ExtendedCamp && this == village.StoryRelic)
+            {
+                if (!village.State.CanMakeWish) village.Hud.ShowToast("이상한 느낌이 드는 석상이다.");
+                return;
+            }
+            village.BeginConversation(worker, this);
+        }
 
         public bool IsTopicAvailable(VillagePrototype village, DialogueAction action) => village.FindDialogueTopic(this, action) != null;
 

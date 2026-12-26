@@ -7,10 +7,12 @@ namespace Workerborn.Tests
     public sealed class VesselTransferTests
     {
         private static readonly FirePoint Point = new(10, 9);
+        private static readonly FirePoint Snow = new(11.5f, 9);
         private static VillageState Station()
         {
             var rules = CampaignStoryTests.FireRules();
             CookingTests.Configure(rules);
+            rules.IgnitionRecipes[0].radius = 1.25f;
             rules.OutdoorGround = (x, z) => x >= Point.x;
             var s = CampaignStoryTests.PrepareFire(rules, Point);
             Assert.That(s.TrySetCookingPot(), Is.True);
@@ -23,7 +25,7 @@ namespace Workerborn.Tests
                 revision = s.KitchenAt(Point).revision, amount = ml, entry = entry }, Point);
 
         private static VesselCommand Plan(VillageState s, int tool, int ml, int destination = 0) =>
-            new VesselCommand { hand = tool, target = destination, ground = Point, amount = ml,
+            new VesselCommand { hand = tool, target = destination, ground = Snow, amount = ml,
                 held = s.Inventory.Find(tool).Condition.contents,
                 other = s.Inventory.Find(destination)?.Condition.contents ?? default };
 
@@ -147,7 +149,8 @@ namespace Workerborn.Tests
         {
             var s = Station();
             var outside = new FirePoint(9.9f, Point.z);
-            Assert.That(s.CanTransferAt(Point, pour: false), Is.True);
+            Assert.That(s.CanTransferAt(Point, pour: false), Is.False);
+            Assert.That(s.CanTransferAt(Snow, pour: false), Is.True);
             Assert.That(s.CanTransferAt(outside, pour: false), Is.False);
             Assert.That(s.CanTransferAt(outside, pour: true), Is.False);
             Assert.That(s.CanTransferAt(new FirePoint(float.PositiveInfinity, 0), pour: false), Is.False);
@@ -156,6 +159,7 @@ namespace Workerborn.Tests
             world.day += SeasonalCalendarRules.BrightDays;
             s.ApplyWorld(world);
             Assert.That(s.CanTransferAt(Point, pour: false), Is.False);
+            Assert.That(s.CanTransferAt(Snow, pour: false), Is.False);
             Assert.That(s.CanTransferAt(Point, pour: true), Is.True);
         }
 
@@ -171,7 +175,7 @@ namespace Workerborn.Tests
             Assert.That(s.TryTransfer(snow, default), Is.False);
             snow.ground = new FirePoint(9.9f, 9);
             Assert.That(s.TryTransfer(snow, Point), Is.False);
-            snow.ground = Point;
+            snow.ground = Snow;
             var world = s.ExportWorld();
             world.day += SeasonalCalendarRules.BrightDays;
             s.ApplyWorld(world);
@@ -270,7 +274,7 @@ namespace Workerborn.Tests
             bool Submit() => campaign.Perform("one", CampaignAction.TransferContents, null, 1, false, out _, vessel: command);
             command.ground = default;
             Assert.That(Submit(), Is.False);
-            command.ground = Point;
+            command.ground = Snow;
             Assert.That(Submit(), Is.True);
             Assert.That(Submit(), Is.False);
             Assert.That(VillageState.Restore(owner.character, s.Rules).Inventory.Find(Ladle(s)).Condition.contents.ml, Is.EqualTo(123));

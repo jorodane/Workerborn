@@ -139,8 +139,17 @@ namespace Workerborn
         {
             if (page == VillageQuestPage.EraGoal)
                 return State.CanSubmitEraGoal ? EraManager : null;
-            if (page == VillageQuestPage.CampWork)
+            if (page == VillageQuestPage.CampKitchen)
+                return QuestResident("camphunter")?.GetComponent<VillageInteractable>();
+            if (page == VillageQuestPage.CampShelter)
                 return CampLeader;
+            if (page == VillageQuestPage.CampWork)
+            {
+                if (State.CanMakeWish) return StoryRelic;
+                if (State.CampMorning && !State.Camp.reported)
+                    return QuestResident("campwoodcutter")?.GetComponent<VillageInteractable>();
+                return CampLeader;
+            }
             if (page == VillageQuestPage.FarmJob)
                 return JobProvider(State.CurrentJobRule?.Id);
             page = QuestProgress.DisplayPage(page);

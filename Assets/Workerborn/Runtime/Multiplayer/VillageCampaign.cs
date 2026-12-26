@@ -18,7 +18,7 @@ namespace Workerborn
         AcceptFoundation, DeliverTimber, SelectFarmSite, DonateGold, DonateItems,
         Rebirth, VoteForEra, AnnounceEra, ParticipateInEra, CancelAnnouncement,
         RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation, CancelIncarnationDeparture,
-        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth, Cook, TransferContents, ReclaimFire, DeferSupper
+        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth, Cook, TransferContents, ReclaimFire, DeferSupper, HelpCamp
     }
 
     [Serializable]
@@ -677,6 +677,8 @@ namespace Workerborn
                 CampaignAction.TransferContents => vessel != null &&
                     (vessel.target != 0 || string.IsNullOrEmpty(profile.character.interior.id)) && state.TryTransfer(vessel, FireActor(profile)),
                 CampaignAction.Cook => string.IsNullOrEmpty(profile.character.interior.id) && state.TryCook(kitchen, FireActor(profile)),
+                CampaignAction.HelpCamp => string.IsNullOrEmpty(profile.character.interior.id) &&
+                    state.TryCampAction(argument, value, FireActor(profile)),
                 CampaignAction.SetCookingPot => state.TrySetCookingPot(),
                 CampaignAction.ReclaimFire => state.TryReclaimFire(argument),
                 CampaignAction.DeferSupper => DeferSupper(state, identity, argument),
@@ -885,6 +887,7 @@ namespace Workerborn
             save.clockVersion = VillageCalendar.ClockVersion;
             save.fires = World.fires;
             save.supper = World.supper;
+            save.campProjects = World.campProjects;
             save.journal = World.journal;
             save.campStage = World.campStage;
             save.campClearingFound = World.campClearingFound;

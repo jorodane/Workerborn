@@ -121,7 +121,7 @@ namespace Workerborn
         public IReadOnlyList<HarvestableCrop> Crops => crops;
         public IReadOnlyList<VillageInteractable> Interactables => npcs;
         internal int PrewarmGroundPickups => prewarmGroundPickups;
-        internal bool MovementBlocked => IsWorldTransitioning || (DialogueBlocksInput && PresentedWalk == null) ||
+        internal bool MovementBlocked => ambushRunning || IsWorldTransitioning || (DialogueBlocksInput && PresentedWalk == null) ||
             (AwaitingWorldCommand && !AwaitingAutomaticHarvest) ||
             State?.HasDepartedForIncarnation == true || CharacterCreationFlow.IsOpen ||
             hud != null && (hud.WorldActionsLocked || hud.IsHoldingItem || hud.IsChatTyping);
@@ -226,6 +226,7 @@ namespace Workerborn
                     pickupPool.CanSpawn(item.GroundPrefab);
             if (effects != null)
                 playLanding = effects.PlayLanding;
+            CreateHerd();
             animals = mapRoot.GetComponentsInChildren<MonsterInteractable>(true);
             npcs.AddRange(mapRoot.GetComponentsInChildren<VillageInteractable>(true));
             npcs.RemoveAll(npc => npc.gameObject == player.gameObject);
@@ -1405,6 +1406,8 @@ namespace Workerborn
             TickFacilitySupplies();
             UpdateVillageCharacters(now);
             UpdateCharacterNeeds();
+            RefreshProjects();
+            CheckShoreAmbush();
             UpdateCampaignStory();
             UpdateQuestWalk();
 
@@ -1438,6 +1441,8 @@ namespace Workerborn
 
         private void OnDestroy()
         {
+            foreach (var patch in thaw.Values) Destroy(patch.mesh);
+            foreach (var material in campPaint.Values) Destroy(material);
             CancelPlacement(false);
             hud?.CurrentDialogue?.EndEvent();
             EndAppearancePresentation();

@@ -120,8 +120,8 @@ namespace Workerborn
     public sealed partial class VillageState
     {
         public CampSupper Supper { get; private set; }
-        internal bool CanRestAtHearth => Supper is CampSupper.Fed or CampSupper.Deferred;
-        internal bool PreparingSupper => CanRestAtHearth || Supper is CampSupper.Gathering or CampSupper.Cooking;
+        internal bool CanRestAtHearth => !MakingBeds && Supper is CampSupper.Fed or CampSupper.Deferred;
+        internal bool PreparingSupper => MakingBeds || CanRestAtHearth || Supper is CampSupper.Gathering or CampSupper.Cooking;
         internal bool CanServeSupper => Supper == CampSupper.Cooking &&
             Rules.Story.supperServings > 0 && SupperBowls >= Rules.Story.supperServings;
         internal int HearthIndex => Array.FindIndex(fires, fire => string.IsNullOrEmpty(fire.facility) &&
@@ -157,7 +157,7 @@ namespace Workerborn
         internal bool TryWakeAtHearth(FirePoint point)
         {
             int index = HearthIndex;
-            if (!CanRestAtHearth || index < 0 || !point.Within(fires[index].point, 3f))
+            if (!CanRestAtHearth || index < 0 || !point.Within(fires[index].point, ExtendedCamp ? 8f : 3f))
                 return false;
             Supper = CampSupper.Morning;
             RestUntilWake(StaminaLimit, collapsed: false);
@@ -313,6 +313,7 @@ namespace Workerborn
         internal float TemperatureAt(FirePoint point)
         {
             float outside = OutdoorTemperature;
+            if (InWarmCamp(point)) outside = Math.Max(outside, Rules.Needs.comfortLow);
             foreach (var fire in fires)
                 if (IsLit(fire) && Rules.Recipe(fire.recipe) is { } recipe && point.Within(fire.point, recipe.radius))
                     return Math.Max(outside, (Rules.Needs.comfortLow + Rules.Needs.comfortHigh) * .5f);

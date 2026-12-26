@@ -83,30 +83,19 @@ MonoBehaviour:
       arrivalLine: 여기라면 바람을 피할 수 있겠어. 키어런부터 눕히고 니브가 누울 자리도 마련할게.
       restMatLine: 눈 위에 천을 깔았어. 이리 와서 여기 니브를 눕혀 줘.
       approach:
-      - {x: 261.753, y: -172.286}
-      - {x: 268, y: -169}
-      - {x: 277, y: -168.4}
-      - {x: 286, y: -172}
-      - {x: 293, y: -181}
-      - {x: 295.5, y: -193}
-      - {x: 293.6, y: -207}
-      - {x: 290.4, y: -218}
-      - {x: 286, y: -228}
-      - {x: 282, y: -239}
-      - {x: 278, y: -248}
-      - {x: 276.836, y: -254.012}
-      greeting:
-        partnerSpeaks: 0
-        speakerId: campwoodcutter
-        text: 저기 온다!
-      trail:
-      - {x: 276.836, y: -254.012}
-      - {x: 266, y: -252}
+      - {x: 260, y: -253.7}
       - {x: 255, y: -255}
       - {x: 244, y: -260}
       - {x: 233, y: -264}
       - {x: 222, y: -271}
       - {x: 211, y: -272.6}
+      - {x: 206, y: -269.5}
+      greeting:
+        partnerSpeaks: 0
+        speakerId: campwoodcutter
+        text: 저기 온다!
+      trail:
+      - {x: 206, y: -269.5}
       - {x: 202, y: -267}
       - {x: 195, y: -260}
       - {x: 188, y: -250}
@@ -117,13 +106,13 @@ MonoBehaviour:
       rescues:
       - collapseOnLine: 8
         afterLines: 8
-        trailStop: 3
+        trailStop: 2
         fall: {fileID: -9179554878028218266, guid: 8195e65b8c093dc448003dde6ac80318, type: 3}
         passenger: campwoodcutter
         carrier: campcook
       - collapseOnLine: 17
         afterLines: 17
-        trailStop: 7
+        trailStop: 4
         passenger: camphunter
         carrier: ''
       lines:

@@ -184,7 +184,7 @@ namespace Workerborn
                 return false;
             if (guidance && (!InRebirthZone || !hud.IsSpeakingWith(rebirthZone.Guide)))
                 return false;
-            if (wish && (!State.CanMakeWish || !hud.IsSpeakingWith(StoryRelic)))
+            if (wish && (!State.CanMakeWish || (State.ExtendedCamp ? !ambushRunning : !hud.IsSpeakingWith(StoryRelic))))
                 return false;
             if (IsOnline)
             {
@@ -262,6 +262,7 @@ namespace Workerborn
                 case CampaignAction.RecordLegend: return Perform(() => State.TryRecordLegend(LegendPlayerId, LegendPlayerName));
                 case CampaignAction.ProveLegend: return Perform(() => State.TryProveLegend(LegendPlayerId));
                 case CampaignAction.BuildFacility: return InstallLocalFacility(argument, value);
+                case CampaignAction.HelpCamp: return Perform(() => State.TryCampAction(argument, value, PlayerPoint));
                 case CampaignAction.SetCookingPot: return Perform(State.TrySetCookingPot);
                 case CampaignAction.ReclaimFire: return Perform(() => State.TryReclaimFire(argument));
                 case CampaignAction.DeferSupper:

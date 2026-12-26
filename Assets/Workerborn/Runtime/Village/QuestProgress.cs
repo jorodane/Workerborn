@@ -216,6 +216,9 @@ namespace Workerborn
             VillageQuestPage.FarmJob => state.CurrentJobRule?.Title,
             VillageQuestPage.LegendFounding => "전설의 나무꾼 이야기",
             VillageQuestPage.EraGoal => state.EraGoal?.title,
+            VillageQuestPage.CampShelter => "간이 막사 건설",
+            VillageQuestPage.CampKitchen => "야외 조리장 건설",
+            VillageQuestPage.CampWork when state.MakingBeds || state.CampMorning => state.CampTitle,
             VillageQuestPage.CampWork => state.CanMakeWish ? "먹을 것을 찾아서" :
                 state.PreparingSupper && state.Supper != CampSupper.Deferred ? "따뜻한 한 끼" :
                 state.Journey == SoulJourney.Refugee ? "안전한 곳으로 피난하기" : "공용 캠프 마련",
@@ -268,9 +271,14 @@ namespace Workerborn
         {
             VillageQuestPage.EraGoal when state.HasEraQuest =>
                 state.EraGoalProposed ? QuestProgressStatus.Completed : state.AwaitingIncarnation ? QuestProgressStatus.Inactive : QuestProgressStatus.Active,
+            VillageQuestPage.CampShelter when state.ExtendedCamp && state.Camp.reported =>
+                state.Camp.Built ? QuestProgressStatus.Completed : state.BuildingCamp ? QuestProgressStatus.Active : QuestProgressStatus.Inactive,
+            VillageQuestPage.CampKitchen when state.ExtendedCamp && state.Camp.reported =>
+                state.Camp.CookingDone ? QuestProgressStatus.Completed : state.BuildingCamp ? QuestProgressStatus.Active : QuestProgressStatus.Inactive,
+            VillageQuestPage.CampWork when state.BuildingCamp => QuestProgressStatus.Inactive,
             VillageQuestPage.CampWork when state.Opening == WalkOpening.LookAround => QuestProgressStatus.Inactive,
             VillageQuestPage.CampWork when state.HasJourneyStory =>
-                state.CanMakeWish || state.PreparingSupper ? QuestProgressStatus.Active :
+                state.CampMorning || state.CanMakeWish || state.PreparingSupper ? QuestProgressStatus.Active :
                 state.CampStage != CampPhase.Establish ? QuestProgressStatus.Completed :
                 state.IsPrologue ? QuestProgressStatus.Active : QuestProgressStatus.Inactive,
             VillageQuestPage.FarmFoundation when state.Rules.Foundation != null =>
@@ -298,7 +306,7 @@ namespace Workerborn
         }
 
         internal static void Read(VillageState state, string player, string farmer, string well, List<QuestProgress> result,
-            string jobProvider = null, string foundationProvider = null, string expansionProvider = null, string eraManager = "관리자", string campLeader = "캠프 대표")
+            string jobProvider = null, string foundationProvider = null, string expansionProvider = null, string eraManager = "관리자", string campLeader = "캠프 대표", bool igniting = false)
         {
             var rules = state.Rules;
             foundationProvider ??= farmer;
@@ -310,17 +318,24 @@ namespace Workerborn
                 Add(eraStatus, materials, state.CanSubmitEraGoal ? QuestFinish.Delivery : QuestFinish.None,
                     $"{eraManager}에게 전달");
             }
+            if (Begin(VillageQuestPage.CampShelter, TitleFor(state,VillageQuestPage.CampShelter,null), 189, out var shelter))
+                Add(shelter, new[] { new QuestObjective(state.Camp.barracks ? state.Camp.Furnishing : "모이라에게 막사 지을 자리 물어보기") });
+            if (Begin(VillageQuestPage.CampKitchen, TitleFor(state,VillageQuestPage.CampKitchen,null), 188, out var kitchen))
+                Add(kitchen, new[] { new QuestObjective(state.KitchenGoal()) });
+
             if (Begin(VillageQuestPage.CampWork, TitleFor(state, VillageQuestPage.CampWork, null), 190, out var campStatus))
             {
                 var tasks = new List<QuestObjective>();
-                if (state.CanMakeWish)
+                if (state.MakingBeds || state.CampMorning)
+                    state.CampObjectives(tasks);
+                else if (state.CanMakeWish)
                     tasks.Add(new QuestObjective("처음 지나온 고갯길의 바위틈 살펴보기"));
                 else if (state.PreparingSupper)
                 {
                     if (state.CanDeferSupper)
                         tasks.Add(new QuestObjective($"{campLeader}에게 버섯이 다 떨어졌다고 알리기"));
                     else if (state.CanRestAtHearth)
-                        tasks.Add(new QuestObjective("간이 조리대 옆에서 잠들기"));
+                        tasks.Add(new QuestObjective(state.ExtendedCamp ? "바람막이 안에서 일행과 함께 잠들기" : "간이 조리대 옆에서 잠들기"));
                     else
                     {
                         var story = rules.Story;
@@ -340,7 +355,9 @@ namespace Workerborn
                 }
                 else if (state.CampFire is { } recipe)
                 {
-                    if (state.CanReclaimFire)
+                    if (igniting)
+                        tasks.Add(new QuestObjective("점화 중  ·  클릭으로 불씨에 바람 넣기"));
+                    else if (state.CanReclaimFire)
                         tasks.Add(new QuestObjective($"{campLeader}에게 말을 걸어 모닥불 회수하기"));
                     else if ((state.RankOf(SkillId.Ignition) < 1 || !state.HasCampFuel) && !state.CampFireLit)
                     {

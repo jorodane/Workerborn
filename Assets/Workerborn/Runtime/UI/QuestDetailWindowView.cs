@@ -60,9 +60,25 @@ namespace Workerborn
                 rewards.text = "다음 시대";
                 return;
             }
+            if (page is VillageQuestPage.CampShelter or VillageQuestPage.CampKitchen)
+            {
+                bool shelter = page == VillageQuestPage.CampShelter;
+                description.text = QuestProgress.TitleFor(s,page,null) + "\n\n" + (shelter ?
+                    "천을 펼치고 기둥을 세우자. 침낭과 짐은 바닥에, 등잔은 탁자에, 외투는 벽에 놓자.\n\n자재를 고른 뒤 Q와 E로 돌리고 좌클릭으로 놓는다." :
+                    "상자에서 재료를 꺼내 도마에서 왼쪽부터 썰자. 솥에 한 조각씩 넣고 물 300 mL와 함께 끓이자. 한 그릇을 식탁에 올린 뒤 니브와 동선을 살펴보자.");
+                objectives.text = shelter ? s.Camp.Built ? "완료" : s.Camp.barracks ? s.Camp.Furnishing : "모이라와 이야기하기" : s.KitchenGoal();
+                rewards.text = "";
+                return;
+            }
             if (page == VillageQuestPage.CampWork && s.HasJourneyStory)
             {
                 description.text = s.Journey == SoulJourney.Refugee ? "안전한 곳으로 피난하기\n\n일행과 함께 눈보라를 피할 곳을 찾자." :
+                    s.MakingBeds ? "눈보라를 피할 잠자리\n\n모이라와 내가 누울 자리가 필요하다. 모닥불 곁에 접어 둔 천으로 바람막이를 만들자." :
+                    s.ExtendedCamp && s.CanRestAtHearth ? "눈보라를 피할 잠자리\n\n다들 쉴 곳이 생겼다. 내 잠자리에서 눈을 붙이자." :
+                    s.CampMorning ? s.CampTitle + "\n\n" + (s.CanMakeWish ? "눈이 녹으니 물이 귀해졌다. 처음 지나온 물가에 물이 흐르는지 확인하자." :
+                        !s.Camp.reported ? "키어런이 밤사이 언덕 너머에서 사슴을 봤다고 한다." :
+                        s.Camp.ReadyForLight ? "빛과 온기를 오래 지키려면 모이라와 가로등을 세워야 한다." :
+                        "모이라와 막사를 꾸미고 니브와 조리장을 정리하자. 식재 상자에서 꺼낸 재료는 도마에서 썰고, 솥에서 끓여 한 그릇씩 식탁에 올리자.") :
                     s.CanReclaimFire ? "공용 캠프 마련\n\n불이 너무 멀다. 모이라와 이야기하고 나뭇가지를 다시 챙기자." :
                     s.CanDeferSupper ? "따뜻한 한 끼\n\n이 근처에는 더 딸 버섯이 없다. 모이라와 저녁을 어떻게 할지 상의하자." :
                     s.Supper == CampSupper.Deferred ? "공용 캠프 마련\n\n식사는 나중에 준비하자. 모이라가 지키는 동안 불 옆에서 쉬자." :
@@ -76,7 +92,7 @@ namespace Workerborn
                 var camp = progress.Find(row => row.Page == page);
                 objectives.text = camp.Objectives == null ? "" : string.Join("\n", System.Array.ConvertAll(
                     System.Array.FindAll(camp.Objectives, row => string.IsNullOrEmpty(row.ItemId)), row => row.Text));
-                rewards.text = s.Journey == SoulJourney.Refugee || s.PreparingSupper ? "" : s.CampFire != null ? "점화 1랭크 · 따뜻한 모닥불" : "공용 천막과 식당";
+                rewards.text = s.Journey == SoulJourney.Refugee || s.PreparingSupper || s.CampMorning ? "" : s.CampFire != null ? "점화 1랭크 · 따뜻한 모닥불" : "공용 천막과 식당";
                 return;
             }
             bool configured = page switch

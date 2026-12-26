@@ -21,23 +21,22 @@ namespace Workerborn
         private double ignitionStart;
         private int ignitionInputFrame = -1;
         private WorkerAnimation fanAnimation;
+        internal bool LightingCampFire => State.NeedsCampFire && State.CampFire.id == fireTarget.recipe &&
+            ignition is IgnitionStep.Starting or IgnitionStep.Seating or IgnitionStep.Fan or IgnitionStep.Finishing;
         internal bool IgnitionInput => ignition != IgnitionStep.None || ignitionInputFrame == Time.frameCount;
 
-        internal void Cook(KitchenCommand command)
+        internal bool Cook(KitchenCommand command)
         {
-            if (AwaitingWorldCommand || IsWorldTransitioning || !worker.CanPerformWorldActions) return;
-            if (IsOnline) VillageSession.Instance.Submit(CampaignAction.Cook, kitchen: command);
-            else
-            {
-                Vector3 actor = worker.StandingPosition;
-                Perform(() => State.TryCook(command, new FirePoint(actor.x, actor.z)));
-            }
+            if (AwaitingWorldCommand || IsWorldTransitioning || !worker.CanPerformWorldActions) return false;
+            if (IsOnline) return VillageSession.Instance.Submit(CampaignAction.Cook, kitchen: command);
+            Vector3 actor = worker.StandingPosition;
+            return Perform(() => State.TryCook(command, new FirePoint(actor.x, actor.z)));
         }
 
         internal void RestAtHearth()
         {
             if (!State.CanRestAtHearth || worker.IsResting || AwaitingWorldCommand) return;
-            if (!worker.BeginGroundSleep(worker.transform.rotation))
+            if (!worker.BeginGroundSleep(State.ExtendedCamp ? Quaternion.Euler(0,State.Camp.Angle(1),0) : worker.transform.rotation))
             {
                 hud.ShowToast("불 옆에 누울 공간을 확보해야 한다.");
                 return;

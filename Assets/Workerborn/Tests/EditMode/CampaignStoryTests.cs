@@ -335,8 +335,16 @@ namespace Workerborn.Tests
             Assert.That(state.TryStartIgnition(fire, default, out _), Is.False);
             Assert.That(state.Inventory.AvailableCount(ItemIds.Branch), Is.EqualTo(5));
             Assert.That(state.TryStartIgnition(fire, point, out var failed), Is.True);
+            var progress = new List<QuestProgress>();
+            QuestProgress.Read(state,"player","leader","well",progress,igniting:true);
+            var lighting = progress.Single(q=>q.Page==VillageQuestPage.CampWork).Objectives;
+            Assert.That(lighting.Single().Text, Does.StartWith("점화 중"));
+            Assert.That(lighting.Single().ItemId, Is.Null.Or.Empty);
             failed.AdvanceTo(20);
             Assert.That(failed.Result, Is.EqualTo(IgnitionResult.Failed));
+            QuestProgress.Read(state,"player","leader","well",progress);
+            Assert.That(progress.Single(q=>q.Page==VillageQuestPage.CampWork).Objectives
+                .Any(row=>row.ItemId==ItemIds.Branch),Is.True);
             Assert.That(state.TryLightFire(failed), Is.False);
             Assert.That(state.Fires, Is.Empty);
             Assert.That(state.NeedsCampFire, Is.True);

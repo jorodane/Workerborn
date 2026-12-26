@@ -53,9 +53,9 @@ namespace Workerborn
 
         private void RefreshStoryRelic()
         {
-            if (!State.HasJourneyStory || relicRevealed == State.IsCampSearch)
+            if (!State.HasJourneyStory || relicRevealed == (State.IsCampSearch || State.ExtendedCamp && State.IsPrologue))
                 return;
-            relicRevealed = State.IsCampSearch;
+            relicRevealed = State.IsCampSearch || State.ExtendedCamp && State.IsPrologue;
             if (StoryRelic != null)
                 StoryRelic.gameObject.SetActive(relicRevealed.Value);
         }
@@ -160,6 +160,7 @@ namespace Workerborn
 
         private static string SupperAdvice(VillageState state)
         {
+            if (state.MakingBeds) return "저기 접어 둔 천을 꺼내서 우리 둘이 누울 자리도 만들자.";
             if (state.Supper == CampSupper.Deferred) return "수프는 나중에 끓이자. 넌 불 옆에서 좀 쉬어.";
             if (state.CanDeferSupper) return "이 근처 버섯은 다 땄구나. 수프는 나중에 천천히 먹이자. 일단 캠프부터 꾸리자. 내가 지킬 테니 넌 불 옆에서 좀 쉬어.";
             var story = state.Rules.Story;
@@ -223,11 +224,11 @@ namespace Workerborn
             if (subject == story.relicId)
                 yield return (new DialogueTopicDefinition
                 {
-                    action = DialogueAction.Wish, text = state.CanMakeWish ? story.wish : state.HasStartedJourney ? "이제 더는 소리가 들리지 않는다." : "표면에 알 수 없는 무늬가 새겨져 있다."
+                    action = DialogueAction.Wish, text = state.CanMakeWish ? state.ExtendedCamp ? "얼음 아래로 물이 흐른다. 그런데 저 발소리는…?" : story.wish : state.HasStartedJourney ? "이제 더는 소리가 들리지 않는다." : "이상한 느낌이 드는 석상이다."
                 }, true);
 
             if (npc.Role == VillageRole.Guide && state.NeedsEraGoalFromGuide)
-                yield return (new DialogueTopicDefinition { action = DialogueAction.EraGuidance, text = state.ReturningFromEra ? "훌륭하구나. 그대가 마련한 것은 다음 세대를 살아갈 이들의 힘이 되었단다.\n<page>\n" + story.guide : story.guide }, true);
+                yield return (new DialogueTopicDefinition { action = DialogueAction.EraGuidance, text = state.ReturningFromEra ? "훌륭하구나. 그대가 마련한 것은 다음 세대를 살아갈 이들의 힘이 되었단다.\n<page>\n다음 시대에 필요한 일이 무엇인지 함께 살펴보자." : story.guide }, true);
 
             var goal = state.EraGoal;
             if (state.HasEraQuest && !state.AwaitingIncarnation && goal != null && subject == goal.managerId &&

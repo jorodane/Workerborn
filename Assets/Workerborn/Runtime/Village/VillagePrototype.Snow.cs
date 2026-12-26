@@ -44,7 +44,7 @@ namespace Workerborn
         // material under the foot, independent of the terrain's seasonal tint.
         internal FootingSurface FootingAt(Vector3 point)
         {
-            if (HasSnowCover)
+            if (HasSnowCover && State.SnowAt(new FirePoint(point.x,point.z)))
                 return FootingSurface.Snow;
             var terrain = GroundTerrain;
             if (terrain == null || terrain.terrainData == null)

@@ -93,6 +93,117 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void BedrollsHuntCookingAndLampsLeadBackToTheFrozenShore()
+        {
+            var s = Start();
+            s.Rules.Story.firstRebirthYears = 3;
+            s.Rules.OutdoorGround = (_, _) => true;
+            DishRecipe Dinner(string name, bool mushrooms)
+            {
+                var ratios = new System.Collections.Generic.List<IngredientRatio>
+                {
+                    new IngredientRatio { id = CampProjects.Meat },
+                    new IngredientRatio { id = VesselContents.Water, parts = 3 }
+                };
+                if (mushrooms) ratios.Add(new IngredientRatio { id = ItemIds.Mushroom });
+                return new DishRecipe { id = name, title = name, minimumMl = mushrooms ? 500 : 400,
+                    ratios = ratios.ToArray(), steps = new[] { new CookingStep { motion = CookingMotion.Stir } } };
+            }
+            s.Rules.Kitchen.recipes = s.Rules.Kitchen.recipes.Concat(new[]
+                { Dinner("forest_stew", true), Dinner("venison_broth", false) }).ToArray();
+            void Act(string action, int arg = 0) =>
+                Assert.That(s.TryCampAction(action,arg,Point), Is.True, action + " " + s.LastMessage);
+            MakeSoup(s);
+            Assert.That(s.TryServeSupper("leader"), Is.True);
+            Assert.That(s.TryWakeAtHearth(Point), Is.False);
+            Assert.That(s.TryCampAction("bed",360,Point), Is.False);
+            Act("bed",180);
+            Assert.That(s.CanRestAtHearth, Is.False);
+            Act("bed",360);
+            Assert.That(s.TryWakeAtHearth(Point), Is.True);
+            Assert.That(s.CanObserveCampShortage || s.CanMakeWish, Is.False);
+            Act("hunt");
+            Assert.That(s.TryCampAction("hunt",0,Point), Is.False);
+            Assert.That(s.Inventory.AvailableCount(CampProjects.Dagger), Is.EqualTo(1));
+            Assert.That(s.TryCampAction("report",0,Point), Is.False);
+            Assert.That(s.Inventory.TryAdd(CampProjects.Meat,4), Is.True);
+            Act("report");
+            var jobs = new System.Collections.Generic.List<QuestProgress>();
+            QuestProgress.Read(s,"player","leader","well",jobs);
+            Assert.That(jobs.Any(q=>q.Page==VillageQuestPage.CampShelter && q.Status==QuestProgressStatus.Active), Is.True);
+            Assert.That(jobs.Any(q=>q.Page==VillageQuestPage.CampKitchen && q.Status==QuestProgressStatus.Active), Is.True);
+            Act("fuel");
+            Act("kitchen");
+            Act("barracks");
+            for (int i=0; i<CampProjects.Furniture; i++) Act("furnish", (i+2)*360 + 45);
+            Assert.That(s.TryCampAction("logging",0,Point), Is.False);
+            for (int i=0; i<3; i++)
+            {
+                Act("stock",i);
+                string food = i == 0 ? ItemIds.Mushroom : CampProjects.Meat;
+                var blade = Command(s, CookingAction.Slice, entry:s.Inventory.Entries.First(e=>e.ItemId==food).Id);
+                blade.percentages = new[] { 4,96 };
+                Assert.That(s.TryCook(blade,s.CuttingTable), Is.False);
+                blade.percentages = new[] { 10,5,20,25,10,30 };
+                Assert.That(s.TryCook(blade,default), Is.False);
+                Assert.That(s.TryCook(blade,s.CuttingTable), Is.True, s.LastMessage);
+                int total = 0;
+                for (int j=0; j<blade.percentages.Length; j++)
+                {
+                    var piece = Command(s,CookingAction.AddSlice,j);
+                    piece.recipeId = food;
+                    Assert.That(s.TryCook(piece,Point), Is.True, s.LastMessage);
+                    Assert.That(s.TryCook(piece,Point), Is.False);
+                    total += blade.percentages[j];
+                    s = VillageState.Restore(s.Export(),s.Rules);
+                    Assert.That(s.KitchenAt(Point).Count(food), Is.EqualTo(total));
+                }
+                Assert.That(s.KitchenAt(Point).Cuts, Is.Empty);
+                if (i==1) Do(s,CookingAction.Add,1);
+                Do(s,CookingAction.PourWater,300);
+                s.AdvanceKitchens(20);
+                Assert.That(s.KitchenAt(Point).output.id, Is.EqualTo(s.Camp.Course));
+                Scoop(s);
+                Act("serve",i);
+                Do(s,CookingAction.Discard);
+                if (i<2) Act("move",(13+i)*360);
+            }
+            Act("cook");
+            Assert.That(s.Camp.meals, Is.EqualTo(1));
+            Act("dinner");
+            Act("logging");
+            Assert.That(s.IsSkillLearned(SkillId.Woodcutting), Is.True);
+            Assert.That(s.TryCampAction("light",0,Point), Is.False);
+            Assert.That(s.Inventory.TryAdd(ItemIds.Timber,3), Is.True);
+            Act("light");
+            Assert.That(s.CanMakeWish, Is.False);
+            for (int i=0; i<4; i++)
+            {
+                Act("lamp",i);
+                Assert.That(s.TryCampAction("lamp",i,Point), Is.False);
+                s = VillageState.Restore(s.Export(),s.Rules);
+            }
+            Assert.That(s.Camp.Angle(2), Is.EqualTo(45));
+            Assert.That(s.InWarmCamp(new FirePoint(20,10)), Is.True);
+            Assert.That(s.SnowAt(new FirePoint(20,10)), Is.False);
+            Assert.That(s.CanMakeWish, Is.True);
+            int day = s.Day;
+            Assert.That(s.TryMakeWish("relic"), Is.True);
+            Assert.That(s.Day, Is.GreaterThanOrEqualTo(day+3*s.Rules.Calendar.DaysPerYear));
+            Assert.That(s.TryReceiveEraGoal(), Is.True);
+            Assert.That(s.IsSkillLearned(SkillId.SoulGrowth), Is.True);
+        }
+
+        [Test]
+        public void AtMostTwentySlicesOfAtLeastFivePercent()
+        {
+            var cut = new CutIngredient { id = ItemIds.Mushroom, percentages = Enumerable.Repeat(5,20).ToArray() };
+            Assert.That(cut.Valid, Is.True);
+            cut.percentages = Enumerable.Repeat(5,19).Concat(new[] { 2,3 }).ToArray();
+            Assert.That(cut.Valid, Is.False);
+        }
+
+        [Test]
         public void MisplacedCampfireCanOnlyBeReclaimedOnceAndNeverMovesTheHearth()
         {
             var rules = CampaignStoryTests.FireRules();

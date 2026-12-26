@@ -273,8 +273,16 @@ namespace Workerborn
 
         private void ResetOrbit() => rightPressed = rightDragged = middlePressed = leftPressed = leftDragged = rightClickAllowed = IsOrbiting = false;
 
+        internal Transform StoryShot;
+
         private void LateUpdate()
         {
+            if (StoryShot != null)
+            {
+                ResetOrbit();
+                transform.SetPositionAndRotation(StoryShot.position, StoryShot.rotation);
+                return;
+            }
             if (target == null)
                 return;
             if (appearanceFocusZoom)
@@ -303,6 +311,7 @@ namespace Workerborn
             UpdatePose();
         }
 
+        internal Transform ChoppingBoard;
         internal CampfireView KitchenFocus { get; private set; }
         private float kitchenApproach, drinkLift;
 
@@ -336,6 +345,12 @@ namespace Workerborn
 
         private void UpdatePose()
         {
+            if (ChoppingBoard != null)
+            {
+                var point = ChoppingBoard.TransformPoint(0,.95f,0);
+                transform.SetPositionAndRotation(point + Vector3.up * 1.1f, Quaternion.Euler(90,0,0));
+                return;
+            }
             if (KitchenFocus != null)
             {
                 FrameKitchen();

@@ -236,6 +236,8 @@ namespace Workerborn
             new ItemSpec(ItemIds.ScrapWood, "못 쓰게 된 목재", "나무를 패다가 부서진 자투리입니다.", 1, 1, 999, 1),
             new ItemSpec(ItemIds.PineCone, "솔방울", "소나무에서 떨어진 열매입니다.", 1, 1, 99, 2),
             new ItemSpec(ItemIds.PineSapling, "소나무 묘목", "소나무에서 얻은 어린 묘목입니다.", 1, 2, 20, 8),
+            new ItemSpec(CampProjects.Dagger, "사냥 단검", "키어런이 준 짧은 사냥칼.", 1, 2, 1, 12, EquipmentSlot.MainHand),
+            new ItemSpec(CampProjects.Meat, "사슴 고기", "언덕 너머에서 사냥한 사슴의 고기.", 1, 1, 20, 6, ingredientMl: 100),
             new ItemSpec(ItemIds.Axe, "나무꾼 도끼", "주무기에 장착해서 나무를 벱니다.", 1, 2, 1, 12, EquipmentSlot.MainHand),
             new ItemSpec(ItemIds.LegendAxe, "전설의 나무꾼 도끼", "전설의 시련을 통과한 나무꾼에게 주는 도끼입니다.", 1, 2, 1, 12, EquipmentSlot.MainHand),
             new ItemSpec(ItemIds.TimberContract, "목재 납품 계약서", "클릭하면 농장 건설에 필요한 납품 내용을 펼칩니다.", 1, 1, 1, 0),

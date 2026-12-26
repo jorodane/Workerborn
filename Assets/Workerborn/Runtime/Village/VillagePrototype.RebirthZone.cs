@@ -35,7 +35,7 @@ namespace Workerborn
             if (State.AwaitingIncarnation)
                 return;
             player.ApplyProfileLook(State.LifeLook ?? IncarnationLook);
-            if (!Travel(spawnPoint.position, toClouds: false))
+            if (!Travel(State.ExtendedCamp && State.HasStartedJourney ? CampPoint(0, -1.9f) : spawnPoint.position, toClouds: false))
                 Debug.LogError("The village arrival point must be on walkable ground.", this);
         }
 

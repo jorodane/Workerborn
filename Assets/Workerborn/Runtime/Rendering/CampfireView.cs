@@ -206,6 +206,11 @@ namespace Workerborn
                 worker.CommandApproach(this, CanCook ? OpenKitchen : Inspect);
                 return;
             }
+            if (game.State.ExtendedCamp)
+            {
+                game.ApproachCampBed();
+                return;
+            }
             var side = Vector3.ProjectOnPlane(worker.StandingPosition - transform.position, Vector3.up);
             if (side.sqrMagnitude < .01f) side = Vector3.back;
             if (worker.TryRestBeside(transform.position, side.normalized * 1.8f, HarvestWorker.GroundSleepRadius, out var bed))

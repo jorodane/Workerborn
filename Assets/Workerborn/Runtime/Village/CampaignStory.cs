@@ -44,6 +44,7 @@ namespace Workerborn
         public string supperDish;
         public float fireRadius = 1.25f;
         public FirePoint[] fireSites;
+        public int firstRebirthYears;
         public int minimumSurvivalDays = 2;
         public int hungryPeopleRequired = 3;
         public EraGoalRule[] eraGoals;
@@ -166,7 +167,7 @@ namespace Workerborn
             }
         }
 
-        internal bool CanObserveCampShortage => HasJourneyStory && CampStage == CampPhase.Survival &&
+        internal bool CanObserveCampShortage => !ExtendedCamp && HasJourneyStory && CampStage == CampPhase.Survival &&
             CampEstablishedAt >= 0d && WorldMinute >= CampEstablishedAt + Math.Max(1, Rules.Story.minimumSurvivalDays) * 1440d;
 
         internal bool TryObserveCampShortage(int hungryPeople)
@@ -181,6 +182,8 @@ namespace Workerborn
         {
             if (!CanMakeWish || relic != Rules.Story.relicId)
                 return Result(false, "아직 이 소원을 말할 때가 아니다.");
+            if (ExtendedCamp && CampStage == CampPhase.Searching)
+                Day = (int)Math.Min(int.MaxValue / 2, (long)Day + Math.Clamp(Rules.Story.firstRebirthYears, 1, 10) * Rules.Calendar.DaysPerYear);
             CampStage = CampPhase.Journey;
             Journey = SoulJourney.AwaitingGuide;
             RebirthPersonalLife();
@@ -264,6 +267,7 @@ namespace Workerborn
             CampStage = Enum.IsDefined(typeof(CampPhase), save.campStage) ? save.campStage : CampPhase.Establish;
             Journey = Enum.IsDefined(typeof(SoulJourney), save.journey) ? save.journey : SoulJourney.None;
             campClearingFound = save.campClearingFound;
+            Camp = save.campProjects is { Valid: true } ? save.campProjects : new CampProjects();
             CampEstablishedAt = double.IsFinite(save.campEstablishedAt) ? Math.Clamp(save.campEstablishedAt, -1d, WorldMinute) : -1d;
             acceptedEraGoal = save.acceptedEraGoal;
             eraProject = NormalizeEraProject(save.eraProject);
