@@ -25,11 +25,13 @@ namespace Workerborn
         private string marketCommand, lastMessage, receipt;
         private float receiptUntil;
         private int visitor = -1;
+        private bool serving;
         private void OnDestroy() => bench?.Dispose();
         internal bool Dismiss { get; private set; }
 
-        internal void Bind(VillageHud owner, Handwork attempt, VillageState village, VillageSettings settings)
+        internal void Bind(VillageHud owner, Handwork attempt, VillageState village, VillageSettings settings, bool serve = false)
         {
+            serving = serve;
             hud = owner;
             state = village;
             content = settings;
@@ -70,7 +72,7 @@ namespace Workerborn
                     lastMessage = receipt = state.LastMessage;
                     receiptUntil = Time.unscaledTime + 6f;
                 }
-                layout.DrawMarket(task.Order.Site, state, hover, receiptUntil > Time.unscaledTime ? receipt : null);
+                layout.DrawMarket(task.Order.Site, state, hover, receiptUntil > Time.unscaledTime ? receipt : null, serving);
             }
             else layout.Draw(task, state.Town, hover, task.Order.Id == Milestone.RestoreMeal && state.CannotEatAtTable);
             int i = 0;

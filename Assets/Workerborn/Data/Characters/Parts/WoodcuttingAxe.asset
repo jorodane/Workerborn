@@ -22,4 +22,4 @@ MonoBehaviour:
   tint: {r: 1, g: 1, b: 1, a: 1}
   useP09Grip: 1
   p09Position: {x: 0, y: 0, z: 0}
-  p09EulerAngles: {x: 0, y: 0, z: 90}
+  p09EulerAngles: {x: 180, y: 0, z: 0}

@@ -9,7 +9,9 @@ namespace Workerborn
     {
         // Unity may materialise empty nested records in old saves. Only the fifth generation owns shop state.
         public MarketState shops;
-        internal MarketState market => era == 4 ? shops : null;
+        internal MarketState market => era >= 4 ? shops : null;
+        internal bool MarketWork => era > 4 || era == 4 && Past(Milestone.Hire);
+        internal bool LearningTrade => era == 4 && MarketWork && !Past(Milestone.Ledger);
         public int era, step, tools, colour, food, wood, water, carried, grain, mended;
         public bool mineSide, hunter, firstAxe, indoor, fedCook;
         public double nextMeal, harvestAt, feastUntil;
@@ -139,8 +141,8 @@ namespace Workerborn
         internal WorkOrder Job(WorkSite site)
         {
             if (era == 1 && !Past(Milestone.Serve) || era == 3 && !Past(Milestone.Rouse)) return null;
-            if (market != null && site == WorkSite.Square && Past(Milestone.Hire)) return SettlementStory.Notes;
-            if (market != null && site >= WorkSite.Diner)
+            if (market != null && site == WorkSite.Square && MarketWork) return SettlementStory.Notes;
+            if (market != null && MarketState.IsShop(site))
             {
                 var shop = MarketState.Index(site);
                 return new(Milestone.Shop, site, Craft.Trade, MarketState.Items[2 * shop], Settlement.Name(site),

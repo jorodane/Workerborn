@@ -81,6 +81,7 @@ namespace Workerborn
             _ => false
         };
         internal static WorkSite Site(int shop) => WorkSite.Diner + shop;
+        internal static bool IsShop(WorkSite site) => site is >= WorkSite.Diner and <= WorkSite.Goods;
         internal static int Index(WorkSite site) => site - WorkSite.Diner;
         internal static string Name(int i) => ItemCatalog.Get(Items[i]).Name;
         internal bool Valid

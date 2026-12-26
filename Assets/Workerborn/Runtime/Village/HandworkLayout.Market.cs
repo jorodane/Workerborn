@@ -41,7 +41,7 @@ namespace Workerborn
                 130, 588, 982, 48, 18, Gold);
         }
 
-        internal void DrawMarket(WorkSite site, VillageState state, int highlighted, string receipt)
+        internal void DrawMarket(WorkSite site, VillageState state, int highlighted, string receipt, bool serving = true)
         {
             Art.Clear();
             taps.Clear();
@@ -50,7 +50,7 @@ namespace Workerborn
             var m = town.market;
             int shop = MarketState.Index(site);
             int who = m.Visitor(shop, state.WorldMinute);
-            bool onDuty = town.Past(Milestone.Hire);
+            bool onDuty = serving && town.MarketWork;
             string disabled = null;
             void Button(MarketAction action, string label, float x, float y, float w, bool main = false)
             {
@@ -80,7 +80,7 @@ namespace Workerborn
             }
             for (int k = 0; k < 2; k++)
             {
-                int i = 2 * shop + k, y = 516 + 82 * k;
+                int i = 2 * shop + k, y = 516 + 82 * (onDuty ? 1 - k : k);
                 var row = m.stock[i];
                 Bar(50, y - 5, 558, 1, 0x67808a7f);
                 Icon(MarketState.Items[i], 48, y + 7, 56);
@@ -93,10 +93,10 @@ namespace Workerborn
                 Text(supply, 115, y + 32, 210, 29, 15, row.shelf == 0 ? Gold : Muted, -1);
                 if (onDuty)
                 {
-                    Button(MarketAction.FillA + k, "진열", 330, y + 14, 70, row.shelf < MarketState.Slots && row.store > 0);
-                    Button(MarketAction.OrderA + k, "발주", 407, y + 14, 70);
+                    Button(MarketAction.FillA + k, "진열", 336, y + 14, 132, row.shelf < MarketState.Slots && row.store > 0);
+                    Button(MarketAction.OrderA + k, "발주", 479, y + 14, 132);
                 }
-                Button(MarketAction.BuyA + k, $"구매  {m.Price(i)} G", 484, y + 14, 127);
+                else Button(MarketAction.BuyA + k, $"구매  {m.Price(i)} G", 484, y + 14, 127);
             }
 
             Card(648, 452, 604, 242);
@@ -112,12 +112,12 @@ namespace Workerborn
                 Button(MarketAction.Fashion, "요즘 유행은?", 860, 569, 181);
                 Button(MarketAction.Budget, "예산은 얼마야?", 1049, 569, 181);
                 for (int k = 0; k < 2; k++)
-                    Button(MarketAction.OfferA + k, MarketState.Name(shop * 2 + k) + " 추천", 671 + 283 * k, 625, 276, true);
+                    Button(MarketAction.OfferA + k, MarketState.Name(shop * 2 + k) + " 추천", 671 + 283 * (1 - k), 625, 276, true);
             }
             else
             {
                 Text(MarketState.Clerks[shop], 673, 469, 150, 33, 21, Gold, -1);
-                string tip = !onDuty ? "장터에서 일해 보려면 광장 장부에 이름부터 적어 줘." :
+                string tip = !onDuty ? town.MarketWork ? "천천히 둘러봐. 일하러 왔으면 매대에서 우클릭해 줘." : "장터에서 일해 보려면 광장 장부에 이름부터 적어 줘." :
                     !town.Working ? "마을에 먹을 게 없어 다들 기운을 못 내. 산딸기를 좀 구해 올 수 있을까?" :
                     state.Minute < 360 || state.Minute >= 1200 ? "다들 집에 갔어. 아침 여섯 시부터 다시 장을 보러 올 거야." :
                     "지금은 한산하네. 손님이 없는 동안 매대를 정리하고, 부족한 건 주문해 두자.";
@@ -133,8 +133,8 @@ namespace Workerborn
                 disabled = survey.Verb;
             if (disabled != null)
             {
-                Card(470, 24, 405, 53);
-                Text(disabled, 484, 24, 377, 53, 17, Gold);
+                Card(28, 131, 426, 53);
+                Text(disabled, 40, 131, 402, 53, 17, Gold);
             }
         }
     }

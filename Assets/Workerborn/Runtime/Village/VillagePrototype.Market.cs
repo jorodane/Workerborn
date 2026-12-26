@@ -41,6 +41,22 @@ namespace Workerborn
         // Each resident has a single actor. Use the saved departure time both when walking and on rejoin.
         private void MoveShoppers(MarketState market)
         {
+            for (int k = 0; k < MarketState.Clerks.Length; k++)
+            {
+                var site = MarketState.Site(k);
+                if (!artisans.TryGetValue(site, out var clerk)) continue;
+                var center = SitePoint(site);
+                var delta = worker.StandingPosition - center;
+                bool staffed = State.Town.MarketWork && delta.z > .2f && delta.sqrMagnitude < 8;
+                var point = center + (staffed ? new Vector3(-1.73f, 0, .18f) : Vector3.forward * .88f);
+                var to = SurfacePosition(point.x, point.z);
+                bool walking = (clerk.transform.position - to).sqrMagnitude > .0025f;
+                clerk.transform.position = Vector3.MoveTowards(clerk.transform.position, to, 3 * Time.deltaTime);
+                var face = Vector3.ProjectOnPlane((walking ? to : center) - clerk.transform.position, Vector3.up);
+                if (face.sqrMagnitude > .001f)
+                    clerk.transform.rotation = Quaternion.RotateTowards(clerk.transform.rotation, Quaternion.LookRotation(face), 420 * Time.deltaTime);
+                clerk.SetAction((int)(walking ? WorkerMotion.Walk : WorkerMotion.Idle));
+            }
             for (int i = 0; i < market.visits.Length; i++)
             {
                 var v = market.visits[i];
@@ -86,7 +102,7 @@ namespace Workerborn
         private Vector3[] ShoppingRoute(WorkSite home, int shop)
         {
             Vector3 start = SitePoint(home) + Vector3.forward * 1.1f;
-            Vector3 target = SitePoint(MarketState.Site(shop)) + new Vector3(-.84f, 0, -1.4f);
+            Vector3 target = SitePoint(MarketState.Site(shop)) + new Vector3(-.40f, 0, -1.4f);
             // Approach from the street on the near side of the counters.
             Vector3 street = SurfacePosition(start.x, target.z - 1.2f);
             var path = new NavMeshPath();

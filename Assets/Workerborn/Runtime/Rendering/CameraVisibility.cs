@@ -277,15 +277,17 @@ namespace Workerborn
                 return;
             Restore();
             var hearth = rig != null ? rig.KitchenFocus : null;
+            var counter = rig != null ? rig.CounterFocus : null;
             foreach (var pair in states)
                 if (pair.Key != null && pair.Value.Opacity < 1 &&
-                    (hearth == null || !pair.Key.transform.IsChildOf(hearth.transform)))
+                    (hearth == null || !pair.Key.transform.IsChildOf(hearth.transform)) &&
+                    (counter == null || !pair.Key.transform.IsChildOf(counter)))
                     ApplyProperties(pair.Key, pair.Value.Opacity);
-            // Only hide the cook in this close-up. Restore their renderers
-            // before any other camera draws, and keep the moving vessel visible.
-            if (hearth == null) return;
-            foreach (var part in hearth.Stand)
-                if (part != null) ApplyProperties(part, 0f);
+            // Both close-ups use the worker's eyes. Restore the model for all other cameras.
+            if (counter == null && hearth == null) return;
+            if (hearth != null)
+                foreach (var part in hearth.Stand)
+                    if (part != null) ApplyProperties(part, 0f);
             if (player == null) return;
             var vessel = player.GetComponent<WorkerAnimation>()?.HeldVesselRoot;
             player.GetComponentsInChildren(false, cookRenderers);

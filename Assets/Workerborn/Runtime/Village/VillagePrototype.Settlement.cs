@@ -96,6 +96,19 @@ namespace Workerborn
                 spot.Title = Settlement.Name(site);
                 spot.Verb = order?.Title;
                 spot.Use = order == null ? null : () => OpenStation(site);
+                if (order?.Game == Craft.Trade)
+                {
+                    bool serve = town.LearningTrade;
+                    spot.Verb = serve ? "매대에서 일하기" : "물건 사기";
+                    spot.Use = () => OpenStation(site, serve);
+                    spot.AlternateVerb = serve ? "물건 사기" : "매대에서 일하기";
+                    spot.Alternate = town.MarketWork ? () =>
+                    {
+                        if (CounterFooting(spot.transform.position, !serve, out var other))
+                            worker.CommandApproachAt(spot, other, () => OpenStation(site, !serve));
+                    } : null;
+                    if (CounterFooting(spot.transform.position, serve, out var stand)) spot.Footing = stand;
+                }
                 spot.GetComponent<BoxCollider>().enabled = order != null;
             }
             if (floodwater != null) floodwater.gameObject.SetActive(town.era == 3 && !town.Past(Milestone.Clear));
@@ -139,7 +152,8 @@ namespace Workerborn
                 var actor = workerAt.Value;
                 if (location == WorkSite.Tailor && town.Past(Milestone.Spin) && !town.Past(Milestone.Weave))
                     location = WorkSite.Loom;
-                var offset = Vector3.forward * (location >= WorkSite.Diner ? .88f : 1.1f);
+                if (MarketState.IsShop(location)) continue; // Updated with the other market actors.
+                var offset = Vector3.forward * 1.1f;
                 if (atTable)
                 {
                     working = false;
@@ -156,15 +170,22 @@ namespace Workerborn
                 var center = SitePoint(location);
                 actor.transform.SetPositionAndRotation(SurfacePosition(center.x + offset.x, center.z + offset.z),
                     Quaternion.LookRotation(-offset));
-                actor.SetAction((int)(working ? location >= WorkSite.Diner ? WorkerMotion.Idle : WorkerMotion.Work : WorkerMotion.GroundSit));
+                actor.SetAction((int)(working ? WorkerMotion.Work : WorkerMotion.GroundSit));
             }
         }
 
-        private void OpenStation(WorkSite site)
+        private bool CounterFooting(Vector3 center, bool serve, out Vector3 stand)
+        {
+            float side = serve ? 1 : -1;
+            return worker.TryGetReachablePoint(center + new Vector3(serve ? 0 : .48f, 0, side * 1.82f), 0, out stand)
+                && side * (stand.z - center.z) > 1.2f && (center - stand).sqrMagnitude < 9;
+        }
+
+        private void OpenStation(WorkSite site, bool serve = false)
         {
             if (hud.WorldActionsLocked || hud.IsDialogueOpen || AwaitingWorldCommand || IsWorldTransitioning ||
                 State.WorkAt(site) is not WorkOrder order || TownSpot(site) == null) return;
-            hud.OpenHandwork(order, sites[site].transform);
+            hud.OpenHandwork(order, sites[site].transform, serve);
         }
 
         private void AddArtisan(WorkSite place, string title, int seed)
@@ -274,7 +295,7 @@ namespace Workerborn
             // Choose an approach on walkable ground, including the west bank beside the ice.
             for (int i = 0; i < 8; i++)
             {
-                var front = site >= WorkSite.Diner ? new Vector3(.84f, 0, -1.45f) : Vector3.back * 1.34f;
+                var front = Vector3.back * 1.34f;
                 var desired = point + Quaternion.Euler(0, i * 45, 0) * front;
                 if (!worker.TryGetReachablePoint(desired, 0, out var stand) || Vector3.Distance(stand, point) > 3) continue;
                 spot.Footing = stand;

@@ -7,7 +7,8 @@ namespace Workerborn
     internal sealed class CampWorkSpot : WorldInteractable
     {
         internal string Title, Verb;
-        internal Action Use;
+        internal Action Use, Alternate;
+        internal string AlternateVerb;
         internal Vector3? Footing;
         internal bool Stock, Quiet;
         public override bool CanInteract => base.CanInteract && Use != null;
@@ -26,6 +27,7 @@ namespace Workerborn
         public override void AddContextActions(VillagePrototype village, List<WorldContextAction> actions)
         {
             base.AddContextActions(village, actions);
+            if (Alternate != null) actions.Add(new WorldContextAction(AlternateVerb, Alternate));
             if (!Stock) return;
             void Store(string id, int kind) => actions.Add(new WorldContextAction(ItemCatalog.Get(id).Name + " 넣기",
                 () => village.Worker.CommandApproach(this, () => village.PerformWorld(CampaignAction.HelpCamp, "supply", kind)),

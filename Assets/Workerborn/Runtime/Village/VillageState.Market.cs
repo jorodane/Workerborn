@@ -17,7 +17,7 @@ namespace Workerborn
             var row = m.stock[i];
             if (action is MarketAction.BuyA or MarketAction.BuyB)
                 return row.shelf == 0 ? "진열대가 비었다." : Gold < m.Price(i) ? "가진 돈이 모자란다." : null;
-            if (!Town.Past(Milestone.Hire)) return "장터 장부에서 일감을 먼저 맡자.";
+            if (!Town.MarketWork) return "장터 장부에서 일감을 먼저 맡자.";
             if (action == MarketAction.Sweep) return m.dust[shop] == 0 ? "이미 깨끗하다." : null;
             if (action is MarketAction.FillA or MarketAction.FillB)
                 return row.shelf >= MarketState.Slots ? "진열대가 가득 찼다." : row.store <= 0 ? "창고가 비었다. 발주하자." : null;

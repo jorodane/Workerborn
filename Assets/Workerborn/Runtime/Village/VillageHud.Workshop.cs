@@ -14,7 +14,7 @@ namespace Workerborn
         private float approachTime;
         private IDisposable workClock;
 
-        internal void OpenHandwork(WorkOrder order, Transform target)
+        internal void OpenHandwork(WorkOrder order, Transform target, bool serve = false)
         {
             if (WorldActionsLocked || IsHoldingItem || IsDialogueOpen || Measuring || game.CameraRig == null) return;
             var state = game.State;
@@ -25,7 +25,7 @@ namespace Workerborn
             blocker.rectTransform.anchorMax = Vector2.one;
             blocker.rectTransform.offsetMin = blocker.rectTransform.offsetMax = Vector2.zero;
             handworkPanel = blocker.gameObject.AddComponent<WorkshopPanel>();
-            handworkPanel.Bind(this, trial, state, game.Settings);
+            handworkPanel.Bind(this, trial, state, game.Settings, serve);
             FocusKitchen(handworkPanel);
             if (!game.IsOnline && order.Game is not (Craft.Trade or Craft.Notebook)) workClock = game.ClockPauses.Pause();
             approachTime = 0;
@@ -34,6 +34,11 @@ namespace Workerborn
             initialFacing = camera.transform.rotation;
             workShot = new GameObject("작업 시점").transform;
             workShot.SetPositionAndRotation(initialPosition, initialFacing);
+            if (order.Game == Craft.Trade)
+            {
+                game.Worker.FaceVesselTarget(target.position);
+                camera.CounterFocus = target;
+            }
             camera.StoryShot = workShot;
         }
 
@@ -57,8 +62,12 @@ namespace Workerborn
             var end = point + Quaternion.AngleAxis(47, Vector3.up) * offset.normalized * 1.5f + Vector3.up * 2.08f;
             if (live.Game == Craft.Trade)
             {
-                point = targetStation.position + new Vector3(0, .54f, -.20f);
-                end = targetStation.position + new Vector3(0, 2.07f, -3.6f);
+                var eye = game.CameraRig.AppearanceHeadFocus;
+                var direction = Vector3.ProjectOnPlane(targetStation.position - eye, Vector3.up);
+                if (direction.sqrMagnitude < .01f) direction = game.Worker.transform.forward;
+                float down = Mathf.Atan2(eye.y - targetStation.position.y - .87f, Mathf.Max(1.25f, direction.magnitude));
+                end = eye;
+                point = eye + direction.normalized + Vector3.down * Mathf.Tan(Mathf.Clamp(down, .18f, .34f));
             }
             workShot.SetPositionAndRotation(Vector3.Lerp(initialPosition, end, t),
                 Quaternion.Slerp(initialFacing, Quaternion.LookRotation(point - end), t));
@@ -82,8 +91,11 @@ namespace Workerborn
         {
             workClock?.Dispose();
             workClock = null;
-            if (game != null && game.CameraRig != null && game.CameraRig.StoryShot == workShot)
-                game.CameraRig.StoryShot = null;
+            if (game != null && game.CameraRig != null)
+            {
+                if (game.CameraRig.StoryShot == workShot) game.CameraRig.StoryShot = null;
+                if (game.CameraRig.CounterFocus == targetStation) game.CameraRig.CounterFocus = null;
+            }
             if (workShot != null) Destroy(workShot.gameObject);
             workShot = null;
             if (handworkPanel == null) return;
