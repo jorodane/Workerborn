@@ -122,7 +122,7 @@ namespace Workerborn.Tests
                 new FacilityStockItemSave { itemId = ItemIds.Potato, quantity = 1 }
             });
             var small = new GridInventory(VillageState.InventoryColumns, 1);
-            Assert.That(small.TryAdd(ItemIds.Branch, ItemCatalog.Get(ItemIds.Branch).MaxStack * small.Columns), Is.True);
+            Assert.That(small.TryAdd(ItemIds.Branch, ItemCatalog.Get(ItemIds.Branch).MaxStack * (small.Columns / ItemCatalog.Get(ItemIds.Branch).Width)), Is.True);
             state.Inventory.ReplaceWith(small);
             Assert.That(store.TryProduce(state, ItemIds.Bread, 2), Is.False);
             Assert.That(store.Count(ItemIds.Branch), Is.EqualTo(2));

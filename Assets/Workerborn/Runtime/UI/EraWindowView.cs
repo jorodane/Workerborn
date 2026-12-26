@@ -65,7 +65,7 @@ namespace Workerborn
             bool announced = status != null && status.deadline > 0;
             bool operatorControls = status?.canAnnounce == true;
             string progress = s.CanAdvanceEra ? "시대 퀘스트 완료" : "시대 퀘스트 진행 중";
-            summary.text = $"{s.Era}시대   ›   {s.Era + 1}시대\n{progress}";
+            summary.text = $"{s.Era}시대   ›   {s.Era + 1}시대   ·   {progress}\n환생 참여 여부와 관계없이 소지품·장비·골드와 마을 비축량이 초기화됩니다.";
             voting.text = status == null ? "전환에 동의" : $"전환 동의 {status.votes}/{status.connected}" + (status.voted ? " · 동의 취소" : "");
             UiActionView.SetAvailability(vote, blocked);
             UiActionView.SetAvailability(participate, blocked ?? (announced ? null : "예고된 시대 전환이 없습니다."));

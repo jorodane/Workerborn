@@ -8,13 +8,14 @@ namespace Workerborn
         private readonly GroundDropPiles groundDrops = new GroundDropPiles();
         internal IEnumerable<GroundDropSave> SharedGroundDrops => groundDrops.Active;
 
-        private void ClearAbandonedWorldResources()
+        private void ClearAbandonedWorldResources(bool changingEra)
         {
             groundDrops.Clear();
             timber?.DiscardPendingCrownProducts();
             foreach (var profile in profiles.Values)
             {
                 profile.character.ClearAbandonedResources();
+                if (changingEra) profile.ClearEraItems();
                 profile.NextHarvestPickupAt = 0;
             }
         }

@@ -15,7 +15,8 @@ MonoBehaviour:
   id: small_bag
   displayName: 작은 가방
   description: 장착하면 소지품 공간이 두 줄 늘어난다.
-  icon: {fileID: 21300048, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
+  icon: {fileID: 21300038, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
+  inventoryIcon: {fileID: 21300038, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
   worldPrefab: {fileID: 919132149155446097, guid: 1df7a436c7c8a9b41bfa1f2a256bf8a8, type: 3}
   width: 2
   height: 2

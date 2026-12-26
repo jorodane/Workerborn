@@ -15,10 +15,11 @@ MonoBehaviour:
   id: field_boots
   displayName: 가죽 작업화
   description: 신발 칸에 장착하는 짧은 가죽 작업화.
-  icon: {fileID: 21300002, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}
+  icon: {fileID: 21300020, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
+  inventoryIcon: {fileID: 21300020, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
   worldPrefab: {fileID: 100001, guid: def2d903d61e5ec4a7ecb10a372c102f, type: 3}
-  width: 1
-  height: 1
+  width: 2
+  height: 2
   maxStack: 1
   price: 16
   equipmentSlot: 4

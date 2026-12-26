@@ -13,6 +13,7 @@ namespace Workerborn
         public int y;
         public EquipmentCondition condition;
         public bool listed;
+        public int footprintVersion;
     }
 
     public sealed class InventoryEntry
@@ -409,7 +410,7 @@ namespace Workerborn
                 var entry = entries[i];
                 result[i] = new InventoryEntrySave
                 {
-                    id = entry.Id, itemId = entry.ItemId, quantity = entry.Quantity, x = entry.X, y = entry.Y,
+                    id = entry.Id, itemId = entry.ItemId, quantity = entry.Quantity, x = entry.X, y = entry.Y, footprintVersion = 1,
                     condition = entry.Condition, listed = entry.IsListed
                 };
             }
@@ -422,19 +423,69 @@ namespace Workerborn
             if (saved == null) return result;
             if (saved.Length > columns * rows) throw new ArgumentException("Too many inventory entries.");
             var ids = new HashSet<int>();
+            var occupied = new bool[columns, rows];
+            var expanded = new List<InventoryEntry>();
             foreach (var item in saved)
             {
                 if (item == null || item.id < 1 || item.id > 1000000 || !ids.Add(item.id) || !ItemCatalog.Contains(item.itemId))
                     throw new ArgumentException("Invalid inventory item.");
                 var spec = ItemCatalog.Get(item.itemId);
-                if (item.quantity < 1 || item.quantity > spec.MaxStack || !result.Fits(result.entries, spec, item.x, item.y))
+                // First validate the whole original grid. Never repair an already corrupt save.
+                var size = (spec.Width, spec.Height);
+                if (item.footprintVersion == 0)
+                {
+                    var old = item.itemId switch
+                    {
+                        ItemIds.Axe or ItemIds.LegendAxe => (1, 2),
+                        ItemIds.FishingRod => (1, 3),
+                        ItemIds.Branch or ItemIds.Timber or "firewood" or "field_boots" or "traveler_boots"
+                            or "field_gloves" or "traveler_gloves" => (1, 1),
+                        _ => size
+                    };
+                    if (old.Item1 <= spec.Width && old.Item2 <= spec.Height) size = old;
+                }
+                if (item.footprintVersion is < 0 or > 1 || item.quantity < 1 || item.quantity > spec.MaxStack ||
+                    item.x < 0 || item.y < 0 || item.x > columns - size.Width || item.y > rows - size.Height)
                     throw new ArgumentException("Invalid inventory placement or quantity.");
-                result.entries.Add(new InventoryEntry
+                for (int x = item.x; x < item.x + size.Width; x++)
+                    for (int y = item.y; y < item.y + size.Height; y++)
+                    {
+                        if (occupied[x, y]) throw new ArgumentException("Overlapping inventory entries.");
+                        occupied[x, y] = true;
+                    }
+                var entry = new InventoryEntry
                 {
                     Id = item.id, ItemId = item.itemId, Quantity = item.quantity, X = item.x, Y = item.y,
                     Condition = item.condition.ForItem(spec), IsListed = item.listed
-                });
+                };
+                if (size == (spec.Width, spec.Height)) result.entries.Add(entry);
+                else expanded.Add(entry);
                 result.nextId = Math.Max(result.nextId, item.id + 1);
+            }
+
+            // Keep unmodified items in place and move only enlarged entries that collide.
+            // Existing bags can be full. Reserve recovery rows rather than losing a stack.
+            foreach (var entry in expanded)
+            {
+                if (!result.Fits(result.entries, entry.Spec, entry.X, entry.Y))
+                {
+                    int x, y;
+                    while (!result.FirstFit(result.entries, entry.Spec, out x, out y))
+                    {
+                        if (result.Rows == MaxRows || entry.Spec.Width > columns)
+                            throw new ArgumentException("No room to migrate inventory.");
+                        result.Rows++;
+                    }
+                    entry.X = x;
+                    entry.Y = y;
+                }
+                result.entries.Add(entry);
+            }
+            if (expanded.Count > 0)
+            {
+                var positions = new Dictionary<int, int>();
+                for (int i = 0; i < saved.Length; i++) positions.Add(saved[i].id, i);
+                result.entries.Sort((a, b) => positions[a.Id].CompareTo(positions[b.Id]));
             }
             return result;
         }

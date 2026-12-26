@@ -183,6 +183,8 @@ namespace Workerborn
                 new DialogueTopicDefinition { action = DialogueAction.VillageLife, keyword = key, text = line };
             if (subject == "campcook")
             {
+                if (town.Favour is { } favour)
+                    yield return Talk(town.FavourName, $"잠깐 짬이 나면 부탁이 하나 있어. {Settlement.Name(favour.Site)} 쪽에 한번 들러 봐.\n<page>\n{favour.Speaker}한테서 쪽지가 왔어. ‘{favour.Line}’");
                 yield return Talk("마을에 남은 것", !town.Working ?
                     "배고픈 채로 억지로 일하라고 할 순 없어. 동쪽 덤불에 산딸기가 있을 거야.\n<page>\n사람들한테 나눠 주고 나면 장작부터 패자. 물독도 확인하고. 곡식은 두 줌이면 한 판 구울 수 있어." :
                     $"먹을 건 {town.food}인분, 곡식은 {town.grain}줌, 장작은 {town.wood}개. 물독엔 {town.water / 1000f:0.#} L가 남았어.\n<page>\n끼니마다 여섯 그릇씩 비는데, 우리가 일해서 채우는 건 잘해야 다섯 그릇이야. 네가 도와줄 때면 다들 밀린 일까지 할 수 있지.");
@@ -275,7 +277,7 @@ namespace Workerborn
                 string next = state.EraGoal?.workshop == true ? state.Era switch
                 {
                     2 => "들리니? 네가 고른 터에서 망치 소리가 들려오는구나. 두 해 동안 새벽마다 도란이 문을 열었지.\n<page>\n이번에는 너도 그 소리를 내는 법을 배워 보렴. 하루를 아낀 손으로 사람들은 무엇을 만들까?",
-                    3 => "세라가 옷 가게를 열던 날이었단다. 밤새 쏟아진 비로 개울이 넘쳤지.\n<page>\n그들이 지켜 낸 것들을 잘 봐 두렴. 물이 휩쓸고 간 뒤에도 네가 남긴 것이 있을 거야.",
+                    3 => "세라가 옷 가게를 열던 날이었단다. 밤새 쏟아진 비로 개울이 넘쳤지.\n<page>\n세라는 옷을 걸 자리에 젖은 이불부터 널었어. 밤새 깨어 있던 사람들에게 먹을 걸 좀 구해 주겠니?",
                     _ => story.guide
                 } : "훌륭하구나. 그대가 마련한 것은 다음 세대를 살아갈 이들의 힘이 되었단다.\n<page>\n다음 시대에 필요한 일이 무엇인지 함께 살펴보자.";
                 yield return (new DialogueTopicDefinition { action = DialogueAction.EraGuidance, text = state.ReturningFromEra ? next : story.guide }, true);

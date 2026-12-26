@@ -245,14 +245,7 @@ namespace Workerborn
             var state = game.State;
             if (state.SkillShortcutAt(index) is SkillId skill)
             {
-                var view = OpenWindow("tooltip") as ItemTooltipView;
-                if (view != null)
-                {
-                    var detail = SkillProgression.RankLabel(state.RankOf(skill));
-                    if (game.SkillObstacle(skill) is { } reason) detail += "\n" + reason;
-                    view.Show(state.Rules.Skill(skill).Name, detail);
-                    ShowAt(view, screen + new Vector2(16, -12));
-                }
+                ShowSkillTooltip(skill, screen);
                 return;
             }
             string id = state.ItemShortcutAt(index);
@@ -262,6 +255,20 @@ namespace Workerborn
             var condition = state.IsEquipped(spec) ? state.EquippedCondition(spec.EquipmentSlot) :
                 state.FindShortcutEntry(index)?.Condition ?? default;
             ShowItemTooltip(id, screen, condition: condition);
+        }
+
+        internal void ShowSkillTooltip(SkillId skill, Vector2 screen)
+        {
+            if (IsHoldingItem || skillShortcutGhost != null || !game.State.IsSkillLearned(skill)) return;
+            var state = game.State;
+            var view = OpenWindow("tooltip") as ItemTooltipView;
+            if (view != null)
+            {
+                var detail = SkillProgression.RankLabel(state.RankOf(skill));
+                if (game.SkillObstacle(skill) is { } reason) detail += "\n" + reason;
+                view.Show(state.Rules.Skill(skill).Name, detail, game.Settings.FindSkill(skill)?.Icon);
+                ShowAt(view, screen + new Vector2(16, -12));
+            }
         }
 
         internal bool BeginSkillShortcutDrag(SkillId skill, Vector2 screen)

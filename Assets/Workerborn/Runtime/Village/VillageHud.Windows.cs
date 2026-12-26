@@ -58,7 +58,7 @@ namespace Workerborn
                 var item = Instantiate(library.Item, inventoryGrid);
                 item.Rect.sizeDelta = new Vector2(entry.Spec.Width * CellX - 2, entry.Spec.Height * CellY - 2);
                 item.Rect.anchoredPosition = new Vector2(entry.X * CellX, -entry.Y * CellY);
-                item.Display(game.Settings.FindItem(entry.ItemId), entry.ItemId, entry.Quantity, entry.Condition);
+                item.DisplayGrid(game.Settings.FindItem(entry.ItemId), entry.ItemId, entry.Quantity, entry.Condition);
                 item.Inventory(this, entry);
             }
         }
@@ -351,8 +351,8 @@ namespace Workerborn
             dragGhost = visual.Rect;
             dragGhost.anchorMin = dragGhost.anchorMax = new Vector2(.5f, .5f);
             dragGhost.pivot = new Vector2(0, 1);
-            dragGhost.sizeDelta = new Vector2(item.Spec.Width * CellX, item.Spec.Height * CellY);
-            visual.Display(game.Settings.FindItem(item.ItemId), item.ItemId, item.Quantity, item.Condition);
+            dragGhost.sizeDelta = new Vector2(item.Spec.Width * CellX - 2, item.Spec.Height * CellY - 2);
+            visual.DisplayGrid(game.Settings.FindItem(item.ItemId), item.ItemId, item.Quantity, item.Condition);
             shownHeldQuantity = item.Quantity;
             shownContents = item.Condition.contents;
             visual.ShowIconOnly(showQuantity: true);

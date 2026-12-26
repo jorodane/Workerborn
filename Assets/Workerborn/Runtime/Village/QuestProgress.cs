@@ -216,6 +216,7 @@ namespace Workerborn
             VillageQuestPage.FarmJob => state.CurrentJobRule?.Title,
             VillageQuestPage.LegendFounding => "전설의 나무꾼 이야기",
             VillageQuestPage.EraGoal => state.EraGoal?.title,
+            VillageQuestPage.Neighbour => state.Town?.FavourName,
             VillageQuestPage.CampShelter => "간이 막사 건설",
             VillageQuestPage.CampKitchen => "야외 조리장 건설",
             VillageQuestPage.CampWork when state.MakingBeds || state.CampMorning => state.CampTitle,
@@ -269,6 +270,8 @@ namespace Workerborn
 
         internal static QuestProgressStatus StatusFor(VillageState state, VillageQuestPage page, string player) => DisplayPage(page) switch
         {
+            VillageQuestPage.Neighbour when state.TownActive && state.Town.FavourAvailable =>
+                state.Town.FavourComplete ? QuestProgressStatus.Completed : QuestProgressStatus.Active,
             VillageQuestPage.EraGoal when state.HasEraQuest =>
                 state.EraGoalProposed || state.DinnerComplete ? QuestProgressStatus.Completed : state.AwaitingIncarnation ? QuestProgressStatus.Inactive : QuestProgressStatus.Active,
             VillageQuestPage.CampShelter when state.ExtendedCamp && state.Camp.reported =>
@@ -325,6 +328,9 @@ namespace Workerborn
                 Add(eraStatus, materials, !goal.workshop && state.CanSubmitEraGoal ? QuestFinish.Delivery : QuestFinish.None,
                     $"{eraManager}에게 전달");
             }
+            if (state.Town is { } village && Begin(VillageQuestPage.Neighbour, village.FavourName, 115, out var neighbour) &&
+                village.Favour is { } favour)
+                Add(neighbour, new[] { new QuestObjective($"{Settlement.Name(favour.Site)}  ·  {favour.Verb}") });
             if (Begin(VillageQuestPage.CampShelter, TitleFor(state,VillageQuestPage.CampShelter,null), 189, out var shelter))
                 Add(shelter, new[] { new QuestObjective(state.Camp.barracks ? state.Camp.Furnishing : "모이라에게 막사 지을 자리 물어보기") });
             if (Begin(VillageQuestPage.CampKitchen, TitleFor(state,VillageQuestPage.CampKitchen,null), 188, out var kitchen))

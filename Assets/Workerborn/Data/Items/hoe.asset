@@ -22,7 +22,8 @@ MonoBehaviour:
   id: iron_hoe
   displayName: 농기구
   description: 주무기에 장착하면 밭 작업의 스태미나 소모가 1 줄어듭니다.
-  icon: {fileID: 21300034, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
+  icon: {fileID: 21300008, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
+  inventoryIcon: {fileID: 21300008, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
   worldPrefab:
     fileID: 7669200800247951639
     guid: 21e79ebfbe0936349b209add377a6d3e

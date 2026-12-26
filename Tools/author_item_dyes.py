@@ -211,7 +211,7 @@ def author_masks(geometry):
         wood = raster([p for p in polys if is_wood(p)],size,8 if wood_high else 1)
         iron = raster([p for p in polys if not is_wood(p)],size,8 if wood_high else 1)
         path = save_pixels(item+'_Regions',mask_image([wood,iron]),False)
-        for target in (item,'legend_axe') if wood_high else (item,):
+        for target in (item,) if wood_high else (item, 'legend_axe'):
             add(target,'handle','나무 손잡이',2,source,base,path,0,wood,wood,rgb)
             add(target,'iron','철제 부분',3,source,base,path,1,iron,iron,rgb)
 
@@ -273,10 +273,13 @@ def render_icon(path, vertices, indices, texture, pixels=256):
     source=(icons/'field_coat.png.meta').read_text()
     Path(str(path)+'.meta').write_text(re.sub(r'^guid: .*', 'guid: '+guid(path.relative_to(ROOT)),source,flags=re.M))
 
-def author_ground_models(geometry):
+def author_ground_models(geometry, traveler_only=False):
     template = documents(owned/'Models/BuildingDoors/VillageDoor1Frame.asset')[0]['Mesh']
-    for item,piece in native_slots.items():
-        armor_set = 12 if item=='travel_cloak' else 4
+    drops = {'traveler_coat': 'Chest', 'traveler_boots': 'Leg', 'traveler_gloves': 'Arm', 'traveler_belt': 'Waist'}
+    if not traveler_only:
+        drops.update({key: slot for key,slot in native_slots.items() if (items/(key+'.asset')).exists()})
+    for item,piece in drops.items():
+        armor_set = 3 if item.startswith('traveler_') else 12 if item=='travel_cloak' else 4
         tag=f'Male_Armor_{armor_set:03}'
         mesh=geometry['P09_'+tag][tag+'_'+piece]
         selected=None
@@ -318,7 +321,8 @@ def author_ground_models(geometry):
         drop=prefabs/(item+'.prefab');drop.write_text(text)
         if not Path(str(drop)+'.meta').exists():
             write_meta(drop,'PrefabImporter:\n  externalObjects: {}\n')
-        item_def.write_text(replace_field(item_def.read_text(),'worldPrefab',dump(pptr(drop,100001)).strip()))
+        text = replace_field(item_def.read_text(),'worldPrefab',dump(pptr(drop,100001)).strip())
+        item_def.write_text(replace_field(text,'groundPrefab',dump(pptr(drop,100008)).strip()))
         if item in ('field_belt','travel_cloak'):
             albedo=np.asarray(Image.open(inputs/(tag+'_Albedo.png')).convert('RGBA'))
             render_icon(icons/(item+'.png'),vertices,indices,albedo)

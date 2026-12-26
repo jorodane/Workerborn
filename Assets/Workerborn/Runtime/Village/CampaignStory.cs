@@ -194,7 +194,10 @@ namespace Workerborn
             if (!CanMakeWish || relic != Rules.Story.relicId)
                 return Result(false, "아직 이 소원을 말할 때가 아니다.");
             if (ExtendedCamp && CampStage == CampPhase.Searching)
+            {
                 Day = (int)Math.Min(int.MaxValue / 2, (long)Day + Math.Clamp(Rules.Story.firstRebirthYears, 1, 10) * Rules.Calendar.DaysPerYear);
+                BeginEraSupplies(Era);
+            }
             CampStage = CampPhase.Journey;
             Journey = SoulJourney.AwaitingGuide;
             RebirthPersonalLife();
@@ -260,6 +263,18 @@ namespace Workerborn
                     return false;
             }
             return true;
+        }
+
+        // Changing eras is a world event. Reincarnating in the same era leaves everyone's stores alone.
+        private void BeginEraSupplies(int era)
+        {
+            fires = Array.Empty<HeatSource>();
+            var next = Camp.Next();
+            next.venison = next.mushrooms = next.meals = 0;
+            next.nextFuel = next.nextDinner = 0;
+            next.settlement = Rules.Story?.Goal(era)?.workshop == true
+                ? Settlement.Start(era, Camp.settlement, WorldMinute) : null;
+            Camp = next;
         }
 
         private void AdvanceStoryEra()

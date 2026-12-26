@@ -24,7 +24,8 @@ namespace Workerborn
         EraGoal,
         CampWork,
         CampShelter,
-        CampKitchen
+        CampKitchen,
+        Neighbour
     }
 
     public sealed partial class VillageState

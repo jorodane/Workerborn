@@ -15,13 +15,14 @@ MonoBehaviour:
   id: traveler_boots
   displayName: 피난길의 가죽신
   description: 눈길을 떠나기 전 챙긴 가죽신.
-  icon: {fileID: 21300014, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}
-  worldPrefab: {fileID: 100001, guid: def2d903d61e5ec4a7ecb10a372c102f, type: 3}
-  width: 1
-  height: 1
+  icon: {fileID: 21300022, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
+  inventoryIcon: {fileID: 21300022, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
+  worldPrefab: {fileID: 100001, guid: cb9234cb729c5f239945e1aaafbce653, type: 3}
+  width: 2
+  height: 2
   maxStack: 1
   price: 16
   equipmentSlot: 4
   maxDurability: 100
   equipmentPart: {fileID: 11400000, guid: 2844413225f24f4d936631c8b9867f16, type: 2}
-  groundPrefab: {fileID: 100008, guid: def2d903d61e5ec4a7ecb10a372c102f, type: 3}
+  groundPrefab: {fileID: 100008, guid: cb9234cb729c5f239945e1aaafbce653, type: 3}

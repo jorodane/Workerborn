@@ -1,4 +1,5 @@
 using TMPro;
+using UnityEngine.UI;
 using UnityEngine;
 
 namespace Workerborn
@@ -13,10 +14,17 @@ namespace Workerborn
         private float defaultTextHeight;
         private float frameHeight;
         private VesselGauge gauge;
+        private Image portrait;
+        private Vector2 titleStart, titleSize;
 
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
+            titleStart = title.rectTransform.anchoredPosition;
+            titleSize = title.rectTransform.sizeDelta;
+            portrait = VillageUiElements.Panel("Icon", title.transform.parent, 0, 0, 30, 30, Color.white, false);
+            portrait.preserveAspect = true;
+            portrait.enabled = false;
             defaultHeight = Rect.rect.height;
             defaultTextHeight = description.rectTransform.rect.height;
             frameHeight = defaultHeight - defaultTextHeight;
@@ -61,7 +69,7 @@ namespace Workerborn
                 info += $"\n\n수량 {quantity:N0}   ·   개당 {item.Price:N0} Gold";
             if (!string.IsNullOrEmpty(trade))
                 info += "\n\n" + trade;
-            Show(item.Name, info);
+            Show(item.Name, info, Game.Settings.FindItem(item.Id)?.Icon);
             if (item.CapacityMl > 0)
             {
                 var area = description.rectTransform;
@@ -72,8 +80,16 @@ namespace Workerborn
             }
         }
 
-        internal void Show(string name, string info)
+        internal void Show(string name, string info, Sprite artwork = null)
         {
+            portrait.sprite = artwork;
+            portrait.enabled = artwork != null;
+            var inset = artwork == null ? Vector2.zero : Vector2.right * 38;
+            title.rectTransform.anchoredPosition = titleStart + inset;
+            title.rectTransform.sizeDelta = titleSize - inset;
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 12;
+            title.fontSizeMax = 19;
             gauge?.Hide();
             title.text = name;
             description.text = info;

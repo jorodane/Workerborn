@@ -1862,6 +1862,13 @@ namespace Workerborn.Tests
                     var panel = game.Hud.GetComponentInChildren<WorkshopPanel>();
                     Assert.That(panel, Is.Not.Null, work.Title);
                     yield return new WaitForEndOfFrame();
+                    if (new Handwork(work, s.Town).AtBench)
+                    {
+                        var surface = panel.GetComponentInChildren<RawImage>();
+                        Assert.That(surface, Is.Not.Null, work.Title);
+                        Assert.That(surface.texture is RenderTexture rt && rt.IsCreated(), Is.True, work.Title);
+                        Assert.That(surface.raycastTarget, Is.False, work.Title);
+                    }
                     foreach (var label in panel.GetComponentsInChildren<TMP_Text>())
                         Assert.That(label.isTextTruncated, Is.False, label.text);
                     var texture = ScreenCapture.CaptureScreenshotAsTexture();

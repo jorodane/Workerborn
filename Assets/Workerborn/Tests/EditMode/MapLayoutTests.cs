@@ -72,7 +72,7 @@ namespace Workerborn.Tests
             Assert.That(updated.cropStates[0].id, Is.EqualTo("field/1"));
             Assert.That(updated.collectedPickupIds, Is.EqualTo(new[] { "found-item" }));
             var changed = VillageState.Restore(updated, rules);
-            Assert.That(changed.Gold, Is.EqualTo(25));
+            Assert.That(changed.Gold, Is.Zero);
             Assert.That(changed.FacilityAt("commons"), Is.EqualTo("hall"));
             Assert.That(campaign.Perform("a", CampaignAction.BuildFacility, "commons", 0, false, out _), Is.False);
             Assert.That(campaign.Perform("a", CampaignAction.BuildFacility, "new-field", 0, false, out _), Is.True);
@@ -84,6 +84,7 @@ namespace Workerborn.Tests
             var resumedState = VillageState.Restore(resumed.character, rules);
             Assert.That(resumedState.FacilityAt("commons"), Is.EqualTo("hall"));
             Assert.That(resumedState.FacilityAt("new-field"), Is.EqualTo("hall"));
+            Assert.That(resumedState.Gold, Is.Zero);
         }
 
         [Test]

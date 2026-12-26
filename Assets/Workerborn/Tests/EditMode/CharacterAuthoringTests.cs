@@ -768,6 +768,18 @@ namespace Workerborn.Tests
             finally { Object.DestroyImmediate(model); }
         }
 
+        [TestCase("HuntingDagger")]
+        [TestCase("LegendAxe")]
+        [TestCase("WoodcuttingAxe")]
+        public void P09ToolReachesTheGrip(string name)
+        {
+            var part = AssetDatabase.LoadAssetAtPath<CharacterPartDefinition>($"Assets/Workerborn/Data/Characters/Parts/{name}.asset");
+            var grip = Quaternion.Inverse(Quaternion.Euler(part.GripRotation(true))) * -part.GripPosition(true);
+            var mesh = part.Prefab.GetComponent<MeshFilter>().sharedMesh;
+            var bounds = mesh.bounds;
+            Assert.That(bounds.SqrDistance(grip / part.LocalScale.x), Is.LessThan(.0001f), name);
+        }
+
         [Test]
         public void P09TrialUsesTheImportedHumanoidAndItsToolSocket()
         {

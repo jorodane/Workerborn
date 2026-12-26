@@ -15,17 +15,21 @@ namespace Workerborn
         private RectTransform stage;
         private VillageHud hud;
         private VillageState state;
+        private VillageSettings content;
         private Vector2 lastCanvas;
         private TMP_Text template;
         private int? pointer;
         private int lastCell = -1;
         private CanvasGroup fade;
+        private WorkshopScene bench;
+        private void OnDestroy() => bench?.Dispose();
         internal bool Dismiss { get; private set; }
 
-        internal void Bind(VillageHud owner, Handwork attempt, VillageState village)
+        internal void Bind(VillageHud owner, Handwork attempt, VillageState village, VillageSettings settings)
         {
             hud = owner;
             state = village;
+            content = settings;
             task = attempt;
             template = owner.Library.ActionButton.GetComponentInChildren<TMP_Text>(true);
             stage = VillageUiElements.Rect("Workspace", transform, 0, 0, 1280, 720);
@@ -33,12 +37,14 @@ namespace Workerborn
             stage.anchoredPosition = Vector2.zero;
             fade = stage.gameObject.AddComponent<CanvasGroup>();
             fade.alpha = 0;
+            if (task.AtBench) bench = new WorkshopScene(stage, settings);
             Draw(0);
         }
 
         internal void Draw(float alpha)
         {
             fade.alpha = alpha;
+            bench?.Draw(task);
             var size = hud.CanvasRect.rect.size;
             if (lastCanvas != size)
             {
@@ -76,7 +82,7 @@ namespace Workerborn
                         if (mark.Kind == Ink.Picture) image.preserveAspect = true;
                         graphic = image;
                     }
-                    graphic.transform.SetSiblingIndex(i);
+                    graphic.transform.SetSiblingIndex(i + (bench == null ? 0 : 1));
                     pool.Insert(i, (mark.Kind, graphic));
                 }
                 var view = pool[i++].View;
@@ -92,7 +98,7 @@ namespace Workerborn
                     if (text.text != mark.Content) text.text = mark.Content;
                 }
                 else if (mark.Kind == Ink.Picture)
-                    ((Image)view).sprite = WorkshopIcons.Get(mark.Content);
+                    ((Image)view).sprite = content.FindItem(mark.Content)?.Icon ?? WorkshopIcons.Get(mark.Content);
             }
             for (; i < pool.Count; i++) pool[i].View.gameObject.SetActive(false);
         }
@@ -113,7 +119,15 @@ namespace Workerborn
 
         public void OnDrag(PointerEventData e)
         {
-            if (e.pointerId != pointer || task.Order.Game is not (Craft.Scrub or Craft.Weave or Craft.Sow or Craft.Stitch)) return;
+            if (e.pointerId == pointer && task.Weaving &&
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(stage, e.position, null, out var shuttle))
+            {
+                task.Slide(shuttle.x + 640);
+                return;
+            }
+            if (e.pointerId != pointer || task.Order.Game is not (Craft.Scrub or Craft.Weave or Craft.Sow or Craft.Stitch or Craft.Hone)) return;
+            if (task.Stitching && RectTransformUtility.ScreenPointToLocalPointInRectangle(stage, e.position, null, out var local))
+                task.MoveThread(local.x + 640, 360 - local.y);
             int cell = Index(e.position);
             if (cell < 0 || cell >= 10 || cell == lastCell) return;
             lastCell = cell;

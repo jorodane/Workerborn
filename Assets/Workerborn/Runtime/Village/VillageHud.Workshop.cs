@@ -19,13 +19,13 @@ namespace Workerborn
             if (WorldActionsLocked || IsHoldingItem || IsDialogueOpen || Measuring || game.CameraRig == null) return;
             var state = game.State;
             targetStation = target;
-            trial = new Handwork(order);
-            var blocker = Panel("Village workshop", CanvasRect, 0, 0, 0, 0, new Color(0, .04f, .08f, .14f));
+            trial = new Handwork(order, state.Town);
+            var blocker = Panel("Village workshop", CanvasRect, 0, 0, 0, 0, new Color(0, .04f, .08f, trial.AtBench ? .94f : .14f));
             blocker.rectTransform.anchorMin = Vector2.zero;
             blocker.rectTransform.anchorMax = Vector2.one;
             blocker.rectTransform.offsetMin = blocker.rectTransform.offsetMax = Vector2.zero;
             handworkPanel = blocker.gameObject.AddComponent<WorkshopPanel>();
-            handworkPanel.Bind(this, trial, state);
+            handworkPanel.Bind(this, trial, state, game.Settings);
             FocusKitchen(handworkPanel);
             if (!game.IsOnline) workClock = game.ClockPauses.Pause();
             approachTime = 0;

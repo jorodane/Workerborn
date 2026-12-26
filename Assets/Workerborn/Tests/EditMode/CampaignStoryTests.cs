@@ -557,7 +557,12 @@ namespace Workerborn.Tests
                 Assert.That(s.Era, Is.EqualTo(era));
                 Assert.That(s.TownActive, Is.True);
                 if (era == 2) Assert.That(s.Town.mineSide, Is.EqualTo(path == 0));
-                if (era == 3) Assert.That(s.Town.tools, Is.EqualTo(path == 0 ? 1 : 2));
+                if (era == 3)
+                {
+                    Assert.That(s.Town.tools, Is.Zero);
+                    Assert.That(s.Town.firstAxe, Is.False);
+                    Assert.That(s.Town.food + s.Town.water + s.Town.wood + s.Town.grain + s.Town.carried, Is.Zero);
+                }
                 for (int i = 0; i < 50 && s.NextWork != null; i++)
                 {
                     Assert.That(s.CanSubmitEraGoal, Is.False);
@@ -566,7 +571,7 @@ namespace Workerborn.Tests
                     var actor = s.WorkPoint(order.Site);
                     Assert.That(s.TryCampAction(command, -1, actor), Is.False);
                     Assert.That(s.TryCampAction(command, 0, default), Is.False);
-                    var play = new Handwork(order);
+                    var play = new Handwork(order, s.Town);
                     int timeout = 4000;
                     while (!play.Complete && timeout-- > 0)
                     {
@@ -578,7 +583,14 @@ namespace Workerborn.Tests
                             case Craft.Heat:
                                 if (play.Gauge < play.Target) play.Press(0); else play.Release();
                                 break;
-                            case Craft.Mix: play.Press(play.Left < 9 ? 0 : 1); break;
+                            case Craft.Loom: play.Press(0); play.Slide(play.Done%2==0 ? 1200 : 80); break;
+                            case Craft.Stitch: if (play.Done < order.Goal) play.Press(play.Done); break;
+                            case Craft.Hone: play.Press(timeout / 9 % 2); break;
+                            case Craft.Smelt:
+                            case Craft.Hammer:
+                            case Craft.Temper:
+                                BenchStep(play);
+                                break;
                             case Craft.Scrub: play.Press(timeout % 2); break;
                             case Craft.Sow: play.Press(play.Done); break;
                             default: play.Press(play.Next); break;
@@ -593,12 +605,33 @@ namespace Workerborn.Tests
                     Assert.That(s.TryCampAction(command, play.Value, actor), Is.False);
                     s = VillageState.Restore(s.Export(), s.Rules);
                     Assert.That(s.Town.step, Is.EqualTo(i + 1));
+                    if (order.Id == Milestone.Rescue)
+                        Assert.That(s.NextWork.Site, Is.EqualTo(path == 0 ? WorkSite.Field : WorkSite.Berry));
+                    if (path == 1 && s.Town.Favour is { } favour)
+                    {
+                        var quest = new List<QuestProgress>();
+                        QuestProgress.Read(s, "player", "leader", "well", quest);
+                        var item = quest.Single(q => q.Page == VillageQuestPage.Neighbour);
+                        Assert.That(item.Objectives.Single().Text, Does.Contain(favour.Verb));
+                        Assert.That(s.WorkAt(favour.Site), Is.SameAs(favour));
+                        Assert.That(s.TryCampAction(s.WorkCommand(favour), favour.Goal, s.WorkPoint(favour.Site)), Is.True, favour.Title);
+                        s = VillageState.Restore(s.Export(), s.Rules);
+                        Assert.That(s.Town.step, Is.EqualTo(i + 1));
+                        Assert.That(s.Town.Favour, Is.Not.SameAs(favour));
+                    }
                 }
+                Assert.That(s.Town.FavourComplete, Is.EqualTo(path == 1));
                 Assert.That(s.Town.Finished, Is.True);
                 Assert.That(s.Town.carried, Is.Zero);
                 if (era == 3) break;
                 Assert.That(s.TryProposeEraGoal("leader"), Is.True);
+                var previous = s.ExportWorld();
                 Assert.That(s.TryAdvanceEra(), Is.True);
+                Assert.That(previous.campProjects.settlement.era, Is.EqualTo(era));
+                Assert.That(s.ExportWorld().campProjects.settlement.era, Is.EqualTo(era + 1));
+                Assert.That(s.Town.FavourAvailable, Is.False);
+                Assert.That(s.Town.tools, Is.Zero);
+                s = VillageState.Restore(s.Export(), s.Rules);
                 ReceiveAndIncarnate(s);
             }
             Assert.That(s.DinnerComplete, Is.True);
@@ -610,7 +643,8 @@ namespace Workerborn.Tests
         [Test]
         public void StoppedSettlementCanRestartFromHandPickingWithoutLosingTools()
         {
-            var t = Settlement.Start(2, new Settlement { tools = 3 }, 0);
+            var t = Settlement.Start(2, null, 0);
+            t.tools = Settlement.Sickle | Settlement.Axe;
             t.WorkUntil(720 * 90);
             Assert.That(t.Working, Is.False);
             Assert.That(t.tools, Is.EqualTo(3));
@@ -624,7 +658,7 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void MeasuredPourCanReverseMidwayAndAlloyCanBeCorrected()
+        public void MeasuredPourCanReverseMidway()
         {
             var pour = new Handwork(SettlementStory.Chapter(1).First(o => o.Id == Milestone.Fill));
             pour.Press(0);
@@ -652,14 +686,118 @@ namespace Workerborn.Tests
             for (int i = 0; i < 10; i++) pour.Advance(.1);
             pour.Confirm();
             Assert.That(pour.Complete, Is.True);
-            var mix = new Handwork(SettlementStory.Chapter(2).First(o => o.Id == Milestone.Bronze));
-            mix.Press(1);
-            mix.Press(1);
-            for (int i = 0; i < 9; i++) mix.Press(0);
-            Assert.That(mix.Ready, Is.False);
-            for (int i = 0; i < 9; i++) mix.Press(0);
-            mix.Confirm();
-            Assert.That(mix.Complete, Is.True);
+        }
+
+        private static void BenchStep(Handwork play)
+        {
+            if (play.Trim)
+            {
+                if (play.HammerTime) play.Press(play.Done);
+                return;
+            }
+            if (play.Casting && !play.Loaded)
+            {
+                play.Press(play.Left < play.WantedCopper ? Handwork.Copper : Handwork.Tin);
+                play.Release();
+            }
+            else if (play.Casting && play.Poured > 0 && play.Poured >= 1) play.Release();
+            else if (play.InFire)
+            {
+                if (play.Casting && play.CanPour) play.Press(Handwork.Mould);
+                else if (!play.Casting && play.Temperature >= 970) { play.Release(); play.Press(Handwork.Embers); }
+                else if (play.Fuel <= 0) play.Press(Handwork.Logs);
+                else play.Press(Handwork.Wind);
+            }
+            else if (play.Heating || play.Casting || play.Temperature < 660) play.Press(Handwork.Embers);
+            else if (play.Done >= play.Order.Goal) play.Press(Handwork.Bath);
+            else if (play.NeedFlip) play.Press(Handwork.Tongs);
+            else if (play.HammerTime) play.Press(play.Done);
+        }
+
+        private static Handwork BenchOrder(Milestone id) => new(Enumerable.Range(1, 3)
+            .SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs)
+                .Append(SettlementStory.WeaveStrap).Append(SettlementStory.MendStrap).Single(o => o.Id == id));
+
+        [Test]
+        public void TinFlowsBeforeCopperAndAStoppedPourCanBeResumed()
+        {
+            var t = BenchOrder(Milestone.Bronze);
+            var layout = new HandworkLayout();
+            void Tap(float x,float y) { layout.Draw(t, Settlement.Start(2, null, 0), -1); t.Press(layout.At(x,y)); }
+            for (int i=0; i<3; i++) Tap(560,186);
+            Tap(738,186);
+            Assert.That(t.Loaded && Math.Abs(t.Ratio-.9)<.001, Is.True);
+            t.Confirm();
+            Assert.That(t.Complete, Is.False);
+            Tap(601,365); Tap(116,477);
+            for(int i=0;i<65;i++) t.Advance(.1);
+            Assert.That(t.LiquidCopper, Is.Zero);
+            Assert.That(t.LiquidTin, Is.EqualTo(1));
+            Tap(900,380);
+            t.Advance(.1);
+            Assert.That(t.Poured, Is.Zero);
+            Tap(319,514);
+            for(int i=0;i<60;i++) t.Advance(.1);
+            Assert.That(t.Molten, Is.True);
+            t.Release();
+            Tap(900,380);
+            for(int i=0;i<10;i++) t.Advance(.1);
+            t.Release();
+            double poured=t.Poured;
+            Assert.That(poured, Is.InRange(.1,.8));
+            for(int i=0;i<150;i++) t.Advance(.1);
+            Assert.That(t.Poured, Is.EqualTo(poured));
+            Assert.That(t.Molten, Is.False);
+            for(int i=0;i<500 && !t.Complete;i++) { BenchStep(t); t.Advance(.05); }
+            Assert.That(t.Complete, Is.True);
+            Assert.That(t.IngotTemperature, Is.LessThan(t.SolidPoint));
+        }
+
+        [Test]
+        public void ColdMissedAndOffTargetStrikesDoNotAdvanceAndProgressSurvivesReheating()
+        {
+            var t=BenchOrder(Milestone.Forge);
+            t.Press(0);
+            Assert.That(t.Done,Is.Zero);
+            for (int i=0;i<9;i++) t.Advance(.1);
+            t.Press(Handwork.Waste);
+            Assert.That(t.Done,Is.Zero);
+            for(int i=0;i<400 && t.Done<2;i++) { BenchStep(t); t.Advance(.05); }
+            for(int i=0;i<180;i++) t.Advance(.1);
+            t.Press(2);
+            Assert.That(t.Done,Is.EqualTo(2));
+            Assert.That(t.CanStrike, Is.False);
+            for(int i=0;i<1300 && !t.Complete;i++) { BenchStep(t); t.Advance(.05); }
+            Assert.That(t.Complete && t.Back && t.Steam>0,Is.True);
+        }
+
+        [Test]
+        public void EveryWorkshopSurfaceAndGuidedPointIsReachableAtReferenceResolution()
+        {
+            var town=Settlement.Start(3,null,0);
+            var board=new HandworkLayout();
+            var mesh=new BenchDrawing();
+            foreach(var o in Enumerable.Range(1,3).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs)
+                .Append(SettlementStory.WeaveStrap).Append(SettlementStory.MendStrap))
+            {
+                var t=new Handwork(o,town);
+                if (!t.AtBench) continue;
+                mesh.Draw(t);
+                Assert.That(mesh.Points.Count,Is.EqualTo(mesh.Colours.Count*3),o.Title);
+                Assert.That(mesh.Points.All(p=>float.IsFinite(p.x+p.y+p.h)),Is.True,o.Title);
+                if (!t.Stitching) continue;
+                t.Press(1);
+                Assert.That(t.Done, Is.Zero);
+                for(int i=0;i<o.Goal;i++)
+                {
+                    board.Draw(t,town,-1);
+                    var hole=t.Hole(i);
+                    Assert.That(board.At(hole.x,hole.y), Is.EqualTo(i));
+                    t.Press(i);
+                    t.Advance(.1);
+                }
+                Assert.That(t.Done,Is.EqualTo(o.Goal));
+            }
         }
 
         [Test]
@@ -695,7 +833,8 @@ namespace Workerborn.Tests
         {
             var layout = new HandworkLayout();
             var t = Settlement.Start(2, null, 0);
-            var orders = Enumerable.Range(1, 3).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs);
+            var orders = Enumerable.Range(1, 3).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs)
+                .Append(SettlementStory.WeaveStrap).Append(SettlementStory.MendStrap);
             foreach (var order in orders)
             {
                 layout.Draw(new Handwork(order), t, 0);
@@ -716,24 +855,69 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void ForgingBothToolsLeavesAChoiceAfterTheFloodAndSupperRemembersTheFirstNight()
+        public void FloodChoicesDependOnThePresentAndSupperRemembersTheFirstNight()
         {
             var t = Settlement.Start(2, null, 0);
             t.step = t.Count;
             t.tools = Settlement.Sickle;
             t.Complete(t.Job(WorkSite.Forge), 0, 0);
             Assert.That(t.Job(WorkSite.Forge), Is.Null);
+            Assert.That(t.tools, Is.EqualTo(Settlement.Sickle | Settlement.Axe));
+            t.carried = 9000;
+            t.plot = 3;
+            t.mineSide = true;
             var flood = Settlement.Start(3, t, 0);
+            Assert.That(flood.mineSide, Is.True);
+            Assert.That(flood.carried + flood.food + flood.water + flood.wood + flood.grain + flood.plot + flood.tools, Is.Zero);
             flood.step = 1;
             Assert.That(flood.Current(false).Id, Is.EqualTo(Milestone.Rescue));
             Assert.That(flood.Current(false).Alternative, Is.Not.Null);
             flood.Complete(flood.Current(false), 1, 0);
             flood.step++;
-            Assert.That(flood.Current(false).Site, Is.EqualTo(WorkSite.Wood));
+            Assert.That(flood.Current(false).Site, Is.EqualTo(WorkSite.Berry));
+            var empty = Settlement.Start(3, null, 0);
+            empty.step = 1;
+            Assert.That(empty.Current(false).Alternative, Is.Not.Null);
+            empty.Complete(empty.Current(false), 0, 0);
+            empty.step++;
+            Assert.That(empty.Current(false).Site, Is.EqualTo(WorkSite.Field));
             flood.step = flood.Count - 1;
             Assert.That(flood.Current(false).Line, Is.Not.EqualTo(flood.Current(true).Line));
             flood.Complete(flood.Current(true), 0, 100);
             Assert.That(flood.feastUntil, Is.EqualTo(130));
+        }
+
+        [Test]
+        public void ChangingEraKeepsLegendRightsButClearsTheCampEvenBeforeTheGuide()
+        {
+            var s = NewTown();
+            var initial = s.Export();
+            initial.campProjects.mushrooms = 6;
+            initial.campProjects.venison = 4;
+            initial.campProjects.meals = 2;
+            initial.campProjects.settlement.step = s.Town.Count;
+            initial.campProjects.settlement.food = 41;
+            initial.legend = new WoodcuttingLegend
+            {
+                founders = new[] { new LegendFounder { player = "woodcutter", life = s.Life, era = s.Era, recordedAt = s.WorldMinute } }
+            };
+            s = VillageState.Restore(initial, s.Rules);
+            Assert.That(s.Inventory.TryAdd(ItemIds.Bread, 1), Is.True);
+            Assert.That(s.TryProposeEraGoal("leader"), Is.True);
+            Assert.That(s.TryAdvanceEra(), Is.True);
+            s = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(s.HasFoundedLegend("woodcutter"), Is.True);
+            Assert.That(s.LegendPlacesAvailable, Is.EqualTo(1));
+            Assert.That(s.Inventory.Entries, Is.Empty);
+            Assert.That(s.Equipment, Is.Empty);
+            Assert.That(s.Camp.venison + s.Camp.mushrooms + s.Camp.meals, Is.Zero);
+            Assert.That(s.Town.food, Is.EqualTo(24));
+            Assert.That(s.Town.grain, Is.EqualTo(14));
+            Assert.That(s.Town.wood, Is.EqualTo(16));
+            Assert.That(s.Town.water, Is.EqualTo(16000));
+            Assert.That(s.Town.tools, Is.Zero);
+            Assert.That(initial.campProjects.settlement.food, Is.EqualTo(41));
+            Assert.That(initial.campProjects.meals, Is.EqualTo(2));
         }
 
         [Test]

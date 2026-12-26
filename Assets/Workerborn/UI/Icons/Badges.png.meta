@@ -1,0 +1,779 @@
+fileFormatVersion: 2
+guid: eb46660a4d2d55ea9d1445398bc441df
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 21300000
+    second: woodcutting_axe
+  - first:
+      213: 21300002
+    second: legend_axe
+  - first:
+      213: 21300004
+    second: hunting_dagger
+  - first:
+      213: 21300006
+    second: wooden_ladle
+  - first:
+      213: 21300008
+    second: iron_hoe
+  - first:
+      213: 21300010
+    second: fishing_rod
+  - first:
+      213: 21300012
+    second: pine_sapling
+  - first:
+      213: 21300014
+    second: field_coat
+  - first:
+      213: 21300016
+    second: traveler_coat
+  - first:
+      213: 21300018
+    second: travel_cloak
+  - first:
+      213: 21300020
+    second: field_boots
+  - first:
+      213: 21300022
+    second: traveler_boots
+  - first:
+      213: 21300024
+    second: field_gloves
+  - first:
+      213: 21300026
+    second: traveler_gloves
+  - first:
+      213: 21300028
+    second: field_belt
+  - first:
+      213: 21300030
+    second: traveler_belt
+  - first:
+      213: 21300032
+    second: field_cap
+  - first:
+      213: 21300034
+    second: travel_pot
+  - first:
+      213: 21300036
+    second: water_bucket
+  - first:
+      213: 21300038
+    second: small_bag
+  - first:
+      213: 21300040
+    second: branch
+  - first:
+      213: 21300042
+    second: timber
+  - first:
+      213: 21300044
+    second: firewood
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+  isReadable: 0
+  textureType: 8
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteGenerateFallbackPhysicsShape: 0
+  spritePixelsToUnits: 300
+  spriteMeshType: 0
+  alphaIsTransparency: 1
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: woodcutting_axe
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 477
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ca55859244745cca8fa3d236701db4d6
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: legend_axe
+      rect:
+        serializedVersion: 2
+        x: 165
+        y: 477
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e56d6cf7ae0b5768b152e6368d9a55a4
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hunting_dagger
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 477
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 19fd77bb261154f8a11e5243ac94d3f9
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: wooden_ladle
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 477
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ffa587e051325588b397dc6b2f553539
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: iron_hoe
+      rect:
+        serializedVersion: 2
+        x: 633
+        y: 477
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 00885d087fcd5159b3ac289689d3d2d1
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fishing_rod
+      rect:
+        serializedVersion: 2
+        x: 789
+        y: 477
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e7a205eb84375632bebe974317520ea4
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: pine_sapling
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 321
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c51b6a7bd19756e58a2ec66b09a8ec3e
+      internalID: 21300012
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: field_coat
+      rect:
+        serializedVersion: 2
+        x: 165
+        y: 321
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6c57bea0d2cf502aa4f41ea2909168dd
+      internalID: 21300014
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: traveler_coat
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 321
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 19cf7e691c165ea292149266e8bc3457
+      internalID: 21300016
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: travel_cloak
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 321
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7170b1b480115e55ba7fd17ed70d38ec
+      internalID: 21300018
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: field_boots
+      rect:
+        serializedVersion: 2
+        x: 633
+        y: 321
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ed7aecb9e1315302b73a5931bc398f2a
+      internalID: 21300020
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: traveler_boots
+      rect:
+        serializedVersion: 2
+        x: 789
+        y: 321
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 69c67eff27595a85ae344606fe447e1d
+      internalID: 21300022
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: field_gloves
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 02dbefcd0b0d5fe7b6f60668329a5f61
+      internalID: 21300024
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: traveler_gloves
+      rect:
+        serializedVersion: 2
+        x: 165
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4ec8d64aa0b05bfc88980e4f4db939ee
+      internalID: 21300026
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: field_belt
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9602144fe8ef5ccdaefd0803677da6b5
+      internalID: 21300028
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: traveler_belt
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6f2c1c0cc53555b2a562f314b31c279a
+      internalID: 21300030
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: field_cap
+      rect:
+        serializedVersion: 2
+        x: 633
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a24e32750251572eb8b807f9af9f3a78
+      internalID: 21300032
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: travel_pot
+      rect:
+        serializedVersion: 2
+        x: 789
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 52f56874311d5e279987208eabb719cd
+      internalID: 21300034
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: water_bucket
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 992e4bbd74ac5d23a23d9baf97d0afb3
+      internalID: 21300036
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: small_bag
+      rect:
+        serializedVersion: 2
+        x: 165
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 566f8258fbc05fb281b3d488056f1780
+      internalID: 21300038
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: branch
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1dfc2092b4cb5b6084416711472fd61f
+      internalID: 21300040
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: timber
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f970e0858c0f5199834b8eeaeba44f30
+      internalID: 21300042
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: firewood
+      rect:
+        serializedVersion: 2
+        x: 633
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ceb574dd5fce5600a8e3ff834ac00e3c
+      internalID: 21300044
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: aca33583b701514c96fd56bb33588579
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      woodcutting_axe: 21300000
+      legend_axe: 21300002
+      hunting_dagger: 21300004
+      wooden_ladle: 21300006
+      iron_hoe: 21300008
+      fishing_rod: 21300010
+      pine_sapling: 21300012
+      field_coat: 21300014
+      traveler_coat: 21300016
+      travel_cloak: 21300018
+      field_boots: 21300020
+      traveler_boots: 21300022
+      field_gloves: 21300024
+      traveler_gloves: 21300026
+      field_belt: 21300028
+      traveler_belt: 21300030
+      field_cap: 21300032
+      travel_pot: 21300034
+      water_bucket: 21300036
+      small_bag: 21300038
+      branch: 21300040
+      timber: 21300042
+      firewood: 21300044
+  userData:
+  assetBundleName:
+  assetBundleVariant:
+  maxTextureSize: 2048
+  textureCompression: 0

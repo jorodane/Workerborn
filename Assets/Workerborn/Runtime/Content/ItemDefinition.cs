@@ -16,6 +16,8 @@ namespace Workerborn
         private string description;
         [SerializeField]
         private Sprite icon;
+        [SerializeField, Tooltip("Full grid footprint at three source pixels per canvas unit.")]
+        private Sprite inventoryIcon;
         [SerializeField, Tooltip("Source model. Edit the complete ground prefab to change its scene appearance and collider.")]
         private GameObject worldPrefab;
         [SerializeField, Range(1, VillageState.InventoryColumns)]
@@ -75,6 +77,7 @@ namespace Workerborn
         public string DisplayName => displayName;
         public string Description => description;
         public Sprite Icon => icon;
+        public Sprite InventoryIcon => inventoryIcon != null ? inventoryIcon : icon;
         public bool ConfirmQuickSale => confirmQuickSale;
         public GameObject WorldPrefab => worldPrefab;
         internal bool HasEquipmentVisual => equipmentPart != null &&

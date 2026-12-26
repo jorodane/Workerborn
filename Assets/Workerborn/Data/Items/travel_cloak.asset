@@ -15,7 +15,8 @@ MonoBehaviour:
   id: travel_cloak
   displayName: 여행용 망토
   description: 상하의와 별도로 외투 슬롯에 덧입는 망토.
-  icon: {fileID: 21300010, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}
+  icon: {fileID: 21300018, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
+  inventoryIcon: {fileID: 21300018, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
   worldPrefab: {fileID: 100001, guid: cc6cc3d0c7185c0badc6318c2b710e69, type: 3}
   width: 2
   height: 3

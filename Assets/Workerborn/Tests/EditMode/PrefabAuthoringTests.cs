@@ -38,9 +38,59 @@ namespace Workerborn.Tests
             {
                 var def = AssetDatabase.LoadAssetAtPath<ItemDefinition>(AssetDatabase.GUIDToAssetPath(item));
                 Assert.That(def.Icon, Is.Not.Null, def.name);
+                var spec = def.ToSpec();
+                if (spec.Width == 1 && spec.Height == 1 && def.Id != "field_cap") continue;
+                Assert.That(def.InventoryIcon, Is.Not.SameAs(def.Icon), def.Id);
+                Assert.That(def.InventoryIcon.name, Is.EqualTo(def.Id));
+                Assert.That(def.Icon.name, Is.EqualTo(def.Id));
+                Assert.That(def.InventoryIcon.rect.size, Is.EqualTo(new Vector2(spec.Width * 52 - 6, spec.Height * 52 - 6) * 3), def.Id);
+                Assert.That(def.Icon.rect.size, Is.EqualTo(new Vector2(138, 138)), def.Id);
             }
-            foreach (var order in Enumerable.Range(1, 3).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs))
+            foreach (var order in Enumerable.Range(1, 3).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs)
+                .Append(SettlementStory.WeaveStrap).Append(SettlementStory.MendStrap))
                 Assert.That(WorkshopIcons.Get(order.Icon), Is.Not.Null, order.Title);
+        }
+
+        [TestCase("field_coat", "traveler_coat")]
+        [TestCase("field_belt", "traveler_belt")]
+        [TestCase("field_gloves", "traveler_gloves")]
+        [TestCase("field_boots", "traveler_boots")]
+        [TestCase("woodcutting_axe", "legend_axe")]
+        public void DifferentEquipmentHasDifferentWornAndGroundModels(string id, string otherId)
+        {
+            ItemDefinition Load(string file) => AssetDatabase.LoadAssetAtPath<ItemDefinition>($"Assets/Workerborn/Data/Items/{file}.asset");
+            var a = Load(id);
+            var b = Load(otherId);
+            var drops = a.GroundPrefab.GetComponentsInChildren<MeshFilter>(true).Select(f => f.sharedMesh).ToArray();
+            var others = b.GroundPrefab.GetComponentsInChildren<MeshFilter>(true).Select(f => f.sharedMesh).ToArray();
+            Assert.That(drops, Is.Not.Empty);
+            Assert.That(others, Is.Not.Empty);
+            Assert.That(drops.Intersect(others), Is.Empty);
+            Assert.That(a.EquipmentPart, Is.Not.SameAs(b.EquipmentPart));
+            if (id == "woodcutting_axe")
+            {
+                Assert.That(a.EquipmentPart.Prefab, Is.Not.SameAs(b.EquipmentPart.Prefab));
+                Assert.That(a.ToSpec().Height, Is.EqualTo(3));
+                Assert.That(b.ToSpec().Height, Is.EqualTo(3));
+                Assert.That(Load("hunting_dagger").ToSpec().Height, Is.EqualTo(2));
+            }
+            else
+            {
+                Assert.That(a.EquipmentPart.P09ArmorSet, Is.Not.EqualTo(b.EquipmentPart.P09ArmorSet));
+            }
+        }
+
+        [Test]
+        public void WorkbenchHasAnImportedModelAtEverySlot()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/RefugeeCampSettings.asset");
+            Assert.That(settings.benchModels.Length, Is.EqualTo(System.Enum.GetValues(typeof(BenchProp)).Length));
+            foreach (var prop in settings.benchModels)
+            {
+                Assert.That(prop, Is.Not.Null);
+                Assert.That(prop.GetComponentsInChildren<Renderer>(true), Is.Not.Empty, prop.name);
+            }
+            Assert.That(Resources.Load<Shader>("BenchSurface").isSupported, Is.True);
         }
 
         [Test]

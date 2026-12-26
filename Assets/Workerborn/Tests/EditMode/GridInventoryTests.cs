@@ -6,6 +6,30 @@ namespace Workerborn.Tests
     public sealed class GridInventoryTests
     {
         [Test]
+        public void ExpandedToolFootprintsRecoverOldFullBagsWithoutMovingUnrelatedStacks()
+        {
+            var old = new[]
+            {
+                new InventoryEntrySave { id = 14, itemId = ItemIds.Axe, quantity = 1, x = 0, y = 0,
+                    condition = new EquipmentCondition(5, 12) },
+                new InventoryEntrySave { id = 19, itemId = ItemIds.Branch, quantity = 6, x = 1, y = 1, listed = true },
+                new InventoryEntrySave { id = 3, itemId = ItemIds.Egg, quantity = 7, x = 1, y = 0 }
+            };
+            var migrated = GridInventory.Restore(2, 2, old);
+            var saved = migrated.Export();
+            Assert.That(migrated.Rows, Is.GreaterThan(2));
+            Assert.That((saved[2].x, saved[2].y), Is.EqualTo((1, 0)));
+            Assert.That(saved[0].condition, Is.EqualTo(old[0].condition));
+            Assert.That((saved[1].listed, saved[1].quantity), Is.EqualTo((true, 6)));
+            Assert.That(GridInventory.Restore(2, migrated.Rows, saved).Export()[0].id, Is.EqualTo(14));
+            saved[0].x = 1;
+            saved[0].y = 0;
+            Assert.Throws<ArgumentException>(() => GridInventory.Restore(2, migrated.Rows, saved));
+            old[2].x = 0;
+            Assert.Throws<ArgumentException>(() => GridInventory.Restore(2, 2, old));
+        }
+
+        [Test]
         public void AddingMergesStacksAndCreatesOnlyTheRequiredSlots()
         {
             var inventory = new GridInventory();

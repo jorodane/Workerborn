@@ -71,6 +71,14 @@ namespace Workerborn
         internal long NextHarvestPickupAt { get; set; }
         internal bool FirstWorldArrival { get; set; }
 
+        internal void ClearEraItems()
+        {
+            character.ClearEraItems();
+            unavailableEquipment = Array.Empty<EquipmentEntrySave>();
+            if (character.characters != null)
+                foreach (var npc in character.characters) npc?.ClearEraItems();
+        }
+
         internal void ResolveStoredEquipment()
         {
             var worn = character.equipment;
@@ -213,7 +221,10 @@ namespace Workerborn
                         profiles.ContainsKey(profile.identity))
                         throw new ArgumentException("Invalid campaign profile.");
                     if (profile.character.era < World.era)
+                    {
                         profile.character.ClearAbandonedResources();
+                        profile.ClearEraItems();
+                    }
                     // No editor is connected when a saved campaign opens.
                     profile.character.DiscardAppearanceEdit();
                     profile.ResolveStoredEquipment();
@@ -296,7 +307,7 @@ namespace Workerborn
             var profile = profiles[identity];
             if (world.era != World.era || save.life != profile.character.life)
             {
-                ClearAbandonedWorldResources();
+                ClearAbandonedWorldResources(changingEra: world.era != World.era);
                 save.ClearAbandonedResources();
             }
             World = world;
@@ -794,7 +805,7 @@ namespace Workerborn
                 return false;
             World = sample.ExportWorld();
             timber?.StartDay(World.day);
-            ClearAbandonedWorldResources();
+            ClearAbandonedWorldResources(changingEra: true);
             foreach (var profile in profiles.Values)
             {
                 ApplyWorld(profile.character);

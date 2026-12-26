@@ -45,6 +45,22 @@ namespace Workerborn
             ShowDyeSwatches(condition.dyes is { Length: > 0 } && ItemCatalog.Contains(itemId) ? ItemCatalog.Get(itemId) : null, condition);
         }
 
+        public void DisplayGrid(ItemDefinition definition, string itemId, int quantity, EquipmentCondition condition)
+        {
+            Display(definition, itemId, quantity, condition);
+            if (definition != null) icon.sprite = definition.InventoryIcon;
+            var label = count.rectTransform;
+            label.anchorMin = Vector2.zero;
+            label.anchorMax = Vector2.right;
+            label.pivot = Vector2.right;
+            label.anchoredPosition = new Vector2(-3, 1);
+            label.sizeDelta = new Vector2(-5, 18);
+            count.enableAutoSizing = true;
+            count.fontSizeMax = 14;
+            count.fontSizeMin = 9;
+            count.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+
         private void ShowDyeSwatches(ItemSpec item, EquipmentCondition condition)
         {
             int shown = 0;

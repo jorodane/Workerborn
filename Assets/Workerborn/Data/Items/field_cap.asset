@@ -15,7 +15,8 @@ MonoBehaviour:
   id: field_cap
   displayName: 작업용 모자
   description: 머리에 장착하는 숲빛 작업 모자.
-  icon: {fileID: 21300004, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}
+  icon: {fileID: 21300032, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
+  inventoryIcon: {fileID: 21300032, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
   worldPrefab: {fileID: 100001, guid: 1d48e5511314549fa477b7a590a4fba3, type: 3}
   width: 1
   height: 1

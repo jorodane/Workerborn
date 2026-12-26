@@ -858,7 +858,10 @@ namespace Workerborn
                     return prose + (s.EraGoal != null ? $"\n<page>\n{s.EraGoal.title}\n{s.EraGoal.description}" : "");
                 case DialogueAction.EraProposal:
                     if (s.CanSubmitEraGoal || s.EraGoalProposed)
+                    {
                         Reply("시대 목표를 완료하고 다음 시대로", () => Game.CompleteEraGoal(npc));
+                        return prose + "\n<page>\n시대가 바뀌면 소지품·장비·골드와 마을 비축량이 초기화됩니다. 시설과 전설의 기록은 유지됩니다.";
+                    }
                     return prose;
                 case DialogueAction.Foundation:
                     var quest = r.Foundation;
@@ -973,7 +976,7 @@ namespace Workerborn
                     Reply("다음 시대로 간다", Game.AdvanceEra);
                 else
                     Reply("다음 생을 준비한다", Game.Rebirth);
-                return confirmingEra ? text + $"\n\n마을이 {s.Era + 1}시대로 넘어갑니다." : text;
+                return confirmingEra ? text + $"\n\n마을이 {s.Era + 1}시대로 넘어가며 비축량도 초기화됩니다." : text;
             }
 
             Reply("일반 환생", () => { confirmingRebirth = true; Refresh(); }, s.CanRebirth ? null : "아직 환생할 때가 아니다.");

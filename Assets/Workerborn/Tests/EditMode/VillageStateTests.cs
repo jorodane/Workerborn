@@ -919,14 +919,14 @@ namespace Workerborn.Tests
             var save = new VillageState().Export();
             save.inventory = new[]
             {
-                new InventoryEntrySave { id = 14, itemId = ItemIds.Axe, quantity = 1, x = 5, y = 2, condition = condition },
+                new InventoryEntrySave { id = 14, itemId = ItemIds.Axe, quantity = 1, x = 5, y = 0, condition = condition },
                 new InventoryEntrySave { id = 19, itemId = ItemIds.Branch, quantity = 6, x = 4, y = 3, listed = true }
             };
 
             var migrated = VillageState.Restore(save);
             Assert.That(migrated.Inventory.Columns, Is.EqualTo(10));
             var axe = migrated.Inventory.Find(14);
-            Assert.That((axe.X, axe.Y, axe.Condition), Is.EqualTo((5, 2, condition)));
+            Assert.That((axe.X, axe.Y, axe.Condition), Is.EqualTo((5, 0, condition)));
             var listing = VillageState.Restore(migrated.Export()).FindPersonalShopListing(19);
             Assert.That((listing.X, listing.Y, listing.Quantity), Is.EqualTo((4, 3, 6)));
         }

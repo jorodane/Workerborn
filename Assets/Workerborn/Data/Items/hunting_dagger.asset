@@ -15,8 +15,9 @@ MonoBehaviour:
   id: hunting_dagger
   displayName: 사냥 단검
   description: 키어런에게 받은 짧은 칼. 주무기에 장착해 사냥하고 도마에서 재료를 손질한다.
-  icon: {fileID: 21300030, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
-  worldPrefab: {fileID: 1687252694807861145, guid: f418ef320797acc4a8df7557bb2b5730, type: 3}
+  icon: {fileID: 21300004, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
+  inventoryIcon: {fileID: 21300004, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
+  worldPrefab: {fileID: 4740824579670374177, guid: d93e961216dc91944b96755ad5ea0e34, type: 3}
   width: 1
   height: 2
   maxStack: 1

@@ -15,10 +15,11 @@ MonoBehaviour:
   id: fishing_rod
   displayName: 나무 낚싯대
   description: 주무기에 장착하면 낚시터에서 낚시할 수 있습니다.
-  icon: {fileID: 21300036, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
+  icon: {fileID: 21300010, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
+  inventoryIcon: {fileID: 21300010, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
   worldPrefab: {fileID: 7417215675740708953, guid: 92c8ad36a8a565b4681b3411b5077440, type: 3}
   width: 1
-  height: 3
+  height: 4
   maxStack: 1
   price: 12
   equipmentSlot: 5

@@ -15,16 +15,17 @@ MonoBehaviour:
   id: legend_axe
   displayName: 전설의 나무꾼 도끼
   description: 전설의 시련을 통과한 나무꾼에게 주는 도끼입니다.
-  icon: {fileID: 21300020, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}
-  worldPrefab: {fileID: 936837361358885588, guid: c037a3d7cf0b14449a2efc99e7a8f759, type: 3}
+  icon: {fileID: 21300002, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
+  inventoryIcon: {fileID: 21300002, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
+  worldPrefab: {fileID: 7873879419259930314, guid: fbd8fc822516ba1489e01c0c2d48aa6e, type: 3}
   width: 1
-  height: 2
+  height: 3
   maxStack: 1
   price: 12
   confirmQuickSale: 1
   equipmentSlot: 5
   maxDurability: 100
-  equipmentPart: {fileID: 11400000, guid: a7262cef74845a7e97a0d8d607314bac, type: 2}
+  equipmentPart: {fileID: 11400000, guid: 895d991c70745c8594a49b6825c5471f, type: 2}
   groundPrefab: {fileID: 100008, guid: 04bf77cc49dc5b868c342b68001f1645, type: 3}
   dyeRegions:
   - region:
@@ -32,24 +33,24 @@ MonoBehaviour:
       label: 나무 손잡이
       material: 2
     surfaces:
-    - source: {fileID: 2800000, guid: 3fc3c11290504854c9e76317f3f97045, type: 3}
+    - source: {fileID: 2800000, guid: 4f8d4db1e5ff46c4eb76c450e9684941, type: 3}
       readableAlbedo: {fileID: 0}
-      readableAlbedoResource: ItemDyes/woodcutting_axe_Albedo
+      readableAlbedoResource: ItemDyes/hoe_Albedo
       renderer: ''
       mask: {fileID: 0}
-      maskResource: ItemDyes/woodcutting_axe_Regions
+      maskResource: ItemDyes/hoe_Regions
       maskChannel: 0
-      referenceBrightness: 0.3377
+      referenceBrightness: 0.2797
   - region:
       id: iron
       label: 철제 부분
       material: 3
     surfaces:
-    - source: {fileID: 2800000, guid: 3fc3c11290504854c9e76317f3f97045, type: 3}
+    - source: {fileID: 2800000, guid: 4f8d4db1e5ff46c4eb76c450e9684941, type: 3}
       readableAlbedo: {fileID: 0}
-      readableAlbedoResource: ItemDyes/woodcutting_axe_Albedo
+      readableAlbedoResource: ItemDyes/hoe_Albedo
       renderer: ''
       mask: {fileID: 0}
-      maskResource: ItemDyes/woodcutting_axe_Regions
+      maskResource: ItemDyes/hoe_Regions
       maskChannel: 1
-      referenceBrightness: 0.3502
+      referenceBrightness: 0.2882

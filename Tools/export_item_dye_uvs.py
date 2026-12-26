@@ -7,7 +7,7 @@ import bpy
 root = Path(__file__).resolve().parents[1]
 out = Path(sys.argv[sys.argv.index('--') + 1])
 armor = root / 'Assets/P09_Modular_Humanoid/Model_DATA/FBX/Armor'
-files = [*armor.glob('*_004.fbx'), *armor.glob('*_012.fbx'),
+files = [armor/'P09_Male_Armor_003.fbx', *armor.glob('*_004.fbx'), *armor.glob('*_012.fbx'),
          root / 'Assets/CozyCabin/Upgradeable Tools Pack/Models/Hoe_Tier_1.fbx',
          root / 'Assets/Synty/PolygonGeneric/Models/SM_Gen_Wep_Axe_01.fbx']
 result = {}

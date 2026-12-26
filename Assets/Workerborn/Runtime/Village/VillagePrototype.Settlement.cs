@@ -14,7 +14,7 @@ namespace Workerborn
         private readonly Dictionary<WorkSite, VesselFill> containers = new();
         private readonly List<VesselFill> yokeContents = new();
         private readonly List<Transform> planted = new();
-        private Transform billet, wheel, shuttle, faucet, tailorAwning;
+        private Transform wheel, shuttle, faucet, tailorAwning;
         private Light kilnLight, cookingLight;
         private readonly List<Transform> servings = new();
         private static readonly Color Iron = new(.23f, .26f, .3f), Copper = new(.76f, .4f, .2f),
@@ -242,12 +242,6 @@ namespace Workerborn
             if (wheel != null && id == Milestone.Spin) wheel.Rotate(0, 0, 400 * heat * Time.unscaledDeltaTime, Space.Self);
             if (shuttle != null) shuttle.localPosition = new Vector3(id == Milestone.Weave && task.Done % 2 == 1 ? .48f : -.48f, .85f + ratio * .3f, -.12f);
             if (faucet != null) faucet.gameObject.SetActive(t.era > 2 || t.Past(Milestone.Install));
-            if (billet != null)
-            {
-                float strike = task?.Order.Game == Craft.Strike ? Mathf.Clamp01(1 - (float)(task.Elapsed - task.SuccessAt) * 5) : 0;
-                billet.localScale = new Vector3(.46f + .32f * ratio, .06f - .026f * strike, .18f);
-                billet.GetComponent<Renderer>().sharedMaterial = Paint(id == Milestone.Bronze ? Color.Lerp(Iron, Copper, ratio) : Copper);
-            }
         }
 
         private void MakeSite(WorkSite site)
@@ -268,8 +262,6 @@ namespace Workerborn
             void Box(float x, float y, float z, float w, float h, float d, Color c) =>
                 Piece(root, new Vector3(x, y, z), new Vector3(w, h, d), c);
             void Table() => Prop(settings.campTable, root, Vector3.zero, .76f);
-            void Round(float x, float y, float z, float w, float h, Color c) =>
-                Piece(root, new Vector3(x, y, z), new Vector3(w, h, w), c, 0, PrimitiveType.Cylinder);
             switch (site)
             {
                 case WorkSite.Hearth:
@@ -347,21 +339,16 @@ namespace Workerborn
                         floodwater = Piece(root, new Vector3(-1.4f, .065f, 0), new Vector3(7, .04f, 3), Stream, 0, PrimitiveType.Cylinder);
                     break;
                 case WorkSite.Kiln:
-                    Prop(settings.workKiln, root, Vector3.right * .83f, .75f);
+                    Prop(settings.benchModels[(int)BenchProp.Furnace], root, Vector3.zero, 1.55f);
+                    Prop(settings.benchModels[(int)BenchProp.Logs], root, new Vector3(-.88f,0,-.4f), .34f);
+                    Prop(settings.benchModels[(int)BenchProp.Bellows], root, new Vector3(.94f,0,-.31f), .24f);
                     kilnLight = FurnaceLight(root);
-                    Round(0, .38f, 0, 1.24f, .39f, Leather);
-                    Round(0, .8f, 0, 1.07f, .12f, Iron);
-                    Round(0, .92f, 0, .77f, .025f, Copper);
-                    Box(0, .31f, -.57f, .45f, .43f, .2f, Iron);
-                    Box(0, .26f, -.68f, .36f, .27f, .03f, new Color(1, .39f, .06f));
                     break;
                 case WorkSite.Forge:
-                    Prop(settings.workBarrel, root, new Vector3(-.9f, 0, .15f), .81f);
-                    Prop(settings.workKiln, root, Vector3.right * .86f, 1f);
-                    Round(0, .28f, 0, .68f, .29f, Timber);
-                    Box(0, .67f, 0, .49f, .38f, .41f, Iron);
-                    Box(0, .9f, 0, 1.03f, .16f, .48f, Iron);
-                    billet = Piece(root, Vector3.up, new Vector3(.46f, .06f, .18f), Copper);
+                    Prop(settings.benchModels[(int)BenchProp.Bath], root, new Vector3(-.96f,0,.28f), .54f);
+                    Prop(settings.benchModels[(int)BenchProp.Fire], root, new Vector3(.91f,0,.13f), .58f);
+                    Prop(settings.benchModels[(int)BenchProp.Anvil], root, Vector3.zero, .58f);
+                    Prop(settings.benchModels[(int)BenchProp.Hammer], root, new Vector3(-.12f,.58f,0), .12f);
                     break;
                 case WorkSite.Line:
                 case WorkSite.Loom:

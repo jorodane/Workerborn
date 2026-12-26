@@ -131,7 +131,7 @@ namespace Workerborn
         private void AddTile(InventoryEntry entry, ItemDefinition definition)
         {
             var item = Instantiate(Hud.Library.Item, stock);
-            item.Display(definition, entry.ItemId, entry.Quantity, entry.Condition);
+            item.DisplayGrid(definition, entry.ItemId, entry.Quantity, entry.Condition);
             tiles.Add((item, entry));
             rows = Mathf.Max(rows, entry.Y + entry.Spec.Height);
             if (readOnly)

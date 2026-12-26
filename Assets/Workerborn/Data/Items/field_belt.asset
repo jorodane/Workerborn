@@ -15,7 +15,8 @@ MonoBehaviour:
   id: field_belt
   displayName: 작업용 허리띠
   description: 허리 슬롯에 따로 장착하는 가죽 허리띠.
-  icon: {fileID: 21300000, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}
+  icon: {fileID: 21300028, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
+  inventoryIcon: {fileID: 21300028, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
   worldPrefab: {fileID: 100001, guid: 38ccb3a15cab551c8d0eec45bb16e064, type: 3}
   width: 2
   height: 1

@@ -15,10 +15,11 @@ MonoBehaviour:
   id: woodcutting_axe
   displayName: 나무꾼 도끼
   description: 주무기에 장착하면 벌목할 수 있습니다.
-  icon: {fileID: 21300032, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
+  icon: {fileID: 21300000, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
+  inventoryIcon: {fileID: 21300000, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
   worldPrefab: {fileID: 936837361358885588, guid: c037a3d7cf0b14449a2efc99e7a8f759, type: 3}
   width: 1
-  height: 2
+  height: 3
   maxStack: 1
   price: 12
   equipmentSlot: 5

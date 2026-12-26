@@ -11,7 +11,28 @@ namespace Workerborn
         public bool mineSide, hunter, firstAxe, indoor, fedCook;
         public double nextMeal, harvestAt, feastUntil;
         public int plot;
-        public bool rescueWithAxe;
+        public bool pickingBerries, bakedForField, strapWoven, paddedStrap;
+        internal string FavourName => era switch { 1 => "밭으로 보낼 빵", 2 => "한 사람 몫의 연장", _ => "한쪽 어깨의 짐" };
+        internal string FavourReward => era switch
+        {
+            1 => "공동 식탁에 빵 열두 인분을 보탠다.",
+            2 => firstAxe ? "에다가 더 많은 곡식을 거둔다." : "키어런이 더 많은 장작을 팬다.",
+            _ => "브란이 한 번에 물을 300 mL 더 나른다."
+        };
+        internal bool FavourAvailable => era switch
+        {
+            1 => Past(Milestone.Harvest),
+            2 => Past(Milestone.Hinge),
+            3 => Past(Milestone.Sew),
+            _ => false
+        };
+        internal bool FavourComplete => era switch { 1 => bakedForField, 2 => tools == (Axe | Sickle), _ => paddedStrap };
+        internal WorkOrder Favour => !FavourAvailable || FavourComplete ? null : era switch
+        {
+            1 => Array.Find(SettlementStory.Jobs, o => o.Id == Milestone.Bake),
+            2 => Array.Find(SettlementStory.Jobs, o => o.Id == Milestone.ExtraTool),
+            _ => strapWoven ? SettlementStory.MendStrap : SettlementStory.WeaveStrap
+        };
         public const int Sickle = 1, Axe = 2;
         internal int Count => SettlementStory.Chapter(era).Length;
         internal bool Finished => step == Count;
@@ -24,8 +45,8 @@ namespace Workerborn
 
         internal static Settlement Start(int era, Settlement old, double now) => new()
         {
-            era = era, tools = old?.tools ?? 0, firstAxe = old?.firstAxe == true,
-            hunter = old?.hunter == true, mineSide = old?.mineSide == true, fedCook = old?.fedCook == true,
+            // Site choice and personal memories survive. Supplies and tools belong to this era only.
+            era = era, mineSide = old?.mineSide == true, fedCook = old?.fedCook == true,
             food = era == 2 ? 24 : 0, wood = era == 2 ? 16 : 0, grain = era == 2 ? 14 : 0,
             water = era == 2 ? 16000 : 0, nextMeal = now + 720
         };
@@ -46,18 +67,15 @@ namespace Workerborn
             var o = SettlementStory.Chapter(era)[step];
             switch (o.Id)
             {
+                case Milestone.Deliver when paddedStrap:
+                    return new(o.Id,o.Site,o.Game,o.Icon,o.Title,"브란",
+                        "두 손을 놓고 걸어왔어. 물 한 방울도 안 흘리고. 이젠 저기서 뛰어오는 애도 안아 줄 수 있겠다.",o.Verb);
                 case Milestone.Equip when firstAxe:
                     return new(o.Id, WorkSite.Wood, o.Game, "blade", o.Title, "키어런",
                         "한 번에 쪼개졌어. 세 번을 내려쳐도 안 되던 게! 아껴 둔 시간으로 건조대부터 짜야겠다.", "도끼 건네기");
-                case Milestone.Rescue when tools == 3:
-                    return new(o.Id, o.Site, Craft.Decide, "sickle", "손잡이에 남은 이름", "모이라",
-                        "세월이 흘러도 손때는 그대로네. 낫도 도끼도 건졌어. 어디부터 도와주겠어?", "높은 밭", 1, "장작더미");
-                case Milestone.Salvage when Has(Axe) && (!Has(Sickle) || rescueWithAxe):
-                    return new(o.Id, WorkSite.Wood, Craft.Strike, "blade", o.Title, "키어런",
-                        "겉은 젖었어도 속은 바싹 말랐어. 이 도끼로 속나무를 쪼개면 로언이 따 온 버섯을 구울 수 있어.", "속나무 패기", 4);
-                case Milestone.Salvage when tools == 0:
-                    return new(o.Id, WorkSite.Berry, Craft.Gather, "berries", o.Title, "로언",
-                        "산 위에 열매가 남아 있어. 도구가 없어도 우리 둘이 따면 돼.", "열매 따기", 5);
+                case Milestone.Salvage when pickingBerries:
+                    return new(o.Id, WorkSite.Berry, Craft.Gather, "berries", "물길 위의 붉은 점", "로언",
+                        "아랫가지는 물에 잠겼어. 이쪽 높은 가지를 내가 당기면 끝에 달린 산딸기부터 따 줘.", "산딸기 따기", 5);
                 case Milestone.Cook when hunter:
                     return new(o.Id, o.Site, o.Game, o.Icon, o.Title, "로언",
                         "덫에 토끼가 걸렸어. 잘게 찢어 넣었으니 국물이 우러날 때까지 불 좀 봐 줘.", o.Verb, o.Goal);
@@ -77,6 +95,7 @@ namespace Workerborn
         internal WorkOrder Job(WorkSite site)
         {
             if (era == 1 && !Past(Milestone.Serve) || era == 3 && !Past(Milestone.Rouse)) return null;
+            if (Favour is { } favour && favour.Site == site) return favour;
             foreach (var job in SettlementStory.Jobs)
             {
                 if (job.Site != site) continue;
@@ -114,6 +133,12 @@ namespace Workerborn
         {
             switch (order.Id)
             {
+                case Milestone.WeaveStrap:
+                    strapWoven = true;
+                    return "띠를 다 짰다. 세라의 의류점에서 물지게 멜빵에 덧대자.";
+                case Milestone.MendStrap:
+                    paddedStrap = true;
+                    return "브란이 양쪽 멜빵을 고쳐 멨다. 물을 한 번에 300 mL 더 나른다.";
                 case Milestone.Plant: plot = 1; return "씨앗을 심었다. 물을 주자.";
                 case Milestone.Irrigate: plot = 2; water -= 1200; harvestAt = now + 720; return "물을 줬다. 반나절 뒤에 거두자.";
                 case Milestone.Reap:
@@ -121,7 +146,7 @@ namespace Workerborn
                     grain = Math.Min(60, grain + (Has(Sickle) ? 10 : 6));
                     return $"수확을 마쳤다. 창고에 곡식이 {grain}줌 남았다.";
                 case Milestone.RestoreMeal: food--; break;
-                case Milestone.Rescue: rescueWithAxe = choice == 1; break;
+                case Milestone.Rescue: pickingBerries = choice == 1; break;
                 case Milestone.Share: hunter = choice == 1; return hunter ? "로언이 덫을 살피러 나섰다." : "에다가 아랫밭으로 향했다.";
                 case Milestone.Draw: carried = 10000; break;
                 case Milestone.Fill: carried -= 1800; break;
@@ -160,6 +185,7 @@ namespace Workerborn
                 case Milestone.Chop: wood = Math.Min(60, wood + (Has(Axe) ? 8 : 4)); break;
                 case Milestone.TopUp: water = Math.Min(30000, water + 5000); break;
                 case Milestone.Bake:
+                    if (era == 1 && FavourAvailable) bakedForField = true;
                     if (!Working) nextMeal = now + 720;
                     food = Math.Min(60, food + 12);
                     grain -= 2; water -= 1000; wood--; break;
@@ -181,7 +207,7 @@ namespace Workerborn
                 if (!Working) break;
                 grain = Math.Min(60, grain + (Has(Sickle) ? 3 : 1));
                 wood = Math.Min(60, wood + (Has(Axe) ? 2 : 1));
-                water = Math.Min(30000, water + 1200);
+                water = Math.Min(30000, water + (paddedStrap ? 1500 : 1200));
                 if (grain < 2 || water < 1800 || wood < 2) continue;
                 grain -= 2; water -= 1800; wood -= 2;
                 food += 5;
@@ -234,8 +260,17 @@ namespace Workerborn
 
         private void EnsureTown()
         {
-            if (EraGoal?.workshop == true && HasEraQuest && Town == null)
+            if (EraGoal?.workshop != true) return;
+            if (Town == null && (HasEraQuest || Camp.settlement != null))
                 SetTown(Settlement.Start(Era, Camp.settlement, WorldMinute));
+            else if (Town is { era: 3 } flood && (flood.tools != 0 || flood.firstAxe))
+            {
+                // Older flood saves inherited the smith's tools. Keep this era's work and provisions.
+                var corrected = flood.Copy();
+                corrected.tools = 0;
+                corrected.firstAxe = false;
+                SetTown(corrected);
+            }
         }
 
         private void RunShifts()
@@ -277,7 +312,7 @@ namespace Workerborn
                 town.step++;
                 AddExperience(Math.Max(1, Rules.HarvestExperience) * (order.Game == Craft.Decide ? 1 : 2));
             }
-            else if (order.Id is Milestone.ExtraTool or Milestone.Reap or Milestone.Bake or Milestone.Mending)
+            else if (order.Id is Milestone.MendStrap or Milestone.ExtraTool or Milestone.Reap or Milestone.Bake or Milestone.Mending)
             {
                 AddExperience(Math.Max(1, Rules.HarvestExperience));
             }

@@ -79,7 +79,7 @@ MonoBehaviour:
       era: 3
       workshop: 1
       title: 물이 지나간 자리
-      description: 큰물이 식량을 쓸어 갔다. 남은 도구로 마을을 복구하고 모두가 함께 앉을 식탁을 차리자.
+      description: 큰물이 식량을 쓸어 갔다. 물이 닿지 않은 곳에서 먹을 것을 구하고 마을을 복구해 다 함께 저녁을 먹자.
       managerId: campcook
       yearsToNextEra: 0
       materials: []

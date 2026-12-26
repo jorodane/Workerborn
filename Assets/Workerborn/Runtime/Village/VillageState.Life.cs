@@ -148,6 +148,8 @@ namespace Workerborn
                 FarmUpgradePending = false;
             }
             Era++;
+            BeginEraSupplies(Era);
+            if (!reincarnate) ClearEraItems();
             RequirementCharacters = Math.Max(1, CharacterLimit);
             if (reincarnate)
                 RebirthPersonalLife();
@@ -172,18 +174,23 @@ namespace Workerborn
             RefreshSkillStats();
             Health = HealthLimit;
             RestoreStamina(StaminaLimit);
-            Inventory = new GridInventory(InventoryColumns, BaseInventoryRows);
-            CursorItem = null;
-            cursorItemWasSplit = false;
-            ClearUncollectedHarvests();
-            wornEquipment.Items.Clear();
-            equipment.Clear();
+            ClearEraItems();
             ResetJobContracts();
             LastRestWasCollapse = false;
             if (Rules.GuidedIncarnation)
                 Result(true, "운명의 인도자와 다음 생을 준비하자.");
             else
                 TryIncarnate(LifeLook.GetValueOrDefault().Validated());
+        }
+
+        private void ClearEraItems()
+        {
+            Inventory = new GridInventory(InventoryColumns, BaseInventoryRows);
+            CursorItem = null;
+            cursorItemWasSplit = false;
+            ClearUncollectedHarvests();
+            wornEquipment.Items.Clear();
+            equipment.Clear();
         }
 
         internal static VillageState BeforeFirstLife(VillageRules rules) => new VillageState(rules) { AwaitingIncarnation = true };
@@ -269,8 +276,11 @@ namespace Workerborn
             plotPlacements = CapturePlotPlacements()
         };
 
-        internal void ApplyWorld(VillageWorldRecord world)
+        internal void ApplyWorld(VillageWorldRecord world) => ApplyWorld(world, entering: false);
+
+        private void ApplyWorld(VillageWorldRecord world, bool entering)
         {
+            if (!entering && world.era > Era) ClearEraItems();
             int requirementCharacters = Math.Max(1, world.requirementCharacters);
             var foundationStage = Rules.Foundation == null ? FarmFoundationStage.Built : (FarmFoundationStage)world.foundationStage;
             bool expansionPending = Rules.HasExpansionQuest && world.expansionReady;
@@ -322,7 +332,7 @@ namespace Workerborn
             lifeStartedAt = world.Clock;
             nutritionAt = world.Clock;
             thermalAt = world.Clock;
-            ApplyWorld(world);
+            ApplyWorld(world, entering: true);
             if (Journey == SoulJourney.Refugee && CampIsOperating)
                 TryAcceptCampWork(Rules.Story.campLeaderId);
         }

@@ -26,6 +26,7 @@ namespace Workerborn
         [SerializeField] internal GameObject campKnife;
         [SerializeField] internal GameObject workPaper;
         [SerializeField] internal GameObject workFire;
+        [SerializeField] internal GameObject[] benchModels;
         [SerializeField] internal GameObject workGrate;
         [SerializeField] internal GameObject workKiln;
         [SerializeField] internal GameObject workLaundry;

@@ -1134,7 +1134,7 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void UnanimousConnectedVotesAdvanceAndOfflineProfilesKeepTheirCharacter()
+        public void OfflineProfilesKeepTheirLifeButNotItemsAfterUnanimousEraChange()
         {
             var campaign = ReadyCampaign(out var rules);
             Assert.That(campaign.Connect("b", "둘", out _), Is.True);
@@ -1155,11 +1155,11 @@ namespace Workerborn.Tests
             Assert.That(profile.character.playerZ, Is.EqualTo(22));
             Assert.That(profile.character.era, Is.EqualTo(2));
             Assert.That(profile.character.life, Is.EqualTo(1));
-            Assert.That(VillageState.Restore(profile.character, rules).Inventory.Count(ItemIds.Bread), Is.EqualTo(1));
+            Assert.That(VillageState.Restore(profile.character, rules).Inventory.Count(ItemIds.Bread), Is.Zero);
         }
 
         [Test]
-        public void AnnouncedTransitionCanBeChangedAndOnlyResetsConnectedOptIns()
+        public void EraChangeClearsAllGoodsButOnlyReincarnatesConnectedOptIns()
         {
             var campaign = ReadyCampaign(out var rules);
             Assert.That(campaign.Connect("b", "둘", out _), Is.True);
@@ -1181,12 +1181,12 @@ namespace Workerborn.Tests
             Assert.That(campaign.Tick(1439), Is.False);
             Assert.That(campaign.Tick(1), Is.True);
             Assert.That(campaign.Profile("a").character.life, Is.EqualTo(1));
-            Assert.That(VillageState.Restore(campaign.Profile("a").character, rules).Inventory.Count(ItemIds.Bread), Is.EqualTo(1));
+            Assert.That(VillageState.Restore(campaign.Profile("a").character, rules).Inventory.Count(ItemIds.Bread), Is.Zero);
             Assert.That(campaign.Profile("b").character.life, Is.EqualTo(2));
             Assert.That(campaign.Profile("b").character.inventory, Is.Empty);
             Assert.That(campaign.Connect("c", "셋", out var reconnect), Is.True);
             Assert.That(reconnect.character.life, Is.EqualTo(1));
-            Assert.That(VillageState.Restore(reconnect.character, rules).Inventory.Count(ItemIds.Bread), Is.EqualTo(1));
+            Assert.That(VillageState.Restore(reconnect.character, rules).Inventory.Count(ItemIds.Bread), Is.Zero);
         }
 
         [Test]

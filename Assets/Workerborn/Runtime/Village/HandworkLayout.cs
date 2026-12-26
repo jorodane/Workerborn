@@ -19,7 +19,7 @@ namespace Workerborn
         }
     }
 
-    internal sealed class HandworkLayout
+    internal sealed partial class HandworkLayout
     {
         internal const int Close = 100, Finish = 101;
         private const uint Paper = 0xfff6deff, Gold = 0xffda85ff, Sea = 0x79e1ceff, Muted = 0xc2d6daff,
@@ -107,6 +107,7 @@ namespace Workerborn
             var mode = o.Game;
             bool choice = mode == Craft.Decide;
             string blocked = town.Blocked(o, cannotEat);
+            if (task.AtBench) { Bench(task, town, blocked); return; }
             Card(274, 26, 732, 132);
             Shape(Ink.Disc, 294, 49, 84, 84, Slate);
             Shape(Ink.Rim, 294, 49, 84, 84, Gold);
@@ -124,7 +125,7 @@ namespace Workerborn
                 float first = o.Alternative == null ? 640 : 526;
                 string left = o.Id switch
                 {
-                    Milestone.Tool => "sickle", Milestone.Share => "potato", Milestone.Survey => "copperOre",
+                    Milestone.Tool => "sickle", Milestone.Rescue => "wheat", Milestone.Share => "potato", Milestone.Survey => "copperOre",
                     Milestone.Dye or Milestone.DyeAgain => "dye", _ => o.Icon
                 };
                 Bubble(blocked == null ? 0 : -1, first, 563, 102, left, o.Verb, blocked == null);
@@ -137,7 +138,7 @@ namespace Workerborn
                 if (o.Alternative != null)
                     Bubble(1, 754, 563, 102, o.Id switch
                     {
-                        Milestone.Tool or Milestone.Rescue => "blade", Milestone.Share => "venison",
+                        Milestone.Tool => "blade", Milestone.Rescue => "berries", Milestone.Share => "venison",
                         Milestone.Survey => "water_bucket", Milestone.Hang => "Ignition",
                         Milestone.Dye or Milestone.DyeAgain => "Dye", Milestone.Serve => "yoke", _ => "Sewing"
                     }, o.Alternative);
@@ -150,14 +151,13 @@ namespace Workerborn
                 float gain = (float)((task.Elapsed - task.SuccessAt) / .36);
                 Bar(570 + gain * 70, 573, 140 * (1 - gain), 3, Sea);
             }
-            Text(mode == Craft.Mix ? "구리 비율" : o.Verb, 348, 584, 280, 27, 20, Gold, -1);
+            Text(o.Verb, 348, 584, 280, 27, 20, Gold, -1);
             var detail = mode == Craft.Heat ? "유지 시간   " : mode == Craft.Strike ? "성공   " : "";
             Text(detail + task.Readout, 633, 584, 299, 27, 18, Paper, 1);
             const float x = 348, y = 623, w = 584;
             float scale = mode == Craft.Meter && o.Id is not (Milestone.Draw or Milestone.Reserve) ? w / 1.18f : w;
             float amount = (float)task.Fraction * scale;
             Bar(x, y, w, 13, 0x3f5761ff);
-            if (mode == Craft.Mix && task.Right > 0) Bar(x, y, w, 13, 0xc6d3ebff);
             if (mode == Craft.Strike || mode == Craft.Heat)
             {
                 Bar(x + (float)(task.Target - task.Tolerance) * w, y - 3, (float)(task.Tolerance * 2) * w, 19, 0xdbad52ff);
@@ -173,9 +173,9 @@ namespace Workerborn
             }
             else
             {
-                Bar(x, y, amount, 13, mode == Craft.Mix ? 0xdf894cff : Sea);
-                if (mode == Craft.Meter || mode == Craft.Mix)
-                    Bar(x + scale * (mode == Craft.Meter ? 1 : .9f) - 2, y - 6, 4, 25, Gold);
+                Bar(x, y, amount, 13, Sea);
+                if (mode == Craft.Meter)
+                    Bar(x + scale - 2, y - 6, 4, 25, Gold);
                 for (int i = 1; i < 10; i++) Bar(x + w * i / 10, y, 1, 6, Shadow);
             }
             Text(blocked ?? task.Feedback ?? task.Prompt, x, 653, w, 28, 17,
@@ -188,23 +188,16 @@ namespace Workerborn
                     Bubble(0, 994, 466, 92, o.Icon, "길게 누르기");
                     Bubble(task.Ready ? Finish : -1, 640, 471, 74, "Lifting", "마무리", task.Ready);
                     break;
-                case Craft.Mix:
-                    Bubble(2, 294, 461, 62, "Smelting", "다시 녹이기", false);
-                    Bubble(0, 462, 446, 89, "copper", "구리");
-                    Bubble(1, 818, 446, 89, "tin", "주석");
-                    Bubble(task.Ready ? Finish : -1, 986, 461, 62, "bronze", "합치기", task.Ready);
-                    break;
                 case Craft.Sow:
                 case Craft.Gather:
-                case Craft.Stitch:
                     int count = mode == Craft.Gather ? 5 : o.Goal;
                     for (int i = 0; i < count; i++)
                     {
                         bool next = mode == Craft.Gather ? task.Next == i : mode == Craft.Sow ? (task.Mask & 1 << i) == 0 : task.Done == i;
-                        bool filled = mode == Craft.Sow ? !next : mode == Craft.Stitch && i < task.Done;
+                        bool filled = mode == Craft.Sow && !next;
                         float cx = 640 + (i - (count - 1) * .5f) * 100;
-                        float cy = 434 + (mode == Craft.Stitch ? i % 2 * 64 : Math.Abs(cx - 640) * .13f);
-                        Bubble(i, cx, cy, 74, filled ? (mode == Craft.Stitch ? "yarn" : o.Id == Milestone.SetTable ? "Dinner" : "Farming") : mode == Craft.Stitch ? "needle" : o.Icon, null, next);
+                        float cy = 434 + (Math.Abs(cx - 640) * .13f);
+                        Bubble(i, cx, cy, 74, filled ? (o.Id == Milestone.SetTable ? "Dinner" : "Farming") : o.Icon, null, next);
                     }
                     break;
                 case Craft.Scrub:

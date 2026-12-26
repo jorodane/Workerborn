@@ -8,7 +8,7 @@ namespace Workerborn
         Forge, Drain, Wash, Line, Mill, Loom, Tailor, Table, Store, Survey
     }
 
-    internal enum Craft { Decide, Gather, Meter, Strike, Heat, Mix, Scrub, Weave, Stitch, Sow }
+    internal enum Craft { Decide, Gather, Meter, Strike, Heat, Smelt, Hammer, Temper, Hone, Scrub, Weave, Stitch, Sow, Loom }
 
     internal enum Milestone
     {
@@ -18,7 +18,8 @@ namespace Workerborn
         Tool, Reheat, Forge, Sharpen, Equip, Hinge, Plumbing, Rack, Plan,
         Flood, Rescue, Salvage, Rouse, Clear, Flush, Raise, Wash, Rinse, Hang, Spin, Weave, Pattern, Sew,
         Colour, Dye, Dry, Sort, Deliver, Simmer, SetTable, Dinner,
-        Forage, Chop, TopUp, ExtraTool, Mending, DyeAgain, Bake, Plant, Irrigate, Reap, RestoreMeal
+        Forage, Chop, TopUp, ExtraTool, Mending, DyeAgain, Bake, Plant, Irrigate, Reap, RestoreMeal,
+        WeaveStrap, MendStrap
     }
 
     internal sealed class WorkOrder
@@ -102,30 +103,30 @@ namespace Workerborn
                 "붉은 결을 따라 망치를 내려쳐. 가운데를 세게 치면 가루만 날린다.", "구리 캐기", 6),
             new(Milestone.Tin, WorkSite.Tin, Craft.Gather, "tinOre", "잿빛 광맥", D,
                 "주석은 조금만 있어도 돼. 가벼운 돌 사이에 묵직하고 빛이 도는 게 섞여 있을 거야.", "주석 골라내기", 4),
-            new(Milestone.MeltCopper, WorkSite.Kiln, Craft.Heat, "copper", "불빛으로 읽는 때", D,
-                "쇳물에 얼굴 들이밀지 마라. 풀무 소리로도 알 수 있어. 숨을 길게 밀었다가 한 박자 쉬는 거야.", "구리 녹이기", 7),
-            new(Milestone.MeltTin, WorkSite.Kiln, Craft.Heat, "tin", "먼저 흐르는 금속", D,
-                "주석은 아까보다 훨씬 일찍 녹아. 잿빛 막이 갈라지면 손을 떼고 지켜봐.", "주석 녹이기", 4),
-            new(Milestone.Bronze, WorkSite.Forge, Craft.Mix, "bronze", "물에 견디는 청동", D,
-                "이 꼭지엔 구리 아홉에 주석 하나면 돼. 너무 많이 부었으면 반대쪽을 보태. 남는 건 다시 녹이면 되니까.", "구리와 주석 배합하기", 90),
-            new(Milestone.Cast, WorkSite.Forge, Craft.Meter, "Smelting", "본을 채우는 한 줄기", D,
-                "얇은 관까지 흘러가게 한 줄기로 부어. 넘친 건 홈으로 돌아오니까 겁먹지 말고.", "청동 붓기", 450),
+            new(Milestone.MeltCopper, WorkSite.Kiln, Craft.Smelt, "copper", "불빛으로 읽는 때", D,
+                "먼저 구리를 도가니에 담아. 장작으로 불을 살리고 풀무로 바람을 보내야 구리가 녹아.", "구리 주괴 뜨기", 1),
+            new(Milestone.MeltTin, WorkSite.Kiln, Craft.Smelt, "tin", "먼저 흐르는 금속", D,
+                "주석은 구리보다 훨씬 일찍 흘러. 이번엔 풀무 없이 잔불로만 해 볼까?", "주석 주괴 뜨기", 1),
+            new(Milestone.Bronze, WorkSite.Forge, Craft.Smelt, "bronze", "물에 견디는 청동", D,
+                "구리 세 덩이에 작은 주석 한 조각. 무게로 아홉 대 하나야. 은빛이 먼저 사라져도 구리까지 기다려.", "청동 꼭지 주조하기", 1),
+            new(Milestone.Cast, WorkSite.Forge, Craft.Hammer, "Smelting", "틀에 남은 자국", D,
+                "바깥에 달린 저 조각들이 쇳물이 지나간 길이야. 가는 목을 두드려서 떼자.", "탕구 두드려 떼기", 4),
             new(Milestone.Install, WorkSite.Cistern, Craft.Strike, "tap", "마지막 틈", B,
                 "빗방울 소린지 물 새는 소린지, 몇 해를 자다 깨서 확인했어. 오늘은 푹 잘 수 있을까?", "고정핀 박기", 3),
             new(Milestone.TestTap, WorkSite.Cistern, Craft.Meter, "water_bucket", "손을 놓아도", B,
                 "손잡이만 돌려 봐. ……하하! 한 손으로 통을 들고 다른 손으로는 이런 것도 할 수 있네.", "통 채우기", 5000),
             new(Milestone.Tool, WorkSite.Forge, Craft.Decide, "hammer", "어느 손을 도울까", D,
                 "연장 만들 쇠가 들어왔어. 추수에 쓸 낫이랑 장작 패는 도끼 중 뭘 먼저 벼려 볼래?", "에다의 낫", 1, "키어런의 도끼"),
-            new(Milestone.Reheat, WorkSite.Kiln, Craft.Heat, "Ignition", "쇠가 물러지는 빛", D,
-                "날 끝만 빨개지면 안쪽이 갈라져. 빛이 고르게 퍼질 때까지 들쭉날쭉해도 불부터 맞춰 봐.", "쇠 달구기", 5),
-            new(Milestone.Forge, WorkSite.Forge, Craft.Strike, "Smithing", "망치가 돌아오는 높이", D,
-                "세게 치려고 팔을 높이 들지 마. 망치가 튀어 오르는 만큼만 다시 내려쳐.", "날 벼리기", 6),
-            new(Milestone.Sharpen, WorkSite.Forge, Craft.Scrub, "blade", "숫돌에 남는 자국", D,
-                "끝까지 같은 각도로. 손잡이 쪽도 빼먹지 말고. 이제 어느 손에 맞춘 건지 알겠다.", "날 갈기", 6),
+            new(Milestone.Reheat, WorkSite.Kiln, Craft.Temper, "Ignition", "쇠가 물러지는 빛", D,
+                "식은 쇠를 두드리면 갈라져. 불을 살리고 쇠가 속까지 주황빛을 띨 때 꺼내.", "쇠 달구기", 1),
+            new(Milestone.Forge, WorkSite.Forge, Craft.Hammer, "Smithing", "망치가 돌아오는 높이", D,
+                "망치 자국이 한쪽으로만 쏠리면 날이 휜다. 집게로 뒤집어 가며 두드려. 식으면 다시 불에 넣고.", "양면 벼리고 담금질하기", 8),
+            new(Milestone.Sharpen, WorkSite.Forge, Craft.Hone, "blade", "숫돌에 남는 자국", D,
+                "숫돌을 날 위로 밀었다가 당겨. 처음엔 거칠게 걸리다가 어느 순간 소리가 가벼워질 거야.", "날 갈기", 6),
             new(Milestone.Equip, WorkSite.Field, Craft.Decide, "sickle", "남는 반나절", E,
                 "해 지기 전에 이 줄을 다 벴어! 남는 시간에 목화를 심어 봐도 될까?", "낫 건네기"),
-            new(Milestone.Hinge, WorkSite.Forge, Craft.Strike, "hammer", "작업실의 문", M,
-                "세라가 바늘에 실을 꿸 때마다 장작 먼지를 털어 내더라. 문이 닫히는 작업실 하나만 있어도 좋을 텐데.", "경첩 두드리기", 4),
+            new(Milestone.Hinge, WorkSite.Forge, Craft.Hammer, "hammer", "작업실의 문", M,
+                "세라가 실을 꿸 때마다 장작 먼지를 털어 내더라. 이 경첩으로 작업실에 문을 달아 주자.", "경첩 펴기", 4),
             new(Milestone.Plumbing, WorkSite.Wash, Craft.Meter, "tub", "옷 한 벌 씻을 물", B,
                 "남는 관을 여기까지 뺐어. 이젠 물을 마실 때마다 빨래할 물을 아낄 필요가 없지.", "대야 채우기", 3000),
             new(Milestone.Rack, WorkSite.Line, Craft.Weave, "yarn", "빨랫줄을 걸 자리", S,
@@ -137,13 +138,13 @@ namespace Workerborn
         private static readonly WorkOrder[] Flood =
         {
             new(Milestone.Flood, WorkSite.Tailor, Craft.Decide, "shirt", "물자국이 남은 마을", S,
-                "어젯밤엔 저 선까지 물이 찼어. 첫 손님을 이렇게 맞을 줄이야. 곡식 자루는 떠내려갔고 연장은 다락에 있어.", "다락 열기"),
-            new(Milestone.Rescue, WorkSite.Store, Craft.Gather, "seeds", "젖은 자루 사이에서", M,
-                "안쪽까지 물이 배었네. 다락에 올려둔 연장부터 찾아보자. 물이 얼마나 높이 찼는지 손잡이에 흔적이 남았어.", "쓸 만한 것 찾기", 3),
-            new(Milestone.Salvage, WorkSite.Field, Craft.Gather, "sickle", "손에 익은 도구", E,
-                "높은 밭은 이삭이 남았어. 손잡이에 내 이름이 새겨진 그 낫, 기억보다 더 잘 드네.", "이삭 거두기", 5),
+                "저기 문설주에 패인 줄 보여? 어젯밤엔 거기까지 물이 찼어. 애들부터 깨워 내보내느라 아침도 못 먹었네.", "창고 살피러 가기"),
+            new(Milestone.Rescue, WorkSite.Store, Craft.Decide, "berries", "물에 잠긴 아랫길", M,
+                "창고엔 흙탕물뿐이야. 에다는 물이 닿지 않은 윗밭을 보러 갔고 로언은 산딸기를 따러 갔어. 어느 쪽에 손을 보태겠어?", "에다와 이삭 줍기", 1, "로언과 산딸기 따기"),
+            new(Milestone.Salvage, WorkSite.Field, Craft.Gather, "wheat", "쓰러진 줄기 사이", E,
+                "봐, 여긴 줄기만 누웠어. 흙에 닿지 않은 이삭부터 주워 줘. 손으로 비비면 알맹이가 쏙 빠져.", "이삭 줍기", 5),
             new(Milestone.Rouse, WorkSite.Table, Craft.Decide, "bread", "따뜻할 때 한 입", I,
-                "젖은 장부 옆에 빈 그릇 둘이 놓여 있다. 한 사람은 불을 보고 한 사람은 밤새 자루를 꿰맸다.", "니브 먼저", 1, "세라 먼저"),
+                "마른 접시에 둘이 모아 온 걸 나눠 담았다. 밤새 불을 지킨 니브와 젖은 이불을 걷은 세라가 나란히 졸고 있다.", "니브 먼저", 1, "세라 먼저"),
             new(Milestone.Clear, WorkSite.Drain, Craft.Strike, "rock", "물이 빠질 길", M,
                 "물이 거꾸로 차올랐어. 아래쪽 돌부터 밀어내면 저쪽 배수로가 열릴 거야.", "돌 밀어내기", 5),
             new(Milestone.Flush, WorkSite.Cistern, Craft.Meter, "tap", "흙탕물이 맑아질 때", B,
@@ -158,12 +159,12 @@ namespace Workerborn
                 "밖은 바람이 좋고 안은 불이 따뜻해. 어디든 좋아. 마르는 동안 내 옆에서 실 좀 자아 줄래?", "바깥 빨랫줄", 1, "난롯가"),
             new(Milestone.Spin, WorkSite.Mill, Craft.Heat, "yarn", "한 사람 몫의 손", S,
                 "목화솜을 조금씩 당겨. 물레가 앞서 가면 실이 끊어져. 짧아진 가닥은 다시 이어 붙이면 돼.", "물레 돌리기", 6),
-            new(Milestone.Weave, WorkSite.Loom, Craft.Weave, "cloth", "가로실과 세로실", S,
+            new(Milestone.Weave, WorkSite.Loom, Craft.Loom, "cloth", "가로실과 세로실", S,
                 "북이 지나가야 다음 실이 올라와. 건너편에서 받아서 반대로 밀어 줘. 그래, 천이 자라잖아.", "북 보내기", 8),
             new(Milestone.Pattern, WorkSite.Tailor, Craft.Stitch, "cloth", "어깨에 꼭 맞게", S,
-                "이쪽 어깨가 유난히 닳았지? 짐을 멜 때 쓸리지 않게 안쪽에 천을 한 겹 더 대자.", "본 따라 자르기", 5),
+                "어깨에 짐이 쓸리는 자리야. 덧댈 천을 대고 넓게 몇 땀만 떠서 고정해 줘.", "어깻단 시침하기", 5),
             new(Milestone.Sew, WorkSite.Tailor, Craft.Stitch, "Sewing", "두 번째 옷", S,
-                "내 손이 둘만 더 있으면 좋겠다고 늘 생각했어. 오늘은 딱 네 손이네.", "솔기 꿰매기", 7),
+                "바늘이 나온 쪽에서 건너편으로 실을 걸어. 내가 천을 잡고 있을게. 손을 놓으면 이쪽에서 당겨 줄게.", "솔기 꿰매기", 9),
             new(Milestone.Colour, WorkSite.Cistern, Craft.Decide, "dye", "브란이 좋아하는 색", B,
                 "뭘 입어도 진흙투성이일 텐데. ……그래도 고르라면, 해 뜨기 직전 물빛. 그 깊은 파랑이 좋더라.", "물빛 기억하기"),
             new(Milestone.Dye, WorkSite.Wash, Craft.Decide, "Dye", "빛이 들 때까지", S,
@@ -182,21 +183,26 @@ namespace Workerborn
                 "옛날에 누가 나한테도 이렇게 한 그릇 떠 줬거든. 자, 뜨거울 때 먹어.", "함께 먹기")
         };
 
+        internal static readonly WorkOrder WeaveStrap = new(Milestone.WeaveStrap, WorkSite.Loom, Craft.Loom,
+            "yarn", "어깨에 밴 자국", S, "브란이 새 옷을 입으면 저 낡은 끈이 다 긁어 놓을 거야. 남은 실로 띠를 짜 볼래?", "물지게 끈 짜기", 6);
+        internal static readonly WorkOrder MendStrap = new(Milestone.MendStrap, WorkSite.Tailor, Craft.Stitch,
+            "Sewing", "두 손이 빈 아침", B, "왼쪽 끈이 자꾸 흘러서 늘 한 손으로 붙들었어. 여기 네 손가락만큼 줄여 박아 볼까?", "멜빵 덧대기", 8);
+
         internal static WorkOrder[] Chapter(int era) => era switch { 1 => Hunger, 2 => Forge, 3 => Flood, _ => Array.Empty<WorkOrder>() };
 
         internal static readonly WorkOrder[] Jobs =
         {
             new(Milestone.Plant, WorkSite.Field, Craft.Sow, "seeds", "내 몫의 네 고랑", E, "여긴 네가 가꿀 자리야. 한 고랑에 한 줌씩 뿌리고 물독에서 물을 받아 오면 돼.", "씨 뿌리기", 4),
             new(Milestone.Irrigate, WorkSite.Field, Craft.Meter, "watering", "물을 기다리는 싹", E, "모두 적시고 나면 반나절쯤 걸릴 거야. 그 사이에 다른 일을 해도 좋아.", "물 주기", 1200),
-            new(Milestone.Reap, WorkSite.Field, Craft.Gather, "wheat", "여문 이삭", E, "잘 여문 건 씨앗으로 남기고 나머지는 빵을 굽자.", "수확하기", 6),
+            new(Milestone.Reap, WorkSite.Field, Craft.Gather, "wheat", "여문 이삭", E, "이삭이 고개를 숙였네. 바스락거리는 것부터 거두자.", "수확하기", 6),
             new(Milestone.RestoreMeal, WorkSite.Table, Craft.Decide, "bread", "식탁에 남긴 한 접시", N, "아까 네 몫으로 남겨 둔 거야. 일하러 나가기 전에 먹고 가.", "식사하기"),
             new(Milestone.Forage, WorkSite.Berry, Craft.Gather, "berries", "비상 식량", R, "눈 속에도 열매는 남아 있어. 일손이 멈추면 한 바구니만 따 와.", "열매 따기", 5),
             new(Milestone.Chop, WorkSite.Wood, Craft.Strike, "firewood", "장작 비축", K, "마른 장작을 쌓아 두면 내일 아침 불을 피우기 편해.", "장작 패기", 4),
             new(Milestone.TopUp, WorkSite.Cistern, Craft.Meter, "water_bucket", "공동 물독", B, "물독 위쪽 눈금까지 채워 두자.", "물 받기", 5000),
-            new(Milestone.ExtraTool, WorkSite.Forge, Craft.Strike, "hammer", "두 번째 도구", D, "다른 한 사람 손에도 맞는 연장이 있어야지. 여분으로 둔 쇠를 쓰자.", "날 벼리기", 7),
+            new(Milestone.ExtraTool, WorkSite.Forge, Craft.Hammer, "hammer", "두 번째 도구", D, "한 사람은 아직 무딘 날로 일하고 있지. 쇠를 달궈 놨어. 오늘 그 사람 몫도 벼려 볼까?", "다른 날 벼리기", 8),
             new(Milestone.Mending, WorkSite.Tailor, Craft.Stitch, "needle", "해진 소매", S, "여기부터 꿰매면 오늘 한 벌 더 손볼 수 있어.", "소매 깁기", 6),
             new(Milestone.DyeAgain, WorkSite.Wash, Craft.Decide, "Dye", "다시 들이는 빛", B, "다음번엔 또 어떤 빛이 나올까?", "쪽빛", 1, "노을빛"),
-            new(Milestone.Bake, WorkSite.Hearth, Craft.Heat, "bread", "내일 먹을 빵", N, "밀가루랑 장작, 물 몇 바가지가 있으면 두 끼는 구워 둘 수 있어.", "불 지키기", 6)
+            new(Milestone.Bake, WorkSite.Hearth, Craft.Heat, "bread", "내일 먹을 빵", N, "밭에 나간 사람들 손이 흙투성이더라. 한 손에 쥐고 먹을 수 있게 작은 빵을 굽자.", "불 지키기", 6)
         };
     }
 }

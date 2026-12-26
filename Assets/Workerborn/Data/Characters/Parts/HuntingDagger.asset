@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: HuntingDagger
   m_EditorClassIdentifier: ''
   slot: 6
-  prefab: {fileID: 1687252694807861145, guid: f418ef320797acc4a8df7557bb2b5730, type: 3}
+  prefab: {fileID: 4740824579670374177, guid: d93e961216dc91944b96755ad5ea0e34, type: 3}
   attachmentBone: weapon_R
-  localPosition: {x: 0, y: -0.06, z: 0}
+  localPosition: {x: 0, y: -0.027, z: 0}
   localEulerAngles: {x: 0, y: 0, z: 90}
-  localScale: {x: 1, y: 1, z: 1}
+  localScale: {x: 0.45, y: 0.45, z: 0.45}
   materials: []
   tint: {r: 1, g: 1, b: 1, a: 1}
   useP09Grip: 1
-  p09Position: {x: 0, y: -0.06, z: 0}
-  p09EulerAngles: {x: 0, y: 0, z: 90}
+  p09Position: {x: -0.0585, y: -0.0107, z: 0}
+  p09EulerAngles: {x: 0, y: 0, z: 0}

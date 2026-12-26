@@ -1,0 +1,40 @@
+"""Import the two transparent sheets rendered by render_inventory.py. Do not resample art."""
+from pathlib import Path
+import json, re, shutil, sys, uuid, yaml
+from unity_yaml import ROOT, BASE, guid, dump
+
+art=Path(sys.argv[1])
+items=ROOT/BASE/'Data/Items'
+icons=ROOT/BASE/'UI/Icons'
+for sheet,rects,field,H in [('Inventory','rects','inventoryIcon',9),('Badges','badges','icon',4)]:
+    source=art/(sheet+'.png')
+    output=icons/(sheet+'.png')
+    info=yaml.safe_load((ROOT/BASE/'Resources/Equipment.png.meta').read_text())
+    ref=guid(output.relative_to(ROOT))
+    info['guid']=ref
+    imp=info['TextureImporter']
+    imp['spritePixelsToUnits']=300
+    imp['maxTextureSize']=2048
+    imp['textureCompression']=0
+    table=imp['internalIDToNameTable']=[]
+    sprites=imp['spriteSheet']
+    template=sprites['sprites'][0]
+    sprites['sprites']=[]
+    sprites['nameFileIdTable']={}
+    for i,(key,(x,y,w,h)) in enumerate(json.loads((art/(rects+'.json')).read_text()).items()):
+        asset=items/(key+'.asset')
+        text=asset.read_text()
+        name=re.search(r'^  id: (.+)',text,re.M)[1]
+        ident=21300000+2*i
+        table.append({'first':{213:ident},'second':name})
+        sprites['nameFileIdTable'][name]=ident
+        sprites['sprites'].append(dict(template,name=name,rect=dict(serializedVersion=2,x=x*3,y=(52*H-y-h)*3,width=w*3,height=h*3),
+            spriteID=uuid.uuid5(uuid.NAMESPACE_URL,ref+name).hex,internalID=ident))
+        line=f'  {field}: {{fileID: {ident}, guid: {ref}, type: 3}}'
+        if '  '+field+':' in text:
+            text=re.sub('^  '+field+': .*',line,text,flags=re.M)
+        else:
+            text=re.sub(r'^  icon: .*',lambda m:m[0]+'\n'+line,text,flags=re.M)
+        asset.write_text(text)
+    shutil.copyfile(source,output)
+    Path(str(output)+'.meta').write_text(dump(info))

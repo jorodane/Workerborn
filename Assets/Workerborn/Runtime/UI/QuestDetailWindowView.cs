@@ -52,6 +52,14 @@ namespace Workerborn
         {
             var s = Game.State;
             var r = s.Rules;
+            if (page == VillageQuestPage.Neighbour && s.Town is { } neighbour)
+            {
+                description.text = "이웃의 부탁\n" + neighbour.FavourName;
+                objectives.text = neighbour.Favour is { } job
+                    ? $"{Settlement.Name(job.Site)}  ·  {job.Verb}\n\n{job.Speaker}\n{job.Line}" : "부탁을 마쳤다.";
+                rewards.text = neighbour.FavourReward;
+                return;
+            }
             if (page == VillageQuestPage.EraGoal && s.EraGoal != null)
             {
                 description.text = "시대 목표\n" + s.EraGoal.title + "\n\n" + s.EraGoal.description;

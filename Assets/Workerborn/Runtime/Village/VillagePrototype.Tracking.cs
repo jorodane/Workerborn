@@ -37,6 +37,7 @@ namespace Workerborn
                 return leader != null && leader.CanInteract;
             return page switch
             {
+                VillageQuestPage.Neighbour => s.TownActive && s.Town.Favour != null,
                 VillageQuestPage.EraGoal => s.HasEraQuest && !s.EraGoalProposed && !s.DinnerComplete,
                 VillageQuestPage.CampShelter => s.BuildingCamp && !s.Camp.Built,
                 VillageQuestPage.CampKitchen => s.BuildingCamp && !s.Camp.CookingDone,
@@ -62,6 +63,8 @@ namespace Workerborn
             var provider = QuestProvider(page);
             switch (page)
             {
+                case VillageQuestPage.Neighbour:
+                    return s.Town?.Favour is { } favour ? TownSpot(favour.Site) : null;
                 case VillageQuestPage.EraGoal:
                     if (!s.HasEraQuest || s.EraGoalProposed || s.AwaitingIncarnation)
                         return null;

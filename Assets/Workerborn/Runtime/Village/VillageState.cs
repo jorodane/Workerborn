@@ -192,6 +192,15 @@ namespace Workerborn
         internal bool EditingAppearance => awaitingIncarnation && incarnationDeparture == IncarnationDeparture.EditAppearance;
         public EquipmentEntrySave[] equipment = Array.Empty<EquipmentEntrySave>();
 
+        internal void ClearEraItems()
+        {
+            inventory = Array.Empty<InventoryEntrySave>();
+            inventoryRows = VillageState.BaseInventoryRows;
+            pendingPurchase = null;
+            pendingHarvests = Array.Empty<HarvestAcquisitionSave>();
+            equipment = Array.Empty<EquipmentEntrySave>();
+        }
+
         // An unconfirmed appearance edit belongs to the live connection.
         // Ending that connection has the same effect as Cancel in the editor.
         internal void DiscardAppearanceEdit()

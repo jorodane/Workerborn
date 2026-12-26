@@ -15,7 +15,8 @@ MonoBehaviour:
   id: field_coat
   displayName: 숲길 작업복
   description: 상의에 장착하는 긴소매 작업복.
-  icon: {fileID: 21300006, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}
+  icon: {fileID: 21300014, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
+  inventoryIcon: {fileID: 21300014, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
   worldPrefab: {fileID: 100001, guid: e823135146b55a8681ead9fc7786d530, type: 3}
   width: 2
   height: 2
