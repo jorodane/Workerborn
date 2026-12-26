@@ -15,7 +15,7 @@ MonoBehaviour:
   id: branch
   displayName: 나뭇가지
   description: 나무를 때리면 떨어지는 작은 가지.
-  icon: {fileID: 21300000, guid: e6bbdf5d4a835a5f95741dbd11f17c8d, type: 3}
+  icon: {fileID: 21300020, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
   worldPrefab: {fileID: 1325243728563266, guid: 720c6591b996f3b45b844519425924b9, type: 3}
   width: 1
   height: 1

@@ -33,6 +33,31 @@ namespace Workerborn
 
         internal bool ResidentCampWork(HarvestWorker person, bool engaged)
         {
+            if (State.TownActive)
+            {
+                bool leader = person == QuestResident("campcook");
+                bool woodcutter = person == QuestResident("campwoodcutter");
+                if (!leader && !woodcutter && person != QuestResident("camphunter")) return false;
+                if (engaged || person.IsStandingUp || person.IsResting || CurrentInterior != null) return true;
+                bool atDinner = State.DinnerComplete && State.WorldMinute < State.Town.feastUntil;
+                bool seated = !State.Town.Working || atDinner;
+                var site = atDinner ? WorkSite.Table : leader ? WorkSite.Store :
+                    woodcutter ? WorkSite.Wood : WorkSite.Hearth;
+                Vector3 bench = SitePoint(site);
+                Vector3 seat = bench + (leader ? Vector3.left : woodcutter ? Vector3.right : Vector3.forward) * 1.5f;
+                if (!person.InReach(seat, .8f))
+                {
+                    if (person.Action == WorkerAction.Sitting) person.Cancel();
+                    else if (person.Action == WorkerAction.Idle) person.CommandMove(seat, walk: true, precise: true);
+                }
+                else if (person.Action == WorkerAction.Sitting && !seated) person.Cancel();
+                else if (person.Action == WorkerAction.Idle)
+                {
+                    person.SetDutyDirection(bench - seat);
+                    if (seated) person.SitOnGround(closeWork: true);
+                }
+                return true;
+            }
             if (!State.ExtendedCamp || !State.IsPrologue || !(State.CanRestAtHearth || State.CampMorning)) return false;
             bool moira = person == QuestResident("campcook");
             bool kieran = person == QuestResident("campwoodcutter");

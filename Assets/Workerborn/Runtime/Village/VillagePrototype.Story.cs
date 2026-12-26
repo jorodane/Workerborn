@@ -176,12 +176,55 @@ namespace Workerborn
             return story.requestFood;
         }
 
+        private static IEnumerable<DialogueTopicDefinition> VillageStories(string subject, VillageState state)
+        {
+            var town = state.Town;
+            DialogueTopicDefinition Talk(string key, string line) =>
+                new DialogueTopicDefinition { action = DialogueAction.VillageLife, keyword = key, text = line };
+            if (subject == "campcook")
+            {
+                yield return Talk("마을에 남은 것", !town.Working ?
+                    "배고픈 채로 억지로 일하라고 할 순 없어. 동쪽 덤불에 산딸기가 있을 거야.\n<page>\n사람들한테 나눠 주고 나면 장작부터 패자. 물독도 확인하고. 곡식은 두 줌이면 한 판 구울 수 있어." :
+                    $"먹을 건 {town.food}인분, 곡식은 {town.grain}줌, 장작은 {town.wood}개. 물독엔 {town.water / 1000f:0.#} L가 남았어.\n<page>\n끼니마다 여섯 그릇씩 비는데, 우리가 일해서 채우는 건 잘해야 다섯 그릇이야. 네가 도와줄 때면 다들 밀린 일까지 할 수 있지.");
+                yield return town.era switch
+                {
+                    1 => Talk("여긴 원래 어떤 곳이었어?", "처음엔 바람 막을 천 한 장이 전부였어. 로언은 우리보다 한겨울 늦게, 에다와 브란은 눈 녹을 때 왔지.\n<page>\n다들 길을 잃어 여기까지 왔다더라. 그래서 등잔을 안 끄는 거야. 아직 헤매는 사람이 있을지 모르잖아."),
+                    2 => Talk("대장간 문설주", town.mineSide ?
+                        "저 언덕에 말뚝을 박던 사람이 그랬어. 힘이 남을 때 빈손으로 언덕을 오르고, 가벼워진 쇠를 들고 내려오자고." :
+                        "저 물독 바로 옆에 지어야 한다고 고집을 부렸지. 갈증이 나면 일하던 손 그대로 찬물을 받을 수 있게."),
+                    _ => Talk("다음에 큰물이 오면", "가게 벽에 물자국을 남겨 두려고. 여길 지나가는 아이들이 궁금해서 물어보겠지.\n<page>\n그때마다 왜 씨앗을 나눠서 보관하는지 얘기해 줄 거야. 설마 또 오겠어, 하고 잊어버리지 않게.")
+                };
+            }
+            if (subject == "campwoodcutter")
+            {
+                yield return Talk("누가 처음 나무를 팼어?", "내가 눈을 떴을 땐 이미 불이 타고 있었어. 그런데 누가 나뭇가지를 주웠는지만 모른다니까.\n<page>\n가끔 그날 찍힌 발자국이 생각나. 눈 쌓인 길을 몇 번이나 오갔더라고.");
+                if (town.Has(Settlement.Axe))
+                    yield return Talk("도끼 손잡이", "날이 하도 잘 들어서 손잡이 갈 때마다 같은 자리에 흠을 내 둬. 매듭을 여기부터 감으면 내 손에 꼭 맞거든.");
+                else if (town.Has(Settlement.Sickle))
+                    yield return Talk("먼저 만든 낫", "내 장작더미 위에 매일 작은 빵 하나가 놓여 있어. 에다는 자기가 아니래. 소매에 밀가루가 하얗게 묻어선.");
+            }
+            if (subject == "camphunter")
+            {
+                yield return Talk("남겨 두는 한 그릇", state.Camp.missedSupper ?
+                    "그날 밤에 배가 참 고팠는데 다들 날 보느라 한숨도 못 잤대. 잠자리를 펴고 나니 그제야 살 것 같았다더라." :
+                    "눈이 감긴 채로 뜨거운 국물이 입에 닿았어. 한 숟갈씩 천천히. 난 그게 우리 엄마 손인 줄 알았지.\n<page>\n얼굴은 기억 안 나. 그래서 누구든 새로 오면 처음 한 그릇은 꼭 내가 떠 주고 싶어.");
+                if (town.era == 1 && town.Past(Milestone.Share))
+                    yield return Talk("오늘 저녁", town.hunter ? "로언이 잡아 온 토끼 한 마리가 이렇게 여럿을 먹일 줄 누가 알았겠어?" :
+                        "에다가 눈 밑에 묻어 둔 감자라서 그런지 단맛이 나. 곱게 으깨면 속이 편할 거야.");
+                if (state.DinnerComplete)
+                    yield return Talk("이제 뭘 할까?", "식탁에 네 몫은 늘 남겨 둘게. 밭을 가꾸든 세라랑 옷을 고치든 네가 하고 싶은 걸 해.\n<page>\n마음 내킬 때 공동 솥에 빵 한 판만 구워 두면 더 좋고. 그날엔 나도 좀 놀러 나가게.");
+            }
+        }
+
         private IEnumerable<(DialogueTopicDefinition Topic, bool OpenOnTalk)> StoryTopics(VillageInteractable npc, VillageState state)
         {
             var story = state.Rules.Story;
             if (story == null)
                 yield break;
             string subject = SubjectId(npc);
+            if (state.TownActive)
+                foreach (var topic in VillageStories(subject, state))
+                    yield return (topic, false);
             if (subject == story.campLeaderId && state.IsPrologue)
             {
                 if (!state.CampArrivalComplete)
@@ -228,15 +271,26 @@ namespace Workerborn
                 }, true);
 
             if (npc.Role == VillageRole.Guide && state.NeedsEraGoalFromGuide)
-                yield return (new DialogueTopicDefinition { action = DialogueAction.EraGuidance, text = state.ReturningFromEra ? "훌륭하구나. 그대가 마련한 것은 다음 세대를 살아갈 이들의 힘이 되었단다.\n<page>\n다음 시대에 필요한 일이 무엇인지 함께 살펴보자." : story.guide }, true);
+            {
+                string next = state.EraGoal?.workshop == true ? state.Era switch
+                {
+                    2 => "들리니? 네가 고른 터에서 망치 소리가 들려오는구나. 두 해 동안 새벽마다 도란이 문을 열었지.\n<page>\n이번에는 너도 그 소리를 내는 법을 배워 보렴. 하루를 아낀 손으로 사람들은 무엇을 만들까?",
+                    3 => "세라가 옷 가게를 열던 날이었단다. 밤새 쏟아진 비로 개울이 넘쳤지.\n<page>\n그들이 지켜 낸 것들을 잘 봐 두렴. 물이 휩쓸고 간 뒤에도 네가 남긴 것이 있을 거야.",
+                    _ => story.guide
+                } : "훌륭하구나. 그대가 마련한 것은 다음 세대를 살아갈 이들의 힘이 되었단다.\n<page>\n다음 시대에 필요한 일이 무엇인지 함께 살펴보자.";
+                yield return (new DialogueTopicDefinition { action = DialogueAction.EraGuidance, text = state.ReturningFromEra ? next : story.guide }, true);
+            }
 
             var goal = state.EraGoal;
             if (state.HasEraQuest && !state.AwaitingIncarnation && goal != null && subject == goal.managerId &&
                 (state.CanSubmitEraGoal || state.EraGoalProposed))
                 yield return (new DialogueTopicDefinition
                 {
-                    keyword = "시대 목표 완료", action = DialogueAction.EraProposal, text = state.EraGoalProposed ? "필요한 물품은 잘 받았어. 잘 해냈구나." : "필요한 물품을 모두 가져왔구나. 준비한 계획을 다음 세대로 이어가자."
-                }, false);
+                    keyword = goal.workshop ? "다음 계획 이야기하기" : "시대 목표 완료",
+                    action = DialogueAction.EraProposal,
+                    text = goal.workshop ? goal.proposal : state.EraGoalProposed ? "필요한 물품은 잘 받았어. 잘 해냈구나." :
+                        "필요한 물품을 모두 가져왔구나. 준비한 계획을 다음 세대로 이어가자."
+                }, goal.workshop);
         }
     }
 }

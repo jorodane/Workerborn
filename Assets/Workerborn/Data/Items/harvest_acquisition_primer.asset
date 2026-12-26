@@ -15,7 +15,7 @@ MonoBehaviour:
   id: harvest_acquisition_primer
   displayName: 수확물 자동 습득 입문서
   description: 읽으면 수확물 자동 습득 스킬을 배웁니다.
-  icon: {fileID: 21300000, guid: 4b0e66002b1cf4f94af2dbf91766a5c0, type: 3}
+  icon: {fileID: 21300028, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}
   worldPrefab: {fileID: 412048366482316108, guid: ea0aa594ce6eb804da99471897f183c5, type: 3}
   width: 1
   height: 1

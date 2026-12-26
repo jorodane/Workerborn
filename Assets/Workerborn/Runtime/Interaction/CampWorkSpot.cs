@@ -9,10 +9,10 @@ namespace Workerborn
         internal string Title, Verb;
         internal Action Use;
         internal Vector3? Footing;
-        internal bool Stock;
+        internal bool Stock, Quiet;
         public override bool CanInteract => base.CanInteract && Use != null;
         public override bool CanTarget => CanInteract;
-        public override bool ShowNameByDefault => true;
+        public override bool ShowNameByDefault => !Quiet;
         public override string DisplayName => Title;
         public override string InteractionVerb => Verb;
         public override Vector3 NamePosition => transform.position + Vector3.up * 1.22f;

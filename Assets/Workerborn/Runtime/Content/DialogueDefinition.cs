@@ -4,7 +4,7 @@ using UnityEngine.Serialization;
 
 namespace Workerborn
 {
-    public enum DialogueAction { Greeting, Job, IntroQuest, Contribution, Shop, Rest, Rebirth, Foundation, GuideAfter, Legend, PlainText, GuideSoulGrowth, CampWork, CampSurvival, Wish, EraGuidance, EraProposal, Ignition }
+    public enum DialogueAction { Greeting, Job, IntroQuest, Contribution, Shop, Rest, Rebirth, Foundation, GuideAfter, Legend, PlainText, GuideSoulGrowth, CampWork, CampSurvival, Wish, EraGuidance, EraProposal, Ignition, VillageLife }
 
     public enum DialogueRequirementKind
     {

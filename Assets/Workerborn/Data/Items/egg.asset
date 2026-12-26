@@ -15,7 +15,7 @@ MonoBehaviour:
   id: egg
   displayName: 달걀
   description: 맨손으로 모은 달걀. 잡화점에서 한 개에 4G를 받습니다.
-  icon: {fileID: 21300000, guid: b326b971adc75cfb87dcff75006cb978, type: 3}
+  icon: {fileID: 21300046, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
   worldPrefab: {fileID: 4574704123574907231, guid: b726332c84a54b145b86b07829497c34, type: 3}
   width: 1
   height: 1

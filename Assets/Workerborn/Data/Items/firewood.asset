@@ -15,7 +15,7 @@ MonoBehaviour:
   id: firewood
   displayName: 장작
   description: 마른 나무를 잘게 패 만든 조리용 연료입니다.
-  icon: {fileID: 21300000, guid: c0ece6cb217a56559aa93d4ebf84809a, type: 3}
+  icon: {fileID: 21300022, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
   worldPrefab: {fileID: 1209787234085090, guid: e4d35fc487ff62e45b34ae45f80c88fc, type: 3}
   width: 1
   height: 1

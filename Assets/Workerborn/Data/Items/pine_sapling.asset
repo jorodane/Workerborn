@@ -15,7 +15,7 @@ MonoBehaviour:
   id: pine_sapling
   displayName: 소나무 묘목
   description: 소나무에서 얻은 어린 묘목입니다.
-  icon: {fileID: 21300000, guid: 93186332af50c4b5c870a7c70d88b31c, type: 3}
+  icon: {fileID: 21300022, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}
   worldPrefab: {fileID: 100003, guid: ffeb3770bc3d5bf090af42fc5e03c996, type: 3}
   width: 1
   height: 2

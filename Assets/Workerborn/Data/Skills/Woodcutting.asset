@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   skill: 1
   displayName: 나무 약탈
-  icon: {fileID: 21300000, guid: 3a6c1825591d530f82d7c3fa599990e3, type: 3}
+  icon: {fileID: 21300016, guid: 453b66ee16175a90961b823c6352ed30, type: 3}
   firstUpgradeCost: 1
   costIncreasePerGrade: 1
   rankEffects:

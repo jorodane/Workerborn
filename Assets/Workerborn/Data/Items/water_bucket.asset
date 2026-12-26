@@ -15,7 +15,7 @@ MonoBehaviour:
   id: water_bucket
   displayName: 나무 물통
   description: 물을 나르거나 눈을 담을 수 있습니다.
-  icon: {fileID: 21300000, guid: 58bd84ccb022346c4a831fa21560cbc1, type: 3}
+  icon: {fileID: 21300010, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
   worldPrefab: {fileID: 3599639538761866819, guid: 34047cc28841ca44593947dee396e8e6, type: 3}
   width: 2
   height: 2

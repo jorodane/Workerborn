@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   skill: 10
   displayName: 들어 올리기
-  icon: {fileID: 21300000, guid: b488c9406d3e34d96be0e3642b6d8372, type: 3}
+  icon: {fileID: 21300024, guid: 453b66ee16175a90961b823c6352ed30, type: 3}
   firstUpgradeCost: 1
   costIncreasePerGrade: 1
   rankEffects:

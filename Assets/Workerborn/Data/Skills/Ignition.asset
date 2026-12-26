@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   skill: 13
   displayName: 점화
-  icon: {fileID: 21300000, guid: cf7c0d7b5cc9c48e8bbe436516401e61, type: 3}
+  icon: {fileID: 21300000, guid: 453b66ee16175a90961b823c6352ed30, type: 3}
   choiceIcons:
   - id: small-fire
     icon: {fileID: 21300000, guid: d8a4e34761cc48798d8c60f23d3f0383, type: 3}

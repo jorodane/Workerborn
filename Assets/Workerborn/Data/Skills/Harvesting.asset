@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   skill: 0
   displayName: 수확
-  icon: {fileID: 21300000, guid: 9fc670e4153759efa4ca9573ec9cd758, type: 3}
+  icon: {fileID: 21300010, guid: 453b66ee16175a90961b823c6352ed30, type: 3}
   firstUpgradeCost: 1
   costIncreasePerGrade: 1
   rankEffects:

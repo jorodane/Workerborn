@@ -751,7 +751,8 @@ namespace Workerborn
             {
                 var next = entry.Topic;
                 if (next.action == DialogueAction.Greeting || next.SmallTalk != SmallTalkTopic.None || string.IsNullOrWhiteSpace(next.keyword) ||
-                    (next == topic && next.action != DialogueAction.Shop))
+                    (next == topic && next.action != DialogueAction.Shop) ||
+                    next.action == DialogueAction.VillageLife && topic?.action == next.action && next.keyword == topic.keyword)
                     continue;
                 if (next.action == DialogueAction.Shop)
                 {

@@ -1,0 +1,407 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Workerborn
+{
+    public sealed partial class VillagePrototype
+    {
+        private Transform workDistrict, floodwater, workshopCrops, dryClothes, villageYoke, eveningBowls;
+        private readonly Dictionary<WorkSite, CampWorkSpot> sites = new();
+        private readonly Dictionary<WorkSite, WorkerAnimation> artisans = new();
+        private Settlement lastTown;
+        private bool atTable;
+        private readonly Dictionary<WorkSite, VesselFill> containers = new();
+        private readonly List<VesselFill> yokeContents = new();
+        private readonly List<Transform> planted = new();
+        private Transform billet, wheel, shuttle, faucet, tailorAwning;
+        private Light kilnLight, cookingLight;
+        private readonly List<Transform> servings = new();
+        private static readonly Color Iron = new(.23f, .26f, .3f), Copper = new(.76f, .4f, .2f),
+            Stream = new(.23f, .52f, .63f);
+
+        internal CampWorkSpot TownSpot(WorkSite site) =>
+            sites.TryGetValue(site, out var spot) && spot != null && spot.CanInteract ? spot : null;
+
+        private Vector3 SitePoint(WorkSite site)
+        {
+            var p = State.WorkPoint(site);
+            return SurfacePosition(p.x, p.z);
+        }
+
+        private void RefreshSettlement()
+        {
+            if (!State.TownActive || InRebirthZone)
+            {
+                if (workDistrict != null)
+                {
+                    workDistrict.gameObject.SetActive(false);
+                    Destroy(workDistrict.gameObject);
+                    sites.Clear();
+                    artisans.Clear();
+                    lastTown = null;
+                }
+                if (villageYoke != null) Destroy(villageYoke.gameObject);
+                return;
+            }
+            var town = State.Town;
+            bool feasting = State.DinnerComplete && State.WorldMinute < town.feastUntil;
+            if (workDistrict != null && lastTown == town && atTable == feasting) return;
+            atTable = feasting;
+            if (workDistrict == null || lastTown?.era != town.era)
+            {
+                if (workDistrict != null) Destroy(workDistrict.gameObject);
+                workDistrict = Node(mapRoot, "공동 작업장", Vector3.zero);
+                sites.Clear();
+                artisans.Clear();
+                containers.Clear();
+                planted.Clear();
+                servings.Clear();
+                yokeContents.Clear();
+                foreach (WorkSite site in Enum.GetValues(typeof(WorkSite)))
+                {
+                    if (site == WorkSite.Forge && town.era < 2 ||
+                        site is WorkSite.Mill or WorkSite.Loom or WorkSite.Tailor or WorkSite.Drain && town.era < 3 ||
+                        site is WorkSite.Wash or WorkSite.Line && town.era < 2 ||
+                        site == WorkSite.Spring && town.era > 1 || site == WorkSite.Survey && town.era == 3) continue;
+                    MakeSite(site);
+                }
+                AddArtisan(WorkSite.Field, "에다", 54);
+                AddArtisan(WorkSite.Berry, "로언", 66);
+                AddArtisan(WorkSite.Cistern, "브란", 79);
+                if (town.era >= 2) AddArtisan(WorkSite.Forge, "도란", 82);
+                if (town.era >= 3) AddArtisan(WorkSite.Tailor, "세라", 109);
+            }
+            lastTown = town;
+            var current = State.NextWork;
+            foreach (var pair in sites)
+            {
+                var spot = pair.Value;
+                var site = pair.Key;
+                var order = State.WorkAt(site);
+                spot.Quiet = current?.Site != site;
+                spot.Title = Settlement.Name(site);
+                spot.Verb = order?.Title;
+                spot.Use = order == null ? null : () => OpenStation(site);
+                spot.GetComponent<BoxCollider>().enabled = order != null;
+            }
+            if (floodwater != null) floodwater.gameObject.SetActive(!town.Past(Milestone.Clear));
+            if (workshopCrops != null) workshopCrops.gameObject.SetActive(town.plot == 3 || town.era == 1 && !town.Past(Milestone.Harvest) || town.era == 2 && town.plot == 0);
+            if (dryClothes != null)
+            {
+                dryClothes.gameObject.SetActive(town.era < 3 || town.Past(Milestone.Hang));
+                dryClothes.GetComponent<Renderer>().sharedMaterial = Paint(town.colour == 2 ? Copper : town.colour == 1 ? Stream : CanvasCloth);
+            }
+            bool carrying = town.Past(Milestone.Lift) && !town.Past(Milestone.Reserve);
+            if (carrying && villageYoke == null)
+            {
+                yokeContents.Clear();
+                villageYoke = Node(worker.transform, "물지게", worker.transform.position);
+                villageYoke.localRotation = Quaternion.identity;
+                Piece(villageYoke, new Vector3(0, 1.35f, -.22f), new Vector3(1.52f, .065f, .075f), Timber);
+                foreach (int side in new[] { -1, 1 })
+                {
+                    Piece(villageYoke, new Vector3(side * .67f, 1, -.22f), new Vector3(.025f, .72f, .025f), CanvasCloth);
+                    yokeContents.Add(Vessel(villageYoke, new Vector3(side * .67f, .35f, -.22f), .38f));
+                }
+            }
+            if (!carrying && villageYoke != null)
+            {
+                Destroy(villageYoke.gameObject);
+                yokeContents.Clear();
+            }
+            PreviewWork(null);
+            foreach (var workerAt in artisans)
+            {
+                var location = workerAt.Key;
+                bool working = town.Working || !town.Past(Milestone.Serve) && town.Past(Milestone.Share) &&
+                    location == (town.hunter ? WorkSite.Berry : WorkSite.Field);
+                var actor = workerAt.Value;
+                if (location == WorkSite.Tailor && town.Past(Milestone.Spin) && !town.Past(Milestone.Weave))
+                    location = WorkSite.Loom;
+                var offset = Vector3.forward * 1.1f;
+                if (atTable)
+                {
+                    working = false;
+                    offset = location switch
+                    {
+                        WorkSite.Forge => new Vector3(-1.18f, 0, -1),
+                        WorkSite.Tailor => new Vector3(1.18f, 0, -1),
+                        WorkSite.Berry => new Vector3(-1.18f, 0, 1),
+                        WorkSite.Cistern => new Vector3(1.18f, 0, 1),
+                        _ => Vector3.back * 1.5f
+                    };
+                    location = WorkSite.Table;
+                }
+                var center = SitePoint(location);
+                actor.transform.SetPositionAndRotation(SurfacePosition(center.x + offset.x, center.z + offset.z),
+                    Quaternion.LookRotation(-offset));
+                actor.SetAction((int)(working ? WorkerMotion.Work : WorkerMotion.GroundSit));
+            }
+        }
+
+        private void OpenStation(WorkSite site)
+        {
+            if (hud.WorldActionsLocked || hud.IsDialogueOpen || AwaitingWorldCommand || IsWorldTransitioning ||
+                State.WorkAt(site) is not WorkOrder order || TownSpot(site) == null) return;
+            hud.OpenHandwork(order, sites[site].transform);
+        }
+
+        private void AddArtisan(WorkSite place, string title, int seed)
+        {
+            if (settings.Player == null) return;
+            var root = Node(workDistrict, title, SitePoint(place) + Vector3.forward * 1.1f);
+            root.rotation = Quaternion.Euler(0, 180, 0);
+            var actor = root.gameObject.AddComponent<CharacterActor>();
+            var motion = root.gameObject.AddComponent<WorkerAnimation>();
+            actor.ApplyProfileLook(CharacterLook.Randomized(new System.Random(seed)));
+            actor.BindPlayerSettings(settings);
+            var clothes = new Dictionary<EquipmentSlot, string>();
+            if (settings.StartingOutfit != null)
+                foreach (var id in settings.StartingOutfit)
+                    if (settings.FindItem(id) is { EquipmentSlot: not EquipmentSlot.None } item)
+                        clothes[item.EquipmentSlot] = id;
+            actor.PreviewEquipment(clothes, settings);
+            if (BindCharacter(actor))
+            {
+                motion.UseDefaultGestures(settings);
+                artisans.Add(place, motion);
+            }
+        }
+
+        private VesselFill Vessel(Transform parent, Vector3 point, float scale)
+        {
+            var item = settings.FindItem(ItemIds.WaterJug);
+            var bucket = Prop(item?.WorldPrefab ?? settings.workBucket, parent, point, scale);
+            return bucket == null ? null : VesselFill.Attach(bucket.gameObject, item, settings.VesselLiquid);
+        }
+
+        private static Light FurnaceLight(Transform parent)
+        {
+            var glow = Node(parent, "Embers", parent.position + Vector3.up * .5f).gameObject.AddComponent<Light>();
+            glow.color = new Color(1, .38f, .08f);
+            glow.range = 2.8f;
+            glow.shadows = LightShadows.None;
+            return glow;
+        }
+
+        // The workbench is the preview. Closing it restores the last committed quantities.
+        internal void PreviewWork(Handwork task)
+        {
+            if (workDistrict == null || lastTown == null) return;
+            var t = lastTown;
+            var id = task?.Order.Id;
+            float ratio = task == null ? 0 : Mathf.Clamp01((float)task.Fraction);
+            if (tailorAwning != null) tailorAwning.gameObject.SetActive(task?.Order.Site != WorkSite.Tailor);
+            int carried = task?.WaterOnPole(t.carried) ?? t.carried;
+            foreach (var fill in yokeContents)
+                if (fill != null) fill.Show(VesselContents.Water, carried, 10000);
+            foreach (var pair in containers)
+            {
+                if (pair.Value == null) continue;
+                string liquid = VesselContents.Water;
+                int ml = 0;
+                switch (pair.Key)
+                {
+                    case WorkSite.Hearth:
+                        if (id == Milestone.Fill) ml = Mathf.RoundToInt(1800 * ratio);
+                        else if (t.Past(Milestone.Fill) && !t.Past(Milestone.Serve) || t.Working || id == Milestone.Simmer)
+                        {
+                            ml = 1800;
+                            if (id == Milestone.Cook || t.Working) liquid = t.hunter ? "forest_stew" : "mushroom_soup";
+                        }
+                        break;
+                    case WorkSite.Cistern:
+                        ml = id is Milestone.Reserve or Milestone.TopUp or Milestone.TestTap or Milestone.Flush ?
+                            Mathf.RoundToInt(2400 * ratio) : t.water * 2400 / 30000;
+                        break;
+                    case WorkSite.Wash:
+                        ml = id is Milestone.Plumbing or Milestone.Rinse ? Mathf.RoundToInt(2400 * ratio) : t.water > 0 ? 1850 : 0;
+                        if (t.colour != 0) liquid = t.colour == 1 ? "indigo" : "madder";
+                        break;
+                    case WorkSite.Spring: ml = carried * 2400 / 10000; break;
+                }
+                pair.Value.Show(liquid, ml, 2400);
+            }
+            for (int i = 0; i < planted.Count; i++)
+            {
+                bool seeded = t.plot > 0 || t.Past(Milestone.Sow) && !t.Past(Milestone.Harvest) ||
+                    id is Milestone.Sow or Milestone.Plant && (task.Mask & 1 << i) != 0;
+                planted[i].gameObject.SetActive(seeded);
+                var damp = t.plot >= 2 || t.Past(Milestone.Water) && !t.Past(Milestone.Harvest) || id is Milestone.Water or Milestone.Irrigate && ratio * 4 >= i + .5f;
+                planted[i].localScale = Vector3.one * (damp ? 1.15f : .6f);
+            }
+            if (id == Milestone.SetTable) eveningBowls.gameObject.SetActive(true);
+            else eveningBowls.gameObject.SetActive(t.Past(Milestone.Serve) || t.era == 2 || t.Past(Milestone.SetTable));
+            for (int i = 0; i < servings.Count; i++)
+                if (servings[i] != null) servings[i].gameObject.SetActive(id != Milestone.SetTable || (task.Mask & 1 << i) != 0);
+            float heat = task?.Order.Game == Craft.Heat ? (float)task.Gauge : 0;
+            if (cookingLight != null) cookingLight.intensity = id is Milestone.Cook or Milestone.Simmer or Milestone.Bake ?
+                heat * 3.6f : t.Working || t.Past(Milestone.Spark) ? 1.1f : 0;
+            if (kilnLight != null) kilnLight.intensity = task?.Order.Site == WorkSite.Kiln ? heat * 5 : t.era >= 2 && t.Working ? 1.2f : 0;
+            if (wheel != null && id == Milestone.Spin) wheel.Rotate(0, 0, 400 * heat * Time.unscaledDeltaTime, Space.Self);
+            if (shuttle != null) shuttle.localPosition = new Vector3(id == Milestone.Weave && task.Done % 2 == 1 ? .48f : -.48f, .85f + ratio * .3f, -.12f);
+            if (faucet != null) faucet.gameObject.SetActive(t.era > 2 || t.Past(Milestone.Install));
+            if (billet != null)
+            {
+                float strike = task?.Order.Game == Craft.Strike ? Mathf.Clamp01(1 - (float)(task.Elapsed - task.SuccessAt) * 5) : 0;
+                billet.localScale = new Vector3(.46f + .32f * ratio, .06f - .026f * strike, .18f);
+                billet.GetComponent<Renderer>().sharedMaterial = Paint(id == Milestone.Bronze ? Color.Lerp(Iron, Copper, ratio) : Copper);
+            }
+        }
+
+        private void MakeSite(WorkSite site)
+        {
+            var point = SitePoint(site);
+            var name = Settlement.Name(site);
+            var root = Node(workDistrict, name, point);
+            var spot = Spot(root, name, "", null);
+            sites.Add(site, spot);
+            // Choose an approach on walkable ground, including the west bank beside the ice.
+            for (int i = 0; i < 8; i++)
+            {
+                var desired = point + Quaternion.Euler(0, i * 45, 0) * Vector3.back * 1.34f;
+                if (!worker.TryGetReachablePoint(desired, 0, out var stand) || Vector3.Distance(stand, point) > 3) continue;
+                spot.Footing = stand;
+                break;
+            }
+            void Box(float x, float y, float z, float w, float h, float d, Color c) =>
+                Piece(root, new Vector3(x, y, z), new Vector3(w, h, d), c);
+            void Table() => Prop(settings.campTable, root, Vector3.zero, .76f);
+            void Round(float x, float y, float z, float w, float h, Color c) =>
+                Piece(root, new Vector3(x, y, z), new Vector3(w, h, w), c, 0, PrimitiveType.Cylinder);
+            switch (site)
+            {
+                case WorkSite.Hearth:
+                    Prop(settings.workFire, root, Vector3.zero, .31f);
+                    Prop(settings.workGrate, root, Vector3.up * .04f, .30f);
+                    var pot = settings.FindItem(ItemIds.Pot);
+                    var potModel = Prop(pot.WorldPrefab, root, Vector3.up * .34f, .61f);
+                    containers[site] = VesselFill.Attach(potModel.gameObject, pot, settings.VesselLiquid);
+                    cookingLight = FurnaceLight(root);
+                    Prop(settings.workBucket, root, new Vector3(.95f, 0, -.06f), .46f);
+                    Prop(settings.workBasket, root, new Vector3(-.77f, 0, -.64f), .43f);
+                    Prop(settings.workWood, root, new Vector3(-1.03f, 0, .39f), .205f);
+                    break;
+                case WorkSite.Spring:
+                    Piece(root, Vector3.up * .02f, new Vector3(2.1f, .08f, 1.3f), Stream, 0, PrimitiveType.Cylinder);
+                    Prop(settings.campLamp, root, Vector3.left * .57f, .52f);
+                    containers[site] = Vessel(root, Vector3.up * .08f, .66f);
+                    break;
+                case WorkSite.Wash:
+                case WorkSite.Cistern:
+                    containers[site] = Vessel(root, Vector3.zero, site == WorkSite.Wash ? .72f : 1.04f);
+                    if (site == WorkSite.Cistern && (State.Era > 1))
+                    {
+                        faucet = Node(root, "꼭지", point);
+                        Piece(faucet, new Vector3(0, .48f, -.56f), new Vector3(.11f, .11f, .4f), Copper);
+                        Piece(faucet, new Vector3(0, .58f, -.69f), new Vector3(.23f, .06f, .07f), Copper);
+                    }
+                    break;
+                case WorkSite.Table:
+                    Table();
+                    foreach (int side in new[] { -1, 1 })
+                        Prop(settings.workStool, root, new Vector3(side * .5f, 0, -.78f), .41f);
+                    eveningBowls = Node(root, "저녁 그릇", point);
+                    for (int i = 0; i < 6 + State.Era; i++)
+                        servings.Add(Prop(settings.FindItem(ItemIds.Bowl).WorldPrefab, eveningBowls,
+                            new Vector3((i % 3 - 1) * .38f, .76f, (i / 3 - 1) * .29f), .115f));
+                    break;
+                case WorkSite.Wood:
+                    for (int i = 0; i < 6; i++)
+                        Prop(settings.workWood, root, new Vector3(0, i / 3 * .24f, (i % 3 - 1) * .32f), .25f);
+                    break;
+                case WorkSite.Field:
+                    workshopCrops = Node(root, "이삭", point);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        Box(i * .52f - .78f, .09f, 0, .45f, .15f, 1.55f, Timber);
+                        planted.Add(Piece(root, new Vector3(i * .52f - .78f, .19f, -.91f),
+                            new Vector3(.17f, .16f, .17f), BedCloth, 0, PrimitiveType.Sphere));
+                        for (int j = 0; j < 4; j++)
+                            Prop(settings.workCrop, workshopCrops, new Vector3(i * .52f - .78f, .155f, j * .36f - .53f), .64f);
+                    }
+                    break;
+                case WorkSite.Berry:
+                    for (int i = 0; i < 7; i++)
+                    {
+                        var p = new Vector3(Mathf.Sin(i * 2) * .36f, .33f, Mathf.Cos(i * 2) * .3f);
+                        Piece(root, p, new Vector3(.65f, .7f, .61f), new Color(.19f, .38f, .15f), 0, PrimitiveType.Sphere);
+                        for (int j = 0; j < 3; j++)
+                            Piece(root, p + new Vector3(j * .09f - .1f, .33f, -.11f), Vector3.one * .1f, new Color(.81f, .08f, .12f), 0, PrimitiveType.Sphere);
+                    }
+                    break;
+                case WorkSite.Bank:
+                case WorkSite.Tin:
+                case WorkSite.Copper:
+                case WorkSite.Drain:
+                    for (int i = 0; i < 6; i++)
+                    {
+                        var p = new Vector3(Mathf.Cos(i) * .43f, .18f, Mathf.Sin(i) * .38f);
+                        Piece(root, p, new Vector3(.62f, .56f, .51f), Iron, i * 35);
+                        if (site != WorkSite.Drain)
+                            Piece(root, p + Vector3.up * .28f, new Vector3(.21f, .29f, .18f),
+                                site == WorkSite.Copper ? Copper : site == WorkSite.Tin ? Color.gray : Leather, i * 38);
+                    }
+                    if (site == WorkSite.Drain)
+                        floodwater = Piece(root, new Vector3(-1.4f, .065f, 0), new Vector3(7, .04f, 3), Stream, 0, PrimitiveType.Cylinder);
+                    break;
+                case WorkSite.Kiln:
+                    Prop(settings.workKiln, root, Vector3.right * .83f, .75f);
+                    kilnLight = FurnaceLight(root);
+                    Round(0, .38f, 0, 1.24f, .39f, Leather);
+                    Round(0, .8f, 0, 1.07f, .12f, Iron);
+                    Round(0, .92f, 0, .77f, .025f, Copper);
+                    Box(0, .31f, -.57f, .45f, .43f, .2f, Iron);
+                    Box(0, .26f, -.68f, .36f, .27f, .03f, new Color(1, .39f, .06f));
+                    break;
+                case WorkSite.Forge:
+                    Prop(settings.workBarrel, root, new Vector3(-.9f, 0, .15f), .81f);
+                    Prop(settings.workKiln, root, Vector3.right * .86f, 1f);
+                    Round(0, .28f, 0, .68f, .29f, Timber);
+                    Box(0, .67f, 0, .49f, .38f, .41f, Iron);
+                    Box(0, .9f, 0, 1.03f, .16f, .48f, Iron);
+                    billet = Piece(root, Vector3.up, new Vector3(.46f, .06f, .18f), Copper);
+                    break;
+                case WorkSite.Line:
+                case WorkSite.Loom:
+                    foreach (int sign in new[] { -1, 1 }) Box(.69f * sign, .75f, 0, .09f, 1.55f, .09f, Timber);
+                    Box(0, 1.42f, 0, 1.5f, .06f, .06f, Timber);
+                    if (site == WorkSite.Line)
+                    {
+                        Prop(settings.workLaundry, root, new Vector3(0, 0, .78f), 1.36f);
+                        dryClothes = Piece(root, new Vector3(0, 1, 0), new Vector3(.91f, .85f, .065f), BedCloth);
+                    }
+                    else
+                    {
+                        Box(0, .59f, 0, 1.46f, .1f, .1f, Timber);
+                        shuttle = Piece(root, Vector3.up, new Vector3(.26f, .085f, .08f), Copper);
+                        for (int i = -8; i <= 8; i++) Box(i * .068f, 1, 0, .036f, .81f, .038f, i % 3 == 0 ? BedCloth : CanvasCloth);
+                    }
+                    break;
+                case WorkSite.Mill:
+                    Box(0, .32f, 0, .12f, .6f, .18f, Timber);
+                    wheel = Prop(settings.workBeam, root, Vector3.up * .27f, .96f);
+                    Prop(settings.workCloth, root, Vector3.left * .67f, .43f);
+                    break;
+                case WorkSite.Store:
+                    Prop(settings.workShelf, root, Vector3.forward * .24f, 1.65f);
+                    Prop(settings.campBag, root, new Vector3(.56f, 0, -.45f), .39f);
+                    break;
+                default:
+                    Table();
+                    Box(0, .78f, 0, .84f, .04f, .59f, CanvasCloth);
+                    Prop(settings.campLamp, root, new Vector3(.54f, .78f, .05f), .48f);
+                    Prop(settings.workPaper, root, new Vector3(-.15f, .81f, 0), .085f);
+                    if (site == WorkSite.Tailor)
+                    {
+                        Prop(settings.workFlask, root, new Vector3(-.47f, .8f, .23f), .21f);
+                        Box(0, .74f, .53f, 1.73f, 1.55f, .09f, Timber);
+                        Box(0, .6f, .47f, 1.73f, .08f, .04f, Stream);
+                        tailorAwning = Piece(root, new Vector3(0, 1.84f, .3f), new Vector3(2.1f, .13f, 1.38f), BedCloth, -14);
+                    }
+                    break;
+            }
+        }
+    }
+}

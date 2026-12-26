@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   skill: 12
   displayName: 휴식의 달인
-  icon: {fileID: 21300000, guid: 588d32c2401564b5aac47014e016d643, type: 3}
+  icon: {fileID: 21300004, guid: 453b66ee16175a90961b823c6352ed30, type: 3}
   firstUpgradeCost: 1
   costIncreasePerGrade: 1
   rankEffects:

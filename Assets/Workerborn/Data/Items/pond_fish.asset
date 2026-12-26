@@ -15,7 +15,7 @@ MonoBehaviour:
   id: pond_fish
   displayName: 연못 물고기
   description: 연못에서 낚은 작은 물고기입니다.
-  icon: {fileID: 21300000, guid: 07700e9938513406a9d66de6fa63f916, type: 3}
+  icon: {fileID: 21300006, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
   worldPrefab: {fileID: 2129397341412540919, guid: 27953f015db2c1a4c9c2c22512797377, type: 3}
   width: 1
   height: 1

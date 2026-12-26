@@ -1,0 +1,691 @@
+fileFormatVersion: 2
+guid: 10647fa9715d5c8383f906825d28d9b9
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 21300000
+    second: mushroom
+  - first:
+      213: 21300002
+    second: venison
+  - first:
+      213: 21300004
+    second: rabbit_meat
+  - first:
+      213: 21300006
+    second: pond_fish
+  - first:
+      213: 21300008
+    second: salt
+  - first:
+      213: 21300010
+    second: water_bucket
+  - first:
+      213: 21300012
+    second: wooden_bowl
+  - first:
+      213: 21300014
+    second: wooden_ladle
+  - first:
+      213: 21300016
+    second: travel_pot
+  - first:
+      213: 21300018
+    second: camp_rabbit_stew
+  - first:
+      213: 21300020
+    second: branch
+  - first:
+      213: 21300022
+    second: firewood
+  - first:
+      213: 21300024
+    second: timber
+  - first:
+      213: 21300026
+    second: scrap_wood
+  - first:
+      213: 21300028
+    second: potato
+  - first:
+      213: 21300030
+    second: hunting_dagger
+  - first:
+      213: 21300032
+    second: woodcutting_axe
+  - first:
+      213: 21300034
+    second: hoe
+  - first:
+      213: 21300036
+    second: fishing_rod
+  - first:
+      213: 21300038
+    second: pine_cone
+  - first:
+      213: 21300040
+    second: health_potion
+  - first:
+      213: 21300042
+    second: gold
+  - first:
+      213: 21300044
+    second: bread
+  - first:
+      213: 21300046
+    second: egg
+  - first:
+      213: 21300048
+    second: bag
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+  isReadable: 0
+  textureType: 8
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteGenerateFallbackPhysicsShape: 0
+  spritePixelsToUnits: 100
+  spriteMeshType: 0
+  alphaIsTransparency: 1
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: mushroom
+      rect:
+        serializedVersion: 2
+        x: 27
+        y: 1009
+        width: 221
+        height: 205
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: beff6ca5aed15108a26eb3fba55a9ca6
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: venison
+      rect:
+        serializedVersion: 2
+        x: 279
+        y: 1014
+        width: 215
+        height: 182
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 754ffaa51a8f59b78e0b672e1ec19388
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: rabbit_meat
+      rect:
+        serializedVersion: 2
+        x: 529
+        y: 1010
+        width: 197
+        height: 198
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3558dcd4f582582dbeb56846ae62274c
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: pond_fish
+      rect:
+        serializedVersion: 2
+        x: 760
+        y: 1032
+        width: 228
+        height: 163
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 30c8cf8f58515b57b487b3103dd52da3
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: salt
+      rect:
+        serializedVersion: 2
+        x: 1013
+        y: 1008
+        width: 218
+        height: 205
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f1448834a8ce5afb82e3353503a5c922
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: water_bucket
+      rect:
+        serializedVersion: 2
+        x: 30
+        y: 758
+        width: 207
+        height: 213
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1d2243878d445045bdea771d3a79fcdc
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: wooden_bowl
+      rect:
+        serializedVersion: 2
+        x: 279
+        y: 774
+        width: 214
+        height: 164
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d4efe383a24b561787475ff924b4a329
+      internalID: 21300012
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: wooden_ladle
+      rect:
+        serializedVersion: 2
+        x: 520
+        y: 763
+        width: 205
+        height: 209
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0ca44750686c5c68a35ed62cf4241c7a
+      internalID: 21300014
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: travel_pot
+      rect:
+        serializedVersion: 2
+        x: 773
+        y: 757
+        width: 202
+        height: 223
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0e6398ab16575d92b2958ce688be846b
+      internalID: 21300016
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: camp_rabbit_stew
+      rect:
+        serializedVersion: 2
+        x: 1005
+        y: 763
+        width: 230
+        height: 187
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 713d04ab67ae50458208d6123fb3b2d8
+      internalID: 21300018
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: branch
+      rect:
+        serializedVersion: 2
+        x: 35
+        y: 512
+        width: 206
+        height: 222
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fbe4e1321b1e5d9da38cb394294865a7
+      internalID: 21300020
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: firewood
+      rect:
+        serializedVersion: 2
+        x: 267
+        y: 530
+        width: 224
+        height: 179
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 966f3555c4695dcc947d2d001a033205
+      internalID: 21300022
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: timber
+      rect:
+        serializedVersion: 2
+        x: 510
+        y: 523
+        width: 229
+        height: 198
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d8438e0e3dca59b3924dd3b165afb326
+      internalID: 21300024
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: scrap_wood
+      rect:
+        serializedVersion: 2
+        x: 754
+        y: 520
+        width: 230
+        height: 200
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: dad126c3db6f5f8a9d200f15b02081e8
+      internalID: 21300026
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: potato
+      rect:
+        serializedVersion: 2
+        x: 1005
+        y: 526
+        width: 226
+        height: 184
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 439c4c6c38f95916809643c369eab107
+      internalID: 21300028
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hunting_dagger
+      rect:
+        serializedVersion: 2
+        x: 38
+        y: 278
+        width: 204
+        height: 211
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 46904833b41358b2bc985e22bceb312d
+      internalID: 21300030
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: woodcutting_axe
+      rect:
+        serializedVersion: 2
+        x: 269
+        y: 280
+        width: 222
+        height: 211
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b4ecd3a38b5d5eb4a96320dc827ec14f
+      internalID: 21300032
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hoe
+      rect:
+        serializedVersion: 2
+        x: 518
+        y: 274
+        width: 207
+        height: 219
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 360d49e96bd35960a1d5015bf51a8074
+      internalID: 21300034
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: fishing_rod
+      rect:
+        serializedVersion: 2
+        x: 751
+        y: 275
+        width: 217
+        height: 217
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 54c041e2602551698ca47fef4fe41f80
+      internalID: 21300036
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: pine_cone
+      rect:
+        serializedVersion: 2
+        x: 1026
+        y: 283
+        width: 184
+        height: 199
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7a58cbf002995e94b8343a88c684cdf3
+      internalID: 21300038
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: health_potion
+      rect:
+        serializedVersion: 2
+        x: 48
+        y: 25
+        width: 175
+        height: 225
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2b05f584e620595ba967fa0303bb44e6
+      internalID: 21300040
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: gold
+      rect:
+        serializedVersion: 2
+        x: 278
+        y: 43
+        width: 201
+        height: 184
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 69534c1cdb41550fa68ca6a0baecf73d
+      internalID: 21300042
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bread
+      rect:
+        serializedVersion: 2
+        x: 504
+        y: 49
+        width: 236
+        height: 174
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d47e6376b77059a6a45ef429079027f0
+      internalID: 21300044
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: egg
+      rect:
+        serializedVersion: 2
+        x: 786
+        y: 36
+        width: 156
+        height: 193
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3ca243e432665051ac12bba7f166339d
+      internalID: 21300046
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bag
+      rect:
+        serializedVersion: 2
+        x: 989
+        y: 24
+        width: 244
+        height: 230
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 34f885d6a2a15a9a86f40150633a6138
+      internalID: 21300048
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: c0b24a94e4be597984c1d428b2491548
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      mushroom: 21300000
+      venison: 21300002
+      rabbit_meat: 21300004
+      pond_fish: 21300006
+      salt: 21300008
+      water_bucket: 21300010
+      wooden_bowl: 21300012
+      wooden_ladle: 21300014
+      travel_pot: 21300016
+      camp_rabbit_stew: 21300018
+      branch: 21300020
+      firewood: 21300022
+      timber: 21300024
+      scrap_wood: 21300026
+      potato: 21300028
+      hunting_dagger: 21300030
+      woodcutting_axe: 21300032
+      hoe: 21300034
+      fishing_rod: 21300036
+      pine_cone: 21300038
+      health_potion: 21300040
+      gold: 21300042
+      bread: 21300044
+      egg: 21300046
+      bag: 21300048
+  userData:
+  assetBundleName:
+  assetBundleVariant:

@@ -270,7 +270,7 @@ namespace Workerborn
         internal static QuestProgressStatus StatusFor(VillageState state, VillageQuestPage page, string player) => DisplayPage(page) switch
         {
             VillageQuestPage.EraGoal when state.HasEraQuest =>
-                state.EraGoalProposed ? QuestProgressStatus.Completed : state.AwaitingIncarnation ? QuestProgressStatus.Inactive : QuestProgressStatus.Active,
+                state.EraGoalProposed || state.DinnerComplete ? QuestProgressStatus.Completed : state.AwaitingIncarnation ? QuestProgressStatus.Inactive : QuestProgressStatus.Active,
             VillageQuestPage.CampShelter when state.ExtendedCamp && state.Camp.reported =>
                 state.Camp.Built ? QuestProgressStatus.Completed : state.BuildingCamp ? QuestProgressStatus.Active : QuestProgressStatus.Inactive,
             VillageQuestPage.CampKitchen when state.ExtendedCamp && state.Camp.reported =>
@@ -300,6 +300,13 @@ namespace Workerborn
         {
             if (state.EraGoal == null)
                 return Array.Empty<QuestObjective>();
+            if (state.Town is { } town)
+            {
+                if (state.NextWork is { } work)
+                    return new[] { new QuestObjective($"{work.Title}  ({town.step + 1}/{town.Count})"),
+                        new QuestObjective($"{Settlement.Name(work.Site)}  ·  {work.Verb}" + (work.Alternative != null ? " 또는 " + work.Alternative : "")) };
+                return new[] { new QuestObjective(state.DinnerComplete ? "함께 차린 저녁" : "모이라와 다음 계획 이야기하기") };
+            }
             return Array.ConvertAll(state.EraGoal.materials, row => state.EraGoalProposed
                 ? QuestObjective.Item(row.itemId, state.RequiredFor(row), state.RequiredFor(row))
                 : QuestObjective.Item(row.itemId, state.Inventory.AvailableCount(row.itemId), state.EraRemainingFor(row)));
@@ -315,7 +322,7 @@ namespace Workerborn
             if (state.EraGoal is { } goal && Begin(VillageQuestPage.EraGoal, goal.title, 200, out var eraStatus))
             {
                 var materials = EraObjectives(state);
-                Add(eraStatus, materials, state.CanSubmitEraGoal ? QuestFinish.Delivery : QuestFinish.None,
+                Add(eraStatus, materials, !goal.workshop && state.CanSubmitEraGoal ? QuestFinish.Delivery : QuestFinish.None,
                     $"{eraManager}에게 전달");
             }
             if (Begin(VillageQuestPage.CampShelter, TitleFor(state,VillageQuestPage.CampShelter,null), 189, out var shelter))

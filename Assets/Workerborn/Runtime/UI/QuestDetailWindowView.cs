@@ -55,6 +55,14 @@ namespace Workerborn
             if (page == VillageQuestPage.EraGoal && s.EraGoal != null)
             {
                 description.text = "시대 목표\n" + s.EraGoal.title + "\n\n" + s.EraGoal.description;
+                if (s.Town is { } town)
+                {
+                    objectives.text = s.NextWork is { } work
+                        ? $"{work.Title}  ·  {Settlement.Name(work.Site)}\n\n{work.Speaker}\n{work.Line}" :
+                        s.DinnerComplete ? "모두 함께 저녁을 먹었다." : "모이라에게 돌아가자.";
+                    rewards.text = s.Era == 3 ? "마을에서의 자유로운 생활" : s.Era == 1 ? "제련소와 대장간" : "의류점";
+                    return;
+                }
                 objectives.text = s.EraGoalProposed ? "완료" : s.CanSubmitEraGoal
                     ? $"{Game.EraManager?.DisplayName ?? "관리자"}에게 전달" : "";
                 rewards.text = "다음 시대";

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: venison
   displayName: 사슴 고기
   description: 언덕 너머에서 사냥한 사슴의 고기. 도마에서 손질할 수 있다.
-  icon: {fileID: 21300000, guid: 22cec4f47ef8d4ed6a3995fbc614c2ae, type: 3}
+  icon: {fileID: 21300002, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
   worldPrefab: {fileID: 7980411735249532702, guid: b22f11bf1845d2a4e940c7c529e0c218, type: 3}
   width: 1
   height: 1

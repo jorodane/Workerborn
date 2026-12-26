@@ -15,6 +15,35 @@ namespace Workerborn.Tests
     public sealed class PrefabAuthoringTests
     {
         [Test]
+        public void WorkshopSheetsAndAuthoredIconsAreResolvedByTheImporter()
+        {
+            foreach (string sheet in new[] { "Equipment", "Workshop", "Talents", "Provisions" })
+            {
+                var sprites = Resources.LoadAll<Sprite>(sheet);
+                Assert.That(sprites.Length, Is.EqualTo(25), sheet);
+                Assert.That(sprites.Select(s => s.name).Distinct().Count(), Is.EqualTo(25), sheet);
+                foreach (var sprite in sprites)
+                {
+                    Assert.That(sprite.rect.width, Is.GreaterThan(50), sprite.name);
+                    Assert.That(sprite.rect.height, Is.GreaterThan(50), sprite.name);
+                }
+            }
+            foreach (var skill in AssetDatabase.FindAssets("t:SkillDefinition", new[] { "Assets/Workerborn/Data/Skills" }))
+            {
+                var def = AssetDatabase.LoadAssetAtPath<SkillDefinition>(AssetDatabase.GUIDToAssetPath(skill));
+                Assert.That(def.Icon, Is.Not.Null, def.name);
+                Assert.That(def.Icon.name, Is.EqualTo(def.name));
+            }
+            foreach (var item in AssetDatabase.FindAssets("t:ItemDefinition", new[] { "Assets/Workerborn/Data/Items" }))
+            {
+                var def = AssetDatabase.LoadAssetAtPath<ItemDefinition>(AssetDatabase.GUIDToAssetPath(item));
+                Assert.That(def.Icon, Is.Not.Null, def.name);
+            }
+            foreach (var order in Enumerable.Range(1, 3).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs))
+                Assert.That(WorkshopIcons.Get(order.Icon), Is.Not.Null, order.Title);
+        }
+
+        [Test]
         public void ConfiguredEntrySceneCanBeLoadedByBothClientAndServer()
         {
             var startup = VillageStartup.Load();

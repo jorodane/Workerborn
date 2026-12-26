@@ -1,0 +1,691 @@
+fileFormatVersion: 2
+guid: 6f36adb5eee15dbfbcb33b273e93a76e
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 21300000
+    second: field_belt
+  - first:
+      213: 21300002
+    second: field_boots
+  - first:
+      213: 21300004
+    second: field_cap
+  - first:
+      213: 21300006
+    second: field_coat
+  - first:
+      213: 21300008
+    second: field_gloves
+  - first:
+      213: 21300010
+    second: travel_cloak
+  - first:
+      213: 21300012
+    second: traveler_belt
+  - first:
+      213: 21300014
+    second: traveler_boots
+  - first:
+      213: 21300016
+    second: traveler_coat
+  - first:
+      213: 21300018
+    second: traveler_gloves
+  - first:
+      213: 21300020
+    second: legend_axe
+  - first:
+      213: 21300022
+    second: pine_sapling
+  - first:
+      213: 21300024
+    second: farm_contract
+  - first:
+      213: 21300026
+    second: timber_contract
+  - first:
+      213: 21300028
+    second: primer
+  - first:
+      213: 21300030
+    second: water
+  - first:
+      213: 21300032
+    second: mushroom_soup
+  - first:
+      213: 21300034
+    second: forest_stew
+  - first:
+      213: 21300036
+    second: venison_broth
+  - first:
+      213: 21300038
+    second: roast
+  - first:
+      213: 21300040
+    second: heart
+  - first:
+      213: 21300042
+    second: stamina
+  - first:
+      213: 21300044
+    second: compass
+  - first:
+      213: 21300046
+    second: map
+  - first:
+      213: 21300048
+    second: journal
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+  isReadable: 0
+  textureType: 8
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteGenerateFallbackPhysicsShape: 0
+  spritePixelsToUnits: 100
+  spriteMeshType: 0
+  alphaIsTransparency: 1
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: field_belt
+      rect:
+        serializedVersion: 2
+        x: 42
+        y: 1028
+        width: 208
+        height: 150
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4770dc8a23c05e7ea60bdee2ed92bd25
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: field_boots
+      rect:
+        serializedVersion: 2
+        x: 273
+        y: 1002
+        width: 217
+        height: 226
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2cdd8674c6ca5301ab1072721e7081f4
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: field_cap
+      rect:
+        serializedVersion: 2
+        x: 503
+        y: 1034
+        width: 251
+        height: 156
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6a65cb038fcd5893a10d5ad33fac843a
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: field_coat
+      rect:
+        serializedVersion: 2
+        x: 761
+        y: 1004
+        width: 238
+        height: 219
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e6f03af3ab605fd9a6a745802f937315
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: field_gloves
+      rect:
+        serializedVersion: 2
+        x: 1020
+        y: 1014
+        width: 194
+        height: 192
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b83399a6d46257a69be787cf018edab2
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: travel_cloak
+      rect:
+        serializedVersion: 2
+        x: 23
+        y: 753
+        width: 229
+        height: 234
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: def358fc5fc0545e8ae9de412258548e
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: traveler_belt
+      rect:
+        serializedVersion: 2
+        x: 274
+        y: 769
+        width: 217
+        height: 177
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ea1a0658837d5d8fb7924421fc878f03
+      internalID: 21300012
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: traveler_boots
+      rect:
+        serializedVersion: 2
+        x: 519
+        y: 750
+        width: 204
+        height: 236
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 92e537ba994156168c2642445839bca7
+      internalID: 21300014
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: traveler_coat
+      rect:
+        serializedVersion: 2
+        x: 750
+        y: 750
+        width: 237
+        height: 235
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f899f870931d5116844383654b5d561f
+      internalID: 21300016
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: traveler_gloves
+      rect:
+        serializedVersion: 2
+        x: 1005
+        y: 758
+        width: 225
+        height: 223
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 15c05556be695eb18c82d264b5bd8082
+      internalID: 21300018
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: legend_axe
+      rect:
+        serializedVersion: 2
+        x: 32
+        y: 519
+        width: 214
+        height: 221
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 440fbde765e35e3c9b0e47edb24904ad
+      internalID: 21300020
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: pine_sapling
+      rect:
+        serializedVersion: 2
+        x: 290
+        y: 515
+        width: 176
+        height: 232
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8e736900d860504b85dc02632fe71856
+      internalID: 21300022
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: farm_contract
+      rect:
+        serializedVersion: 2
+        x: 503
+        y: 527
+        width: 232
+        height: 201
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0fba4be7bd1e54e28342a975070a5518
+      internalID: 21300024
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: timber_contract
+      rect:
+        serializedVersion: 2
+        x: 750
+        y: 528
+        width: 238
+        height: 198
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 13c6d6195c865793a0898bf4f856bb92
+      internalID: 21300026
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: primer
+      rect:
+        serializedVersion: 2
+        x: 1015
+        y: 515
+        width: 220
+        height: 225
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a01e01bba7aa56c98860dd6945462e5e
+      internalID: 21300028
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: water
+      rect:
+        serializedVersion: 2
+        x: 44
+        y: 281
+        width: 182
+        height: 226
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ab1570a1d25a589b914279d144776b98
+      internalID: 21300030
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: mushroom_soup
+      rect:
+        serializedVersion: 2
+        x: 259
+        y: 291
+        width: 231
+        height: 193
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9870e17a0db350aeb243bb068eda387f
+      internalID: 21300032
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: forest_stew
+      rect:
+        serializedVersion: 2
+        x: 508
+        y: 295
+        width: 235
+        height: 217
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 510d0d673a7956eea6fd9877cd527ff4
+      internalID: 21300034
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: venison_broth
+      rect:
+        serializedVersion: 2
+        x: 751
+        y: 290
+        width: 232
+        height: 193
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 22a10c282580556190b4a59e8396d2f3
+      internalID: 21300036
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: roast
+      rect:
+        serializedVersion: 2
+        x: 994
+        y: 305
+        width: 247
+        height: 166
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ef1350ae2f5d5652ab9ef546cf0745f9
+      internalID: 21300038
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: heart
+      rect:
+        serializedVersion: 2
+        x: 22
+        y: 29
+        width: 226
+        height: 238
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1d94149b0ce350378be974f660eae4ab
+      internalID: 21300040
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: stamina
+      rect:
+        serializedVersion: 2
+        x: 259
+        y: 40
+        width: 234
+        height: 226
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: dff925f4f63b59b9a8691ede0bab902d
+      internalID: 21300042
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: compass
+      rect:
+        serializedVersion: 2
+        x: 514
+        y: 28
+        width: 200
+        height: 251
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4a76bfc455215df48624b83eb8a4fd95
+      internalID: 21300044
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: map
+      rect:
+        serializedVersion: 2
+        x: 737
+        y: 32
+        width: 249
+        height: 227
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3ccaf6bd8dd756e1a5b86885bf85c195
+      internalID: 21300046
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: journal
+      rect:
+        serializedVersion: 2
+        x: 999
+        y: 24
+        width: 232
+        height: 243
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c4c66ef1ef7d5795a304255f20c0310f
+      internalID: 21300048
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: aca33583b701514c96fd56bb33588579
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      field_belt: 21300000
+      field_boots: 21300002
+      field_cap: 21300004
+      field_coat: 21300006
+      field_gloves: 21300008
+      travel_cloak: 21300010
+      traveler_belt: 21300012
+      traveler_boots: 21300014
+      traveler_coat: 21300016
+      traveler_gloves: 21300018
+      legend_axe: 21300020
+      pine_sapling: 21300022
+      farm_contract: 21300024
+      timber_contract: 21300026
+      primer: 21300028
+      water: 21300030
+      mushroom_soup: 21300032
+      forest_stew: 21300034
+      venison_broth: 21300036
+      roast: 21300038
+      heart: 21300040
+      stamina: 21300042
+      compass: 21300044
+      map: 21300046
+      journal: 21300048
+  userData:
+  assetBundleName:
+  assetBundleVariant:

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: salt
   displayName: 소금
   description: 한 꼬집씩 간을 맞춥니다. 한 꼬집은 1 mL입니다.
-  icon: {fileID: 21300000, guid: faa460333d2104455ac30d89372fe9df, type: 3}
+  icon: {fileID: 21300008, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}
   worldPrefab: {fileID: 2156907609363681740, guid: c13e95589473fe947aff75e177b9ac3e, type: 3}
   width: 1
   height: 1

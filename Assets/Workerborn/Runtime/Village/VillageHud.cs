@@ -78,8 +78,8 @@ namespace Workerborn
         public bool IsDialogueOpen => dialogueTarget != null;
         public bool IsShopOpen => dialogueInteraction?.HasShop == true && views.TryGetValue("shop", out var shop) && shop.IsOpen;
         internal bool CookingOpen => views.TryGetValue("kitchen", out var kitchen) && kitchen.IsOpen;
-        public bool WorldActionsLocked => IsShopOpen || HasQuantityPrompt || CookingOpen;
-        public bool AllowsGroundItems => game != null && !CookingOpen && !game.DialogueBlocksInput && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
+        public bool WorldActionsLocked => handworkPanel != null || IsShopOpen || HasQuantityPrompt || CookingOpen;
+        public bool AllowsGroundItems => game != null && handworkPanel == null && !CookingOpen && !game.DialogueBlocksInput && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
         public bool HasQuantityPrompt => views.TryGetValue("quantity", out var quantity) && quantity.IsOpen;
         internal bool TradeQuantityOpen => views.TryGetValue("quantity", out var quantity) &&
             quantity is QuantityWindowView { IsOpen: true, IsTrade: true };
@@ -308,6 +308,11 @@ namespace Workerborn
 
         private void Update()
         {
+            if (handworkPanel != null)
+            {
+                UpdateHandwork();
+                return;
+            }
             if (UpdateMeasure()) return;
             if (AppearanceUiConcealed || CharacterCreationFlow.BlocksGameplay || WorkerbornInput.Current == null || game == null ||
                 game.State.HasDepartedForIncarnation || game.IsWorldTransitioning)
@@ -372,6 +377,11 @@ namespace Workerborn
         {
             if (game == null || game.Worker == null || AppearanceUiConcealed)
                 return;
+            if (handworkPanel != null)
+            {
+                FocusKitchen(handworkPanel);
+                return;
+            }
             if (refreshAfterMeasure && !Measuring)
             {
                 refreshAfterMeasure = false;
@@ -1012,7 +1022,7 @@ namespace Workerborn
             view.Rect.anchoredPosition = local;
         }
 
-        private void OnDisable() => CancelMeasure();
+        private void OnDisable() { CloseHandwork(); CancelMeasure(); }
 
         private void OnDestroy()
         {

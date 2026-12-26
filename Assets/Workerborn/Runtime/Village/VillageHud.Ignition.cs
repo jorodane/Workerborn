@@ -17,7 +17,7 @@ namespace Workerborn
             disc.sprite = library.SkillBalloon.GetComponent<Image>().sprite;
             if (sprite != null)
             {
-                var icon = Panel("Icon", disc.transform, 9, 9, 26, 26, Color.white, false);
+                var icon = Panel("Icon", disc.transform, 5, 5, 34, 34, Color.white, false);
                 icon.sprite = sprite;
                 icon.preserveAspect = true;
             }
@@ -45,9 +45,9 @@ namespace Workerborn
             {
                 if (!state.Warm && state.BurningSeconds <= 0 && state.RestedSeconds <= 0) return;
                 effectRow = VillageUiElements.Rect("Status effects", characterStatus.Rect, 0, characterStatus.Rect.rect.height + 6, 160, 44);
-                warmth = Effect("따뜻함", new Color32(141, 87, 30, 245), null);
+                warmth = Effect("따뜻함", new Color32(141, 87, 30, 245), WorkshopIcons.Get("Warm"));
                 rested = Effect("휴식함", new Color32(32, 111, 96, 245), game.Settings.FindSkill(SkillId.RestMaster)?.Icon);
-                burning = Effect("불이 붙음", new Color32(166, 47, 37, 245), game.Settings.FindSkill(SkillId.Ignition)?.Icon);
+                burning = Effect("불이 붙음", new Color32(166, 47, 37, 245), WorkshopIcons.Get("Burning"));
             }
             int index = 0;
             Show(warmth, state.Warm ? 1 : 0, 0);

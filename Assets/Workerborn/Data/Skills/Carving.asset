@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   skill: 2
   displayName: 갈무리
-  icon: {fileID: 21300000, guid: 22cec4f47ef8d4ed6a3995fbc614c2ae, type: 3}
+  icon: {fileID: 21300018, guid: 453b66ee16175a90961b823c6352ed30, type: 3}
   firstUpgradeCost: 1
   costIncreasePerGrade: 1
   rankEffects:

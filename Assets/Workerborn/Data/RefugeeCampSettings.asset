@@ -19,6 +19,21 @@ MonoBehaviour:
   campCrate: {fileID: 5240462788006214415, guid: bfa26d9d4a2c65541a441db41de7a084, type: 3}
   campBag: {fileID: 572034210147796440, guid: 24b317b908f71d445839ae0bec04db73, type: 3}
   campLamp: {fileID: 1848226375451237612, guid: 91a59a864683ad74ab4caf74600f299c, type: 3}
+  workFire: {fileID: 3371278342463507448, guid: 7ab8c01c8442a864ca2cf0aa160ebda8, type: 3}
+  workGrate: {fileID: 5926364760295643609, guid: 2fa061b03fd6ed5469408cdf9f9cdf99, type: 3}
+  workKiln: {fileID: 8700213420381108265, guid: e4b8145a1454f6b4c9af2a29cebbc689, type: 3}
+  workLaundry: {fileID: 8746480015820230150, guid: 89b217b83cb43b644951013ead1840b2, type: 3}
+  workBeam: {fileID: 7764677207711358095, guid: aa520ef88144d984bb7a61cb6945a724, type: 3}
+  workBarrel: {fileID: 1143248677326112234, guid: f97c7a40290a5ef44abb88fac83b7a81, type: 3}
+  workBucket: {fileID: 3170543750682445910, guid: 29575b0c013e32f40a1210c820df5638, type: 3}
+  workWood: {fileID: 1166314740754180048, guid: 331cd993ddfaf9447920ed1b003bfc2f, type: 3}
+  workStool: {fileID: 7570389208097689640, guid: 023d3304c20349e41aca5551ab004cb3, type: 3}
+  workCloth: {fileID: 2156907609363681740, guid: c13e95589473fe947aff75e177b9ac3e, type: 3}
+  workFlask: {fileID: 654544485776084747, guid: 757c9ef934ea29e4cae13cd8554da777, type: 3}
+  workBasket: {fileID: 7937405017386761406, guid: cddf71153fbcd11499e3af0c4c5b1946, type: 3}
+  workShelf: {fileID: 1798604899416122644, guid: 2164d1a2999af5a42817c295d85de0b9, type: 3}
+  workCrop: {fileID: 2757221949659070439, guid: da145dd5993eb0349af52099409c08f6, type: 3}
+  workPaper: {fileID: 837259620937065759, guid: 19fe2e3398baa90458c890fb2bb5c3f9, type: 3}
   campKnife: {fileID: 1687252694807861145, guid: f418ef320797acc4a8df7557bb2b5730, type: 3}
   items:
   - {fileID: 11400000, guid: 2c802ae675cb47d6914c39d705c4436f, type: 2}

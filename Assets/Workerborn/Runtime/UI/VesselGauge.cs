@@ -27,6 +27,8 @@ namespace Workerborn
             VesselContents.Water => new Color32(84, 195, 213, 255),
             VesselContents.Mixture => new Color32(139, 208, 172, 255),
             ItemIds.Mushroom => new Color32(248, 168, 89, 255),
+            "indigo" => new Color32(65, 96, 179, 255),
+            "madder" => new Color32(181, 62, 49, 255),
             "mushroom_stock" => new Color32(168, 203, 116, 255),
             "mushroom_soup" => new Color32(255, 210, 120, 255),
             ItemIds.Salt => new Color32(231, 242, 246, 255),

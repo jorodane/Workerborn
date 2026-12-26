@@ -20,11 +20,13 @@ namespace Workerborn
         public string id, title, description, proposal, managerId;
         public int era = 1;
         public int yearsToNextEra = 1;
+        public bool workshop;
         public MaterialRequirement[] materials;
         public PlotPlacement[] nextFacilities;
 
         internal bool IsConfigured => era > 0 && !string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(title) &&
-            !string.IsNullOrWhiteSpace(managerId) && CampaignStoryRules.ValidMaterials(materials, allowEmpty: false) && materials.All(row => ItemCatalog.Contains(row.itemId));
+            !string.IsNullOrWhiteSpace(managerId) && materials != null && (materials.Length == 0 ? workshop :
+                CampaignStoryRules.ValidMaterials(materials, allowEmpty: false) && materials.All(row => ItemCatalog.Contains(row.itemId)));
     }
 
     [Serializable]
@@ -56,8 +58,12 @@ namespace Workerborn
                 !string.IsNullOrWhiteSpace(p.plotId) && !string.IsNullOrWhiteSpace(p.facilityId)) &&
             ValidMaterials(startingGoods, allowEmpty: true) && (startingGoods == null || startingGoods.All(row => ItemCatalog.Contains(row.itemId)));
 
-        internal EraGoalRule Goal(int era) => Array.Find(eraGoals ?? Array.Empty<EraGoalRule>(), goal =>
-            goal != null && goal.era == era && goal.IsConfigured);
+        internal EraGoalRule Goal(int era)
+        {
+            foreach (var goal in eraGoals ?? Array.Empty<EraGoalRule>())
+                if (goal != null && goal.era == era && goal.IsConfigured) return goal;
+            return null;
+        }
 
         internal static bool ValidMaterials(MaterialRequirement[] rows, bool allowEmpty)
         {
@@ -110,6 +116,7 @@ namespace Workerborn
         internal bool HasEraQuest => HasStartedJourney && EraGoal != null && acceptedEraGoal == EraGoal.id;
         internal int EraRemainingFor(MaterialRequirement row) => Math.Max(0, RequiredFor(row) - DeliveredFor(row.itemId));
         internal bool CanSubmitEraGoal => HasEraQuest && !AwaitingIncarnation && !EraGoalProposed &&
+            (!EraGoal.workshop || Era < 3 && Town?.Finished == true) &&
             EraGoal.materials.All(row => Inventory.AvailableCount(row.itemId) >= EraRemainingFor(row));
         internal bool CanMakeWish => Journey == SoulJourney.CampHelper && IsCampSearch && !AwaitingIncarnation && Rules.GuidedIncarnation;
         internal bool IsCampEstablished => Rules.Story != null &&
@@ -128,8 +135,12 @@ namespace Workerborn
             AwaitingIncarnation = false;
             LifeLook = look.Validated();
             LastGuideLife = 0;
-            // Only a new character in this world gets a set. Restoring a save
-            // must preserve empty slots as well as wear and dye choices.
+            DressNewArrival();
+        }
+
+        // Called only for a new life. Loading must preserve an unequipped slot.
+        private void DressNewArrival()
+        {
             foreach (string id in Rules.Story.refugeeOutfit ?? Array.Empty<string>())
             {
                 var item = ItemCatalog.Get(id);
@@ -196,6 +207,7 @@ namespace Workerborn
                 return Result(false, "이미 이번 생의 인도를 받았다.");
             Journey = SoulJourney.Journey;
             acceptedEraGoal = EraGoal?.id;
+            EnsureTown();
             bool learned = LearnSkill(SkillId.SoulGrowth);
             return Result(true, (learned ? "영혼의 성장을 배웠다. " : "") +
                 (EraGoal != null ? "시대 목표: " + EraGoal.title : "다음 생을 준비하자."));
@@ -233,7 +245,7 @@ namespace Workerborn
                 delivered = goal.materials.Select(row => new MaterialRequirement
                 { itemId = row.itemId, quantity = Math.Max(RequiredFor(row), DeliveredFor(row.itemId)) }).ToArray()
             };
-            return Result(true, "준비한 물품을 모두 전달하고 시대 목표를 완료했다.");
+            return Result(true, goal.workshop ? "마을의 다음 계획을 모이라에게 맡겼다." : "준비한 물품을 모두 전달하고 시대 목표를 완료했다.");
         }
 
         private bool CanApplyEraFacilities(EraGoalRule goal)
@@ -270,6 +282,10 @@ namespace Workerborn
             Camp = save.campProjects is { Valid: true } ? save.campProjects : new CampProjects();
             CampEstablishedAt = double.IsFinite(save.campEstablishedAt) ? Math.Clamp(save.campEstablishedAt, -1d, WorldMinute) : -1d;
             acceptedEraGoal = save.acceptedEraGoal;
+            if (EraGoal?.workshop == true && (Era == 1 && acceptedEraGoal == "cultivate-food" ||
+                Era == 2 && acceptedEraGoal == "cultivate-more" || Era == 3 && HasStartedJourney && !AwaitingIncarnation))
+                acceptedEraGoal = EraGoal.id;
+            EnsureTown();
             eraProject = NormalizeEraProject(save.eraProject);
             CheckCampConstruction();
         }
@@ -299,6 +315,7 @@ namespace Workerborn
             if (!projectChanged && world.eraProject?.delivered != null)
                 projectChanged = world.eraProject.delivered.Any(row => row != null && DeliveredFor(row.itemId) != row.quantity);
             CampStage = nextStage;
+            EnsureTown();
             CampEstablishedAt = world.campEstablishedAt;
             campClearingFound |= world.campClearingFound;
             if (projectChanged || eraProject?.goalId != EraGoal?.id && eraProject != null)

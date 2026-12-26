@@ -59,6 +59,7 @@ namespace Workerborn
 
         private Transform Prop(GameObject model, Transform parent, Vector3 position, float height)
         {
+            if (model == null) return null;
             var instance = Instantiate(model, parent, false);
             var t = instance.transform;
             t.localPosition = Vector3.zero;
@@ -140,9 +141,10 @@ namespace Workerborn
             campWorks = Node(GroundGuideRoot, "Refugee works", Vector3.zero);
             if (town)
             {
-                House(CampPoint(-4, 7), 0);
-                House(CampPoint(6, 5), -75);
-                House(CampPoint(-6, -6), 130);
+                // Keep the overhangs clear of the loom, lamp posts and gathering table.
+                House(CampPoint(-4, 10), 0);
+                House(CampPoint(7, 10), -45);
+                House(CampPoint(-7, -11), 155);
             }
             else
             {

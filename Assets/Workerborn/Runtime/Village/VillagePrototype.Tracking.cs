@@ -37,7 +37,7 @@ namespace Workerborn
                 return leader != null && leader.CanInteract;
             return page switch
             {
-                VillageQuestPage.EraGoal => s.HasEraQuest && !s.EraGoalProposed,
+                VillageQuestPage.EraGoal => s.HasEraQuest && !s.EraGoalProposed && !s.DinnerComplete,
                 VillageQuestPage.CampShelter => s.BuildingCamp && !s.Camp.Built,
                 VillageQuestPage.CampKitchen => s.BuildingCamp && !s.Camp.CookingDone,
                 VillageQuestPage.CampWork => !s.BuildingCamp && s.IsPrologue && (s.CampStage == CampPhase.Establish || s.PreparingSupper || s.CampMorning || s.CanMakeWish),
@@ -67,6 +67,7 @@ namespace Workerborn
                         return null;
                     if (s.CanSubmitEraGoal)
                         return EraManager;
+                    if (s.NextWork is { } next) return TownSpot(next.Site);
                     foreach (var row in s.EraGoal.materials)
                         if (s.Inventory.AvailableCount(row.itemId) < s.EraRemainingFor(row) &&
                             HarvestTrackingTarget(row.itemId) is { } resource)

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: farm_contract
   displayName: 농장 아르바이트 계약서
   description: 클릭해 납품 물품, 시간과 보수를 펼칩니다.
-  icon: {fileID: 21300000, guid: a91d5ebe913b5f1aa1734548c8e820a0, type: 3}
+  icon: {fileID: 21300024, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}
   worldPrefab: {fileID: 0}
   width: 1
   height: 1

@@ -55,33 +55,32 @@ MonoBehaviour:
     - campwoodcutter
     - campcook
     eraGoals:
-    - id: cultivate-food
+    - id: forge-town
       era: 1
-      title: 사냥에만 의존하지 않는 삶
-      description: 사냥과 채집만으로는 다음 겨울을 버티기 어렵다. 울타리와 장작을 마련해 경작지를 일구는 계획을 최고 관리자에게 제안하자.
-      proposal: 사냥만으로는 부족해. 다음 세대가 직접 먹을 것을 기를 땅이 필요하겠어. 준비할 재료를 모아 주면 경작지 계획을 함께 추진해 볼게.
+      workshop: 1
+      title: 식은 마을에 다시 불을
+      description: 세 해가 흘렀다. 멈춰 선 마을에 첫 끼를 돌리고 제련소와 대장간을 세울 터를 잡자.
+      proposal: "말뚝은 봤어. 거기서 망치 소리가 나는 날엔 제일 먼저 네 생각이 날 거야.\n<page>\n그동안 여기 일은 내게 맡겨. 다음에 만날 땐 따뜻한 아침부터 내올게."
       managerId: campcook
-      yearsToNextEra: 1
-      materials:
-      - itemId: branch
-        quantity: 8
-      - itemId: firewood
-        quantity: 8
-      nextFacilities:
-      - plotId: camp-cultivation
-        facilityId: potato_field
-    - id: cultivate-more
+      yearsToNextEra: 2
+      materials: []
+      nextFacilities: []
+    - id: cloth-town
       era: 2
-      title: 함께 버티는 겨울
-      description: 작은 경작지가 생겼지만 모두가 겨울을 날 만큼 넉넉하지는 않는다. 수확물과 울타리 재료를 마련해 두 번째 경작지를 준비하자.
-      proposal: 첫 감자밭이 도움이 되었지만 늘어난 수요를 버티기엔 여전히 부족해. 함께 경작지를 더 넓혀 보자.
+      workshop: 1
+      title: 갈아입을 한 벌
+      description: 도란에게 주조와 대장일을 배우고, 일손이 남은 마을에 세라의 의류점을 준비하자.
+      proposal: "세라가 문을 여닫아 보더니 한참 웃더라. 문 안쪽에 첫 손님 옷을 걸겠대.\n<page>\n이젠 네가 잠시 떠나도 우리끼리 해낼 수 있겠어."
       managerId: campcook
-      yearsToNextEra: 1
-      materials:
-      - itemId: potato
-        quantity: 24
-      - itemId: branch
-        quantity: 12
-      nextFacilities:
-      - plotId: camp-cultivation-extension
-        facilityId: potato_field
+      yearsToNextEra: 2
+      materials: []
+      nextFacilities: []
+    - id: high-water
+      era: 3
+      workshop: 1
+      title: 물이 지나간 자리
+      description: 큰물이 식량을 쓸어 갔다. 남은 도구로 마을을 복구하고 모두가 함께 앉을 식탁을 차리자.
+      managerId: campcook
+      yearsToNextEra: 0
+      materials: []
+      nextFacilities: []

@@ -241,7 +241,8 @@ namespace Workerborn
             if (topic == null)
                 return false;
             foreach (var entry in DialogueTopicsFor(npc))
-                if (entry.Topic == topic || topic.action >= DialogueAction.CampWork && entry.Topic.action == topic.action)
+                if (entry.Topic == topic || topic.action >= DialogueAction.CampWork && entry.Topic.action == topic.action &&
+                    (topic.action != DialogueAction.VillageLife || topic.keyword == entry.Topic.keyword))
                     return true;
             return false;
         }

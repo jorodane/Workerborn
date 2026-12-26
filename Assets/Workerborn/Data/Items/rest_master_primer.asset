@@ -15,7 +15,7 @@ MonoBehaviour:
   id: rest_master_primer
   displayName: 휴식의 달인 입문서
   description: 앉아서 스태미나를 더 빠르게 회복하는 방법을 배웁니다.
-  icon: {fileID: 21300000, guid: 4b0e66002b1cf4f94af2dbf91766a5c0, type: 3}
+  icon: {fileID: 21300028, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}
   worldPrefab: {fileID: 412048366482316108, guid: ea0aa594ce6eb804da99471897f183c5, type: 3}
   width: 1
   height: 1

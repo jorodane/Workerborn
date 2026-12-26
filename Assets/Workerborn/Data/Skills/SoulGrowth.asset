@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   skill: 8
   displayName: 영혼의 성장
-  icon: {fileID: 21300000, guid: e824e3fe42785e929410fb28d93bb5f8, type: 3}
+  icon: {fileID: 21300028, guid: 453b66ee16175a90961b823c6352ed30, type: 3}
   firstUpgradeCost: 1
   costIncreasePerGrade: 1
   rankEffects:

@@ -12,6 +12,8 @@ namespace Workerborn
         public const string Dagger = "hunting_dagger", Meat = "venison";
         public int revision, windbreaks, furnishings, courses, venison, mushrooms, lamps, meals;
         public double nextDinner, nextFuel;
+        public Settlement settlement;
+        public bool missedSupper;
         public bool hunting, reported, barracks, kitchen, relocate, logging, installing;
         public int[] angles = Array.Empty<int>();
         public bool Built => furnishings == Furniture;
@@ -28,7 +30,7 @@ namespace Workerborn
             _ => "벽에 외투 걸기"
         };
 
-        internal bool Valid => revision >= 0 && revision < int.MaxValue && windbreaks is >= 0 and <= 2 && furnishings is >= 0 and <= Furniture &&
+        internal bool Valid => (settlement == null || settlement.Valid) && revision >= 0 && revision < int.MaxValue && windbreaks is >= 0 and <= 2 && furnishings is >= 0 and <= Furniture &&
             courses is >= 0 and <= 3 && meals is >= 0 and <= 3 && double.IsFinite(nextDinner) && double.IsFinite(nextFuel) && venison is >= 0 and <= 100 && mushrooms is >= 0 and <= 100 &&
             lamps is >= 0 and <= 4 && (!installing || logging && lamps < 4) && (angles == null || angles.Length <= Furniture + 4) &&
             (!reported || hunting) && (!logging || ReadyForLight);
@@ -106,6 +108,7 @@ namespace Workerborn
 
         internal bool TryCampAction(string action, int value, FirePoint actor)
         {
+            if (action?.StartsWith("town/", StringComparison.Ordinal) == true) return TryWork(action, value, actor);
             int index = HearthIndex;
             if (!ExtendedCamp || !IsPrologue || (CampStage != CampPhase.Survival && !IsCampSearch) || index < 0 ||
                 !actor.Valid || !actor.Within(fires[index].point, 36) || (!CampMorning && !MakingBeds))

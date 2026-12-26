@@ -1,0 +1,691 @@
+fileFormatVersion: 2
+guid: 453b66ee16175a90961b823c6352ed30
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 21300000
+    second: Ignition
+  - first:
+      213: 21300002
+    second: Warm
+  - first:
+      213: 21300004
+    second: RestMaster
+  - first:
+      213: 21300006
+    second: Burning
+  - first:
+      213: 21300008
+    second: Frost
+  - first:
+      213: 21300010
+    second: Harvesting
+  - first:
+      213: 21300012
+    second: EggGathering
+  - first:
+      213: 21300014
+    second: Fishing
+  - first:
+      213: 21300016
+    second: Woodcutting
+  - first:
+      213: 21300018
+    second: Carving
+  - first:
+      213: 21300020
+    second: UnarmedCombat
+  - first:
+      213: 21300022
+    second: CriticalHit
+  - first:
+      213: 21300024
+    second: Lifting
+  - first:
+      213: 21300026
+    second: Throwing
+  - first:
+      213: 21300028
+    second: SoulGrowth
+  - first:
+      213: 21300030
+    second: HarvestAcquisition
+  - first:
+      213: 21300032
+    second: Lucky
+  - first:
+      213: 21300034
+    second: Mining
+  - first:
+      213: 21300036
+    second: Smithing
+  - first:
+      213: 21300038
+    second: Smelting
+  - first:
+      213: 21300040
+    second: Farming
+  - first:
+      213: 21300042
+    second: Laundry
+  - first:
+      213: 21300044
+    second: Sewing
+  - first:
+      213: 21300046
+    second: Dye
+  - first:
+      213: 21300048
+    second: Dinner
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+  isReadable: 0
+  textureType: 8
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteGenerateFallbackPhysicsShape: 0
+  spritePixelsToUnits: 100
+  spriteMeshType: 0
+  alphaIsTransparency: 1
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Ignition
+      rect:
+        serializedVersion: 2
+        x: 15
+        y: 1014
+        width: 232
+        height: 232
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e0280bf2570c50e58f5715b4e3c500e1
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Warm
+      rect:
+        serializedVersion: 2
+        x: 282
+        y: 1012
+        width: 220
+        height: 222
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8ec1ea9541c05f44bb71db5360d4cf59
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: RestMaster
+      rect:
+        serializedVersion: 2
+        x: 518
+        y: 1027
+        width: 222
+        height: 200
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 39124f794e8751d189d9635cadf8865b
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Burning
+      rect:
+        serializedVersion: 2
+        x: 769
+        y: 1020
+        width: 205
+        height: 224
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3d40e4d4c19d5cf6927fd56bd93108c5
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Frost
+      rect:
+        serializedVersion: 2
+        x: 1001
+        y: 1023
+        width: 239
+        height: 223
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2ded20deb0045280b9ed890bc6c742bb
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Harvesting
+      rect:
+        serializedVersion: 2
+        x: 17
+        y: 769
+        width: 219
+        height: 222
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8b4bc5844e3e5357a7d02b8d3d40621c
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: EggGathering
+      rect:
+        serializedVersion: 2
+        x: 263
+        y: 771
+        width: 226
+        height: 224
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1a40fb35bb675ff6a398125fceb076f0
+      internalID: 21300012
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Fishing
+      rect:
+        serializedVersion: 2
+        x: 513
+        y: 772
+        width: 221
+        height: 222
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 13a27202cadd5faf9011513826ee50f3
+      internalID: 21300014
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Woodcutting
+      rect:
+        serializedVersion: 2
+        x: 757
+        y: 770
+        width: 228
+        height: 225
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f73f2b96c7ca5697a1ade00d4b39872b
+      internalID: 21300016
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Carving
+      rect:
+        serializedVersion: 2
+        x: 999
+        y: 769
+        width: 241
+        height: 226
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6c3643b669a45113b815eb2d9959767f
+      internalID: 21300018
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: UnarmedCombat
+      rect:
+        serializedVersion: 2
+        x: 12
+        y: 511
+        width: 242
+        height: 224
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e225be5a42a250e6ad9b18d3c863d69c
+      internalID: 21300020
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: CriticalHit
+      rect:
+        serializedVersion: 2
+        x: 272
+        y: 521
+        width: 221
+        height: 211
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9f8d1e4a027b5956944a833b5760c13a
+      internalID: 21300022
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Lifting
+      rect:
+        serializedVersion: 2
+        x: 507
+        y: 527
+        width: 229
+        height: 220
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7837db8b9c575f13adbdb55e38b84e8c
+      internalID: 21300024
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Throwing
+      rect:
+        serializedVersion: 2
+        x: 745
+        y: 539
+        width: 239
+        height: 185
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 15bada53ac505d4daccd374df6faa7d5
+      internalID: 21300026
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoulGrowth
+      rect:
+        serializedVersion: 2
+        x: 998
+        y: 522
+        width: 243
+        height: 215
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fbfba3f4898a5a8ca9045bfe7413e71f
+      internalID: 21300028
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: HarvestAcquisition
+      rect:
+        serializedVersion: 2
+        x: 12
+        y: 273
+        width: 213
+        height: 225
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 83761d585747570ba2a04ede666ce96e
+      internalID: 21300030
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Lucky
+      rect:
+        serializedVersion: 2
+        x: 258
+        y: 280
+        width: 246
+        height: 224
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8f399ac58ba6581ca34fc95bb22c2228
+      internalID: 21300032
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Mining
+      rect:
+        serializedVersion: 2
+        x: 508
+        y: 275
+        width: 231
+        height: 206
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5d525305faa35edda829398864071935
+      internalID: 21300034
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Smithing
+      rect:
+        serializedVersion: 2
+        x: 758
+        y: 274
+        width: 240
+        height: 224
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0edaaba617785adf9cfe90f9601d3349
+      internalID: 21300036
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Smelting
+      rect:
+        serializedVersion: 2
+        x: 1008
+        y: 272
+        width: 229
+        height: 230
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5130b03fc1b9506b8f433dc598a4fd39
+      internalID: 21300038
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Farming
+      rect:
+        serializedVersion: 2
+        x: 16
+        y: 18
+        width: 221
+        height: 229
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: aef66ff0f8c25998829d6e144ceab9b1
+      internalID: 21300040
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Laundry
+      rect:
+        serializedVersion: 2
+        x: 257
+        y: 19
+        width: 237
+        height: 229
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b164d307c4d053c5a78d86db2f41ed63
+      internalID: 21300042
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Sewing
+      rect:
+        serializedVersion: 2
+        x: 514
+        y: 23
+        width: 221
+        height: 216
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 91f74ead9da652c08468464687dc57f8
+      internalID: 21300044
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Dye
+      rect:
+        serializedVersion: 2
+        x: 756
+        y: 23
+        width: 228
+        height: 232
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1ca3676d730950ae8e661677097f8c67
+      internalID: 21300046
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Dinner
+      rect:
+        serializedVersion: 2
+        x: 1002
+        y: 20
+        width: 242
+        height: 234
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 00071904540f5db5a2a751cf97b6c5be
+      internalID: 21300048
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: 4190e721333e56079e12fef6764e76be
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      Ignition: 21300000
+      Warm: 21300002
+      RestMaster: 21300004
+      Burning: 21300006
+      Frost: 21300008
+      Harvesting: 21300010
+      EggGathering: 21300012
+      Fishing: 21300014
+      Woodcutting: 21300016
+      Carving: 21300018
+      UnarmedCombat: 21300020
+      CriticalHit: 21300022
+      Lifting: 21300024
+      Throwing: 21300026
+      SoulGrowth: 21300028
+      HarvestAcquisition: 21300030
+      Lucky: 21300032
+      Mining: 21300034
+      Smithing: 21300036
+      Smelting: 21300038
+      Farming: 21300040
+      Laundry: 21300042
+      Sewing: 21300044
+      Dye: 21300046
+      Dinner: 21300048
+  userData:
+  assetBundleName:
+  assetBundleVariant:

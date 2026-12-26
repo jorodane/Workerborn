@@ -379,7 +379,7 @@ namespace Workerborn
         {
             if (count == bubbles.Count) bubbles.Add(new CookingBubble(Hud, controls, style));
             var sprite = glyph == "♨" ? Game.Settings.FindSkill(SkillId.Ignition)?.Icon :
-                item == null ? null : Game.Settings.FindItem(item)?.Icon;
+                item == null ? null : WorkshopIcons.Get(item) ?? Game.Settings.FindItem(item)?.Icon;
             bubbles[count++].Bind(name ?? label, label, glyph, sprite, click, reason,
                 note, material, ml, capacity, begin, release, held);
         }
@@ -433,7 +433,7 @@ namespace Workerborn
                 slot.icon.gameObject.SetActive(true);
                 slot.name.gameObject.SetActive(true);
                 slot.icon.rectTransform.anchoredPosition = new Vector2(18 + width * i, -50);
-                slot.icon.sprite = Game.Settings.FindItem(part.id)?.Icon ??
+                slot.icon.sprite = WorkshopIcons.Get(part.id) ?? Game.Settings.FindItem(part.id)?.Icon ??
                     Game.Settings.FindItem(part.id == VesselContents.Water ? ItemIds.WaterJug : Rules.bowl)?.Icon;
                 slot.name.rectTransform.anchoredPosition = new Vector2(50 + width * i, -50);
                 slot.name.rectTransform.sizeDelta = new Vector2(Mathf.Max(10, width - 34), 29);

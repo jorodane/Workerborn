@@ -86,6 +86,10 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/CharacterNeeds.cs" Link="CharacterNeeds.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/NpcDecisionPolicy.cs" Link="NpcDecisionPolicy.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/CampProjects.cs" Link="CampProjects.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/Settlement.cs" Link="Settlement.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/SettlementStory.cs" Link="SettlementStory.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/Handwork.cs" Link="Handwork.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/HandworkLayout.cs" Link="HandworkLayout.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/CampaignStory.cs" Link="CampaignStory.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageCampaign.Story.cs" Link="VillageCampaign.Story.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/CampaignStoryTests.cs" Link="CampaignStoryTests.cs" />

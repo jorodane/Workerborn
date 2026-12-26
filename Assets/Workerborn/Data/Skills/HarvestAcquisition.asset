@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   skill: 6
   displayName: 수확물 자동 습득
-  icon: {fileID: 21300000, guid: 6d06f4a7222851a89096e1621ccec4d2, type: 3}
+  icon: {fileID: 21300030, guid: 453b66ee16175a90961b823c6352ed30, type: 3}
   firstUpgradeCost: 1
   costIncreasePerGrade: 1
   rankEffects:

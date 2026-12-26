@@ -236,6 +236,7 @@ namespace Workerborn
             Health = HealthLimit;
             RestoreStamina(StaminaLimit);
             LastGuideLife = Life;
+            if (TownActive) DressNewArrival();
             bool learnedSoulGrowth = LearnSkill(SkillId.SoulGrowth);
             return Result(true, $"{Life}번째 생이 시작됐다." + (learnedSoulGrowth ? " 영혼의 성장을 배웠다." : ""));
         }

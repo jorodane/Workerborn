@@ -370,6 +370,8 @@ namespace Workerborn
             if (!CanPostponeMeal(otherSoupMl) || leader != Rules.Story.campLeaderId)
                 return Result(false, "아직 준비할 수 있는 식사가 남아 있다.");
             Supper = CampSupper.Deferred;
+            Camp = Camp.Next();
+            Camp.missedSupper = true;
             return Result(true, null, false);
         }
 

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: timber_contract
   displayName: 목재 납품 계약서
   description: 클릭해 목재 납품 조건을 펼칩니다.
-  icon: {fileID: 21300000, guid: 685f4dd9744f5377b164429972a00d69, type: 3}
+  icon: {fileID: 21300026, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}
   worldPrefab: {fileID: 0}
   width: 1
   height: 1

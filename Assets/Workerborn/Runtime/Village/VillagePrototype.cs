@@ -1407,6 +1407,7 @@ namespace Workerborn
             UpdateVillageCharacters(now);
             UpdateCharacterNeeds();
             RefreshProjects();
+            RefreshSettlement();
             CheckShoreAmbush();
             UpdateCampaignStory();
             UpdateQuestWalk();

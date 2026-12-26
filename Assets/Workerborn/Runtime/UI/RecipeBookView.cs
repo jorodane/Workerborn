@@ -115,7 +115,7 @@ namespace Workerborn
                 var recipe = list.ElementAtOrDefault(index * cards.Length + i);
                 cards[i].gameObject.SetActive(dish == null && recipe != null);
                 if (dish != null || recipe == null) continue;
-                icons[i].sprite = game.Settings.FindItem(recipe.id)?.Icon ??
+                icons[i].sprite = WorkshopIcons.Get(recipe.id) ?? game.Settings.FindItem(recipe.id)?.Icon ??
                     game.Settings.FindItem(recipe.ratios[0].id)?.Icon ?? game.Settings.FindItem(rules.bowl)?.Icon;
                 cards[i].Bind(recipe.title, () => { detail = recipe; Refresh(); });
             }

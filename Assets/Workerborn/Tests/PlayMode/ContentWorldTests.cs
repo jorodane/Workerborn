@@ -1810,7 +1810,7 @@ namespace Workerborn.Tests
             yield return Choose("이 모습 그대로 환생");
             yield return Until(() => !game.State.AwaitingIncarnation && !game.IsWorldTransitioning && !game.InRebirthZone, 8f);
             Assert.That(game.State.HasStartedJourney, Is.True);
-            Assert.That(game.State.EraGoal.id, Is.EqualTo("cultivate-food"));
+            Assert.That(game.State.EraGoal.id, Is.EqualTo("forge-town"));
             Assert.That(game.State.CampFireLit, Is.False);
             Assert.That(game.State.HasWorldProgress("first-camp"), Is.True);
 
@@ -1836,6 +1836,54 @@ namespace Workerborn.Tests
                 }
                 Assert.Fail("Missing story choice: " + label);
             }
+        }
+
+        [UnityTest, Explicit("Run in a graphical Unity Editor with the Game view visible.")]
+        public IEnumerator CaptureSettlementWorkstationsThroughDinner()
+        {
+            yield return TheCompletedCampTriggersTheShoreEncounterAndFirstRebirth();
+            var game = Object.FindFirstObjectByType<VillagePrototype>();
+            var s = game.State;
+            var folder = Path.GetFullPath("Library/WorkerbornCaptures");
+            Directory.CreateDirectory(folder);
+            for (int era = 1; era <= 3; era++)
+            {
+                yield return Until(() => s.TownActive && game.TownSpot(s.NextWork.Site) != null, 8f);
+                while (s.NextWork is { } work)
+                {
+                    yield return null;
+                    var station = game.TownSpot(work.Site);
+                    Assert.That(station, Is.Not.Null, work.Title);
+                    Assert.That(station.Footing, Is.Not.Null, work.Title);
+                    Assert.That(game.QuestTrackingTarget(VillageQuestPage.EraGoal), Is.SameAs(station), work.Title);
+                    Assert.That(game.Worker.WarpTo(station.Footing.Value), Is.True, work.Title);
+                    game.Hud.OpenHandwork(work, station.transform);
+                    yield return new WaitForSecondsRealtime(.65f);
+                    var panel = game.Hud.GetComponentInChildren<WorkshopPanel>();
+                    Assert.That(panel, Is.Not.Null, work.Title);
+                    yield return new WaitForEndOfFrame();
+                    foreach (var label in panel.GetComponentsInChildren<TMP_Text>())
+                        Assert.That(label.isTextTruncated, Is.False, label.text);
+                    var texture = ScreenCapture.CaptureScreenshotAsTexture();
+                    try
+                    {
+                        Assert.That(texture.width, Is.Positive);
+                        File.WriteAllBytes(Path.Combine(folder, $"{era + 1}-{s.Town.step + 1:00}-{work.Id}.png"), texture.EncodeToPNG());
+                    }
+                    finally { Object.Destroy(texture); }
+                    game.Hud.CloseHandwork();
+                    int result = work.Game == Craft.Decide ? 0 : work.Goal;
+                    Assert.That(game.PerformWorld(CampaignAction.HelpCamp, s.WorkCommand(work), result), Is.True, work.Title);
+                }
+                if (era == 3) break;
+                Assert.That(s.TryProposeEraGoal(s.EraGoal.managerId), Is.True);
+                Assert.That(s.TryAdvanceEra(), Is.True);
+                Assert.That(s.TryReceiveEraGoal(), Is.True);
+                Assert.That(s.TryDepartIncarnation(IncarnationDeparture.KeepAppearance), Is.True);
+                Assert.That(s.TryIncarnate(s.LifeLook.GetValueOrDefault()), Is.True);
+                yield return null;
+            }
+            Assert.That(s.DinnerComplete, Is.True);
         }
 
         [UnityTest]

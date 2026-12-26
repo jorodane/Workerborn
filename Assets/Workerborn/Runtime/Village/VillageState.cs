@@ -961,6 +961,7 @@ namespace Workerborn
             Day = day;
             Minute = minute;
             ExpireFires();
+            RunShifts();
             SyncNutrition();
             UpdateLifeDay();
             if (Job == JobStatus.Active && !ActiveJobWindow)

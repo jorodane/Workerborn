@@ -766,6 +766,14 @@ namespace Workerborn
                 return false;
             int day = World.day;
             World.AddMinutes(seconds * rules.MinutesPerSecond);
+            if (World.campProjects?.settlement is { } town && town.era == World.era && town.ShiftDue(World.Clock))
+            {
+                var next = World.campProjects.Next();
+                next.settlement = town.Copy();
+                next.settlement.WorkUntil(World.Clock);
+                World.campProjects = next;
+                SyncConnectedWorld();
+            }
             if (World.fires is { Length: > 0 } sources)
                 foreach (var fire in sources)
                     if (!fire.cooking && fire.expiresAt <= World.Clock)

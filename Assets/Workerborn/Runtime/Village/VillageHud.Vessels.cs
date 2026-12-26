@@ -22,7 +22,7 @@ namespace Workerborn
         // clearing shortcuts or changing the active quest.
         private readonly System.Collections.Generic.Dictionary<CanvasGroup, (float Alpha, bool Raycasts)> kitchenHidden = new();
 
-        internal void FocusKitchen(CookingWindowView window)
+        internal void FocusKitchen(Component window)
         {
             for (int i = 0; i < transform.childCount; i++)
             {
