@@ -544,6 +544,9 @@ namespace Workerborn
             save.lifeLook = profile.character.lifeLook;
             save.appearanceChange = profile.character.appearanceChange;
             save.incarnationDeparture = profile.character.incarnationDeparture;
+            // A delayed position/inventory checkpoint must not erase a conversation
+            // the server just recorded or copy someone else's book into this one.
+            save.neighbours = profile.character.neighbours;
             ApplyWorld(save);
             try
             {

@@ -308,6 +308,10 @@ namespace Workerborn
             {
                 if (state.NextWork is { } work)
                 {
+                    int contact = state.InterviewTarget(work);
+                    if (contact >= 0)
+                        return new[] { new QuestObjective($"{work.Title}  ({town.step + 1}/{town.Count})"),
+                            new QuestObjective($"{NeighbourNote.Name(contact)}  ·  대화하며 좋아하는 것 알아보기") };
                     if (town.supply.InTransit)
                         return new[] { new QuestObjective($"{work.Title}  ({town.step + 1}/{town.Count})"),
                             new QuestObjective($"{Settlement.Name(work.Site)}  ·  {work.Verb}"),
@@ -354,10 +358,14 @@ namespace Workerborn
             }
             if (state.Town is { } village && Begin(VillageQuestPage.Neighbour, village.FavourName, 115, out var neighbour) &&
                 village.Favour is { } favour)
-                Add(neighbour, village.era == 5 ? new[] {
+            {
+                int contact = state.InterviewTarget(favour);
+                Add(neighbour, contact >= 0 ? new[] { new QuestObjective($"{NeighbourNote.Name(contact)}  ·  {favour.Verb}") }
+                    : village.era == 5 ? new[] {
                     new QuestObjective($"물가에 남은 식량 {village.supply.Meals}끼"),
                     new QuestObjective(village.supply.InTransit ? $"{village.supply.name} 운반 중  ·  물가에 짐 풀기" : "평원 짐수레에서 식재료와 땔감 싣기")
                 } : new[] { new QuestObjective($"{Settlement.Name(favour.Site)}  ·  {favour.Verb}") });
+            }
             if (Begin(VillageQuestPage.CampShelter, TitleFor(state,VillageQuestPage.CampShelter,null), 189, out var shelter))
                 Add(shelter, new[] { new QuestObjective(state.Camp.barracks ? state.Camp.Furnishing : "모이라에게 막사 지을 자리 물어보기") });
             if (Begin(VillageQuestPage.CampKitchen, TitleFor(state,VillageQuestPage.CampKitchen,null), 188, out var kitchen))

@@ -12,7 +12,7 @@ namespace Workerborn
         private WorldInteractable shoppingStep;
         private NpcRoutine customer;
         private float shopRetryAt;
-        private float checkoutAt, conversationEndsAt;
+        private float conversationEndsAt;
         private bool checkedOut;
         private ConversationInteraction shoppingInteraction;
         private int personalListing;
@@ -51,13 +51,9 @@ namespace Workerborn
         private bool StartPersonalShopping(int listingId)
         {
             shoppingInteraction = game.StartConversation(character, null, partner: game.Worker, shopping: true);
-            if (shoppingInteraction?.OpenShop() != true)
-            {
-                EndShoppingInteraction();
-                return false;
-            }
+            if (shoppingInteraction == null) return false;
+            shoppingInteraction.AskToTrade();
             personalListing = listingId;
-            personalShopCheckoutAt = Time.time + Mathf.Max(SelectionSeconds, ConversationInteraction.ReadingSeconds(shoppingInteraction.Line));
             nextPersonalShopCheck = Time.time + PersonalShopCooldown;
             return true;
         }
@@ -71,10 +67,24 @@ namespace Workerborn
                 StopPersonalShopping();
                 return false;
             }
-            if (Time.time < personalShopCheckoutAt)
-                return true;
-            if (personalListing > 0 && BuyPersonalStock())
+            if (personalListing < 0)
             {
+                if (Time.time < personalShopCheckoutAt) return true;
+                StopPersonalShopping();
+                return false;
+            }
+            if (shoppingInteraction.ChoiceProgress < 1) return true;
+            if (!shoppingInteraction.HasShop)
+            {
+                var listing = game.State.FindPersonalShopListing(personalListing);
+                if (listing == null || !shoppingInteraction.OpenShop()) { StopPersonalShopping(); return false; }
+                shoppingInteraction.PresentLine(character, $"{listing.Spec.Name} 좀 볼게.");
+                shoppingInteraction.PlanChoice("구매하기", SelectionSeconds);
+                return true;
+            }
+            if (BuyPersonalStock())
+            {
+                shoppingInteraction.EndShoppingChoice(true);
                 personalListing = -1;
                 personalShopCheckoutAt = Time.time + ReceiptSeconds;
                 return true;
@@ -302,10 +312,17 @@ namespace Workerborn
                     StopShopping();
                     return false;
                 }
-                if (!checkedOut && Time.time >= checkoutAt)
+                if (!checkedOut && shoppingInteraction.ChoiceProgress >= 1)
                 {
+                    if (!shoppingInteraction.HasShop)
+                    {
+                        var listing = FindStockOffer(merchant, requestedReserve).Item;
+                        if (listing == null || !shoppingInteraction.OpenShop()) { StopShopping(); return false; }
+                        shoppingInteraction.PlanChoice($"{listing.Spec.Name} 구매하기", SelectionSeconds);
+                        return true;
+                    }
                     checkedOut = true;
-                    BuyStock();
+                    shoppingInteraction.EndShoppingChoice(BuyStock());
                     conversationEndsAt = Time.time + ReceiptSeconds;
                 }
                 if (checkedOut && Time.time >= conversationEndsAt)
@@ -334,7 +351,7 @@ namespace Workerborn
                 return;
             conversation?.End();
             shoppingInteraction = game.StartConversation(character, seller, shopping: true);
-            if (shoppingInteraction?.OpenShop() != true)
+            if (shoppingInteraction == null)
             {
                 StopShopping();
                 return;
@@ -342,12 +359,13 @@ namespace Workerborn
             shop.ChangeState(RoutineState.Serving, keepSeat: true);
             shop.customer = this;
             shoppingStep = null;
-            checkoutAt = Time.time + Mathf.Max(SelectionSeconds, ConversationInteraction.ReadingSeconds(shoppingInteraction.Line));
+            shoppingInteraction.AskToTrade();
             checkedOut = false;
         }
 
-        private void BuyStock()
+        private bool BuyStock()
         {
+            bool bought = false;
             // One trip can fill the requested reserve across several stacks.
             for (int attempt = 0; attempt < 16; attempt++)
             {
@@ -359,7 +377,9 @@ namespace Workerborn
                 if (!shoppingInteraction.TryBuy(item.Id, amount, listingId: listingId) ||
                     character.CharacterState.Inventory.AvailableCount(item.Id) <= before)
                     break;
+                bought = true;
             }
+            return bought;
         }
 
         private void StopShopping()

@@ -308,7 +308,7 @@ namespace Workerborn
 
         private void Update()
         {
-            if (dialogueInteraction?.Counter >= 0) UpdateCounterShot();
+            if (game != null && dialogueInteraction != null) CheckNeighbourDistance();
             if (handworkPanel != null)
             {
                 UpdateHandwork();
@@ -327,6 +327,7 @@ namespace Workerborn
                 }
                 return;
             }
+            TryCustomerGreeting();
             bool hasPointer = WorkerbornInput.TryGetPointerPosition(out var cursor);
             if (hasPointer && !game.AwaitingWorldCommand &&
                 (WorkerbornInput.Pressed("Gameplay/Interact") || WorkerbornInput.Pressed("Camera/OrbitRight")))
@@ -622,6 +623,7 @@ namespace Workerborn
 
         public VillageWindowView OpenWindow(string id)
         {
+            if (id == "shop" && dialogueInteraction?.HasShop != true) return null;
             bool journal = JournalWindowView.TryTab(id, out var tab);
             if (journal)
                 id = "journal";
@@ -882,23 +884,17 @@ namespace Workerborn
             (OpenWindow("plot") as PlotWindowView)?.Show(plot);
         }
 
-        public void OpenShop(VillageInteractable npc)
+        internal void OpenShop(VillageInteractable npc)
         {
-            if (npc != null && dialogueInteraction?.Counter >= 0 && dialogueTarget == npc)
+            if (npc == null || dialogueTarget != npc || dialogueInteraction?.IsActive != true ||
+                !views.TryGetValue("conversation", out var dialogue) || !dialogue.IsOpen) return;
+            if (dialogueInteraction.Counter >= 0)
             {
                 if (dialogueInteraction.OpenShop()) ShowTradeWindows();
                 else { CloseDialogue(); ShowToast("주변에 점원이 없다."); }
                 return;
             }
-            if (!game.State.CommerceOpen || npc == null || !npc.TryGetComponent<HarvestWorker>(out var seller) || seller.IsReplica ||
-                seller.CharacterState.PersonalShopCatalog.Entries.Count == 0 && npc.Definition?.AcceptsPlayerSales != true)
-                return;
-            if (dialogueTarget != npc)
-                OpenDialogue(npc);
-            if (!views.TryGetValue("conversation", out var dialogue) || dialogue is not ConversationWindowView conversation ||
-                !conversation.IsOpen || dialogueInteraction?.OpenShop() != true)
-                return;
-            ShowTradeWindows();
+            if (dialogueInteraction.OpenShop()) ShowTradeWindows();
         }
 
         internal int ShopPrice(string id) => dialogueInteraction?.Counter >= 0 ?

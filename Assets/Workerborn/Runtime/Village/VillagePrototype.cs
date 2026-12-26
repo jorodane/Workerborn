@@ -496,7 +496,7 @@ namespace Workerborn
                 }
                 if (hud.IsSpeakingWith(target))
                     return;
-                if (target.IsRemotePlayer)
+                if (target.IsRemotePlayer && CounterFor(target) < 0)
                 {
                     hud.CloseDialogue();
                     SendConversation(ConversationCommand.Start, target.RemotePlayerId);

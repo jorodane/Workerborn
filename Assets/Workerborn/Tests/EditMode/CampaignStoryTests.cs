@@ -846,9 +846,7 @@ namespace Workerborn.Tests
             Assert.That(Act(WorkSite.Diner, MarketAction.Sweep), Is.False);
             Assert.That(s.TryCampAction(s.WorkCommand(s.NextWork), 0, square), Is.True);
             int before = s.Gold;
-            var layout = new HandworkLayout();
-            layout.DrawMarket(WorkSite.Diner, s, -1, null);
-            Assert.That(layout.Art.Any(row => row.Content?.Contains("+200 G") == true), Is.True);
+            Assert.That(s.Town.market.SweepPay(0), Is.EqualTo(200));
             string ticket = s.MarketCommand(WorkSite.Diner);
             Assert.That(s.TryCampAction(ticket, 0, square), Is.False);
             Assert.That(s.TryCampAction(s.WorkCommand(s.NextWork), 1, s.WorkPoint(WorkSite.Diner)), Is.False);
@@ -863,35 +861,51 @@ namespace Workerborn.Tests
             Assert.That(s.Gold - before, Is.EqualTo(300));
             Assert.That(s.Town.market.jobs, Is.EqualTo(2));
             Assert.That(s.Town.market.visits, Is.EqualTo(old.market.visits));
-            Assert.That(Act(WorkSite.Diner, MarketAction.Taste), Is.False);
-            Assert.That(Act(WorkSite.Diner, MarketAction.OfferA), Is.False);
+            // Retired stall dialogue and sales commands cannot be replayed.
+            Assert.That(Act(WorkSite.Diner, (MarketAction)7), Is.False);
+            Assert.That(Act(WorkSite.Diner, (MarketAction)10), Is.False);
             Assert.That(s.NextWork.Id, Is.EqualTo(Milestone.Listen));
 
             if (s.Minute < 360 || s.Minute >= 1150) s.TrySleep(false);
-            for (int n = 0; n < 80 && !s.Town.market.visits.Any(v => v.shop >= 0 && s.Town.market.Visitor(v.shop, s.WorldMinute) >= 0); n++)
+            // A visiting resident can also be waiting for an absent shopkeeper. We need
+            // both here so the player can take over before making the recommendation.
+            for (int n = 0; n < 144; n++)
+            {
+                int k = MarketState.Index(s.NextWork.Site);
+                if (s.Town.market.Visitor(k, s.WorldMinute) >= 0 && !s.Town.market.Post(k).Away) break;
                 s.AdvanceTime(10);
+            }
             var chosen = s.NextWork.Site;
             int shop = MarketState.Index(chosen);
             int who = s.Town.market.Visitor(shop, s.WorldMinute);
             Assert.That(who, Is.GreaterThanOrEqualTo(0));
-            Assert.That(Act(chosen, MarketAction.Fashion), Is.True);
+            var counter = s.WorkPoint(chosen);
+            Assert.That(s.TryCampAction(s.TalkCommand(who), (int)NeighbourTopic.Fashion, counter), Is.True);
             Assert.That(s.NextWork.Id, Is.EqualTo(Milestone.Listen));
-            Assert.That(Act(chosen, MarketAction.Taste), Is.True);
+            Assert.That(s.TryCampAction(s.TalkCommand(who), (int)NeighbourTopic.CatchUp, counter), Is.True);
             s = VillageState.Restore(s.Export(), s.Rules);
             Assert.That(s.NextWork.Id, Is.EqualTo(Milestone.Recommend));
             Assert.That(s.NextWork.Site, Is.EqualTo(chosen));
             int i = MarketState.Preference(who, shop, s.Day, s.Date);
             int money = s.Town.market.visits[who].purse, price = s.Town.market.Price(i);
-            Assert.That(Act(chosen, MarketAction.OfferA + 1 - i % 2), Is.False);
+            Assert.That(s.TryCampAction(s.RecommendCommand(who, i), i, counter), Is.False);
+            Assert.That(s.TryCampAction(s.ServiceCommand("cover", shop), 0, counter), Is.True);
+            Assert.That(s.TryCampAction(s.RecommendCommand(who, i), i, counter, "stranger"), Is.False);
+            Assert.That(s.TryCampAction(s.RecommendCommand(who, i), i, new FirePoint(1000, 1000)), Is.False);
+            Assert.That(s.TryCampAction(s.RecommendCommand(who, i ^ 1), i ^ 1, counter), Is.False);
             Assert.That(s.Town.market.visits[who].purse, Is.EqualTo(money));
-            Assert.That(Act(chosen, MarketAction.OfferA + i % 2), Is.True);
+            int wallet = s.Gold;
+            string offer = s.RecommendCommand(who, i);
+            Assert.That(s.TryCampAction(offer, i, counter), Is.True);
+            Assert.That(s.Gold - wallet, Is.EqualTo(s.Town.market.SalePay + price * 5 / 100));
             Assert.That(s.Town.market.visits[who].purse, Is.EqualTo(money - price));
-            Assert.That(Act(chosen, MarketAction.OfferA + i % 2), Is.False);
+            Assert.That(s.TryCampAction(offer, i, counter), Is.False);
+            Assert.That(s.TryCampAction(s.RecommendCommand(who, i), i, counter), Is.False);
             Assert.That(s.NextWork.Id, Is.EqualTo(Milestone.Ledger));
             Assert.That(s.TryCampAction(s.WorkCommand(s.NextWork), 0, square), Is.True);
             Assert.That(s.FinalChapterComplete && !s.CanSubmitEraGoal, Is.True);
             Assert.That(Act(WorkSite.Goods, MarketAction.Sweep), Is.True);
-            Assert.That(s.WorkAt(WorkSite.Goods).Game, Is.EqualTo(Craft.Trade));
+            Assert.That(s.WorkAt(WorkSite.Goods).Game, Is.EqualTo(Craft.Service));
             Assert.That(s.Gold - before, Is.EqualTo(s.Town.market.wages));
         }
 
@@ -988,7 +1002,7 @@ namespace Workerborn.Tests
             Assert.That(Toggle(1, "a"), Is.False);
             Assert.That(Toggle(0, "a"), Is.True);
             Assert.That(Toggle(0, "b"), Is.False);
-            Assert.That(s.WorkAt(WorkSite.Diner).Game, Is.EqualTo(Craft.Trade));
+            Assert.That(s.WorkAt(WorkSite.Diner).Game, Is.EqualTo(Craft.Service));
             s.Town.market.RecordSale(0, 11);
             Assert.That(s.TryCampAction(s.ServiceCommand("collect", 0), 0, square, "b"), Is.False);
             Assert.That(s.TryCampAction(s.ServiceCommand("collect", 0), 0, square, "a"), Is.True);
@@ -1024,6 +1038,125 @@ namespace Workerborn.Tests
             Assert.That(m.Post(0).Staffed, Is.EqualTo(!failed));
             Assert.That(m.Post(0).failed == "clerk", Is.EqualTo(failed));
             Assert.That(m.stock[i].sold, Is.EqualTo(!failed && !quiet ? 1 : 0));
+        }
+
+        [Test]
+        public void ARecommendationExpiresWhenTheQuoteChangesOrTheCustomerReturns()
+        {
+            var s = MarketTown();
+            var here = s.WorkPoint(WorkSite.Diner);
+            Assert.That(s.TryCampAction(s.WorkCommand(s.NextWork), 0, s.WorkPoint(WorkSite.Square)), Is.True);
+            var m = s.Town.market;
+            m.Cover(0, s.WorldMinute, "clerk", "점원");
+            m.visits[0] = new MarketVisit { shop = 0, departed = s.WorldMinute - 60, purse = 7000 };
+            int item = MarketState.Preference(0, 0, s.Day, s.Date);
+            m.stock[item].demand = 0;
+            string offer = s.RecommendCommand(0, item);
+            int gold = s.Gold, available = m.Available(item);
+            bool Sell(string quote) => s.TryCampAction(quote, item, here, "clerk");
+            m.stock[item].demand = 3;
+            Assert.That(Sell(offer), Is.False);
+            m.stock[item].demand = 0;
+            m.visits[0].departed += 20;
+            Assert.That(Sell(offer), Is.False);
+            Assert.That(Sell(s.RecommendCommand(0, item ^ 1)), Is.False);
+            Assert.That(s.Gold, Is.EqualTo(gold));
+            Assert.That(m.Available(item), Is.EqualTo(available));
+            Assert.That(m.visits[0].purse, Is.EqualTo(7000));
+            Assert.That(Sell(s.RecommendCommand(0, item)), Is.True);
+        }
+
+        [Test]
+        public void TownBuyersTalkBeforeOrderingAndCheckOutOnlyOnce()
+        {
+            double start = VillageCalendar.Clock(5, 480);
+            var town = Settlement.Start(4, null, start);
+            var calendar = new SeasonalCalendarRules();
+            var m = town.market;
+            int item = MarketState.Preference(0, 0, 5, calendar.DateAt(5));
+            m.visits[0] = new MarketVisit { shop = 0, departed = start, purse = 7000 };
+            Assert.That(m.TryPurchase(0, item), Is.False);
+            town.WorkUntil(start + MarketState.Walk, calendar);
+            Assert.That(m.visits[0].step, Is.EqualTo(CustomerStep.Talking));
+            Assert.That(m.TryPurchase(0, item), Is.False);
+            town.WorkUntil(start + MarketState.Walk + MarketState.Interval, calendar);
+            Assert.That(m.visits[0].step, Is.EqualTo(CustomerStep.Trading));
+            Assert.That(m.TryPurchase(0, item + 2), Is.False);
+            Assert.That(m.stock[item].sold, Is.Zero);
+            town.WorkUntil(start + MarketState.Checkout, calendar);
+            Assert.That(m.visits[0].sold, Is.True);
+            Assert.That(m.TryPurchase(0, item), Is.False);
+            Assert.That(m.stock[item].sold, Is.EqualTo(1));
+            Assert.That(m.wages, Is.Zero);
+        }
+
+        [Test]
+        public void AClerkCannotBuyFromThemselfOrFromAnEmptyCounter()
+        {
+            var s = MarketTown();
+            var here = s.WorkPoint(WorkSite.Diner);
+            var m = s.Town.market;
+            m.Cover(0, s.WorldMinute, "clerk", "점원");
+            s.Inventory.TryAdd(ItemIds.Gold, 10000);
+            s.MarketPosition = id => id == "clerk" ? here : null;
+            bool Buy(string id) => s.TryCampAction(s.CounterCommand(0, 0, -1, false), 1, here, id);
+            Assert.That(Buy("clerk"), Is.False);
+            s.MarketPosition = _ => null;
+            Assert.That(Buy("other"), Is.False);
+            s.MarketPosition = _ => here;
+            Assert.That(Buy("other"), Is.True);
+            Assert.That(s.Inventory.Count(ItemIds.Bread), Is.EqualTo(1));
+        }
+
+        [TestCase("campcook", (int)WorkSite.Store, "mushroom")]
+        [TestCase("campwoodcutter", (int)WorkSite.Wood, "potato")]
+        [TestCase("camphunter", (int)WorkSite.Hearth, "pond_fish")]
+        public void CampFriendsShareTheirFavouriteIngredientAfterGettingAcquainted(string id, int site, string food)
+        {
+            var s = MarketTown();
+            int who = NeighbourNote.Companion(id);
+            s.Rules.FavouriteFoods[who] = food;
+            bool Talk(NeighbourTopic topic) => s.TryCampAction(s.TalkCommand(who), (int)topic, s.WorkPoint((WorkSite)site));
+            Assert.That(Talk(NeighbourTopic.Meal), Is.False);
+            Assert.That(Talk(NeighbourTopic.CatchUp), Is.True);
+            Assert.That(Talk(NeighbourTopic.Rumour), Is.True);
+            Assert.That(Talk(NeighbourTopic.Meal), Is.True);
+            Assert.That(s.LastMessage, Does.Contain(ItemCatalog.Get(food).Name));
+            int page = 0;
+            var layout = new HandworkLayout();
+            layout.DrawNeighbours(s, ref page);
+            Assert.That(layout.Art.Any(mark => mark.Kind == Ink.Picture && mark.Content == food), Is.True);
+            Assert.That(s.Town.market.InterviewCount, Is.Zero);
+        }
+
+        [Test]
+        public void TheNotebookOnlyShowsHeardInformationAndKeepsTheDateOfTheStory()
+        {
+            var s = MarketTown();
+            var layout = new HandworkLayout();
+            int page = 5;
+            bool Printed(string text) => layout.Art.Any(mark => mark.Content == text);
+            Assert.That(layout.DrawNeighbours(s, ref page), Is.EqualTo(1));
+            Assert.That(page, Is.Zero);
+            Assert.That(Printed(NeighbourNote.Name(0)), Is.False);
+            int day = s.Day, fashion = 2 + MarketState.Trend(day, 1);
+            Assert.That(Printed(MarketState.Name(fashion)), Is.False);
+            var home = s.WorkPoint(MarketState.People[0].home);
+            Assert.That(s.TryCampAction(s.TalkCommand(0), (int)NeighbourTopic.Fashion, home), Is.True);
+            s.AdvanceTime(3 * 1440 / s.Rules.MinutesPerSecond);
+            Assert.That(s.Day, Is.EqualTo(day + 3));
+            layout.DrawNeighbours(s, ref page);
+            Assert.That(Printed(MarketState.Name(fashion)), Is.True);
+            Assert.That(Printed(MarketState.Name(fashion ^ 1)), Is.False);
+            Assert.That(Printed(NeighbourNote.Name(0)), Is.True);
+            Assert.That(Printed(NeighbourNote.Name(1)), Is.False);
+            for (int i = 1; i < 7; i++) s.Neighbours[i].conversations = 1;
+            Assert.That(layout.DrawNeighbours(s, ref page), Is.EqualTo(2));
+            Assert.That(Printed(NeighbourNote.Name(6)), Is.False);
+            page = 1;
+            layout.DrawNeighbours(s, ref page);
+            Assert.That(Printed(NeighbourNote.Name(6)), Is.True);
+            Assert.That(Printed(NeighbourNote.Name(0)), Is.False);
         }
 
         [Test]
@@ -1082,6 +1215,24 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void AQuietMarketPointsToAResidentAndLetsUsLearnAtTheirWorkplace()
+        {
+            var s = MarketTown();
+            Assert.That(s.TryCampAction(s.WorkCommand(s.NextWork), 0, s.WorkPoint(WorkSite.Square)), Is.True);
+            Assert.That(s.TryCampAction(s.MarketCommand(WorkSite.Cloth), (int)MarketAction.FillA, s.WorkPoint(WorkSite.Cloth)), Is.True);
+            Assert.That(s.TryCampAction(s.MarketCommand(WorkSite.Goods), (int)MarketAction.Sweep, s.WorkPoint(WorkSite.Goods)), Is.True);
+            Assert.That(s.Town.market.visits.All(visit => visit.shop < 0), Is.True);
+            int who = s.InterviewTarget(s.NextWork);
+            Assert.That(who, Is.EqualTo(0));
+            Assert.That(QuestProgress.EraObjectives(s)[1].Text, Does.Contain(NeighbourNote.Name(who)));
+            Assert.That(s.TryCampAction(s.TalkCommand(who), (int)NeighbourTopic.CatchUp,
+                s.WorkPoint(MarketState.People[who].home)), Is.True);
+            Assert.That(s.NextWork.Id, Is.EqualTo(Milestone.Recommend));
+            Assert.That(s.InterviewTarget(s.NextWork), Is.EqualTo(-1));
+            Assert.That(s.Town.market.visits.All(visit => visit.shop < 0), Is.True);
+        }
+
+        [Test]
         public void EarlyDisplayWorkAndConversationsCountWithoutChangingVisitingHours()
         {
             var s = MarketTown();
@@ -1102,12 +1253,10 @@ namespace Workerborn.Tests
                     int who = m.Visitor(shop, s.WorldMinute);
                     if (who < 0 || m.notes[who] != 0) continue;
                     var site = MarketState.Site(shop);
-                    layout.DrawMarket(site, s, -1, null);
-                    Assert.That(layout.At(705, 585), Is.EqualTo((int)MarketAction.Taste));
-                    Assert.That(layout.At(1214, 68), Is.EqualTo(HandworkLayout.Close));
-                    Assert.That(Act(site, MarketAction.Taste), Is.True);
-                    Assert.That(Act(site, MarketAction.Fashion), Is.True);
-                    Assert.That(Act(site, MarketAction.Budget), Is.True);
+                    bool Chat(NeighbourTopic topic) => s.TryCampAction(s.TalkCommand(who), (int)topic, s.WorkPoint(site));
+                    Assert.That(Chat(NeighbourTopic.CatchUp), Is.True);
+                    Assert.That(Chat(NeighbourTopic.Fashion), Is.True);
+                    Assert.That(Chat(NeighbourTopic.Rumour), Is.True);
                     Assert.That(s.Town.market.visits[who].departed, Is.EqualTo(m.visits[who].departed));
                     Assert.That(s.Town.market.visits[who].purse, Is.EqualTo(m.visits[who].purse));
                     Assert.That(s.Town.market.visits[who].sold, Is.False);
@@ -1121,7 +1270,82 @@ namespace Workerborn.Tests
             Assert.That(s.Town.market.InterviewCount, Is.GreaterThanOrEqualTo(3));
             layout.DrawNotebook(s, -1);
             Assert.That(layout.At(1214, 62), Is.EqualTo(HandworkLayout.Close));
-            Assert.That(layout.Art.Any(x => x.Content?.Contains("판매 수당") == true || x.Content?.Contains("500 Gold") == true), Is.True);
+            Assert.That(layout.Art.Any(x => x.Content?.Contains("판매 수당 500 Gold") == true &&
+                x.Content.Contains("판촉 보너스 판매가의 5%")), Is.True);
+        }
+
+        [Test]
+        public void AConversationAtHomeRecordsOnlyHeardFactsWithoutAJobOrAShopVisit()
+        {
+            var s = MarketTown();
+            var home = s.WorkPoint(WorkSite.Field);
+            var before = s.Export();
+            bool Talk(NeighbourTopic topic) => s.TryCampAction(s.TalkCommand(0), (int)topic, home);
+            Assert.That(s.Neighbours[0].Known, Is.False);
+            Assert.That(s.TryCampAction(s.TalkCommand(0), 0, new FirePoint(-900, 900)), Is.False);
+            Assert.That(s.TryCampAction(s.TalkCommand(99), 0, home), Is.False);
+            Assert.That(Talk(NeighbourTopic.Meal), Is.False);
+            Assert.That(Talk(NeighbourTopic.CatchUp), Is.True);
+            Assert.That(Talk(NeighbourTopic.CatchUp), Is.True);
+            Assert.That(s.Neighbours[0].Familiar, Is.False);
+            Assert.That(Talk(NeighbourTopic.Rumour), Is.True);
+            Assert.That(Talk(NeighbourTopic.Fashion), Is.True);
+            Assert.That(s.Neighbours[0].Familiar, Is.True);
+            Assert.That(Talk(NeighbourTopic.Meal), Is.True);
+            Assert.That(Talk(NeighbourTopic.Colour), Is.True);
+            Assert.That(Talk(NeighbourTopic.Utensils), Is.True);
+            Assert.That(s.Neighbours[0].facts, Is.EqualTo(15));
+            Assert.That(s.Neighbours[1].Known, Is.False);
+            Assert.That(before.neighbours[0].Known, Is.False);
+            Assert.That(s.Town.market.visits, Is.EqualTo(before.campProjects.settlement.market.visits));
+            Assert.That(s.Town.market.jobs, Is.Zero);
+            Assert.That(s.NextWork.Id, Is.EqualTo(Milestone.Hire));
+            int day = s.Day;
+            s = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(s.Neighbours[0].Details(0), Does.Contain("빵"));
+            Assert.That(s.Neighbours[0].rumourDay, Is.EqualTo(day));
+            Assert.That(s.Neighbours[0].fashionDay, Is.EqualTo(day));
+            Assert.That(s.Neighbours[0].Familiar, Is.True);
+        }
+
+        [Test]
+        public void TownWorkIsSharedButConversationsStayWithTheSpeakerAcrossReconnections()
+        {
+            var s = MarketTown();
+            var saved = new CampaignRecord
+            {
+                schema = CampaignRecord.CurrentSchema, worldId = Guid.NewGuid().ToString("N"),
+                world = s.ExportWorld(),
+                profiles = new[]
+                {
+                    new CampaignProfile { identity = "one", id = "one", name = "One", enteredEra = s.Era, character = s.Export() },
+                    new CampaignProfile { identity = "two", id = "two", name = "Two", enteredEra = s.Era, character = s.Export() }
+                }
+            };
+            var sites = new Dictionary<string, string>();
+            var server = new VillageCampaign(s.Rules, sites, 0, 0, saved);
+            var home = s.WorkPoint(MarketState.People[0].home);
+            foreach (string id in new[] { "one", "two" })
+            {
+                Assert.That(server.Connect(id, id, out _), Is.True);
+                var checkpoint = s.Export();
+                checkpoint.playerX = home.x;
+                checkpoint.playerZ = home.z;
+                Assert.That(server.Checkpoint(id, checkpoint), Is.True);
+            }
+            foreach (var topic in new[] { NeighbourTopic.CatchUp, NeighbourTopic.Rumour, NeighbourTopic.Meal })
+                Assert.That(server.Perform("one", CampaignAction.HelpCamp, s.TalkCommand(0), (int)topic, false, out string line),
+                    Is.True, line);
+            Assert.That(server.Checkpoint("one", s.Export()), Is.True);
+            var restored = new VillageCampaign(s.Rules, sites, 0, 0, server.Export());
+            Assert.That(restored.Connect("one", "One", out var first), Is.True);
+            Assert.That(restored.Connect("two", "Two", out var second), Is.True);
+            var a = VillageState.Restore(first.character, s.Rules);
+            var b = VillageState.Restore(second.character, s.Rules);
+            Assert.That(a.Neighbours[0].Familiar, Is.True);
+            Assert.That(a.Neighbours[0].Details(0), Does.Contain("빵"));
+            Assert.That(b.Neighbours[0].Known, Is.False);
+            Assert.That(b.Town.market.InterviewCount, Is.EqualTo(1));
         }
 
         [Test]

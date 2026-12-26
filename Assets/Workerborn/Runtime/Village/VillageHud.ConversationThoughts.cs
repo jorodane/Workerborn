@@ -35,6 +35,7 @@ namespace Workerborn
         private void UpdateConversationThoughts()
         {
             visibleThoughtCounts.Clear();
+            ConversationThoughtView incoming = null;
             for (int i = 0; i < conversationThoughts.Count;)
             {
                 var thought = conversationThoughts[i];
@@ -72,11 +73,15 @@ namespace Workerborn
                 float radius = thought.Rect.rect.width * .5f;
                 point.x = Mathf.Clamp(point.x, bounds.xMin + radius, bounds.xMax - radius - (interaction.Shared ? 0f : 18f));
                 point.y = Mathf.Clamp(point.y, bounds.yMin + radius, bounds.yMax - radius);
+                if (owner == game.Worker && !interaction.IsPeer && hoveredThought == null &&
+                    !string.IsNullOrEmpty(interaction.Line) && FreeToListen())
+                    incoming = thought;
                 thought.Place(point);
                 pickupNames?.IncludeDepth(thought.transform, depth - .001f);
             }
 
-            if (hoveredThought == null || !hoveredThought.isActiveAndEnabled || !hoveredThought.Interaction.CanRead(game.Worker))
+            var preview = hoveredThought ?? incoming;
+            if (preview == null || !preview.isActiveAndEnabled || !preview.Interaction.CanRead(game.Worker))
             {
                 if (conversationPreview != null)
                     conversationPreview.gameObject.SetActive(false);
@@ -89,7 +94,8 @@ namespace Workerborn
             }
             if (conversationPreview.transform.GetSiblingIndex() != CanvasRect.childCount - 1)
                 conversationPreview.transform.SetAsLastSibling();
-            conversationPreview.Show(hoveredThought.Interaction, CanvasRect.InverseTransformPoint(hoveredThought.Rect.position));
+            conversationPreview.Show(preview.Interaction, CanvasRect.InverseTransformPoint(preview.Rect.position),
+                automatic: incoming != null && preview == incoming);
         }
     }
 }

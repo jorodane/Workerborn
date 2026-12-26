@@ -61,10 +61,22 @@ namespace Workerborn
                 return leader;
             var s = State;
             var provider = QuestProvider(page);
+            WorldInteractable TrackWork(WorkOrder task)
+            {
+                var resident = Shopper(s.InterviewTarget(task));
+                if (resident != null && resident.CanInteract) return resident;
+                if (task.Id == Milestone.Recommend && s.Town?.market is { } market)
+                {
+                    int shop = MarketState.Index(task.Site);
+                    if (market.Serving(shop, LegendPlayerId) &&
+                        Shopper(market.Visitor(shop, s.WorldMinute)) is { CanInteract: true } customer) return customer;
+                }
+                return TownSpot(task.Site);
+            }
             switch (page)
             {
                 case VillageQuestPage.Neighbour:
-                    return s.Town?.Favour is { } favour ? TownSpot(favour.Site) : null;
+                    return s.Town?.Favour is { } favour ? TrackWork(favour) : null;
                 case VillageQuestPage.EraGoal:
                     if (!s.HasEraQuest || s.EraGoalProposed || s.AwaitingIncarnation)
                         return null;
@@ -82,7 +94,7 @@ namespace Workerborn
                             if (next.Site >= WorkSite.Offshore && !onIsland) return TownSpot(WorkSite.Wharf);
                             if (next.Site == WorkSite.Wharf && onIsland) return TownSpot(WorkSite.Offshore);
                         }
-                        return TownSpot(next.Site);
+                        return TrackWork(next);
                     }
                     foreach (var row in s.EraGoal.materials)
                         if (s.Inventory.AvailableCount(row.itemId) < s.EraRemainingFor(row) &&

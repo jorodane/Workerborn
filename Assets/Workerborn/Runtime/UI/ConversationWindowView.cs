@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace Workerborn
 {
-    public sealed class ConversationWindowView : VillageWindowView, IPointerClickHandler
+    public sealed partial class ConversationWindowView : VillageWindowView, IPointerClickHandler
     {
         [SerializeField] private TMP_Text speaker;
         [SerializeField] private TMP_Text body;
@@ -169,6 +169,7 @@ namespace Workerborn
         {
             interaction = current;
             npc = current.Target;
+            ResetNeighbourDialogue();
             presentedText = followUp = null;
             waitingForWorldReply = resumeGuideAfterReply = false;
             confirmingRebirth = confirmingEra = false;
@@ -254,7 +255,7 @@ namespace Workerborn
             }
             else if (AdvanceSequence())
                 Refresh();
-            else if (!pagingOnly && replyCount == 0 && !smallTalkOpen && CanLeave)
+            else if (!pagingOnly && !ShowingCustomerChoice && replyCount == 0 && !smallTalkOpen && CanLeave)
                 Leave();
             else
                 return false;
@@ -267,6 +268,7 @@ namespace Workerborn
         {
             if (npc == null || !IsOpen)
                 return;
+            if (TickNeighbourDialogue()) return;
             if (jobWasOpen != (Game.JobFor(npc)?.IsOpen(Game.State) == true) ||
                 (interaction.IsPeer || interaction.WalkQuest != null) && seenConversationVersion != interaction.Version)
                 Refresh();
@@ -449,6 +451,7 @@ namespace Workerborn
         {
             if (visibleChoices.Count == 0) return 0;
             int columns = Mathf.Min(MaximumChoiceColumns, Mathf.Max(1, Mathf.FloorToInt(width / 146f)));
+            if (visibleChoices.Count == 4 && columns == 3) columns = 2;
             int rows = (visibleChoices.Count + columns - 1) / columns;
             const float rowHeight = 42f;
             float bottom = ChoiceOffset + rows * (rowHeight + ChoiceGap);
@@ -498,6 +501,7 @@ namespace Workerborn
             float pop = 1f + remaining * remaining * (2.45f * remaining + 1.45f);
             button.localScale = Vector3.one * Mathf.LerpUnclamped(.18f, 1f, pop);
             button.anchoredPosition = Vector2.LerpUnclamped(start, destination, pop);
+            if (customerChoice != null && button == customerChoice.rectTransform) AnimatePress(button);
         }
 
         private void ShowPageChoices()
@@ -508,9 +512,9 @@ namespace Workerborn
             bool finishedTyping = body.maxVisibleCharacters >= pageEnd;
             visibleChoices.Clear();
             visibleNavigation.Clear();
-            bool back = smallTalkOpen && interaction?.HasSequence != true;
-            bool answers = finishedTyping && !more && replyCount > 0;
-            bool ending = !TrailSpeech && CanLeave && !more && replyCount == 0 && !back;
+            bool back = smallTalkOpen && interaction?.HasSequence != true && !waitingForWorldReply;
+            bool answers = !waitingForWorldReply && finishedTyping && !more && replyCount > 0;
+            bool ending = !ShowingCustomerChoice && !TrailSpeech && CanLeave && !more && replyCount == 0 && !back;
             bool changed = PresentChoice(leave.transform, CanLeave && !ending, visibleNavigation);
             changed |= PresentChoice(goBack.transform, back, visibleNavigation);
             nextPage.GetComponentInChildren<TMP_Text>(true).text = ending ? "끝" : "다음";
@@ -528,6 +532,9 @@ namespace Workerborn
             }
             for (int i = 0; i < replies.Count; i++)
                 changed |= PresentChoice(replies[i].transform, answers && i < replyCount && i / AnswersPerPage == answerPage, visibleChoices);
+            if (customerChoice != null)
+                changed |= PresentChoice(customerChoice.transform, ShowingCustomerChoice && finishedTyping && !more &&
+                    !waitingForWorldReply, visibleChoices);
             if (changed)
                 choicesOpenedAt = Time.unscaledTime;
             LayoutChoices();
@@ -567,9 +574,13 @@ namespace Workerborn
                 replies.Add(view);
             }
             var reply = replies[replyCount++];
+            if (reply.transform.Find("Product") is { } product) product.gameObject.SetActive(false);
+            reply.transform.Find("Answer number").gameObject.SetActive(true);
+            reply.GetComponent<Image>().color = dialogueChoice.GetComponent<Image>().color;
             var label = reply.GetComponentInChildren<TMP_Text>(true);
             if (label != null)
             {
+                label.margin = new Vector4(24, 0, 6, 0);
                 label.textWrappingMode = TextWrappingModes.NoWrap;
                 label.enableAutoSizing = true;
                 label.fontSizeMin = 10f;
@@ -593,12 +604,11 @@ namespace Workerborn
             var job = Game.JobFor(npc);
             jobWasOpen = job?.IsOpen(state) == true;
             seenConversationVersion = interaction.Version;
-            if (interaction.Counter >= 0)
+            if (interaction.Counter >= 0 || npc is MarketKeeper)
             {
                 jobInfo.SetActive(false);
                 RefreshSharing();
-                Reply("물건 보기", () => Hud.OpenShop(npc));
-                ShowLine(interaction.CounterLine, publish: false);
+                NeighbourChoices(state);
                 return;
             }
             if (interaction.IsPeer || interaction.HasSequence)
@@ -621,7 +631,7 @@ namespace Workerborn
             if (smallTalkOpen)
             {
                 AddSmallTalkChoices();
-                ShowLine(presentedText, publish: false);
+                ShowLine(neighbourReply ?? presentedText, publish: neighbourReply != null);
                 return;
             }
             if (atOpening && followUp == null && state.CampMorning && CampConversation(state))
@@ -756,6 +766,8 @@ namespace Workerborn
                     Hud.CloseDialogue();
                     npc.RequestInteraction(Game.Worker);
                 });
+            bool canTrade = Game.State.CommerceOpen && interaction.Partner != null && !interaction.Partner.IsReplica &&
+                (npc.Definition?.AcceptsPlayerSales == true || interaction.Partner.CharacterState.PersonalShopCatalog.Entries.Count > 0);
             bool shopOffered = false;
             foreach (var entry in Game.DialogueTopicsFor(npc))
             {
@@ -766,19 +778,14 @@ namespace Workerborn
                     continue;
                 if (next.action == DialogueAction.Shop)
                 {
+                    if (!canTrade || shopOffered) continue;
                     shopOffered = true;
-                    if (!Game.State.CommerceOpen || interaction.Partner == null || interaction.Partner.IsReplica ||
-                        interaction.Partner.CharacterState.PersonalShopCatalog.Entries.Count == 0 &&
-                        npc.Definition?.AcceptsPlayerSales != true)
-                        continue;
                 }
-                Reply(next.keyword, () => SelectTopic(next));
+                Reply(next.action == DialogueAction.Shop ? "거래하기" : next.keyword, () => SelectTopic(next));
             }
-            if (!shopOffered && Game.State.CommerceOpen && !Game.State.IsRefugeePartyBeforeCamp(VillagePrototype.SubjectId(npc)) &&
-                interaction.Partner != null && !interaction.Partner.IsReplica &&
-                interaction.Partner.CharacterState.PersonalShopCatalog.Entries.Count > 0)
-                Reply("물건 보기", () => Hud.OpenShop(npc));
-            if (HasSmallTalk(SmallTalkTopic.Wellbeing) || HasSmallTalk(SmallTalkTopic.Rumors))
+            if (canTrade && !shopOffered && !Game.State.IsRefugeePartyBeforeCamp(VillagePrototype.SubjectId(npc)))
+                Reply("거래하기", () => Hud.OpenShop(npc));
+            if (CompanionIndex >= 0 || HasSmallTalk(SmallTalkTopic.Wellbeing) || HasSmallTalk(SmallTalkTopic.Rumors))
                 Reply("잡담 나누기", () =>
                 {
                     smallTalkOpen = true;
@@ -788,6 +795,18 @@ namespace Workerborn
 
         private void AddSmallTalkChoices()
         {
+            int who = CompanionIndex;
+            if (who >= 0)
+            {
+                void Ask(string label, NeighbourTopic kind) =>
+                    Reply(label, () => AskNeighbour(who, kind));
+                Ask("안부 묻기", NeighbourTopic.CatchUp);
+                Ask("주변 소문", NeighbourTopic.Rumour);
+                if (Game.State.Town.market != null) Ask("요즘 유행", NeighbourTopic.Fashion);
+                if (Game.State.Neighbours[who].Familiar && Game.State.Rules.FavouriteFoods.ContainsKey(who))
+                    Ask("좋아하는 음식", NeighbourTopic.Meal);
+                return;
+            }
             AddSmallTalkChoice("안부 묻기", SmallTalkTopic.Wellbeing);
             AddSmallTalkChoice("주변 소문", SmallTalkTopic.Rumors);
         }
@@ -797,6 +816,8 @@ namespace Workerborn
             if (!IsOpen || !smallTalkOpen || interaction.HasSequence)
                 return false;
             smallTalkOpen = false;
+            neighbourPage = NeighbourPage.Main;
+            neighbourReply = null;
             Refresh();
             return true;
         }
@@ -1049,6 +1070,11 @@ namespace Workerborn
             if (!waitingForWorldReply)
                 return;
             waitingForWorldReply = false;
+            if (npc is MarketKeeper || smallTalkOpen && CompanionIndex >= 0)
+            {
+                FinishNeighbourReply(success, response);
+                return;
+            }
             if (success && resumeGuideAfterReply)
                 ContinueGuide();
             else if (success)

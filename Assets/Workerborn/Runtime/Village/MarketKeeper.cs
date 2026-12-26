@@ -7,23 +7,21 @@ namespace Workerborn
     internal sealed class MarketKeeper : VillageInteractable
     {
         internal int Shop = -1;
+        internal int Neighbour = -1;
         internal bool Present;
-        public override bool CanInteract => base.CanInteract && Present;
-        public override bool CanTarget => CanInteract;
-        public override bool ShowNameByDefault => CanInteract;
 
         protected override void Interact(HarvestWorker worker)
         {
-            if (CanInteract) worker.Village.ApproachCounter(Shop, false);
+            var game = worker.Village;
+            if (!worker.IsLocallyControlled || game == null) { base.Interact(worker); return; }
+            if (Present && game.AtCounter(Shop) == this) game.ApproachCounter(Shop);
+            else worker.CommandApproach(this, () => game.Hud.OpenDialogue(this));
         }
 
         public override void AddContextActions(VillagePrototype game, List<WorldContextAction> actions)
         {
-            if (!CanInteract) return;
-            actions.Add(new WorldContextAction("대화하기", () => game.ApproachCounter(Shop, false)));
-            if (game.State.Town.MarketWork)
-                actions.Add(new WorldContextAction("아르바이트", () => game.ApproachCounter(Shop, true),
-                    blockedReason: () => game.CoverBlock(Shop)));
+            actions.Add(new WorldContextAction("대화하기", () => RequestInteraction(game.Worker)));
+            if (Present && game.AtCounter(Shop) == this) game.AddStallActions(Shop, actions);
         }
     }
 }

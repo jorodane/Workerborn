@@ -20,14 +20,14 @@ namespace Workerborn
 
         internal VillageInteractable AtCounter(int k)
         {
-            if (!State.TownActive || State.Town.market is not MarketState m || !State.Town.Working) return null;
+            if ((uint)k >= 3 || !State.TownActive || State.Town.market is not MarketState m || !State.Town.Working) return null;
             var site = MarketState.Site(k);
             string id = m.Attendant(k, State.WorkPoint(site), Presence);
             if (id == null || id == LegendPlayerId) return null;
             if (id.Length != 0) return ResolveConversationActor(id)?.GetComponent<VillageInteractable>();
             var start = m.Post(k).vacant ? MarketState.People[MarketState.Relief(k)].home : site;
             return artisans.TryGetValue(start, out var clerk) && clerk.TryGetComponent<MarketKeeper>(out var keeper) &&
-                keeper.CanInteract && (keeper.transform.position - SitePoint(site)).sqrMagnitude <= 11 ? keeper : null;
+                keeper.Present && keeper.CanInteract && (keeper.transform.position - SitePoint(site)).sqrMagnitude <= 11 ? keeper : null;
         }
 
         internal string CoverBlock(int k)
@@ -41,17 +41,67 @@ namespace Workerborn
             return AtCounter(k) == null ? "주변에 점원이 없다." : null;
         }
 
-        internal void ApproachCounter(int k, bool serve)
+        internal int CounterFor(VillageInteractable person)
+        {
+            if (person is MarketKeeper keeper)
+                return keeper.Present && AtCounter(keeper.Shop) == person ? keeper.Shop : -1;
+            if (person != null && person.IsRemotePlayer)
+                for (int k = 0; k < 3; k++) if (AtCounter(k) == person) return k;
+            return -1;
+        }
+
+        internal MarketKeeper Shopper(int who) =>
+            (uint)who < MarketState.People.Length && artisans.TryGetValue(MarketState.People[who].home, out var person)
+                ? person.GetComponent<MarketKeeper>() : null;
+
+        internal void ApproachCounter(int k, System.Action work = null)
         {
             var site = MarketState.Site(k);
-            if (TownSpot(site) is not { } spot || !CounterFooting(spot.transform.position, serve, out var stand)) return;
-            worker.CommandApproachAt(spot, stand, () => OpenStation(site, serve));
+            if (TownSpot(site) is not { } spot) return;
+            if (work != null && worker.InReach(spot.transform.position, 2.7f)) { work(); return; }
+            if (!CounterFooting(spot.transform.position, work != null, out var stand) &&
+                !CounterFooting(spot.transform.position, false, out stand))
+            {
+                hud.ShowToast("가게 가까이 갈 길을 찾지 못했다.");
+                return;
+            }
+            worker.CommandApproachAt(spot, stand, work ?? (() => OpenStation(site)));
+        }
+
+        internal void AddStallActions(int shop, List<WorldContextAction> actions)
+        {
+            if (!State.TownActive || !State.Town.MarketWork || State.Town.market is not MarketState market) return;
+            var post = market.Post(shop);
+            void Run(string verb) => ApproachCounter(shop, () =>
+                PerformWorld(CampaignAction.HelpCamp, State.ServiceCommand(verb, shop), 0));
+            if (!market.Serving(shop, LegendPlayerId))
+                actions.Add(new WorldContextAction("아르바이트", () => Run("cover"), blockedReason: () => CoverBlock(shop)));
+            if (market.Serving(shop, LegendPlayerId) || !post.Staffed && !post.Assigned && !post.Away)
+            {
+                void Task(string title, MarketAction action) => actions.Add(new WorldContextAction(title, () =>
+                    ApproachCounter(shop, () => PerformWorld(CampaignAction.HelpCamp,
+                        State.MarketCommand(MarketState.Site(shop)), (int)action)),
+                    blockedReason: () => State.MarketBlock(shop, action)));
+                Task("매대 청소", MarketAction.Sweep);
+                Task(MarketState.Name(shop * 2) + " 진열", MarketAction.FillA);
+                Task(MarketState.Name(shop * 2 + 1) + " 진열", MarketAction.FillB);
+            }
+            if (post.request > 0 && !post.Taken && post.returning == 0)
+                actions.Add(new WorldContextAction($"{post.Task} · {MarketState.Name(post.item)}", () => Run("pickup"),
+                    blockedReason: () => market.Carrying(LegendPlayerId) >= 0 ? "이미 다른 주문을 들고 있다." :
+                        market.Available(post.item) <= 0 ? "진열대가 비었다." : null));
         }
 
         private void DressMarketStall(Transform root, int shop)
         {
             if (settings.marketStalls == null || shop >= settings.marketStalls.Length) return;
-            Prop(settings.marketStalls[shop], root, Vector3.zero, 2.6f);
+            var frame = Prop(settings.marketStalls[shop], root, Vector3.zero, 2.6f);
+            if (frame != null && frame.TryGetComponent<MeshRenderer>(out var shade) &&
+                frame.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh is { isReadable: true } mesh)
+            {
+                settings.Player?.ToonPalette?.Apply(frame);
+                root.GetComponent<CampWorkSpot>().Awning = new StallAwning(shade, mesh);
+            }
             Prop(settings.campTable, root, Vector3.back * .11f, .7f);
             var counter = root.GetComponent<BoxCollider>();
             counter.size = new Vector3(2.1f, 1f, 1.15f);
@@ -155,6 +205,12 @@ namespace Workerborn
                 float progress = Mathf.Clamp01((returning ? MarketState.Return - elapsed : elapsed) / MarketState.Walk);
                 WalkRoute(actor, route, progress, returning, WorkerMotion.Idle);
             }
+            for (int k = 0; k < MarketState.Clerks.Length; k++)
+                if (sites.TryGetValue(MarketState.Site(k), out var spot) && spot.Awning != null)
+                {
+                    spot.Awning.Attendant = AtCounter(k);
+                    spot.Awning.Customer = Shopper(market.Visitor(k, State.WorldMinute));
+                }
         }
 
         private void WalkRoute(WorkerAnimation actor, Vector3[] route, float progress, bool returning, WorkerMotion action)

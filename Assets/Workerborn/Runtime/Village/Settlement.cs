@@ -47,7 +47,7 @@ namespace Workerborn
         {
             1 => Array.Find(SettlementStory.Jobs, o => o.Id == Milestone.Bake),
             2 => Array.Find(SettlementStory.Jobs, o => o.Id == Milestone.ExtraTool),
-            4 => MarketOrder(new(Milestone.Regulars, WorkSite.Diner, Craft.Trade, "bread", FavourName, "핀",
+            4 => MarketOrder(new(Milestone.Regulars, WorkSite.Diner, Craft.Service, "bread", FavourName, "핀",
                 "어제 왔던 손님이 오늘 다시 오면 좋아하는 걸 기억해 주고 싶어. 세 사람만이라도 같이 적어 볼래?",
                 $"서로 다른 주민의 취향 듣기 ({market.InterviewCount}/3)")),
             5 => supply.InTransit ? RoadSupply.Drop : RoadSupply.Pickup,
@@ -145,6 +145,7 @@ namespace Workerborn
         private WorkOrder MarketOrder(WorkOrder goal)
         {
             double now = market.nextTick - MarketState.Interval;
+            int best = -1, priority = -1;
             for (int k = 0; k < 3; k++)
             {
                 int shop = (MarketState.Index(goal.Site) + k) % 3;
@@ -153,15 +154,20 @@ namespace Workerborn
                 {
                     Milestone.Sweep => market.dust[shop] > 0,
                     Milestone.Display => CanFill(shop * 2) || CanFill(shop * 2 + 1),
-                    Milestone.Listen => who >= 0,
                     Milestone.Regulars => who >= 0 && (market.notes[who] & 7) == 0,
-                    _ => who >= 0 && (market.visits[who].questions & 1) != 0
+                    _ => who >= 0
                 };
-                if (available)
-                    return new(goal.Id, MarketState.Site(shop), Craft.Trade, goal.Icon, goal.Title,
-                        MarketState.Clerks[shop], goal.Line, goal.Verb);
+                if (!available) continue;
+                var p = market.Post(shop);
+                int rank = (p.Staffed ? 4 : p.Away ? 0 : 1) +
+                    (goal.Id == Milestone.Recommend && market.visits[who].greeted ? 2 : 0);
+                if (rank <= priority) continue;
+                best = shop;
+                priority = rank;
             }
-            return goal;
+            if (best < 0) return goal;
+            return new(goal.Id, MarketState.Site(best), Craft.Service, goal.Icon, goal.Title,
+                market.Keeper(best), goal.Line, goal.Verb);
 
             bool CanFill(int i) => market.stock[i].shelf < MarketState.Slots && market.stock[i].store > 0;
         }
@@ -179,8 +185,8 @@ namespace Workerborn
             if (market != null && MarketState.IsShop(site))
             {
                 var shop = MarketState.Index(site);
-                return new(Milestone.Shop, site, Craft.Trade, MarketState.Items[2 * shop], Settlement.Name(site),
-                    MarketState.Clerks[shop], "오늘 가게 사정부터 살펴보자.", "가게 살펴보기");
+                return new(Milestone.Shop, site, Craft.Service, MarketState.Items[2 * shop], Settlement.Name(site),
+                    MarketState.Clerks[shop], "오늘은 누가 가게를 지킬까?", "대화하기");
             }
             if (Favour is { } favour && favour.Site == site) return favour;
             foreach (var job in SettlementStory.Jobs)
@@ -282,7 +288,7 @@ namespace Workerborn
                     food = Math.Min(60, food + 12);
                     return "다 함께 저녁을 먹었다. 모이라의 설계대에 새 도면이 펼쳐져 있다.";
                 case Milestone.MarketBell: return "장이 섰다. 이제 서로의 물건을 사고팔 수 있다.";
-                case Milestone.Hire: return "세 가게에서 한 건씩 일하고 품삯을 받자. 손님이 없을 때는 매대를 돌볼 수 있다.";
+                case Milestone.Hire: return "가게를 맡아 매대를 닦고 물건을 채워 두자.";
                 case Milestone.Ledger: return "첫 단골을 장부에 적었다. 앞으로도 장터에서 일한 만큼 품삯을 받을 수 있다.";
                 case Milestone.Forage:
                     if (!Working) nextMeal = now + 720;
@@ -484,7 +490,7 @@ namespace Workerborn
         {
             var parts = command.Split('/');
             if (!TownActive || parts.Length != 5 || !int.TryParse(parts[3], out int index) || index < 0 || index > (int)WorkSite.Pier ||
-                WorkAt((WorkSite)index) is not WorkOrder order || order.Game is Craft.Trade or Craft.Notebook || WorkCommand(order) != command || !actor.Valid || !actor.Within(WorkPoint(order.Site), 5))
+                WorkAt((WorkSite)index) is not WorkOrder order || order.Game is Craft.Service or Craft.Notebook || WorkCommand(order) != command || !actor.Valid || !actor.Within(WorkPoint(order.Site), 5))
                 return Result(false, "작업 위치와 지금 할 일을 다시 확인하자.");
             if (WorkBlock(order) is string reason) return Result(false, reason);
             if (order.Game == Craft.Decide ? value != 0 && !(value == 1 && order.Alternative != null) : value != order.Goal)

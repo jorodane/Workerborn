@@ -10,19 +10,32 @@ namespace Workerborn
             demand is >= 0 and <= 8 && sold is >= 0 and <= 999999;
     }
 
+    public enum CustomerStep { Approaching, Talking, Trading }
+
     [Serializable]
     public struct MarketVisit
     {
         // A person's trip has one destination and one budget, even if several players are serving.
-        public int hunger, clothing, household, purse, shop, questions, waited;
+        public int hunger, clothing, household, purse, shop, waited;
         public double departed;
-        public bool sold;
+        public bool sold, greeted;
+        public CustomerStep step;
+
+        // The simulation runs even when the shop is off screen. A clerk who comes
+        // back just in time can answer and start trading in the same clock tick.
+        internal void MeetClerk(bool present, bool chooseTrade)
+        {
+            if (!present) { step = CustomerStep.Approaching; return; }
+            if (step == CustomerStep.Approaching) step = CustomerStep.Talking;
+            if (chooseTrade) step = CustomerStep.Trading;
+        }
+
         internal bool Valid => hunger is >= 0 and <= 120 && clothing is >= 0 and <= 120 &&
             household is >= 0 and <= 120 && purse is >= 0 and <= 12000 && shop is >= -1 and < 3 &&
-            waited is >= 0 and <= MarketState.Checkout && questions is >= 0 and <= 7 && departed >= 0 && double.IsFinite(departed);
+            (uint)step <= (uint)CustomerStep.Trading && waited is >= 0 and <= MarketState.Checkout && departed >= 0 && double.IsFinite(departed);
     }
 
-    internal enum MarketAction { Sweep, FillA, FillB, Taste = 7, Fashion, Budget, OfferA, OfferB }
+    internal enum MarketAction { Sweep, FillA, FillB }
 
     [Serializable]
     public sealed partial class MarketState
@@ -52,17 +65,6 @@ namespace Workerborn
             }
         }
         internal bool KnowsCustomers => InterviewCount >= 3;
-        internal string Notebook(int who)
-        {
-            var p = People[who];
-            int n = notes[who];
-            string meal = (n & 1) == 0 ? "식사  ·  미확인" : p.food == 0 ? "빵을 좋아함" : "진한 고기 국물";
-            string cloth = (n & 2) == 0 ? "색  ·  미확인" : p.colour == 0 ? "하늘빛 옷" : "갈색 옷";
-            string tool = (n & 4) == 0 ? "살림  ·  미확인" : p.tool == 0 ? "개인 그릇" : "긴 자루 국자";
-            string style = (n & 8) == 0 ? "유행  ·  미확인" : p.fashion >= 4 ? "유행에 민감" :
-                p.fashion == 0 ? "늘 쓰던 것" : "실용성 우선";
-            return n == 0 ? "아직 이야기를 나누지 못했다." : $"{meal}    /    {cloth}    /    {tool}    /    {style}";
-        }
         public double nextTick;
         internal const int MaxWages = 999999900;
         internal const int BaseSalePay = 400, RegularBonus = 100, DisplayPay = 100;
@@ -144,7 +146,7 @@ namespace Workerborn
         }
 
         internal int Price(int i) => Math.Max(1, ItemCatalog.Get(Items[i]).Price + stock[i].demand / 3 * 100);
-        private static int Trend(int day, int shop) => ((day - 1) / 3 + shop) % 2;
+        internal static int Trend(int day, int shop) => ((day - 1) / 3 + shop) % 2;
         internal string News(int day, VillageDate date) =>
             $"{date.FestivalName ?? date.SeasonName}   ·   요즘은 {Name(Trend(day, 1) + 2)} 차림이 자주 보인다.";
         internal static int Preference(int who, int shop, int day, VillageDate date)
@@ -160,32 +162,35 @@ namespace Workerborn
             return 2 * shop + (score == 0 ? usual : score > 0 ? 1 : 0);
         }
 
-        internal string Answer(int who, MarketAction question, int day, VillageDate date)
+        internal bool Serving(int shop, string player)
         {
-            var v = visits[who];
-            var p = People[who];
-            int preferred = Preference(who, v.shop, day, date);
-            if (question == MarketAction.Budget)
-                return $"오늘 쓸 돈은 {v.purse:N0} Gold야. " + (v.purse < Price(preferred) ? "모자라면 다음에 올게." : "값만 맞으면 지금 사 갈게.");
-            if (question == MarketAction.Fashion)
-            {
-                string trend = p.fashion >= 4 ? "다들 쓰는 걸 보면 나도 한번 써 보고 싶어." :
-                    p.fashion == 0 ? "유행이 바뀌어도 난 늘 쓰던 게 손에 익어." : "유행도 좋지만 내게 맞아야지.";
-                return trend + (date.IsFestival ? $" {date.FestivalName} 때 쓸 거야." : $" 요즘 눈에 띄는 건 {Name(v.shop * 2 + Trend(day, v.shop))} 쪽이네.");
-            }
-            string usual = v.shop switch
-            {
-                0 => p.food == 0 ? "걸어가며 한입씩 먹는 걸 좋아해." : "진한 고기 국물이 제일 좋아.",
-                1 => p.colour == 0 ? "맑은 하늘빛을 좋아해." : "흙 묻은 티가 덜 나는 갈색이 좋아.",
-                _ => p.tool == 0 ? "내 몫은 따로 덜어 먹는 편이야." : "솥 바닥까지 닿는 긴 자루가 편하더라."
-            };
-            return $"{usual} 오늘은 {Name(preferred)} 쪽으로 보여 줄래?";
+            if (string.IsNullOrEmpty(player)) return false;
+            var p = Post(shop);
+            return p.Staffed ? p.staff == player : p.keeper == player;
         }
 
-        internal void Sell(int i, int who, int quote = 0)
+        internal int Visiting(int who, double now)
+        {
+            if ((uint)who >= visits.Length) return -1;
+            int shop = visits[who].shop;
+            return shop >= 0 && Visitor(shop, now) == who ? shop : -1;
+        }
+
+        internal bool CanBuy(int who, int item) => !visits[who].sold && visits[who].shop == item / 2 &&
+            Available(item) > 0 && visits[who].purse >= Price(item);
+
+        internal bool TryPurchase(int who, int i)
         {
             ref var v = ref visits[who];
-            if (quote == 0) quote = Price(i);
+            if (v.step != CustomerStep.Trading || !CanBuy(who, i)) return false;
+            Sell(i, who, Price(i));
+            return true;
+        }
+
+        // Delivery and table orders already reserved their stock at an earlier price.
+        private void Sell(int i, int who, int quote)
+        {
+            ref var v = ref visits[who];
             v.purse -= quote;
             v.sold = true;
             if (i / 2 == 0) v.hunger = 0;
@@ -229,6 +234,7 @@ namespace Workerborn
                 if (v.sold || !town.Working || t < Walk) continue;
                 ref var post = ref posts[v.shop];
                 bool served = Attendant(v.shop, town.Point(Site(v.shop), origin), locate) != null;
+                v.MeetClerk(served, t >= Walk + Interval);
                 v.waited = served ? 0 : Math.Min(Checkout, v.waited + Interval);
                 if (t >= Checkout && !served)
                 {
@@ -246,8 +252,8 @@ namespace Workerborn
                 if (t >= Checkout)
                 {
                     int i = Preference(who, v.shop, day, date);
-                    if (Available(i) > 0 && v.purse >= Price(i)) Sell(i, who);
-                    else if (stock[i].shelf == 0) stock[i].demand = Math.Min(8, stock[i].demand + 2);
+                    if (!TryPurchase(who, i) && stock[i].shelf == 0)
+                        stock[i].demand = Math.Min(8, stock[i].demand + 2);
                 }
             }
             if (!town.Working) return;
@@ -275,8 +281,9 @@ namespace Workerborn
                 if ((town.era > 4 || town.Past(Milestone.Ledger)) && Book(shop, who, now, day, date, tick)) continue;
                 v.shop = shop;
                 v.departed = now;
-                v.questions = v.waited = 0;
-                v.sold = false;
+                v.waited = 0;
+                v.step = CustomerStep.Approaching;
+                v.greeted = v.sold = false;
             }
 
             if (tick % 12 == 0)

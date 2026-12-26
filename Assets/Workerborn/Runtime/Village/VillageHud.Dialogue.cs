@@ -79,6 +79,11 @@ namespace Workerborn
                 IsSpeakingWith(target) && dialogueInteraction is { IsActive: true, WalkQuest: not null } ||
                 game.ReportUnavailableConversation(game.Worker, target))
                 return;
+            if (target is MarketKeeper || target.IsRemotePlayer && game.CounterFor(target) >= 0)
+            {
+                OpenNeighbour(target, false);
+                return;
+            }
             if (target.IsRemotePlayer)
             {
                 game.BeginConversation(game.Worker, target);
@@ -99,14 +104,12 @@ namespace Workerborn
             if (dialogueInteraction == null)
                 return;
             DialogueStartedInReach = inReach;
-            var selected = game.IsDialogueTopicAvailable(target, topic) ? topic : null;
+            var selected = topic?.action != DialogueAction.Shop && game.IsDialogueTopicAvailable(target, topic) ? topic : null;
             if (topic == null && DialogueStartedInReach)
                 game.TryOpenQuestWalk(dialogueInteraction, offeredWalk);
             else if (offeredWalk != null && selected != null)
                 dialogueInteraction.BeginEvent(offeredWalk);
             (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(dialogueInteraction, selected, alreadySpeaking: ongoingWalk);
-            if (selected?.action == DialogueAction.Shop)
-                OpenShop(target);
             if (!ongoingWalk && dialogueInteraction.EventQuest != null)
                 game.SaveGame(false);
         }
@@ -155,7 +158,6 @@ namespace Workerborn
         {
             if (dialogueInteraction == null || DialogueExitBlocked)
                 return;
-            if (dialogueInteraction.Counter >= 0) CloseHandwork();
             bool saveWalk = dialogueInteraction.EventQuest != null;
             if (saveWalk)
             {

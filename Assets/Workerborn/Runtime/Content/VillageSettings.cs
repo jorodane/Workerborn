@@ -286,6 +286,13 @@ namespace Workerborn
                 LuckyChainRadius = Mathf.Clamp(luckyChainRadius, .1f, 30f),
                 LuckyChainStepSeconds = Mathf.Clamp(luckyChainStepSeconds, .08f, .4f)
             };
+            foreach (var resident in residents)
+            {
+                int who = NeighbourNote.Companion(resident.Id);
+                if (who < 0 || resident.Palate?.favorites == null) continue;
+                foreach (var favourite in resident.Palate.favorites)
+                    if (ItemCatalog.Contains(favourite)) { rules.FavouriteFoods[who] = favourite; break; }
+            }
             var recipeIds = new HashSet<string>();
             if (rules.Kitchen != null && !rules.Kitchen.Valid)
                 Debug.LogError("Invalid kitchen, vessel or recipe.", this);

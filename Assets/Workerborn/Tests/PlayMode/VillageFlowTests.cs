@@ -4572,7 +4572,10 @@ namespace Workerborn.Tests
             yield return Until(() => farmer.Routine.Activity == NpcActivity.Shopping, 3f);
             var interaction = buyer.ShoppingConversation;
             Assert.That(game.Worker.ShoppingConversation, Is.SameAs(interaction));
-            Assert.That(interaction.Window, Is.EqualTo(ConversationWindow.PersonalShop));
+            Assert.That(interaction.Window, Is.EqualTo(ConversationWindow.Dialogue));
+            Assert.That(interaction.NpcChoice, Is.EqualTo("거래하기"));
+            yield return Until(() => interaction.Window == ConversationWindow.PersonalShop, 3f);
+            Assert.That(interaction.NpcChoice, Is.EqualTo("구매하기"));
             var sellerThought = game.Hud.GetComponentsInChildren<ConversationThoughtView>(true)
                 .Single(thought => thought.Owner == game.Worker && thought.Interaction == interaction);
             yield return Until(() => sellerThought.gameObject.activeInHierarchy, 2f);
@@ -4725,7 +4728,8 @@ namespace Workerborn.Tests
                 var potato = game.State.Inventory.Entries.Single(entry => entry.ItemId == ItemIds.Potato);
                 var bread = game.State.Inventory.Entries.Single(entry => entry.ItemId == ItemIds.Bread);
                 var seller = game.FindInteraction(VillageRole.Merchant);
-                game.Hud.OpenShop(seller);
+                Assert.That(game.Hud.OpenWindow("shop"), Is.Null);
+                yield return OpenTradeThroughDialogue(seller);
                 yield return null;
                 Canvas.ForceUpdateCanvases();
 
@@ -4899,7 +4903,7 @@ namespace Workerborn.Tests
             {
                 var merchant = game.FindInteraction(VillageRole.Merchant);
                 var quests = game.Hud.OpenWindow("quests");
-                game.Hud.OpenDialogue(merchant, DialogueAction.Shop);
+                yield return OpenTradeThroughDialogue(merchant);
                 Assert.That(game.Hud.IsShopOpen, Is.True);
                 Assert.That(game.Hud.InventoryOpen, Is.True);
                 Assert.That(quests.gameObject.activeSelf, Is.True);
@@ -4913,7 +4917,7 @@ namespace Workerborn.Tests
                 Assert.That(game.Hud.InventoryOpen, Is.True);
                 Assert.That(quests.gameObject.activeSelf, Is.True);
 
-                game.Hud.OpenDialogue(merchant, DialogueAction.Shop);
+                yield return OpenTradeThroughDialogue(merchant);
                 var inventory = UnityEngine.Object.FindFirstObjectByType<InventoryWindowView>();
                 FindButton(inventory.GetComponentInParent<JournalWindowView>(), "닫기").onClick.Invoke();
                 Assert.That(game.Hud.InventoryOpen, Is.False);
@@ -6014,6 +6018,18 @@ namespace Workerborn.Tests
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return null;
             }
+        }
+
+        private IEnumerator OpenTradeThroughDialogue(VillageInteractable seller)
+        {
+            game.Hud.OpenDialogue(seller);
+            Assert.That(game.Hud.IsSpeakingWith(seller), Is.True);
+            Assert.That(game.Hud.IsShopOpen, Is.False);
+            var dialogue = game.Hud.GetComponentInChildren<ConversationWindowView>();
+            yield return Until(() => dialogue.GetComponentsInChildren<Button>().Any(button =>
+                button.GetComponentInChildren<TMP_Text>()?.text == "거래하기"), 4f);
+            FindButton(dialogue, "거래하기").onClick.Invoke();
+            Assert.That(game.Hud.IsShopOpen, Is.True);
         }
 
         private static Button FindButton(Component root, string label) =>

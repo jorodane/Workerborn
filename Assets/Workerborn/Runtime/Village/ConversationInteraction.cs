@@ -259,6 +259,31 @@ namespace Workerborn
             Version++;
         }
 
+        internal bool Invited { get; set; }
+        internal string NpcChoice { get; private set; }
+        private float choiceStarted, choiceEnds;
+        internal float ChoiceProgress => Mathf.InverseLerp(choiceStarted, choiceEnds, Time.time);
+
+        internal void PlanChoice(string label, float duration)
+        {
+            NpcChoice = label;
+            choiceStarted = Time.time;
+            choiceEnds = choiceStarted + duration;
+            Version++;
+        }
+
+        internal void AskToTrade()
+        {
+            PresentLine(Initiator, "잠깐 물건 좀 봐도 될까?");
+            PlanChoice("거래하기", 1.65f);
+        }
+
+        internal void EndShoppingChoice(bool bought)
+        {
+            NpcChoice = null;
+            PresentLine(Initiator, bought ? "고마워. 잘 쓸게!" : "다음에 다시 올게.");
+        }
+
         internal int Counter { get; private set; } = -1;
         private GridInventory displayed;
         private int first = -1, second = -1;
@@ -268,8 +293,8 @@ namespace Workerborn
             SetStoryLock(true);
         }
 
-        internal string CounterLine => Target != null && Target.IsRemotePlayer ? Target.DisplayName :
-            Counter == 0 ? "방금 빵을 꺼냈어. 끝이 바삭한 게 좋아, 아니면 부드러운 쪽이 좋아?" :
+        internal string CounterLine => Target != null && Target.IsRemotePlayer ? game.State.Town.market.Title(Counter) :
+            Counter == 0 ? "빵을 구울 때면 저 골목 끝까지 냄새가 퍼진다니까." :
             Counter == 1 ? "오늘 볕이 좋아서 옷이 잘 말랐어. 이쪽으로 와서 한번 대 봐." :
             "이 그릇은 밑을 조금 더 넓게 깎았어. 이젠 탁자에서 덜 흔들릴 거야.";
 
@@ -297,7 +322,7 @@ namespace Workerborn
                 if (Target == null || game.AtCounter(Counter) != Target) return false;
                 Window = ConversationWindow.MerchantShop;
                 SpeakerName = Target.DisplayName;
-                Line = Target.IsRemotePlayer ? game.State.Town.market.Title(Counter) : CounterLine;
+                Line = CounterLine;
                 return true;
             }
             if (Partner == null || Partner.IsReplica)
@@ -322,7 +347,7 @@ namespace Workerborn
         }
 
         internal bool TryBuy(string itemId, int quantity, bool placeOnCursor = false, int listingId = 0) =>
-            Counter >= 0 ? quantity > 0 && quantity <= MaximumBuy(itemId, listingId, placeOnCursor) &&
+            Counter >= 0 ? HasShop && !IsObserved && quantity > 0 && quantity <= MaximumBuy(itemId, listingId, placeOnCursor) &&
                 game.PerformWorld(CampaignAction.HelpCamp, game.State.CounterCommand(Counter,
                     Array.IndexOf(MarketState.Items, itemId), -1, placeOnCursor), quantity, interruptPlayer: false) :
             HasShop && !IsObserved && Partner != null && !Partner.IsReplica &&
@@ -347,7 +372,7 @@ namespace Workerborn
             ? Initiator.CharacterState.MaximumDirectSale(Partner.CharacterState, entryId,
                 Target.Definition.DirectSaleDemand(Partner.CharacterState, item.ItemId)) : 0;
 
-        internal bool TrySell(int entryId, int quantity) => quantity > 0 && quantity <= MaximumSell(entryId) &&
+        internal bool TrySell(int entryId, int quantity) => HasShop && !IsObserved && quantity > 0 && quantity <= MaximumSell(entryId) &&
             (Counter >= 0 ? game.PerformWorld(CampaignAction.HelpCamp, game.State.CounterCommand(Counter,
                 Array.IndexOf(MarketState.Items, game.State.CarriedItem(entryId).ItemId), entryId, false), quantity, interruptPlayer: false) :
                 game.SellTo(Initiator, Target, entryId, quantity));

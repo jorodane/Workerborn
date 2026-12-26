@@ -10,12 +10,12 @@ namespace Workerborn
     // existing authored functional views instead of a parallel UI implementation.
     public sealed class JournalWindowView : VillageWindowView
     {
-        internal enum Tab { Character, Inventory, Map, Progress, Recipes, System }
+        internal enum Tab { Character, Inventory, Map, Progress, Recipes, Neighbours, System }
         private const float Width = 1200f, Height = 650f;
         private static readonly Color Ink = new Color(.10f,.18f,.23f);
         private static readonly Color Slate = new Color(.22f,.34f,.42f);
-        private readonly RectTransform[] panels = new RectTransform[6];
-        private readonly UiActionView[] tabs = new UiActionView[6];
+        private readonly RectTransform[] panels = new RectTransform[7];
+        private readonly UiActionView[] tabs = new UiActionView[7];
         private RectTransform art;
         private TMP_Text style;
         private CharacterWindowView stats;
@@ -31,6 +31,10 @@ namespace Workerborn
         private RecipeBookView recipes;
         private TMP_Text information;
         private int infoPage;
+        private MarkSurface notebook;
+        private readonly HandworkLayout pages = new();
+        private UiActionView previousNotes, nextNotes;
+        private int notePage;
         internal Tab Selected { get; private set; }
 
         internal static bool TryTab(string id, out Tab tab)
@@ -40,6 +44,7 @@ namespace Workerborn
                 case "character": case "skills": tab = Tab.Character; return true;
                 case "inventory": tab = Tab.Inventory; return true;
                 case "quests": case "map": tab = Tab.Map; return true;
+                case "neighbours": tab = Tab.Neighbours; return true;
                 case "recipes": tab = Tab.Recipes; return true;
                 case "progress": tab = Tab.Progress; return true;
                 case "system": case "settings": tab = Tab.System; return true;
@@ -73,11 +78,11 @@ namespace Workerborn
         {
             base.Bind(game,hud);
             style=hud.Library.ActionButton.GetComponentInChildren<TMP_Text>(true);
-            string[] titles={"스텟 · 스킬","소지품","퀘스트 · 지도","세계 일지","조리법","시스템"};
+            string[] titles={"스텟 · 스킬","소지품","퀘스트 · 지도","세계 일지","조리법","마을 수첩","시스템"};
             for(int i=0;i<tabs.Length;i++)
             {
                 Tab tab=(Tab)i;
-                tabs[i]=VillageUiElements.Button(hud,art,titles[i],82f+i*168f,12f,158f,34f);
+                tabs[i]=VillageUiElements.Button(hud,art,titles[i],28f+i*152f,12f,143f,34f);
                 panels[i]=VillageUiElements.Rect(titles[i]+" panel", art,16f,60f,Width-32f,Height-76f);
                 panels[i].gameObject.SetActive(false);
                 tabs[i].Bind(titles[i],()=>Select(tab));
@@ -102,6 +107,15 @@ namespace Workerborn
                 recipes = new RecipeBookView(Game,Hud,panels[index],style);
                 recipes.Root.anchoredPosition = new Vector2(275,-52);
                 recipes.Root.localScale = Vector3.one * 1.2f;
+            }
+            else if(tab==Tab.Neighbours && notebook==null)
+            {
+                var panel = panels[index];
+                notebook = new MarkSurface(VillageUiElements.Rect("Notebook", panel, 0, 0, 1168, 574), Hud, Game.Settings);
+                previousNotes = VillageUiElements.Button(Hud, panel, "Previous neighbours", 200, 518, 54, 35);
+                nextNotes = VillageUiElements.Button(Hud, panel, "Next neighbours", 359, 518, 54, 35);
+                previousNotes.Bind("‹", () => { notePage--; Refresh(); });
+                nextNotes.Bind("›", () => { notePage++; Refresh(); });
             }
             else if(tab==Tab.System && system==null)BuildSystem();
             for(int i=0;i<panels.Length;i++)
@@ -257,6 +271,12 @@ namespace Workerborn
                 case Tab.Map:quests?.Refresh();break;
                 case Tab.Recipes:recipes?.Refresh();break;
                 case Tab.Progress:progressView?.Refresh();break;
+                case Tab.Neighbours:
+                    int count = pages.DrawNeighbours(Game.State, ref notePage);
+                    notebook.Draw(pages.Art);
+                    previousNotes.gameObject.SetActive(notePage > 0);
+                    nextNotes.gameObject.SetActive(notePage + 1 < count);
+                    break;
                 case Tab.System:system?.Refresh();settings?.Refresh();RefreshInformation();break;
             }
         }

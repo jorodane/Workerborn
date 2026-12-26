@@ -87,6 +87,7 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/NpcDecisionPolicy.cs" Link="NpcDecisionPolicy.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/CampProjects.cs" Link="CampProjects.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageMarket.cs" Link="VillageMarket.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/NeighbourNote.cs" Link="NeighbourNote.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Market.cs" Link="VillageState.Market.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/HandworkLayout.Market.cs" Link="HandworkLayout.Market.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/MarketService.cs" Link="MarketService.cs" />

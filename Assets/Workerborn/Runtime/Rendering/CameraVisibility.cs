@@ -174,6 +174,8 @@ namespace Workerborn
             {
                 if (target == null || rig != null && target == rig.KitchenFocus || !target.CanInteract || target.GetComponent<CapsuleCollider>() != null)
                     continue;
+                if (target is CampWorkSpot { Awning: { } shade } && shade.Obstructs(position, player.position))
+                    hidden.Add(shade.Frame);
                 var renderers = target.GetComponentsInChildren<Renderer>();
                 Bounds bounds = default;
                 bool found = false;
@@ -277,17 +279,13 @@ namespace Workerborn
                 return;
             Restore();
             var hearth = rig != null ? rig.KitchenFocus : null;
-            var counter = rig != null ? rig.CounterFocus : null;
             foreach (var pair in states)
                 if (pair.Key != null && pair.Value.Opacity < 1 &&
-                    (hearth == null || !pair.Key.transform.IsChildOf(hearth.transform)) &&
-                    (counter == null || !pair.Key.transform.IsChildOf(counter)))
+                    (hearth == null || !pair.Key.transform.IsChildOf(hearth.transform)))
                     ApplyProperties(pair.Key, pair.Value.Opacity);
-            // Both close-ups use the worker's eyes. Restore the model for all other cameras.
-            if (counter == null && hearth == null) return;
-            if (hearth != null)
-                foreach (var part in hearth.Stand)
-                    if (part != null) ApplyProperties(part, 0f);
+            if (hearth == null) return;
+            foreach (var part in hearth.Stand)
+                if (part != null) ApplyProperties(part, 0f);
             if (player == null) return;
             var vessel = player.GetComponent<WorkerAnimation>()?.HeldVesselRoot;
             player.GetComponentsInChildren(false, cookRenderers);

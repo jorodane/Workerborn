@@ -1854,13 +1854,28 @@ namespace Workerborn.Tests
                     yield return null;
                     if (work.Id == Milestone.Listen)
                     {
+                        var resident = game.Shopper(s.InterviewTarget(work));
+                        Assert.That(game.QuestTrackingTarget(VillageQuestPage.EraGoal), Is.SameAs(resident));
+                        Assert.That(game.Worker.WarpTo(resident.transform.position + Vector3.right), Is.True);
+                        game.Hud.OpenDialogue(resident);
+                        var chat = game.Hud.GetComponentInChildren<ConversationWindowView>();
+                        yield return Until(() => ButtonFor(chat, "안부 묻기") != null, 3);
+                        Assert.That(ButtonFor(chat, "판촉하기"), Is.Null);
+                        ButtonFor(chat, "안부 묻기").onClick.Invoke();
+                        yield return Until(() => s.NextWork.Id == Milestone.Recommend, 3);
+                        game.Hud.CloseDialogue();
+                        continue;
+                    }
+                    if (work.Id == Milestone.Recommend)
+                    {
                         if (s.Minute < 360 || s.Minute >= 1150) s.TrySleep(false);
                         for (int i = 0; i < 144; i++)
                         {
                             work = s.NextWork;
                             var m = s.Town.market;
                             int visitor = m.Visitor(MarketState.Index(work.Site), s.WorldMinute);
-                            if (visitor >= 0 && s.WorldMinute - m.visits[visitor].departed < MarketState.Checkout - 15) break;
+                            if (visitor >= 0 && !m.Post(MarketState.Index(work.Site)).Away &&
+                                s.WorldMinute - m.visits[visitor].departed < MarketState.Checkout - 20) break;
                             s.AdvanceTime(10f);
                         }
                         yield return null;
@@ -1870,8 +1885,55 @@ namespace Workerborn.Tests
                     Assert.That(station.Footing, Is.Not.Null, work.Title);
                     Assert.That(game.QuestTrackingTarget(VillageQuestPage.EraGoal), Is.SameAs(station), work.Title);
                     Assert.That(game.Worker.WarpTo(station.Footing.Value), Is.True, work.Title);
-                    if (work.Game == Craft.Trade) s.Town.market.Release(game.LegendPlayerId);
-                    game.Hud.OpenHandwork(work, station.transform, work.Game == Craft.Trade);
+                    if (work.Game == Craft.Service)
+                    {
+                        int shop = MarketState.Index(work.Site);
+                        int who = s.Town.market.Visitor(shop, s.WorldMinute);
+                        s.Town.market.Release(game.LegendPlayerId);
+                        if (work.Id is Milestone.Sweep or Milestone.Display)
+                        {
+                            Assert.That(station.Awning, Is.Not.Null);
+                            var center = station.transform.position;
+                            Assert.That(station.Awning.Obstructs(center + 5 * Vector3.up, center), Is.True);
+                            Assert.That(station.Awning.Obstructs(center + Vector3.up * 1.45f + Vector3.back * 4,
+                                center + Vector3.back * 2), Is.False);
+                            if (game.AtCounter(shop) != null)
+                            {
+                                station.Use();
+                                yield return Until(() => game.Hud.IsDialogueOpen, 2);
+                                var dialogue = game.Hud.GetComponentInChildren<ConversationWindowView>();
+                                yield return Until(() => ButtonFor(dialogue, "거래하기") != null, 3);
+                                Assert.That(game.Hud.IsShopOpen, Is.False);
+                                ButtonFor(dialogue, "거래하기").onClick.Invoke();
+                                Assert.That(game.Hud.IsShopOpen, Is.True);
+                                game.Hud.CloseDialogue();
+                            }
+                            int action = work.Id == Milestone.Sweep ? (int)MarketAction.Sweep :
+                                (int)(s.Town.market.stock[2 * shop].shelf < MarketState.Slots ? MarketAction.FillA : MarketAction.FillB);
+                            Assert.That(game.PerformWorld(CampaignAction.HelpCamp, s.MarketCommand(work.Site), action), Is.True);
+                        }
+                        else
+                        {
+                            Assert.That(who, Is.GreaterThanOrEqualTo(0));
+                            Assert.That(game.PerformWorld(CampaignAction.HelpCamp, s.ServiceCommand("cover", shop), 0), Is.True);
+                            var customer = game.Shopper(who);
+                            Assert.That(game.QuestTrackingTarget(VillageQuestPage.EraGoal), Is.SameAs(customer));
+                            game.Hud.OpenDialogue(customer);
+                            var dialogue = game.Hud.GetComponentInChildren<ConversationWindowView>();
+                            yield return Until(() => ButtonFor(dialogue, "판촉하기") != null, 3);
+                            ButtonFor(dialogue, "판촉하기").onClick.Invoke();
+                            int item = MarketState.Preference(who, shop, s.Day, s.Date);
+                            string label = $"{MarketState.Name(item)}  {s.Town.market.Price(item):N0} G";
+                            yield return Until(() => ButtonFor(dialogue, label) != null, 3);
+                            ButtonFor(dialogue, label).onClick.Invoke();
+                            Assert.That(s.Town.market.served, Is.False);
+                            yield return Until(() => s.Town.market.served, 4);
+                            game.Hud.CloseDialogue();
+                        }
+                        Assert.That(game.Hud.GetComponentInChildren<WorkshopPanel>(), Is.Null);
+                        continue;
+                    }
+                    game.Hud.OpenHandwork(work, station.transform);
                     yield return new WaitForSecondsRealtime(.65f);
                     var panel = game.Hud.GetComponentInChildren<WorkshopPanel>();
                     Assert.That(panel, Is.Not.Null, work.Title);
@@ -1893,20 +1955,6 @@ namespace Workerborn.Tests
                     }
                     finally { Object.Destroy(texture); }
                     game.Hud.CloseHandwork();
-                    if (work.Game == Craft.Trade)
-                    {
-                        int shop = MarketState.Index(work.Site);
-                        int who = s.Town.market.Visitor(shop, s.WorldMinute);
-                        MarketAction action = work.Id switch
-                        {
-                            Milestone.Sweep => MarketAction.Sweep,
-                            Milestone.Display => MarketAction.FillA,
-                            Milestone.Listen => MarketAction.Taste,
-                            _ => MarketAction.OfferA + MarketState.Preference(who, shop, s.Day, s.Date) % 2
-                        };
-                        Assert.That(game.PerformWorld(CampaignAction.HelpCamp, s.MarketCommand(work.Site), (int)action), Is.True, work.Title);
-                        continue;
-                    }
                     int result = work.Game == Craft.Decide ? 0 : work.Goal;
                     Assert.That(game.PerformWorld(CampaignAction.HelpCamp, s.WorkCommand(work), result), Is.True, work.Title);
                 }

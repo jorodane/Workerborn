@@ -117,16 +117,12 @@ namespace Workerborn
                     town.market.Title(MarketState.Index(site)) : Settlement.Name(site);
                 spot.Verb = order?.Title;
                 spot.Use = order == null ? null : () => OpenStation(site);
-                if (order?.Game == Craft.Trade)
+                if (order?.Game == Craft.Service)
                 {
                     int k = MarketState.Index(site);
-                    bool mine = town.market.Post(k).staff == LegendPlayerId || town.market.Post(k).keeper == LegendPlayerId;
-                    spot.Verb = mine ? "매대 돌보기" : "말 걸기";
-                    spot.Use = () => OpenStation(site, mine);
-                    spot.AlternateVerb = "아르바이트";
-                    spot.Alternate = town.MarketWork && !mine ? () => ApproachCounter(k, true) : null;
-                    spot.AlternateBlocked = () => CoverBlock(k);
-                    if (CounterFooting(spot.transform.position, mine, out var stand)) spot.Footing = stand;
+                    spot.Shop = k;
+                    spot.Verb = "대화하기";
+                    if (CounterFooting(spot.transform.position, false, out var stand)) spot.Footing = stand;
                 }
                 if (town.market != null && !MarketState.IsShop(site))
                 {
@@ -235,17 +231,20 @@ namespace Workerborn
                 && side * (stand.z - center.z) > 1.2f && (center - stand).sqrMagnitude < 9;
         }
 
-        private void OpenStation(WorkSite site, bool serve = false)
+        private void OpenStation(WorkSite site)
         {
             if (hud.WorldActionsLocked || hud.IsDialogueOpen || AwaitingWorldCommand || IsWorldTransitioning ||
                 State.WorkAt(site) is not WorkOrder order || TownSpot(site) == null) return;
-            if (order.Game == Craft.Trade)
+            if (order.Game == Craft.Service)
             {
                 int k = MarketState.Index(site);
-                if (!serve && AtCounter(k) == null) { hud.ShowToast("주변에 점원이 없다."); return; }
-                if (serve && CoverBlock(k) is string reason) { hud.ShowToast(reason); return; }
+                var person = AtCounter(k);
+                if (person == null)
+                    hud.ShowToast(State.Town.market.Serving(k, LegendPlayerId) ? "지금은 내가 가게를 맡고 있다." : "주변에 점원이 없다.");
+                else hud.OpenDialogue(person);
+                return;
             }
-            hud.OpenHandwork(order, sites[site].transform, serve);
+            hud.OpenHandwork(order, sites[site].transform);
         }
 
         private void AddArtisan(WorkSite place, string title, int seed)
@@ -267,10 +266,11 @@ namespace Workerborn
             {
                 motion.UseDefaultGestures(settings);
                 artisans.Add(place, motion);
-                if (State.Town?.market != null && (MarketState.IsShop(place) || place is WorkSite.Field or WorkSite.Tailor or WorkSite.Forge))
+                if (NeighbourNote.Index(title) >= 0)
                 {
                     var clerk = root.gameObject.AddComponent<MarketKeeper>();
-                    clerk.Initialize(VillageRole.Merchant, title, "");
+                    clerk.Neighbour = NeighbourNote.Index(title);
+                    clerk.Initialize(MarketState.IsShop(place) ? VillageRole.Merchant : VillageRole.Resident, title, "");
                     var hit = root.gameObject.AddComponent<CapsuleCollider>();
                     hit.isTrigger = true;
                     hit.center = Vector3.up * .8f;

@@ -4,7 +4,92 @@ namespace Workerborn
 {
     internal sealed partial class HandworkLayout
     {
-        internal const int Collect = 20, Role = 30, Pickup = 40;
+        // Journal coordinates are relative to its 1168 x 574 page, independent of the town hall.
+        internal int DrawNeighbours(VillageState state, ref int page)
+        {
+            Art.Clear();
+            taps.Clear();
+            const uint InkBlue = 0x183443ff, Quiet = 0x475b60ff, Teal = 0x116559ff, Leaf = 0xe4eeeaFF;
+            const int perPage = 6;
+            var notes = state.Neighbours;
+            int known = 0, fashion = -1;
+            var history = new System.Collections.Generic.List<int>();
+            for (int i = 0; i < notes.Length; i++)
+            {
+                var note = notes[i];
+                if (!note.Known) continue;
+                known++;
+                if (note.fashionDay > 0 && (fashion < 0 || notes[fashion].fashionDay < note.fashionDay)) fashion = i;
+                if (note.rumourDay > 0) history.Add(i);
+            }
+            int count = Math.Max(1, (known + perPage - 1) / perPage);
+            page = Math.Clamp(page, 0, count - 1);
+            Bar(0, 0, 610, 574, 0xf7f1dfff);
+            Bar(0, 0, 610, 4, Teal);
+            Text("만난 사람들", 24, 14, 292, 38, 23, InkBlue, -1);
+            Text($"{known}명", 420, 14, 162, 38, 18, Teal, 1);
+            if (known == 0)
+                Text("이웃과 이야기를 나누며 알게 된 것들을 적어 두자.", 38, 221, 532, 83, 19, Quiet);
+            int index = 0;
+            for (int i = 0; i < notes.Length; i++)
+            {
+                var note = notes[i];
+                if (!note.Known) continue;
+                int row = index++ - page * perPage;
+                if (row < 0 || row >= perPage) continue;
+                int y = 60 + 74 * row;
+                if (note.Familiar) Bar(12, y, 586, 71, Leaf);
+                Bar(22, y, 564, 1, 0x84918d68);
+                Text(NeighbourNote.Name(i), 26, y + 6, 93, 29, 20, InkBlue, -1);
+                Text(note.Familiar ? "친해진 이웃" : "안면이 있는 사이", 120, y + 6, 210, 29, 15, Teal, -1);
+                string details = note.Details(i);
+                if (i >= NeighbourNote.FirstCompanion && (note.facts & 1) != 0 &&
+                    state.Rules.FavouriteFoods.TryGetValue(i, out string favourite))
+                {
+                    details = ItemCatalog.Get(favourite).Name;
+                    Icon(favourite, 468, y + 3, 29);
+                }
+                Text(details, 26, y + 34, 558, 32, 17, Quiet, -1);
+                if (i >= MarketState.People.Length) continue;
+                var person = MarketState.People[i];
+                if ((note.facts & 1) != 0) Icon(MarketState.Items[person.food], 468, y + 3, 29);
+                if ((note.facts & 2) != 0) Icon(MarketState.Items[2 + person.colour], 512, y + 3, 29);
+                if ((note.facts & 4) != 0) Icon(MarketState.Items[4 + person.tool], 556, y + 3, 29);
+            }
+            if (count > 1) Text($"{page + 1} / {count}", 260, 517, 92, 36, 17, InkBlue);
+            Bar(625, 0, 543, 152, 0x1c3d47ff);
+            Text("요즘 유행", 647, 13, 270, 35, 21, Gold, -1);
+            if (fashion < 0) Text("아직 들은 이야기가 없다.", 647, 58, 490, 60, 18, Muted, -1);
+            else
+            {
+                int day = notes[fashion].fashionDay;
+                int product = 2 + MarketState.Trend(day, 1);
+                bool current = (state.Day - 1) / 3 == (day - 1) / 3;
+                Text(current ? "최근 소식" : "지난 유행", 968, 14, 175, 34, 16, current ? Sea : Muted, 1);
+                Icon(MarketState.Items[product], 646, 55, 77);
+                Text(MarketState.Name(product), 741, 52, 397, 39, 22, Paper, -1);
+                Text($"{state.Rules.Calendar.DateAt(day).Title}   ·   {NeighbourNote.Name(fashion)}에게 들음", 741, 93, 400, 34, 16, Muted, -1);
+            }
+            Bar(625, 166, 543, 408, 0xeee6d2ff);
+            Text("마을에 도는 소문", 647, 178, 310, 40, 21, InkBlue, -1);
+            if (history.Count == 0) Text("아직 들은 소문이 없다.", 647, 301, 493, 54, 18, Quiet);
+            history.Sort((a,b) => notes[b].rumourDay.CompareTo(notes[a].rumourDay));
+            int shown = 0, seen = 0;
+            foreach (int i in history)
+            {
+                int key = notes[i].rumour;
+                if ((seen & (1 << key)) != 0) continue;
+                seen |= 1 << key;
+                int y = 224 + 112 * shown++;
+                Bar(647, y, 495, 1, 0x84918d78);
+                Text($"{NeighbourNote.Name(i)}   ·   {state.Rules.Calendar.DateAt(notes[i].rumourDay).Title}", 647, y + 7, 494, 31, 16, Teal, -1);
+                Text(NeighbourNote.News(key), 647, y + 37, 494, 64, 18, InkBlue, -1);
+                if (shown == 3) break;
+            }
+            return count;
+        }
+
+        internal const int Collect = 20, Role = 30;
         internal void DrawNotebook(VillageState state, int highlighted, string player = "single-player", bool manage = false)
         {
             Art.Clear();
@@ -12,8 +97,8 @@ namespace Workerborn
             hover = highlighted;
             var market = state.Town.market;
             Card(95, 58, 1056, 604);
-            Text("단골 수첩", 136, 87, 265, 45, 30, Gold, -1);
-            Text(market.News(state.Day, state.Date), 440, 92, 664, 38, 19, Muted, 1);
+            Text("장터 장부", 136, 87, 265, 45, 30, Gold, -1);
+            Text($"일감 {market.jobs:N0}건   ·   받은 품삯 {market.wages:N0} Gold", 440, 92, 664, 38, 19, Muted, 1);
             Bubble(Close, 1214, 62, 54, null, "닫기", false, "×");
             for (int k = 0; k < 3; k++)
             {
@@ -48,127 +133,22 @@ namespace Workerborn
                 }
                 else Text(p.Assigned ? $"{market.Keeper(k)} · {Settlement.Name(p.Stop(k))}" : "공동 매대 · 매출의 3%", x + 132, 254, 174, 40, 14, Paper);
             }
-            Text("평소의 취향", 137, 332, 263, 29, 20, Sea, -1);
+            Text("오늘의 일감", 137, 332, 263, 29, 20, Sea, -1);
             Text($"취향을 들은 이웃   {market.InterviewCount}명", 747, 332, 357, 29, 17, Sea, 1);
-            for (int i = 0; i < MarketState.People.Length; i++)
+            for (int k = 0; k < 3; k++)
             {
-                int y = 368 + i * 44;
+                int y = 371 + k * 68;
+                var post = market.Post(k);
                 Bar(137, y, 970, 1, 0x557b8a99);
-                Text(MarketState.People[i].name, 144, y + 4, 108, 38, 19, Gold, -1);
-                Text(market.Notebook(i), 264, y + 4, 825, 38, 17, market.notes[i] == 0 ? Muted : Paper, -1);
+                Text(market.Title(k), 144, y + 4, 208, 58, 18, Gold, -1);
+                string line = post.request > 0 && post.returning == 0 ?
+                    $"{post.Task}  ·  {MarketState.Name(post.item)}   →   {post.Target}   ·   {(post.Taken ? "전달 중" : "수령 대기")}" :
+                    post.Staffed ? $"{post.staffName} 근무 중" : post.Away ? $"{market.Keeper(k)} 외출 중" : "대기 중인 주문 없음";
+                Text(line, 364, y + 4, 721, 58, 17, Paper, -1);
             }
-            Text(market.KnowsCustomers ? $"단골 세 사람의 취향을 알게 됐다. 추천한 상품이 팔리면 이제 {market.SalePay:N0} Gold를 받는다." :
-                "세 사람의 취향을 들으면 판매 수당이 늘어난다. 계절과 축제에 따라 오늘 찾는 물건은 달라질 수 있다.",
+            string wage = market.KnowsCustomers ? "단골 수당 포함" : "세 사람의 취향을 알면 수당이 오른다.";
+            Text($"판매 수당 {market.SalePay:N0} Gold   ·   판촉 보너스 판매가의 {VillageState.PromotionPercent}%   ·   {wage}",
                 130, 588, 982, 48, 18, Gold);
-        }
-
-        internal void DrawMarket(WorkSite site, VillageState state, int highlighted, string receipt, string player = "single-player")
-        {
-            Art.Clear();
-            taps.Clear();
-            hover = highlighted;
-            var town = state.Town;
-            var m = town.market;
-            int shop = MarketState.Index(site);
-            int who = m.Visitor(shop, state.WorldMinute);
-            bool onDuty = town.MarketWork;
-            var post = m.Post(shop);
-            string disabled = null;
-            void Button(MarketAction action, string label, float x, float y, float w, bool main = false)
-            {
-                string block = state.MarketBlock(shop, action);
-                bool hot = hover == (int)action;
-                if (hot && block != null) disabled = block;
-                Card(x, y, w, 40, block != null ? 0x30414aff : hot ? 0x397977ff : main ? 0x256260ff : Slate);
-                Text(label, x + 4, y, w - 8, 40, 16, block != null ? 0x9daeb4ff : main ? Gold : Paper);
-                taps.Add(((int)action, x, y, w, 40));
-            }
-
-            Card(28, 24, 426, 95);
-            Text(m.Title(shop), 50, 36, 240, 34, 24, Gold, -1);
-            Text($"{(int)state.Minute / 60:00}시 {(int)state.Minute % 60:00}분", 293, 40, 136, 27, 16, Sea, 1);
-            Text(m.News(state.Day, state.Date), 50, 74, 382, 28, 15, Paper, -1);
-            Card(891, 24, 254, 95);
-            Text($"소지금    {state.Money} Gold", 910, 37, 214, 31, 20, Gold, 1);
-            Text($"장터 일감  {m.jobs}건   ·   품삯  {m.wages:N0} G", 904, 74, 220, 25, 15, Muted, 1);
-            Bubble(Close, 1214, 62, 54, null, "닫기", false, "×");
-
-            Card(28, 452, 604, 242);
-            Text("진열대", 51, 466, 134, 35, 22, Gold, -1);
-            if (onDuty)
-            {
-                Text(m.dust[shop] == 0 ? "깨끗함" : "먼지가 쌓였다", 215, 466, 198, 35, 16, Muted, 1);
-                Button(MarketAction.Sweep, m.dust[shop] > 0 ? $"청소   +{m.SweepPay(shop):N0} G" : "청소", 433, 464, 178);
-            }
-            for (int k = 0; k < 2; k++)
-            {
-                int i = 2 * shop + k, y = 516 + 82 * (onDuty ? 1 - k : k);
-                var row = m.stock[i];
-                Bar(50, y - 5, 558, 1, 0x67808a7f);
-                Icon(MarketState.Items[i], 48, y + 7, 56);
-                Text(MarketState.Name(i), 115, y, 210, 33, 18, Paper, -1);
-                string supply = $"진열 {m.Available(i)}/{MarketState.Slots}   창고 {row.store}";
-                supply += $"   판매 {row.sold}";
-                Text(supply, 115, y + 32, 210, 29, 15, row.shelf == 0 ? Gold : Muted, -1);
-                if (onDuty)
-                {
-                    bool canFill = row.shelf < MarketState.Slots && row.store > 0;
-                    Button(MarketAction.FillA + k, canFill ? $"진열  +{MarketState.DisplayPay:N0} G" : "진열", 336, y + 14, 132, canFill);
-                    Text($"{m.Price(i):N0} G", 479, y + 14, 122, 39, 18, Gold, 1);
-                }
-
-            }
-
-            Card(648, 452, 604, 242);
-            if (onDuty && who >= 0 && town.Working)
-            {
-                var visit = m.visits[who];
-                Text(MarketState.People[who].name, 673, 464, 250, 35, 22, Gold, -1);
-                Text("손님 응대", 1052, 467, 172, 28, 15, Sea, 1);
-                string line = (visit.questions & 1) != 0 ? m.Answer(who, MarketAction.Taste, state.Day, state.Date) :
-                    "“어떤 게 좋을지 보고 있어. 잠깐 얘기할 수 있을까?”";
-                Text(receipt ?? line, 673, 502, 554, 55, 18, Paper, -1);
-                Button(MarketAction.Taste, "뭘 찾고 있어?", 671, 569, 181, (visit.questions & 1) == 0);
-                Button(MarketAction.Fashion, "요즘 유행은?", 860, 569, 181);
-                Button(MarketAction.Budget, "예산은 얼마야?", 1049, 569, 181);
-                for (int k = 0; k < 2; k++)
-                    Button(MarketAction.OfferA + k, MarketState.Name(shop * 2 + k) + " 추천", 671 + 283 * (1 - k), 625, 276, true);
-            }
-            else
-            {
-                Text($"{m.Keeper(shop)}   ·   {post.Doing}", 673, 469, 542, 33, 21, Gold, -1);
-                string tip = post.Away ? $"{Settlement.Name(post.Stop(shop))}에서 {post.Doing} 중이다. 그동안 매대를 맡자." :
-                    post.latest != null ? post.latest :
-                    !town.Working ? "마을에 먹을 게 없어 다들 기운을 못 내. 산딸기를 좀 구해 올 수 있을까?" :
-                    state.Minute < 360 || state.Minute >= 1200 ? "다들 집에 갔어. 아침 여섯 시부터 다시 장을 보러 올 거야." :
-                    "지금은 한산하네. 손님이 없는 동안 매대를 정리하고, 빈자리에 물건을 채워 두자.";
-                Text(receipt ?? tip, 673, 512, 552, 70, 19, Paper, -1);
-                var goal = state.NextWork;
-                string hint = goal != null ? $"{Settlement.Name(goal.Site)}   ·   {goal.Verb}" :
-                    $"청소와 진열은 건별로 정산한다. 추천한 물건이 팔리면 {m.SalePay:N0} Gold를 받는다.";
-                Text(hint, 673, 599, 552, 69, 17, Sea, -1);
-            }
-            int carrying = m.Carrying(player);
-            if (post.request > 0 && post.returning == 0 && (!post.Taken || post.carrier == player))
-            {
-                bool can = !post.Taken && carrying < 0 && m.Available(post.item) > 0 && town.Working;
-                Card(886, 132, 366, 90, can ? 0x256260ff : Slate);
-                Icon(MarketState.Items[post.item], 900, 145, 50);
-                string verb = post.Taken ? "전달 중" : can ? post.Task + " 맡기" : carrying >= 0 ? "다른 주문 전달 중" : "진열 필요";
-                Text($"{verb}   ·   {MarketState.Name(post.item)}", 959, 143, 280, 29, 17, Gold, -1);
-                Text($"{post.Target}   ·   {Math.Max(0, (int)(post.booked + MarketState.Expiry - state.WorldMinute))}분",
-                    959, 173, 279, 25, 15, Paper, -1);
-                if (can) taps.Add((Pickup, 886, 132, 366, 90));
-            }
-            if (disabled == null && onDuty && state.NextWork is { Game: Craft.Trade } step)
-                disabled = step.Verb;
-            if (disabled == null && state.NextWork == null && town.Favour is { Id: Milestone.Regulars } survey)
-                disabled = survey.Verb;
-            if (disabled != null)
-            {
-                Card(28, 131, 426, 53);
-                Text(disabled, 40, 131, 402, 53, 17, Gold);
-            }
         }
     }
 }

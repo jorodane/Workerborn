@@ -62,6 +62,7 @@ namespace Workerborn
         public CharacterNeedsRules Needs = new CharacterNeedsRules();
         public CampaignStoryRules Story;
         public KitchenRules Kitchen;
+        internal readonly Dictionary<int, string> FavouriteFoods = new();
         internal Func<float, float, bool> OutdoorGround;
         public WorldMilestone[] WorldProgress = Array.Empty<WorldMilestone>();
         public IgnitionRecipe[] IgnitionRecipes = Array.Empty<IgnitionRecipe>();

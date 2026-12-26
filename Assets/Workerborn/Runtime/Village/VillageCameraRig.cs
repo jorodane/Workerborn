@@ -274,7 +274,6 @@ namespace Workerborn
         private void ResetOrbit() => rightPressed = rightDragged = middlePressed = leftPressed = leftDragged = rightClickAllowed = IsOrbiting = false;
 
         internal Transform StoryShot;
-        internal Transform CounterFocus;
 
         private void LateUpdate()
         {

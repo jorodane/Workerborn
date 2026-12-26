@@ -46,7 +46,7 @@ namespace Workerborn
         internal string CounterCommand(int k, int i, int entry, bool cursor) =>
             $"counter/{Era}/{Camp.revision}/{k}/{i}/{entry}/{(cursor ? 1 : 0)}";
 
-        private bool TryCounter(string command, int amount, FirePoint actor)
+        private bool TryCounter(string command, int amount, FirePoint actor, string player)
         {
             var parts = command.Split('/');
             if (parts.Length != 7 || !int.TryParse(parts[3], out int k) || k < 0 || k >= 3 ||
@@ -55,7 +55,8 @@ namespace Workerborn
                 command != CounterCommand(k, i, entry, parts[6] == "1") || !actor.Valid ||
                 !actor.Within(WorkPoint(MarketState.Site(k)), 4) || amount < 1 || !CommerceOpen)
                 return Result(false, "매대와 재고를 다시 확인하자.");
-            if (Town.market.Attendant(k, WorkPoint(MarketState.Site(k)), MarketPosition) == null)
+            string attendant = Town.market.Attendant(k, WorkPoint(MarketState.Site(k)), MarketPosition);
+            if (!Town.Working || attendant == null || attendant == player)
                 return Result(false, "주변에 점원이 없다.");
             var town = Town.Copy();
             if (entry < 0)
@@ -76,28 +77,13 @@ namespace Workerborn
             return true;
         }
 
-        // One ticket per service. There is no customer queue owned by a job or by a player.
-        private static int Product(int shop, MarketAction action) => shop * 2 + (action is
-            MarketAction.FillB or MarketAction.OfferB ? 1 : 0);
-
         internal string MarketBlock(int shop, MarketAction action)
         {
-            var m = Town.market;
-            int i = Product(shop, action);
-            var row = m.stock[i];
-            if (!Town.MarketWork) return "장터 장부에서 일감을 먼저 맡자.";
+            if (!TownActive || Town.market is not MarketState m || !Town.MarketWork)
+                return "아직 가게 일을 맡지 않았다.";
             if (action == MarketAction.Sweep) return m.dust[shop] == 0 ? "이미 깨끗하다." : null;
-            if (action is MarketAction.FillA or MarketAction.FillB)
-                return row.shelf >= MarketState.Slots ? "진열대가 가득 찼다." : row.store <= 0 ? "창고가 비었다." : null;
-            if (!Town.Working) return "마을에 먹을 것이 없다. 덤불에서 산딸기를 따자.";
-            int who = m.Visitor(shop, WorldMinute);
-            if (who < 0) return "지금은 손님이 없다.";
-            if (action is MarketAction.OfferA or MarketAction.OfferB)
-            {
-                if ((m.visits[who].questions & 1) == 0) return "먼저 무엇을 찾는지 물어보자.";
-                if (m.Available(i) == 0) return "먼저 상품을 진열하자.";
-            }
-            return null;
+            var row = m.stock[shop * 2 + (action == MarketAction.FillB ? 1 : 0)];
+            return row.shelf >= MarketState.Slots ? "진열대가 가득 찼다." : row.store <= 0 ? "창고가 비었다." : null;
         }
 
         private bool TryMarket(string command, int value, FirePoint actor, string player)
@@ -114,10 +100,9 @@ namespace Workerborn
                 return Result(false, "내가 맡은 매대가 아니다.");
             var action = (MarketAction)value;
             if (MarketBlock(shop, action) is string reason) return Result(false, reason);
-            int i = Product(shop, action);
+            int i = shop * 2 + (action == MarketAction.FillB ? 1 : 0);
             var town = Town.Copy();
             var market = town.market;
-            int who = market.Visitor(shop, WorldMinute);
             ref var row = ref market.stock[i];
             int pay = 0;
             string line;
@@ -139,30 +124,7 @@ namespace Workerborn
                     accomplished = Milestone.Display;
                     line = $"{MarketState.Name(i)} {moved}개를 꺼내 진열했다.";
                     break;
-                case MarketAction.OfferA:
-                case MarketAction.OfferB:
-                    if (MarketState.Preference(who, shop, Day, Date) != i)
-                        return Result(false, "“오늘은 다른 걸 생각하고 왔어. 아까 말한 걸 보여 줄래?”");
-                    if (market.visits[who].purse < market.Price(i))
-                        return Result(false, "“그 값이면 오늘은 어렵겠어.”");
-                    market.Sell(i, who);
-                    accomplished = Milestone.Recommend;
-                    pay = market.SalePay;
-                    line = $"{MarketState.People[who].name}   “딱 찾던 거야. 다음에도 여기 올게.”";
-                    break;
-                default:
-                    int question = 1 << (value - (int)MarketAction.Taste);
-                    if ((market.visits[who].questions & question) != 0)
-                        return Result(true, market.Answer(who, action, Day, Date), false);
-                    market.visits[who].questions |= question;
-                    if (action == MarketAction.Taste)
-                    {
-                        market.notes[who] |= 1 << shop;
-                        accomplished = Milestone.Listen;
-                    }
-                    if (action == MarketAction.Fashion) market.notes[who] |= 8;
-                    line = market.Answer(who, action, Day, Date);
-                    break;
+                default: return false;
             }
             if (pay > 0)
             {
@@ -173,6 +135,12 @@ namespace Workerborn
                 line += $"   +{pay:N0} Gold";
             }
             if (accomplished != null) market.Record(accomplished.Value);
+            AdvanceMarket(town);
+            return Result(true, line);
+        }
+
+        private void AdvanceMarket(Settlement town)
+        {
             // Count useful work already done at another stall; never require an artificial second sale.
             while (!town.Finished && town.market.HasDone(SettlementStory.Chapter(town.era)[town.step].Id))
             {
@@ -180,7 +148,6 @@ namespace Workerborn
                 AddExperience(Math.Max(1, Rules.HarvestExperience));
             }
             SetTown(town);
-            return Result(true, line, false);
         }
     }
 }

@@ -145,6 +145,7 @@ namespace Workerborn
         public string[] learnedRecipes;
         public SkillRankSave[] skillRanks = Array.Empty<SkillRankSave>();
         public int career, marketChange;
+        public NeighbourNote[] neighbours;
         public int lifetimeHarvests;
         public bool introAccepted;
         public bool introClaimed;
@@ -1066,7 +1067,7 @@ namespace Workerborn
                 ap = AP,
                 learnedRecipes = new List<string>(learnedRecipes).ToArray(),
                 skillRanks = ExportSkills(),
-                career = Career, marketChange = MarketChange,
+                career = Career, marketChange = MarketChange, neighbours = (NeighbourNote[])Neighbours.Clone(),
                 lifetimeHarvests = LifetimeHarvests,
                 introAccepted = IntroAccepted,
                 introClaimed = IntroClaimed,
@@ -1172,6 +1173,7 @@ namespace Workerborn
                 TotalLevel = save.totalLevel,
                 AP = save.ap,
                 Career = save.career, MarketChange = Math.Clamp(save.marketChange, 0, 9900),
+                Neighbours = NeighbourNote.Restore(save.neighbours, save.campProjects?.settlement?.market),
                 LifetimeHarvests = save.lifetimeHarvests,
                 IntroAccepted = rules.HasIntroQuest && save.introAccepted,
                 IntroClaimed = rules.HasIntroQuest && save.introClaimed,

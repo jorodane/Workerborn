@@ -111,8 +111,10 @@ namespace Workerborn
             string player = "single-player", string name = "일꾼", bool manage = false)
         {
             if (action?.StartsWith("site/", StringComparison.Ordinal) == true) return TryLeaveMaterials(action, value, actor);
-            if (action?.StartsWith("counter/", StringComparison.Ordinal) == true) return TryCounter(action, value, actor);
+            if (action?.StartsWith("counter/", StringComparison.Ordinal) == true) return TryCounter(action, value, actor, player);
             if (action?.StartsWith("service/", StringComparison.Ordinal) == true) return TryService(action, actor, player, name, manage);
+            if (action?.StartsWith("talk/", StringComparison.Ordinal) == true) return TryNeighbourTalk(action, value, actor);
+            if (action?.StartsWith("recommend/", StringComparison.Ordinal) == true) return TryRecommend(action, value, actor, player);
             if (action?.StartsWith("market/", StringComparison.Ordinal) == true) return TryMarket(action, value, actor, player);
             if (action?.StartsWith("town/", StringComparison.Ordinal) == true) return TryWork(action, value, actor, player, name);
             int index = HearthIndex;

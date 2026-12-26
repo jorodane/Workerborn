@@ -9,7 +9,7 @@ namespace Workerborn
         Trail, Saddle, Ridge, Caravan, Plain, Well, Depot, Wharf, Offshore, Slab, Channel, Lock, Vault, Lumber, Pier, HarbourYard
     }
 
-    internal enum Craft { Decide, Gather, Meter, Strike, Heat, Smelt, Hammer, Temper, Hone, Scrub, Weave, Stitch, Sow, Loom, Trade, Notebook }
+    internal enum Craft { Decide, Gather, Meter, Strike, Heat, Smelt, Hammer, Temper, Hone, Scrub, Weave, Stitch, Sow, Loom, Service, Notebook }
 
     internal enum Milestone
     {
@@ -199,14 +199,14 @@ namespace Workerborn
         {
             new(Milestone.Hire, WorkSite.Square, Craft.Decide, "bread", "장터의 첫 일감", "라온",
                 "반죽에 손을 대자마자 누가 빵을 사러 와. 벌써 세 번이나 손을 씻었어. 잠시만 대신 봐 주겠어?", "장터 아르바이트 맡기"),
-            new(Milestone.Sweep, WorkSite.Diner, Craft.Trade, "wooden_bowl", "발자국부터", "라온",
+            new(Milestone.Sweep, WorkSite.Diner, Craft.Service, "wooden_bowl", "발자국부터", "라온",
                 "문턱에 묻은 흙이 그릇에까지 튀었네. 손님이 남긴 먼지를 털어 줄래?", "먼지가 쌓인 매대 청소하기"),
-            new(Milestone.Display, WorkSite.Cloth, Craft.Trade, "shirt", "빈자리가 보이면", "리에",
+            new(Milestone.Display, WorkSite.Cloth, Craft.Service, "shirt", "빈자리가 보이면", "리에",
                 "아침에 말린 옷을 아직 못 내놨어. 저렇게 비어 있으면 다 팔린 줄 알고 그냥들 가더라고.", "창고 물건 진열하기"),
-            new(Milestone.Listen, WorkSite.Goods, Craft.Trade, "wooden_ladle", "어떤 걸 찾을까?", "핀",
-                "말없이 서 있는 분도 다 사정이 있어. 먼저 말을 걸어 봐. 축제를 준비하는 건지 늘 쓰던 걸 찾는 건지.", "가게를 찾은 손님의 취향 묻기"),
-            new(Milestone.Recommend, WorkSite.Diner, Craft.Trade, "bread", "그 사람의 몫", "라온",
-                "지난번에 에다는 뜨거운 국물 대신 빵을 샀어. 밭까지 들고 가려고. 지금 온 손님은 뭘 찾을까?", "손님에게 맞는 상품 추천하기"),
+            new(Milestone.Listen, WorkSite.Goods, Craft.Service, "wooden_ladle", "어떤 걸 찾을까?", "핀",
+                "말없이 서 있는 분도 다 사정이 있어. 먼저 말을 걸어 봐. 축제를 준비하는 건지 늘 쓰던 걸 찾는 건지.", "주민과 이야기하며 취향 알아내기"),
+            new(Milestone.Recommend, WorkSite.Diner, Craft.Service, "bread", "그 사람의 몫", "라온",
+                "지난번에 에다는 뜨거운 국물 대신 빵을 샀어. 밭까지 들고 가려고. 지금 온 손님은 뭘 찾을까?", "근무 중인 가게에서 손님에게 판촉하기"),
             new(Milestone.Ledger, WorkSite.Square, Craft.Decide, "wooden_bowl", "다음 장날의 약속", "핀",
                 "그분, 다음에도 네가 골라 달라더라. 장부 옆에 이름을 적어 두자. 내일도 청소든 진열이든 일한 만큼 쳐 줄게.", "단골 장부에 첫 줄 적기")
         };
@@ -246,7 +246,7 @@ namespace Workerborn
         };
 
         internal static readonly WorkOrder Notes = new(Milestone.Notes, WorkSite.Square, Craft.Notebook,
-            "wooden_ladle", "단골 수첩", "핀", "그날 필요한 물건과 늘 좋아하는 물건이 다를 때도 있어.", "단골 수첩 펼치기");
+            "wooden_ladle", "장터 장부", "핀", "이번에는 누가 가게를 맡아 줄까?", "장터 장부 펼치기");
 
         internal static readonly WorkOrder WeaveStrap = new(Milestone.WeaveStrap, WorkSite.Loom, Craft.Loom,
             "yarn", "어깨에 밴 자국", S, "브란이 새 옷을 입으면 저 낡은 끈이 다 긁어 놓을 거야. 남은 실로 띠를 짜 볼래?", "물지게 끈 짜기", 6);

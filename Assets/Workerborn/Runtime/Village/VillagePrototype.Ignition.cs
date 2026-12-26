@@ -239,7 +239,7 @@ namespace Workerborn
             return true;
         }
 
-        private FirePoint PlayerPoint => new(worker.StandingPosition.x, worker.StandingPosition.z);
+        internal FirePoint PlayerPoint => new(worker.StandingPosition.x, worker.StandingPosition.z);
 
         private void StartFire()
         {
