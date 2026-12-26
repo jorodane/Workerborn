@@ -235,6 +235,7 @@ namespace Workerborn
                     profiles.Add(profile.identity, profile);
                 }
                 RestoreGroundDrops(saved.groundDrops);
+                ReleasePost(null);
             }
         }
 
@@ -356,6 +357,16 @@ namespace Workerborn
             }
         }
 
+        private void ReleasePost(string player)
+        {
+            if (World.campProjects?.settlement?.market == null) return;
+            var town = World.campProjects.settlement.Copy();
+            if (!town.market.Release(player)) return;
+            var next = World.campProjects.Next();
+            next.settlement = town;
+            World.campProjects = next;
+        }
+
         public void Disconnect(string identity)
         {
             ignitionAttempts.Remove(identity);
@@ -371,6 +382,7 @@ namespace Workerborn
                 profile.character.DiscardAppearanceEdit();
                 DropCarriedTimber(profile);
                 ReleaseMount(profile.id);
+                ReleasePost(profile.id);
                 profile.lastDisconnectedUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             }
             votes.Remove(identity);
@@ -689,7 +701,7 @@ namespace Workerborn
                     (vessel.target != 0 || string.IsNullOrEmpty(profile.character.interior.id)) && state.TryTransfer(vessel, FireActor(profile)),
                 CampaignAction.Cook => string.IsNullOrEmpty(profile.character.interior.id) && state.TryCook(kitchen, FireActor(profile)),
                 CampaignAction.HelpCamp => string.IsNullOrEmpty(profile.character.interior.id) &&
-                    state.TryCampAction(argument, value, FireActor(profile)),
+                    state.TryCampAction(argument, value, FireActor(profile), profile.id, profile.name, operatorRights),
                 CampaignAction.SetCookingPot => state.TrySetCookingPot(),
                 CampaignAction.ReclaimFire => state.TryReclaimFire(argument),
                 CampaignAction.DeferSupper => DeferSupper(state, identity, argument),
@@ -804,6 +816,7 @@ namespace Workerborn
             if (!sample.TryAdvanceEra(reincarnate: false))
                 return false;
             World = sample.ExportWorld();
+            World.campProjects?.settlement?.market?.SetCrew(connected.Count);
             timber?.StartDay(World.day);
             ClearAbandonedWorldResources(changingEra: true);
             foreach (var profile in profiles.Values)

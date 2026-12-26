@@ -269,7 +269,7 @@ namespace Workerborn
             var spec = ItemCatalog.Get(id);
             string trade = null;
             if (shopListing)
-                trade = $"구매가  개당 {spec.Price:N0} Gold";
+                trade = $"구매가  개당 {ShopPrice(id):N0} Gold";
             else if ((IsShopOpen || personalListing) && quantity > 0)
                 trade = game.State.CanSell(id)
                     ? $"판매가  개당 {spec.Price:N0} Gold\n묶음 판매가  {(long)spec.Price * quantity:N0} Gold"

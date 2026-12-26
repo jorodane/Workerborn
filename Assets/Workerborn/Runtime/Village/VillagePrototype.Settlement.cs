@@ -93,7 +93,8 @@ namespace Workerborn
                 if (town.era == 3 && site == WorkSite.Survey) spot.gameObject.SetActive(State.DinnerComplete);
                 var order = State.WorkAt(site);
                 spot.Quiet = current?.Site != site;
-                spot.Title = Settlement.Name(site);
+                spot.Title = MarketState.IsShop(site) && town.market != null ?
+                    town.market.Title(MarketState.Index(site)) : Settlement.Name(site);
                 spot.Verb = order?.Title;
                 spot.Use = order == null ? null : () => OpenStation(site);
                 if (order?.Game == Craft.Trade)
@@ -109,7 +110,40 @@ namespace Workerborn
                     } : null;
                     if (CounterFooting(spot.transform.position, serve, out var stand)) spot.Footing = stand;
                 }
-                spot.GetComponent<BoxCollider>().enabled = order != null;
+                if (town.market != null && !MarketState.IsShop(site))
+                {
+                    spot.Alternate = null;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        var p = town.market.Post(k);
+                        bool give = p.carrier == LegendPlayerId && p.Taken && p.Destination == site;
+                        if (!give && !(p.Assigned && p.keeper == LegendPlayerId &&
+                            p.Stop(k) == site && State.WorldMinute >= p.coveredUntil)) continue;
+                        int index = k;
+                        string verb = give ? p.Target + " · " + p.Task : p.Doing;
+                        void Finish() => PerformWorld(CampaignAction.HelpCamp,
+                            State.ServiceCommand(give ? "give" : "work", index), 0);
+                        if (order == null || give)
+                        {
+                            if (order != null)
+                            {
+                                spot.AlternateVerb = spot.Verb;
+                                var normal = spot.Use;
+                                spot.Alternate = () => worker.CommandApproach(spot, normal);
+                            }
+                            spot.Use = Finish;
+                            spot.Verb = verb;
+                        }
+                        else
+                        {
+                            spot.AlternateVerb = verb;
+                            spot.Alternate = () => worker.CommandApproach(spot, Finish);
+                        }
+                        spot.Quiet = false;
+                        if (give) { spot.Title = verb; break; }
+                    }
+                }
+                spot.GetComponent<BoxCollider>().enabled = spot.Use != null;
             }
             if (floodwater != null) floodwater.gameObject.SetActive(town.era == 3 && !town.Past(Milestone.Clear));
             if (workshopCrops != null) workshopCrops.gameObject.SetActive(town.plot == 3 || town.era == 1 && !town.Past(Milestone.Harvest) || town.era == 2 && town.plot == 0);
@@ -140,7 +174,7 @@ namespace Workerborn
             if (town.market != null)
             {
                 for (int i = 0; i < displays.Length; i++)
-                    if (displays[i] != null) displays[i].gameObject.SetActive(i % MarketState.Slots < town.market.stock[i / MarketState.Slots].shelf);
+                    if (displays[i] != null) displays[i].gameObject.SetActive(i % MarketState.Slots < town.market.Available(i / MarketState.Slots));
                 MoveShoppers(town.market);
             }
             foreach (var workerAt in artisans)

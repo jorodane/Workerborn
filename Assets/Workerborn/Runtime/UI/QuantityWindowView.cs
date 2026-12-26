@@ -122,7 +122,7 @@ namespace Workerborn
             title.text = confirmQuickSale ? $"{spec.Name} · 즉시 판매 확인" : spec.Name;
             total.text = action == QuantityAction.Split
                 ? $"원래 묶음에 {((Stack?.Quantity ?? 0) - quantity):N0}개 남음"
-                : $"{(action == QuantityAction.Sell ? "받는 금액" : "가격")}  {(long)spec.Price * quantity:N0} Gold";
+                : $"{(action == QuantityAction.Sell ? "받는 금액" : "가격")}  {(long)(action == QuantityAction.Buy ? Hud.ShopPrice(id) : spec.Price) * quantity:N0} Gold";
             confirmText.text = action switch
             {
                 QuantityAction.Sell => confirmQuickSale ? "판매 확인" : "판매",

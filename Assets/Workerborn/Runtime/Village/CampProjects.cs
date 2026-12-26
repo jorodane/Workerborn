@@ -106,8 +106,11 @@ namespace Workerborn
             }
         }
 
-        internal bool TryCampAction(string action, int value, FirePoint actor)
+        internal bool TryCampAction(string action, int value, FirePoint actor,
+            string player = "single-player", string name = "일꾼", bool manage = false)
         {
+            if (action?.StartsWith("counter/", StringComparison.Ordinal) == true) return TryCounter(action, value, actor);
+            if (action?.StartsWith("service/", StringComparison.Ordinal) == true) return TryService(action, actor, player, name, manage);
             if (action?.StartsWith("market/", StringComparison.Ordinal) == true) return TryMarket(action, value, actor);
             if (action?.StartsWith("town/", StringComparison.Ordinal) == true) return TryWork(action, value, actor);
             int index = HearthIndex;

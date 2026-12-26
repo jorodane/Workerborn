@@ -58,7 +58,7 @@ namespace Workerborn
             long progress = state.Level >= VillageState.LevelLimit ? goal : state.Experience;
             experienceFill.fillAmount = (float)progress / goal;
             experience.SetText("{0:0}%", progress * 100 / goal);
-            gold.text = $"{state.Gold:N0} Gold";
+            gold.text = $"{state.Money} Gold";
             ap.text = $"AP {state.AP:N0}";
             attributes.text = english
                 ? $"STR {state.Strength}   DEX {state.Dexterity}   INT {state.Knowledge}\nGrit {state.Grit}   Digestion {state.Digestion}"

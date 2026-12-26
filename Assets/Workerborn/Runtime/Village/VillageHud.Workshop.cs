@@ -19,15 +19,37 @@ namespace Workerborn
             if (WorldActionsLocked || IsHoldingItem || IsDialogueOpen || Measuring || game.CameraRig == null) return;
             var state = game.State;
             targetStation = target;
+            if (order.Game == Craft.Trade && !serve)
+            {
+                if (!state.CommerceOpen || !state.TownActive) return;
+                StartShot(order, target);
+                dialogueInteraction = new ConversationInteraction(game, game.Worker, null, null);
+                dialogueInteraction.OpenCounter(MarketState.Index(order.Site));
+                ShowTradeWindows();
+                if (!IsShopOpen) CloseDialogue();
+                return;
+            }
             trial = new Handwork(order, state.Town);
             var blocker = Panel("Village workshop", CanvasRect, 0, 0, 0, 0, new Color(0, .04f, .08f, trial.AtBench ? .94f : .14f));
             blocker.rectTransform.anchorMin = Vector2.zero;
             blocker.rectTransform.anchorMax = Vector2.one;
             blocker.rectTransform.offsetMin = blocker.rectTransform.offsetMax = Vector2.zero;
             handworkPanel = blocker.gameObject.AddComponent<WorkshopPanel>();
-            handworkPanel.Bind(this, trial, state, game.Settings, serve);
+            handworkPanel.Bind(this, trial, state, game.Settings);
             FocusKitchen(handworkPanel);
             if (!game.IsOnline && order.Game is not (Craft.Trade or Craft.Notebook)) workClock = game.ClockPauses.Pause();
+            StartShot(order, target);
+            if (serve && order.Game == Craft.Trade)
+            {
+                int shop = MarketState.Index(order.Site);
+                var post = state.Town.market.Post(shop);
+                if (!post.vacant && state.Town.Working && post.coveredUntil <= state.WorldMinute)
+                    ServeMarket(state.ServiceCommand("cover", shop), 0);
+            }
+        }
+
+        private void StartShot(WorkOrder order, Transform target)
+        {
             approachTime = 0;
             var camera = game.CameraRig;
             initialPosition = camera.transform.position;
@@ -40,6 +62,32 @@ namespace Workerborn
                 camera.CounterFocus = target;
             }
             camera.StoryShot = workShot;
+        }
+
+        private void UpdateCounterShot()
+        {
+            if (targetStation == null || workShot == null || game == null || game.IsWorldTransitioning ||
+                !game.State.TownActive || game.State.Town.market == null || !IsShopOpen ||
+                (game.Worker.StandingPosition - targetStation.position).sqrMagnitude > 16f)
+            {
+                CloseDialogue();
+                return;
+            }
+            approachTime += Time.unscaledDeltaTime;
+            float t = Mathf.SmoothStep(0, 1, approachTime / .42f);
+            CounterFrame(out var point, out var end);
+            workShot.SetPositionAndRotation(Vector3.Lerp(initialPosition, end, t),
+                Quaternion.Slerp(initialFacing, Quaternion.LookRotation(point - end), t));
+        }
+
+        private void CounterFrame(out Vector3 point, out Vector3 end)
+        {
+            var eye = game.CameraRig.AppearanceHeadFocus;
+            var direction = Vector3.ProjectOnPlane(targetStation.position - eye, Vector3.up);
+            if (direction.sqrMagnitude < .01f) direction = game.Worker.transform.forward;
+            float down = Mathf.Atan2(eye.y - targetStation.position.y - .87f, Mathf.Max(1.25f, direction.magnitude));
+            end = eye;
+            point = eye + direction.normalized + Vector3.down * Mathf.Tan(Mathf.Clamp(down, .18f, .34f));
         }
 
         private void UpdateHandwork()
@@ -60,15 +108,7 @@ namespace Workerborn
                 offset = Vector3.back;
             if (offset.sqrMagnitude < .04f) offset = Vector3.back;
             var end = point + Quaternion.AngleAxis(47, Vector3.up) * offset.normalized * 1.5f + Vector3.up * 2.08f;
-            if (live.Game == Craft.Trade)
-            {
-                var eye = game.CameraRig.AppearanceHeadFocus;
-                var direction = Vector3.ProjectOnPlane(targetStation.position - eye, Vector3.up);
-                if (direction.sqrMagnitude < .01f) direction = game.Worker.transform.forward;
-                float down = Mathf.Atan2(eye.y - targetStation.position.y - .87f, Mathf.Max(1.25f, direction.magnitude));
-                end = eye;
-                point = eye + direction.normalized + Vector3.down * Mathf.Tan(Mathf.Clamp(down, .18f, .34f));
-            }
+            if (live.Game == Craft.Trade) CounterFrame(out point, out end);
             workShot.SetPositionAndRotation(Vector3.Lerp(initialPosition, end, t),
                 Quaternion.Slerp(initialFacing, Quaternion.LookRotation(point - end), t));
             if (approachTime >= .42f) trial.Advance(Time.unscaledDeltaTime);
@@ -83,7 +123,7 @@ namespace Workerborn
 
         internal void ServeMarket(string command, int value)
         {
-            if (trial?.Order.Game != Craft.Trade || game.AwaitingWorldCommand) return;
+            if (trial?.Order.Game is not (Craft.Trade or Craft.Notebook) || game.AwaitingWorldCommand) return;
             game.PerformWorld(CampaignAction.HelpCamp, command, value, interruptPlayer: false);
         }
 
@@ -98,7 +138,7 @@ namespace Workerborn
             }
             if (workShot != null) Destroy(workShot.gameObject);
             workShot = null;
-            if (handworkPanel == null) return;
+            if (handworkPanel == null) { targetStation = null; return; }
             handworkPanel.gameObject.SetActive(false);
             Destroy(handworkPanel.gameObject);
             handworkPanel = null;

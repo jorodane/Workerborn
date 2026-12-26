@@ -185,6 +185,7 @@ namespace Workerborn
 
         private void ClearEraItems()
         {
+            MarketChange = 0;
             Inventory = new GridInventory(InventoryColumns, BaseInventoryRows);
             CursorItem = null;
             cursorItemWasSplit = false;

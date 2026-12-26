@@ -155,6 +155,7 @@ namespace Workerborn
         {
             if (dialogueInteraction == null || DialogueExitBlocked)
                 return;
+            if (dialogueInteraction.Counter >= 0) CloseHandwork();
             bool saveWalk = dialogueInteraction.EventQuest != null;
             if (saveWalk)
             {

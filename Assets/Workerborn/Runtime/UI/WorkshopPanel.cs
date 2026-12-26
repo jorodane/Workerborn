@@ -25,13 +25,12 @@ namespace Workerborn
         private string marketCommand, lastMessage, receipt;
         private float receiptUntil;
         private int visitor = -1;
-        private bool serving;
+
         private void OnDestroy() => bench?.Dispose();
         internal bool Dismiss { get; private set; }
 
-        internal void Bind(VillageHud owner, Handwork attempt, VillageState village, VillageSettings settings, bool serve = false)
+        internal void Bind(VillageHud owner, Handwork attempt, VillageState village, VillageSettings settings)
         {
-            serving = serve;
             hud = owner;
             state = village;
             content = settings;
@@ -60,7 +59,7 @@ namespace Workerborn
             }
             var hover = WorkerbornInput.TryGetPointerPosition(out var p) ? Index(p) : -1;
             if (task.Order.Game == Craft.Notebook)
-                layout.DrawNotebook(state, hover);
+                layout.DrawNotebook(state, hover, hud.Owner.LegendPlayerId, hud.Owner.CanManageServer || !hud.Owner.IsOnline);
             else if (task.Order.Game == Craft.Trade)
             {
                 marketCommand = state.MarketCommand(task.Order.Site);
@@ -72,7 +71,7 @@ namespace Workerborn
                     lastMessage = receipt = state.LastMessage;
                     receiptUntil = Time.unscaledTime + 6f;
                 }
-                layout.DrawMarket(task.Order.Site, state, hover, receiptUntil > Time.unscaledTime ? receipt : null, serving);
+                layout.DrawMarket(task.Order.Site, state, hover, receiptUntil > Time.unscaledTime ? receipt : null, hud.Owner.LegendPlayerId);
             }
             else layout.Draw(task, state.Town, hover, task.Order.Id == Milestone.RestoreMeal && state.CannotEatAtTable);
             int i = 0;
@@ -137,14 +136,25 @@ namespace Workerborn
             if (lastCell == HandworkLayout.Close) Dismiss = true;
             else if (task.Order.Game == Craft.Trade)
             {
-                if (lastCell >= 0 && lastCell <= (int)MarketAction.OfferB &&
+                if (lastCell == HandworkLayout.Pickup)
+                {
+                    hud.ServeMarket(state.ServiceCommand("pickup", MarketState.Index(task.Order.Site)), 0);
+                    Dismiss = true;
+                }
+                else if (lastCell >= 0 && lastCell <= (int)MarketAction.OfferB &&
                     state.MarketBlock(MarketState.Index(task.Order.Site), (MarketAction)lastCell) == null)
                 {
                     lastMessage = null;
                     hud.ServeMarket(marketCommand, lastCell);
                 }
             }
-            else if (task.Order.Game == Craft.Notebook) return;
+            else if (task.Order.Game == Craft.Notebook)
+            {
+                if (lastCell >= HandworkLayout.Role && lastCell < HandworkLayout.Role + 3)
+                    hud.ServeMarket(state.ServiceCommand("role", lastCell - HandworkLayout.Role), 0);
+                if (lastCell >= HandworkLayout.Collect && lastCell < HandworkLayout.Collect + 3)
+                    hud.ServeMarket(state.ServiceCommand("collect", lastCell - HandworkLayout.Collect), 0);
+            }
             else if (lastCell == HandworkLayout.Finish) task.Confirm();
             else task.Press(lastCell);
         }

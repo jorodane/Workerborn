@@ -7,11 +7,12 @@ namespace Workerborn
     [Serializable]
     public sealed class Settlement
     {
-        // Unity may materialise empty nested records in old saves. Only the fifth generation owns shop state.
+        // Unity may materialise empty nested records in old saves. Shop state is active from the fifth generation.
         public MarketState shops;
         internal MarketState market => era >= 4 ? shops : null;
         internal bool MarketWork => era > 4 || era == 4 && Past(Milestone.Hire);
         internal bool LearningTrade => era == 4 && MarketWork && !Past(Milestone.Ledger);
+        public int sharpened;
         public int era, step, tools, colour, food, wood, water, carried, grain, mended;
         public bool mineSide, hunter, firstAxe, indoor, fedCook;
         public double nextMeal, harvestAt, feastUntil;
@@ -47,7 +48,7 @@ namespace Workerborn
         internal int Count => SettlementStory.Chapter(era).Length;
         internal bool Finished => step == Count;
         internal bool Working => food > 0;
-        internal bool Valid => era is >= 1 and <= 4 && (era != 4 || market?.Valid == true) &&
+        internal bool Valid => sharpened is >= 0 and <= 3 && era is >= 1 and <= 4 && (era != 4 || market?.Valid == true) &&
             step >= 0 && step <= Count && tools is >= 0 and <= 3 &&
             colour is >= 0 and <= 2 && food is >= 0 and <= 60 && wood is >= 0 and <= 60 &&
             water is >= 0 and <= 30000 && carried is >= 0 and <= 10000 && grain is >= 0 and <= 60 &&
@@ -269,6 +270,12 @@ namespace Workerborn
                 nextMeal += 720;
                 food = Math.Max(0, food - 6);
                 if (!Working) continue;
+                if (sharpened > 0)
+                {
+                    sharpened--;
+                    grain = Math.Min(60, grain + 2);
+                    wood = Math.Min(60, wood + 2);
+                }
                 grain = Math.Min(60, grain + (Has(Sickle) ? 3 : 1));
                 wood = Math.Min(60, wood + (Has(Axe) ? 2 : 1));
                 water = Math.Min(30000, water + (paddedStrap ? 1500 : 1200));

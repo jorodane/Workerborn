@@ -75,7 +75,7 @@ namespace Workerborn
         private int seenInventoryVersion = -1;
         private int seenNotice = -1;
         private bool suppressRightContext;
-        public bool IsDialogueOpen => dialogueTarget != null;
+        public bool IsDialogueOpen => dialogueTarget != null || dialogueInteraction?.Counter >= 0;
         public bool IsShopOpen => dialogueInteraction?.HasShop == true && views.TryGetValue("shop", out var shop) && shop.IsOpen;
         internal bool CookingOpen => views.TryGetValue("kitchen", out var kitchen) && kitchen.IsOpen;
         public bool WorldActionsLocked => handworkPanel != null || IsShopOpen || HasQuantityPrompt || CookingOpen;
@@ -308,6 +308,7 @@ namespace Workerborn
 
         private void Update()
         {
+            if (dialogueInteraction?.Counter >= 0) UpdateCounterShot();
             if (handworkPanel != null)
             {
                 UpdateHandwork();
@@ -891,6 +892,14 @@ namespace Workerborn
             if (!views.TryGetValue("conversation", out var dialogue) || dialogue is not ConversationWindowView conversation ||
                 !conversation.IsOpen || dialogueInteraction?.OpenShop() != true)
                 return;
+            ShowTradeWindows();
+        }
+
+        internal int ShopPrice(string id) => dialogueInteraction?.Counter >= 0 ?
+            game.State.CounterPrice(dialogueInteraction.Counter, id) : ItemCatalog.Get(id).Price;
+
+        private void ShowTradeWindows()
+        {
             CloseQuantity();
             CancelItemDrag();
             if (!InventoryOpen)

@@ -54,7 +54,7 @@ namespace Workerborn
         public override void Refresh()
         {
             var inventory = Game.State.Inventory;
-            funds.text = $"소지금  {Game.State.Gold:N0} Gold";
+            funds.text = $"소지금  {Game.State.Money} Gold";
             int cells = inventory.Columns * inventory.Rows;
             while (cellLayer.childCount < cells)
                 Instantiate(Hud.Library.InventoryCell, cellLayer);

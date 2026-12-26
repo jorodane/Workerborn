@@ -259,6 +259,34 @@ namespace Workerborn
             Version++;
         }
 
+        internal int Counter { get; private set; } = -1;
+        private GridInventory displayed;
+        private int first = -1, second = -1;
+        internal void OpenCounter(int shop)
+        {
+            Counter = shop;
+            Window = ConversationWindow.MerchantShop;
+            SetStoryLock(true);
+            CounterStock();
+        }
+
+        internal GridInventory CounterStock()
+        {
+            if (!IsActive || Counter < 0 || game.State.Town?.market is not MarketState m) return null;
+            var p = m.Post(Counter);
+            SpeakerName = m.Title(Counter);
+            Line = p.Away ? $"{m.Keeper(Counter)}  ·  {p.Doing} 중. 진열된 물건은 장부에 값을 치르고 가져갈 수 있다." :
+                p.vacant ? $"{m.Keeper(Counter)}  ·  부족한 상품은 이곳에 납품할 수 있다." : "마음에 드는 걸 골라 봐. 모자란 물건은 내가 사들일게.";
+            int a = m.Available(Counter * 2), b = m.Available(Counter * 2 + 1);
+            if (first != a || second != b)
+            {
+                displayed = game.State.StockAt(Counter);
+                first = a;
+                second = b;
+            }
+            return displayed;
+        }
+
         internal bool OpenShop()
         {
             if (!IsActive || IsObserved || !Initiator.CharacterState.CommerceOpen)
@@ -287,29 +315,37 @@ namespace Workerborn
         }
 
         internal bool TryBuy(string itemId, int quantity, bool placeOnCursor = false, int listingId = 0) =>
+            Counter >= 0 ? quantity > 0 && quantity <= MaximumBuy(itemId, listingId, placeOnCursor) &&
+                game.PerformWorld(CampaignAction.HelpCamp, game.State.CounterCommand(Counter,
+                    Array.IndexOf(MarketState.Items, itemId), -1, placeOnCursor), quantity, interruptPlayer: false) :
             HasShop && !IsObserved && Partner != null && !Partner.IsReplica &&
             Partner.CharacterState.ListingFor(itemId, listingId) is { } listing &&
             game.BuyPersonalShopItem(Initiator, Partner, listing.Id, quantity, placeOnCursor);
 
         internal int MaximumBuy(string itemId, int listingId, bool placeOnCursor) =>
+            Counter >= 0 ? StockEntry(itemId, listingId) is { } row ?
+                Math.Min(row.Quantity, game.State.CounterLimit(Counter, Array.IndexOf(MarketState.Items, itemId), placeOnCursor)) : 0 :
             HasShop && Partner != null && !Partner.IsReplica
                 ? Partner.CharacterState.MaximumPersonalShopPurchase(Initiator.CharacterState,
                     Partner.CharacterState.ListingFor(itemId, listingId), int.MaxValue, placeOnCursor) : 0;
 
         internal InventoryEntry StockEntry(string itemId, int listingId) =>
+            Counter >= 0 ? CounterStock()?.Find(listingId) is { } entry && entry.ItemId == itemId ? entry : null :
             HasShop && Partner != null && !Partner.IsReplica ? Partner.CharacterState.ListingFor(itemId, listingId) : null;
 
-        internal bool CanSellToPartner => HasShop && Initiator.CharacterState.CommerceOpen && !IsObserved && Target?.Definition?.AcceptsPlayerSales == true &&
+        internal bool CanSellToPartner => Counter >= 0 && HasShop || HasShop && Initiator.CharacterState.CommerceOpen && !IsObserved && Target?.Definition?.AcceptsPlayerSales == true &&
             Partner != null && !Partner.IsReplica;
 
-        internal int MaximumSell(int entryId) => CanSellToPartner && Initiator.CharacterState.CarriedItem(entryId) is { } item
+        internal int MaximumSell(int entryId) => Counter >= 0 ? game.State.SupplyLimit(Counter, entryId) : CanSellToPartner && Initiator.CharacterState.CarriedItem(entryId) is { } item
             ? Initiator.CharacterState.MaximumDirectSale(Partner.CharacterState, entryId,
                 Target.Definition.DirectSaleDemand(Partner.CharacterState, item.ItemId)) : 0;
 
         internal bool TrySell(int entryId, int quantity) => quantity > 0 && quantity <= MaximumSell(entryId) &&
-            game.SellTo(Initiator, Target, entryId, quantity);
+            (Counter >= 0 ? game.PerformWorld(CampaignAction.HelpCamp, game.State.CounterCommand(Counter,
+                Array.IndexOf(MarketState.Items, game.State.CarriedItem(entryId).ItemId), entryId, false), quantity, interruptPlayer: false) :
+                game.SellTo(Initiator, Target, entryId, quantity));
 
-        internal GridInventory MerchantStock() => Partner != null && !Partner.IsReplica
+        internal GridInventory MerchantStock() => Counter >= 0 ? CounterStock() : Partner != null && !Partner.IsReplica
             ? Partner.CharacterState.PersonalShopCatalog : null;
 
         internal ConversationSnapshot Snapshot()

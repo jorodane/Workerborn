@@ -32,7 +32,7 @@ namespace Workerborn
         private readonly List<(UiItemView Item, InventoryEntry Placement)> tiles = new List<(UiItemView, InventoryEntry)>();
         private readonly List<RectTransform> cells = new List<RectTransform>();
         private Vector2 laidOutSize;
-        private GridInventory LiveStock => interaction.IsObserved ? interaction.ObservedShopStock :
+        private GridInventory LiveStock => interaction.Counter >= 0 ? interaction.CounterStock() : interaction.IsObserved ? interaction.ObservedShopStock :
             interaction.Partner != null && !interaction.Partner.IsReplica
                 ? interaction.Partner.CharacterState.PersonalShopCatalog : null;
         public override void Bind(VillagePrototype game, VillageHud hud)
@@ -83,8 +83,9 @@ namespace Workerborn
 
         public override void Refresh()
         {
-            if (interaction == null)
+            if (interaction == null || !interaction.IsActive)
                 return;
+            var live = LiveStock;
             sharing.gameObject.SetActive(!readOnly && interaction.Partner != null && !interaction.StoryLocked);
             sharingIcon.sprite = interaction.Shared ? unlockedIcon : lockedIcon;
             speaker.text = interaction.SpeakerName;
@@ -95,7 +96,6 @@ namespace Workerborn
                 speech.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, textHeight);
                 Rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 284f + textHeight);
             }
-            var live = LiveStock;
             if (shownPersonalStock != live || live != null && shownStockVersion != live.Version)
                 BuildStock();
         }

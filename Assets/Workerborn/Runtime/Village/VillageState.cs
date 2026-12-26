@@ -144,7 +144,7 @@ namespace Workerborn
         public int ap;
         public string[] learnedRecipes;
         public SkillRankSave[] skillRanks = Array.Empty<SkillRankSave>();
-        public int career;
+        public int career, marketChange;
         public int lifetimeHarvests;
         public bool introAccepted;
         public bool introClaimed;
@@ -194,6 +194,7 @@ namespace Workerborn
 
         internal void ClearEraItems()
         {
+            marketChange = 0;
             inventory = Array.Empty<InventoryEntrySave>();
             inventoryRows = VillageState.BaseInventoryRows;
             pendingPurchase = null;
@@ -312,6 +313,7 @@ namespace Workerborn
         public long TotalLevel { get; private set; } = 1;
         public int AP { get; private set; }
         public int Career { get; private set; }
+        internal int MarketChange { get; private set; }
         public int LifetimeHarvests { get; private set; }
         public bool IntroAccepted { get; private set; }
         public bool IntroClaimed { get; private set; }
@@ -667,7 +669,7 @@ namespace Workerborn
 
         internal bool TryBuyForPlacement(string itemId, int quantity) => TryBuy(itemId, quantity, placeOnCursor: true);
 
-        private bool TryBuy(string itemId, int quantity, bool placeOnCursor)
+        private bool TryBuy(string itemId, int quantity, bool placeOnCursor, int? quotedPrice = null)
         {
             if (placeOnCursor && (CursorItem != null || AwaitingIncarnation))
                 return Result(false, "손에 든 물건을 먼저 놓자.");
@@ -682,9 +684,10 @@ namespace Workerborn
                 return Result(false, "이미 같은 도구를 가지고 있다.");
             if (itemId == ItemIds.Bag && AlreadyOwnsUniquePurchase(itemId))
                 return Result(false, "이미 여행 가방을 가지고 있다.");
-            if ((long)Gold < (long)spec.Price * quantity)
+            int price = quotedPrice ?? spec.Price;
+            if (price < 0 || (long)Gold < (long)price * quantity)
                 return Result(false, "골드가 부족하다.");
-            int cost = spec.Price * quantity;
+            int cost = price * quantity;
             if (placeOnCursor)
             {
                 if (cost > 0 && !Inventory.TryRemove(ItemIds.Gold, cost))
@@ -1063,7 +1066,7 @@ namespace Workerborn
                 ap = AP,
                 learnedRecipes = new List<string>(learnedRecipes).ToArray(),
                 skillRanks = ExportSkills(),
-                career = Career,
+                career = Career, marketChange = MarketChange,
                 lifetimeHarvests = LifetimeHarvests,
                 introAccepted = IntroAccepted,
                 introClaimed = IntroClaimed,
@@ -1167,7 +1170,7 @@ namespace Workerborn
                 Experience = save.experience,
                 TotalLevel = save.totalLevel,
                 AP = save.ap,
-                Career = save.career,
+                Career = save.career, MarketChange = Math.Clamp(save.marketChange, 0, 99),
                 LifetimeHarvests = save.lifetimeHarvests,
                 IntroAccepted = rules.HasIntroQuest && save.introAccepted,
                 IntroClaimed = rules.HasIntroQuest && save.introClaimed,

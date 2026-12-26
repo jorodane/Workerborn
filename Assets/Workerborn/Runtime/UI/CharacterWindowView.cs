@@ -52,7 +52,7 @@ namespace Workerborn
             UiActionView.SetAvailability(grit, reason);
             UiActionView.SetAvailability(digestion, reason);
             string farm = s.FarmAvailable ? $"{s.FarmLevel}단계" : "건설 예정";
-            statistics.text = $"채집 경력   {s.LifetimeHarvests:N0}회     아르바이트   {s.Career:N0}회\n소지금   {s.Gold:N0} Gold     마을 농장   {farm}";
+            statistics.text = $"채집 경력   {s.LifetimeHarvests:N0}회     아르바이트   {s.Career:N0}회\n소지금   {s.Money} Gold     마을 농장   {farm}";
         }
 
         private void LateUpdate()

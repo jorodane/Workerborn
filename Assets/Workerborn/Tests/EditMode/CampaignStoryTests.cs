@@ -638,6 +638,112 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void CounterUsesTheBagAndCursorAndHonoursQuotesAndReservations()
+        {
+            var s = MarketTown();
+            var m = s.Town.market;
+            m.stock[0].demand = 6;
+            int quoted = s.CounterPrice(0, ItemIds.Bread);
+            Assert.That(quoted, Is.EqualTo(ItemCatalog.Get(ItemIds.Bread).Price + 2));
+            Assert.That(s.Inventory.TryAdd(ItemIds.Gold, 100), Is.True);
+            int purse = s.Gold;
+            var here = s.WorkPoint(WorkSite.Diner);
+            string buy = s.CounterCommand(0, 0, -1, true);
+            Assert.That(s.TryCampAction(buy, 3, here), Is.False);
+            Assert.That(s.TryCampAction(buy, 2, s.WorkPoint(WorkSite.Goods)), Is.False);
+            Assert.That(s.TryCampAction(buy, 2, here), Is.True);
+            Assert.That(s.TryCampAction(buy, 1, here), Is.False);
+            Assert.That(s.CursorItem.ItemId, Is.EqualTo(ItemIds.Bread));
+            Assert.That(s.CursorItem.Quantity, Is.EqualTo(2));
+            Assert.That(s.Gold, Is.EqualTo(purse - 2 * quoted));
+            Assert.That(s.StockAt(0).Count(ItemIds.Bread), Is.Zero);
+            Assert.That(s.SupplyLimit(1, 0), Is.Zero);
+            Assert.That(s.TryCampAction(s.CounterCommand(0, 0, 0, false), 1, here), Is.True);
+            Assert.That(s.CursorItem.Quantity, Is.EqualTo(1));
+            Assert.That(s.Town.market.stock[0].store, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void ClerkUsesCoverToCompleteWorkWithoutBringingInCustomers()
+        {
+            var s = MarketTown();
+            Assert.That(s.TryCampAction(s.WorkCommand(s.NextWork), 0, s.WorkPoint(WorkSite.Square)), Is.True);
+            var before = s.Town;
+            var here = s.WorkPoint(WorkSite.Diner);
+            Assert.That(s.TryCampAction(s.ServiceCommand("cover", 0), 0, here), Is.True);
+            Assert.That(s.Town.market.Post(0).duty, Is.EqualTo(ShopDuty.Kitchen));
+            Assert.That(s.Town.market.visits, Is.EqualTo(before.market.visits));
+            Assert.That(before.market.Post(0).Away, Is.False);
+            s = VillageState.Restore(s.Export(), s.Rules);
+            s.AdvanceTime(121f / s.Rules.MinutesPerSecond);
+            Assert.That(s.Town.food, Is.EqualTo(before.food + 4));
+            Assert.That(s.Town.market.Post(0).contracts, Is.EqualTo(1));
+            var town = s.Town.Copy();
+            int old = town.mended;
+            town.market.TradeWork(town, 1, 1);
+            Assert.That(town.mended, Is.EqualTo(old));
+            town.market.TradeWork(town, 1, 2);
+            Assert.That(town.mended, Is.EqualTo(old + 1));
+            town.market.TradeWork(town, 2, 3);
+            Assert.That(town.sharpened, Is.EqualTo(1));
+        }
+
+        [TestCase(true, 0)]
+        [TestCase(false, 0)]
+        [TestCase(false, 1)]
+        [TestCase(false, 2)]
+        public void TicketLocksOneItemUntilItsCarrierHandsItOver(bool serve, int k)
+        {
+            var s = MarketTown();
+            s.Town.step = s.Town.Count;
+            int i = k * 2;
+            ref var p = ref s.Town.market.posts[k];
+            p.request = 1; p.item = i; p.quote = 11; p.table = serve; p.booked = s.WorldMinute - 21;
+            var target = s.WorkPoint(p.Destination);
+            var here = s.WorkPoint(MarketState.Site(k));
+            int before = s.Gold, stock = s.Town.market.stock[i].shelf;
+            Assert.That(s.TryCampAction(s.ServiceCommand("pickup", k), 0, here, "a"), Is.True);
+            Assert.That(s.Town.market.Available(i), Is.EqualTo(stock - 1));
+            Assert.That(s.TryCampAction(s.ServiceCommand("pickup", k), 0, here, "b"), Is.False);
+            Assert.That(s.Town.market.Copy().Release("a"), Is.True);
+            s = VillageState.Restore(s.Export(), s.Rules);
+            string give = s.ServiceCommand("give", k);
+            Assert.That(s.TryCampAction(give, 0, target, "b"), Is.False);
+            Assert.That(s.TryCampAction(give, 0, here, "a"), Is.False);
+            Assert.That(s.TryCampAction(give, 0, target, "a"), Is.True);
+            Assert.That(s.TryCampAction(give, 0, target, "a"), Is.False);
+            Assert.That(s.Town.market.stock[i].shelf, Is.EqualTo(stock - 1));
+            Assert.That(s.Town.market.Available(i), Is.EqualTo(stock - 1));
+            Assert.That(s.Gold, Is.EqualTo(before + (serve ? 1 : 3)));
+            Assert.That(VillageState.Restore(s.Export(), s.Rules).MarketChange, Is.EqualTo(55));
+        }
+
+        [Test]
+        public void VacantCounterKeepsItsInventoryAndPublicJobs()
+        {
+            var s = MarketTown();
+            s.Town.step = s.Town.Count;
+            var square = s.WorkPoint(WorkSite.Square);
+            s.Town.market.SetCrew(2);
+            bool Toggle(int shop, string owner, bool manage = false) =>
+                s.TryCampAction(s.ServiceCommand("role", shop), 0, square, owner, "손님", manage);
+            Assert.That(Toggle(1, "a"), Is.False);
+            Assert.That(Toggle(0, "a"), Is.True);
+            Assert.That(Toggle(0, "b"), Is.False);
+            Assert.That(s.WorkAt(WorkSite.Diner).Game, Is.EqualTo(Craft.Trade));
+            s.Town.market.RecordSale(0, 11);
+            Assert.That(s.TryCampAction(s.ServiceCommand("collect", 0), 0, square, "b"), Is.False);
+            Assert.That(s.TryCampAction(s.ServiceCommand("collect", 0), 0, square, "a"), Is.True);
+            Assert.That(s.MarketChange, Is.EqualTo(33));
+            Assert.That(Toggle(0, "b", true), Is.True);
+            Assert.That(s.Town.market.Post(0).Assigned, Is.False);
+            Assert.That(Toggle(0, "b"), Is.True);
+            Assert.That(Toggle(0, "b"), Is.True);
+            Assert.That(s.Town.market.Available(0), Is.EqualTo(1));
+            Assert.That(s.Town.market.Valid, Is.True);
+        }
+
+        [Test]
         public void UnstaffedShopsUseTheSameClockThroughSaveAndFastForward()
         {
             var start = VillageCalendar.Clock(5, 480);
@@ -684,7 +790,11 @@ namespace Workerborn.Tests
             int pending = s.Town.market.stock[0].pending;
             int grain = s.Town.grain;
             s.AdvanceTime(31);
-            Assert.That(s.Town.market.stock[0].store, Is.EqualTo(pending));
+            Assert.That(s.Town.market.stock[0].store, Is.Zero, "Stock only arrives after a collection trip.");
+            for (int n = 0; n < 45 && s.Town.market.stock[0].pending > 0; n++) s.AdvanceTime(20);
+            Assert.That(s.Town.market.stock[0].pending, Is.Zero);
+            Assert.That(s.Town.market.stock[0].store + s.Town.market.stock[0].shelf + s.Town.market.stock[0].sold,
+                Is.GreaterThanOrEqualTo(5 + pending));
             Assert.That(s.Town.grain, Is.LessThan(grain));
         }
 

@@ -45,23 +45,45 @@ namespace Workerborn
             {
                 var site = MarketState.Site(k);
                 if (!artisans.TryGetValue(site, out var clerk)) continue;
+                var post = market.Post(k);
+                if (clerk.gameObject.activeSelf == post.vacant) clerk.gameObject.SetActive(!post.vacant);
+                if (post.vacant) continue;
                 var center = SitePoint(site);
-                var delta = worker.StandingPosition - center;
-                bool staffed = State.Town.MarketWork && delta.z > .2f && delta.sqrMagnitude < 8;
-                var point = center + (staffed ? new Vector3(-1.73f, 0, .18f) : Vector3.forward * .88f);
-                var to = SurfacePosition(point.x, point.z);
-                bool walking = (clerk.transform.position - to).sqrMagnitude > .0025f;
-                clerk.transform.position = Vector3.MoveTowards(clerk.transform.position, to, 3 * Time.deltaTime);
-                var face = Vector3.ProjectOnPlane((walking ? to : center) - clerk.transform.position, Vector3.up);
-                if (face.sqrMagnitude > .001f)
-                    clerk.transform.rotation = Quaternion.RotateTowards(clerk.transform.rotation, Quaternion.LookRotation(face), 420 * Time.deltaTime);
-                clerk.SetAction((int)(walking ? WorkerMotion.Walk : WorkerMotion.Idle));
+                var start = center + Vector3.forward * .88f;
+                if (!post.Away)
+                {
+                    clerk.transform.SetPositionAndRotation(SurfacePosition(start.x, start.z), Quaternion.Euler(0, 180, 0));
+                    clerk.SetAction((int)(State.Town.Working ? WorkerMotion.Idle : WorkerMotion.GroundSit));
+                    continue;
+                }
+                int key = 10 + (int)post.duty;
+                if (!shopRoutes.TryGetValue((site, key), out var trip))
+                {
+                    var stop = SitePoint(post.Stop(k)) + new Vector3((k - 1) * .59f, 0, -1.1f);
+                    shopRoutes[(site, key)] = trip = Route(start, center + new Vector3(-1.7f, 0, .65f), stop);
+                }
+                float at = (float)(State.WorldMinute - post.left);
+                WalkRoute(clerk, trip, Mathf.Min(at, post.Duration - at) / MarketPost.Travel,
+                    at >= post.Duration - MarketPost.Travel, WorkerMotion.Work);
             }
             for (int i = 0; i < market.visits.Length; i++)
             {
                 var v = market.visits[i];
                 var home = MarketState.People[i].home;
                 if (!artisans.TryGetValue(home, out var actor)) continue;
+                var meal = market.Post(0);
+                if (meal.table && meal.Who == i)
+                {
+                    if (!shopRoutes.TryGetValue((home, 3), out var table))
+                    {
+                        var seat = SitePoint(WorkSite.Table) + new Vector3(-.55f, 0, -.85f);
+                        shopRoutes[(home, 3)] = table = Route(SitePoint(home) + Vector3.forward * 1.1f, seat + Vector3.back, seat);
+                    }
+                    bool leaving = meal.returning > 0;
+                    double walk = leaving ? MarketState.Walk - (State.WorldMinute - meal.returning) : State.WorldMinute - meal.booked;
+                    WalkRoute(actor, table, (float)walk / MarketState.Walk, leaving, WorkerMotion.Idle);
+                    continue;
+                }
                 if (v.shop < 0)
                 {
                     var origin = SitePoint(home) + Vector3.forward * 1.1f;
@@ -75,27 +97,32 @@ namespace Workerborn
                 float elapsed = (float)(State.WorldMinute - v.departed);
                 bool returning = elapsed >= MarketState.Checkout;
                 float progress = Mathf.Clamp01((returning ? MarketState.Return - elapsed : elapsed) / MarketState.Walk);
-                float distance = 0;
-                for (int j = 1; j < route.Length; j++) distance += Vector3.Distance(route[j - 1], route[j]);
-                float left = distance * progress;
-                for (int j = 1; j < route.Length; j++)
-                {
-                    Vector3 delta = route[j] - route[j - 1];
-                    float length = delta.magnitude;
-                    if (j < route.Length - 1 && left > length) { left -= length; continue; }
-                    Vector3 p = Vector3.Lerp(route[j - 1], route[j], left / Mathf.Max(.001f, length));
-                    bool browsing = progress >= 1 && !returning;
-                    var facing = browsing ? Vector3.forward : returning ? -delta : delta;
-                    facing.y = 0;
-                    actor.transform.position = SurfacePosition(p.x, p.z);
-                    if (facing.sqrMagnitude > .0001f)
-                        actor.transform.rotation = Quaternion.RotateTowards(actor.transform.rotation, Quaternion.LookRotation(facing),
-                            420 * Time.deltaTime);
-                    float pace = distance * State.Rules.MinutesPerSecond / MarketState.Walk;
-                    actor.SetAction((int)(browsing ? WorkerMotion.Idle : pace > 2.75f ? WorkerMotion.Run : WorkerMotion.Walk));
-                    if (!browsing) actor.SetWalkPace(pace / 1.55f);
-                    break;
-                }
+                WalkRoute(actor, route, progress, returning, WorkerMotion.Idle);
+            }
+        }
+
+        private void WalkRoute(WorkerAnimation actor, Vector3[] route, float progress, bool returning, WorkerMotion action)
+        {
+            float distance = 0;
+            for (int j = 1; j < route.Length; j++) distance += Vector3.Distance(route[j - 1], route[j]);
+            float left = distance * Mathf.Clamp01(progress);
+            for (int j = 1; j < route.Length; j++)
+            {
+                Vector3 delta = route[j] - route[j - 1];
+                float length = delta.magnitude;
+                if (j < route.Length - 1 && left > length) { left -= length; continue; }
+                Vector3 p = Vector3.Lerp(route[j - 1], route[j], left / Mathf.Max(.001f, length));
+                bool browsing = progress >= 1 && !returning;
+                var facing = browsing ? Vector3.forward : returning ? -delta : delta;
+                facing.y = 0;
+                actor.transform.position = SurfacePosition(p.x, p.z);
+                if (facing.sqrMagnitude > .0001f)
+                    actor.transform.rotation = Quaternion.RotateTowards(actor.transform.rotation, Quaternion.LookRotation(facing),
+                        420 * Time.deltaTime);
+                float pace = distance * State.Rules.MinutesPerSecond / MarketState.Walk;
+                actor.SetAction((int)(browsing ? action : pace > 2.75f ? WorkerMotion.Run : WorkerMotion.Walk));
+                if (!browsing) actor.SetWalkPace(pace / 1.55f);
+                break;
             }
         }
 
@@ -105,6 +132,11 @@ namespace Workerborn
             Vector3 target = SitePoint(MarketState.Site(shop)) + new Vector3(-.40f, 0, -1.4f);
             // Approach from the street on the near side of the counters.
             Vector3 street = SurfacePosition(start.x, target.z - 1.2f);
+            return Route(start, street, target);
+        }
+
+        private Vector3[] Route(Vector3 start, Vector3 street, Vector3 target)
+        {
             var path = new NavMeshPath();
             var filter = worker.NavigationFilter;
             var points = new List<Vector3> { start };
