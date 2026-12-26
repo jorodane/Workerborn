@@ -46,7 +46,11 @@ namespace Workerborn
             }
             var town = State.Town;
             bool feasting = State.DinnerComplete && State.WorldMinute < town.feastUntil;
-            if (workDistrict != null && lastTown == town && atTable == feasting) return;
+            if (workDistrict != null && lastTown == town && atTable == feasting)
+            {
+                if (town.market != null) MoveShoppers(town.market);
+                return;
+            }
             atTable = feasting;
             if (workDistrict == null || lastTown?.era != town.era)
             {
@@ -54,6 +58,8 @@ namespace Workerborn
                 workDistrict = Node(mapRoot, "공동 작업장", Vector3.zero);
                 sites.Clear();
                 artisans.Clear();
+                shopRoutes.Clear();
+                Array.Clear(displays, 0, displays.Length);
                 containers.Clear();
                 planted.Clear();
                 servings.Clear();
@@ -63,7 +69,8 @@ namespace Workerborn
                     if (site == WorkSite.Forge && town.era < 2 ||
                         site is WorkSite.Mill or WorkSite.Loom or WorkSite.Tailor or WorkSite.Drain && town.era < 3 ||
                         site is WorkSite.Wash or WorkSite.Line && town.era < 2 ||
-                        site == WorkSite.Spring && town.era > 1 || site == WorkSite.Survey && town.era == 3) continue;
+                        site == WorkSite.Spring && town.era > 1 || site == WorkSite.Survey && town.era > 3 ||
+                        site >= WorkSite.Square && town.era < 3) continue;
                     MakeSite(site);
                 }
                 AddArtisan(WorkSite.Field, "에다", 54);
@@ -71,6 +78,9 @@ namespace Workerborn
                 AddArtisan(WorkSite.Cistern, "브란", 79);
                 if (town.era >= 2) AddArtisan(WorkSite.Forge, "도란", 82);
                 if (town.era >= 3) AddArtisan(WorkSite.Tailor, "세라", 109);
+                if (town.market != null)
+                    for (int i = 0; i < MarketState.Clerks.Length; i++)
+                        AddArtisan(MarketState.Site(i), MarketState.Clerks[i], 126 + i * 17);
             }
             lastTown = town;
             var current = State.NextWork;
@@ -78,6 +88,9 @@ namespace Workerborn
             {
                 var spot = pair.Value;
                 var site = pair.Key;
+                if (town.era == 3 && site >= WorkSite.Square)
+                    spot.gameObject.SetActive(town.Past(site == WorkSite.Square ? Milestone.Canopy : Milestone.MarketStands));
+                if (town.era == 3 && site == WorkSite.Survey) spot.gameObject.SetActive(State.DinnerComplete);
                 var order = State.WorkAt(site);
                 spot.Quiet = current?.Site != site;
                 spot.Title = Settlement.Name(site);
@@ -85,11 +98,11 @@ namespace Workerborn
                 spot.Use = order == null ? null : () => OpenStation(site);
                 spot.GetComponent<BoxCollider>().enabled = order != null;
             }
-            if (floodwater != null) floodwater.gameObject.SetActive(!town.Past(Milestone.Clear));
+            if (floodwater != null) floodwater.gameObject.SetActive(town.era == 3 && !town.Past(Milestone.Clear));
             if (workshopCrops != null) workshopCrops.gameObject.SetActive(town.plot == 3 || town.era == 1 && !town.Past(Milestone.Harvest) || town.era == 2 && town.plot == 0);
             if (dryClothes != null)
             {
-                dryClothes.gameObject.SetActive(town.era < 3 || town.Past(Milestone.Hang));
+                dryClothes.gameObject.SetActive(town.era != 3 || town.Past(Milestone.Hang));
                 dryClothes.GetComponent<Renderer>().sharedMaterial = Paint(town.colour == 2 ? Copper : town.colour == 1 ? Stream : CanvasCloth);
             }
             bool carrying = town.Past(Milestone.Lift) && !town.Past(Milestone.Reserve);
@@ -111,15 +124,22 @@ namespace Workerborn
                 yokeContents.Clear();
             }
             PreviewWork(null);
+            if (town.market != null)
+            {
+                for (int i = 0; i < displays.Length; i++)
+                    if (displays[i] != null) displays[i].gameObject.SetActive(i % MarketState.Slots < town.market.stock[i / MarketState.Slots].shelf);
+                MoveShoppers(town.market);
+            }
             foreach (var workerAt in artisans)
             {
                 var location = workerAt.Key;
+                if (town.market != null && location < WorkSite.Diner) continue;
                 bool working = town.Working || !town.Past(Milestone.Serve) && town.Past(Milestone.Share) &&
                     location == (town.hunter ? WorkSite.Berry : WorkSite.Field);
                 var actor = workerAt.Value;
                 if (location == WorkSite.Tailor && town.Past(Milestone.Spin) && !town.Past(Milestone.Weave))
                     location = WorkSite.Loom;
-                var offset = Vector3.forward * 1.1f;
+                var offset = Vector3.forward * (location >= WorkSite.Diner ? .88f : 1.1f);
                 if (atTable)
                 {
                     working = false;
@@ -136,7 +156,7 @@ namespace Workerborn
                 var center = SitePoint(location);
                 actor.transform.SetPositionAndRotation(SurfacePosition(center.x + offset.x, center.z + offset.z),
                     Quaternion.LookRotation(-offset));
-                actor.SetAction((int)(working ? WorkerMotion.Work : WorkerMotion.GroundSit));
+                actor.SetAction((int)(working ? location >= WorkSite.Diner ? WorkerMotion.Idle : WorkerMotion.Work : WorkerMotion.GroundSit));
             }
         }
 
@@ -254,7 +274,8 @@ namespace Workerborn
             // Choose an approach on walkable ground, including the west bank beside the ice.
             for (int i = 0; i < 8; i++)
             {
-                var desired = point + Quaternion.Euler(0, i * 45, 0) * Vector3.back * 1.34f;
+                var front = site >= WorkSite.Diner ? new Vector3(.84f, 0, -1.45f) : Vector3.back * 1.34f;
+                var desired = point + Quaternion.Euler(0, i * 45, 0) * front;
                 if (!worker.TryGetReachablePoint(desired, 0, out var stand) || Vector3.Distance(stand, point) > 3) continue;
                 spot.Footing = stand;
                 break;
@@ -264,6 +285,11 @@ namespace Workerborn
             void Table() => Prop(settings.campTable, root, Vector3.zero, .76f);
             switch (site)
             {
+                case WorkSite.Diner:
+                case WorkSite.Cloth:
+                case WorkSite.Goods:
+                    DressMarketStall(root, MarketState.Index(site));
+                    break;
                 case WorkSite.Hearth:
                     Prop(settings.workFire, root, Vector3.zero, .31f);
                     Prop(settings.workGrate, root, Vector3.up * .04f, .30f);

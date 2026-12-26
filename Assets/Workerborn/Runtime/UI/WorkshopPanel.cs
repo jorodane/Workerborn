@@ -22,6 +22,9 @@ namespace Workerborn
         private int lastCell = -1;
         private CanvasGroup fade;
         private WorkshopScene bench;
+        private string marketCommand, lastMessage, receipt;
+        private float receiptUntil;
+        private int visitor = -1;
         private void OnDestroy() => bench?.Dispose();
         internal bool Dismiss { get; private set; }
 
@@ -38,11 +41,13 @@ namespace Workerborn
             fade = stage.gameObject.AddComponent<CanvasGroup>();
             fade.alpha = 0;
             if (task.AtBench) bench = new WorkshopScene(stage, settings);
-            Draw(0);
+            lastMessage = state.LastMessage;
+            Draw(state, 0);
         }
 
-        internal void Draw(float alpha)
+        internal void Draw(VillageState current, float alpha)
         {
+            state = current;
             fade.alpha = alpha;
             bench?.Draw(task);
             var size = hud.CanvasRect.rect.size;
@@ -52,7 +57,22 @@ namespace Workerborn
                 stage.localScale = Vector3.one * Mathf.Min(size.x / 1280, size.y / 720);
             }
             var hover = WorkerbornInput.TryGetPointerPosition(out var p) ? Index(p) : -1;
-            layout.Draw(task, state.Town, hover, task.Order.Id == Milestone.RestoreMeal && state.CannotEatAtTable);
+            if (task.Order.Game == Craft.Notebook)
+                layout.DrawNotebook(state, hover);
+            else if (task.Order.Game == Craft.Trade)
+            {
+                marketCommand = state.MarketCommand(task.Order.Site);
+                int nextVisitor = state.Town.market.Visitor(MarketState.Index(task.Order.Site), state.WorldMinute);
+                if (visitor != nextVisitor) receipt = null;
+                visitor = nextVisitor;
+                if (lastMessage != state.LastMessage)
+                {
+                    lastMessage = receipt = state.LastMessage;
+                    receiptUntil = Time.unscaledTime + 6f;
+                }
+                layout.DrawMarket(task.Order.Site, state, hover, receiptUntil > Time.unscaledTime ? receipt : null);
+            }
+            else layout.Draw(task, state.Town, hover, task.Order.Id == Milestone.RestoreMeal && state.CannotEatAtTable);
             int i = 0;
             foreach (var mark in layout.Art)
             {
@@ -113,6 +133,16 @@ namespace Workerborn
             pointer = e.pointerId;
             lastCell = Index(e.position);
             if (lastCell == HandworkLayout.Close) Dismiss = true;
+            else if (task.Order.Game == Craft.Trade)
+            {
+                if (lastCell >= 0 && lastCell <= (int)MarketAction.OfferB &&
+                    state.MarketBlock(MarketState.Index(task.Order.Site), (MarketAction)lastCell) == null)
+                {
+                    lastMessage = null;
+                    hud.ServeMarket(marketCommand, lastCell);
+                }
+            }
+            else if (task.Order.Game == Craft.Notebook) return;
             else if (lastCell == HandworkLayout.Finish) task.Confirm();
             else task.Press(lastCell);
         }

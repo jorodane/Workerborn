@@ -757,14 +757,14 @@ namespace Workerborn
                 if (next.action == DialogueAction.Shop)
                 {
                     shopOffered = true;
-                    if (interaction.Partner == null || interaction.Partner.IsReplica ||
+                    if (!Game.State.CommerceOpen || interaction.Partner == null || interaction.Partner.IsReplica ||
                         interaction.Partner.CharacterState.PersonalShopCatalog.Entries.Count == 0 &&
                         npc.Definition?.AcceptsPlayerSales != true)
                         continue;
                 }
                 Reply(next.keyword, () => SelectTopic(next));
             }
-            if (!shopOffered && !Game.State.IsRefugeePartyBeforeCamp(VillagePrototype.SubjectId(npc)) &&
+            if (!shopOffered && Game.State.CommerceOpen && !Game.State.IsRefugeePartyBeforeCamp(VillagePrototype.SubjectId(npc)) &&
                 interaction.Partner != null && !interaction.Partner.IsReplica &&
                 interaction.Partner.CharacterState.PersonalShopCatalog.Entries.Count > 0)
                 Reply("물건 보기", () => Hud.OpenShop(npc));

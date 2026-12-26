@@ -46,7 +46,7 @@ namespace Workerborn.Tests
                 Assert.That(def.InventoryIcon.rect.size, Is.EqualTo(new Vector2(spec.Width * 52 - 6, spec.Height * 52 - 6) * 3), def.Id);
                 Assert.That(def.Icon.rect.size, Is.EqualTo(new Vector2(138, 138)), def.Id);
             }
-            foreach (var order in Enumerable.Range(1, 3).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs)
+            foreach (var order in Enumerable.Range(1, 4).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs)
                 .Append(SettlementStory.WeaveStrap).Append(SettlementStory.MendStrap))
                 Assert.That(WorkshopIcons.Get(order.Icon), Is.Not.Null, order.Title);
         }
@@ -84,6 +84,10 @@ namespace Workerborn.Tests
         public void WorkbenchHasAnImportedModelAtEverySlot()
         {
             var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/RefugeeCampSettings.asset");
+            Assert.That(settings.marketStalls.Length, Is.EqualTo(MarketState.Clerks.Length));
+            Assert.That(settings.marketStalls.Distinct().Count(), Is.EqualTo(MarketState.Clerks.Length));
+            foreach (var stall in settings.marketStalls) Assert.That(stall, Is.Not.Null);
+            foreach (var id in MarketState.Items) Assert.That(settings.FindItem(id).WorldPrefab, Is.Not.Null, id);
             Assert.That(settings.benchModels.Length, Is.EqualTo(System.Enum.GetValues(typeof(BenchProp)).Length));
             foreach (var prop in settings.benchModels)
             {

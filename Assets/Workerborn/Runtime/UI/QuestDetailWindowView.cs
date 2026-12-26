@@ -67,8 +67,8 @@ namespace Workerborn
                 {
                     objectives.text = s.NextWork is { } work
                         ? $"{work.Title}  ·  {Settlement.Name(work.Site)}\n\n{work.Speaker}\n{work.Line}" :
-                        s.DinnerComplete ? "모두 함께 저녁을 먹었다." : "모이라에게 돌아가자.";
-                    rewards.text = s.Era == 3 ? "마을에서의 자유로운 생활" : s.Era == 1 ? "제련소와 대장간" : "의류점";
+                        s.FinalChapterComplete ? "첫 일감을 마쳤다. 장터에서 계속 일할 수 있다." : "모이라에게 돌아가자.";
+                    rewards.text = s.Era == 4 ? "장터 일감과 판매 수당" : s.Era == 3 ? "시장과 개인 간 거래" : s.Era == 1 ? "제련소와 대장간" : "의류점";
                     return;
                 }
                 objectives.text = s.EraGoalProposed ? "완료" : s.CanSubmitEraGoal

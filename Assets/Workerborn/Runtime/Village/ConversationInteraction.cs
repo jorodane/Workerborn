@@ -261,7 +261,7 @@ namespace Workerborn
 
         internal bool OpenShop()
         {
-            if (!IsActive || IsObserved)
+            if (!IsActive || IsObserved || !Initiator.CharacterState.CommerceOpen)
                 return false;
             if (HasShop)
                 return true;
@@ -273,12 +273,12 @@ namespace Workerborn
                 Window = ConversationWindow.MerchantShop;
                 var topic = game.FindDialogueTopic(Target, DialogueAction.Shop, Initiator.CharacterState);
                 SetStoryLock(topic?.Locked == true);
-                PresentLine(Partner, topic?.text ?? "진열된 상품을 골라 주세요.");
+                PresentLine(Partner, topic?.text ?? "진열대에서 마음에 드는 걸 골라 봐.");
             }
             else if (Target == null && Partner != null && Partner.CharacterState.PersonalShopCatalog.Entries.Count > 0)
             {
                 Window = ConversationWindow.PersonalShop;
-                PresentLine(Partner, "진열된 상품을 골라 주세요.");
+                PresentLine(Partner, "진열대에서 마음에 드는 걸 골라 봐.");
             }
             else
                 return false;
@@ -299,7 +299,7 @@ namespace Workerborn
         internal InventoryEntry StockEntry(string itemId, int listingId) =>
             HasShop && Partner != null && !Partner.IsReplica ? Partner.CharacterState.ListingFor(itemId, listingId) : null;
 
-        internal bool CanSellToPartner => HasShop && !IsObserved && Target?.Definition?.AcceptsPlayerSales == true &&
+        internal bool CanSellToPartner => HasShop && Initiator.CharacterState.CommerceOpen && !IsObserved && Target?.Definition?.AcceptsPlayerSales == true &&
             Partner != null && !Partner.IsReplica;
 
         internal int MaximumSell(int entryId) => CanSellToPartner && Initiator.CharacterState.CarriedItem(entryId) is { } item

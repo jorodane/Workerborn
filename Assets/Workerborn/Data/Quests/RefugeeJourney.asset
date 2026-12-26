@@ -78,8 +78,18 @@ MonoBehaviour:
     - id: high-water
       era: 3
       workshop: 1
-      title: 물이 지나간 자리
-      description: 큰물이 식량을 쓸어 갔다. 물이 닿지 않은 곳에서 먹을 것을 구하고 마을을 복구해 다 함께 저녁을 먹자.
+      title: 물이 지나간 자리에 장을 열자
+      description: 큰물이 식량을 쓸어 갔다. 이웃들과 저녁을 나눌 수 있도록 마을을 복구하고, 높은 길목에 세 가게가 들어설 시장을 열자.
+      proposal: "비가 그치고도 다들 저 처마 밑에서 한참을 서성이더라. 서로 필요한 게 뭔지 물으면서.\n<page>\n모레부턴 저 길이 우리 장터야. 다음에 널 만나면 나도 여기서 뭔가를 사 줄게."
+      managerId: campcook
+      yearsToNextEra: 2
+      materials: []
+      nextFacilities: []
+    - id: market-town
+      era: 4
+      workshop: 1
+      title: 단골이 건네는 첫마디
+      description: 식당과 옷 가게, 살림 가게가 들어섰다. 장터 일감을 맡아 매대를 돌보고 손님의 얘기를 듣자. 꼭 맞는 물건을 건네고 첫날의 장부를 정리하자.
       managerId: campcook
       yearsToNextEra: 0
       materials: []

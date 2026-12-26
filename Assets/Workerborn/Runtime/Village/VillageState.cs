@@ -758,7 +758,7 @@ namespace Workerborn
             return ConfirmItemSale(itemId, quantity, (int)total);
         }
 
-        internal bool CanSell(string itemId) => ItemCatalog.Contains(itemId) && itemId != ItemIds.Gold &&
+        internal bool CanSell(string itemId) => CommerceOpen && ItemCatalog.Contains(itemId) && itemId != ItemIds.Gold &&
             itemId != ItemIds.Bag && !TryGetDocumentPage(itemId, out _);
 
         public int MaximumSellQuantity(int entryId)

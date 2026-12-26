@@ -781,7 +781,7 @@ namespace Workerborn
             {
                 var next = World.campProjects.Next();
                 next.settlement = town.Copy();
-                next.settlement.WorkUntil(World.Clock);
+                next.settlement.WorkUntil(World.Clock, rules.Calendar);
                 World.campProjects = next;
                 SyncConnectedWorld();
             }

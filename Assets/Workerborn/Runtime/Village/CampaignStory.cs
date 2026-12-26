@@ -116,7 +116,7 @@ namespace Workerborn
         internal bool HasEraQuest => HasStartedJourney && EraGoal != null && acceptedEraGoal == EraGoal.id;
         internal int EraRemainingFor(MaterialRequirement row) => Math.Max(0, RequiredFor(row) - DeliveredFor(row.itemId));
         internal bool CanSubmitEraGoal => HasEraQuest && !AwaitingIncarnation && !EraGoalProposed &&
-            (!EraGoal.workshop || Era < 3 && Town?.Finished == true) &&
+            (!EraGoal.workshop || Rules.Story.Goal(Era + 1) != null && Town?.Finished == true) &&
             EraGoal.materials.All(row => Inventory.AvailableCount(row.itemId) >= EraRemainingFor(row));
         internal bool CanMakeWish => Journey == SoulJourney.CampHelper && IsCampSearch && !AwaitingIncarnation && Rules.GuidedIncarnation;
         internal bool IsCampEstablished => Rules.Story != null &&

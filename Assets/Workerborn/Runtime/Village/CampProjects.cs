@@ -108,6 +108,7 @@ namespace Workerborn
 
         internal bool TryCampAction(string action, int value, FirePoint actor)
         {
+            if (action?.StartsWith("market/", StringComparison.Ordinal) == true) return TryMarket(action, value, actor);
             if (action?.StartsWith("town/", StringComparison.Ordinal) == true) return TryWork(action, value, actor);
             int index = HearthIndex;
             if (!ExtendedCamp || !IsPrologue || (CampStage != CampPhase.Survival && !IsCampSearch) || index < 0 ||

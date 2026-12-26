@@ -1846,12 +1846,25 @@ namespace Workerborn.Tests
             var s = game.State;
             var folder = Path.GetFullPath("Library/WorkerbornCaptures");
             Directory.CreateDirectory(folder);
-            for (int era = 1; era <= 3; era++)
+            for (int era = 1; era <= 4; era++)
             {
                 yield return Until(() => s.TownActive && game.TownSpot(s.NextWork.Site) != null, 8f);
                 while (s.NextWork is { } work)
                 {
                     yield return null;
+                    if (work.Id == Milestone.Listen)
+                    {
+                        if (s.Minute < 360 || s.Minute >= 1150) s.TrySleep(false);
+                        for (int i = 0; i < 144; i++)
+                        {
+                            work = s.NextWork;
+                            var m = s.Town.market;
+                            int visitor = m.Visitor(MarketState.Index(work.Site), s.WorldMinute);
+                            if (visitor >= 0 && s.WorldMinute - m.visits[visitor].departed < MarketState.Checkout - 15) break;
+                            s.AdvanceTime(10f);
+                        }
+                        yield return null;
+                    }
                     var station = game.TownSpot(work.Site);
                     Assert.That(station, Is.Not.Null, work.Title);
                     Assert.That(station.Footing, Is.Not.Null, work.Title);
@@ -1879,10 +1892,25 @@ namespace Workerborn.Tests
                     }
                     finally { Object.Destroy(texture); }
                     game.Hud.CloseHandwork();
+                    if (work.Game == Craft.Trade)
+                    {
+                        int shop = MarketState.Index(work.Site);
+                        int who = s.Town.market.Visitor(shop, s.WorldMinute);
+                        MarketAction action = work.Id switch
+                        {
+                            Milestone.Sweep => MarketAction.Sweep,
+                            Milestone.Display => MarketAction.FillA,
+                            Milestone.Listen => MarketAction.Taste,
+                            _ => MarketAction.OfferA + MarketState.Preference(who, shop, s.Day, s.Date) % 2
+                        };
+                        Assert.That(game.PerformWorld(CampaignAction.HelpCamp, s.MarketCommand(work.Site), (int)action), Is.True, work.Title);
+                        continue;
+                    }
                     int result = work.Game == Craft.Decide ? 0 : work.Goal;
                     Assert.That(game.PerformWorld(CampaignAction.HelpCamp, s.WorkCommand(work), result), Is.True, work.Title);
                 }
-                if (era == 3) break;
+                if (era == 4) break;
+                if (era == 3) Assert.That(s.DinnerComplete && s.CommerceOpen, Is.True);
                 Assert.That(s.TryProposeEraGoal(s.EraGoal.managerId), Is.True);
                 Assert.That(s.TryAdvanceEra(), Is.True);
                 Assert.That(s.TryReceiveEraGoal(), Is.True);
@@ -1890,7 +1918,10 @@ namespace Workerborn.Tests
                 Assert.That(s.TryIncarnate(s.LifeLook.GetValueOrDefault()), Is.True);
                 yield return null;
             }
-            Assert.That(s.DinnerComplete, Is.True);
+            Assert.That(s.FinalChapterComplete, Is.True);
+            var saved = JsonUtility.FromJson<MarketState>(JsonUtility.ToJson(s.Town.market));
+            Assert.That(saved.Valid && saved.served, Is.True);
+            Assert.That(saved.InterviewCount, Is.GreaterThan(0));
         }
 
         [UnityTest]

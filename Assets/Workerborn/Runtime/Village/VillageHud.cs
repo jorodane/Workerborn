@@ -883,7 +883,7 @@ namespace Workerborn
 
         public void OpenShop(VillageInteractable npc)
         {
-            if (npc == null || !npc.TryGetComponent<HarvestWorker>(out var seller) || seller.IsReplica ||
+            if (!game.State.CommerceOpen || npc == null || !npc.TryGetComponent<HarvestWorker>(out var seller) || seller.IsReplica ||
                 seller.CharacterState.PersonalShopCatalog.Entries.Count == 0 && npc.Definition?.AcceptsPlayerSales != true)
                 return;
             if (dialogueTarget != npc)

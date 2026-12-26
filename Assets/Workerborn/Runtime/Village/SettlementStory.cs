@@ -5,10 +5,10 @@ namespace Workerborn
     internal enum WorkSite
     {
         Hearth, Berry, Spring, Cistern, Field, Wood, Copper, Tin, Bank, Kiln,
-        Forge, Drain, Wash, Line, Mill, Loom, Tailor, Table, Store, Survey
+        Forge, Drain, Wash, Line, Mill, Loom, Tailor, Table, Store, Survey, Square, Diner, Cloth, Goods
     }
 
-    internal enum Craft { Decide, Gather, Meter, Strike, Heat, Smelt, Hammer, Temper, Hone, Scrub, Weave, Stitch, Sow, Loom }
+    internal enum Craft { Decide, Gather, Meter, Strike, Heat, Smelt, Hammer, Temper, Hone, Scrub, Weave, Stitch, Sow, Loom, Trade, Notebook }
 
     internal enum Milestone
     {
@@ -19,7 +19,8 @@ namespace Workerborn
         Flood, Rescue, Salvage, Rouse, Clear, Flush, Raise, Wash, Rinse, Hang, Spin, Weave, Pattern, Sew,
         Colour, Dye, Dry, Sort, Deliver, Simmer, SetTable, Dinner,
         Forage, Chop, TopUp, ExtraTool, Mending, DyeAgain, Bake, Plant, Irrigate, Reap, RestoreMeal,
-        WeaveStrap, MendStrap
+        WeaveStrap, MendStrap,
+        MarketPlan, Canopy, MarketStands, MarketBell, Hire, Sweep, Display, Listen, Recommend, Ledger, Shop, Notes, Regulars
     }
 
     internal sealed class WorkOrder
@@ -180,15 +181,42 @@ namespace Workerborn
             new(Milestone.SetTable, WorkSite.Table, Craft.Sow, "wooden_bowl", "빈자리가 하나", M,
                 "앉을 자리가 모자란 게 좋을 때도 있네. 이쪽으로 조금씩 당겨 앉자. 거기, 네 자리도 빼놓지 말고.", "그릇 놓기", 9),
             new(Milestone.Dinner, WorkSite.Table, Craft.Decide, "camp_rabbit_stew", "이번엔 네 몫부터", N,
-                "옛날에 누가 나한테도 이렇게 한 그릇 떠 줬거든. 자, 뜨거울 때 먹어.", "함께 먹기")
+                "옛날에 누가 나한테도 이렇게 한 그릇 떠 줬거든. 자, 뜨거울 때 먹어.", "함께 먹기"),
+            new(Milestone.MarketPlan, WorkSite.Survey, Craft.Decide, "wooden_bowl", "서로의 문턱", M,
+                "로언은 남은 그릇을 들고 세라를 찾아 헤맸대. 그동안 세라는 로언 옷을 들고 나갔고. 둘 다 이 길을 지나갔는데 말이야.", "높은 길목에 장터 그리기"),
+            new(Milestone.Canopy, WorkSite.Loom, Craft.Loom, "yarn", "처마 밑 세 자리", S,
+                "해가 들면 옷을 걸고 비가 오면 다 같이 피할 곳이야. 굵은 씨실을 촘촘히 넣어 줘.", "차양 짜기", 8),
+            new(Milestone.MarketStands, WorkSite.Square, Craft.Decide, "wooden_ladle", "길을 막지 않게", M,
+                "솥은 물 가까이에, 옷은 연기가 안 닿는 쪽에. 그릇 가게까지 셋이야. 물지게 둘이 마주쳐도 지나갈 길은 남겨 두자.", "세 가게의 자리를 잡기"),
+            new(Milestone.MarketBell, WorkSite.Square, Craft.Decide, "bread", "첫 장이 서는 날", N,
+                "방금 갓 구운 빵을 주고 국자를 받았어. 다음엔 값을 치르고 내 손에 딱 맞는 걸 고르고 싶네.", "시장 열기")
         };
+
+        private static readonly WorkOrder[] Market =
+        {
+            new(Milestone.Hire, WorkSite.Square, Craft.Decide, "bread", "장터의 첫 일감", "라온",
+                "점심 손님이 다 빠져도 일은 남아. 가게마다 손이 모자라거든. 한 건씩 셈해서 바로 줄게.", "장터 아르바이트 맡기"),
+            new(Milestone.Sweep, WorkSite.Diner, Craft.Trade, "wooden_bowl", "발자국부터", "라온",
+                "문턱에 묻은 흙이 그릇에까지 튀었네. 손님이 남긴 먼지를 털어 줄래?", "먼지가 쌓인 매대 청소하기"),
+            new(Milestone.Display, WorkSite.Cloth, Craft.Trade, "shirt", "빈자리가 보이면", "리에",
+                "진열대가 비면 다 팔린 줄 알고 그냥 돌아가더라. 창고 선반에서 꺼내다 채워 줘. 모자라면 발주도 부탁해.", "창고 물건 진열하기"),
+            new(Milestone.Listen, WorkSite.Goods, Craft.Trade, "wooden_ladle", "어떤 걸 찾을까?", "핀",
+                "말없이 서 있는 분도 다 사정이 있어. 먼저 말을 걸어 봐. 축제를 준비하는 건지 늘 쓰던 걸 찾는 건지.", "가게를 찾은 손님의 취향 묻기"),
+            new(Milestone.Recommend, WorkSite.Diner, Craft.Trade, "bread", "그 사람의 몫", "라온",
+                "지난번에 에다는 뜨거운 국물 대신 빵을 샀어. 밭까지 들고 가려고. 지금 온 손님은 뭘 찾을까?", "손님에게 맞는 상품 추천하기"),
+            new(Milestone.Ledger, WorkSite.Square, Craft.Decide, "wooden_bowl", "다음 장날의 약속", "핀",
+                "그분, 다음에도 네가 골라 달라더라. 장부 옆에 이름을 적어 두자. 내일도 청소든 진열이든 일한 만큼 쳐 줄게.", "단골 장부에 첫 줄 적기")
+        };
+
+        internal static readonly WorkOrder Notes = new(Milestone.Notes, WorkSite.Square, Craft.Notebook,
+            "wooden_ladle", "단골 수첩", "핀", "그날 필요한 물건과 늘 좋아하는 물건이 다를 때도 있어.", "단골 수첩 펼치기");
 
         internal static readonly WorkOrder WeaveStrap = new(Milestone.WeaveStrap, WorkSite.Loom, Craft.Loom,
             "yarn", "어깨에 밴 자국", S, "브란이 새 옷을 입으면 저 낡은 끈이 다 긁어 놓을 거야. 남은 실로 띠를 짜 볼래?", "물지게 끈 짜기", 6);
         internal static readonly WorkOrder MendStrap = new(Milestone.MendStrap, WorkSite.Tailor, Craft.Stitch,
             "Sewing", "두 손이 빈 아침", B, "왼쪽 끈이 자꾸 흘러서 늘 한 손으로 붙들었어. 여기 네 손가락만큼 줄여 박아 볼까?", "멜빵 덧대기", 8);
 
-        internal static WorkOrder[] Chapter(int era) => era switch { 1 => Hunger, 2 => Forge, 3 => Flood, _ => Array.Empty<WorkOrder>() };
+        internal static WorkOrder[] Chapter(int era) => era switch { 1 => Hunger, 2 => Forge, 3 => Flood, 4 => Market, _ => Array.Empty<WorkOrder>() };
 
         internal static readonly WorkOrder[] Jobs =
         {

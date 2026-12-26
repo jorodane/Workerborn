@@ -19,6 +19,10 @@ MonoBehaviour:
   campCrate: {fileID: 5240462788006214415, guid: bfa26d9d4a2c65541a441db41de7a084, type: 3}
   campBag: {fileID: 572034210147796440, guid: 24b317b908f71d445839ae0bec04db73, type: 3}
   campLamp: {fileID: 1848226375451237612, guid: 91a59a864683ad74ab4caf74600f299c, type: 3}
+  marketStalls:
+  - {fileID: 2493668378160724548, guid: d3facbed16a1da248b356bc949ea54e7, type: 3}
+  - {fileID: 8192105050692310429, guid: 1786df2ff14948b4399d552c256b7134, type: 3}
+  - {fileID: 4974829996980021418, guid: ffd9b880ab509864d835b5526929052a, type: 3}
   benchModels:
   - {fileID: 919132149155446097, guid: 34464d851efdc944db29146607ade602, type: 3}
   - {fileID: 919132149155446097, guid: f91da6e14f8b9e141bde51ef48441006, type: 3}

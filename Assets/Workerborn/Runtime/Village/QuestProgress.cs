@@ -273,7 +273,7 @@ namespace Workerborn
             VillageQuestPage.Neighbour when state.TownActive && state.Town.FavourAvailable =>
                 state.Town.FavourComplete ? QuestProgressStatus.Completed : QuestProgressStatus.Active,
             VillageQuestPage.EraGoal when state.HasEraQuest =>
-                state.EraGoalProposed || state.DinnerComplete ? QuestProgressStatus.Completed : state.AwaitingIncarnation ? QuestProgressStatus.Inactive : QuestProgressStatus.Active,
+                state.EraGoalProposed || state.FinalChapterComplete ? QuestProgressStatus.Completed : state.AwaitingIncarnation ? QuestProgressStatus.Inactive : QuestProgressStatus.Active,
             VillageQuestPage.CampShelter when state.ExtendedCamp && state.Camp.reported =>
                 state.Camp.Built ? QuestProgressStatus.Completed : state.BuildingCamp ? QuestProgressStatus.Active : QuestProgressStatus.Inactive,
             VillageQuestPage.CampKitchen when state.ExtendedCamp && state.Camp.reported =>
@@ -308,7 +308,7 @@ namespace Workerborn
                 if (state.NextWork is { } work)
                     return new[] { new QuestObjective($"{work.Title}  ({town.step + 1}/{town.Count})"),
                         new QuestObjective($"{Settlement.Name(work.Site)}  ·  {work.Verb}" + (work.Alternative != null ? " 또는 " + work.Alternative : "")) };
-                return new[] { new QuestObjective(state.DinnerComplete ? "함께 차린 저녁" : "모이라와 다음 계획 이야기하기") };
+                return new[] { new QuestObjective(state.FinalChapterComplete ? "첫 일감을 마쳤다. 장터에서 계속 일할 수 있다." : "모이라와 다음 계획 이야기하기") };
             }
             return Array.ConvertAll(state.EraGoal.materials, row => state.EraGoalProposed
                 ? QuestObjective.Item(row.itemId, state.RequiredFor(row), state.RequiredFor(row))

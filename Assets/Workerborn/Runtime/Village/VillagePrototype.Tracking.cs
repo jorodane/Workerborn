@@ -38,7 +38,7 @@ namespace Workerborn
             return page switch
             {
                 VillageQuestPage.Neighbour => s.TownActive && s.Town.Favour != null,
-                VillageQuestPage.EraGoal => s.HasEraQuest && !s.EraGoalProposed && !s.DinnerComplete,
+                VillageQuestPage.EraGoal => s.HasEraQuest && !s.EraGoalProposed && !s.FinalChapterComplete,
                 VillageQuestPage.CampShelter => s.BuildingCamp && !s.Camp.Built,
                 VillageQuestPage.CampKitchen => s.BuildingCamp && !s.Camp.CookingDone,
                 VillageQuestPage.CampWork => !s.BuildingCamp && s.IsPrologue && (s.CampStage == CampPhase.Establish || s.PreparingSupper || s.CampMorning || s.CanMakeWish),

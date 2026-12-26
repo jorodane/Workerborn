@@ -219,6 +219,9 @@ namespace Workerborn
         private static readonly ItemSpec[] items =
         {
             new ItemSpec(ItemIds.Potato, "감자", "직접 수확한 감자. 농부에게 납품하거나 잡화점에서 개당 3G에 팔 수 있습니다.", 1, 1, 20, 3, ingredientMl: 150),
+            new ItemSpec("traveler_coat", "피난길의 무명 상의", "하늘빛 무명으로 지은 상의.", 2, 2, 1, 24, EquipmentSlot.Body),
+            new ItemSpec("field_coat", "숲길 작업복", "숲길을 걸을 때 입는 작업복.", 2, 2, 1, 24, EquipmentSlot.Body),
+            new ItemSpec("camp_rabbit_stew", "토끼고기 스튜", "고기를 푹 익힌 따뜻한 스튜.", 1, 1, 20, 9, foodFullness: 28, foodNourishment: .36f),
             new ItemSpec(ItemIds.Bread, "갓 구운 빵", "만복도를 채우고 허기로 줄어든 최대 스태미나를 늘려 줍니다.", 1, 1, 10, 10, ingredientMl: 100),
             new ItemSpec(ItemIds.HealthPotion, "생명력 포션", "마시면 생명력을 회복합니다.", 1, 1, 10, 15, healthRestore: 30),
             new ItemSpec(ItemIds.Hoe, "튼튼한 괭이", "손에 장착하면 밭에서 작업할 때 스태미나 소모가 1 줄어듭니다.", 1, 3, 1, 60, EquipmentSlot.MainHand),

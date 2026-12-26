@@ -27,7 +27,7 @@ namespace Workerborn
             handworkPanel = blocker.gameObject.AddComponent<WorkshopPanel>();
             handworkPanel.Bind(this, trial, state, game.Settings);
             FocusKitchen(handworkPanel);
-            if (!game.IsOnline) workClock = game.ClockPauses.Pause();
+            if (!game.IsOnline && order.Game is not (Craft.Trade or Craft.Notebook)) workClock = game.ClockPauses.Pause();
             approachTime = 0;
             var camera = game.CameraRig;
             initialPosition = camera.transform.position;
@@ -40,7 +40,8 @@ namespace Workerborn
         private void UpdateHandwork()
         {
             if (game == null || game.IsWorldTransitioning || targetStation == null || game.State.WorkAt(trial.Order.Site) is not WorkOrder live ||
-                trial.Order.Id != live.Id || handworkPanel.Dismiss || WorkerbornInput.Pressed("Gameplay/Cancel"))
+                (trial.Order.Id != live.Id && (trial.Order.Game != Craft.Trade || live.Game != Craft.Trade)) ||
+                handworkPanel.Dismiss || WorkerbornInput.Pressed("Gameplay/Cancel"))
             {
                 CloseHandwork();
                 return;
@@ -54,16 +55,27 @@ namespace Workerborn
                 offset = Vector3.back;
             if (offset.sqrMagnitude < .04f) offset = Vector3.back;
             var end = point + Quaternion.AngleAxis(47, Vector3.up) * offset.normalized * 1.5f + Vector3.up * 2.08f;
+            if (live.Game == Craft.Trade)
+            {
+                point = targetStation.position + new Vector3(0, .54f, -.20f);
+                end = targetStation.position + new Vector3(0, 2.07f, -3.6f);
+            }
             workShot.SetPositionAndRotation(Vector3.Lerp(initialPosition, end, t),
                 Quaternion.Slerp(initialFacing, Quaternion.LookRotation(point - end), t));
             if (approachTime >= .42f) trial.Advance(Time.unscaledDeltaTime);
             game.PreviewWork(trial);
-            handworkPanel.Draw(Mathf.SmoothStep(0, 1, (approachTime - .3f) / .21f));
+            handworkPanel.Draw(game.State, Mathf.SmoothStep(0, 1, (approachTime - .3f) / .21f));
             if (!trial.Complete) return;
             var command = game.State.WorkCommand(live);
             int value = trial.Value;
             CloseHandwork();
             game.PerformWorld(CampaignAction.HelpCamp, command, value);
+        }
+
+        internal void ServeMarket(string command, int value)
+        {
+            if (trial?.Order.Game != Craft.Trade || game.AwaitingWorldCommand) return;
+            game.PerformWorld(CampaignAction.HelpCamp, command, value, interruptPlayer: false);
         }
 
         internal void CloseHandwork()

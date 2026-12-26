@@ -1794,7 +1794,7 @@ namespace Workerborn
             return NavMesh.SamplePosition(position, out var hit, .1f, NavigationFilter) && ActivateAt(hit.position);
         }
 
-        private NavMeshQueryFilter NavigationFilter =>
+        internal NavMeshQueryFilter NavigationFilter =>
             new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
 
         internal bool EnsureNavigation()

@@ -20,7 +20,7 @@ namespace Workerborn
         }
 
         internal bool CanListPersonalShopItem(string itemId) =>
-            IsPurchasable(itemId) && ItemCatalog.Get(itemId).Price > 0;
+            CommerceOpen && IsPurchasable(itemId) && ItemCatalog.Get(itemId).Price > 0;
 
         internal InventoryEntry FindPersonalShopListing(int id) =>
             Inventory.Find(id) is { IsListed: true } entry ? entry : null;
@@ -91,7 +91,7 @@ namespace Workerborn
         private int MaximumTrade(VillageState buyer, InventoryEntry entry, int wanted, bool placeOnCursor, bool listed)
         {
             if (wanted <= 0 || entry == null || entry.IsListed != listed || AwaitingIncarnation || buyer == this ||
-                buyer == null || buyer.AwaitingIncarnation || entry.Spec.Price <= 0 ||
+                buyer == null || !CommerceOpen || !buyer.CommerceOpen || buyer.AwaitingIncarnation || entry.Spec.Price <= 0 ||
                 listed && !CanListPersonalShopItem(entry.ItemId) || !listed && !CanSell(entry.ItemId) ||
                 placeOnCursor && buyer.CursorItem != null)
                 return 0;
@@ -186,7 +186,11 @@ namespace Workerborn
         {
             foreach (var entry in Inventory.Entries)
                 if (entry.IsListed && !CanListPersonalShopItem(entry.ItemId))
-                    throw new ArgumentException("Invalid inventory listing.");
+                {
+                    if (CommerceOpen || !IsPurchasable(entry.ItemId) || entry.Spec.Price <= 0)
+                        throw new ArgumentException("Invalid inventory listing.");
+                    Inventory.SetListed(entry.Id, false);
+                }
         }
     }
 }
