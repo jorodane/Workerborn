@@ -26,6 +26,8 @@ namespace Workerborn
                     return (CurrentInterior, CurrentInterior.MapName, CurrentInterior.MapDescription);
                 if (InRebirthZone && rebirthZone != null)
                     return (rebirthZone, rebirthZone.MapName, rebirthZone.MapDescription);
+                if (mapRegion != null && worker != null && State?.SettlementArea(PlayerPoint) is { } place)
+                    return (mapRegion, place.Name, place.Description);
                 return mapRegion != null ? (mapRegion, mapRegion.MapName, mapRegion.MapDescription) :
                     (this, VillageMapRegion.DefaultMapName, VillageMapRegion.DefaultMapDescription);
             }

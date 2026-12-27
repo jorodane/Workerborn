@@ -549,6 +549,49 @@ namespace Workerborn.Tests
 
         private static VillageState MarketTown() => OpenMarkets(4);
 
+        [Test]
+        public void MajungbulNamesTheClearingFromTheThirdGeneration()
+        {
+            var s = NewTown();
+            s.Rules.CampJoinPoint = (221, -253);
+            var clearing = new FirePoint(221, -253);
+            Assert.That(s.SettlementArea(clearing), Is.Null);
+            Assert.That(SettlementStory.Chapter(1).All(o => !o.Line.Contains("마중불")), Is.True);
+            s.Town.step = s.Town.Count;
+            Assert.That(s.TryProposeEraGoal("leader"), Is.True);
+            Assert.That(s.TryAdvanceEra(), Is.True);
+            Assert.That(s.SettlementArea(clearing), Is.Null);
+            ReceiveAndIncarnate(s);
+            Assert.That(s.NextWork.Line, Does.Contain("마중불 대장간"));
+            s = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(s.SettlementArea(clearing)?.Name, Is.EqualTo("마중불"));
+            Assert.That(s.SettlementArea(s.WorkPoint(WorkSite.Tin))?.Name, Is.EqualTo("마중불"));
+        }
+
+        [Test]
+        public void TheNameStaysOnThePassWhenTheMarketMovesToThePlain()
+        {
+            var s = OpenMarkets(6);
+            var oldMarket = s.WorkPoint(WorkSite.Cloth);
+            Assert.That(s.SettlementArea(oldMarket)?.Name, Is.EqualTo("마중불"));
+            s.Town.step = s.Town.Count;
+            Assert.That(s.TryProposeEraGoal("leader"), Is.True);
+            Assert.That(s.TryAdvanceEra(), Is.True);
+            ReceiveAndIncarnate(s);
+            s.Town.step = Array.FindIndex(SettlementStory.Chapter(5), o => o.Id == Milestone.Transfer) + 1;
+            Assert.That(s.Town.OnPlain, Is.True);
+            Assert.That(s.SettlementArea(s.WorkPoint(WorkSite.Cloth))?.Name, Is.EqualTo("중앙 평원"));
+            Assert.That(s.SettlementArea(s.WorkPoint(WorkSite.Wharf))?.Name, Is.EqualTo("북쪽 물가"));
+            Assert.That(s.SettlementArea(oldMarket)?.Name, Is.EqualTo("마중불"));
+            s.Town.step = s.Town.Count;
+            Assert.That(s.TryProposeEraGoal("leader"), Is.True);
+            Assert.That(s.TryAdvanceEra(), Is.True);
+            ReceiveAndIncarnate(s);
+            Assert.That(s.SettlementArea(s.WorkPoint(WorkSite.Pier))?.Name, Is.EqualTo("북쪽 항구"));
+            Assert.That(s.SettlementArea(s.WorkPoint(WorkSite.Vault))?.Name, Is.EqualTo("조수가 감춘 섬"));
+            Assert.That(s.SettlementArea(oldMarket)?.Name, Is.EqualTo("마중불"));
+        }
+
         private static VillageState OpenMarkets(int chapters)
         {
             var s = NewTown(chapters);

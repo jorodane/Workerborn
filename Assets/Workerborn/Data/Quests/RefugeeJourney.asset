@@ -79,7 +79,7 @@ MonoBehaviour:
       era: 3
       workshop: 1
       title: 물이 지나간 자리에 장을 열자
-      description: 큰물이 식량을 쓸어 갔다. 이웃들과 저녁을 나눌 수 있도록 마을을 복구하고, 높은 길목에 세 가게가 들어설 시장을 열자.
+      description: 마중불에 큰물이 났다. 이웃들과 저녁을 나눌 수 있도록 마을을 복구하고, 높은 길목에 세 가게가 들어설 시장을 열자.
       proposal: "비가 그치고도 다들 저 처마 밑에서 한참을 서성이더라. 서로 필요한 게 뭔지 물으면서.\n<page>\n모레부턴 저 길이 우리 장터야. 다음에 널 만나면 나도 여기서 뭔가를 사 줄게."
       managerId: campcook
       yearsToNextEra: 2

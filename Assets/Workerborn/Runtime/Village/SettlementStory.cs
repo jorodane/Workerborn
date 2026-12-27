@@ -100,7 +100,7 @@ namespace Workerborn
         private static readonly WorkOrder[] Forge =
         {
             new(Milestone.Apprenticeship, WorkSite.Forge, Craft.Decide, "hammer", "아침을 깨우는 망치", D,
-                "아침밥은 먹고 왔나? 난 도란이야. 저 문설주 좀 봐. 가마 지을 때 박았다는 말뚝인데 아직 쓸 만하지.", "앞치마 받기"),
+                "마중불 대장간에 잘 왔네. 난 도란일세. 아침은 들었나? 빈속에 망치를 들면 쇠보다 무릎이 먼저 휘어.", "앞치마 받기"),
             new(Milestone.Remove, WorkSite.Cistern, Craft.Scrub, "tap", "새는 물독", B,
                 "저 한 방울이 모이면 아침마다 한 통이야. 천천히 돌려 빼 줘. 부러져도 본은 떠야 하거든.", "꼭지 풀기", 3),
             new(Milestone.Copper, WorkSite.Copper, Craft.Strike, "copperOre", "두 빛깔의 광맥", D,
@@ -202,7 +202,7 @@ namespace Workerborn
             new(Milestone.Sweep, WorkSite.Diner, Craft.Service, "wooden_bowl", "발자국부터", "라온",
                 "우리 가게에선 한 번은 그릇까지 흙이 튀었어. 그 뒤론 발자국이 보일 때마다 바로바로 쓸어.", "먼지가 쌓인 매대 청소하기"),
             new(Milestone.Display, WorkSite.Cloth, Craft.Service, "shirt", "빈자리가 보이면", "리에",
-                "아침에 말린 옷을 안 내놨더니 다 팔린 줄 알고 그냥들 가더라. 난 빈칸이 보이면 창고부터 살펴.", "창고 물건 진열하기"),
+                "마중불까지 옷 보러 온 손님이 빈손으로 돌아갔어. 그 애한테 딱 맞는 게 창고에 두 벌이나 있었는데.", "창고 물건 진열하기"),
             new(Milestone.Listen, WorkSite.Goods, Craft.Service, "wooden_ladle", "어떤 걸 찾을까?", "핀",
                 "말없이 서 있는 분도 다 사정이 있어. 먼저 말을 걸어 봐. 축제를 준비하는 건지 늘 쓰던 걸 찾는 건지.", "주민과 이야기하며 취향 알아내기"),
             new(Milestone.Recommend, WorkSite.Diner, Craft.Service, "bread", "그 사람의 몫", "라온",
@@ -216,7 +216,7 @@ namespace Workerborn
             new(Milestone.Horse, WorkSite.Caravan, Craft.Decide, "timber", "먼 길의 동반자", "하람",
                 "길을 낸 사람이 네 얘기를 듣는다면 얼마나 기뻐할까. 이 녀석도 저 고개는 나보다 잘 알아. 목덜미를 한번 쓰다듬어 줘.", "밤색 말의 고삐 받기"),
             new(Milestone.Pack, WorkSite.Caravan, Craft.Decide, "wheat", "고개 너머 첫 끼니", "하람",
-                "저쪽엔 솥 놓을 자리만 있어. 물통은 양쪽에 하나씩, 곡식은 비에 젖지 않게 가운데 묶어 놨어. 그 위에 장작도 좀 얹어 갈래?", "평원으로 갈 짐 싣기"),
+                "물통은 양쪽에 하나씩, 곡식은 가운데 묶었어. 늦어도 걱정 마. 돌아올 땐 고갯길에 마중불이 켜져 있을 거야.", "평원으로 갈 짐 싣기"),
             new(Milestone.Pitch, WorkSite.Plain, Craft.Decide, "timber", "빈 들판에 첫 말뚝", M,
                 "샘 쪽에 솥을 두면 물지게가 가벼워져. 길 쪽이면 수레에서 내려 놓기가 편하고. 어느 쪽에서 먼저 연기가 올라오면 좋겠어?", "샘 가까이", 1, "수레길 옆"),
             new(Milestone.DrawWell, WorkSite.Well, Craft.Meter, "water_bucket", "이끼가 젖은 틈", B,

@@ -424,7 +424,28 @@ namespace Workerborn
         internal bool CommerceOpen => Rules.Story?.Goal(1)?.workshop != true ||
             Era >= 4 || Era == 3 && Town?.Past(Milestone.MarketBell) == true;
         internal WorkOrder NextWork => Town?.Current(Camp.missedSupper, RankOf(SkillId.Search), RankOf(SkillId.Disarm));
-        internal FirePoint WorkPoint(WorkSite site) => Town.Point(site, Rules.CampJoinPoint ?? (155f, -216f));
+        private (float X, float Z) CampOrigin => Rules.CampJoinPoint ?? (155f, -216f);
+        internal FirePoint WorkPoint(WorkSite site) => Town.Point(site, CampOrigin);
+
+        // The first life precedes the workshop eras. The third generation
+        // names the original clearing, even when the market moves downhill.
+        internal (string Name, string Description)? SettlementArea(FirePoint here)
+        {
+            if (Era < 2 || !TownActive) return null;
+            var camp = CampOrigin;
+            if (here.Within(new FirePoint(camp.X, camp.Z), 42f))
+                return ("마중불", "바깥을 향해 켜 둔 등불이 고갯길을 따라 이어진다.");
+            if (Era >= 5)
+            {
+                if (here.Within(WorkPoint(WorkSite.Plain), 75f))
+                    return ("중앙 평원", "고개를 내려오면 돌샘을 품은 넓은 들이 펼쳐진다.");
+                if (here.Within(WorkPoint(WorkSite.Wharf), 35f))
+                    return Era >= 6 ? ("북쪽 항구", "방파제 너머로 섬이 보인다.") : ("북쪽 물가", "수레 자국이 물가까지 이어진다.");
+                if (Era >= 6 && here.Within(WorkPoint(WorkSite.Offshore), 55f))
+                    return ("조수가 감춘 섬", "바위틈으로 물이 빠지는 소리가 들린다.");
+            }
+            return ("산길", "두 산줄기 사이로 굽은 길이 이어진다.");
+        }
 
         private void SetTown(Settlement town)
         {
