@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 import yaml
 import majungbul
-from textiles import GRID, INK, OAT, PINE
+from textiles import GRID, INK, OAT, PINE, JET, RIBBON, MOSS, RUST, HIDE, TEAL, BRICK
 
 ROOT = Path(__file__).resolve().parents[1] / 'Assets/Workerborn'
 
@@ -92,6 +92,25 @@ class TailoringFit(unittest.TestCase):
                         for dim in ('width', 'height'):
                             self.assertEqual(rect[dim], 3*(52*(item[dim] if grid else 1)-6))
 
+    def test_dropped_clothing_sits_on_the_ground(self):
+        for key in majungbul.NAMES:
+            with self.subTest(item=key):
+                data, _ = streams(key, 'M')
+                prefab = (ROOT/'Prefabs/Items'/f'{key}.prefab').read_text()
+                visual = prefab.split('--- !u!4 &100004')[1]
+
+                def vector(field, axes='xyz'):
+                    v = yaml.safe_load(re.search(field+r': (.*)', visual)[1])
+                    return np.array([v[k] for k in axes])
+
+                # The displayed model is rotated -90 degrees about X.
+                np.testing.assert_allclose(vector('m_LocalRotation', 'xyzw'),
+                                           [-.70710678, 0, 0, .70710678])
+                landed = data[:, [0, 2, 1]]*[1, 1, -1]*vector('m_LocalScale')+vector('m_LocalPosition')
+                self.assertAlmostEqual(landed[:, 1].min(), .012, places=5)
+                self.assertAlmostEqual(np.ptp(landed, axis=0).max(), .49, places=5)
+                np.testing.assert_allclose((landed.min(0)+landed.max(0))[[0, 2]], 0, atol=4e-6)
+
     def test_outing_sleeves_are_plain_from_upper_arm_to_wrist(self):
         for sex, fabric in [('F', OAT), ('M', INK)]:
             data, _ = streams('outing_shirt', sex)
@@ -101,17 +120,97 @@ class TailoringFit(unittest.TestCase):
                 swatches = np.floor((1-arm[:, 7])*GRID)*GRID+np.floor(arm[:, 6]*GRID)
                 self.assertEqual(set(swatches), {fabric})
 
-    def test_woven_hem_follows_the_skirt_and_leaves_the_jacket_back_plain(self):
+    def test_majungbul_cuts_have_sound_faces_and_normalized_weights(self):
+        for name in majungbul.NAMES:
+            for sex in ('F', 'M'):
+                with self.subTest(item=name, sex=sex):
+                    data, faces = streams(name, sex)
+                    self.assertTrue(np.isfinite(data).all())
+                    self.assertEqual(len(np.unique(faces)), len(data))
+                    # Freestyle merges identical positions across UV seams. Each shared
+                    # edge must still run in opposite directions after this weld.
+                    _, ids = np.unique(data[:, :3], axis=0, return_inverse=True)
+                    welded = ids.ravel()[faces].astype(np.int64)
+                    edges = (welded << 16) + np.roll(welded, 1, axis=1)
+                    self.assertEqual(len(np.unique(edges)), edges.size)
+                    self.assertTrue((data[:, 8:12] >= 0).all())
+                    np.testing.assert_allclose(data[:, 8:12].sum(axis=1), 1, atol=1e-6)
+                    a, b, c = data[faces, :3].transpose(1, 0, 2)
+                    area = np.linalg.norm(np.cross(b-a, c-a), axis=1)
+                    self.assertTrue((area > 1e-11).all())
+
+    def sewn_panels(self, name, sex):
+        """UV cuts duplicate vertices. Weld only points that will also
+        coincide after skinning, including equal weights in different order."""
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        points, faces, bones = read_cut(name, sex)
+        data, _ = streams(name, sex)
+        swatches = (np.floor((1-data[:, 7])*GRID)*GRID + np.floor(data[:, 6]*GRID)).astype(int)
+        seam = np.column_stack([points.round(3)] + [w.round(5) for w in bones.values()])
+        _, welded = np.unique(seam, axis=0, return_inverse=True)
+        edges = welded[faces]
+        graph = coo_matrix((np.ones(edges.size), (edges.ravel(), np.roll(edges, 1, axis=1).ravel())))
+        _, groups = connected_components(graph, directed=False)
+        return points, swatches, groups[welded]
+
+    def test_sleeves_join_the_bodice_and_cuffs_have_turned_edges(self):
+        for style in ('outing', 'frost'):
+            for sex in ('F', 'M'):
+                with self.subTest(style=style, sex=sex):
+                    p, cloth, sections = self.sewn_panels(style+'_shirt', sex)
+                    body = sections[(np.abs(p[:, 0]) < 60) & (cloth == (INK if style == 'outing' else TEAL)) & (p[:, 1] < 0) & (p[:, 2] < 1150)]
+                    trunk = np.bincount(body).argmax()
+                    for sign in (-1, 1):
+                        self.assertGreater((sign*p[sections == trunk, 0]).max(), 380)
+                    p, cloth, sections = self.sewn_panels(style+'_cuffs', sex)
+                    for sign in (-1, 1):
+                        cuff = np.bincount(sections[sign*p[:, 0] > 0]).argmax()
+                        materials = set(cloth[sections == cuff])
+                        self.assertIn(OAT, materials)
+                        self.assertIn(INK if style == 'outing' else HIDE, materials)
+
+    def test_winter_coat_fastening_reaches_the_turned_collar(self):
         for sex in ('F', 'M'):
-            data, _ = streams('outing_waist', sex)
-            hem = data[data[:, 1] < .9]
-            swatches = np.floor((1-hem[:, 7])*GRID)*GRID+np.floor(hem[:, 6]*GRID)
+            with self.subTest(sex=sex):
+                points, cloth, groups = self.sewn_panels('frost_shirt', sex)
+                front = np.bincount(groups[(cloth == BRICK) & (points[:, 2] < 1100)]).argmax()
+                collar = (groups == front) & (cloth == OAT)
+                self.assertTrue(collar.any())
+                self.assertGreater(points[collar, 2].max(), 1300)
+
+    def test_patchwork_is_part_of_the_hem_on_both_cuts(self):
+        for sex in ('F', 'M'):
+            p, cloth, sections = self.sewn_panels('outing_waist', sex)
+            low = p[:, 2] < (550 if sex == 'F' else 894)
+            panel = np.bincount(sections[low & (cloth == INK)]).argmax()
+            hem = low & (sections == panel)
+            self.assertIn(RIBBON, cloth[hem])
+            self.assertIn(JET, cloth[hem])
+            self.assertNotIn(PINE, cloth[low])
             if sex == 'F':
-                self.assertGreater((swatches == PINE).sum(), 1000)
-                self.assertLess(hem[:, 1].min(), .42)
+                self.assertIn(MOSS, cloth[hem])
+                self.assertLess(p[hem, 2].min(), 420)
             else:
-                self.assertNotIn(PINE, swatches)
-                self.assertGreater(hem[:, 1].min(), .7)
+                self.assertGreater(p[low, 2].min(), 700)
+            for sign in (-1, 1):
+                inset = hem & (cloth != INK) & (sign*p[:, 0]>25)
+                self.assertTrue((p[inset, 1] > 35).any(), sex)
+
+    def test_lantern_tab_lands_on_both_shoulders(self):
+        for sex in ('F', 'M'):
+            data, faces = streams('majung_cape', sex)
+            p = data[:, [0, 2, 1]] * [-1000, 1000, 1000]
+            fabric = (np.floor((1-data[:, 7])*GRID)*GRID + np.floor(data[:, 6]*GRID))
+            triangles = p[faces]
+            for dx in (-48, 48):
+                x = (49 if sex == 'F' else 0) + dx
+                z = 1236 if sex == 'F' else 1223
+                def front(color):
+                    return depths(triangles[fabric[faces[:, 0]] == color], x, z).max()
+                clearance = front(HIDE) - front(RUST)
+                self.assertGreater(clearance, 0)
+                self.assertLess(clearance, 5)
 
     def test_skirt_layers_follow_the_same_leg_below_the_sash(self):
         points, _, weights = read_cut('outing_waist', 'F')

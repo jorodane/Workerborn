@@ -103,23 +103,36 @@ def maps(size=2048, majungbul=False):
             # The hill shop uses the same UV/dye layout, with its own bolts
             # of cloth. Keep relief in the shading, even after a dye bath.
             color={RUST:'893529',TEAL:'8b978e',NAVY:'89958b',INK:'353347',
-                   BRICK:'9d3c29',RIBBON:'723c40',TAN:'ce8941',FLAX:'b6712c',
+                   BRICK:'7b402e',RIBBON:'783f48',TAN:'c9873e',FLAX:'b57731',
                    JET:'636d67',THREAD:'ecad46',TWILL:'433a3b',CHESTNUT:'743e2b',
-                   OAT:'f0d4af',PINE:'593745'}.get(idx,color)
+                   OAT:'efd1a3',PINE:'593745',MOSS:'c08c48',HIDE:'503229'}.get(idx,color)
             if idx in (INK,TWILL,OAT,RUST):
                 # New milled wool has a fine nap, not broad stains or
                 # high-contrast stripes across every pattern piece.
                 light=.98+.54*(light-.98)+.018*threads(x+y*.33,y)
-            if idx in (RUST,BRICK):
+            if idx in (RUST,BRICK,INK,TEAL):
                 # Staggered trefoils in a self-coloured damask.
                 u=(x*14+.5*np.floor(y*18))%1-.5
                 v=(y*18)%1-.5
                 radius=np.hypot(u,v)
                 petal=.205+.115*np.cos(3*np.arctan2(u,v))
-                light+=.090*line(radius-petal,.049)-.046*line(radius-petal-.078,.047)
+                # Small interlocking petals, with the grain kept visible
+                # underneath. Also survives recolouring by luminosity.
+                intensity=.78 if idx==TEAL else 1
+                light+=intensity*(.125*line(radius-petal,.044)
+                    -.089*line(radius-petal-.067,.046)+.054*line(radius-.425,.042))
+                light+=.043*mid+.028*mottle
+            if idx in (JET,RIBBON,MOSS):
+                light+=.09*np.cos(2*np.pi*(21*x+10*y))**6
+                light+=.036*np.sin(2*np.pi*(10*x-6*y))
+            if idx==TEAL:
+                light-=.12*line(edge,.058)
+            if idx==TWILL:
+                light+=.05*mottle+.029*np.sin(2*np.pi*(52*x+24*y))
             if idx==NAVY:
-                # Diagonal quilting on the shoulder panels.
-                light+=.09*np.abs(np.cos(np.pi*(14*x-6*y))*np.cos(np.pi*(14*x+6*y)))
+                # Padded diamonds with a darker stitched seam.
+                light+=.11*np.abs(np.sin(np.pi*(14*x-6*y))*np.sin(np.pi*(14*x+6*y)))
+                light-=.14*line(seams,.16)
             if idx in (FLAX,RIBBON):
                 lozenge=abs((x*19)%1-.5)+abs(y-.5)
                 light+=.26*line(lozenge-.34,.046)-.16*line(lozenge-.45,.05)

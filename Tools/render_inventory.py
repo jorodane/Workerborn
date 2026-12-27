@@ -183,7 +183,7 @@ if majung:
     W,H=(10,2) if small else (12,8)
     for key in keys:
         angles[key]=(17,0,-14) if key.endswith('boots') else (19,0,-9) if key.endswith('waist') else (12,0,-8)
-    angles.update(keeper_cap=(6,0,-109),majung_cape=(6,0,-9))
+    angles.update(keeper_cap=(18,-19,-131),majung_cape=(11,0,-12))
 elif tailoring:
     keys=[style+'_'+piece for style in ('orchard','hearth','village','ridge','watch','linen','wool')
           for piece in ('shirt','waist','cuffs','boots')]

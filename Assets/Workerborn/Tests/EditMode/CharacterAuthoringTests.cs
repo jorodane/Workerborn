@@ -161,8 +161,28 @@ namespace Workerborn.Tests
                     if (spec.Id == "majung_cape")
                     {
                         Assert.That(skin.GetComponent<CloakVents>(), Is.Not.Null);
-                        Assert.That(skin.sharedMesh.GetBlendShapeIndex("WB.Vent.L"), Is.GreaterThanOrEqualTo(0));
-                        Assert.That(skin.sharedMesh.GetBlendShapeIndex("WB.Vent.R"), Is.GreaterThanOrEqualTo(0));
+                        var mesh = skin.sharedMesh;
+                        var vertices = mesh.vertices;
+                        var delta = new Vector3[mesh.vertexCount];
+                        foreach (var side in new[] { -1, 1 })
+                        {
+                            int vent = mesh.GetBlendShapeIndex(side < 0 ? "WB.Vent.L" : "WB.Vent.R");
+                            Assert.That(vent, Is.GreaterThanOrEqualTo(0));
+                            mesh.GetBlendShapeFrameVertices(vent, 0, delta, null, null);
+                            bool liftsShoulder = false;
+                            for (int i = 0; i < vertices.Length; i++)
+                            {
+                                var p = vertices[i];
+                                if (side * p.x <= 0 || p.y < .7f || p.y > 1.3f)
+                                {
+                                    if (delta[i] != Vector3.zero)
+                                        Assert.Fail("A vent moved the opposite panel, hem or collar.");
+                                }
+                                else if (p.y > 1.14f && delta[i].y > .02f && delta[i].x * side > 0)
+                                    liftsShoulder = true;
+                            }
+                            Assert.That(liftsShoulder, Is.True);
+                        }
                     }
                 }
                 var hat = settings.FindItem(gear[EquipmentSlot.Head]);

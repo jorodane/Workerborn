@@ -666,6 +666,31 @@ class Pattern:
                              [(129,71,813),(112,64,928),(84,71,997)]],True)
 
 
+    def trousers(self,side,top,bag):
+        k,f=self.style,self.female
+        x=89*side
+        cloth=TROUSER[k]
+        rows=[]
+        gather=439 if k in (6,4) or (k==2 and not f) else top+11
+        if k==1:
+            self.ring(DARK if not f else OAT,[(68,43,51,60),(93,42,41,55),(153,43,40,51),
+                                  (175,50,47,60)],x,24,1.2)
+        if gather>top:
+            self.ring(OAT if k==6 else cloth,[(top-18,44,39,51),(gather-5,48,41,52),(gather+9,51,45,54)],x,24,1.2)
+        profile=[(gather-8,48,1),(gather+8,52,2),(gather+19,56+bag*.58,4),
+                         (gather+31,57+bag,5),(gather+44,55+bag*.7,4),(gather+53,52+bag*.7,3),
+                         (516,54+bag*.6,2),(534,58+bag*.8,4),(549,53+bag*.83,3),(572,61+bag,4),
+                         (604,65+bag*.91,3),(695,75+bag*.46,2),(750,79+bag*.22,1.5),(786,78,1)]
+        for z,r,fold in profile:
+            row=[]
+            for a in np.linspace(0,pi*2,33):
+                fit=sin(a*8+z*.032)+.6*cos(a*5-z*.053)
+                radius=r+fold*fit
+                row.append([side*(89+radius*sin(a)),(radius*1.02)*cos(a)-9+6*sin(z*.012),
+                            z+fold*(2*sin(a*2+z*.013)+.8*cos(a*3))])
+            rows.append(row)
+        return rows
+
     def boots(self):
         k,f=self.style,self.female
         cloth=TROUSER[k]
@@ -676,25 +701,8 @@ class Pattern:
         seam=[]
         for side in [-1,1]:
             x=89*side
-            rows=[]
             bag=[10,15,0 if f else 11,7,6,2 if f else 9,15,5 if f else 8,0 if f else 5][k]
-            gather=439 if k in (6,4) or (k==2 and not f) else top+11
-            if k==1:
-                self.ring(DARK if not f else OAT,[(68,43,51,60),(93,42,41,55),(153,43,40,51),
-                                      (175,50,47,60)],x,24,1.2)
-            if gather>top:
-                self.ring(OAT if k==6 else cloth,[(top-18,44,39,51),(gather-5,48,41,52),(gather+9,51,45,54)],x,24,1.2)
-            for z,r,fold in [(gather-8,48,1),(gather+8,52,2),(gather+19,56+bag*.58,4),
-                             (gather+31,57+bag,5),(gather+44,55+bag*.7,4),(gather+53,52+bag*.7,3),
-                             (516,54+bag*.6,2),(534,58+bag*.8,4),(549,53+bag*.83,3),(572,61+bag,4),
-                             (604,65+bag*.91,3),(695,75+bag*.46,2),(750,79+bag*.22,1.5),(786,78,1)]:
-                row=[]
-                for a in np.linspace(0,pi*2,33):
-                    fit=sin(a*8+z*.032)+.6*cos(a*5-z*.053)
-                    radius=r+fold*fit
-                    row.append([side*(89+radius*sin(a)),(radius*1.02)*cos(a)-9+6*sin(z*.012),
-                                z+fold*(2*sin(a*2+z*.013)+.8*cos(a*3))])
-                rows.append(row)
+            rows=self.trousers(side,top,bag)
             saddle=[(side*157*sin(a),92*cos(a)-9,836-26*sin(a)) for a in np.linspace(0,pi,17)]
             saddle.extend([(0,-92*cos(a)-9,836-43*sin(a)) for a in np.linspace(0,pi,17)[1:]])
             rows.append(saddle)
@@ -708,6 +716,9 @@ class Pattern:
             self.seams.extend((join+i,len(self.p)+i) for i in range(17))
             self.patch(cloth,high,side==1)
             self.cord(cloth,[row[8] for row in rows[2:]+high[1:]],1.8)
+            if k>=len(SETS):
+                self.shoes(side,x,top,shoe)
+                continue
             run=np.array(rows[:-1])
             def trouser_point(z,a,offset):
                 # Interpolate along the stitched panel so patches, straps
@@ -739,19 +750,13 @@ class Pattern:
                 if boot>214:
                     shaft.extend([(163,42,31,56),(boot*.45+95,45,35,60),
                                   (boot*.73+25,54,45,69)])
-                if k==8:
-                    shaft=[q for q in shaft if q[0]<boot-9]
-                    shaft.extend([(boot-9,45,39,60),(boot,44,38,59)])
-                else:
-                    shaft.extend([(boot-9,56,46,71),(boot,56,46,71)])
+                shaft.extend([(boot-9,56,46,71),(boot,56,46,71)])
                 self.ring(shoe,shaft,x,24,1.35)
                 profile=np.array(shaft)
                 def leather_point(z,a,offset):
                     r,front,back=blend(profile,z)
                     return (x+side*(r+offset)*sin(a),(front-back)/2+((front+back)/2+offset)*cos(a),z)
             self.ring(CHESTNUT,[(75,47,92,62),(87,48,68,61)],x)
-            if k >= len(SETS):
-                self.finish_boot(side,x,boot)
             if k in (0,2,3,6):
                 def turn(a):
                     if f:return 42*sin(a+.75) if k in (0,3) else 11*cos(3*a)

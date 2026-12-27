@@ -26,10 +26,13 @@ namespace Workerborn
                 for (int i = 0; i < delta.Length; i++)
                 {
                     var p = vertices[i];
-                    float opening = Ease(.705f, .873f, p.y) * Ease(1.248f, 1.071f, p.y) *
-                        Ease(.115f, .207f, side * p.x) * Ease(.16f, 0, Mathf.Abs(p.z));
-                    // The two lips have opposing depth signs in the pattern.
-                    delta[i] = new Vector3(-side * .027f, .01f, Mathf.Sign(p.z) * .077f) * opening;
+                    float nearArm = Ease(.115f, .207f, side * p.x) * Ease(.16f, 0, Mathf.Abs(p.z));
+                    float opening = Ease(.705f, .873f, p.y) * Ease(1.25f, 1.102f, p.y) * nearArm;
+                    // The upper arm lifts the shoulder facing out and up as
+                    // the two edges of the slit part below it.
+                    float shoulder = Ease(1.03f, 1.155f, p.y) * Ease(1.293f, 1.208f, p.y) * nearArm;
+                    delta[i] = new Vector3(side * (.029f * shoulder - .027f * opening),
+                        .01f * opening + .037f * shoulder, Mathf.Sign(p.z) * .077f * opening);
                 }
                 mesh.AddBlendShapeFrame(side < 0 ? Left : Right, 100, delta, null, null);
             }
