@@ -68,6 +68,86 @@ namespace Workerborn.Tests
             }
         }
 
+        [Test]
+        public void FittedPiecesChangeCutOnTheSameRigAndFollowBodyMorphs()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/RefugeeCampSettings.asset");
+            var look = new CharacterLook { face = 1, hair = 1, bodyShape = new CharacterBodyShape { build = 20 } };
+            var model = CharacterAssembler.Build(settings.Player, null, look);
+            try
+            {
+                var driver = CharacterDeformation.Attach(model.transform, settings.Player, look);
+                var meshAssets = new HashSet<Mesh>();
+                var gear = new Dictionary<EquipmentSlot, string>();
+                var rig = model.transform.GetChild(0);
+                for (int start = 0; start < TownWardrobe.Pieces.Length; start += 4)
+                {
+                    foreach (var spec in TownWardrobe.Pieces.Skip(start).Take(4))
+                    {
+                        var item = settings.FindItem(spec.Id);
+                        Assert.That(item.EquipmentSlot, Is.EqualTo(spec.EquipmentSlot));
+                        var cut = item.EquipmentPart;
+                        Assert.That(cut.Tailored, Is.True);
+                        Assert.That(meshAssets.Add(cut.Pattern(true)) && meshAssets.Add(cut.Pattern(false)), Is.True);
+                        Assert.That(cut.Pattern(true).vertices.SequenceEqual(cut.Pattern(false).vertices), Is.False);
+                        gear[spec.EquipmentSlot] = spec.Id;
+                    }
+                    foreach (int body in new[] { 0, 1 })
+                    {
+                        look.body = body;
+                        P09Wardrobe.Apply(model.transform, look, gear, settings, true);
+                        P09Wardrobe.Apply(rig, look, gear, settings, true);
+                        driver.ApplyLook(look, true);
+                        var active = rig.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r => r.enabled).ToArray();
+                        string skin = body == 1 ? "Male" : "Female";
+                        Assert.That(active.Any(r => r.name == skin + "_Body_Chest" || r.name == skin + "_Body_Leg"), Is.False);
+                        Assert.That(active.Count(r => r.name.StartsWith("Tailored_")), Is.EqualTo(5));
+                        foreach (var entry in gear)
+                        {
+                            var part = settings.FindItem(entry.Value).EquipmentPart;
+                            string name = "Tailored_" + part.Pattern(look.Male).name + (entry.Key == EquipmentSlot.Feet ? "_Leg" : "");
+                            var renderer = active.Single(r => r.name == name);
+                            Assert.That(renderer.bones.Select(b => b.name), Is.EqualTo(part.CutBones));
+                            Assert.That(renderer.sharedMesh.boneWeights.Length, Is.EqualTo(renderer.sharedMesh.vertexCount));
+                        }
+                        foreach (int amount in new[] { 85, -85 })
+                        {
+                            look.bodyShape = new CharacterBodyShape { waist = amount, hips = amount, build = amount,
+                                bust = amount, height = amount, shoulders = amount, arms = amount, abdomen = amount };
+                            driver.ApplyLook(look);
+                            foreach (var channel in new[] { AppearanceControl.Waist, AppearanceControl.Abdomen, AppearanceControl.Hips })
+                            {
+                                var module = active.Single(r => r.name.StartsWith("Tailored_") &&
+                                    r.name.Contains(channel == AppearanceControl.Hips ? "_boots_" : "_waist_"));
+                                var mesh = module.sharedMesh;
+                                int on = mesh.GetBlendShapeIndex(P09MorphMesh.ShapeName(channel, amount > 0));
+                                int off = mesh.GetBlendShapeIndex(P09MorphMesh.ShapeName(channel, amount < 0));
+                                Assert.That(on >= 0 && off >= 0, Is.True, module.name + " " + channel);
+                                Assert.That(module.GetBlendShapeWeight(on), Is.GreaterThan(0));
+                                Assert.That(module.GetBlendShapeWeight(off), Is.Zero);
+                            }
+                        }
+
+                        // A meal updates the already worn shirt and belt without another gear event.
+                        look.bodyShape = default;
+                        driver.ApplyLook(look);
+                        driver.SetFullness(1);
+                        driver.Advance(.4f);
+                        var waist = active.Single(r => r.name.StartsWith("Tailored_") && r.name.Contains("_waist_"));
+                        int belly = waist.sharedMesh.GetBlendShapeIndex(P09MorphMesh.ShapeName(AppearanceControl.Abdomen, true));
+                        Assert.That(waist.GetBlendShapeWeight(belly), Is.EqualTo(45f).Within(.01f));
+                        driver.SetFullness(0);
+                        driver.Advance(.4f);
+                        Assert.That(waist.GetBlendShapeWeight(belly), Is.Zero);
+                    }
+                }
+                P09Wardrobe.Apply(rig, look, null, settings, true);
+                driver.RefreshWardrobe();
+                Assert.That(model.GetComponentsInChildren<Renderer>().Any(r => r.name.StartsWith("Tailored_")), Is.False);
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+
         [TestCase(0, "Fem", "Female")]
         [TestCase(1, "Male", "Male")]
         public void P09OutfitPiecesKeepTheirNativeBones(int body, string armor, string face)

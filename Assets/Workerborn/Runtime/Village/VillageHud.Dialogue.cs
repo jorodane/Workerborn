@@ -163,6 +163,7 @@ namespace Workerborn
         {
             if (dialogueInteraction == null || DialogueExitBlocked)
                 return;
+            if (dialogueTarget != null && dialogueTarget is MarketKeeper resident) resident.ResumeActivity();
             bool saveWalk = dialogueInteraction.EventQuest != null;
             if (saveWalk)
             {

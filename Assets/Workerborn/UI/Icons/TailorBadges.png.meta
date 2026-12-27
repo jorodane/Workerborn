@@ -1,0 +1,683 @@
+fileFormatVersion: 2
+guid: d7490cc251955ecb85189b2b45bdbe5c
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 21300000
+    second: orchard_shirt
+  - first:
+      213: 21300002
+    second: orchard_waist
+  - first:
+      213: 21300004
+    second: orchard_cuffs
+  - first:
+      213: 21300006
+    second: orchard_boots
+  - first:
+      213: 21300008
+    second: hearth_shirt
+  - first:
+      213: 21300010
+    second: hearth_waist
+  - first:
+      213: 21300012
+    second: hearth_cuffs
+  - first:
+      213: 21300014
+    second: hearth_boots
+  - first:
+      213: 21300016
+    second: village_shirt
+  - first:
+      213: 21300018
+    second: village_waist
+  - first:
+      213: 21300020
+    second: village_cuffs
+  - first:
+      213: 21300022
+    second: village_boots
+  - first:
+      213: 21300024
+    second: ridge_shirt
+  - first:
+      213: 21300026
+    second: ridge_waist
+  - first:
+      213: 21300028
+    second: ridge_cuffs
+  - first:
+      213: 21300030
+    second: ridge_boots
+  - first:
+      213: 21300032
+    second: watch_shirt
+  - first:
+      213: 21300034
+    second: watch_waist
+  - first:
+      213: 21300036
+    second: watch_cuffs
+  - first:
+      213: 21300038
+    second: watch_boots
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+  isReadable: 0
+  textureType: 8
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteGenerateFallbackPhysicsShape: 0
+  spritePixelsToUnits: 300
+  spriteMeshType: 0
+  alphaIsTransparency: 1
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: orchard_shirt
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 477
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fb950e29a3985788a736a927479acbc1
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: orchard_waist
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 321
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: df209263769c508ca4664014b289e504
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: orchard_cuffs
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cecc08a46191511c8dbd5d0d674c2144
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: orchard_boots
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d2cf9185f83a5622b8e7b533314799a1
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hearth_shirt
+      rect:
+        serializedVersion: 2
+        x: 165
+        y: 477
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 426c6c8730fa54c5b5e2a459a8395af1
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hearth_waist
+      rect:
+        serializedVersion: 2
+        x: 165
+        y: 321
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 093c217add685a23ad563339d068d51a
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hearth_cuffs
+      rect:
+        serializedVersion: 2
+        x: 165
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 745244de915e554683fe6869adca9490
+      internalID: 21300012
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: hearth_boots
+      rect:
+        serializedVersion: 2
+        x: 165
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1fe29770c77f57a18abba18a535f3ba5
+      internalID: 21300014
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: village_shirt
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 477
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a9e5aa356e1252b9b7c7e5fe1933988d
+      internalID: 21300016
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: village_waist
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 321
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: abc51f2b28b656c987187b1787639e00
+      internalID: 21300018
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: village_cuffs
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e9bf6d8e4b7552f3808ae9335df70dd8
+      internalID: 21300020
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: village_boots
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 645302ca77415936b69c45361f90bc4c
+      internalID: 21300022
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ridge_shirt
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 477
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 21b0644284045f549c8a604e7f889fa3
+      internalID: 21300024
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ridge_waist
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 321
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b925a23f3dfe5583bf11365587f1205d
+      internalID: 21300026
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ridge_cuffs
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 95b8abebef755c2e833bf9d2d19e75b9
+      internalID: 21300028
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ridge_boots
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c30c0c113ea05c68822fccc9db73aeab
+      internalID: 21300030
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: watch_shirt
+      rect:
+        serializedVersion: 2
+        x: 633
+        y: 477
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: dbe6c77c165f5dc2b5bf47dec60a6413
+      internalID: 21300032
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: watch_waist
+      rect:
+        serializedVersion: 2
+        x: 633
+        y: 321
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 963516fb42b05fdbb234397aa3025dcb
+      internalID: 21300034
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: watch_cuffs
+      rect:
+        serializedVersion: 2
+        x: 633
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9379d540edc3534886870bf019ea9d38
+      internalID: 21300036
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: watch_boots
+      rect:
+        serializedVersion: 2
+        x: 633
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 07d678a1cbf95e098c2dd8df29a76773
+      internalID: 21300038
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: aca33583b701514c96fd56bb33588579
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      orchard_shirt: 21300000
+      orchard_waist: 21300002
+      orchard_cuffs: 21300004
+      orchard_boots: 21300006
+      hearth_shirt: 21300008
+      hearth_waist: 21300010
+      hearth_cuffs: 21300012
+      hearth_boots: 21300014
+      village_shirt: 21300016
+      village_waist: 21300018
+      village_cuffs: 21300020
+      village_boots: 21300022
+      ridge_shirt: 21300024
+      ridge_waist: 21300026
+      ridge_cuffs: 21300028
+      ridge_boots: 21300030
+      watch_shirt: 21300032
+      watch_waist: 21300034
+      watch_cuffs: 21300036
+      watch_boots: 21300038
+  userData:
+  assetBundleName:
+  assetBundleVariant:
+  maxTextureSize: 2048
+  textureCompression: 0

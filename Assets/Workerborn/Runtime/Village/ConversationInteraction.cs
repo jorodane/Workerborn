@@ -295,7 +295,7 @@ namespace Workerborn
 
         internal int Counter { get; private set; } = -1;
         private GridInventory displayed;
-        private int first = -1, second = -1, shownCounter = -1;
+        private int first = -1, second = -1, shownCounter = -1, shownGarments = -1;
         internal void MeetKeeper(int shop)
         {
             Counter = shop;
@@ -310,9 +310,11 @@ namespace Workerborn
             int shop = recommendation >= 0 ? recommendation : Counter;
             if (!IsActive || (uint)shop >= 3 || game.State.Town?.market is not MarketState m) return null;
             int a = m.Available(shop * 2), b = m.Available(shop * 2 + 1);
-            if (shownCounter != shop || first != a || second != b)
+            int garments = shop == 1 && recommendation < 0 ? m.SoldOn(game.State.Day) : -1;
+            if (shownCounter != shop || first != a || second != b || shownGarments != garments)
             {
-                displayed = game.State.StockAt(shop);
+                displayed = game.State.StockAt(shop, recommendation >= 0);
+                shownGarments = garments;
                 shownCounter = shop;
                 first = a;
                 second = b;
@@ -358,14 +360,14 @@ namespace Workerborn
         internal bool TryBuy(string itemId, int quantity, bool placeOnCursor = false, int listingId = 0) =>
             Counter >= 0 ? HasShop && !IsObserved && quantity > 0 && quantity <= MaximumBuy(itemId, listingId, placeOnCursor) &&
                 game.PerformWorld(CampaignAction.HelpCamp, game.State.CounterCommand(Counter,
-                    Array.IndexOf(MarketState.Items, itemId), -1, placeOnCursor), quantity, interruptPlayer: false) :
+                    VillageState.ProductIndex(itemId), -1, placeOnCursor), quantity, interruptPlayer: false) :
             HasShop && !IsObserved && Partner != null && !Partner.IsReplica &&
             Partner.CharacterState.ListingFor(itemId, listingId) is { } listing &&
             game.BuyPersonalShopItem(Initiator, Partner, listing.Id, quantity, placeOnCursor);
 
         internal int MaximumBuy(string itemId, int listingId, bool placeOnCursor) =>
             Counter >= 0 ? StockEntry(itemId, listingId) is { } row ?
-                Math.Min(row.Quantity, game.State.CounterLimit(Counter, Array.IndexOf(MarketState.Items, itemId), placeOnCursor)) : 0 :
+                Math.Min(row.Quantity, game.State.CounterLimit(Counter, VillageState.ProductIndex(itemId), placeOnCursor)) : 0 :
             HasShop && Partner != null && !Partner.IsReplica
                 ? Partner.CharacterState.MaximumPersonalShopPurchase(Initiator.CharacterState,
                     Partner.CharacterState.ListingFor(itemId, listingId), int.MaxValue, placeOnCursor) : 0;

@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: ridge_shirt
+  m_EditorClassIdentifier: ''
+  id: ridge_shirt
+  displayName: 고갯길 덧상의
+  description: 어깨에 가죽을 덧대고 가슴을 비스듬히 가로질러 띠를 둘렀다.
+  icon: {fileID: 21300024, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
+  inventoryIcon: {fileID: 21300024, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  worldPrefab: {fileID: 100001, guid: b88077c8390b5c5d9aad64dd2973ad4d, type: 3}
+  width: 2
+  height: 2
+  maxStack: 1
+  price: 3200
+  equipmentSlot: 2
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: e15faad79da1557a8262b4caf06bb94a, type: 2}
+  groundPrefab: {fileID: 100008, guid: b88077c8390b5c5d9aad64dd2973ad4d, type: 3}

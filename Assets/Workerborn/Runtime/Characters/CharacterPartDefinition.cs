@@ -31,6 +31,15 @@ namespace Workerborn
         [SerializeField] private Vector3 p09Position;
         [SerializeField] private Vector3 p09EulerAngles;
 
+        [Header("Tailored garment")]
+        [SerializeField] private Mesh maleCut;
+        [SerializeField] private Mesh femaleCut;
+        [SerializeField] private string[] cutBones;
+        internal string[] CutBones => cutBones;
+        internal bool Tailored => maleCut != null && femaleCut != null && cutBones is { Length: > 0 } &&
+            materials is { Length: > 0 } && materials[0] != null;
+        internal Mesh Pattern(bool male) => male ? maleCut : femaleCut;
+
         public int P09ArmorSet => p09ArmorSet;
         public int ArmorSetFor(CharacterLook look) => look.Male && maleP09ArmorSet > 0 ? maleP09ArmorSet : p09ArmorSet;
         public Vector3 GripPosition(bool p09) => p09 && useP09Grip ? p09Position : localPosition;

@@ -37,7 +37,7 @@ MonoBehaviour:
   combatEnd: "하, 별거 아니네. …나 손 좀 잡아 줄래?"
   occupation: 장작꾼
   role: 6
-  appearance: {fileID: 11400000, guid: b2e360a79e9f59948308c09115d979c0, type: 2}
+  appearance: {fileID: 11400000, guid: 6b0504684c804f8e8a68ec1380a65c6b, type: 2}
   dialogue: {fileID: 11400000, guid: f3c23794c48951729f5f8205f2f9650a, type: 2}
   job: {fileID: 0}
   quests: []

@@ -37,7 +37,7 @@ MonoBehaviour:
   combatEnd: "하나, 둘… 다들 있지? 다친 데부터 보여 줘."
   occupation: 캠프 대표 · 조리와 시설 관리
   role: 6
-  appearance: {fileID: 11400000, guid: d9ca2b88fd4f50febd7e846d65f10e43, type: 2}
+  appearance: {fileID: 11400000, guid: 727f6cc968cb4445a3ae7b392219ef26, type: 2}
   dialogue: {fileID: 11400000, guid: 1736f447a5bf5224b8e1adfedb142906, type: 2}
   job: {fileID: 0}
   quests:

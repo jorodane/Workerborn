@@ -8,7 +8,7 @@ namespace Workerborn
     {
         private Transform workDistrict, floodwater, workshopCrops, dryClothes, villageYoke, eveningBowls;
         private readonly Dictionary<WorkSite, CampWorkSpot> sites = new();
-        private readonly Dictionary<WorkSite, WorkerAnimation> artisans = new();
+        private readonly Dictionary<WorkSite, MarketKeeper> artisans = new();
         private Settlement lastTown;
         private bool atTable;
         private readonly Dictionary<WorkSite, VesselFill> containers = new();
@@ -29,6 +29,23 @@ namespace Workerborn
             return SurfacePosition(p.x, p.z);
         }
 
+        private int dressedDay = -1;
+
+        private void DressTown(bool active)
+        {
+            var date = State.Date;
+            foreach (var resident in artisans.Values)
+                if (resident != null && resident.TryGetComponent<CharacterActor>(out var actor))
+                    actor.DressResident(TownWardrobe.Outfit(resident.Neighbour, State.Day, date), settings);
+            foreach (var npc in npcs)
+            {
+                if (npc == null || !npc.TryGetComponent<CharacterActor>(out var companion)) continue;
+                int who = NeighbourNote.Companion(SubjectId(npc));
+                if (who >= 0) companion.DressResident(active ? TownWardrobe.Outfit(who, State.Day, date) : null, settings);
+            }
+            dressedDay = active ? State.Day : -1;
+        }
+
         private void RefreshSettlement()
         {
             if (plainsHorse != null && plainsHorse.activeSelf != (State.Town?.HasHorse == true))
@@ -44,12 +61,13 @@ namespace Workerborn
                     artisans.Clear();
                     lastTown = null;
                 }
+                if (!State.TownActive && dressedDay >= 0) DressTown(false);
                 if (villageYoke != null) Destroy(villageYoke.gameObject);
                 return;
             }
             var town = State.Town;
             bool feasting = State.DinnerComplete && State.WorldMinute < town.feastUntil;
-            if (workDistrict != null && lastTown == town && atTable == feasting)
+            if (workDistrict != null && lastTown == town && atTable == feasting && dressedDay == State.Day)
             {
                 if (town.market != null) MoveShoppers(town.market);
                 return;
@@ -63,6 +81,7 @@ namespace Workerborn
                     workDistrict.gameObject.SetActive(false);
                     Destroy(workDistrict.gameObject);
                 }
+                dressedDay = -1;
                 workDistrict = Node(mapRoot, "공동 작업장", Vector3.zero);
                 sites.Clear();
                 artisans.Clear();
@@ -86,22 +105,23 @@ namespace Workerborn
                         site >= WorkSite.Square && town.era < 3) continue;
                     MakeSite(site);
                 }
-                if (town.era == 4) AddArtisan(WorkSite.Trail, "하람", 180);
+                if (town.era == 4) AddArtisan(WorkSite.Trail, "하람");
                 if (town.era >= 5)
                 {
-                    AddArtisan(town.OnPlain ? WorkSite.Depot : WorkSite.Caravan, "하람", 180);
-                    AddArtisan(town.era == 5 ? WorkSite.Wharf : WorkSite.Pier, "이솔", 193);
-                    if (town.era >= 6) AddArtisan(WorkSite.Offshore, "여울", 208);
+                    AddArtisan(town.OnPlain ? WorkSite.Depot : WorkSite.Caravan, "하람");
+                    AddArtisan(town.era == 5 ? WorkSite.Wharf : WorkSite.Pier, "이솔");
+                    if (town.era >= 6) AddArtisan(WorkSite.Offshore, "여울");
                 }
-                AddArtisan(WorkSite.Field, "에다", 54);
-                AddArtisan(WorkSite.Berry, "로언", 66);
-                AddArtisan(WorkSite.Cistern, "브란", 79);
-                if (town.era >= 2) AddArtisan(WorkSite.Forge, "도란", 82);
-                if (town.era >= 3) AddArtisan(WorkSite.Tailor, "세라", 109);
+                AddArtisan(WorkSite.Field, "에다");
+                AddArtisan(WorkSite.Berry, "로언");
+                AddArtisan(WorkSite.Cistern, "브란");
+                if (town.era >= 2) AddArtisan(WorkSite.Forge, "도란");
+                if (town.era >= 3) AddArtisan(WorkSite.Tailor, "세라");
                 if (town.market != null)
                     for (int i = 0; i < MarketState.Clerks.Length; i++)
-                        AddArtisan(MarketState.Site(i), MarketState.Clerks[i], 126 + i * 17);
+                        AddArtisan(MarketState.Site(i), MarketState.Clerks[i]);
             }
+            if (dressedDay != State.Day) DressTown(true);
             lastTown = town;
             var current = State.NextWork;
             foreach (var pair in sites)
@@ -220,7 +240,7 @@ namespace Workerborn
                 var center = SitePoint(location);
                 actor.transform.SetPositionAndRotation(SurfacePosition(center.x + offset.x, center.z + offset.z),
                     Quaternion.LookRotation(-offset));
-                actor.SetAction((int)(working ? WorkerMotion.Work : WorkerMotion.GroundSit));
+                actor.SetActivity(working ? WorkerMotion.Work : WorkerMotion.GroundSit);
             }
         }
 
@@ -247,36 +267,38 @@ namespace Workerborn
             hud.OpenHandwork(order, sites[site].transform);
         }
 
-        private void AddArtisan(WorkSite place, string title, int seed)
+        private void AddArtisan(WorkSite place, string title)
         {
-            if (settings.Player == null) return;
+            int who = NeighbourNote.Index(title);
+            if (who < 0)
+            {
+                Debug.LogError($"Unknown resident {title}.", settings);
+                return;
+            }
+            var look = settings.LookForResident(title);
+            if (look == null)
+            {
+                Debug.LogError($"Missing resident appearance for {title}.", settings);
+                // Keep the interaction reachable if a custom district omits a look.
+                look = settings.Player;
+                if (look == null) return;
+            }
             var root = Node(workDistrict, title, SitePoint(place) + Vector3.forward * 1.1f);
             root.rotation = Quaternion.Euler(0, 180, 0);
             var actor = root.gameObject.AddComponent<CharacterActor>();
             var motion = root.gameObject.AddComponent<WorkerAnimation>();
-            actor.ApplyProfileLook(CharacterLook.Randomized(new System.Random(seed)));
-            actor.BindPlayerSettings(settings);
-            var clothes = new Dictionary<EquipmentSlot, string>();
-            if (settings.StartingOutfit != null)
-                foreach (var id in settings.StartingOutfit)
-                    if (settings.FindItem(id) is { EquipmentSlot: not EquipmentSlot.None } item)
-                        clothes[item.EquipmentSlot] = id;
-            actor.PreviewEquipment(clothes, settings);
+            actor.BindResident(look);
             if (BindCharacter(actor))
             {
                 motion.UseDefaultGestures(settings);
-                artisans.Add(place, motion);
-                if (NeighbourNote.Index(title) >= 0)
-                {
-                    var clerk = root.gameObject.AddComponent<MarketKeeper>();
-                    clerk.Neighbour = NeighbourNote.Index(title);
-                    clerk.Initialize(MarketState.IsShop(place) ? VillageRole.Merchant : VillageRole.Resident, title, "");
-                    var hit = root.gameObject.AddComponent<CapsuleCollider>();
-                    hit.isTrigger = true;
-                    hit.center = Vector3.up * .8f;
-                    hit.height = 1.6f;
-                    hit.radius = .29f;
-                }
+                var resident = root.gameObject.AddComponent<MarketKeeper>();
+                resident.Bind(who, motion, MarketState.IsShop(place));
+                artisans.Add(place, resident);
+                var hit = root.gameObject.AddComponent<CapsuleCollider>();
+                hit.isTrigger = true;
+                hit.center = Vector3.up * .8f;
+                hit.height = 1.6f;
+                hit.radius = .29f;
             }
         }
 

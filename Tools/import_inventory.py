@@ -6,9 +6,10 @@ from unity_yaml import ROOT, BASE, guid, dump
 art=Path(sys.argv[1])
 items=ROOT/BASE/'Data/Items'
 icons=ROOT/BASE/'UI/Icons'
-for sheet,rects,field,H in [('Inventory','rects','inventoryIcon',9),('Badges','badges','icon',4)]:
+tailoring='--tailoring' in sys.argv
+for sheet,rects,field,H in [('Inventory','rects','inventoryIcon',8 if tailoring else 9),('Badges','badges','icon',4)]:
     source=art/(sheet+'.png')
-    output=icons/(sheet+'.png')
+    output=icons/(('Tailor' if tailoring else '')+sheet+'.png')
     info=yaml.safe_load((ROOT/BASE/'Resources/Equipment.png.meta').read_text())
     ref=guid(output.relative_to(ROOT))
     info['guid']=ref

@@ -46,6 +46,31 @@ def material(src):
     return mat
 
 def garment(key):
+    if tailoring:
+        text=(A/'Models/Tailoring'/(key+'_M.asset')).read_text()
+        data=bytes.fromhex(re.search('_typelessdata: (\\w+)',text)[1])
+        ids=bytes.fromhex(re.search('m_IndexBuffer: (\\w+)',text)[1])
+        vertices=list(struct.iter_unpack('<16f',data))
+        mesh=bpy.data.meshes.new(key)
+        mesh.from_pydata([(-v[0],-v[2],v[1]) for v in vertices],[],list(struct.iter_unpack('<3H',ids)))
+        uv=mesh.uv_layers.new()
+        for i,loop in enumerate(mesh.loops):
+            uv.data[i].uv=vertices[loop.vertex_index][6:8]
+        for poly in mesh.polygons: poly.use_smooth=True
+        inner=min(abs(p[0]) for p in vertices)
+        # Let the sleeves fall from the shoulder. Keep the front open to view.
+        for v in mesh.vertices:
+            side=1 if v.co.x>0 else -1
+            if key.endswith('shirt'):
+                arm=max(0,abs(v.co.x)-.109)
+                v.co.x-=side*arm*.53
+                v.co.z-=arm*.76
+            elif key.endswith('cuffs'):
+                v.co.x-=side*(inner-.009)
+        obj=bpy.data.objects.new(key,mesh)
+        scene.collection.objects.link(obj)
+        mesh.materials.append(material(A/'Materials/Tailoring/VillageWeave.png'))
+        return [obj]
     # These are the exact drop meshes from the equipable armor. Undo the ground orientation.
     text=(A/'Models/EquipmentDrops'/(key+'.asset')).read_text()
     data=bytes.fromhex(re.search('_typelessdata: (\\w+)',text)[1])
@@ -142,15 +167,26 @@ keys=['woodcutting_axe','legend_axe','hunting_dagger','wooden_ladle','hoe','fish
       'field_belt','traveler_belt','field_cap','travel_pot','water_bucket','bag','branch','timber','firewood']
 small='--badges' in sys.argv
 W,H=(6,4) if small else (10,9)
+tailoring='--tailoring' in sys.argv
+if tailoring:
+    keys=[style+'_'+piece for style in ('orchard','hearth','village','ridge','watch')
+          for piece in ('shirt','waist','cuffs','boots')]
+    W,H=(5,4) if small else (10,8)
+    for key in keys:
+        angles[key]=(17,0,-14) if key.endswith('boots') else (24,0,-9) if key.endswith('waist') else (14,0,-8)
 cells=set()
 rects={}
 for k in keys:
     raw=(A/'Data/Items'/(k+'.asset')).read_text()
     w,h=[int(re.search('  '+name+r': (\d+)',raw)[1]) for name in ['width','height']]
     if small: w=h=1
-    x,y,block=next((x,y,b) for y in range(H-h+1) for x in range(W-w+1)
-                   if not (b:={(x+i,y+j) for i in range(w) for j in range(h)}) & cells)
-    cells.update(block)
+    if tailoring:
+        col,row=divmod(keys.index(k),4)
+        x,y=(col,row) if small else (col*2,(0,2,4,5)[row])
+    else:
+        x,y,block=next((x,y,b) for y in range(H-h+1) for x in range(W-w+1)
+                       if not (b:={(x+i,y+j) for i in range(w) for j in range(h)}) & cells)
+        cells.update(block)
     rects[k]=[x*52+3,y*52+3,w*52-6,h*52-6]
     objs=load(k,*sources[k]) if k in sources else garment(k)
     deg=angles.get(k,(12,0,12) if not k.endswith('belt') else (0,0,10))

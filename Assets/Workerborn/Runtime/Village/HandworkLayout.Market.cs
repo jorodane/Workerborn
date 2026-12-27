@@ -5,12 +5,17 @@ namespace Workerborn
     internal sealed partial class HandworkLayout
     {
         // Journal coordinates are relative to its 1168 x 574 page, independent of the town hall.
-        internal int DrawNeighbours(VillageState state, ref int page)
+        internal readonly int[] StoryRows = new int[6];
+        internal int OpenStory { get; private set; } = -1;
+
+        internal int DrawNeighbours(VillageState state, ref int page, int selected = -1)
         {
             Art.Clear();
             taps.Clear();
+            Array.Fill(StoryRows, -1);
+            OpenStory = -1;
             const uint InkBlue = 0x183443ff, Quiet = 0x475b60ff, Teal = 0x116559ff, Leaf = 0xe4eeeaFF;
-            const int perPage = 6;
+            int perPage = StoryRows.Length;
             var notes = state.Neighbours;
             int known = 0, fashion = -1;
             var history = new System.Collections.Generic.List<int>();
@@ -38,26 +43,53 @@ namespace Workerborn
                 int row = index++ - page * perPage;
                 if (row < 0 || row >= perPage) continue;
                 int y = 60 + 74 * row;
-                if (note.Familiar) Bar(12, y, 586, 71, Leaf);
+                if (note.HasOrigin)
+                {
+                    StoryRows[row] = i;
+                    if (selected == i) OpenStory = i;
+                }
+                if (OpenStory == i) Bar(12, y, 586, 71, 0xffe6abff);
+                else if (note.Familiar) Bar(12, y, 586, 71, Leaf);
                 Bar(22, y, 564, 1, 0x84918d68);
                 Text(NeighbourNote.Name(i), 26, y + 6, 93, 29, 20, InkBlue, -1);
                 Art.Add(new Mark(Ink.Bond, 118, y + 8, 24, 24, White, note.Bond.ToString()));
-                Text(note.Relation, 150, y + 6, 250, 29, 15, Teal, -1);
+                Text(note.Relation, 150, y + 6, 119, 29, 15, Teal, -1);
+                Text(ResidentStory.For(i).Trade, 273, y + 6, 106, 29, 15, Quiet, -1);
                 string details = note.Details(i);
                 if (i >= NeighbourNote.FirstCompanion && (note.facts & 1) != 0 &&
                     state.Rules.FavouriteFoods.TryGetValue(i, out string favourite))
                 {
                     details = ItemCatalog.Get(favourite).Name;
-                    Icon(favourite, 468, y + 3, 29);
+                    Icon(favourite, 382, y + 3, 29);
                 }
-                Text(details, 26, y + 34, 558, 32, 17, Quiet, -1);
+                Text(details, 26, y + 34, note.HasOrigin ? 467 : 558, 32, 17, Quiet, -1);
                 if (i >= MarketState.People.Length) continue;
                 var person = MarketState.People[i];
-                if ((note.facts & 1) != 0) Icon(MarketState.Items[person.food], 468, y + 3, 29);
-                if ((note.facts & 2) != 0) Icon(MarketState.Items[2 + person.colour], 512, y + 3, 29);
-                if ((note.facts & 4) != 0) Icon(MarketState.Items[4 + person.tool], 556, y + 3, 29);
+                if ((note.facts & 1) != 0) Icon(MarketState.Items[person.food], 382, y + 3, 29);
+                if ((note.facts & 2) != 0) Icon(MarketState.Items[2 + person.colour], 421, y + 3, 29);
+                if ((note.facts & 4) != 0) Icon(MarketState.Items[4 + person.tool], 460, y + 3, 29);
             }
             if (count > 1) Text($"{page + 1} / {count}", 260, 517, 92, 36, 17, InkBlue);
+            if (OpenStory >= 0)
+            {
+                var story = ResidentStory.For(OpenStory);
+                var note = notes[OpenStory];
+                Bar(625, 0, 543, 574, 0xeee6d2ff);
+                Bar(625, 0, 543, 95, 0x1c3d47ff);
+                Text(story.Name, 652, 12, 174, 41, 25, Gold, -1);
+                Text(story.Trade, 652, 53, 185, 28, 16, Paper, -1);
+                Art.Add(new Mark(Ink.Bond, 964, 34, 25, 25, White, note.Bond.ToString()));
+                Text(note.Relation, 999, 29, 151, 36, 17, Paper, -1);
+                Text("일을 시작한 계기", 652, 115, 476, 35, 18, Teal, -1);
+                Text(story.Origin, 652, 148, 483, 131, 19, InkBlue, -1);
+                if (note.HasMemory)
+                {
+                    Bar(652, 299, 486, 1, 0x84918d78);
+                    Text(story.FollowUp, 652, 315, 477, 35, 18, Teal, -1);
+                    Text(story.Memory, 652, 348, 483, 130, 19, InkBlue, -1);
+                }
+                return count;
+            }
             Bar(625, 0, 543, 152, 0x1c3d47ff);
             Text("요즘 유행", 647, 13, 270, 35, 21, Gold, -1);
             if (fashion < 0) Text("아직 들은 이야기가 없다.", 647, 58, 490, 60, 18, Muted, -1);

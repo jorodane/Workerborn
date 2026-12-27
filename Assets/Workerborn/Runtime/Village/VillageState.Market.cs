@@ -6,7 +6,19 @@ namespace Workerborn
     {
         internal string MarketCommand(WorkSite site) => $"market/{Era}/{Camp.revision}/{(int)site}";
 
-        internal GridInventory StockAt(int shop)
+        internal static int ProductIndex(string id)
+        {
+            int index = Array.IndexOf(MarketState.Items, id);
+            if (index >= 0) return index;
+            int cut = TownWardrobe.Index(id);
+            return cut < 0 ? -1 : MarketState.Items.Length + cut;
+        }
+
+        private static bool SoldHere(int shop, int index) => index >= 0 &&
+            (index < MarketState.Items.Length ? index / 2 == shop :
+                shop == 1 && index - MarketState.Items.Length < TownWardrobe.Pieces.Length);
+
+        internal GridInventory StockAt(int shop, bool recommending = false)
         {
             var catalog = new GridInventory(InventoryColumns, 12);
             for (int i = shop * 2; i < shop * 2 + 2; i++)
@@ -14,20 +26,33 @@ namespace Workerborn
                 int count = Town.market.Available(i);
                 if (count > 0) catalog.TryAdd(MarketState.Items[i], count, default, listed: true);
             }
+            if (shop == 1 && !recommending)
+            {
+                // Keep each row a single slot type so the long trousers fit together.
+                int sold = Town.market.SoldOn(Day);
+                for (int part = 0; part < 4; part++)
+                    for (int j = part; j < TownWardrobe.Pieces.Length; j += 4)
+                        if ((sold & (1 << j)) == 0)
+                            catalog.TryAdd(TownWardrobe.Pieces[j].Id, 1, default, listed: true);
+            }
             return catalog;
         }
 
         internal int CounterPrice(int k, string item)
         {
-            int i = Array.IndexOf(MarketState.Items, item);
-            return i >= 0 && i / 2 == k && Town?.market != null ? Town.market.Price(i) : 0;
+            int i = ProductIndex(item);
+            if (!SoldHere(k, i) || Town?.market == null) return 0;
+            return i < MarketState.Items.Length ? Town.market.Price(i) : ItemCatalog.Get(item).Price;
         }
 
         internal int CounterLimit(int k, int i, bool cursor)
         {
-            if (!TownActive || !CommerceOpen || i < 0 || i >= MarketState.Items.Length || i / 2 != k ||
+            if (!TownActive || !CommerceOpen || !SoldHere(k, i) ||
                 Town.market == null || cursor && CursorItem != null) return 0;
             var m = Town.market;
+            int cut = i - MarketState.Items.Length;
+            if (cut >= 0)
+                return (m.SoldOn(Day) & (1 << cut)) == 0 && Gold >= ItemCatalog.Get(TownWardrobe.Pieces[cut].Id).Price ? 1 : 0;
             int limit = PurchaseLimit(ItemCatalog.Get(MarketState.Items[i]));
             return Math.Min(Math.Min(Gold / m.Price(i), limit), m.Available(i));
         }
@@ -50,7 +75,7 @@ namespace Workerborn
         {
             var parts = command.Split('/');
             if (parts.Length != 7 || !int.TryParse(parts[3], out int k) || k < 0 || k >= 3 ||
-                !int.TryParse(parts[4], out int i) || i < 0 || i >= MarketState.Items.Length || i / 2 != k ||
+                !int.TryParse(parts[4], out int i) || !SoldHere(k, i) ||
                 !int.TryParse(parts[5], out int entry) || entry < -1 || !TownActive || Town.market == null ||
                 command != CounterCommand(k, i, entry, parts[6] == "1") || !actor.Valid ||
                 !actor.Within(WorkPoint(MarketState.Site(k)), 4) || amount < 1 || !CommerceOpen)
@@ -63,13 +88,17 @@ namespace Workerborn
             {
                 bool cursor = parts[6] == "1";
                 if (amount > CounterLimit(k, i, cursor)) return Result(false, "남은 수량과 소지금을 확인하자.");
-                int price = town.market.Price(i);
-                if (!TryBuy(MarketState.Items[i], amount, cursor, price)) return false;
-                for (int j = 0; j < amount; j++) town.market.RecordSale(i, price);
+                int cut = i - MarketState.Items.Length;
+                string id = cut >= 0 ? TownWardrobe.Pieces[cut].Id : MarketState.Items[i];
+                int price = CounterPrice(k, id);
+                if (!TryBuy(id, amount, cursor, price)) return false;
+                if (cut >= 0) town.market.SellGarment(cut, Day, price);
+                else for (int j = 0; j < amount; j++) town.market.RecordSale(i, price);
             }
             else
             {
-                if (amount > SupplyLimit(k, entry) || CarriedItem(entry).ItemId != MarketState.Items[i] ||
+                if (i >= MarketState.Items.Length || amount > SupplyLimit(k, entry) ||
+                    CarriedItem(entry).ItemId != MarketState.Items[i] ||
                     !TrySellStack(entry, amount)) return false;
                 town.market.stock[i].store += amount;
             }

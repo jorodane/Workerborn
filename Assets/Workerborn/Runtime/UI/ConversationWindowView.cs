@@ -876,6 +876,7 @@ namespace Workerborn
                 Ask("주변 소문", NeighbourTopic.Rumour);
                 if (Game.State.Neighbours[who].Familiar && Game.State.Rules.FavouriteFoods.ContainsKey(who))
                     Ask("좋아하는 음식", NeighbourTopic.Meal);
+                AddStoryChoice(who);
                 return;
             }
             AddSmallTalkChoice("안부 묻기", SmallTalkTopic.Wellbeing);

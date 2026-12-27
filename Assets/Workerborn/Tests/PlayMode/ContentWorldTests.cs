@@ -1855,6 +1855,16 @@ namespace Workerborn.Tests
                     if (work.Id == Milestone.Listen)
                     {
                         var resident = game.Shopper(s.InterviewTarget(work));
+                        var actor = resident.GetComponent<CharacterActor>();
+                        Assert.That(actor.Appearance, Is.SameAs(game.Settings.LookForResident(resident.DisplayName)));
+                        var outfit = TownWardrobe.Outfit(resident.Neighbour, s.Day, s.Date);
+                        var visible = actor.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r => r.enabled).ToArray();
+                        foreach (var slot in outfit)
+                        {
+                            var part = game.Settings.FindItem(slot.Value).EquipmentPart;
+                            string cut = part.Pattern(actor.CurrentLook.Male).name;
+                            Assert.That(visible.Any(r => r.name.StartsWith("Tailored_" + cut)), Is.True, cut);
+                        }
                         Assert.That(game.QuestTrackingTarget(VillageQuestPage.EraGoal), Is.SameAs(resident));
                         Assert.That(game.Worker.WarpTo(resident.transform.position + Vector3.right), Is.True);
                         game.Hud.OpenDialogue(resident);

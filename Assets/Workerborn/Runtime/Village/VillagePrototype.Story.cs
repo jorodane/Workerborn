@@ -237,7 +237,7 @@ namespace Workerborn
                 if (companion >= 0)
                 {
                     bool known = state.Neighbours[companion].Known;
-                    string welcome = subject switch
+                    string welcome = state.Neighbours[companion].RecallsStory(state.Day) ? ResidentStory.For(companion).Reunion : subject switch
                     {
                         "campcook" => known ? "거기 서 있으면 네 몫을 또 빼고 세잖아. 이리 와서 앉아." :
                             "갈 곳이 없어서 왔니? 잠깐, 자리부터 세어 볼게. 한 사람은 더 누울 수 있겠다.",

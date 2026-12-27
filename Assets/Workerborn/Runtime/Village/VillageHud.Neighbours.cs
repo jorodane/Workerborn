@@ -99,6 +99,13 @@ namespace Workerborn
                 greetedDeparture = game.State.Town.market.visits[greetedVisitor].departed;
                 greetedEra = game.State.Era;
             }
+            if (person is MarketKeeper resident)
+            {
+                resident.ListenTo(game.Worker.EyePosition);
+                var story = ResidentStory.For(resident.Neighbour);
+                resident.Respond(game.Settings, game.State.Neighbours[resident.Neighbour].HasMemory &&
+                    story.Gesture == ConversationGesture.Talk ? ConversationGesture.Wave : story.Gesture);
+            }
             DialogueStartedInReach = true;
             (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(dialogueInteraction, null);
             return true;
@@ -114,6 +121,8 @@ namespace Workerborn
                 k >= 0 && (game.AtCounter(k) != dialogueTarget ||
                     !game.PlayerPoint.Within(game.State.WorkPoint(MarketState.Site(k)), 4f)))
                 CloseDialogue(animate: true);
+            else if (dialogueTarget is MarketKeeper resident)
+                resident.ListenTo(game.Worker.EyePosition);
         }
     }
 }

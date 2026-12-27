@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: hearth_shirt
+  m_EditorClassIdentifier: ''
+  id: hearth_shirt
+  displayName: 화덕 겹단추 셔츠
+  description: 두 줄로 단추를 달고 소매를 걷어 올린 미색 조리복.
+  icon: {fileID: 21300008, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
+  inventoryIcon: {fileID: 21300008, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  worldPrefab: {fileID: 100001, guid: 963d75a42b875b4f9fbd55c297e83de6, type: 3}
+  width: 2
+  height: 2
+  maxStack: 1
+  price: 2400
+  equipmentSlot: 2
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: 1a29c8847226537ab5281d5876d9786b, type: 2}
+  groundPrefab: {fileID: 100008, guid: 963d75a42b875b4f9fbd55c297e83de6, type: 3}

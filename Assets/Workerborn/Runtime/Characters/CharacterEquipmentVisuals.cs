@@ -109,7 +109,7 @@ namespace Workerborn
                 var part = settings.FindItem(entry.Value)?.EquipmentPart;
                 var applied = new WornPart { Id = entry.Value, Condition = condition(entry.Key) };
                 worn.Add(entry.Key, applied);
-                if (part == null || appearance.UsesP09 && part.P09ArmorSet > 0)
+                if (part == null || appearance.UsesP09 && (part.P09ArmorSet > 0 || part.Tailored))
                     continue;
                 var defaults = rig.GetComponentsInChildren<CharacterGarment>();
                 var partVisual = CharacterAssembler.AttachPart(part, rig, appearance: appearance, optional: appearance.UsesP09,
@@ -138,7 +138,7 @@ namespace Workerborn
             if (changedParts)
             {
                 if (appearance.UsesP09)
-                    P09Wardrobe.Apply(rig, look, equipment, settings, appearance.EquipmentOnlyClothing);
+                    P09Wardrobe.Apply(rig, look, equipment, settings, appearance.EquipmentOnlyClothing, appearance.OmitMantle);
                 CharacterGarment.RefreshSkin(rig);
                 deformation?.RefreshWardrobe();
             }

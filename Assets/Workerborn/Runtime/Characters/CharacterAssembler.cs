@@ -22,7 +22,7 @@ namespace Workerborn
             var rig = InstantiateSource(definition.BasePrefab, root.transform);
             rig.name = "Rig";
             if (definition.UsesP09)
-                P09Wardrobe.Apply(rig.transform, look ?? definition.DefaultLook, equipmentOnly: definition.EquipmentOnlyClothing);
+                P09Wardrobe.Apply(rig.transform, look ?? definition.DefaultLook, equipmentOnly: definition.EquipmentOnlyClothing, omitMantle: definition.OmitMantle);
             var bones = new Dictionary<string, Transform>(StringComparer.Ordinal);
             foreach (var bone in rig.GetComponentsInChildren<Transform>(true))
                 if (!bones.ContainsKey(bone.name))
@@ -217,6 +217,7 @@ namespace Workerborn
         {
             if (model == null || definition == null)
                 return;
+            MaterialPropertyBlock garment = null;
             foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
             {
                 if (renderer.GetComponentInParent<CharacterPartInstance>() != null)
@@ -226,6 +227,23 @@ namespace Workerborn
                     renderer.enabled = false;
                 if (definition.HideBaseHair && Matches(name, CharacterPartSlot.Hair))
                     renderer.enabled = false;
+                // The arm, leg and chest renderers can share a skin submesh.
+                // Keep the tint on the garment's own lilToon material slot.
+                if (definition.GarmentHue != 0 && renderer.enabled && name.Contains("_armor_"))
+                {
+                    var materials = renderer.sharedMaterials;
+                    for (int i = 0; i < materials.Length; i++)
+                    {
+                        var material = materials[i];
+                        if (material == null || !material.name.Contains("_Armor_") || !material.HasProperty("_MainTexHSVG")) continue;
+                        garment ??= new MaterialPropertyBlock();
+                        renderer.GetPropertyBlock(garment, i);
+                        var tone = material.GetVector("_MainTexHSVG");
+                        tone.x += definition.GarmentHue;
+                        garment.SetVector("_MainTexHSVG", tone);
+                        renderer.SetPropertyBlock(garment, i);
+                    }
+                }
                 if (name == "char_head" || name == "char_body" || name.StartsWith("m02_body_") || name.StartsWith("f02_body_"))
                     Tint(renderer, definition.SkinTint);
                 else if (Matches(name, CharacterPartSlot.Outfit))

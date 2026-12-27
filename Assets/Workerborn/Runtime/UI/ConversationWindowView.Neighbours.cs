@@ -69,8 +69,9 @@ namespace Workerborn
             }
             visitorShop = shop;
             if (shop >= 0) visitStart = market.visits[who].departed;
-            string line = neighbourReply ?? (interaction.Counter >= 0 ? interaction.CounterLine :
-                shop >= 0 ? VisitLine(who, shop, market.visits[who]) : who switch
+            string line = neighbourReply ?? (shop >= 0 ? VisitLine(who, shop, market.visits[who]) :
+                state.Neighbours[who].RecallsStory(state.Day) ? ResidentStory.For(who).Reunion :
+                interaction.Counter >= 0 ? interaction.CounterLine : who switch
                 {
                     0 => "밭을 한 바퀴 돌고 나니 해가 벌써 저만큼이야.",
                     1 => "어제 본 발자국을 따라가 봤더니 냇가에서 뚝 끊기더라.",
@@ -112,6 +113,7 @@ namespace Workerborn
                             Reply("취향 묻기", () => GoTo(NeighbourPage.Tastes, CustomerDialogue.Voices[who].Likes));
                         else Ask("취향 묻기", NeighbourTopic.Pastime);
                     }
+                    AddStoryChoice(who);
                     break;
                 case NeighbourPage.Main:
                     Reply("대화하기", () => GoTo(NeighbourPage.Talk, null));
@@ -230,6 +232,15 @@ namespace Workerborn
             return true;
         }
 
+        private void AddStoryChoice(int who)
+        {
+            var note = Game.State.Neighbours[who];
+            if (note.CanAskOrigin)
+                Reply("일을 시작한 계기", () => AskNeighbour(who, NeighbourTopic.Origin));
+            else if (note.CanAskMemory)
+                Reply(ResidentStory.For(who).FollowUp, () => AskNeighbour(who, NeighbourTopic.Memory));
+        }
+
         private void AskNeighbour(int who, NeighbourTopic topic)
         {
             askedAbout = who;
@@ -274,6 +285,13 @@ namespace Workerborn
             {
                 neighbourReply = response;
                 Refresh();
+            }
+            var updated = Game.State.Neighbours[askedAbout];
+            if (!priorNote.HasOrigin && updated.HasOrigin || !priorNote.HasMemory && updated.HasMemory)
+            {
+                var gesture = ResidentStory.For(askedAbout).Gesture;
+                if (npc is MarketKeeper resident) resident.Respond(Game.Settings, gesture);
+                else interaction.PlayLineGesture(interaction.Partner, gesture, null, 1.8f);
             }
         }
     }

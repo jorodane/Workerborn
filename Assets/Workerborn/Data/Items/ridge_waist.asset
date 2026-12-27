@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: ridge_waist
+  m_EditorClassIdentifier: ''
+  id: ridge_waist
+  displayName: 길잡이 지도집
+  description: 접은 지도와 말아 둔 종이를 따로 넣는 허리 주머니.
+  icon: {fileID: 21300026, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
+  inventoryIcon: {fileID: 21300026, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  worldPrefab: {fileID: 100001, guid: 68f47f4162de5ade8434c1ac454b3526, type: 3}
+  width: 2
+  height: 2
+  maxStack: 1
+  price: 1800
+  equipmentSlot: 10
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: 7cbbe025c1f759d2a6c5fdfeb90ad782, type: 2}
+  groundPrefab: {fileID: 100008, guid: 68f47f4162de5ade8434c1ac454b3526, type: 3}

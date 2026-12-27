@@ -81,7 +81,7 @@ namespace Workerborn
         public bool ConfirmQuickSale => confirmQuickSale;
         public GameObject WorldPrefab => worldPrefab;
         internal bool HasEquipmentVisual => equipmentPart != null &&
-            (equipmentPart.P09ArmorSet > 0 || equipmentPart.Prefab != null ||
+            (equipmentPart.P09ArmorSet > 0 || equipmentPart.Tailored || equipmentPart.Prefab != null ||
              !string.IsNullOrWhiteSpace(equipmentPart.MaterialRenderer) && equipmentPart.Materials is { Length: > 0 } &&
              equipmentPart.Materials[0] != null);
         public EquipmentSlot EquipmentSlot => HasEquipmentVisual ? equipmentSlot : EquipmentSlot.None;

@@ -2,14 +2,23 @@ using System;
 
 namespace Workerborn
 {
-    internal enum NeighbourTopic { CatchUp, Rumour, Meal = 3, Colour, Utensils, Pastime }
+    internal enum NeighbourTopic { CatchUp, Rumour, Meal = 3, Colour, Utensils, Pastime, Origin, Memory }
 
     // These belong to one traveller, unlike the village's shared record of completed work.
     [Serializable]
     public struct NeighbourNote
     {
         public int facts, conversations, rumourDay, rumour, fashionDay;
-        public int lastVisitDay, daysMet;
+        public int lastVisitDay, daysMet, memoryDay;
+        // conversations bits 0 and 1 are the existing greeting and rumour.
+        // Keep personal discoveries separate from the market's shared facts.
+        internal const int OriginHeard = 4, MemoryHeard = 8;
+        internal bool HasOrigin => (conversations & OriginHeard) != 0;
+        internal bool HasMemory => (conversations & MemoryHeard) != 0;
+        // Keep ordinary greetings in the rotation once the story is known.
+        internal bool RecallsStory(int day) => HasMemory && (day == memoryDay || (day - memoryDay) % 4 == 1);
+        internal bool CanAskOrigin => Familiar && !HasOrigin;
+        internal bool CanAskMemory => HasOrigin && !HasMemory && Bond == 3;
         internal int Bond => !Known ? 0 : !Familiar ? 1 : daysMet >= 3 ? 3 : 2;
         internal string Relation => Bond switch
         {
@@ -54,9 +63,12 @@ namespace Workerborn
             {
                 ref var note = ref book[i];
                 note.facts &= i < MarketState.People.Length ? 15 : 1;
-                note.conversations &= 3;
+                note.conversations &= 3 | OriginHeard | MemoryHeard;
                 note.daysMet = Math.Clamp(note.daysMet, 0, 3);
                 if (note.lastVisitDay is < 1 or > 1000000) note.lastVisitDay = note.daysMet = 0;
+                if (!note.Familiar) note.conversations &= 3;
+                if (!note.HasOrigin || note.Bond < 3) note.conversations &= ~MemoryHeard;
+                if (!note.HasMemory || note.memoryDay is < 1 or > 1000000) note.memoryDay = 0;
                 if (note.rumour is < 1 or > 10 || note.rumourDay is < 1 or > 1000000)
                     note.rumour = note.rumourDay = 0;
                 if (note.fashionDay is < 1 or > 1000000) note.fashionDay = 0;
@@ -125,6 +137,18 @@ namespace Workerborn
             var market = Town.market;
             int shop = market?.Visiting(who, WorldMinute) ?? -1;
             string line;
+            if (topic is NeighbourTopic.Origin or NeighbourTopic.Memory)
+            {
+                bool first = topic == NeighbourTopic.Origin;
+                if (!(first ? note.CanAskOrigin : note.CanAskMemory))
+                    return Result(false, "지금은 그 이야기를 꺼낼 때가 아니다.", false);
+                var story = ResidentStory.For(who);
+                note.conversations |= first ? NeighbourNote.OriginHeard : NeighbourNote.MemoryHeard;
+                if (!first) note.memoryDay = Day;
+                note.Met(Day);
+                Neighbours[who] = note;
+                return Result(true, first ? story.Origin : story.Memory, false);
+            }
             if (topic == NeighbourTopic.Rumour)
             {
                 note.conversations |= 2;

@@ -22,7 +22,9 @@ namespace Workerborn
         private VillageState equipmentState;
         private VillageSettings equipmentSettings;
         private IReadOnlyDictionary<EquipmentSlot, string> previewEquipment;
-        private IReadOnlyDictionary<EquipmentSlot, string> VisibleEquipment => previewEquipment ?? equipmentState?.Equipment;
+        private IReadOnlyDictionary<EquipmentSlot, string> residentClothing;
+        private Dictionary<EquipmentSlot, string> dressed;
+        private IReadOnlyDictionary<EquipmentSlot, string> VisibleEquipment => previewEquipment ?? dressed ?? equipmentState?.Equipment;
         private CharacterEquipmentVisuals equipmentVisuals;
         private bool mealInHand;
         private Transform headBone;
@@ -48,6 +50,14 @@ namespace Workerborn
         internal CharacterDeformation Deformation => deformation;
         internal float VisualHeight => (Appearance?.Height ?? 1.7f) * (deformation?.HeightFactor ?? 1f);
 
+        // Runtime residents have no player inventory. Use their authored wardrobe
+        // from the first build, including after the district is rebuilt.
+        internal void BindResident(CharacterDefinition definition)
+        {
+            appearance = definition;
+            RebuildAppearance();
+        }
+
         internal void BindPlayerSettings(VillageSettings settings)
         {
             var previous = Appearance;
@@ -67,7 +77,7 @@ namespace Workerborn
             if (appearanceChanged)
                 equipmentVisuals?.ClearDyes();
             if (Appearance?.UsesP09 == true && wardrobeChanged)
-                P09Wardrobe.Apply(visualRoot, CurrentLook, VisibleEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, VisibleEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing, Appearance.OmitMantle);
             if (Application.isPlaying)
             {
                 bool existed = deformation != null && deformation.transform == visualRoot;
@@ -88,7 +98,7 @@ namespace Workerborn
             if (deformation != null && deformation.transform == visualRoot)
                 return deformation;
             if (Appearance.UsesP09)
-                P09Wardrobe.Apply(visualRoot, CurrentLook, VisibleEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, VisibleEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing, Appearance.OmitMantle);
             Appearance.ToonPalette?.Apply(visualRoot);
             deformation = CharacterDeformation.Attach(visualRoot, Appearance, CurrentLook);
             return deformation;
@@ -133,8 +143,25 @@ namespace Workerborn
             RefreshEquipmentVisuals();
         }
 
+        internal void DressResident(IReadOnlyDictionary<EquipmentSlot, string> clothing, VillageSettings settings)
+        {
+            residentClothing = clothing;
+            equipmentSettings = settings;
+            RefreshEquipmentVisuals();
+        }
+
         private void RefreshEquipmentVisuals()
         {
+            if (residentClothing != null || dressed != null)
+            {
+                dressed ??= new Dictionary<EquipmentSlot, string>();
+                dressed.Clear();
+                if (residentClothing != null)
+                    foreach (var item in residentClothing) dressed[item.Key] = item.Value;
+                // Owned equipment (including a worker's tool) always takes precedence.
+                if (equipmentState != null)
+                    foreach (var item in equipmentState.Equipment) dressed[item.Key] = item.Value;
+            }
             if (VisibleEquipment == null || visualRoot == null || visualRoot.childCount == 0 || Appearance == null)
                 return;
             if (Application.isPlaying)
@@ -144,8 +171,8 @@ namespace Workerborn
                 equipmentVisuals = new CharacterEquipmentVisuals(visualRoot.GetChild(0), Appearance, equipmentSettings, renderLayer);
                 equipmentVisuals.SetMealInHand(mealInHand);
             }
-            equipmentVisuals.Show(VisibleEquipment, slot => previewEquipment == null
-                ? equipmentState.EquippedCondition(slot) : default, CurrentLook, deformation);
+            equipmentVisuals.Show(VisibleEquipment, slot => previewEquipment == null &&
+                equipmentState?.Equipment.ContainsKey(slot) == true ? equipmentState.EquippedCondition(slot) : default, CurrentLook, deformation);
         }
 
         public void SetPortraitLayer(bool portrait)
@@ -161,7 +188,7 @@ namespace Workerborn
             if (Application.isPlaying)
                 SuppressBodyCollision(gameObject);
             if (Appearance?.UsesP09 == true && visualRoot != null)
-                P09Wardrobe.Apply(visualRoot, CurrentLook, VisibleEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing);
+                P09Wardrobe.Apply(visualRoot, CurrentLook, VisibleEquipment, equipmentSettings, Appearance.EquipmentOnlyClothing, Appearance.OmitMantle);
             Appearance?.ToonPalette?.Apply(visualRoot);
             CharacterAssembler.ApplyTints(visualRoot, Appearance);
             if (visualRoot != null)

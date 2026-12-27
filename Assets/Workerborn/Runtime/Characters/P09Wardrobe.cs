@@ -8,12 +8,13 @@ namespace Workerborn
     internal static class P09Wardrobe
     {
         public static void Apply(Transform root, CharacterLook source, IReadOnlyDictionary<EquipmentSlot, string> gear = null,
-            VillageSettings settings = null, bool equipmentOnly = false)
+            VillageSettings settings = null, bool equipmentOnly = false, bool omitMantle = false)
         {
             var look = source.Validated();
             bool male = look.body == 1;
             string body = male ? "Male" : "Female";
             var parts = root.GetComponentsInChildren<Transform>(true);
+            var tailored = TailoredGarment.Dress(root, parts, look, gear, settings);
             // Players earn their outer clothing through their inventory.
             // NPC definitions may still specify a fixed authored outfit.
             int fallback = equipmentOnly ? 0 : look.outfit;
@@ -23,7 +24,7 @@ namespace Workerborn
             // A kit's Leg piece owns the boots. The separate Waist piece includes the skirt.
             int legs = Armor(EquipmentSlot.Feet, fallback, gear, settings, look);
             int waist = Armor(EquipmentSlot.Waist, fallback, gear, settings, look);
-            int outer = Armor(EquipmentSlot.Outerwear, fallback, gear, settings, look);
+            int outer = Armor(EquipmentSlot.Outerwear, omitMantle || tailored.Shirt ? 0 : fallback, gear, settings, look);
             string chestMesh = ResolvePart(parts, body, torso, "Chest");
             string armMesh = ResolvePart(parts, body, arms, "Arm");
             string legMesh = ResolvePart(parts, body, legs, "Leg");
@@ -72,11 +73,11 @@ namespace Workerborn
                     Set(part, visible || name == outerChest);
                 }
                 else if (name == body + "_Body_Chest")
-                    Set(part, chestMesh == null);
+                    Set(part, chestMesh == null && !tailored.Shirt);
                 else if (name == body + "_Body_Arm")
                     Set(part, armMesh == null);
                 else if (name == body + "_Body_Leg")
-                    Set(part, legMesh == null);
+                    Set(part, legMesh == null && !tailored.Boots);
             }
         }
 

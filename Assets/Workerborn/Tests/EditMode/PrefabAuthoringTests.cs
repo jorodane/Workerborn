@@ -187,6 +187,35 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void EachResidentHasAnAuthoredLookIndependentOfThePlayerAndPrototype()
+        {
+            const string root = "Assets/Workerborn/Data/";
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>(root + "RefugeeCampSettings.asset");
+            var companions = new[] { "CampCook", "CampWoodcutter", "CampHunter" };
+            var looks = new System.Collections.Generic.HashSet<CharacterDefinition>();
+            var styles = new System.Collections.Generic.HashSet<int>();
+            var details = new System.Collections.Generic.HashSet<Texture2D>();
+            var garments = new System.Collections.Generic.HashSet<(int body, int outfit)>();
+            for (int who = 0; who < NeighbourNote.Count; who++)
+            {
+                string name = NeighbourNote.Name(who);
+                var definition = who < NeighbourNote.FirstCompanion ? settings.LookForResident(name) :
+                    AssetDatabase.LoadAssetAtPath<NpcDefinition>(root + "NPCs/" + companions[who - NeighbourNote.FirstCompanion] + ".asset").Appearance;
+                Assert.That(definition != null && definition != settings.Player && looks.Add(definition), Is.True, name);
+                Assert.That(definition.BasePrefab != null && definition.UsesP09 && !definition.EquipmentOnlyClothing, Is.True, name);
+                var look = definition.DefaultLook;
+                Assert.That(look.hairTint > 0 && look.eyeTint > 0 && look.browTint > 0, Is.True, name);
+                Assert.That(styles.Add(look.hair), Is.True, name);
+                Assert.That(definition.FaceDetail != null && details.Add(definition.FaceDetail), Is.True, name);
+                Assert.That(look.outfit > 0 && garments.Add((look.body, look.outfit)), Is.True, name);
+                Assert.That(look.faceShape, Is.Not.EqualTo(default(CharacterFaceShape)), name);
+                Assert.That(look.bodyShape, Is.Not.EqualTo(default(CharacterBodyShape)), name);
+            }
+            foreach (string old in new[] { "Mira", "Noah", "Lena", "FateGuide" })
+                Assert.That(looks.Contains(AssetDatabase.LoadAssetAtPath<CharacterDefinition>(root + "Characters/" + old + ".asset")), Is.False);
+        }
+
+        [Test]
         public void ResidentsHaveIndividualVoicesAndExplicitConversationPartners()
         {
             const string root = "Assets/Workerborn/Data/";

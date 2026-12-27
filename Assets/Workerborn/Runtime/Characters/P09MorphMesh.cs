@@ -21,6 +21,7 @@ namespace Workerborn
             name.StartsWith("Male_FacialHair_", StringComparison.Ordinal);
 
         internal static bool IsBody(string name) =>
+            name.StartsWith("Tailored_", StringComparison.Ordinal) ||
             name.StartsWith("Female_Body_", StringComparison.Ordinal) ||
             name.StartsWith("Male_Body_", StringComparison.Ordinal) ||
             name.StartsWith("Fem_Armor_", StringComparison.Ordinal) ||

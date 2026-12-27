@@ -40,6 +40,12 @@ namespace Workerborn
         [SerializeField] private CharacterLook p09Look;
         [SerializeField, Tooltip("Use the underwear body until clothes are actually equipped; ignore an old saved base outfit.")]
         private bool equipmentOnlyClothing;
+        [SerializeField, Range(-.5f, .5f)] private float garmentHue;
+        [SerializeField] private bool omitMantle;
+        [SerializeField] private Texture2D faceDetail;
+        internal Texture2D FaceDetail => faceDetail;
+        internal float GarmentHue => garmentHue;
+        internal bool OmitMantle => omitMantle;
         public bool UsesP09 => useP09;
         public CharacterLook DefaultLook => p09Look.Validated();
         public bool EquipmentOnlyClothing => equipmentOnlyClothing;

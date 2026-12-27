@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: ridge_cuffs
+  m_EditorClassIdentifier: ''
+  id: ridge_cuffs
+  displayName: 산길 가죽 팔토시
+  description: 가시덤불에 긁히는 팔뚝을 넓게 감싼다.
+  icon: {fileID: 21300028, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
+  inventoryIcon: {fileID: 21300028, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  worldPrefab: {fileID: 100001, guid: c11537f4cf8c539aa883f297cbea22ca, type: 3}
+  width: 2
+  height: 1
+  maxStack: 1
+  price: 1400
+  equipmentSlot: 3
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: 3992c5f756a85247bdebd4866870184d, type: 2}
+  groundPrefab: {fileID: 100008, guid: c11537f4cf8c539aa883f297cbea22ca, type: 3}

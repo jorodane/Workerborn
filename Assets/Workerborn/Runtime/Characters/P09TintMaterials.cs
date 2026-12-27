@@ -11,6 +11,8 @@ namespace Workerborn
     // independent hair/eye/skin/eyebrow tints without rebaking textures.
     internal sealed class P09TintMaterials : IDisposable
     {
+        internal Texture2D FaceDetail { get; set; }
+        internal Color Complexion { get; set; } = Color.white;
         private enum Surface { Hair, Hair10, Eye, SkinFemale, SkinMale, FaceFemale, FaceMale }
         private static readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
         private readonly Dictionary<(Material Base, Surface Surface), Material> instances =
@@ -83,7 +85,10 @@ namespace Workerborn
             bool useBrow = brow != null && look.browTint != 0;
             bool hair = surface is Surface.Hair or Surface.Hair10;
             int accent = hair ? look.EffectiveHairAccentTint : 0;
-            if (tint == 0 && accent == 0 && !useBrow || !selected.HasProperty("_UseMain2ndTex"))
+            bool skin = surface is Surface.FaceMale or Surface.FaceFemale or Surface.SkinMale or Surface.SkinFemale;
+            bool marked = brow != null && FaceDetail != null && tint == 0;
+            if (tint == 0 && accent == 0 && !useBrow && !marked && !(skin && Complexion != Color.white) ||
+                !selected.HasProperty("_UseMain2ndTex"))
                 return selected;
             var key = (selected, surface);
             if (!instances.TryGetValue(key, out var material) || material == null)
@@ -91,7 +96,18 @@ namespace Workerborn
                 material = new Material(selected) { name = selected.name + " (Workerborn colors)", hideFlags = HideFlags.DontSave };
                 instances[key] = material;
             }
-            SetLayer(material, 2, tint == 0 ? null : Layer(primary), tint);
+            // The authored residents use a base skin palette. Their second UV
+            // layer holds pigment or a healed scar, leaving brows on layer three.
+            if (skin && selected.HasProperty("_Color"))
+                material.SetColor("_Color", selected.GetColor("_Color") * Complexion);
+            if (marked)
+            {
+                SetLayer(material, 2, FaceDetail, CharacterLook.PackTint(255, 255, 255));
+                // Only the 1/4 x 1/4 section occupied by the face is stored.
+                material.SetTextureScale("_Main2ndTex", Vector2.one * 4f);
+                material.SetTextureOffset("_Main2ndTex", new Vector2(-.4f, -2.6f));
+            }
+            else SetLayer(material, 2, tint == 0 ? null : Layer(primary), tint);
             if (hair)
             {
                 SetLayer(material, 3, Layer(primary + "Gradient"), accent);

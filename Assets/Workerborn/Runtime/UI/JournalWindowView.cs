@@ -33,8 +33,9 @@ namespace Workerborn
         private int infoPage;
         private MarkSurface notebook;
         private readonly HandworkLayout pages = new();
-        private UiActionView previousNotes, nextNotes;
-        private int notePage;
+        private UiActionView previousNotes, nextNotes, villageNews;
+        private UiActionView[] storyButtons;
+        private int notePage, selectedNeighbour = -1;
         internal Tab Selected { get; private set; }
 
         internal static bool TryTab(string id, out Tab tab)
@@ -116,6 +117,16 @@ namespace Workerborn
                 nextNotes = VillageUiElements.Button(Hud, panel, "Next neighbours", 359, 518, 54, 35);
                 previousNotes.Bind("‹", () => { notePage--; Refresh(); });
                 nextNotes.Bind("›", () => { notePage++; Refresh(); });
+                storyButtons = new UiActionView[pages.StoryRows.Length];
+                for (int row = 0; row < storyButtons.Length; row++)
+                {
+                    int storyRow = row;
+                    var button = VillageUiElements.Button(Hud, panel, "Resident story", 504, 78 + 74 * row, 81, 36);
+                    button.Bind("이야기", () => { selectedNeighbour = pages.StoryRows[storyRow]; Refresh(); });
+                    storyButtons[row] = button;
+                }
+                villageNews = VillageUiElements.Button(Hud, panel, "Town news", 1001, 513, 141, 38);
+                villageNews.Bind("마을 소식", () => { selectedNeighbour = -1; Refresh(); });
             }
             else if(tab==Tab.System && system==null)BuildSystem();
             for(int i=0;i<panels.Length;i++)
@@ -272,8 +283,12 @@ namespace Workerborn
                 case Tab.Recipes:recipes?.Refresh();break;
                 case Tab.Progress:progressView?.Refresh();break;
                 case Tab.Neighbours:
-                    int count = pages.DrawNeighbours(Game.State, ref notePage);
+                    int count = pages.DrawNeighbours(Game.State, ref notePage, selectedNeighbour);
+                    selectedNeighbour = pages.OpenStory;
                     notebook.Draw(pages.Art);
+                    for (int row = 0; row < storyButtons.Length; row++)
+                        storyButtons[row].gameObject.SetActive(pages.StoryRows[row] >= 0 && pages.StoryRows[row] != selectedNeighbour);
+                    villageNews.gameObject.SetActive(selectedNeighbour >= 0);
                     previousNotes.gameObject.SetActive(notePage > 0);
                     nextNotes.gameObject.SetActive(notePage + 1 < count);
                     break;

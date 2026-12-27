@@ -26,7 +26,7 @@ namespace Workerborn
             if (id == null || id == LegendPlayerId) return null;
             if (id.Length != 0) return ResolveConversationActor(id)?.GetComponent<VillageInteractable>();
             var start = m.Post(k).vacant ? MarketState.People[MarketState.Relief(k)].home : site;
-            return artisans.TryGetValue(start, out var clerk) && clerk.TryGetComponent<MarketKeeper>(out var keeper) &&
+            return artisans.TryGetValue(start, out var keeper) &&
                 keeper.Present && keeper.CanInteract && (keeper.transform.position - SitePoint(site)).sqrMagnitude <= 11 ? keeper : null;
         }
 
@@ -52,7 +52,7 @@ namespace Workerborn
 
         internal MarketKeeper Shopper(int who) =>
             (uint)who < MarketState.People.Length && artisans.TryGetValue(MarketState.People[who].home, out var person)
-                ? person.GetComponent<MarketKeeper>() : null;
+                ? person : null;
 
         internal void ApproachCounter(int k, System.Action work = null)
         {
@@ -144,21 +144,20 @@ namespace Workerborn
                 if (clerk.gameObject.activeSelf == post.vacant) clerk.gameObject.SetActive(!post.vacant);
                 var relief = MarketState.People[MarketState.Relief(k)].home;
                 if (artisans.TryGetValue(relief, out var substitute))
-                    substitute.GetComponent<MarketKeeper>().Present = false;
+                    substitute.Present = false;
                 if (post.vacant)
                 {
                     if (post.Assigned || substitute == null) continue;
                     clerk = substitute;
                 }
-                var keeper = clerk.GetComponent<MarketKeeper>();
-                keeper.Shop = k;
-                keeper.Present = !post.Away && State.Town.Working;
+                clerk.Shop = k;
+                clerk.Present = !post.Away && State.Town.Working;
                 var center = SitePoint(site);
                 var start = center + Vector3.forward * .88f;
                 if (!post.Away)
                 {
                     clerk.transform.SetPositionAndRotation(SurfacePosition(start.x, start.z), Quaternion.Euler(0, 180, 0));
-                    clerk.SetAction((int)(State.Town.Working ? WorkerMotion.Idle : WorkerMotion.GroundSit));
+                    clerk.SetActivity(State.Town.Working ? WorkerMotion.Idle : WorkerMotion.GroundSit);
                     continue;
                 }
                 int key = 10 + (int)post.duty;
@@ -194,7 +193,7 @@ namespace Workerborn
                     if (market.Relieving(i)) continue;
                     var origin = SitePoint(home) + Vector3.forward * 1.1f;
                     actor.transform.SetPositionAndRotation(SurfacePosition(origin.x, origin.z), Quaternion.Euler(0, 180, 0));
-                    actor.SetAction((int)(State.Town.Working ? WorkerMotion.Work : WorkerMotion.GroundSit));
+                    actor.SetActivity(State.Town.Working ? WorkerMotion.Work : WorkerMotion.GroundSit);
                     continue;
                 }
 
@@ -213,7 +212,7 @@ namespace Workerborn
                 }
         }
 
-        private void WalkRoute(WorkerAnimation actor, Vector3[] route, float progress, bool returning, WorkerMotion action)
+        private void WalkRoute(MarketKeeper actor, Vector3[] route, float progress, bool returning, WorkerMotion action)
         {
             float distance = 0;
             for (int j = 1; j < route.Length; j++) distance += Vector3.Distance(route[j - 1], route[j]);
@@ -232,8 +231,7 @@ namespace Workerborn
                     actor.transform.rotation = Quaternion.RotateTowards(actor.transform.rotation, Quaternion.LookRotation(facing),
                         420 * Time.deltaTime);
                 float pace = distance * State.Rules.MinutesPerSecond / MarketState.Walk;
-                actor.SetAction((int)(browsing ? action : pace > 2.75f ? WorkerMotion.Run : WorkerMotion.Walk));
-                if (!browsing) actor.SetWalkPace(pace / 1.55f);
+                actor.SetActivity(browsing ? action : pace > 2.75f ? WorkerMotion.Run : WorkerMotion.Walk, pace / 1.55f);
                 break;
             }
         }

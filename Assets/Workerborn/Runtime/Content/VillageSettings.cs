@@ -29,6 +29,22 @@ namespace Workerborn
         [SerializeField] internal CropDefinition harbourFishing;
         [SerializeField] internal GameObject plainsHorse;
         [SerializeField] internal GameObject[] journeyProps;
+        [System.Serializable]
+        private struct ResidentLook
+        {
+            public string resident;
+            public CharacterDefinition appearance;
+        }
+
+        [SerializeField] private ResidentLook[] residentLooks;
+        internal CharacterDefinition LookForResident(string name)
+        {
+            if (residentLooks != null)
+                foreach (var entry in residentLooks)
+                    if (entry.resident == name) return entry.appearance;
+            return null;
+        }
+
         [SerializeField] internal GameObject[] marketStalls;
         [SerializeField] internal GameObject[] benchModels;
         [SerializeField] internal GameObject workGrate;

@@ -94,6 +94,7 @@ namespace Workerborn
         {
             get
             {
+                if (tailoringDay < 0 || (soldGarments >> TownWardrobe.Pieces.Length) != 0) return false;
                 if (stock?.Length != Items.Length || dust?.Length != 3 || visits?.Length != People.Length || notes?.Length != People.Length ||
                     !double.IsFinite(nextTick) || nextTick <= 0 || jobs is < 0 or > 999999 || wages is < 0 or > MaxWages) return false;
                 foreach (var row in stock) if (!row.Valid) return false;

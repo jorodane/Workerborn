@@ -328,11 +328,27 @@ namespace Workerborn
             Leave(k, now, covered);
         }
 
-        internal void RecordSale(int i, int price)
+        // One example of each cut is offered per day, independent of the six
+        // staples which the clerks restock and use for delivery contracts.
+        public int tailoringDay, soldGarments;
+        internal int SoldOn(int day) => tailoringDay == day ? soldGarments : 0;
+        internal void SellGarment(int index, int day, int price)
         {
-            ref var p = ref posts[i / 2];
+            soldGarments = SoldOn(day) | (1 << index);
+            tailoringDay = day;
+            CreditKeeper(1, price);
+        }
+
+        private void CreditKeeper(int shop, int price)
+        {
+            ref var p = ref posts[shop];
             // A keeper earns three percent. Accumulate hundredths, never round a small sale up to one coin.
             if (p.Assigned) p.till = Math.Min(1000000000, p.till + price * 3);
+        }
+
+        internal void RecordSale(int i, int price)
+        {
+            CreditKeeper(i / 2, price);
             ref var row = ref stock[i];
             row.shelf--;
             row.sold = Math.Min(999999, row.sold + 1);

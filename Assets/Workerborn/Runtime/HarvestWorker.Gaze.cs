@@ -9,7 +9,7 @@ namespace Workerborn
         private WorldTargetReference hoveredGaze;
         private float gazeReadyAt;
 
-        private Vector3 EyePosition => animationDriver?.EyePosition ??
+        internal Vector3 EyePosition => animationDriver?.EyePosition ??
             (actor?.VisualRoot != null ? actor.VisualRoot.position : StandingPosition) +
             Vector3.up * ((actor?.Appearance?.Height ?? 1.7f) * .92f);
 

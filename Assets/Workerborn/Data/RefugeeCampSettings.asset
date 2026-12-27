@@ -39,6 +39,29 @@ MonoBehaviour:
   - {fileID: 8617376759752819219, guid: 0d94127bc4a9ffd42bc875619c232437, type: 3}
   - {fileID: 2129397341412540919, guid: 27953f015db2c1a4c9c2c22512797377, type: 3}
   harbourFishing: {fileID: 11400000, guid: d5adade0556b45c98c531a37acfcb019, type: 2}
+  residentLooks:
+  - resident: 에다
+    appearance: {fileID: 11400000, guid: a41d3acb9ed64fea9398bfa42643f807, type: 2}
+  - resident: 로언
+    appearance: {fileID: 11400000, guid: aaf05ce78f984b7a8e955cb4d12d384a, type: 2}
+  - resident: 브란
+    appearance: {fileID: 11400000, guid: bf1cccb94f2646818c40b31666b4e375, type: 2}
+  - resident: 도란
+    appearance: {fileID: 11400000, guid: 4979b097a2fb4e68bf1030bf3e6a9f9e, type: 2}
+  - resident: 세라
+    appearance: {fileID: 11400000, guid: b940b241d27e4ba8b5a56152902c2404, type: 2}
+  - resident: 라온
+    appearance: {fileID: 11400000, guid: 03a116ce870e4585955ea675d37f1920, type: 2}
+  - resident: 리에
+    appearance: {fileID: 11400000, guid: 19c7d40eb61c425894a65fd3f68eacfc, type: 2}
+  - resident: 핀
+    appearance: {fileID: 11400000, guid: 15be55d9b938458ea6a55dc0627d6615, type: 2}
+  - resident: 하람
+    appearance: {fileID: 11400000, guid: 42cd62a99fe14954a52f87e7c22a31c8, type: 2}
+  - resident: 이솔
+    appearance: {fileID: 11400000, guid: 1b9161ad642e46a099bbdd167005c87c, type: 2}
+  - resident: 여울
+    appearance: {fileID: 11400000, guid: 1c6982ca581f43edb2432315e62314f8, type: 2}
   marketStalls:
   - {fileID: 2493668378160724548, guid: d3facbed16a1da248b356bc949ea54e7, type: 3}
   - {fileID: 8192105050692310429, guid: 1786df2ff14948b4399d552c256b7134, type: 3}
@@ -122,6 +145,26 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 564224fa9ed44ecd9aa85136face1223, type: 2}
   - {fileID: 11400000, guid: 6e5d80d638664b5b83e58e122a27009a, type: 2}
   - {fileID: 11400000, guid: 9ef4febfd0e64541b5785147b0e9d33d, type: 2}
+  - {fileID: 11400000, guid: 4fe4db29ed465011bf0ef3cb2157e864, type: 2}
+  - {fileID: 11400000, guid: 8b3762d0fd2c543d85dfb69a3aa998f2, type: 2}
+  - {fileID: 11400000, guid: f5394770ba8051f7811fa55e7d8274c1, type: 2}
+  - {fileID: 11400000, guid: 273540460d4d541d99e6d089e47103ac, type: 2}
+  - {fileID: 11400000, guid: 483ab25c95595cbc9a1bbcfd1cd3cb3f, type: 2}
+  - {fileID: 11400000, guid: 8b1402280b715312b323c232f179ffce, type: 2}
+  - {fileID: 11400000, guid: 31324cc0e5a35cd39bb6bda503aabb9a, type: 2}
+  - {fileID: 11400000, guid: 9409cfb20db15576b87015a78ca374fa, type: 2}
+  - {fileID: 11400000, guid: c1bbd72be47c58379eaeff5d1be89cb3, type: 2}
+  - {fileID: 11400000, guid: d220488476a55991bdc93eaae4be0735, type: 2}
+  - {fileID: 11400000, guid: ba6d9d5a2abf5843aa3b9caa5933bb31, type: 2}
+  - {fileID: 11400000, guid: f383f9c5341e5b58ab57ad62bc7fcbba, type: 2}
+  - {fileID: 11400000, guid: 7d4445bb0e9a58a1beeb55702bed20ff, type: 2}
+  - {fileID: 11400000, guid: c40138ba45245b0a88faa11165506f84, type: 2}
+  - {fileID: 11400000, guid: 0cf2670555e1566eb4822a8d4b6a581b, type: 2}
+  - {fileID: 11400000, guid: 9fc3b7be41355879b8f0223d602dfacf, type: 2}
+  - {fileID: 11400000, guid: e0159b2106d358ac8fd14fae0621b7cc, type: 2}
+  - {fileID: 11400000, guid: 8895e5a622e5500bb1af229c80f0ac63, type: 2}
+  - {fileID: 11400000, guid: 426042f67f725abca55396c5565c4e7d, type: 2}
+  - {fileID: 11400000, guid: d9e482c272cf5504a2b2af46a018cd7a, type: 2}
   skills:
   - {fileID: 11400000, guid: c65a983e2c1f4012a3d03bc7d26738a1, type: 2}
   - {fileID: 11400000, guid: f3129a3e8e314e35934ba04f8a2c6bad, type: 2}

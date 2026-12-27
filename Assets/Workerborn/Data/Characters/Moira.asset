@@ -1,0 +1,86 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject:
+    fileID: 0
+  m_PrefabInstance:
+    fileID: 0
+  m_PrefabAsset:
+    fileID: 0
+  m_GameObject:
+    fileID: 0
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script:
+    fileID: 11500000
+    guid: 3b771ac446165e05b830257e3a000550
+    type: 3
+  m_Name: Moira
+  m_EditorClassIdentifier: ''
+  basePrefab: {fileID: 100001, guid: 7ee93247dc615c5eb0915c7d11b37001, type: 3}
+  height: 1.7
+  hair:
+    fileID: 0
+  outfit:
+    fileID: 0
+  eyes:
+    fileID: 0
+  eyebrows:
+    fileID: 0
+  mouth:
+    fileID: 0
+  headwear:
+    fileID: 0
+  rightHand:
+    fileID: 0
+  leftHand:
+    fileID: 0
+  hideBaseWeapons: 1
+  hideBaseHair: 0
+  skinTint: {r: 1.00000, g: 0.91765, b: 0.85490, a: 1}
+  faceDetail: {fileID: 2800000, guid: 756ae81b3cdb5ea9bd886820e275dab4, type: 3}
+  clothingTint:
+    r: 1
+    g: 1
+    b: 1
+    a: 1
+  idle: {fileID: 1827226128182048838, guid: faffb858330f0b848b847a5f392b88ac, type: 3}
+  walk: {fileID: 1827226128182048838, guid: 1b544380f23db0248a420f3cf2984c3b, type: 3}
+  work: {fileID: 1827226128182048838, guid: 1bc375bdea84e0648b45787c0497bd28, type: 3}
+  toonPalette: {fileID: 0}
+  run: {fileID: 1827226128182048838, guid: 6a7d7d61145c8194fbba9ce8b5f88210, type: 3}
+  useP09: 1
+  p09Look:
+    body: 0
+    hair: 10
+    face: 3
+    outfit: 8
+    expression: 0
+    beard: 0
+    skinColor: 1
+    hairTint: 5711162
+    hairAccentTint: 8664915
+    browTint: 4989746
+    eyeTint: 9135158
+    faceShape:
+      eyeSize: -5
+      eyeSpacing: 2
+      eyeHeight: 5
+      noseHeight: 8
+      noseWidth: 5
+      mouthSize: 11
+      jawWidth: 10
+      chinLength: 6
+    bodyShape:
+      height: 28
+      shoulders: 14
+      arms: 4
+      build: 7
+      waist: 4
+      hips: 1
+      abdomen: 2
+      bust: 0
+  rightHandSocket: Weapon_Target_Hand_R
+  leftHandSocket: Weapon_Target_Hand_L

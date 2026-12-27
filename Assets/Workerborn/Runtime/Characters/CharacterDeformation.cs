@@ -202,6 +202,8 @@ namespace Workerborn
                 BindAnimator(GetComponentInChildren<Animator>() ?? GetComponentInChildren<Animator>(true));
             }
             library = appearance?.UsesP09 == true ? P09AppearanceLibrary.Shared : null;
+            tints.FaceDetail = appearance?.FaceDetail;
+            tints.Complexion = appearance != null ? appearance.SkinTint : Color.white;
             ApplyLook(initial, true);
         }
 
@@ -322,12 +324,10 @@ namespace Workerborn
                     ? EffectiveAbdomen : look.ValueOf(control) / 100f);
         }
 
-#if !UNITY_SERVER
         // A hidden native renderer can still have a previous dye applied.
-        // Extra styles need the same undyed source as a native hair swap.
+        // New hair and uncovered skin both need the original materials.
         internal Material[] OriginalMaterialsOf(SkinnedMeshRenderer renderer) =>
             known.TryGetValue(renderer, out var binding) ? binding.OriginalMaterials : renderer.sharedMaterials;
-#endif
 
         private void CollectVisible()
         {

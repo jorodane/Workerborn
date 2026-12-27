@@ -278,6 +278,7 @@ namespace Workerborn
         {
             if (id != null && configured.TryGetValue(id, out var configuredItem)) return configuredItem;
             foreach (var item in items) if (item.Id == id) return item;
+            foreach (var item in TownWardrobe.Pieces) if (item.Id == id) return item;
             throw new ArgumentException("Unknown item: " + id, nameof(id));
         }
 
@@ -285,7 +286,7 @@ namespace Workerborn
         {
             if (id != null && configured.ContainsKey(id)) return true;
             foreach (var item in items) if (item.Id == id) return true;
-            return false;
+            return TownWardrobe.Index(id) >= 0;
         }
     }
 }
