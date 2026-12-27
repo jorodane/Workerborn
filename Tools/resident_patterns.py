@@ -2,7 +2,7 @@
 Run author_residents.py with the rest pose measurements from fit_residents.py.
 The profiles define cut, ease, folds, seams and trim independently of the rig.
 """
-from math import cos, sin, pi, sqrt
+from math import copysign, cos, sin, pi, sqrt
 import numpy as np
 
 from textiles import (OAT, FLAX, SAGE, PINE, BLUE, INK, ROSE, BRICK, CHESTNUT, HIDE,
@@ -26,14 +26,26 @@ class Pattern:
         self.p, self.uv, self.faces, self.seams = [], [], [], []
         self.style, self.female = style, female
         self.drape_panel = None
+        self.split_panels = []
+        self.hangers = []
         self.front_panels = []
+        self.train = None
         self.cut = piece
+        # P09 replaces the trunk under a shirt. Follow the actual waist,
+        # rib cage and shoulder slope rather than expanding the whole mesh.
+        # Left/right radius, forward and rear extent in the neutral rig.
         self.chest = np.array([
-            (933, 151, 106, 127), (965, 136, 103, 119), (1003, 118, 93, 107),
-            (1025, 111, 92, 94), (1055, 106, 94, 83), (1100, 113, 108, 87),
-            (1142, 119, 127 if female else 104, 97), (1175, 126, 129 if female else 105, 105),
-            (1215, 137, 106 if female else 94, 110), (1254, 148, 71, 111),
-            (1277, 137, 49, 98), (1294, 69, 30, 74), (1301, 46, 20, 69)])
+            (905, 153, 95, 121), (935, 142, 93, 118), (965, 129, 89, 109),
+            (986, 118, 85, 98), (1014, 103, 82, 82), (1026, 98, 83, 76),
+            (1055, 95, 88, 67), (1100, 98, 96, 67), (1142, 105, 120, 81),
+            (1175, 111, 121, 90), (1215, 124, 91, 96), (1254, 143, 56, 96),
+            (1277, 137, 38, 91), (1294, 76, 29, 77), (1301, 48, 21, 71)
+        ] if female else [
+            (905, 146, 94, 115), (935, 136, 92, 113), (965, 125, 88, 106),
+            (986, 117, 84, 98), (1014, 105, 82, 83), (1026, 103, 84, 79),
+            (1055, 102, 89, 75), (1100, 106, 95, 78), (1142, 116, 98, 89),
+            (1175, 123, 97, 101), (1215, 136, 82, 108), (1254, 149, 62, 108),
+            (1277, 144, 41, 99), (1294, 78, 32, 76), (1301, 48, 21, 71)])
         if piece == 'shirt': self.shirt()
         elif piece == 'waist': self.waist()
         elif piece == 'cuffs': self.sleeves(False)
@@ -59,44 +71,29 @@ class Pattern:
             if loop: self.seams.append((start+j*w, start+j*w+w-1))
 
     def fit(self):
-        # Both bodice and belt use the same waist curve. The forearm and
-        # ankle ease is measured about each limb, not about the spine.
-        p = self.p
-        x, f, z = p.T
-        if self.cut in ("hat","cape"): return
-        side = np.sign(x)
-        if self.cut == "cuffs":
-            along = np.clip((abs(x)-.35)/.18,0,1)
-            mid = np.interp(abs(x),[.35,.485,.515,.545],[-.028,-.028,-.021,-.009])
-            ease = 1.03-.12*along if self.female else 1.08-.04*along
-            f[:] = mid+(f-mid)*ease
-            z[:] = 1.242+(z-1.237)*ease
-            # Bracelets should follow the narrowing of the lower arm.
-            if self.style==2:
-                f[:] = mid+(f-mid)*.82
-                z[:] = 1.242+(z-1.242)*.82
-            if self.female: x[:] += side*.009*(1-along)
+        if self.cut == 'waist' and self.female:
+            # Higher natural waist and a steeper transition over the hips.
+            x, y, z = self.p.T
+            x *= np.interp(z, [.8,.87,.933,.99,1.03], [1,1.02,1.025,.992,.932])
+            y *= np.interp(z, [.8,.9,.975,1.03], [1,1.035,1,.974])
+            z += .008*np.clip((z-.87)/.13,0,1)
+        if self.cut != 'boots':
             return
-        height = [.48,.68,.82,.90,.96,1.01,1.055,1.12,1.19,1.24,1.30]
-        sx = np.interp(z,height, [1.,1.,1.025,1.06,1.025,.95,.90,.94,.98,.97,1.] if self.female
-                       else [1.,1.,1.,.99,1.01,1.05,1.08,1.04,1.05,1.06,1.])
-        sy = np.interp(z,height,[1.,1.,1.02,1.03,1.,.99,.97,1.01,1.04,1.,1.] if self.female
-                       else [1.,1.,1.,1.,1.,1.025,1.05,1.02,1.01,1.,1.])
-        if self.cut == "boots":
-            fraction = np.clip((z-.7)/.14,0,1)
-            mid = .089*side
-            ease = np.interp(z,[0,.095,.28,.46,.585,.74],
-                              [.94,.93,.89,.91,.98,1.06] if self.female else [1.03,1.04,1.06,1.12,1.11,1.02])
-            x[:] = (mid+(x-mid)*ease)*(1-fraction)+fraction*x*sx
-            f[:] *= (1-fraction)*(.94 if self.female else 1.045)+fraction*sy
-            if self.female:
-                z[:] += .034*np.maximum(0,1-np.abs(z-.315)/.235)
-            return
-        sleeve = (self.cut=='shirt') & (abs(x)>.154) & (z>1.14)
-        x[~sleeve] *= sx[~sleeve]
-        f[~sleeve] *= sy[~sleeve]
-        if self.female and self.cut=='waist':
-            z[:] += .017*np.clip(1-(1.025-z)*3,0,1)
+        # Follow the leg about its own axis. The boot stays on the ground.
+        x, f, z = self.p.T
+        height = [0,.095,.155,.28,.38,.46,.52,.565,.69,.78,.81]
+        width = np.interp(z, height,
+            [.94,.92,.83,.86,.91,.88,.84,.87,.94,.94,1] if self.female else
+            [1,.98,.89,.91,.96,.93,.88,.89,.93,.92,1])
+        mid = .089*np.sign(x)
+        leg = np.clip((.81-z)/.045,0,1)
+        x[:] = (x-mid)*width + mid - np.sign(x)*.006*leg
+        depth = np.interp(z, height,
+            [.95,.96,.88,.91,.96,.95,.95,.93,.99,1,1] if self.female else
+            [1,1,.9,.95,1,1,1,.99,1.01,1,1])
+        f[:] = f*depth - np.interp(z,[0,.105,.23,.35,.45,.53,.66],[0,0,.008,.013,.009,0,0])
+        if self.female:
+            z[:] += .034*np.maximum(0,1-np.abs(z-.315)/.235)
 
     def finish(self):
         self.p = np.asarray(self.p) / 1000
@@ -182,36 +179,48 @@ class Pattern:
         return rows
 
     def scarf(self,c):
-        k=self.style
-        for i in range(2):
-            rows=[]
-            for t in [0,.08,.31,.62,.9,1]:
-                row=[]
-                for a in np.linspace(-pi,pi,41):
-                    low=(84 if k==4 else 67)*max(0,cos(a+.13))**3
-                    rad=sin(t*pi)*7
-                    z=1290+43*t+i*14-low*(1-.42*t)+9*sin(2*a+.75+i)
-                    x=(119-34*t-10*i+rad)*sin(a)
-                    f=-9+(116-40*t-i*11+rad)*cos(a)
-                    row.append((x,f,z))
-                rows.append(row)
-            self.patch(c,rows,True,True)
-            self.piping(c,rows,3)
+        # The lower edge rests against the shirt, with a bias fold across
+        # the front. Wrap back in to the neck before turning the lip under.
+        rows=[]
+        for t,roll in [(0,1),(.04,5),(.16,6),(.31,0),(.37,5),(.54,9),
+                       (.66,3),(.73,6),(.92,7),(1,5),(1,-6)]:
+            row=[]
+            for a in np.linspace(-pi,pi,49):
+                front=max(0,cos(a+.08))
+                low=1289-(92 if self.style==4 else 75)*front**4
+                h=low+(1337-low)*t+6*sin(2*a+4*t)+6*cos(a)*sin(pi*t)
+                base=self.chestpoint(low,a,8)
+                rx=62 if self.female else 67
+                x=base[0]*(1-t)+(rx*sin(a))*t+roll*sin(a)
+                y=base[1]*(1-t)+(-26+rx*cos(a))*t+roll*cos(a)
+                row.append((x,y,h))
+            rows.append(row)
+        self.patch(c,rows,True,True)
+        self.piping(c,rows,2)
+        self.cord(c,rows[4],2.1)
 
     def shirt(self):
         k=self.style
         female=self.female
         cloth=BODICE[k]
-        bottom=[935,958,946,930,948,940,895][k]+female*8
-        # Gather into the waistband, with a soft overhang above the belt.
+        bottom=[935,958,946,930,948,940,901][k]+female*6
+        # Folds radiate from the two side seams and stop at the belt.
+        # Keep the placket flat so closures and embroidery stay in contact.
         rows=[]
-        for z in [bottom,bottom+7,966,991,1013,1028,1035,1045,1060,1084,1110,1142,1175,1215,1254,1277,1294,1301]:
+        for z in [bottom,bottom+7,974,990,1013,1026,1032,1040,1047,1054,1063,1075,
+                  1090,1110,1142,1175,1215,1254,1277,1294,1301]:
             row=[]
             for a in np.linspace(-pi,pi,49):
-                gather=np.interp(z,[925,979,1011,1038,1090,1200,1299],[2,1,0,6,2,.9,.5])
-                w=cos(a*11+z*.009)+.52*sin(a*17-z*.015)
-                offset=(w*.6+(.9 if z>1022 else 0))*gather*(1.37 if k in (1,5) else .75)
-                h=z+min(1,abs(z-1000)/38)*gather*sin(a*5+.6)*.68
+                slack=np.interp(z,[936,983,1026,1036,1054,1090,1142,1200,1301],
+                                  [2,1,0,4,2,1.4,.8,.4,0])
+                side=sin(a)
+                t=z-1041-14*sin(2*a+.45)-7*sin(3*a+.3)
+                # A compressed ridge, a hollow and a weaker second fold.
+                crease=np.interp(t,[-13,-6,1,10,17,26,42],[0,-1,6,-2,0,3,0],left=0,right=0)
+                grain=cos(a*9+.9*side+.011*z)+.51*sin(a*13-.018*z)
+                w=(.78*slack*(grain+1)+crease)*(.13+.87*side**2)
+                offset=w*(1.35 if k in (1,5) else 1)
+                h=z+slack*sin(a*5+.6)*.54
                 row.append(self.chestpoint(h,a,offset))
             rows.append(row)
         self.patch(cloth,rows,True,True)
@@ -221,6 +230,14 @@ class Pattern:
         # Neck and folded collar. The standing band lies behind a lapel or scarf.
         collar=OAT if k in (0,1,2,5,6) else cloth
         self.ring(collar,[(1284,84,46,86),(1299,65,41,83),(1319,62,39,80),(1324,64,41,81),(1322,51,26,66)])
+        # Shoulder seam between the sleeve cap and the neck. Cover the
+        # exposed edge of the original shoulder when the arm is lowered.
+        for side in (-1,1):
+            rows=[]
+            for x,z,d in [(47,1303,53),(78,1305,60),(107,1302,61),(137,1298,59),(163,1290,51)]:
+                rows.append([(side*x,-24+d*sin(a),z-57*(1-cos(a))) for a in np.linspace(-1.59,1.59,14)])
+            self.patch(cloth,rows,side<0)
+
         self.ring(FLAX,[(1318,64,41,82),(1322,65,42,83)])
         if k in (0,2,3,5,6):
             zs=[1025,1055,1100,1142,1175,1215,1254,1277,1294]
@@ -278,9 +295,29 @@ class Pattern:
                 zs=[993,1025,1055,1100,1142,1175,1215,1254,1277,1294]
                 mids=[-1.3,-1.0,-.78,-.38,-.10,.12,.39,.69,.88,1.28]
                 for back in (0,1):
-                    strap=self.chestband(HIDE,zs,[pi-a if back else a for a in mids],.173,16)
+                    strap=self.chestband(HIDE,zs,[pi-a if back else a for a in mids],.166,13)
                     for edge in ('left','right'):self.piping(TAN,strap,1.9,edge)
-                self.buckle(16,blend(self.chest,1173)[1]+22,1174,36,29)
+                # Follow the slope of the shoulder strap with its keeper.
+                x,y,z=self.chestpoint(1175,.119,16)
+                begin=len(self.p)
+                self.buckle(x,y,z,34,26)
+                for j in range(begin,len(self.p)):
+                    u,v,h=self.p[j]
+                    tx=x+.72*(u-x)-.69*(h-z)
+                    tz=z+.69*(u-x)+.72*(h-z)
+                    r,front,back=blend(self.chest,tz)
+                    ty=(front-back)/2+((front+back)/2+16)*sqrt(max(0,1-(tx/(r+16))**2))
+                    self.p[j]=(tx,ty+v-y,tz)
+                # Side seams terminate in the shoulder. Narrow stitches
+                # across the dart keep the unarmoured side legible.
+                for side in (-1,1):
+                    seam=[self.chestpoint(h,side*a,3) for h,a in
+                          [(1015,.7),(1062,.73),(1100,.74),(1142,.78),(1175,.78),
+                           (1215,.81),(1254,.83),(1277,.85),(1294,.97)]]
+                    self.cord(TEAL,seam,2.4)
+                    self.cord(FLAX,[(x+side*2,y,z) for x,y,z in seam],1.1)
+                for h in (1174,1206,1238,1264):
+                    self.cord(FLAX,[self.chestpoint(h+t*4,-.813+t*.055,6) for t in (-1,0,1)],2.1)
                 self.scarf(OAT)
         elif k==1:
             zs=[1030,1064,1100,1142,1175,1215,1254,1277,1294]
@@ -316,7 +353,7 @@ class Pattern:
                 w=5*cos(a*10) if scallop else 0
                 y=(68+57*t)*cos(a)-15
                 x=(66+t*111)*sin(a)
-                z=1317-t*(36+46*abs(cos(a))**3+w)
+                z=1319-t*(21+56*abs(cos(a))**3+w)+6*sin(pi*t)
                 row.append((x,y,z))
             rows.append(row)
         self.patch(c,rows[::-1],True,True)
@@ -327,9 +364,13 @@ class Pattern:
         k,fem=self.style,self.female
         for side in (-1,1):
             def pt(x,r,a):
-                if not upper and not liner:r*=.89
-                y=np.interp(x,[110,210,300,485,515,545],[-21,-24,-28,-28,-21,-9])
-                return [side*x,y+r*cos(a),1237+r*.92*sin(a)]
+                # The body arm is still visible below a short sleeve. Size
+                # the cuff around the actual taper of the forearm and wrist.
+                y=np.interp(x,[110,210,300,380,485,515,545],[-21,-27,-30,-29,-28,-21,-9])
+                z=np.interp(x,[110,210,333,411,485],[1238,1240,1242,1244,1243])
+                if not upper and not liner:
+                    r*=np.interp(x,[345,407,455,485,504],[.79,.79,.70,.67,.71])*(.96 if fem else 1)
+                return [side*x,y+r*cos(a),z+r*.93*sin(a)]
             def tube(c,spec,fold=0,slope=0):
                 rows=[[pt(x+slope*cos(a+.3),r+fold*cos(8*a+x*.043),a) for a in np.linspace(-pi,pi,25)]
                       for x,r in spec]
@@ -339,29 +380,48 @@ class Pattern:
                 c=[OAT,LINEN,SILK,BLUE,NAVY,LINEN,OAT if fem else NAVY][k]
                 puff=fem and k in (0,1,2,5,6)
                 bell=fem and k==3
-                edge=77 if bell else 51 if puff else 58
-                tube(c,[(70,30),(103,60),(131,74),(157,76),(176,75),(196,71),
-                        (end-48,78 if puff else 65),(end-30,76 if puff else 65),
-                        (end-21,70 if puff else 66),(end-9,edge+2),(end,edge)],4.2 if puff else 2.6)
+                edge=53 if bell else 40 if puff else 47
+                cap=56 if fem else 60
+                roll=61 if puff else edge+4
+                tube(c,[(82,24),(105,49),(133,cap),(153,cap+1),(174,cap-2),(196,cap-4),
+                        (end-48,roll),(end-30,roll+1),(end-21,roll-1),(end-9,edge+2),(end,edge)],
+                        3.4 if puff else 1.9)
+                if k==0:
+                    # Finish the armhole at the boundary of vest and linen.
+                    tube(SAGE,[(105,46),(141,65),(155,66),(161,55)],1,5)
+                    tube(PINE,[(150,67),(158,67),(161,58)],1,5)
                 hem=[OAT,LINEN,ROSE,OAT,NAVY,LINEN,TAN][k]
-                tube(hem,[(end-9,edge+2),(end-2,edge+8),(end+16,edge+8),(end+22,edge+4),(end+20,edge-5)],1)
+                tube(hem,[(end-9,edge+2),(end-2,edge+5),(end+16,edge+5),(end+22,edge+2),(end+20,edge-5)],1)
                 if k in (0,1,5):
-                    tube(c,[(end-26,70),(end-20,73),(end-6,edge+7),(end-3,edge+5)],1,4)
-                else:tube(GOLD if k in (2,4) else FLAX,[(end+11,edge+9),(end+16,edge+9)])
+                    tube(c,[(end-26,roll-1),(end-20,roll+3),(end-6,edge+6),(end-3,edge+4)],1,4)
+                else:tube(GOLD if k in (2,4) else FLAX,[(end+11,edge+6),(end+16,edge+6)])
+                if k==3:
+                    # Narrow leather tab holding back the short sleeve.
+                    mid=end-62
+                    edge=57 if fem else 53
+                    tab=[[pt(mid+q,edge+d+1.9*cos(8*a+(mid+q)*.043),a) for a in np.linspace(.65,1.85,12)]
+                         for q,d in [(-9,-2),(-7,3),(7,3),(9,-2)]]
+                    self.patch(HIDE,tab,side==-1)
+                    self.dot(BRASS,tab[1][3],5)
                 if k==4 or k==3 and side==1:
                     for i in reversed(range((3 if side>0 else 2) if k==4 else 2)):
-                        x=92+31*i
-                        r=98-5*i
-                        angles=np.linspace(-.48,pi+.45,24)
-                        rows=[[pt(x+offset+7*sin(a),rad-5*cos(a*2),a) for a in angles]
+                        x=91+34*i
+                        r=76-6*i
+                        angles=np.linspace(-.31,pi+.34,24)
+                        rows=[[pt(x+offset+7*sin(a),rad-4*cos(a*2),a) for a in angles]
                               for offset,rad in [(0,r-19),(24,r),(54,r+1),(60,r+3),(60,r-7)]]
                         self.patch([HIDE,IRON][k-3],rows[:3],side<0)
                         self.patch(BRASS if k==4 else TAN,rows[2:],side<0)
                         self.dot(GOLD,rows[2][4],4)
+                        self.piping(BRASS if k==4 else TAN,rows[:3],2.4,'top')
+                        if k==3:
+                            self.piping(TAN,rows,2,'left')
+                            self.piping(TAN,rows,2,'right')
+                            self.dot(GOLD,rows[2][18],4.5)
             elif liner:
                 if k in (3,4) or (not fem and k in (2,6)):
-                    tube(DARK if k==3 else BODICE[k],[(262,43),(308,48),(330,51),(344,56),(353,48),
-                          (368,55),(381,46),(411,44)],1.5)
+                    tube(DARK if k==3 else BODICE[k],[(244,38),(280,41),(314,40),(330,44),(344,41),
+                          (355,44),(368,41),(383,39),(401,37),(411,34)],1.5)
             else:
                 start=([379,395,421,360,346,460,369] if fem else [367,372,399,354,352,450,371])[k]
                 end=504 if k!=5 else 499
@@ -393,10 +453,18 @@ class Pattern:
                     self.patch(IRON,rows,side<0)
                     for edge in ('bottom','top','left','right'):self.piping(BRASS,rows,2.6,edge)
                 if k in (3,4,5):self.dot(GOLD,pt(end-6,46,0),4)
+                if k==3:
+                    for a in (.41,1.9):
+                        self.cord(TAN,[pt(start+(end-start)*t,r+(40-r)*t+2,a) for t in np.linspace(0,1,10)],1.6)
+                    for t in (.36,.7):
+                        x=start+t*(end-start)
+                        self.dot(BRASS,pt(x+10,r+(41-r)*t+6,.18),4.2)
 
     def bag(self,x,z,w,h):
         # Gusset and folded point flap. The opening is tucked behind the lip.
-        y=147-abs(x)*.26
+        # A side pouch is hung close against the hip, canted to the belt.
+        start=len(self.p)
+        y=128-abs(x)*.23
         rows=[[(x+w*t,y+9*(1-t*t)+depth,z+q) for t in np.linspace(-1,1,11)]
               for q,depth in [(0,-56),(0,-5),(7,0),(h-6,0),(h,-9),(h,-41)]]
         self.patch(CHESTNUT,rows,True)
@@ -412,28 +480,79 @@ class Pattern:
         if self.style==3:
             self.patch(CHESTNUT,[[(x+t,y+14,z+q) for t in (-9,9)] for q in (6,h*.54)],True)
             self.buckle(x,y+19,z+.27*h,24,17)
+            for dx in (-1,1):
+                self.cord(TAN,[(x+dx*9,y+17,z+h*.76+7),(x-dx*9,y+17,z+h*.76-7)],1.4)
+            for sign in (-1,1):
+                self.dot(BRASS,(x+sign*.82*w,y+8,z+.72*h),3)
+        for i in range(start,len(self.p)):
+            u,v,q=self.p[i]
+            # Rotate the outer corner back towards the hip.
+            self.p[i]=(x+.89*(u-x)-.455*(v-y),y+.455*(u-x)+.89*(v-y),q+.1*(u-x))
+        self.hangers.append((-1,slice(start,len(self.p))))
 
     def waist(self):
         k,female=self.style,self.female
         belt=[HIDE,INK,CHESTNUT,HIDE,BRICK,HIDE,RUST][k]
-        self.ring(belt,[(967,150,119,131),(976,149,114,130),(1016,131,106,115),(1029,124,104,109)],n=40)
+        self.ring(belt,[(962,137,97,116),(969,135,99,118),(985,127,96,109),
+                        (1016,114,92,95),(1028,112,91,89),(1028,102,82,76)],n=40)
         start=len(self.p)
         if k<5:
-            def panel(c,a0,a1,hem,amount=0,trim=FLAX,extra=0):
+            def panel(c,a0,a1,hem,amount=0,trim=FLAX,extra=0,split=0):
+                # At the seat wrap the pelvis. Below it the long grain
+                # falls vertically. Sample at physical heights so a short
+                # panel meets the long one at the same side seam.
+                start=len(self.p)
                 rows=[]
-                for h in (0,.024,.045,.1,.22,.38,.56,.72,.85,1):
+                for h in (0,.026,.055,.12,.24,.4,.55,.68,.78,.86,.94,1):
                     row=[]
                     for t in np.linspace(0,1,max(9,int((a1-a0)*17))):
                         a=a0+t*(a1-a0)
-                        depth=amount*(1-h*.92)*cos(16*a)+extra+4*sin(10*a+2*h)*(1-h)
-                        r=np.interp(h,[0,.44,.81,1],[216,202,182,146])+depth
-                        d=np.interp(h,[0,.48,.81,1],[184,170,152,115])+depth
-                        z=hem(t,a)*(1-h)+978*h
-                        row.append((r*sin(a),d*cos(a)-10,z))
+                        z=hem(t,a)*(1-h)+975*h
+                        loose=np.clip((879-z)/115,0,1)
+                        gather=np.clip((975-z)/76,0,1)
+                        wide=(12 if k==2 else 9 if k==0 else 4 if k==4 else 0)*loose
+                        ripple=(amount*cos(16*a+1.1*h)+extra+3*sin(9*a+2*h))*gather
+                        r=np.interp(z,[570,685,750,805,833,875,940,975],
+                                      [153,164,169,171,170,165,147,128])+wide+ripple
+                        d=np.interp(z,[570,720,790,835,886,940,975],
+                                      [97,101,106,111,117,111,101])+wide+ripple
+                        # Flatten over each thigh and curl the two free
+                        # edges back in towards the opening.
+                        s=sin(a)
+                        if split:
+                            gap=(.14 if female else .11)*np.clip((916-z)/261,0,1)
+                            bias=.082*min(1,(975-z)/166) if female and k==3 else 0
+                            s+=(split*gap+bias)*(1-abs(s))**4
+                        outer=sqrt(max(0,1-s*s))
+                        curve=(1-loose)*outer + loose*max(0,1-abs(s)**3)**.41
+                        dip=loose*(1-abs(s))**5*(19 if split else 6)
+                        y=copysign(d*curve-dip,cos(a))-10
+                        if k==0:
+                            # Turn over the apron edge across the crown of
+                            # the thigh without lifting the side hems.
+                            y+=9*max(0,cos(a))**2*loose*(1-h)
+                        if k==3 and abs(cos(a))<1e-6:
+                            y=-10
+                        row.append((r*s,y,z))
                     rows.append(row)
                 self.patch(trim,rows[:2],True)
                 self.patch(c,rows[1:],True)
-                for edge in ('left','right'):self.piping(trim,rows,2.3,edge)
+                if k!=3:
+                    for edge in ('left','right'):self.piping(trim,rows,2.3,edge)
+                else:
+                    # Bind the free edge in the same cloth as the hem. The
+                    # return is folded underneath rather than a bare plane.
+                    edge=0 if abs(sin(a0))<.5 else -1
+                    bias=[]
+                    for line in rows:
+                        a,b=np.array(line[edge]),np.array(line[1 if edge==0 else -2])
+                        n=np.array([a[0],a[1],0.])
+                        n/=max(1,np.linalg.norm(n))
+                        bias.append((a-3*n,a+1.6*n,b+1.8*n))
+                    self.patch(OAT,bias,edge==0)
+                    self.cord(FLAX,rows[1],1.5)
+                if split:
+                    self.split_panels.append((split,slice(start,len(self.p))))
                 return rows
             if k==0:
                 if female:
@@ -446,28 +565,35 @@ class Pattern:
                 if female:
                     panel(INK,-1.74,1.74,lambda t,a:587+156*(2*t-1)**4,3)
                 else:
-                    for side in [-1,1]:
-                        panel(INK,.024 if side==1 else -1.62,1.62 if side==1 else -.024,lambda t,a:590+17*sin(a)**2,2)
+                    for side in (-1,1):
+                        angles=(.024,1.62) if side==1 else (-1.62,-.024)
+                        panel(INK,*angles,lambda t,a:590+17*sin(a)**2,2,split=side)
                 panel(INK,1.74,4.54,lambda t,a:666+36*cos(2*pi*t),3)
-                pocket=[[(q,192-q*.34-21*j,708+156*j) for q in np.linspace(4,124,10)] for j in (0,.5,1)]
+                pocket=[[(q,109-(q/124)**3*23,708+156*j) for q in np.linspace(4,124,10)] for j in (0,.5,1)]
                 self.patch(TEAL,pocket,True)
                 self.piping(TAN,pocket,4,'top')
-                towel=[[(-98+i*17-29*t,118+13*i-1.25*i*i+9*sin(i*2)+42*(1-t),708+288*t+5*sin(i*2))
+                towel=[[(-98+i*17-29*t,78+9*i-i*i+7*sin(i*2)+16*(1-t),708+288*t+5*sin(i*2))
                         for i in range(6)] for t in (0,.06,.08,.105,.12,.2,.5,.74,.89,1)]
                 for j in range(len(towel)-1):self.patch(BRICK if j in (1,3) else OAT,towel[j:j+2],True)
             elif k==2:
                 panel(RED,-pi,pi,lambda t,a:717+68*cos(a),11,GOLD)
                 for side in [-1,1]:
                     mid=pi+side*.29 if female else side*.41
-                    panel(SILK,mid-.27,mid+.27,lambda t,a:593+53*abs(t*2-1),3,THREAD,34)
-                if female:panel(SILK,-2.45,2.45,lambda t,a:704-26*sin(a)**2,16,THREAD,15)
+                    panel(SILK,mid-.27,mid+.27,lambda t,a:593+53*abs(t*2-1),6,THREAD,22)
+                if female:panel(SILK,-2.45,2.45,lambda t,a:704-26*sin(a)**2,12,THREAD,11)
             elif k==3:
-                for back in (0,pi):
-                    for side in [-1,1]:
-                        mid=back+side*.79
-                        panel(BLUE,mid-.76,mid+.76,
-                              lambda t,a:633+111*abs(t*2-1+side*.39)+side*25 if not female else
-                              702+side*43+88*(t if side==1 else 1-t)**2,3,OAT)
+                # Share the exact side seam, from the upper hip to the hem.
+                # Only the front and rear slits have independent corners.
+                for side in [-1,1]:
+                    for back in (False,True):
+                        def hem(t,a):
+                            inner=t if (side==1) != back else 1-t
+                            if female:
+                                return 681+side*38+98*inner**2+38*(1-inner)**6
+                            return 633+abs(inner-.31)*169+side*20
+                        ends=(pi/2,pi-.024) if back else (.024,pi/2)
+                        a0,a1=sorted(side*v for v in ends)
+                        panel(BLUE,a0,a1,hem,2,OAT,split=side)
             else:
                 for back in (0,pi):
                     for j in range(-2,3):
@@ -477,34 +603,62 @@ class Pattern:
                         self.dot(GOLD,row[3][len(row[3])//2],5)
         if k==6 or k==4 or k==1:
             c=RUST if k!=1 else FLAX
-            self.ring(c,[(943,163,131,149),(954,164,134,149),(967,158,127,141),(975,160,129,144),(993,150,120,132)])
-            x=113 if k!=1 or female else 0
+            self.ring(c,[(943,145,104,121),(954,146,105,121),(967,140,103,119),
+                         (975,138,102,118),(993,126,96,110)])
+            x=98 if k!=1 or female else 0
             sign=1 if x else -1
             for j in [-1,1]:
-                y=135 if sign==1 else -173
-                rows=[[(x+j*(32*(1-t)+5)+a*24,y+sign*(75*(1-t)+5*cos(a*4)),637+305*t+23*j+5*a)
+                y=84 if sign==1 else -115
+                rows=[[(x+j*(32*(1-t)+5)+a*24,y+sign*(20*(1-t)+5*cos(a*4)),637+305*t+23*j+5*a)
                        for a in np.linspace(-1,1,9)] for t in np.linspace(0,1,10)]
                 self.patch(c,rows,sign>0)
                 self.piping(FLAX,rows,2,'left')
-            self.dot(c,(x,sign*148,965),25,1.13)
+            self.dot(c,(x,100 if sign==1 else -118,965),21,1.13)
         self.drape_panel=slice(start,len(self.p))
         if k!=6:
-            self.ring(HIDE,[(981,151,118,135),(985,150,122,137),(1014,135,114,122),(1019,133,108,118)],n=40)
-            self.buckle(1,127,1001,53,34)
+            self.ring(HIDE,[(978,133,101,115),(983,134,103,115),(1015,120,98,101),(1020,117,95,96)],n=40)
+            self.buckle(1,104,1001,51,32)
             for side in [-1,1]:
-                self.dot(TAN,(side*61,109,998),6)
+                self.dot(BRASS,(side*55,91,998),5)
         if k in (0,1,2,3,4):
             if k==0 and female:
-                self.ring(CHESTNUT,[(852,7,130,-113),(865,42,160,-69),(909,51,162,-58),(938,31,144,-90),
-                                     (956,22,137,-92),(972,38,146,-87)],-121,24,3)
-                self.ring(TAN,[(939,32,145,-86),(952,33,147,-84)],-121)
-            else:self.bag(-113,840 if k==3 else 880,61 if k==3 else 46,140 if k==3 else 102)
+                self.ring(CHESTNUT,[(852,7,95,-81),(865,42,130,-45),(909,48,128,-32),(938,31,116,-58),
+                                     (956,22,107,-64),(972,38,116,-57)],-106,24,3)
+                self.ring(TAN,[(939,32,117,-54),(952,33,119,-52)],-106)
+            else:self.bag(-100,840 if k==3 else 880,53 if k==3 else 46,140 if k==3 else 102)
         if k==3:
-            self.ring(PAPER,[(801,20,156,-116),(1006,21,157,-115),(1009,15,151,-121)],107,16)
-            for z in (828,920):self.ring(CHESTNUT,[(z,27,161,-109),(z+16,27,161,-109)],107,16)
+            # A map roll rests in a leather carrier hung from the belt.
+            # A second, slanted strap joins the two belt loops.
+            rows=[]
+            for q in (-13,-11,8,11):
+                row=[]
+                for a in np.linspace(-1.15,1.08,25):
+                    z=952+q+22*sin(a)
+                    row.append(((151-18*sin(a))*sin(a),(117-12*sin(a))*cos(a)-7,z))
+                rows.append(row)
+            self.patch(HIDE,rows,True)
+            self.piping(TAN,rows,1.7)
+            self.dot(GOLD,rows[2][15],4)
+            for side in (-1,1):
+                start=len(self.p)
+                rows=[[(side*(x+t),y-t*.74,z) for t in (-12,-10,0,10,12)]
+                      for x,y,z in [(94,84,880),(91,86,946),(82,89,982),(79,83,1022),(76,62,1023)]]
+                self.patch(HIDE,rows,side>0)
+                self.dot(BRASS,(side*80,88,1001),5)
+                self.hangers.append((side,slice(start,len(self.p))))
+            start=len(self.p)
+            self.ring(PAPER,[(810,17,125,-91),(969,18,126,-90),(973,12,120,-96)],96,16)
+            self.ring(TAN,[(800,5,113,-103),(800,22,130,-86),(818,22,130,-86)],96,20)
+            for z in (830,916):
+                self.ring(CHESTNUT,[(z,19,127,-89),(z+3,23,131,-85),
+                                   (z+20,23,131,-85),(z+22,18,126,-90)],96,20)
+            for i in range(start,len(self.p)):
+                x,y,z=self.p[i]
+                self.p[i]=(x+.12*(966-z),y+.08*(966-z),z)
+            self.hangers.append((1,slice(start,len(self.p))))
         if k==5:
             self.patch(HIDE,[[(x+t,y,z) for t in (-11,11)] for x,y,z in
-                             [(130,127,813),(115,113,928),(87,99,997)]],True)
+                             [(129,71,813),(112,64,928),(84,71,997)]],True)
 
 
     def boots(self):
@@ -518,7 +672,7 @@ class Pattern:
         for side in [-1,1]:
             x=89*side
             rows=[]
-            bag=[12,18,0 if f else 15,10,8,2 if f else 9,17][k]
+            bag=[10,15,0 if f else 11,7,6,2 if f else 9,15][k]
             gather=439 if k in (6,4) or (k==2 and not f) else top+11
             if k==1:
                 self.ring(DARK if not f else OAT,[(68,43,51,60),(93,42,41,55),(153,43,40,51),
@@ -527,8 +681,8 @@ class Pattern:
                 self.ring(OAT if k==6 else cloth,[(top-18,44,39,51),(gather-5,48,41,52),(gather+9,51,45,54)],x,24,1.2)
             for z,r,fold in [(gather-8,48,1),(gather+8,52,2),(gather+19,56+bag*.58,4),
                              (gather+31,57+bag,5),(gather+44,55+bag*.7,4),(gather+53,52+bag*.7,3),
-                             (522,56+bag*.6,2),(537,59+bag*.8,4),(554,54+bag*.83,3),(572,63+bag,4),
-                             (604,65+bag*.91,3),(695,75+bag*.46,2),(750,82+bag*.22,1.5),(786,86,1)]:
+                             (516,54+bag*.6,2),(534,58+bag*.8,4),(549,53+bag*.83,3),(572,61+bag,4),
+                             (604,65+bag*.91,3),(695,75+bag*.46,2),(750,79+bag*.22,1.5),(786,78,1)]:
                 row=[]
                 for a in np.linspace(0,pi*2,33):
                     fit=sin(a*8+z*.032)+.6*cos(a*5-z*.053)
@@ -536,48 +690,85 @@ class Pattern:
                     row.append([side*(89+radius*sin(a)),(radius*1.02)*cos(a)-9+6*sin(z*.012),
                                 z+fold*(2*sin(a*2+z*.013)+.8*cos(a*3))])
                 rows.append(row)
-            saddle=[(side*171*sin(a),104*cos(a)-9,836-26*sin(a)) for a in np.linspace(0,pi,17)]
-            saddle.extend([(0,-104*cos(a)-9,836-43*sin(a)) for a in np.linspace(0,pi,17)[1:]])
+            saddle=[(side*157*sin(a),92*cos(a)-9,836-26*sin(a)) for a in np.linspace(0,pi,17)]
+            saddle.extend([(0,-92*cos(a)-9,836-43*sin(a)) for a in np.linspace(0,pi,17)[1:]])
             rows.append(saddle)
             ix=len(self.p)
             self.patch(cloth,rows,side==1,True)
             join=ix+(len(rows)-1)*33
             high=[saddle[:17]]
-            for z,r,y,b in ((867,169,106,124),(896,159,106,128),(953,136,95,118),(986,123,87,98),(1015,106,83,86)):
+            for z,r,y,b in ((867,153,81,110),(896,147,83,114),(953,126,85,109),(986,112,78,93),(1015,99,77,80)):
                 high.append([(side*r*sin(a),(y-b)/2+(y+b)/2*cos(a),z) for a in np.linspace(0,pi,17)])
             seam.append((join,len(self.p)))
             self.seams.extend((join+i,len(self.p)+i) for i in range(17))
             self.patch(cloth,high,side==1)
             self.cord(cloth,[row[8] for row in rows[2:]+high[1:]],1.8)
+            run=np.array(rows[:-1])
+            def trouser_point(z,a,offset):
+                # Interpolate along the stitched panel so patches, straps
+                # and the trouser leg share the same creases and taper.
+                index=(a%(2*pi))*32/(2*pi)
+                i=min(31,int(index))
+                section=run[:,i,:]*(1-index+i)+run[:,i+1,:]*(index-i)
+                u=np.interp(z,section[:,2],section[:,0])
+                y=np.interp(z,section[:,2],section[:,1])
+                return (u+side*offset*sin(a),y+offset*cos(a),z)
             if k==0 and side<0:
-                patch=[[(x+t,y-abs(t)*.22,z+t*.105) for t in (-46,-38,0,37,44)]
-                       for z,y in [(492,53),(515,60),(544,62),(580,75)]]
+                patch=[[trouser_point(z+a*6,a,4) for a in np.linspace(-.74,.74,11)]
+                       for z in (493,515,534,549,570,581)]
                 self.patch(MOSS,patch,True)
                 for edge in ('top','bottom','left','right'):self.piping(THREAD,patch,1.9,edge)
             boot=top if k!=1 else 84 if f else 105
             self.ring(LINING,[(2,3,46,-40),(3,49,151,68),(10,54,156,71),(21,53,152,69)],x,24)
             self.ring(CHESTNUT,[(18,54,153,70),(26,54,152,70)],x)
-            self.ring(shoe,[(24,53,150,68),(41,53,147,67),(55,51,139,65),(68,48,111,64),
-                          (74,45,94,63),(83,44,69,61),(boot,48 if k==1 else 45,51,59)],x,24,1.6)
+            sole=[(24,53,150,68),(41,53,147,67),(55,51,139,65),(68,48,111,64),
+                  (74,45,94,63),(83,44,69,61)]
+            if k==1:
+                sole.append((boot,48,51,59))
+            self.ring(shoe,sole,x,24,1.6)
             if k!=1:
-                self.ring(shoe,[(82,45,68,60),(102,46,43,63),(111,49,48,66),(125,45,39,63),
-                              (135,48,43,66),(boot-12,57,52,70),(boot,58,52,70)],x,24,2)
+                # A single ankle, creased over the instep, gradually
+                # follows the swell of the calf into the turned-over top.
+                shaft=[(82,45,68,60),(99,43,47,62),(105,46,51,65),
+                       (115,42,36,61),(126,45,41,62),(144,39,31,57)]
+                if boot>214:
+                    shaft.extend([(163,42,31,56),(boot*.45+95,45,35,60),
+                                  (boot*.73+25,54,45,69)])
+                shaft.extend([(boot-9,56,46,71),(boot,56,46,71)])
+                self.ring(shoe,shaft,x,24,1.35)
+                profile=np.array(shaft)
+                def leather_point(z,a,offset):
+                    r,front,back=blend(profile,z)
+                    return (x+side*(r+offset)*sin(a),(front-back)/2+((front+back)/2+offset)*cos(a),z)
             self.ring(CHESTNUT,[(75,47,92,62),(87,48,68,61)],x)
             if k in (0,2,3,6):
                 def turn(a):
                     if f:return 42*sin(a+.75) if k in (0,3) else 11*cos(3*a)
                     return 7*sin(a*2)
-                cuff=[[(x+side*r*sin(a),-10+r*cos(a),z+turn(a)*t) for a in np.linspace(0,2*pi,33)]
-                      for z,r,t in [(top-63,62,1),(top-63,74,1),(top-54,73,.93),(top,68,.2),
-                                  (top+9,62,.18),(top+9,51,.18)]]
-                self.patch(shoe,cuff,side>0,True)
+                def rim(z,r,t):
+                    for a in np.linspace(0,2*pi,33):
+                        # Open the turned-over leather above the instep.
+                        angle=a+(.12*t*(1-a/pi) if k==3 else 0)
+                        yield (x+side*r*sin(angle),-10+r*cos(angle),z+turn(angle)*t)
+                cuff=[list(rim(z,r,t)) for z,r,t in
+                      [(top-63,58,1),(top-63,67,1),(top-54,66,.93),(top,62,.2),
+                       (top+9,60,.18),(top+9,48,.18)]]
+                self.patch(shoe,cuff,side>0,k!=3)
+                if k==3:
+                    for edge in ('left','right'):self.piping(TAN,cuff,2,edge)
                 self.cord(TAN,cuff[2],2)
             if k==3:
                 for j in range(1+f):
-                    rows=[[(x+side*58*sin(a),-10+63*cos(a),174+65*j+q+32*cos(a+.9)) for a in np.linspace(0,pi*2,29)]
-                          for q in (0,17)]
+                    rows=[]
+                    for q in (0,2,18,20):
+                        row=[]
+                        for a in np.linspace(0,pi*2,29):
+                            z=181+74*j+q+41*sin(a+.5)
+                            row.append(leather_point(z,a,4 if q in (2,18) else 2))
+                        rows.append(row)
                     self.patch(CHESTNUT,rows,side>0,True)
-                    self.buckle(x,57,204+65*j,24,17)
+                    self.piping(TAN,rows,1.6)
+                    self.buckle(*leather_point(210+74*j,0,7),26,18)
             if k in (1,2,5):
                 if k==5:
                     for z,y in [(77,93),(93,65),(114,53)]:
@@ -586,15 +777,20 @@ class Pattern:
                 else:
                     self.buckle(x,84,80,32 if not f else 24,15)
             if k==4:
-                for z in (125,308,454):
-                    self.ring(CHESTNUT,[(z,63,63,79),(z+21,64,63,79)],x)
-                for z,h in ((115,245),(406,112)):
+                for z in (125,308,475):
+                    surface=trouser_point if z>boot else leather_point
+                    strap=[[surface(z+dz,a,5 if dz in (3,18) else 2) for a in np.linspace(0,2*pi,33)]
+                           for dz in (0,3,18,21)]
+                    self.patch(CHESTNUT,strap,side>0,True)
+                for z,h in ((115,245),(438,99)):
                     rows=[]
                     for t in [0,.08,.28,.62,.84,1]:
                         row=[]
                         for a in np.linspace(-1.32,1.32,13):
-                            r=(60+10*t)*(1-.29*abs(2*t-1)) if h>150 else 67*(1-.13*abs(2*t-1))
-                            row.append((x+r*sin(a),r*cos(a)+19+11*(1-abs(a)),z+t*h+abs(a)*(17 if h>150 else 8)*(1-t*2)))
+                            level=z+t*h+abs(a)*(17 if h>150 else 8)*(1-t*2)
+                            crown=13*(1-abs(a)/1.32)
+                            surface=leather_point if h>150 else trouser_point
+                            row.append(surface(level,a*(.8+.2*sin(pi*t)),7+crown))
                         rows.append(row)
                     self.patch(IRON if h>150 else SLATE,rows,True)
                     for edge in ('bottom','top','left','right'):self.piping(BRASS,rows,3,edge)
@@ -647,6 +843,7 @@ class Pattern:
         self.ring(col,[(1270,144,106,130),(1326,88,53,105),(1350,69,39,90)],n=44,fold=3)
         self.ring(FLAX,[(1343,78,44,99),(1352,72,43,93)])
         for layer in [0,1]:
+            start=len(self.p)
             rows=[]
             for t in np.linspace(0,1,18):
                 row=[]
@@ -661,25 +858,33 @@ class Pattern:
                     if k==2:end-=max(0,cos(a-1.1))**2*(128 if layer else 457)
                     end+=f*21+(13 if f else 6)*cos(12*a+.5)
                     z=1327+(end-1327)*t
-                    w=np.interp(z,[440,975,1120,1200,1257,1302,1327],[330,304,281,254,234,182,84])
-                    d=np.interp(z,[440,975,1120,1200,1257,1302,1327],[319,196,194,175,157,128,89])
-                    # Below the shoulder line, sweep long tails behind the elbows.
-                    if not layer and k>0:
-                        # Allow the hem of an asymmetric skirt to swing
-                        # behind either leg during a long stride.
-                        if k==1:
-                            d+=np.interp(z,[490,715,882,1020,1160,1280],[78,105,116,102,17,0])
-                        else:
-                            d+=max(0,115*(1-abs(z-1010)/370))
-                        w-=52*min(1,max(0,(1210-z)/170))
-                        if k==2:a-=.67*min(1,t*3.)
-                    else:
-                        w+=max(0,42*(1-abs(z-1170)/135))
-                    fold=(2+15*t)*cos(13*a+.87*t)+7*sin(8*a-4*t)+layer*17
-                    row.append(((w+fold)*sin(a),-(d+fold)*cos(a)-15,z))
+                    w=np.interp(z,[500,975,1110,1200,1257,1302,1327],[244,242,238,221,210,160,78])
+                    d=np.interp(z,[500,975,1110,1200,1257,1302,1327],[138,134,133,142,135,106,77])
+                    train=not layer and k>0
+                    if k==2 and train:a-=.67*min(1,t*3.)
+                    fold=(2+11*t)*cos(13*a+.87*t)+5*sin(8*a-4*t)+layer*12
+                    # Below the blades, let the back fall flat. Sweep the
+                    # outer edge in behind the sleeve, clear of the elbow.
+                    free=np.clip((1238-z)/155,0,1) if train else 0
+                    # Only the sides of the short mantle must clear the
+                    # upper arms. Keep the back close between the shoulders.
+                    ease=np.interp(z,[1040,1130,1210,1270],[76,55,22,0])
+                    span=sin(a)**4*(1-free)
+                    if k==0:
+                        ease+=np.interp(z,[1050,1120,1200],[16,9,0])
+                    width=w-28*free+ease*span
+                    rear=np.interp(z,[500,700,790,887,1050],[189,187,185,172,143])
+                    y=(1-free)*(-d*cos(a)-15)-free*(rear-28*sin(a)**2)
+                    y-=span*ease*.51*cos(a)
+                    row.append(((width+fold)*sin(a),y-fold*cos(a),z))
                 rows.append(row)
             self.patch(col,rows,True)
-            for edge in ('left','right'):self.piping(FLAX,rows,6,edge)
+            # The long panel begins under the capelet. Bind only its
+            # visible edges so the cord does not poke through the yoke.
+            border=rows
+            if not layer and k:
+                border=rows[4:] if k==1 else rows[11:]
+            for edge in ('left','right'):self.piping(FLAX,border,5,edge)
             if k==1 and layer:
                 # End the gold binding at each shoulder seam. The back of
                 # this yoke disappears under the hanging hood.
@@ -688,15 +893,17 @@ class Pattern:
                 self.cord(FLAX,edge[-29:],6)
             else:
                 self.piping(FLAX,rows,6,'top')
+            if not layer and k>0:
+                self.train=slice(start,len(self.p))
         # Embossed catches sit outside both mantle layers, including the
         # overlapping front of the cross-body wrap.
-        for x,y,r in ([(-89,136,31)] if k==2 else [(-35,126,21),(35,126,21)]):
+        for x,y,r in ([(-83,110,29)] if k==2 else [(-35,110,21),(35,110,21)]):
             self.dot(BRASS,(x,y,1273),r)
             self.cord(GOLD,[(x+r*.83*sin(a),y+.61*r,1273+r*.83*cos(a))
                             for a in np.linspace(0,2*pi,21)],3)
             self.dot(GOLD,(x,y+r,1273),r*.42)
         if k!=2:
-            self.cord(GOLD,[(-30,142,1270),(0,142,1260),(30,142,1270)],4)
+            self.cord(GOLD,[(-30,125,1270),(0,127,1260),(30,125,1270)],4)
         if k==1:
             # The folded hood lies on the back, following the depth of the
             # pleats. Turn both ends under the shoulder seams.
@@ -708,7 +915,7 @@ class Pattern:
                         c=cos(a)
                         x=sin(a)*(187-18*q-12*t)
                         z=1288+q*7+14*t-c*c*(191-53*q-59*t)
-                        y=-78-c*(207-23*q+23*sin(t*pi)-16*t)
+                        y=-62-c*(122-19*q+16*sin(t*pi)-14*t)
                         row.append((x,y,z))
                     hood.append(row)
                 self.patch(TEAL,hood,True)
@@ -721,15 +928,17 @@ class Pattern:
                     z=1262-738*t
                     row=[]
                     for q in np.linspace(0,1,15):
-                        a=.19+.15*t+q*(.56-.11*t)
-                        radius=177+99*t+13*sin(12*q+2*t)+20*sin(t*pi)-59*max(0,1-t*8)
-                        row.append((side*radius*sin(a),radius*cos(a)-9,z+14*sin(3*pi*q)*t+19*f*t))
+                        x=31+18*t+q*(82+29*t)
+                        fall=np.interp(z,[524,690,845,965,1060,1175,1262],[161,160,164,161,132,146,98])
+                        y=fall-(28-9*t)*q*q+9*sin(12*q+2*t)
+                        row.append((side*x,y,z+14*sin(3*pi*q)*t+19*f*t))
                     panels.append(row)
                 start=len(self.p)
                 self.patch(TEAL,panels,side<0)
                 for edge in ('left','top'):self.piping(FLAX,panels,6,edge)
                 self.front_panels.append((side,slice(start,len(self.p))))
-            self.buckle(0,195,1173,83,15)
+            self.cord(BRASS,[(-61,149,1173),(0,148,1173),(61,149,1173)],6)
+            self.buckle(0,151,1173,83,15)
 
 
 
@@ -753,34 +962,66 @@ class Tailor:
             cloth.weights = np.tile([1.,0.,0.,0.], (len(cloth.p),1))
             cloth.bones = ['Head']
             return cloth
-        d,idx = self.cloud.query(cloth.p,k=9)
-        fac = 1/(d**2+.00004)**2
-        w = np.einsum('ij,ijk->ik',fac,self.weights[idx])
+        if cloth.drape_panel is None and cloth.cut != "cape":
+            d,idx = self.cloud.query(cloth.p,k=9)
+            fac = 1/(d**2+.00004)**2
+            w = np.einsum('ij,ijk->ik',fac,self.weights[idx])
+        else:
+            w=np.zeros((len(cloth.p),len(self.names)))
         if cloth.drape_panel is not None:
-            # A skirt bridges the two thighs. Nearest-body transfer pins its
-            # centre to the crotch and collapses the pocket when taking a seat.
+            # Belt hardware follows the hips. Distance-only transfer can
+            # pick up arm or bust bones in the rest pose.
+            w[:,self.names.index('Hips')] = 1
             panel = cloth.drape_panel
             x,_,z = cloth.p[panel].T
             leg = np.interp(z,[.61,.7,.77,.815,.865,.897,.933,.954,.978],
                               [.95,.90,.84,.78,.66,.51,.26,.09,0.])
-            left = np.clip(.5+x/.23,0,1)
+            if cloth.style == SETS.index("orchard"):
+                # The diagonal work apron ends on top of the moving thigh.
+                # Follow the nearest thigh earlier along this short edge.
+                leg=np.interp(z,[.68,.81,.87,.933,.97],[1,.98,.72,.25,0])
+                left=np.clip(.5+x/.139,0,1)
+            else:
+                left=np.clip(.5+x/.23,0,1)
             left = left*left*(3-2*left)
             w[panel] = 0.
             w[panel,self.names.index('Upper_Leg_L')] = leg*left
             w[panel,self.names.index('Upper_Leg_R')] = leg*(1-left)
             w[panel,self.names.index('Hips')] = 1-leg
+            # Each free corner belongs to one leg, including at the slit.
+            # A centre blend there pins it between the thighs in mid-stride.
+            for direction, part in cloth.split_panels:
+                strength = np.interp(cloth.p[part,2], [.60,.74,.8,.875,.96], [1,.99,.94,.55,0])
+                w[part] = 0
+                w[part,self.names.index('Upper_Leg_L' if direction>0 else 'Upper_Leg_R')] = strength
+                w[part,self.names.index('Hips')] = 1-strength
+            for direction, part in cloth.hangers:
+                # Let the pouch swing with the adjacent thigh, while its
+                # attachment stays on the belt with the metalwork.
+                leg=np.clip((.966-cloth.p[part,2])/.18,0,1)*.76
+                w[part,self.names.index('Upper_Leg_L' if direction>0 else 'Upper_Leg_R')] = leg
+                w[part,self.names.index('Hips')] = 1-leg
         if cloth.cut == "cape":
             x,y,z=cloth.p.T
             chest=np.clip((z-.907)/.22,0,1)
-            upper=np.clip((abs(x)-.19)/.1,0,.18)*chest
-            w[:]=0
+            upper=np.clip((abs(x)-.185)/.6,0,.12)*chest
             w[:,self.names.index("Hips")]=1-chest
             w[:,self.names.index("Chest")]=chest-upper
             for axis,side in ((1,'L'),(-1,'R')):
                 w[:,self.names.index('Arm_'+side)]=upper*(axis*x>0)
+            if cloth.train is not None:
+                # Follow the trailing leg on each side without pinning the
+                # centre of the cloak or the shoulder yoke to the stride.
+                idx=cloth.train
+                follow=np.interp(z[idx],[.52,.72,.815,.9,.98],[.86,.9,.75,.43,0])
+                left=np.clip(.5+x[idx]/.23,0,1)
+                left=left**2*(3-2*left)
+                w[idx]*=1-follow[:,None]
+                w[idx,self.names.index('Upper_Leg_L')]=follow*left
+                w[idx,self.names.index('Upper_Leg_R')]=follow*(1-left)
             for direction, panel in cloth.front_panels:
                 # Rotate each loose front with its own thigh when walking.
-                leg=np.interp(z[panel],[.52,.79,.93],[.83,.45,0.])
+                leg=np.interp(z[panel],[.52,.73,.86,.97],[.97,.92,.66,0.])
                 w[panel]*=(1-leg[:,None])
                 side='L' if direction>0 else 'R'
                 w[panel,self.names.index('Upper_Leg_'+side)]=leg

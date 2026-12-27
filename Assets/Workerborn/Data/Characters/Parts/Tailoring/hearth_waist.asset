@@ -26,18 +26,6 @@ MonoBehaviour:
   maleCut: {fileID: 4300000, guid: 3ee90d98a18856cb9e000a32073e7e2a, type: 2}
   femaleCut: {fileID: 4300000, guid: 20cc79f8b9f1564385210affebc7c07f, type: 2}
   cutBones:
-  - Chest
   - Hips
-  - Leg_Crotch_L
-  - Leg_Crotch_R
-  - Osiri_L.001
-  - Osiri_R.001
-  - Spine
-  - TighBone_L
-  - TighBone_R
   - Upper_Leg_L
   - Upper_Leg_R
-  - bust_01_L
-  - bust_01_R
-  - bust_02_L
-  - bust_02_R

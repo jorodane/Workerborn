@@ -30,3 +30,5 @@ MonoBehaviour:
   - Arm_R
   - Chest
   - Hips
+  - Upper_Leg_L
+  - Upper_Leg_R
