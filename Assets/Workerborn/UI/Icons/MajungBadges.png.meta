@@ -1,0 +1,683 @@
+fileFormatVersion: 2
+guid: af7daad09ac35e7fad2886ffe2740674
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 21300000
+    second: frost_shirt
+  - first:
+      213: 21300002
+    second: frost_waist
+  - first:
+      213: 21300004
+    second: frost_cuffs
+  - first:
+      213: 21300006
+    second: frost_boots
+  - first:
+      213: 21300008
+    second: outing_shirt
+  - first:
+      213: 21300010
+    second: outing_waist
+  - first:
+      213: 21300012
+    second: outing_cuffs
+  - first:
+      213: 21300014
+    second: outing_boots
+  - first:
+      213: 21300016
+    second: keeper_cap
+  - first:
+      213: 21300018
+    second: majung_cape
+  - first:
+      213: 21300020
+    second: frost_shirt_F
+  - first:
+      213: 21300022
+    second: frost_waist_F
+  - first:
+      213: 21300024
+    second: frost_cuffs_F
+  - first:
+      213: 21300026
+    second: frost_boots_F
+  - first:
+      213: 21300028
+    second: outing_shirt_F
+  - first:
+      213: 21300030
+    second: outing_waist_F
+  - first:
+      213: 21300032
+    second: outing_cuffs_F
+  - first:
+      213: 21300034
+    second: outing_boots_F
+  - first:
+      213: 21300036
+    second: keeper_cap_F
+  - first:
+      213: 21300038
+    second: majung_cape_F
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+  isReadable: 0
+  textureType: 8
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteGenerateFallbackPhysicsShape: 0
+  spritePixelsToUnits: 300
+  spriteMeshType: 0
+  alphaIsTransparency: 1
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: frost_shirt
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2f0751def4825f79af00880706fe5e70
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: frost_waist
+      rect:
+        serializedVersion: 2
+        x: 165
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9e5ec2ae2b5a57efb48072f654ba9952
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: frost_cuffs
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 33685300850452209d530c39046b9883
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: frost_boots
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 67c3e015423150e7a0e6a0cbabba4b90
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: outing_shirt
+      rect:
+        serializedVersion: 2
+        x: 633
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8c7b536d770e509db9deb5bdfb851640
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: outing_waist
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0f6fbc1ced5d514caea44c11772192a5
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: outing_cuffs
+      rect:
+        serializedVersion: 2
+        x: 165
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 87bc671fbb185d57858f99807f1650e7
+      internalID: 21300012
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: outing_boots
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c25fbc7cb9385af482d2be8cedcc70a3
+      internalID: 21300014
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: keeper_cap
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8b44555241a058acbfb716665ae83394
+      internalID: 21300016
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: majung_cape
+      rect:
+        serializedVersion: 2
+        x: 633
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 00ae88ff433c5ef1a9e5ec5387638c2e
+      internalID: 21300018
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: frost_shirt_F
+      rect:
+        serializedVersion: 2
+        x: 789
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f568cd01e7db53eaab37e02e961a232a
+      internalID: 21300020
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: frost_waist_F
+      rect:
+        serializedVersion: 2
+        x: 945
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 92f764ac31265f3a8289308a6c07b940
+      internalID: 21300022
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: frost_cuffs_F
+      rect:
+        serializedVersion: 2
+        x: 1101
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e303c0bcbe965234a22876c89f4dca18
+      internalID: 21300024
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: frost_boots_F
+      rect:
+        serializedVersion: 2
+        x: 1257
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 99d39f0805465c2cac5e7a99749608d4
+      internalID: 21300026
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: outing_shirt_F
+      rect:
+        serializedVersion: 2
+        x: 1413
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b7616bcb15e0548594adc87acd67ea30
+      internalID: 21300028
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: outing_waist_F
+      rect:
+        serializedVersion: 2
+        x: 789
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2176a26dc301594e8c1d393fb5f871ad
+      internalID: 21300030
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: outing_cuffs_F
+      rect:
+        serializedVersion: 2
+        x: 945
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b9b9bf6dcc425986b1b2629bd15437b5
+      internalID: 21300032
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: outing_boots_F
+      rect:
+        serializedVersion: 2
+        x: 1101
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 14fa20030d10578f869f5796b93f7a28
+      internalID: 21300034
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: keeper_cap_F
+      rect:
+        serializedVersion: 2
+        x: 1257
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4b2e0056e49650f284176afdece97a2f
+      internalID: 21300036
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: majung_cape_F
+      rect:
+        serializedVersion: 2
+        x: 1413
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 344aea3da1e55f2b8e7125b43999797a
+      internalID: 21300038
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: aca33583b701514c96fd56bb33588579
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      frost_shirt: 21300000
+      frost_waist: 21300002
+      frost_cuffs: 21300004
+      frost_boots: 21300006
+      outing_shirt: 21300008
+      outing_waist: 21300010
+      outing_cuffs: 21300012
+      outing_boots: 21300014
+      keeper_cap: 21300016
+      majung_cape: 21300018
+      frost_shirt_F: 21300020
+      frost_waist_F: 21300022
+      frost_cuffs_F: 21300024
+      frost_boots_F: 21300026
+      outing_shirt_F: 21300028
+      outing_waist_F: 21300030
+      outing_cuffs_F: 21300032
+      outing_boots_F: 21300034
+      keeper_cap_F: 21300036
+      majung_cape_F: 21300038
+  userData:
+  assetBundleName:
+  assetBundleVariant:
+  maxTextureSize: 2048
+  textureCompression: 0

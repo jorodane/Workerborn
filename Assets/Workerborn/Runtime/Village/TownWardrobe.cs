@@ -5,14 +5,20 @@ namespace Workerborn
 {
     internal static class TownWardrobe
     {
-        internal const int OutfitPieceCount = ((int)Cut.Wool + 1) * 4;
+        // 28 work pieces and six accessories precede the hill shop's line.
+        // Their positions are persisted as bits in MarketState.soldGarments.
+        private const int FirstMajungbul = 34;
+        internal static bool MajungbulExclusive(string id) => (uint)(Index(id) - FirstMajungbul) < 10;
 
-        private static IEnumerable<DyeRegion> Regions(string fabric, string trim, string leather, string hardware)
+        private static IEnumerable<DyeRegion> Regions(string fabric, string trim, string leather, string hardware,
+            bool binding = false, bool embroidery = false)
         {
             if (fabric != null) yield return new DyeRegion { id = "fabric", label = fabric, material = DyeMaterial.Cloth };
             if (trim != null) yield return new DyeRegion { id = "trim", label = trim, material = DyeMaterial.Cloth };
-            if (leather != null) yield return new DyeRegion { id = "leather", label = leather, material = DyeMaterial.Leather };
-            if (hardware != null) yield return new DyeRegion { id = "hardware", label = hardware, material = DyeMaterial.Iron };
+            if (leather != null) yield return new DyeRegion { id = binding ? "binding" : "leather",
+                label = leather, material = binding ? DyeMaterial.Cloth : DyeMaterial.Leather };
+            if (hardware != null) yield return new DyeRegion { id = embroidery ? "embroidery" : "hardware",
+                label = hardware, material = embroidery ? DyeMaterial.Cloth : DyeMaterial.Iron };
         }
 
         // Stable order for the clothing counter and its saved stock.
@@ -53,6 +59,16 @@ namespace Workerborn
             new("moss_cape", "두 겹 어깨망토", "가장자리를 두 줄로 두른 짧은 어깨망토.", 2, 2, 1, 1950, EquipmentSlot.Outerwear, dyeRegions: Regions("두 겹 망토", "두 줄 테두리", null, "여밈쇠")),
             new("wayfarer_cape", "고갯길 긴 망토", "등판에 후드를 접어 내린 긴 여행용 망토.", 2, 3, 1, 3600, EquipmentSlot.Outerwear, dyeRegions: Regions("망토와 후드", "가장자리", null, "여밈쇠와 버클")),
             new("ember_cape", "다홍 한쪽 망토", "한쪽 어깨로 길게 늘어뜨려 금속 장식으로 여민다.", 2, 2, 1, 2250, EquipmentSlot.Outerwear, dyeRegions: Regions("어깨 자락", "가장자리", null, "어깨 장식")),
+            new("frost_shirt", "첫서리 덧옷", "새벽마다 등잔을 손보러 가는 이들의 누비옷. 바람이 새는 어깨를 한 겹 더 누볐다.", 2, 2, 1, 3100, EquipmentSlot.Body, dyeRegions: Regions("몸판과 어깨 누빔", "목깃과 가장자리", "여밈끈", "불꽃 고리")),
+            new("frost_waist", "심지 주머니 허리띠", "마른 심지를 챙길 작은 가죽 주머니가 달렸다. 걸음을 내디디면 앞자락이 벌어진다.", 2, 2, 1, 1750, EquipmentSlot.Waist, dyeRegions: Regions("앞자락", "가장자리", "허리띠와 심지 주머니", "잠금 장식")),
+            new("frost_cuffs", "첫서리 손목싸개", "안쪽의 양털을 바깥으로 조금 접어 손목에 가죽이 닿지 않는다.", 2, 1, 1, 1250, EquipmentSlot.Hands, dyeRegions: Regions(null, "양털 안단", "가죽 덮개", null)),
+            new("frost_boots", "눈길 바지와 장화", "눈이 들어오지 않도록 장화 위에 모직을 감싸고 끈을 엇갈려 맸다.", 2, 3, 1, 3050, EquipmentSlot.Feet, dyeRegions: Regions("바지", "각반과 양털", "장화와 끈", null)),
+            new("outing_shirt", "긴 겨울의 나들이옷", "쪽빛 몸판에 금빛 선을 두르고 소매 끝에 노란 꽃을 놓았다.", 2, 2, 1, 3900, EquipmentSlot.Body, dyeRegions: Regions("쪽빛 웃옷", "깃과 안감", null, "단추")),
+            new("outing_waist", "나들이 매듭띠", "장날 아침 두 빛깔의 띠를 한쪽에 매면 걸음마다 꽃이 흔들린다.", 2, 2, 1, 2400, EquipmentSlot.Waist, dyeRegions: Regions("옷자락", "허리띠", "띠 테두리", null, binding: true)),
+            new("outing_cuffs", "나들이 손목띠", "가느다란 잎과 마중불 매듭을 한 쌍으로 수놓은 쪽빛 손목띠.", 2, 1, 1, 1100, EquipmentSlot.Hands, dyeRegions: Regions("손목띠", "안쪽 단", null, "매듭 자수", embroidery: true)),
+            new("outing_boots", "나들이 바지와 가죽신", "고운 바지와 붉은 가죽신 한 켤레. 발등에는 작은 매듭 장식이 있다.", 2, 3, 1, 2450, EquipmentSlot.Feet, dyeRegions: Regions("바지", null, "가죽신", "발등 장식")),
+            new("keeper_cap", "불씨지기 두건", "이마에 양털을 두르고 자락을 등 뒤로 흘린다. 멀리서 부르는 소리도 놓치지 않도록.", 2, 2, 1, 1650, EquipmentSlot.Head, dyeRegions: Regions("두건", "양털 안단", "금실 테두리", "꽃과 매듭 자수", binding: true, embroidery: true)),
+            new("majung_cape", "마중망토", "눈 위에 깔던 담요의 무늬를 물려받았다. 고개 너머 마중 나가는 날에는 등잔을 가슴에 단다.", 2, 3, 1, 4300, EquipmentSlot.Outerwear, dyeRegions: Regions("망토", "안단", "테두리와 가죽 띠", "등잔 여밈쇠")),
         };
 
         internal static int Index(string id)
@@ -81,7 +97,7 @@ namespace Workerborn
             _ => throw new ArgumentOutOfRangeException(nameof(name))
         };
 
-        internal static Dictionary<EquipmentSlot, string> Outfit(int who, int day, VillageDate date)
+        internal static Dictionary<EquipmentSlot, string> Outfit(int who, int day, VillageDate date, bool hillShop = true)
         {
             string name = NeighbourNote.Name(who);
             var (top, waist, sleeves, boots) = WorkClothes(name);
@@ -119,6 +135,20 @@ namespace Workerborn
             }
 
             var outfit = new Dictionary<EquipmentSlot, string>(4);
+            bool festival = date.Festival == FestivalPhase.Celebration;
+            bool guide = winter && !festival && name == "이솔";
+            if (hillShop && (guide || festival && name is "세라" or "핀"))
+            {
+                int first = FirstMajungbul + (guide ? 0 : 4);
+                for (int i = first; i < first + 4; i++)
+                    outfit.Add(Pieces[i].EquipmentSlot, Pieces[i].Id);
+                if (guide)
+                {
+                    outfit.Add(EquipmentSlot.Head, "keeper_cap");
+                    outfit.Add(EquipmentSlot.Outerwear, "majung_cape");
+                }
+                return outfit;
+            }
             void Add(Cut cut, int part)
             {
                 var piece = Pieces[4 * (int)cut + part];

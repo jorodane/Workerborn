@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: frost_cuffs
+  m_EditorClassIdentifier: ''
+  id: frost_cuffs
+  displayName: 첫서리 손목싸개
+  description: 안쪽의 양털을 바깥으로 조금 접어 손목에 가죽이 닿지 않는다.
+  icon: {fileID: 21300004, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}
+  inventoryIcon: {fileID: 21300004, guid: 0b08da659a2350b9a03680347ea704c8, type: 3}
+  femaleIcon: {fileID: 21300024, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}
+  femaleInventoryIcon: {fileID: 21300024, guid: 0b08da659a2350b9a03680347ea704c8, type: 3}
+  worldPrefab: {fileID: 100001, guid: 046442046cf95e75b276719fbf07d0d9, type: 3}
+  width: 2
+  height: 1
+  maxStack: 1
+  price: 1250
+  equipmentSlot: 3
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: ac6c7a5d0acd579ba985765f7b9367c9, type: 2}
+  groundPrefab: {fileID: 100008, guid: 046442046cf95e75b276719fbf07d0d9, type: 3}
+  dyeRegions:
+  - region:
+      id: trim
+      label: 양털 안단
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 1
+      referenceBrightness: 0.61
+  - region:
+      id: leather
+      label: 가죽 덮개
+      material: 1
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 2
+      referenceBrightness: 0.35

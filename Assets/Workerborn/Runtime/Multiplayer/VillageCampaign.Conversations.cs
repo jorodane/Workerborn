@@ -14,7 +14,7 @@ namespace Workerborn
         internal const int MaximumNpcConversations = 3;
         internal const int MaximumStockEntries = 64;
         internal const int MerchantColumns = VillageState.InventoryColumns;
-        internal const int MerchantRows = 8;
+        internal const int MerchantRows = VillageState.ClothingRows;
         public string id, initiator, recipient, initiatorName, recipientName, speaker, speakerId, line;
         public bool peer, shared, storyLocked;
         public ConversationWindow window;
@@ -25,9 +25,9 @@ namespace Workerborn
 
         internal static GridInventory RestoreStock(ConversationWindow window, InventoryEntrySave[] stock)
         {
-            if (window == ConversationWindow.MerchantShop)
-                return GridInventory.Restore(MerchantColumns, MerchantRows, stock);
-            var catalog = GridInventory.Restore(VillageState.InventoryColumns, GridInventory.MaxRows, stock);
+            var catalog = window == ConversationWindow.MerchantShop
+                ? GridInventory.Restore(MerchantColumns, MerchantRows, stock)
+                : GridInventory.Restore(VillageState.InventoryColumns, GridInventory.MaxRows, stock);
             catalog.TrimEmptyRows();
             return catalog;
         }

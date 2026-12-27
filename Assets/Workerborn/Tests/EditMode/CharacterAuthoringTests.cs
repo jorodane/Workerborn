@@ -81,6 +81,21 @@ namespace Workerborn.Tests
             {
                 var item = settings.FindItem(spec.Id);
                 var channels = new HashSet<int>();
+                if (TownWardrobe.MajungbulExclusive(spec.Id))
+                    foreach (bool grid in new[] { false, true })
+                    {
+                        var male = item.IconFor(false, grid);
+                        var female = item.IconFor(true, grid);
+                        Assert.That(male.name, Is.EqualTo(spec.Id));
+                        Assert.That(female.name, Is.EqualTo(spec.Id + "_F"));
+                        Assert.That(male.rect.size, Is.EqualTo(female.rect.size));
+                        Assert.That(male.rect.width, Is.EqualTo(3 * (52 * (grid ? spec.Width : 1) - 6)));
+                        Assert.That(male.rect.height, Is.EqualTo(3 * (52 * (grid ? spec.Height : 1) - 6)));
+                    }
+                string resource = TownWardrobe.MajungbulExclusive(spec.Id) ? "ItemDyes/MajungWeave" : "ItemDyes/VillageWeave";
+                var albedo = Resources.Load<Texture2D>(resource);
+                Assert.That(albedo != null && albedo.isReadable, Is.True, spec.Id);
+                Assert.That((albedo.width, albedo.height), Is.EqualTo((mask.width, mask.height)), spec.Id);
                 foreach (var region in item.DyeRegions)
                 {
                     var rule = spec.DyeRegions.Single(r => r.id == region.region.id);
@@ -88,7 +103,7 @@ namespace Workerborn.Tests
                     var surface = region.surfaces.Single();
                     Assert.That(surface.source, Is.SameAs(item.EquipmentPart.Materials[0].GetTexture("_MainTex")), spec.Id);
                     Assert.That(surface.maskResource, Is.EqualTo("ItemDyes/WeaveRegions"));
-                    Assert.That(surface.readableAlbedoResource, Is.EqualTo("ItemDyes/VillageWeave"));
+                    Assert.That(surface.readableAlbedoResource, Is.EqualTo(resource));
                     Assert.That(channels.Add((int)surface.maskChannel), Is.True);
                 }
                 Assert.That(channels.Count, Is.EqualTo(spec.DyeRegions.Count));
@@ -129,7 +144,8 @@ namespace Workerborn.Tests
                 var original = hair.sharedMesh;
                 var shirt = Worn(EquipmentSlot.Body);
                 var originalFabric = shirt.sharedMaterial;
-                foreach (var spec in TownWardrobe.Pieces.Skip(TownWardrobe.OutfitPieceCount))
+                Mesh shortCap = null;
+                foreach (var spec in TownWardrobe.Pieces.Where(s => s.EquipmentSlot is EquipmentSlot.Head or EquipmentSlot.Outerwear))
                 {
                     var item = settings.FindItem(spec.Id);
                     var part = item.EquipmentPart;
@@ -140,17 +156,30 @@ namespace Workerborn.Tests
                     Assert.That(skin.bones.Select(b => b.name), Is.EqualTo(part.CutBones), spec.Id);
                     Assert.That(skin.sharedMesh.boneWeights.Length, Is.EqualTo(skin.sharedMesh.vertexCount));
                     Assert.That(hair.sharedMesh, Is.Not.SameAs(original));
+                    if (spec.Id == "ember_cap") shortCap = hair.sharedMesh;
+                    if (spec.Id == "keeper_cap") Assert.That(hair.sharedMesh, Is.Not.SameAs(shortCap));
+                    if (spec.Id == "majung_cape")
+                    {
+                        Assert.That(skin.GetComponent<CloakVents>(), Is.Not.Null);
+                        Assert.That(skin.sharedMesh.GetBlendShapeIndex("WB.Vent.L"), Is.GreaterThanOrEqualTo(0));
+                        Assert.That(skin.sharedMesh.GetBlendShapeIndex("WB.Vent.R"), Is.GreaterThanOrEqualTo(0));
+                    }
                 }
                 var hat = settings.FindItem(gear[EquipmentSlot.Head]);
                 Assert.That(new EquipmentCondition(95, 0).TryWithDye(hat.ToSpec(), "trim", "cloth_dye", "leaf", out var tinted), Is.True);
                 var hatRenderer = Worn(EquipmentSlot.Head);
+                var hatFabric = hatRenderer.sharedMaterial;
+                Assert.That(hatFabric, Is.SameAs(Worn(EquipmentSlot.Outerwear).sharedMaterial));
                 dyes.Add(new[] { hatRenderer }, hat, tinted);
                 dyes.Apply();
-                Assert.That(hatRenderer.sharedMaterial, Is.Not.SameAs(originalFabric));
+                Assert.That(hatRenderer.sharedMaterial, Is.Not.SameAs(hatFabric));
                 Assert.That(shirt.sharedMaterial, Is.SameAs(originalFabric));
-                Assert.That(Worn(EquipmentSlot.Outerwear).sharedMaterial, Is.SameAs(originalFabric));
+                Assert.That(Worn(EquipmentSlot.Outerwear).sharedMaterial, Is.SameAs(hatFabric));
                 dyes.Clear();
-                Assert.That(hatRenderer.sharedMaterial, Is.SameAs(originalFabric));
+                Assert.That(hatRenderer.sharedMaterial, Is.SameAs(hatFabric));
+                gear[EquipmentSlot.Head] = "ember_cap";
+                Apply();
+                Assert.That(hair.sharedMesh, Is.SameAs(shortCap));
                 gear.Remove(EquipmentSlot.Head);
                 Apply();
                 Assert.That(hair.sharedMesh, Is.SameAs(original));
@@ -171,8 +200,9 @@ namespace Workerborn.Tests
                 var meshAssets = new HashSet<Mesh>();
                 var gear = new Dictionary<EquipmentSlot, string>();
                 var rig = model.transform.GetChild(0);
-                for (int start = 0; start < TownWardrobe.OutfitPieceCount; start += 4)
+                foreach (var top in TownWardrobe.Pieces.Where(s => s.EquipmentSlot == EquipmentSlot.Body))
                 {
+                    int start = TownWardrobe.Index(top.Id);
                     foreach (var spec in TownWardrobe.Pieces.Skip(start).Take(4))
                     {
                         var item = settings.FindItem(spec.Id);

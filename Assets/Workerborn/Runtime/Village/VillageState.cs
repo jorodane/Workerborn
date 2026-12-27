@@ -645,7 +645,12 @@ namespace Workerborn
         }
 
         public bool TryBuy(string itemId) => TryBuy(itemId, 1);
-        public int MaximumBuyQuantity(string itemId)
+        public int MaximumBuyQuantity(string itemId) =>
+            TownWardrobe.MajungbulExclusive(itemId) ? 0 : AffordableQuantity(itemId);
+
+        // A second-hand listing transfers an existing item. Only purchases
+        // that create a new piece need the hill shop's day-stock check.
+        private int AffordableQuantity(string itemId)
         {
             if (!IsPurchasable(itemId) || AlreadyOwnsUniquePurchase(itemId))
                 return 0;
@@ -676,7 +681,9 @@ namespace Workerborn
                 return Result(false, "손에 든 물건을 먼저 놓자.");
             if (quantity < 1 || quantity > 999)
                 return Result(false, "구입할 수 없는 수량이다.");
-            if (!IsPurchasable(itemId))
+            // Only the validated counter transaction issues a quote and
+            // records a sale against the clothier's daily stock.
+            if (!IsPurchasable(itemId) || !quotedPrice.HasValue && TownWardrobe.MajungbulExclusive(itemId))
                 return Result(false, "판매하지 않는 물건이다.");
             var spec = ItemCatalog.Get(itemId);
             if (quantity > PurchaseLimit(spec))

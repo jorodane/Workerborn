@@ -48,7 +48,7 @@ namespace Workerborn
         {
             occupied = true;
             equipped = worn;
-            item.Display(definition, id, quantity);
+            item.Display(definition, id, quantity, femaleCut: hud.FemaleCut);
             item.gameObject.SetActive(true);
             content.alpha = quantity > 0 || worn ? 1f : .38f;
             RefreshFrame();

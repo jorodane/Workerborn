@@ -18,9 +18,11 @@ namespace Workerborn
             (index < MarketState.Items.Length ? index / 2 == shop :
                 shop == 1 && index - MarketState.Items.Length < TownWardrobe.Pieces.Length);
 
+        internal const int ClothingRows = 24;
+
         internal GridInventory StockAt(int shop, bool recommending = false)
         {
-            var catalog = new GridInventory(InventoryColumns, shop == 1 && !recommending ? 20 : 12);
+            var catalog = new GridInventory(InventoryColumns, shop == 1 && !recommending ? ClothingRows : 12);
             for (int i = shop * 2; i < shop * 2 + 2; i++)
             {
                 int count = Town.market.Available(i);
@@ -39,6 +41,7 @@ namespace Workerborn
                             catalog.TryAdd(piece.Id, 1, default, listed: true);
                     }
             }
+            catalog.TrimEmptyRows();
             return catalog;
         }
 

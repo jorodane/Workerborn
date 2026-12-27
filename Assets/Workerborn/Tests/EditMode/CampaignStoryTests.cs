@@ -1216,6 +1216,52 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void MajungbulSeparatesRequireTheHillShopAndKeepTheirEmbroideryAndStockOnReload()
+        {
+            var s = MarketTown();
+            Assert.That(s.Inventory.TryAdd(ItemIds.Gold, 10000), Is.True);
+            Assert.That(TownWardrobe.Index("ember_cape"), Is.EqualTo(33));
+            var cuts = TownWardrobe.Pieces.Where(piece => TownWardrobe.MajungbulExclusive(piece.Id)).ToArray();
+            Assert.That(cuts.Length, Is.EqualTo(10));
+            var snapshot = s.StockAt(1).Export();
+            Assert.That(snapshot.Length, Is.LessThanOrEqualTo(ConversationSnapshot.MaximumStockEntries));
+            var restored = ConversationSnapshot.RestoreStock(ConversationWindow.MerchantShop, snapshot);
+            foreach (var cut in cuts)
+            {
+                Assert.That(restored.Count(cut.Id), Is.EqualTo(1), cut.Id);
+                Assert.That(s.StockAt(2).Count(cut.Id), Is.Zero);
+                Assert.That(s.MaximumBuyQuantity(cut.Id), Is.Zero);
+                Assert.That(s.TryBuy(cut.Id), Is.False);
+            }
+            const string id = "keeper_cap";
+            var command = s.CounterCommand(1, VillageState.ProductIndex(id), -1, false);
+            Assert.That(s.TryCampAction(command, 1, s.WorkPoint(WorkSite.Cloth)), Is.True);
+            Assert.That(s.TryEquip(s.Inventory.Entries.Single(row => row.ItemId == id).Id), Is.True);
+            Assert.That(s.TryDyeEquipment(EquipmentSlot.Head, "embroidery", "cloth_dye", "indigo"), Is.True);
+            s = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(s.EquippedCondition(EquipmentSlot.Head).DyeFor("embroidery")?.color, Is.EqualTo("indigo"));
+            Assert.That(s.StockAt(1).Count(id), Is.Zero);
+            Assert.That(s.StockAt(1).Count("majung_cape"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void AnExistingHillShopPieceCanBeResoldWithoutCreatingAnotherOne()
+        {
+            var seller = new VillageState();
+            var buyer = new VillageState();
+            const string id = "outing_waist";
+            Assert.That(seller.Inventory.TryAdd(id, 1), Is.True);
+            var entry = seller.Inventory.Entries.Single(row => row.ItemId == id);
+            Assert.That(seller.TryDyeItem(entry.Id, "binding", "cloth_dye", "leaf"), Is.True);
+            Assert.That(buyer.Inventory.TryAdd(ItemIds.Gold, entry.Spec.Price), Is.True);
+            Assert.That(seller.TryListPersonalShopItem(entry.Id), Is.True);
+            Assert.That(seller.TrySellPersonalShopItem(buyer, entry.Id), Is.True);
+            Assert.That(seller.Inventory.Count(id), Is.Zero);
+            var acquired = buyer.Inventory.Entries.Single(row => row.ItemId == id);
+            Assert.That(acquired.Condition.DyeFor("binding")?.color, Is.EqualTo("leaf"));
+        }
+
+        [Test]
         public void CloaksKeepTheirOwnStockAboveBit31AndTheirOwnDyeAfterReload()
         {
             var s = MarketTown();

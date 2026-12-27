@@ -24,7 +24,7 @@ def pigment_groups(uv):
     return {SWATCHES[i][1] for i in np.unique(index)} - {-1}
 
 
-def maps(size=2048):
+def maps(size=2048, majungbul=False):
     """Paint, tear, weave, and bevel each panel at the UV seam of the corresponding mesh."""
     from scipy.ndimage import gaussian_filter
     weave=np.zeros((size,size,3),dtype='u1')
@@ -99,8 +99,50 @@ def maps(size=2048):
         stitch=line(edge-.034,.0045)*(np.sin(2*np.pi*28*(x+y))>-.44)
         light+=.32*stitch-.115*line(edge,.032)+.14*line(edge-.008,.008)
         raised+=.20*stitch-.64*line(edge,.015)
+        if majungbul:
+            # The hill shop uses the same UV/dye layout, with its own bolts
+            # of cloth. Keep relief in the shading, even after a dye bath.
+            color={RUST:'893529',TEAL:'8b978e',NAVY:'89958b',INK:'353347',
+                   BRICK:'9d3c29',RIBBON:'723c40',TAN:'ce8941',FLAX:'b6712c',
+                   JET:'636d67',THREAD:'ecad46',TWILL:'433a3b',CHESTNUT:'743e2b',
+                   OAT:'f0d4af',PINE:'593745'}.get(idx,color)
+            if idx in (INK,TWILL,OAT,RUST):
+                # New milled wool has a fine nap, not broad stains or
+                # high-contrast stripes across every pattern piece.
+                light=.98+.54*(light-.98)+.018*threads(x+y*.33,y)
+            if idx in (RUST,BRICK):
+                # Staggered trefoils in a self-coloured damask.
+                u=(x*14+.5*np.floor(y*18))%1-.5
+                v=(y*18)%1-.5
+                radius=np.hypot(u,v)
+                petal=.205+.115*np.cos(3*np.arctan2(u,v))
+                light+=.090*line(radius-petal,.049)-.046*line(radius-petal-.078,.047)
+            if idx==NAVY:
+                # Diagonal quilting on the shoulder panels.
+                light+=.09*np.abs(np.cos(np.pi*(14*x-6*y))*np.cos(np.pi*(14*x+6*y)))
+            if idx in (FLAX,RIBBON):
+                lozenge=abs((x*19)%1-.5)+abs(y-.5)
+                light+=.26*line(lozenge-.34,.046)-.16*line(lozenge-.45,.05)
+            if idx==PINE:
+                # One continuous jacquard band. Alternate muted leaf colours
+                # inside the gold lattice with no raised edges between motifs.
+                phase=x*10
+                u=(phase%1)-.5
+                v=y-.5
+                wave=.76*np.cos(2*np.pi*phase)
+                d=abs(u)+abs(v)*1.09
+                ground=np.array([53.,47.,65.])
+                leaf=np.where((np.floor(phase)%2==0)[...,None],
+                              [117.,61.,65.],[74.,87.,80.])
+                rgb=ground+(leaf-ground)*np.clip((.54-d)*12,0,1)[...,None]
+                stitch=np.maximum(line(d-.40,.025),line(abs(v)-.435,.019))
+                stitch+=line(np.hypot(u,v)-.11-.038*np.cos(4*np.arctan2(v,u)),.032)
+                stitch+=.75*line(v-.32*wave,.023)
+                rgb+=(np.array([215.,151.,68.])-rgb)*np.minimum(1,stitch)[...,None]
+                weave[area]=np.clip(rgb*(.6+.4*light[:,:,None]),0,255)
         rgb=np.array(list(bytes.fromhex(color)),dtype=float)
-        weave[area]=np.clip(light[:,:,None]*rgb,0,255)
+        if not (majungbul and idx==PINE):
+            weave[area]=np.clip(light[:,:,None]*rgb,0,255)
         dy,dx=np.gradient(raised)
         n=np.stack([-dx,dy,np.ones_like(x)],axis=2)
         normal[area]=127.5+127.5*n/np.linalg.norm(n,axis=2)[:,:,None]

@@ -95,7 +95,7 @@ namespace Workerborn
                 listed && !CanListPersonalShopItem(entry.ItemId) || !listed && !CanSell(entry.ItemId) ||
                 placeOnCursor && buyer.CursorItem != null)
                 return 0;
-            int affordable = listed ? buyer.MaximumBuyQuantity(entry.ItemId) : buyer.Gold / entry.Spec.Price;
+            int affordable = listed ? buyer.AffordableQuantity(entry.ItemId) : buyer.Gold / entry.Spec.Price;
             int limit = Math.Min(wanted, Math.Min(entry.Quantity, affordable));
             // A full-stack sale can free a cell for the payment even when a partial sale cannot.
             for (int count = limit; count > 0; count--)

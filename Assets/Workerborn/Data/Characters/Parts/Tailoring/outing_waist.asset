@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 601e3a2300d35dffa1007e799efd7de5, type: 3}
+  m_Name: outing_waist
+  m_EditorClassIdentifier: ''
+  slot: 12
+  prefab: {fileID: 0}
+  femalePrefab: {fileID: 0}
+  hideHair: 0
+  attachmentBone: ''
+  localPosition: {x: 0, y: 0, z: 0}
+  localEulerAngles: {x: 0, y: 0, z: 0}
+  localScale: {x: 1, y: 1, z: 1}
+  materials:
+  - {fileID: 2100000, guid: 58025a83be8f5eed8930cb7d400dc363, type: 2}
+  tint: {r: 1, g: 1, b: 1, a: 1}
+  maleCut: {fileID: 4300000, guid: dc93c3e812c857b9aad4efde37f1bfd5, type: 2}
+  femaleCut: {fileID: 4300000, guid: 985837f906155a15ae557c22e0ad39a3, type: 2}
+  cutBones:
+  - Hips
+  - Upper_Leg_L
+  - Upper_Leg_R

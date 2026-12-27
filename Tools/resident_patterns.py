@@ -13,8 +13,8 @@ from textiles import (OAT, FLAX, SAGE, PINE, BLUE, INK, ROSE, BRICK, CHESTNUT, H
 SETS = ('orchard', 'hearth', 'village', 'ridge', 'watch', 'linen', 'wool')
 SLOTS = ('shirt', 'waist', 'cuffs', 'boots')
 EXTRAS = ('moss_beret','summer_hat','ember_cap','moss_cape','wayfarer_cape','ember_cape')
-BODICE = [SAGE, LINEN, SILK, BLUE, NAVY, LINEN, NAVY]
-TROUSER = [CANVAS, TWILL, SHALE, LINEN, SHALE, SHALE, WOOD]
+BODICE = [SAGE, LINEN, SILK, BLUE, NAVY, LINEN, NAVY, TEAL, INK]
+TROUSER = [CANVAS, TWILL, SHALE, LINEN, SHALE, SHALE, WOOD, SHALE, TWILL]
 
 
 def blend(table, x):
@@ -203,7 +203,7 @@ class Pattern:
         k=self.style
         female=self.female
         cloth=BODICE[k]
-        bottom=[935,958,946,930,948,940,901][k]+female*6
+        bottom=[935,958,946,930,948,940,901,940,946][k]+female*6
         # Folds radiate from the two side seams and stop at the belt.
         # Keep the placket flat so closures and embroidery stay in contact.
         rows=[]
@@ -228,17 +228,22 @@ class Pattern:
         self.sleeves(True)
         self.sleeves(False,True)
         # Neck and folded collar. The standing band lies behind a lapel or scarf.
-        collar=OAT if k in (0,1,2,5,6) else cloth
+        collar=OAT if k in (0,1,2,5,6,7,8) else cloth
         self.ring(collar,[(1284,84,46,86),(1299,65,41,83),(1319,62,39,80),(1324,64,41,81),(1322,51,26,66)])
         # Shoulder seam between the sleeve cap and the neck. Cover the
         # exposed edge of the original shoulder when the arm is lowered.
         for side in (-1,1):
             rows=[]
-            for x,z,d in [(47,1303,53),(78,1305,60),(107,1302,61),(137,1298,59),(163,1290,51)]:
+            cap=[(47,1303,53),(78,1305,60),(107,1302,61),(137,1298,59),(163,1290,51)]
+            if k==8 and female:
+                cap=[(47,1303,53),(78,1305,60),(91,1304,59),(111,1295,49)]
+            for x,z,d in cap:
                 rows.append([(side*x,-24+d*sin(a),z-57*(1-cos(a))) for a in np.linspace(-1.59,1.59,14)])
             self.patch(cloth,rows,side<0)
 
         self.ring(FLAX,[(1318,64,41,82),(1322,65,42,83)])
+        if k >= len(SETS):
+            return
         if k in (0,2,3,5,6):
             zs=[1025,1055,1100,1142,1175,1215,1254,1277,1294]
             center=[0]*9
@@ -664,15 +669,15 @@ class Pattern:
     def boots(self):
         k,f=self.style,self.female
         cloth=TROUSER[k]
-        shoe=[CHESTNUT,HIDE,HIDE,HIDE,HIDE,TAN,HIDE][k]
-        top=[278,158,213,391,348,159,321][k]
+        shoe=[CHESTNUT,HIDE,HIDE,HIDE,HIDE,TAN,HIDE,HIDE,CHESTNUT][k]
+        top=[278,158,213,391,348,159,321,359,110 if f else 161][k]
         # Both leg seams meet along a single saddle under the pelvis. Continue
         # the outside arches into one waistband instead of overlapping cylinders.
         seam=[]
         for side in [-1,1]:
             x=89*side
             rows=[]
-            bag=[10,15,0 if f else 11,7,6,2 if f else 9,15][k]
+            bag=[10,15,0 if f else 11,7,6,2 if f else 9,15,5 if f else 8,0 if f else 5][k]
             gather=439 if k in (6,4) or (k==2 and not f) else top+11
             if k==1:
                 self.ring(DARK if not f else OAT,[(68,43,51,60),(93,42,41,55),(153,43,40,51),
@@ -734,13 +739,19 @@ class Pattern:
                 if boot>214:
                     shaft.extend([(163,42,31,56),(boot*.45+95,45,35,60),
                                   (boot*.73+25,54,45,69)])
-                shaft.extend([(boot-9,56,46,71),(boot,56,46,71)])
+                if k==8:
+                    shaft=[q for q in shaft if q[0]<boot-9]
+                    shaft.extend([(boot-9,45,39,60),(boot,44,38,59)])
+                else:
+                    shaft.extend([(boot-9,56,46,71),(boot,56,46,71)])
                 self.ring(shoe,shaft,x,24,1.35)
                 profile=np.array(shaft)
                 def leather_point(z,a,offset):
                     r,front,back=blend(profile,z)
                     return (x+side*(r+offset)*sin(a),(front-back)/2+((front+back)/2+offset)*cos(a),z)
             self.ring(CHESTNUT,[(75,47,92,62),(87,48,68,61)],x)
+            if k >= len(SETS):
+                self.finish_boot(side,x,boot)
             if k in (0,2,3,6):
                 def turn(a):
                     if f:return 42*sin(a+.75) if k in (0,3) else 11*cos(3*a)
@@ -958,6 +969,16 @@ class Tailor:
 
     def drape(self, cloth):
         if cloth.cut == "hat":
+            if getattr(cloth, 'trailing', False):
+                # Follow the head at the crown, then the body where the free
+                # end rests against the shoulder. Turning must not sweep it
+                # through the face or levitate the embroidery.
+                t=np.clip((1.439-cloth.p[:,2])/.128,0,1)
+                t=t*t*(3-2*t)
+                cloth.bones=['Head','Chest']
+                cloth.ids=np.tile([0,1,0,0], (len(t),1))
+                cloth.weights=np.column_stack((1-t,t,np.zeros((len(t),2))))
+                return cloth
             cloth.ids = np.zeros((len(cloth.p),4),dtype=int)
             cloth.weights = np.tile([1.,0.,0.,0.], (len(cloth.p),1))
             cloth.bones = ['Head']
@@ -976,6 +997,8 @@ class Tailor:
             x,_,z = cloth.p[panel].T
             leg = np.interp(z,[.61,.7,.77,.815,.865,.897,.933,.954,.978],
                               [.95,.90,.84,.78,.66,.51,.26,.09,0.])
+            if cloth.style==8 and cloth.female:
+                leg*=np.clip((.933-z)/.041,0,1)
             if cloth.style == SETS.index("orchard"):
                 # The diagonal work apron ends on top of the moving thigh.
                 # Follow the nearest thigh earlier along this short edge.
@@ -992,6 +1015,16 @@ class Tailor:
             # A centre blend there pins it between the thighs in mid-stride.
             for direction, part in cloth.split_panels:
                 strength = np.interp(cloth.p[part,2], [.60,.74,.8,.875,.96], [1,.99,.94,.55,0])
+                if getattr(cloth,'wrap_skirt',False):
+                    # Only the front is cut open. Keep the centre back sewn
+                    # and ease the side seams into each moving front leaf.
+                    x,y,z=cloth.p[part].T
+                    ease=np.clip((y+.07)/.16,0,1)
+                    ease=ease*ease*(3-2*ease)
+                    w[part]*=(1-ease[:,None])
+                    w[part,self.names.index('Upper_Leg_L' if direction>0 else 'Upper_Leg_R')]+=ease*strength
+                    w[part,self.names.index('Hips')]+=ease*(1-strength)
+                    continue
                 w[part] = 0
                 w[part,self.names.index('Upper_Leg_L' if direction>0 else 'Upper_Leg_R')] = strength
                 w[part,self.names.index('Hips')] = 1-strength
@@ -999,6 +1032,8 @@ class Tailor:
                 # Let the pouch swing with the adjacent thigh, while its
                 # attachment stays on the belt with the metalwork.
                 leg=np.clip((.966-cloth.p[part,2])/.18,0,1)*.76
+                if getattr(cloth,'wrap_skirt',False) and cloth.style==8:
+                    leg=np.interp(cloth.p[part,2],[.60,.74,.8,.875,.96],[1,.99,.94,.55,0])
                 w[part,self.names.index('Upper_Leg_L' if direction>0 else 'Upper_Leg_R')] = leg
                 w[part,self.names.index('Hips')] = 1-leg
         if cloth.cut == "cape":
@@ -1022,6 +1057,17 @@ class Tailor:
             for direction, panel in cloth.front_panels:
                 # Rotate each loose front with its own thigh when walking.
                 leg=np.interp(z[panel],[.52,.73,.86,.97],[.97,.92,.66,0.])
+                if getattr(cloth, 'wraparound', False):
+                    # Blend across the common back seam. Retain separate
+                    # thigh weights right up to the two open front edges.
+                    left=np.where(y[panel]>0, float(direction>0),
+                                  np.clip(.5+x[panel]/.29,0,1))
+                    # Keep the side slit by the wrist when the leg swings.
+                    leg*=(.1+.68*np.clip(abs(y[panel])/.148,0,1))
+                    w[panel]*=(1-leg[:,None])
+                    w[panel,self.names.index('Upper_Leg_L')]=leg*left
+                    w[panel,self.names.index('Upper_Leg_R')]=leg*(1-left)
+                    continue
                 w[panel]*=(1-leg[:,None])
                 side='L' if direction>0 else 'R'
                 w[panel,self.names.index('Upper_Leg_'+side)]=leg

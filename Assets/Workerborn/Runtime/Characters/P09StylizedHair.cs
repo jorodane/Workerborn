@@ -32,7 +32,7 @@ namespace Workerborn
             return false;
         }
 
-        internal static bool Show(Transform root, CharacterLook look, bool visible, bool hat = false)
+        internal static bool Show(Transform root, CharacterLook look, bool visible, CharacterPartDefinition hat = null)
         {
             var attached = root.GetComponentInChildren<P09StylizedHair>(true);
             if (!visible || look.hair <= CharacterLook.NativeHairCount)
@@ -48,7 +48,7 @@ namespace Workerborn
             if (head == null || chest == null || library.RiggedMesh(look.hair, look.Male, head, chest) is not { } mesh)
                 return Hide(attached);
 
-            if (hat) mesh = TailoredGarment.UnderHat(mesh, Matrix4x4.identity);
+            if (hat != null) mesh = TailoredGarment.UnderHat(mesh, Matrix4x4.identity, hat.TuckNape);
             if (attached == null)
             {
                 var node = new GameObject("Stylized hair", typeof(P09StylizedHair));

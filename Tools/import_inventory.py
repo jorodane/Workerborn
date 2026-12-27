@@ -7,9 +7,11 @@ art=Path(sys.argv[1])
 items=ROOT/BASE/'Data/Items'
 icons=ROOT/BASE/'UI/Icons'
 tailoring='--tailoring' in sys.argv
-for sheet,rects,field,H in [('Inventory','rects','inventoryIcon',13 if tailoring else 9),('Badges','badges','icon',5 if tailoring else 4)]:
+majung='--majungbul' in sys.argv
+prefix='Majung' if majung else 'Tailor' if tailoring else ''
+for sheet,rects,field,H in [('Inventory','rects','inventoryIcon',8 if majung else 13 if tailoring else 9),('Badges','badges','icon',2 if majung else 5 if tailoring else 4)]:
     source=art/(sheet+'.png')
-    output=icons/(('Tailor' if tailoring else '')+sheet+'.png')
+    output=icons/(prefix+sheet+'.png')
     info=yaml.safe_load((ROOT/BASE/'Resources/Equipment.png.meta').read_text())
     ref=guid(output.relative_to(ROOT))
     info['guid']=ref
@@ -23,17 +25,19 @@ for sheet,rects,field,H in [('Inventory','rects','inventoryIcon',13 if tailoring
     sprites['sprites']=[]
     sprites['nameFileIdTable']={}
     for i,(key,(x,y,w,h)) in enumerate(json.loads((art/(rects+'.json')).read_text()).items()):
-        asset=items/(key+'.asset')
+        female=majung and key.endswith('_F')
+        target='female'+field[0].upper()+field[1:] if female else field
+        asset=items/((key[:-2] if female else key)+'.asset')
         text=asset.read_text()
-        name=re.search(r'^  id: (.+)',text,re.M)[1]
+        name=re.search(r'^  id: (.+)',text,re.M)[1]+('_F' if female else '')
         ident=21300000+2*i
         table.append({'first':{213:ident},'second':name})
         sprites['nameFileIdTable'][name]=ident
         sprites['sprites'].append(dict(template,name=name,rect=dict(serializedVersion=2,x=x*3,y=(52*H-y-h)*3,width=w*3,height=h*3),
             spriteID=uuid.uuid5(uuid.NAMESPACE_URL,ref+name).hex,internalID=ident))
-        line=f'  {field}: {{fileID: {ident}, guid: {ref}, type: 3}}'
-        if '  '+field+':' in text:
-            text=re.sub('^  '+field+': .*',line,text,flags=re.M)
+        line=f'  {target}: {{fileID: {ident}, guid: {ref}, type: 3}}'
+        if '  '+target+':' in text:
+            text=re.sub('^  '+target+': .*',line,text,flags=re.M)
         else:
             text=re.sub(r'^  icon: .*',lambda m:m[0]+'\n'+line,text,flags=re.M)
         asset.write_text(text)

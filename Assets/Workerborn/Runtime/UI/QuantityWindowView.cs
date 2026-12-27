@@ -117,7 +117,8 @@ namespace Workerborn
             quantityInput.gameObject.SetActive(showAmount);
             foreach (var button in amountButtons)
                 button.gameObject.SetActive(showAmount);
-            item.Display(Game.Settings.FindItem(id), id, quantity, action == QuantityAction.Buy ? Hud.ShopEntry(id, entryId)?.Condition ?? default : Stack?.Condition ?? default);
+            item.Display(Game.Settings.FindItem(id), id, quantity, action == QuantityAction.Buy ?
+                Hud.ShopEntry(id, entryId)?.Condition ?? default : Stack?.Condition ?? default, Hud.FemaleCut);
             item.SetTradeTooltip(action is QuantityAction.Buy or QuantityAction.Sell ? action : null);
             title.text = confirmQuickSale ? $"{spec.Name} · 즉시 판매 확인" : spec.Name;
             total.text = action == QuantityAction.Split

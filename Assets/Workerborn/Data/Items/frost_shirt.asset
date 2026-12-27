@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: frost_shirt
+  m_EditorClassIdentifier: ''
+  id: frost_shirt
+  displayName: 첫서리 덧옷
+  description: 새벽마다 등잔을 손보러 가는 이들의 누비옷. 바람이 새는 어깨를 한 겹 더 누볐다.
+  icon: {fileID: 21300000, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}
+  inventoryIcon: {fileID: 21300000, guid: 0b08da659a2350b9a03680347ea704c8, type: 3}
+  femaleIcon: {fileID: 21300020, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}
+  femaleInventoryIcon: {fileID: 21300020, guid: 0b08da659a2350b9a03680347ea704c8, type: 3}
+  worldPrefab: {fileID: 100001, guid: 2c3d06184c3e54209a228edb36b3f7ff, type: 3}
+  width: 2
+  height: 2
+  maxStack: 1
+  price: 3100
+  equipmentSlot: 2
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: 9fa337600771536d851e2b8229b18917, type: 2}
+  groundPrefab: {fileID: 100008, guid: 2c3d06184c3e54209a228edb36b3f7ff, type: 3}
+  dyeRegions:
+  - region:
+      id: fabric
+      label: 몸판과 어깨 누빔
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 0
+      referenceBrightness: 0.48
+  - region:
+      id: trim
+      label: 목깃과 가장자리
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 1
+      referenceBrightness: 0.61
+  - region:
+      id: leather
+      label: 여밈끈
+      material: 1
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 2
+      referenceBrightness: 0.35
+  - region:
+      id: hardware
+      label: 불꽃 고리
+      material: 3
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 3
+      referenceBrightness: 0.61

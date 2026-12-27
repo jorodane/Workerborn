@@ -69,7 +69,7 @@ namespace Workerborn
                 info += $"\n\n수량 {quantity:N0}   ·   개당 {item.Price:N0} Gold";
             if (!string.IsNullOrEmpty(trade))
                 info += "\n\n" + trade;
-            Show(item.Name, info, Game.Settings.FindItem(item.Id)?.Icon);
+            Show(item.Name, info, Game.Settings.FindItem(item.Id)?.IconFor(Hud.FemaleCut));
             if (item.CapacityMl > 0)
             {
                 var area = description.rectTransform;

@@ -92,7 +92,7 @@ namespace Workerborn
                     visual.Rect.offsetMax = Vector2.zero;
                     equippedItems[i] = visual;
                 }
-                visual.Display(Game.Settings.FindItem(id), id, 1, Game.State.EquippedCondition(slot));
+                visual.Display(Game.Settings.FindItem(id), id, 1, Game.State.EquippedCondition(slot), Hud.FemaleCut);
                 visual.gameObject.SetActive(true);
             }
 

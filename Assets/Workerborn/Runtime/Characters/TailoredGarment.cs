@@ -12,6 +12,7 @@ namespace Workerborn
         private static readonly Dictionary<Mesh, Mesh> bound = new();
         private static readonly Dictionary<Mesh, Mesh> uncovered = new();
         private static readonly Dictionary<Mesh, Mesh> tucked = new();
+        private static readonly Dictionary<Mesh, Mesh> tuckedNape = new();
         private static readonly Dictionary<Mesh, Mesh> untucked = new();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -30,16 +31,18 @@ namespace Workerborn
             Release(bound);
             Release(uncovered);
             Release(tucked);
+            Release(tuckedNape);
             untucked.Clear();
         }
 
-        internal static (bool Shirt, bool Boots, bool Hat) Dress(Transform root, Transform[] parts, CharacterLook look,
+        internal static (bool Shirt, bool Boots, CharacterPartDefinition Hat) Dress(Transform root, Transform[] parts, CharacterLook look,
             IReadOnlyDictionary<EquipmentSlot, string> gear, VillageSettings settings)
         {
             // Appearance refreshes can start at either the wrapper or the rig.
             // Always parent the modules to the rig so both paths see the same parts.
             if (root.name == "Appearance" && root.Find("Rig") is { } rig) root = rig;
-            bool shirt = false, boots = false, hat = false;
+            bool shirt = false, boots = false;
+            CharacterPartDefinition hat = null;
             Dictionary<string, Transform> bones = null;
             HashSet<string> worn = null;
             if (gear != null && settings != null)
@@ -56,7 +59,7 @@ namespace Workerborn
                     }
                     if (piece == null) continue;
                     (worn ??= new HashSet<string>()).Add(name);
-                    hat |= item.Key == EquipmentSlot.Head;
+                    if (item.Key == EquipmentSlot.Head) hat = cut;
                     boots |= item.Key == EquipmentSlot.Feet;
                     shirt |= item.Key == EquipmentSlot.Body;
                 }
@@ -82,29 +85,38 @@ namespace Workerborn
 
         // Pull the crown inside the band in the undeformed P09 frame. Keep the
         // fringe and long hair, and restore the exact original mesh on removal.
-        internal static void FitHair(SkinnedMeshRenderer skin, bool hat)
+        internal static void FitHair(SkinnedMeshRenderer skin, CharacterPartDefinition hat)
         {
             if (skin == null || skin.sharedMesh == null) return;
             var mesh = skin.sharedMesh;
-            if (untucked.TryGetValue(mesh, out var original))
+            if (untucked.TryGetValue(mesh, out var original)) mesh = original;
+            if (hat == null)
             {
-                if (!hat) skin.sharedMesh = original;
+                if (skin.sharedMesh != mesh) skin.sharedMesh = mesh;
                 return;
             }
-            if (!hat || P09AppearanceLibrary.Shared == null ||
+            if (P09AppearanceLibrary.Shared == null ||
                 !P09AppearanceLibrary.Shared.TryMeshFrame(skin, true, out var frame)) return;
-            skin.sharedMesh = UnderHat(mesh, frame);
+            var fitted = UnderHat(mesh, frame, hat.TuckNape);
+            if (skin.sharedMesh != fitted) skin.sharedMesh = fitted;
         }
 
-        internal static Mesh UnderHat(Mesh source, Matrix4x4 frame)
+        internal static Mesh UnderHat(Mesh source, Matrix4x4 frame, bool tuckNape)
         {
-            if (tucked.TryGetValue(source, out var result) && result != null) return result;
+            var cache = tuckNape ? tuckedNape : tucked;
+            if (cache.TryGetValue(source, out var result) && result != null) return result;
             if (!source.isReadable) return source;
             var vertices = source.vertices;
             var inverse = frame.inverse;
             for (int i = 0; i < vertices.Length; i++)
             {
                 var p = frame.MultiplyPoint3x4(vertices[i]);
+                if (tuckNape && p.z < -.125f)
+                {
+                    float weight = Mathf.InverseLerp(1.16f, 1.245f, p.y) * Mathf.InverseLerp(1.47f, 1.398f, p.y);
+                    p.z = Mathf.Lerp(p.z, -.125f, weight);
+                    vertices[i] = inverse.MultiplyPoint3x4(p);
+                }
                 if (p.y < 1.404f) continue;
                 float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.404f, 1.471f, p.y));
                 float radius = new Vector2(p.x, (p.z + .016f) / 1.09f).magnitude;
@@ -119,7 +131,7 @@ namespace Workerborn
             result.hideFlags = HideFlags.DontSave;
             result.vertices = vertices;
             result.RecalculateBounds();
-            tucked[source] = result;
+            cache[source] = result;
             untucked[result] = source;
             return result;
         }
@@ -211,9 +223,14 @@ namespace Workerborn
                 mesh.bindposes = poses;
                 mesh.boneWeights = skin;
                 mesh.RecalculateTangents();
+                if (cut.SideVents) CloakVents.AddShapes(mesh);
                 bound[source] = mesh;
             }
-            return Create(root, name, hips, bones, mesh, cut.Materials).transform;
+            var garment = Create(root, name, hips, bones, mesh, cut.Materials);
+            if (cut.SideVents && skeleton.TryGetValue("Chest", out var chest) &&
+                skeleton.TryGetValue("hand_L", out var left) && skeleton.TryGetValue("hand_R", out var right))
+                garment.gameObject.AddComponent<CloakVents>().Bind(garment, chest, left, right);
+            return garment.transform;
         }
 
         private static void KeepExposedSkin(Transform root, string name, SkinnedMeshRenderer body)

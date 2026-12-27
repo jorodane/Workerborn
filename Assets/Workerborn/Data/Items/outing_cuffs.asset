@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: outing_cuffs
+  m_EditorClassIdentifier: ''
+  id: outing_cuffs
+  displayName: 나들이 손목띠
+  description: 가느다란 잎과 마중불 매듭을 한 쌍으로 수놓은 쪽빛 손목띠.
+  icon: {fileID: 21300012, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}
+  inventoryIcon: {fileID: 21300012, guid: 0b08da659a2350b9a03680347ea704c8, type: 3}
+  femaleIcon: {fileID: 21300032, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}
+  femaleInventoryIcon: {fileID: 21300032, guid: 0b08da659a2350b9a03680347ea704c8, type: 3}
+  worldPrefab: {fileID: 100001, guid: 54388e918b465ca890127615cbdd3321, type: 3}
+  width: 2
+  height: 1
+  maxStack: 1
+  price: 1100
+  equipmentSlot: 3
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: 5cd3ab28b2115b1dbe855a6afcc60fcb, type: 2}
+  groundPrefab: {fileID: 100008, guid: 54388e918b465ca890127615cbdd3321, type: 3}
+  dyeRegions:
+  - region:
+      id: fabric
+      label: 손목띠
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 0
+      referenceBrightness: 0.48
+  - region:
+      id: trim
+      label: 안쪽 단
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 1
+      referenceBrightness: 0.61
+  - region:
+      id: embroidery
+      label: 매듭 자수
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 3
+      referenceBrightness: 0.61

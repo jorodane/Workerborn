@@ -33,22 +33,23 @@ namespace Workerborn
         public RectTransform Rect => (RectTransform)transform;
         internal string DisplayedItemId => tooltipItem;
 
-        public void Display(ItemDefinition definition, string itemId, int quantity, EquipmentCondition condition = default)
+        public void Display(ItemDefinition definition, string itemId, int quantity, EquipmentCondition condition = default,
+            bool femaleCut = false, bool grid = false)
         {
             tooltipItem = itemId;
             tooltipQuantity = quantity;
             tooltipCondition = condition;
-            icon.sprite = definition != null ? definition.Icon : null;
+            icon.sprite = definition != null ? definition.IconFor(femaleCut, grid) : null;
             icon.enabled = icon.sprite != null;
             fallback.text = icon.enabled ? "" : ItemCatalog.Get(itemId).Name;
             count.text = !condition.contents.Empty ? $"{condition.contents.ml}mL" : quantity > 1 ? quantity.ToString("N0") : "";
             ShowDyeSwatches(condition.dyes is { Length: > 0 } && ItemCatalog.Contains(itemId) ? ItemCatalog.Get(itemId) : null, condition);
         }
 
-        public void DisplayGrid(ItemDefinition definition, string itemId, int quantity, EquipmentCondition condition)
+        public void DisplayGrid(ItemDefinition definition, string itemId, int quantity, EquipmentCondition condition,
+            bool femaleCut = false)
         {
-            Display(definition, itemId, quantity, condition);
-            if (definition != null) icon.sprite = definition.InventoryIcon;
+            Display(definition, itemId, quantity, condition, femaleCut, grid: true);
             var label = count.rectTransform;
             label.anchorMin = Vector2.zero;
             label.anchorMax = Vector2.right;

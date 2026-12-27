@@ -36,12 +36,12 @@ namespace Workerborn
             var date = State.Date;
             foreach (var resident in artisans.Values)
                 if (resident != null && resident.TryGetComponent<CharacterActor>(out var actor))
-                    actor.DressResident(TownWardrobe.Outfit(resident.Neighbour, State.Day, date), settings);
+                    actor.DressResident(TownWardrobe.Outfit(resident.Neighbour, State.Day, date, State.Era >= 4), settings);
             foreach (var npc in npcs)
             {
                 if (npc == null || !npc.TryGetComponent<CharacterActor>(out var companion)) continue;
                 int who = NeighbourNote.Companion(SubjectId(npc));
-                if (who >= 0) companion.DressResident(active ? TownWardrobe.Outfit(who, State.Day, date) : null, settings);
+                if (who >= 0) companion.DressResident(active ? TownWardrobe.Outfit(who, State.Day, date, State.Era >= 4) : null, settings);
             }
             dressedDay = active ? State.Day : -1;
         }

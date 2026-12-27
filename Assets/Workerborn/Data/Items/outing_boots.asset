@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: outing_boots
+  m_EditorClassIdentifier: ''
+  id: outing_boots
+  displayName: 나들이 바지와 가죽신
+  description: 고운 바지와 붉은 가죽신 한 켤레. 발등에는 작은 매듭 장식이 있다.
+  icon: {fileID: 21300014, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}
+  inventoryIcon: {fileID: 21300014, guid: 0b08da659a2350b9a03680347ea704c8, type: 3}
+  femaleIcon: {fileID: 21300034, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}
+  femaleInventoryIcon: {fileID: 21300034, guid: 0b08da659a2350b9a03680347ea704c8, type: 3}
+  worldPrefab: {fileID: 100001, guid: 976cf1d99b055f5285fe192aa3f1e09e, type: 3}
+  width: 2
+  height: 3
+  maxStack: 1
+  price: 2450
+  equipmentSlot: 4
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: e549ba423ee3534890b794e5e04234bf, type: 2}
+  groundPrefab: {fileID: 100008, guid: 976cf1d99b055f5285fe192aa3f1e09e, type: 3}
+  dyeRegions:
+  - region:
+      id: fabric
+      label: 바지
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 0
+      referenceBrightness: 0.48
+  - region:
+      id: leather
+      label: 가죽신
+      material: 1
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 2
+      referenceBrightness: 0.35
+  - region:
+      id: hardware
+      label: 발등 장식
+      material: 3
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 3
+      referenceBrightness: 0.61

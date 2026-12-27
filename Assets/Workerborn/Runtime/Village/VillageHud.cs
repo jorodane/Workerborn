@@ -11,6 +11,7 @@ namespace Workerborn
     public sealed partial class VillageHud : MonoBehaviour
     {
         private VillagePrototype game;
+        internal bool FemaleCut => game != null && game.PlayerActor != null && !game.PlayerActor.CurrentLook.Male;
         [SerializeField]
         private VillageUiLibrary library;
         [SerializeField]

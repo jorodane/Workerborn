@@ -45,9 +45,9 @@ def material(src):
         ns.links.new(tex.outputs[0],shade.inputs['Base Color'])
     return mat
 
-def garment(key):
+def garment(key, female=False):
     if tailoring:
-        text=(A/'Models/Tailoring'/(key+'_M.asset')).read_text()
+        text=(A/'Models/Tailoring'/(key+('_F.asset' if female else '_M.asset'))).read_text()
         data=bytes.fromhex(re.search('_typelessdata: (\\w+)',text)[1])
         ids=bytes.fromhex(re.search('m_IndexBuffer: (\\w+)',text)[1])
         vertices=list(struct.iter_unpack('<16f',data))
@@ -76,7 +76,7 @@ def garment(key):
                 v.co.x-=side*(inner-.009)
         obj=bpy.data.objects.new(key,mesh)
         scene.collection.objects.link(obj)
-        mesh.materials.append(material(A/'Materials/Tailoring/VillageWeave.png'))
+        mesh.materials.append(material(A/'Materials/Tailoring'/('MajungWeave.png' if majung else 'VillageWeave.png')))
         return [obj]
     # These are the exact drop meshes from the equipable armor. Undo the ground orientation.
     text=(A/'Models/EquipmentDrops'/(key+'.asset')).read_text()
@@ -174,8 +174,17 @@ keys=['woodcutting_axe','legend_axe','hunting_dagger','wooden_ladle','hoe','fish
       'field_belt','traveler_belt','field_cap','travel_pot','water_bucket','bag','branch','timber','firewood']
 small='--badges' in sys.argv
 W,H=(6,4) if small else (10,9)
-tailoring='--tailoring' in sys.argv
-if tailoring:
+majung='--majungbul' in sys.argv
+tailoring='--tailoring' in sys.argv or majung
+if majung:
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from majungbul import NAMES
+    keys=list(NAMES)
+    W,H=(10,2) if small else (12,8)
+    for key in keys:
+        angles[key]=(17,0,-14) if key.endswith('boots') else (19,0,-9) if key.endswith('waist') else (12,0,-8)
+    angles.update(keeper_cap=(6,0,-109),majung_cape=(6,0,-9))
+elif tailoring:
     keys=[style+'_'+piece for style in ('orchard','hearth','village','ridge','watch','linen','wool')
           for piece in ('shirt','waist','cuffs','boots')]
     keys.extend(('moss_beret','summer_hat','ember_cap','moss_cape','wayfarer_cape','ember_cape'))
@@ -184,18 +193,23 @@ if tailoring:
         angles[key]=(29,0,-21) if key in keys[28:31] else (17,0,-14) if key.endswith('boots') else (24,0,-9) if key.endswith('waist') else (14,0,-8)
 cells=set()
 rects={}
-for k in keys:
+for index,k in enumerate(keys*2 if majung else keys):
+    female=index>=len(keys)
     raw=(A/'Data/Items'/(k+'.asset')).read_text()
     w,h=[int(re.search('  '+name+r': (\d+)',raw)[1]) for name in ['width','height']]
     if small: w=h=1
     if tailoring:
         i=keys.index(k)
         if small:
-            x,y=i%7,i//7
+            columns=W//2 if majung else W
+            x,y=i%columns,i//columns
+        elif majung and i>=8:
+            x,y=4,2*(i-8)
         elif i<24:
             x,y=i//4*2,(0,2,4,5)[i%4]
         else:
             x,y=i%6*2,8 if i<30 else (11 if i==33 else 10)
+        if female:x+=W//2
         block={(x+a,y+b) for a in range(w) for b in range(h)}
         assert x+w<=W and y+h<=H and not (block & cells)
         cells.update(block)
@@ -203,8 +217,8 @@ for k in keys:
         x,y,block=next((x,y,b) for y in range(H-h+1) for x in range(W-w+1)
                        if not (b:={(x+i,y+j) for i in range(w) for j in range(h)}) & cells)
         cells.update(block)
-    rects[k]=[x*52+3,y*52+3,w*52-6,h*52-6]
-    objs=load(k,*sources[k]) if k in sources else garment(k)
+    rects[k+('_F' if female else '')]=[x*52+3,y*52+3,w*52-6,h*52-6]
+    objs=load(k,*sources[k]) if k in sources else garment(k,female)
     deg=angles.get(k,(12,0,12) if not k.endswith('belt') else (0,0,10))
     if small and k in ('woodcutting_axe','legend_axe','hoe','fishing_rod','hunting_dagger','wooden_ladle'):
         deg=(deg[0],deg[1]+37,deg[2])
@@ -238,6 +252,12 @@ scene.render.use_freestyle=True
 lines=bpy.context.view_layer.freestyle_settings.linesets
 line=lines[0] if lines else lines.new('Ink')
 line.select_crease=False
+if majung:
+    # Keep the silhouette at the usual weight without painting over the
+    # millimetre-scale embroidered motifs and lantern rails on the inside.
+    line.select_silhouette=False
+    line.select_external_contour=True
+    line.select_border=False
 if line.linestyle is None: line.linestyle=bpy.data.linestyles.new("Contour")
 line.linestyle.color=(.065,.031,.026)
 line.linestyle.thickness=density*.92

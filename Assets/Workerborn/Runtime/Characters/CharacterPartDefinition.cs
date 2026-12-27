@@ -34,6 +34,12 @@ namespace Workerborn
         [Header("Tailored garment")]
         [SerializeField] private Mesh maleCut;
         [SerializeField] private Mesh femaleCut;
+        [SerializeField, Tooltip("Keep long hair underneath a draped headpiece at the nape.")]
+        private bool tuckNape;
+        internal bool TuckNape => tuckNape;
+        [SerializeField, Tooltip("This cloak has separate front and back edges at each wrist.")]
+        private bool sideVents;
+        internal bool SideVents => sideVents;
         [SerializeField] private string[] cutBones;
         internal string[] CutBones => cutBones;
         internal bool Tailored => maleCut != null && femaleCut != null && cutBones is { Length: > 0 } &&

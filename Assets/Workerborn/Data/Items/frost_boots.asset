@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: frost_boots
+  m_EditorClassIdentifier: ''
+  id: frost_boots
+  displayName: 눈길 바지와 장화
+  description: 눈이 들어오지 않도록 장화 위에 모직을 감싸고 끈을 엇갈려 맸다.
+  icon: {fileID: 21300006, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}
+  inventoryIcon: {fileID: 21300006, guid: 0b08da659a2350b9a03680347ea704c8, type: 3}
+  femaleIcon: {fileID: 21300026, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}
+  femaleInventoryIcon: {fileID: 21300026, guid: 0b08da659a2350b9a03680347ea704c8, type: 3}
+  worldPrefab: {fileID: 100001, guid: e36e24bffb0355229cddadaba60ade4a, type: 3}
+  width: 2
+  height: 3
+  maxStack: 1
+  price: 3050
+  equipmentSlot: 4
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: f0f088324f66538a8074b217c830553b, type: 2}
+  groundPrefab: {fileID: 100008, guid: e36e24bffb0355229cddadaba60ade4a, type: 3}
+  dyeRegions:
+  - region:
+      id: fabric
+      label: 바지
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 0
+      referenceBrightness: 0.48
+  - region:
+      id: trim
+      label: 각반과 양털
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 1
+      referenceBrightness: 0.61
+  - region:
+      id: leather
+      label: 장화와 끈
+      material: 1
+    surfaces:
+    - source: {fileID: 2800000, guid: 2e7f953ce9c551c4bcd4cb64053d5a0f, type: 3}
+      readableAlbedoResource: ItemDyes/MajungWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 2
+      referenceBrightness: 0.35

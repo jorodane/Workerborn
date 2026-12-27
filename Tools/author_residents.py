@@ -5,6 +5,8 @@ Run from the project root with Blender, NumPy, SciPy and PyYAML installed:
     blender -b --python-exit-code 1 -P Tools/render_inventory.py -- /tmp/wardrobe --tailoring
     blender -b --python-exit-code 1 -P Tools/render_inventory.py -- /tmp/wardrobe --tailoring --badges
     python Tools/import_inventory.py /tmp/wardrobe --tailoring
+Repeat the last three commands with --majungbul in place of --tailoring
+for the hill shop's sheets. Their sprite indices are independent.
 
 The mesh's first UV channel is the textile sheet. The second and third
 store four influences and their bone ordinals for runtime skin binding.
@@ -21,6 +23,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 from resident_patterns import Pattern, Tailor, SETS, SLOTS, EXTRAS
+import majungbul
 from textiles import maps, REGIONS, pigment_groups
 
 A = Path(__file__).resolve().parents[1]/'Assets/Workerborn'
@@ -72,13 +75,17 @@ def texture(path, pixels, feature=False):
     meta(path).write_text(header(path)+settings[settings.index('TextureImporter:'):])
 
 
-def swatches():
+def swatches(majung=False):
+    cloth='MajungWeave' if majung else 'VillageWeave'
     for size in (2048,1024):
-        for name,pixels in maps(size):
+        for name,pixels in maps(size,majung):
+            if majung and name!='VillageWeave':
+                continue
             readable=size==1024
             if readable and name not in ('VillageWeave','WeaveRegions') or not readable and name=='WeaveRegions':
                 continue
-            path=(A/'Resources/ItemDyes' if readable else T)/(name+'.png')
+            filename=cloth if name=='VillageWeave' else name
+            path=(A/'Resources/ItemDyes' if readable else T)/(filename+'.png')
             texture(path,pixels)
             settings=meta(path).read_text()
             if name!='VillageWeave':
@@ -90,11 +97,11 @@ def swatches():
                 settings=settings.replace('enableMipMap: 1','enableMipMap: 0')
             meta(path).write_text(settings)
     mat=(A.parent/'P09_Modular_Humanoid/Model_DATA/Materials/Armor/P09_Male_Armor_010.mat').read_text()
-    mat=mat.replace('P09_Male_Armor_010','VillageWeave')
+    mat=mat.replace('P09_Male_Armor_010',cloth)
     def assign(match):
         prop=match[2]
         if prop=='MatCapTex':return match[0]
-        atlas={'BaseMap':'VillageWeave','MainTex':'VillageWeave','BaseColorMap':'VillageWeave',
+        atlas={'BaseMap':cloth,'MainTex':cloth,'BaseColorMap':cloth,
                'BumpMap':'WeaveNormal','MetallicGlossMap':'WeaveMetal','MatCapBlendMask':'WeaveMetal',
                'ReflectionColorTex':'WeaveMetal','RimColorTex':'WeaveMetal'}.get(prop)
         return match[1]+(ref(T/(atlas+'.png'),2800000,3) if atlas else '{fileID: 0}')
@@ -102,7 +109,7 @@ def swatches():
     mat=mat.replace('_Cull: 2','_Cull: 0')
     for key,value in (('BumpScale',.62),('Metallic',.69),('MatCapBlend',.44),('Smoothness',.39)):
         mat=re.sub('(- _'+key+': ).*',lambda m:m[1]+str(value),mat)
-    native(T/'VillageWeave.mat',mat,2100000)
+    native(T/(cloth+'.mat'),mat,2100000)
 
 
 def save_mesh(p,cloth,bones):
@@ -140,11 +147,18 @@ def cut():
     items = [(i,slot,no,style+'_'+slot) for i,style in enumerate(SETS)
              for slot,no in zip(SLOTS,[8,12,11,10])]
     items.extend((j%3,'hat' if j<3 else 'cape',5 if j<3 else 13,name) for j,name in enumerate(EXTRAS))
+    items.extend((7+j//4,SLOTS[j%4],(8,12,11,10)[j%4],name) for j,name in enumerate(majungbul.NAMES[:8]))
+    items.extend(((7,'hat',5,'keeper_cap'),(7,'cape',13,'majung_cape')))
     for k,slot,which,name in items:
-        pieces = [tailors[s].drape(Pattern(k,slot,s)) for s in (0,1)]
+        if '--only' in sys.argv and name not in sys.argv[sys.argv.index('--only')+1:]:
+            continue
+        pattern = majungbul.MajungPattern if name in majungbul.NAMES else Pattern
+        pieces = [tailors[s].drape(pattern(k,slot,s)) for s in (0,1)]
         pigments=[pigment_groups(piece.uv) for piece in pieces]
         assert pigments[0]==pigments[1] and len(pigments[0])>=2, (name,pigments)
         channels[name]=sorted(pigments[0])
+        if name in majungbul.NAMES:
+            assert channels[name]==[i for i,v in enumerate(majungbul.LABELS[name]) if v], (name,channels[name])
         bones = sorted(set(pieces[0].bones+pieces[1].bones))
         assert set(bones) <= known, (name, set(bones)-known)
         assert not np.array_equal(pieces[0].p, pieces[1].p), name
@@ -153,14 +167,25 @@ def cut():
             save_mesh(mesh,piece,bones)
         text=(P.parent/'P09/FieldCoat.asset').read_text().split('  materials:')[0]
         text=text.replace('m_Name: FieldCoat','m_Name: '+name).replace('  slot: 8',f'  slot: {which}')
-        text+='  materials:\n  - '+ref(T/'VillageWeave.mat',2100000)+'\n  tint: {r: 1, g: 1, b: 1, a: 1}\n'
+        material='MajungWeave.mat' if name in majungbul.NAMES else 'VillageWeave.mat'
+        text+='  materials:\n  - '+ref(T/material,2100000)+'\n  tint: {r: 1, g: 1, b: 1, a: 1}\n'
+        if slot=='hat' and getattr(pieces[0],'trailing',False):
+            text+='  tuckNape: 1\n'
+        if getattr(pieces[0],'wraparound',False):
+            text+='  sideVents: 1\n'
         text+='  maleCut: '+ref(meshes[0],4300000)+'\n  femaleCut: '+ref(meshes[1],4300000)+'\n  cutBones:\n'
         text+=''.join('  - '+bone+'\n' for bone in bones)
         native(P/(name+'.asset'),text)
 
 
+if '--majung-weave' in sys.argv:
+    swatches(True)
+    sys.exit(0)
+if '--only' in sys.argv and '--mesh' not in sys.argv:
+    sys.exit('--only requires --mesh')
 if '--mesh' not in sys.argv:
     swatches()
+    swatches(True)
 cut()
 if '--mesh' in sys.argv or '--sample' in sys.argv: sys.exit(0)
 
@@ -356,13 +381,22 @@ labels = {
     'wayfarer_cape': ('망토와 후드', '가장자리', None, '여밈쇠와 버클'),
     'ember_cape': ('어깨 자락', '가장자리', None, '어깨 장식'),
 }
+original=len(garments)
+garments.extend(majungbul.ITEMS)
+labels.update(majungbul.LABELS)
 assert len(garments) == len(labels) < 64  # Saved in a signed 64-bit stock mask.
 inventory = A/'UI/Icons'
 paths = []
 default_specs=[]
 for j,(title,description,price) in enumerate(garments):
     i,s = divmod(j,4)
-    if i<len(SETS):
+    weave='MajungWeave' if j>=original else 'VillageWeave'
+    if j>=original:
+        n=j-original
+        name=majungbul.NAMES[n]
+        slot=(2,10,3,4,2,10,3,4,1,11)[n]
+        height=(2,2,1,3,2,2,1,3,2,3)[n]
+    elif i<len(SETS):
         name = SETS[i]+'_'+SLOTS[s]
         slot = (2,10,3,4)[s]
         height = (2,2,1,3)[s]
@@ -372,29 +406,40 @@ for j,(title,description,price) in enumerate(garments):
         height=3 if name=='wayfarer_cape' else 2
     equipment={1:'Head',2:'Body',3:'Hands',4:'Feet',10:'Waist',11:'Outerwear'}[slot]
     dye='  dyeRegions:\n'
+    threads=majungbul.THREADS.get(name,())
     for channel in channels[name]:
         code,m=REGIONS[channel]
+        if channel in threads:
+            code,m=('binding' if channel==2 else 'embroidery'),0
         label=labels[name][channel]
         dye+=f"""  - region:
       id: {code}
       label: {label}
       material: {m}
     surfaces:
-    - source: {ref(T/'VillageWeave.png',2800000,3)}
-      readableAlbedoResource: ItemDyes/VillageWeave
+    - source: {ref(T/(weave+'.png'),2800000,3)}
+      readableAlbedoResource: ItemDyes/{weave}
       maskResource: ItemDyes/WeaveRegions
       maskChannel: {channel}
       referenceBrightness: {(.48,.61,.35,.61)[channel]}
 """
     assert channels[name]==[i for i,v in enumerate(labels[name]) if v], name
     parts_label=', '.join(f'"{v}"' if v else 'null' for v in labels[name])
+    if 2 in threads: parts_label+=', binding: true'
+    if 3 in threads: parts_label+=', embroidery: true'
     default_specs.append(f'            new("{name}", "{title}", "{description}", 2, {height}, 1, {price}, EquipmentSlot.{equipment}, dyeRegions: Regions({parts_label})),\n')
     part = P/(name+'.asset')
     item = A/'Data/Items'/(name+'.asset')
     drop = A/'Prefabs/Items'/(name+'.prefab')
     paths.append(item)
-    def sprite(sheet):
+    def sprite(sheet,female=False):
+        if j>=original:
+            index=j-original+(len(majungbul.NAMES) if female else 0)
+            return ref(inventory/(sheet.replace('Tailor','Majung')+'.png'),21300000+2*index,3)
         return ref(inventory/(sheet+'.png'),21300000+2*j,3)
+    alternate=''
+    if j>=original:
+        alternate=f"  femaleIcon: {sprite('TailorBadges',True)}\n  femaleInventoryIcon: {sprite('TailorInventory',True)}\n"
     template = (item.parent/'field_coat.asset').read_text().split('  m_Name:')[0]
     native(item,template+f"""  m_Name: {name}
   m_EditorClassIdentifier: ''
@@ -403,7 +448,7 @@ for j,(title,description,price) in enumerate(garments):
   description: {description}
   icon: {sprite('TailorBadges')}
   inventoryIcon: {sprite('TailorInventory')}
-  worldPrefab: {ref(drop,100001,3)}
+{alternate}  worldPrefab: {ref(drop,100001,3)}
   width: 2
   height: {height}
   maxStack: 1
@@ -416,7 +461,7 @@ for j,(title,description,price) in enumerate(garments):
     template=(drop.parent/'field_coat.prefab').read_text().replace('숲길 작업복',title)
     mesh=M/(name+'_M.asset')
     template=re.sub('m_Mesh: .*','m_Mesh: '+ref(mesh,4300000),template)
-    template=re.sub(r'- \{fileID: 2100000, .*','- '+ref(T/'VillageWeave.mat',2100000),template)
+    template=re.sub(r'- \{fileID: 2100000, .*','- '+ref(T/(weave+'.mat'),2100000),template)
     template=re.sub('  item: .*','  item: '+ref(item),template)
     center,extent=[yaml.safe_load(re.search('m_'+key+': (.*)',mesh.read_text())[1]) for key in ('Center','Extent')]
     scale=.49/(2*max(extent.values()))

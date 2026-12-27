@@ -410,7 +410,7 @@ namespace Workerborn
             WorkSite.Kiln => "숯가마", WorkSite.Forge => "대장간", WorkSite.Drain => "배수로",
             WorkSite.Wash => "빨래터", WorkSite.Line => "건조대", WorkSite.Mill => "물레",
             WorkSite.Loom => "베틀", WorkSite.Tailor => "세라의 의류점", WorkSite.Table => "공동 식탁",
-            WorkSite.Square => "장터 장부", WorkSite.Diner => "라온의 식당", WorkSite.Cloth => "리에의 옷 가게",
+            WorkSite.Square => "장터 장부", WorkSite.Diner => "라온의 식당", WorkSite.Cloth => "마중불 의류점",
             WorkSite.Goods => "핀의 살림 가게", WorkSite.Store => "식재 창고", _ => "모이라의 설계대"
         };
     }

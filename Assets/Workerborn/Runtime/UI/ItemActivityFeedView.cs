@@ -15,6 +15,7 @@ namespace Workerborn
         private Dictionary<string, long> counts = new Dictionary<string, long>();
         private PrefabPool<ItemActivityCardView> pool;
         private VillageSettings settings;
+        private CharacterActor player;
         private VillageState state;
         private GridInventory inventory;
         private int life, stateVersion, inventoryVersion;
@@ -35,6 +36,7 @@ namespace Workerborn
         internal void Bind(VillagePrototype game)
         {
             settings = game.Settings;
+            player = game.PlayerActor;
             pool = new PrefabPool<ItemActivityCardView>(cardPrefab, transform);
             RefreshCounts(game.State);
         }
@@ -161,7 +163,8 @@ namespace Workerborn
             entry.Gold += gold;
             entry.Purchase |= purchase;
             entry.HideAfter = Time.unscaledTime + visibleSeconds;
-            entry.View.Show(settings.FindItem(item)?.Icon, ItemCatalog.Get(item).Name, entry.Amount, sale, entry.Gold, entry.Purchase);
+            entry.View.Show(settings.FindItem(item)?.IconFor(player != null && !player.CurrentLook.Male),
+                ItemCatalog.Get(item).Name, entry.Amount, sale, entry.Gold, entry.Purchase);
         }
 
         private static void PlaceCard(Card card, float down)

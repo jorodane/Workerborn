@@ -127,7 +127,7 @@ namespace Workerborn
         internal string Title(int k)
         {
             if (!Post(k).vacant) return Settlement.Name(Site(k));
-            return k == 0 ? "장터 식당" : k == 1 ? "장터 옷 가게" : "장터 살림 가게";
+            return k == 0 ? "장터 식당" : k == 1 ? Settlement.Name(WorkSite.Cloth) : "장터 살림 가게";
         }
 
         internal bool Release(string player)
