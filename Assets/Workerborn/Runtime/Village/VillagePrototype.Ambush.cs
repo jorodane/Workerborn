@@ -107,7 +107,7 @@ namespace Workerborn
                         Quaternion.LookRotation((feet - guide).sqrMagnitude < .01f ? Vector3.left : feet - guide));
                 yield return Rush(true);
                 if (bear != null) bear.gameObject.SetActive(false);
-                hud.ShowToast("운명 인도자  ·  상처가 깊구나. 눈을 감으렴. 내가 널 데려가마.");
+                hud.ShowToast("운명의 인도자  ·  많이 아팠지, 아가. 이제 내 품에서 쉬렴.");
                 var center = (guide + feet) * .5f;
                 var ray = Piece(root, Vector3.zero, Vector3.one * .19f, color, 0, PrimitiveType.Sphere);
                 var light = ray.gameObject.AddComponent<Light>();

@@ -14,6 +14,27 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   id: camphunter
   displayName: 니브
+  speech:
+    eat: "빵 끝이 아직 바삭해. 지금 먹자."
+    hungry: "냄새가 안 나. 아직 밥 짓는 집이 없나 봐."
+    gather: "{item}. 이만큼으론 모자라. 더 찾자."
+    rest: "잠깐만. 내 숨소리에 다른 소리가 다 묻혀."
+    seekSupply: "{item} 어디서 봤더라. 눈 감으면 생각날 것 같은데."
+    noFood: "빈 냄비 소리네. 숲에 다녀와야겠다."
+    contribute: "조용히 두고 가자. 자는 사람 깨겠다."
+    cold: "손끝이 둔해졌어. 불 쪽으로 가자."
+    hot: "저쪽 나뭇잎이 흔들리네. 바람 좀 쐬고 올게."
+    askToTrade: "저기, 하나만 봐도 될까?"
+    examine: "{item}… 조금만 더 가까이서 보여 줘."
+    thank: "고마워. 소중히 쓸게."
+    leave: "아까 본 게 자꾸 생각나네. 한 바퀴 더 돌게."
+    offer: "천천히 봐. 마음에 걸리는 건 말해 줘."
+    ride: "응. 네가 걷는 소리는 눈 감아도 알아."
+    walk: "쉿. 앞에서 뭐가 움직였어. 나는 걸어갈게."
+  wakeRemark: "발소리, 문 앞에서 멈췄어. 무슨 일이야?"
+  combatStart: "왼쪽. 눈 밟는 소리 들리지?"
+  combatRetreat: "발소리가 더 늘었어. 빠져나가자."
+  combatEnd: "이제 새가 우네. 지나갔어."
   occupation: 사냥꾼
   role: 6
   appearance: {fileID: 11400000, guid: d195591d827a5f5d85db44c05d58632d, type: 2}
@@ -38,12 +59,8 @@ MonoBehaviour:
     sociability: 0.62
     preferredRestDistance: 3.3
     standDuringBreaks: 0
-  wakeRemark: "…들었어. 무슨 일이야?"
   travellingGreeting: 눈 밑에 얼음이 깔렸어. 내 발자국 쪽으로 와. 거긴 미끄럽지 않아.
   clearingGreeting: 눈앞이 자꾸 어두워져…… 잠깐만.
-  combatStart: "조용히, 아직 가까이에 있어."
-  combatEnd: "이 정도면 더 쫓아오진 않겠지."
-  combatRetreat: "거리를 벌려야 해."
   dailySchedule:
   - activity: 6
     facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}

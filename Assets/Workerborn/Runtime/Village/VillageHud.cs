@@ -78,7 +78,7 @@ namespace Workerborn
         public bool IsDialogueOpen => dialogueTarget != null || dialogueInteraction?.Counter >= 0;
         public bool IsShopOpen => dialogueInteraction?.HasShop == true && views.TryGetValue("shop", out var shop) && shop.IsOpen;
         internal bool CookingOpen => views.TryGetValue("kitchen", out var kitchen) && kitchen.IsOpen;
-        public bool WorldActionsLocked => handworkPanel != null || IsShopOpen || HasQuantityPrompt || CookingOpen;
+        public bool WorldActionsLocked => handworkPanel != null || IsShopOpen || Recommending || HasQuantityPrompt || CookingOpen;
         public bool AllowsGroundItems => game != null && handworkPanel == null && !CookingOpen && !game.DialogueBlocksInput && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
         public bool HasQuantityPrompt => views.TryGetValue("quantity", out var quantity) && quantity.IsOpen;
         internal bool TradeQuantityOpen => views.TryGetValue("quantity", out var quantity) &&
@@ -623,7 +623,7 @@ namespace Workerborn
 
         public VillageWindowView OpenWindow(string id)
         {
-            if (id == "shop" && dialogueInteraction?.HasShop != true) return null;
+            if (id == "shop" && dialogueInteraction?.HasShop != true && !Recommending) return null;
             bool journal = JournalWindowView.TryTab(id, out var tab);
             if (journal)
                 id = "journal";
@@ -729,7 +729,7 @@ namespace Workerborn
                         continue;
                     if (!IsDialogueOpen)
                         HideWindow(view.Id);
-                    else if (view is ConversationWindowView { CanLeave: true })
+                    else if (Recommending || view is ConversationWindowView { CanLeave: true })
                         TryLeaveDialogue();
                     else if (!AwaitingDialogueReply)
                         CloseDialogue(animate: true);
@@ -897,7 +897,8 @@ namespace Workerborn
             if (dialogueInteraction.OpenShop()) ShowTradeWindows();
         }
 
-        internal int ShopPrice(string id) => dialogueInteraction?.Counter >= 0 ?
+        internal int ShopPrice(string id) => Recommending ? game.State.CounterPrice(recommendationCounter, id) :
+            dialogueInteraction?.Counter >= 0 ?
             game.State.CounterPrice(dialogueInteraction.Counter, id) : ItemCatalog.Get(id).Price;
 
         private void ShowTradeWindows()

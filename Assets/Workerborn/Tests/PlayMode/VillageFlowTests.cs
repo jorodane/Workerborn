@@ -462,12 +462,12 @@ namespace Workerborn.Tests
             var agent = passer.GetComponent<NavMeshAgent>();
             Vector3 originalDestination = agent.destination;
             Assert.That(farmer.Routine.TryFindConversation(passing: true, 4f), Is.True);
-            Assert.That(NpcIsSaying("좋은 아침이에요!"), Is.True);
+            Assert.That(NpcIsSaying("노아, 벌써 가게 열러 가?"), Is.True);
             Assert.That(passer.IsWalking, Is.True);
             Assert.That(agent.destination, Is.EqualTo(originalDestination));
             Assert.That(game.Hud.WorldActionsLocked, Is.False);
 
-            yield return Until(() => NpcIsSaying("좋은 아침! 이따 봐요."), 3.5f);
+            yield return Until(() => NpcIsSaying("응, 미라. 이따 봐!"), 3.5f);
             Assert.That(passer.IsWalking, Is.True);
             Assert.That(agent.destination, Is.EqualTo(originalDestination));
         }
@@ -485,26 +485,26 @@ namespace Workerborn.Tests
             Assert.That(mainChoices.GetComponentsInChildren<Button>().Select(button => button.GetComponentInChildren<TMP_Text>().text),
                 Does.Not.Contain("아침 인사").And.Not.Contain("안부 묻기").And.Not.Contain("대화 공유"));
             string opening = interaction.Line;
-            Button smallTalk = FindButton(window, "잡담 나누기");
+            Button smallTalk = FindButton(window, "대화하기");
             yield return new WaitForSecondsRealtime(.45f);
-            Assert.That(((RectTransform)smallTalk.transform).anchoredPosition.y, Is.Positive);
-            Assert.That(((RectTransform)mainChoices).anchorMin.y, Is.EqualTo(1f));
+            Assert.That(((RectTransform)smallTalk.transform).anchoredPosition.y, Is.Negative);
+            Assert.That(((RectTransform)mainChoices).anchorMin.y, Is.Zero);
             smallTalk.onClick.Invoke();
             Assert.That(FindButton(window, "주변 소문"), Is.Not.Null);
             Assert.That(interaction.Line, Is.EqualTo(opening));
             FindButton(window, "돌아가기").onClick.Invoke();
             Assert.That(FindButton(window, "아르바이트"), Is.Not.Null);
             Assert.That(interaction.Line, Is.EqualTo(opening));
-            FindButton(window, "잡담 나누기").onClick.Invoke();
+            FindButton(window, "대화하기").onClick.Invoke();
             FindButton(window, "안부 묻기").onClick.Invoke();
-            Assert.That(interaction.Line, Is.EqualTo("좋은 아침이에요!"));
+            Assert.That(interaction.Line, Is.EqualTo("미라, 잘 잤어?"));
             Assert.That(window.CanLeave, Is.False);
             var next = window.GetComponentsInChildren<Button>(true)
                 .Single(button => button.GetComponentInChildren<TMP_Text>(true)?.text == "다음");
             yield return Until(() => next.gameObject.activeInHierarchy, 2f);
             Assert.That(interaction.HasNextLine, Is.True);
             next.onClick.Invoke();
-            Assert.That(interaction.Line, Is.EqualTo("좋은 아침! 이따 봐요."));
+            Assert.That(interaction.Line, Is.EqualTo("응. 오늘은 닭보다 먼저 일어났어."));
             Assert.That(interaction.HasNextLine, Is.False);
             var lockButton = window.transform.Find("Opening content/Conversation sharing").GetComponent<Button>();
             var locked = lockButton.image.sprite;
@@ -795,8 +795,8 @@ namespace Workerborn.Tests
             Assert.That(visitor.InReach(seat, farmer.InteractionDistance), Is.True);
             Assert.That(merchant.Routine.TryFindConversation(passing: false, 7f), Is.True);
             Assert.That(visitor.Action, Is.EqualTo(WorkerAction.Idle));
-            yield return Until(() => NpcIsSaying("여기서 쉬고 계셨군요. 잠깐 이야기해도 돼요?"), 5f);
-            yield return Until(() => NpcIsSaying("그럼요. 오늘은 어떻게 보냈어요?"), 4f);
+            yield return Until(() => NpcIsSaying("미라, 옆자리 비었어?"), 5f);
+            yield return Until(() => NpcIsSaying("응. 노아도 잠깐 앉았다 가."), 4f);
             Assert.That(seated.Action, Is.EqualTo(WorkerAction.Sitting));
             Assert.That(seated.StandingPosition, Is.EqualTo(seat));
             Assert.That(farmer.CurrentActivity, Is.EqualTo(NpcActivity.Talking));
@@ -1352,7 +1352,7 @@ namespace Workerborn.Tests
             game.Hud.OpenDialogue(guide);
             var dialogue = UnityEngine.Object.FindFirstObjectByType<ConversationWindowView>();
             var body = dialogue.GetComponentsInChildren<TMP_Text>().Single(text => text.name == "Dialogue");
-            Assert.That(body.text, Does.Contain("영혼의 성장").And.Contain("경험치"));
+            Assert.That(body.text, Does.Contain("영혼의 성장").And.Not.Contain("경험치").And.Not.Contain("레벨"));
             Assert.That(dialogue.GetComponentsInChildren<Button>().Any(button =>
                 button.GetComponentInChildren<TMP_Text>()?.text == "캐릭터 생성"), Is.False);
             yield return Until(() => dialogue.GetComponentsInChildren<Button>().Any(button =>
@@ -4455,7 +4455,8 @@ namespace Workerborn.Tests
             Assert.That(openingContent.Find("Speech tail"), Is.Null);
             var speaker = (RectTransform)openingContent.Find("Speaker");
             Assert.That(speaker.anchoredPosition.y, Is.InRange(-3.1f, -.1f));
-            Assert.That(speaker.anchorMin.y, Is.EqualTo(1f));
+            Assert.That(speaker.anchorMin, Is.EqualTo(Vector2.up));
+            Assert.That(openingContent.Find("Dialogue navigation").GetComponent<RectTransform>().anchorMin.y, Is.EqualTo(1f));
             Assert.That(speaker.pivot.y, Is.EqualTo(.5f));
             var line = dialogue.GetComponentsInChildren<TMP_Text>().Single(text => text.name == "Dialogue");
             var chatLine = speech.GetComponentInChildren<TMP_Text>(true);
@@ -4964,7 +4965,7 @@ namespace Workerborn.Tests
 
                 game.Hud.OpenDialogue(game.FindInteraction(VillageRole.Farmer));
                 var dialogue = game.Hud.GetComponentInChildren<ConversationWindowView>();
-                FindButton(dialogue, "잡담 나누기").onClick.Invoke();
+                FindButton(dialogue, "대화하기").onClick.Invoke();
                 FindButton(dialogue, "안부 묻기").onClick.Invoke();
                 Assert.That(dialogue.CanLeave, Is.False);
                 yield return TapEscape();

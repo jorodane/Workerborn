@@ -31,8 +31,10 @@ namespace Workerborn
         [SerializeField] private SmallTalkTopic smallTalk;
         [SerializeField, Tooltip("Hide this conversation from observers and disallow sharing.")]
         private bool privateConversation;
-        [SerializeField] private NpcDefinition speaker;
-        [SerializeField] private NpcDefinition partner;
+        [SerializeField, Tooltip("First actor. Leave empty only for the player.")] private NpcDefinition speaker;
+        [SerializeField, Tooltip("Second actor. Leave empty only for the player.")] private NpcDefinition partner;
+        internal NpcDefinition Speaker => speaker;
+        internal NpcDefinition Partner => partner;
         [SerializeField] private DialogueRequirement[] speakerRequirements;
         [SerializeField] private DialogueRequirement[] partnerRequirements;
         [SerializeField, Range(0, 1439)] private int startMinute;
@@ -48,7 +50,7 @@ namespace Workerborn
 
         internal bool Matches(bool? onTheWay, NpcDefinition first, VillageState firstState, NpcActivity firstActivity,
             NpcDefinition second, VillageState secondState, NpcActivity secondActivity) =>
-            (!onTheWay.HasValue || passing == onTheWay.Value) && (speaker == null || speaker == first) && (partner == null || partner == second) &&
+            (!onTheWay.HasValue || passing == onTheWay.Value) && speaker == first && partner == second && speaker != partner &&
             Lines.Length >= 2 && VillageCalendar.TryGetScheduleDay(firstState.Day, firstState.Minute, startMinute, endMinute, out _) &&
             DialogueRequirement.AllMet(speakerRequirements, firstState, firstActivity) &&
             DialogueRequirement.AllMet(partnerRequirements, secondState, secondActivity);

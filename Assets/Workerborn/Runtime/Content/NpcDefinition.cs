@@ -2,6 +2,18 @@ using UnityEngine;
 
 namespace Workerborn
 {
+    // A missing line means silence. No other resident can lend this one a voice.
+    [System.Serializable]
+    internal sealed class ResidentSpeech
+    {
+        public string eat, hungry, gather, rest, seekSupply, noFood, contribute, cold, hot;
+        public string askToTrade, examine, thank, leave, offer;
+        public string ride, walk;
+        public string workDone, takeWork, contract, closed, notReady, lodging;
+
+        internal string WithItem(string line, string name) => line?.Replace("{item}", name);
+    }
+
     // Personality data influences decisions, rather than introducing
     // name-specific branches or a second NPC controller.
     [System.Serializable]
@@ -89,16 +101,18 @@ namespace Workerborn
         internal NpcPersonality Personality => personality ?? NpcPersonality.Default;
 
         [SerializeField, Tooltip("What this resident says after getting up for an urgent visitor.")]
-        private string wakeRemark = "으음… 무슨 일이야?";
+        private string wakeRemark;
+        [SerializeField] private ResidentSpeech speech = new ResidentSpeech();
+        internal ResidentSpeech Speech => speech;
         internal string WakeRemark => wakeRemark;
         [SerializeField, TextArea] private string travellingGreeting;
         [SerializeField, TextArea] private string clearingGreeting;
         internal string RefugeeGreeting(bool foundClearing) => foundClearing ? clearingGreeting : travellingGreeting;
 
         [Header("Combat remarks")]
-        [SerializeField] private string combatStart = "아직 끝난 게 아니야!";
-        [SerializeField] private string combatRetreat = "잠깐 물러서야겠어.";
-        [SerializeField] private string combatEnd = "이제 괜찮은 것 같아.";
+        [SerializeField] private string combatStart;
+        [SerializeField] private string combatRetreat;
+        [SerializeField] private string combatEnd;
         internal string CombatStart => combatStart;
         internal string CombatRetreat => combatRetreat;
         internal string CombatEnd => combatEnd;

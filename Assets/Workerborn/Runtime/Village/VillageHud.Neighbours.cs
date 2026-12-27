@@ -7,6 +7,46 @@ namespace Workerborn
         private int greetedEra = -1, greetedVisitor = -1;
         private double greetedDeparture;
 
+        // Use the real shop in selection mode. Keep the dialogue active and never
+        // grant the player purchase, sale, cursor or quantity rights over this stock.
+        private int recommendationCounter = -1;
+        internal bool Recommending => recommendationCounter >= 0;
+        private float StockHeight => views["shop"].Rect.rect.height;
+        internal float RecommendationHeight => 12 + StockHeight * RecommendationScale;
+        private float RecommendationScale => Mathf.Min(1, (CanvasRect.rect.width - 24) / 490f,
+            CanvasRect.rect.height * .51f / Mathf.Max(1, StockHeight));
+
+        internal bool ChooseRecommendation(ConversationWindowView source, int shop, int who)
+        {
+            if (WorldActionsLocked || IsHoldingItem || !source.IsOpen || dialogueTarget is not MarketKeeper clerk ||
+                clerk.Neighbour != who || shop < 0 || game.State.CustomerAt(who, game.LegendPlayerId) != shop) return false;
+            recommendationCounter = shop;
+            if (OpenWindow("shop") is not ShopWindowView panel)
+            {
+                recommendationCounter = -1;
+                return false;
+            }
+            panel.Open(dialogueInteraction, source: source, counter: shop);
+            PlaceRecommendation(source.Rect);
+            return true;
+        }
+
+        internal void PlaceRecommendation(RectTransform dialogue)
+        {
+            var panel = views["shop"].Rect;
+            panel.localScale = Vector3.one * RecommendationScale;
+            panel.anchoredPosition = dialogue.anchoredPosition + Vector2.down *
+                (dialogue.rect.height * .5f + 12 + StockHeight * RecommendationScale * .5f);
+        }
+
+        internal void CloseRecommendation()
+        {
+            if (!Recommending) return;
+            recommendationCounter = -1;
+            HideWindow("shop", false);
+            HideItemTooltip();
+        }
+
         private bool FreeToListen()
         {
             var worker = game.Worker;
@@ -31,7 +71,8 @@ namespace Workerborn
             {
                 var visit = market.visits[i];
                 int shop = state.CustomerAt(i, game.LegendPlayerId);
-                if (shop < 0 || greetedEra == state.Era && greetedVisitor == i && greetedDeparture == visit.departed ||
+                if (shop < 0 || CustomerDialogue.Voices[i].Style(visit) != ShoppingStyle.ApproachClerk ||
+                    greetedEra == state.Era && greetedVisitor == i && greetedDeparture == visit.departed ||
                     state.WorldMinute - visit.departed >= MarketState.Checkout - 6 ||
                     !game.PlayerPoint.Within(state.WorkPoint(MarketState.Site(shop)), 3.25f)) continue;
                 var customer = game.Shopper(i);

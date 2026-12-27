@@ -165,9 +165,11 @@ namespace Workerborn
                 best = shop;
                 priority = rank;
             }
-            if (best < 0) return goal;
+            if (best < 0 || MarketState.Site(best) == goal.Site) return goal;
+            // The work can move to a busier stall. Its original adviser still
+            // owns the journal quotation, even when a player is staffing it.
             return new(goal.Id, MarketState.Site(best), Craft.Service, goal.Icon, goal.Title,
-                market.Keeper(best), goal.Line, goal.Verb);
+                goal.Speaker, goal.Line, goal.Verb, goal.Goal, goal.Alternative);
 
             bool CanFill(int i) => market.stock[i].shelf < MarketState.Slots && market.stock[i].store > 0;
         }

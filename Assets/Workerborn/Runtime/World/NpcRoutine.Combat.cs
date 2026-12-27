@@ -56,7 +56,7 @@ namespace Workerborn
                 // Only an encounter which was announced as a concern has
                 // a resolution line, and never on the very next frame.
                 if ((announcedCombat || announcedRetreat) && Time.time - combatBeganAt >= 4f)
-                    SpeakCombat(npc.Definition.CombatEnd, "당분간은 조용하겠지.", "휴, 이제 숨을 돌려도 되겠어.");
+                    SpeakCombat(npc.Definition.CombatEnd);
                 combatEnemy = null;
                 retreating = announcedCombat = announcedRetreat = false;
                 disengagedAt = -1f;
@@ -79,7 +79,7 @@ namespace Workerborn
                 {
                     announcedCombat = true;
                     nextCombatRemark = Time.time + 60f;
-                    SpeakCombat(npc.Definition.CombatStart, "아직 위험하니 조심해야겠어.", "이대로 지나칠 수는 없겠네.");
+                    SpeakCombat(npc.Definition.CombatStart);
                 }
             }
             if (!character.EnsureNavigation() || character.IsStandingUp)
@@ -106,7 +106,7 @@ namespace Workerborn
                     {
                         announcedRetreat = true;
                         nextCombatRemark = Time.time + 60f;
-                        SpeakCombat(npc.Definition.CombatRetreat, "무리하지 말고 거리를 벌려야겠어.", "숨을 돌릴 곳을 찾아야지.");
+                        SpeakCombat(npc.Definition.CombatRetreat);
                     }
                 }
                 if (Time.time >= nextRetreatCheck)
@@ -132,19 +132,11 @@ namespace Workerborn
             return true;
         }
 
-        private void SpeakCombat(string authored, string alternative, string third)
+        private void SpeakCombat(string line)
         {
-            var lines = new[] { authored, alternative, third };
-            int start = Random.Range(0, lines.Length);
-            for (int i = 0; i < lines.Length; i++)
-            {
-                string line = lines[(start + i) % lines.Length];
-                if (string.IsNullOrWhiteSpace(line) || line == lastCombatRemark)
-                    continue;
-                lastCombatRemark = line;
-                game.Hud.SayNearbyCharacter(character, line);
-                return;
-            }
+            if (string.IsNullOrWhiteSpace(line) || line == lastCombatRemark) return;
+            lastCombatRemark = line;
+            game.Hud.SayNearbyCharacter(character, line);
         }
     }
 }

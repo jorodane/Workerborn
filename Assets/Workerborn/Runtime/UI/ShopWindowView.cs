@@ -23,6 +23,14 @@ namespace Workerborn
         [SerializeField]
         private ShopSellTarget sellTarget;
         private ConversationInteraction interaction;
+        private Vector2 normalHeading;
+        private Color normalHeadingColor;
+        private Material normalHeadingMaterial;
+        private float normalViewportHeight;
+        private ConversationWindowView source;
+        private int selection = -1;
+        private int firstPrice, secondPrice, priceDay;
+        private bool Picking => source != null;
         private bool readOnly;
         private GridInventory shownPersonalStock;
         private int shownStockVersion;
@@ -32,12 +40,17 @@ namespace Workerborn
         private readonly List<(UiItemView Item, InventoryEntry Placement)> tiles = new List<(UiItemView, InventoryEntry)>();
         private readonly List<RectTransform> cells = new List<RectTransform>();
         private Vector2 laidOutSize;
-        private GridInventory LiveStock => interaction.Counter >= 0 ? interaction.CounterStock() : interaction.IsObserved ? interaction.ObservedShopStock :
+        private GridInventory LiveStock => Picking ? interaction.CounterStock(selection) :
+            interaction.Counter >= 0 ? interaction.CounterStock() : interaction.IsObserved ? interaction.ObservedShopStock :
             interaction.Partner != null && !interaction.Partner.IsReplica
                 ? interaction.Partner.CharacterState.PersonalShopCatalog : null;
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
+            normalHeading = speaker.rectTransform.anchoredPosition;
+            normalHeadingColor = speaker.color;
+            normalHeadingMaterial = speaker.fontSharedMaterial;
+            normalViewportHeight = viewport.rect.height;
             leave.onClick.AddListener(hud.TryLeaveDialogue);
             DisableButtonSelection(leave);
             lockedIcon = sharingIcon.sprite;
@@ -49,20 +62,40 @@ namespace Workerborn
             DisableButtonSelection(sharing);
         }
 
-        internal void Open(ConversationInteraction current, bool readOnly = false)
+        internal void Open(ConversationInteraction current, bool readOnly = false,
+            ConversationWindowView source = null, int counter = -1)
         {
-            if (interaction != current || this.readOnly != readOnly)
+            bool rebuild = interaction != current || this.readOnly != readOnly || this.source != source ||
+                selection != counter || source != null;
+            interaction = current;
+            this.readOnly = readOnly;
+            this.source = source;
+            selection = counter;
+            if (rebuild)
             {
-                interaction = current;
-                this.readOnly = readOnly;
-                BuildStock();
+                if (!readOnly)
+                {
+                    speaker.rectTransform.anchoredPosition = Picking ? Vector2.down * 22 : normalHeading;
+                    speaker.fontSharedMaterial = Picking ? speech.fontSharedMaterial : normalHeadingMaterial;
+                    speaker.color = Picking ? new Color32(32, 62, 72, 255) : normalHeadingColor;
+                    Rect.localScale = Vector3.one;
+                    speech.text = "";
+                    if (!Picking)
+                    {
+                        viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, normalViewportHeight);
+                        Rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 306f);
+                    }
+                }
+                // In selection mode Refresh first captures the quote, then builds once.
+                if (Picking) shownPersonalStock = null;
+                else BuildStock();
             }
             frame.SetActive(!readOnly);
             speaker.gameObject.SetActive(!readOnly);
-            speech.gameObject.SetActive(!readOnly);
-            leave.gameObject.SetActive(!readOnly);
+            speech.gameObject.SetActive(!readOnly && !Picking);
+            leave.gameObject.SetActive(!readOnly && !Picking);
             SetBodyInputEnabled(!readOnly);
-            sellTarget.Hud = readOnly || !interaction.CanSellToPartner ? null : Hud;
+            sellTarget.Hud = readOnly || Picking || !interaction.CanSellToPartner ? null : Hud;
             Refresh();
             if (!readOnly)
                 LayoutWindow();
@@ -86,10 +119,23 @@ namespace Workerborn
             if (interaction == null || !interaction.IsActive)
                 return;
             var live = LiveStock;
-            sharing.gameObject.SetActive(!readOnly && interaction.Partner != null && !interaction.StoryLocked);
+            sharing.gameObject.SetActive(!readOnly && !Picking && interaction.Partner != null && !interaction.StoryLocked);
             sharingIcon.sprite = interaction.Shared ? unlockedIcon : lockedIcon;
-            speaker.text = interaction.SpeakerName;
-            if (!readOnly && speech.text != interaction.Line)
+            if (Picking)
+            {
+                if (Game.State.Town?.market is not MarketState market || interaction.Target == null) return;
+                speaker.text = $"{market.Title(selection)}   ·   {interaction.Target.DisplayName}에게 권할 물건";
+                int a = market.Price(2 * selection), b = market.Price(2 * selection + 1);
+                if (priceDay != Game.State.Day || a != firstPrice || b != secondPrice)
+                {
+                    firstPrice = a;
+                    secondPrice = b;
+                    priceDay = Game.State.Day;
+                    shownPersonalStock = null;
+                }
+            }
+            else speaker.text = interaction.SpeakerName;
+            if (!readOnly && !Picking && speech.text != interaction.Line)
             {
                 speech.text = interaction.Line;
                 float textHeight = Mathf.Max(22f, speech.GetPreferredValues(speech.text, Rect.rect.width - 36f, Mathf.Infinity).y);
@@ -114,11 +160,18 @@ namespace Workerborn
             shownPersonalStock = LiveStock;
             columns = shownPersonalStock?.Columns ?? ConversationSnapshot.MerchantColumns;
             shownStockVersion = shownPersonalStock?.Version ?? -1;
-            var items = shownPersonalStock ?? (interaction.IsObserved ? null : interaction.MerchantStock());
+            var items = shownPersonalStock ?? (Picking || interaction.IsObserved ? null : interaction.MerchantStock());
             if (items != null)
                 foreach (var listing in items.Entries)
                     AddTile(listing, Game.Settings.FindItem(listing.ItemId));
-            rows = Mathf.Max(readOnly ? 1 : 4, rows);
+            rows = Mathf.Max(readOnly || Picking ? 1 : 4, rows);
+            if (Picking)
+            {
+                // Keep the real grid and item footprints. Omit unused trailing rows only.
+                float height = Mathf.Min(normalViewportHeight, rows * 45f);
+                viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+                Rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height + 68f);
+            }
             for (int i = 0; i < rows * columns; i++)
             {
                 var cell = (RectTransform)Instantiate(Hud.Library.InventoryCell, stock).transform;
@@ -136,6 +189,14 @@ namespace Workerborn
             rows = Mathf.Max(rows, entry.Y + entry.Spec.Height);
             if (readOnly)
                 item.Passive();
+            else if (Picking)
+            {
+                int index = System.Array.IndexOf(MarketState.Items, entry.ItemId);
+                int who = ((MarketKeeper)interaction.Target).Neighbour;
+                var recipient = source;
+                var quote = Game.State.RecommendCommand(who, index);
+                item.Shop(Hud, () => recipient.Offer(who, index, quote));
+            }
             else
                 item.Shop(Hud, () => Hud.ClickShopItem(entry.ItemId, WorkerbornInput.Point, entry.Id));
         }
@@ -149,7 +210,7 @@ namespace Workerborn
 
         private void LayoutWindow()
         {
-            if (interaction?.HasShop == true && !IsClosing)
+            if (!Picking && interaction?.HasShop == true && !IsClosing)
                 Hud.PlaceShopUnderInventory(this);
         }
 

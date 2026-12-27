@@ -70,14 +70,16 @@ namespace Workerborn
         private int seenConversationVersion;
         private int seenSequenceLine;
         private const float ChoiceHeight = 36f;
-        private const float ChoiceGap = 8f;
-        private const float MinimumChoiceWidth = 116f;
+        private const float ChoiceGap = 10f;
+        private Image namePlate, bondIcon;
+        private UiHoverHint bondHint;
+        private const float MinimumChoiceWidth = 142f;
         private const int MaximumChoiceColumns = 3;
         private const float ChoiceOffset = 14f;
         private const float BubbleHeadGap = 16f;
-        private const float JobCardGap = 14f;
-        private const float HorizontalPadding = 16f;
-        private const float VerticalPadding = 30f;
+        private const float JobCardGap = 26f;
+        private const float HorizontalPadding = 21f;
+        private const float VerticalPadding = 32f;
         private const float MaximumWidth = 504f;
         internal bool WalkLineVisible => IsOpen && seenSequenceLine == interaction?.SequenceLineRevision &&
             !HasMorePages && body.maxVisibleCharacters >= pageEnd;
@@ -87,7 +89,7 @@ namespace Workerborn
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
-            leave.onClick.AddListener(() => hud.TryLeaveDialogue());
+            leave.onClick.AddListener(Leave);
             leave.transform.SetAsFirstSibling();
             DisableButtonSelection(leave);
             nextPage = Instantiate(dialogueChoice, navigation);
@@ -96,7 +98,8 @@ namespace Workerborn
             goBack = Instantiate(dialogueChoice, navigation);
             goBack.Bind("돌아가기", () => TryReturnFromSmallTalk());
             DisableButtonSelection(goBack.GetComponent<Button>());
-            choices.anchorMin = choices.anchorMax = navigation.anchorMin = navigation.anchorMax = new Vector2(.5f, 0);
+            choices.anchorMin = choices.anchorMax = new Vector2(.5f, 0);
+            navigation.anchorMin = navigation.anchorMax = new Vector2(.5f, 1);
             choices.anchoredPosition = navigation.anchoredPosition = Vector2.zero;
             choices.pivot = navigation.pivot = new Vector2(.5f, .5f);
             previousAnswers = Pager("◀", -1);
@@ -110,8 +113,23 @@ namespace Workerborn
             answerCounter.rectTransform.anchorMin = answerCounter.rectTransform.anchorMax = new Vector2(.5f, .5f);
             answerCounter.rectTransform.sizeDelta = new Vector2(74, 32);
             answerCounter.gameObject.SetActive(false);
-            Round(leave, "×", "대화 끝내기", new Color32(185, 64, 51, 255));
-            Round(goBack.GetComponent<Button>(), "↶", "돌아가기", new Color32(192, 109, 39, 255));
+            Round(leave, hud.Library.closeGlyph, "대화 끝내기", new Color32(204, 84, 66, 255));
+            Round(goBack.GetComponent<Button>(), hud.Library.backGlyph, "돌아가기", new Color32(64, 115, 128, 255));
+            namePlate = VillageUiElements.Panel("Name plate", speaker.transform.parent, 12, -15, 110, 36,
+                new Color32(46, 70, 87, 255), false);
+            namePlate.transform.SetSiblingIndex(speaker.transform.GetSiblingIndex());
+            Bevel(namePlate);
+            speaker.alignment = TextAlignmentOptions.Left;
+            speaker.enableAutoSizing = true;
+            speaker.fontSizeMin = 12;
+            speaker.fontSizeMax = 18;
+            speaker.textWrappingMode = TextWrappingModes.NoWrap;
+            speaker.margin = Vector4.zero;
+            speaker.rectTransform.anchorMin = speaker.rectTransform.anchorMax = Vector2.up;
+            speaker.rectTransform.pivot = new Vector2(0, .5f);
+            bondIcon = VillageUiElements.Panel("Relationship", speaker.transform.parent, 0, 0, 24, 24, Color.white);
+            bondHint = bondIcon.gameObject.AddComponent<UiHoverHint>();
+            Bevel(nextPage.GetComponent<Image>());
             lockedIcon = sharingIcon.sprite;
             sharing.onClick.AddListener(() =>
             {
@@ -134,24 +152,52 @@ namespace Workerborn
                 return control;
             }
 
-            void Round(Button button, string glyph, string hint, Color color)
+            void Round(Button button, Sprite glyph, string hint, Color color)
             {
                 var image = button.GetComponent<Image>();
-                if (image != null)
-                {
-                    image.sprite = hud.Library.SkillBalloon.GetComponent<Image>().sprite;
-                    image.type = Image.Type.Simple;
-                    image.color = color;
-                }
-                var label = button.GetComponentInChildren<TMP_Text>(true);
-                label.text = glyph;
-                label.alignment = TextAlignmentOptions.Center;
-                label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
-                label.fontSize = 21;
-                label.color = Color.white;
+                image.sprite = hud.Library.roundButton;
+                image.type = Image.Type.Simple;
+                image.color = color;
+                var label = button == leave ? leaveLabel : button.GetComponentInChildren<TMP_Text>(true);
+                label.enabled = false;
+                label.text = hint;
+                var icon = VillageUiElements.Panel("Symbol", button.transform, 0, 0, 17, 17, Color.white, false);
+                icon.sprite = glyph;
+                icon.preserveAspect = true;
+                var rect = icon.rectTransform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
+                rect.anchoredPosition = Vector2.up * 2;
                 var tip = button.GetComponent<UiHoverHint>() ?? button.gameObject.AddComponent<UiHoverHint>();
                 tip.Text = hint;
             }
+        }
+
+        private void Bevel(Image image)
+        {
+            image.sprite = Hud.Library.replyPlate;
+            image.type = Image.Type.Sliced;
+#if UNITY_2021_1_OR_NEWER
+            image.pixelsPerUnitMultiplier = 2.2f;
+#endif
+        }
+
+        private void LayoutHeading(float free)
+        {
+            int who = systemNotice || interaction.IsPeer || npc.IsRemotePlayer || interaction.HasSequence &&
+                interaction.LineActor == Game.Worker ? -1 : NeighbourNote.Index(speaker.text);
+            float extra = who >= 0 ? 57 : 30;
+            float width = Mathf.Clamp(speaker.preferredWidth + extra + 2, 80, Mathf.Max(80, free - 22));
+            if (npc.Role == VillageRole.Guide && !systemNotice)
+                namePlate.color = new Color32(58, 91, 109, 255);
+            namePlate.rectTransform.sizeDelta = new Vector2(width, 36);
+            speaker.rectTransform.anchoredPosition = new Vector2(27, -1);
+            speaker.rectTransform.sizeDelta = new Vector2(width - extra, 28);
+            bondIcon.gameObject.SetActive(who >= 0);
+            if (who < 0) return;
+            var note = Game.State.Neighbours[who];
+            Hud.Library.ShowBond(bondIcon, note.Bond);
+            bondHint.Text = $"{speaker.text}  ·  {note.Relation}";
+            bondIcon.rectTransform.anchoredPosition = new Vector2(width - 23, 11);
         }
 
         internal string SharingHint(Vector2 pointer)
@@ -399,8 +445,8 @@ namespace Workerborn
                 choiceWidth += PreferredChoiceWidth(replies[i].GetComponent<RectTransform>(), MaximumWidth) + (i == 0 ? 0f : ChoiceGap);
             for (int i = desiredColumns; i < replyCount; i++)
                 choiceWidth = Mathf.Max(choiceWidth, PreferredChoiceWidth(replies[i].GetComponent<RectTransform>(), MaximumWidth));
-            float bubbleWidth = Mathf.Clamp(Mathf.Max(preferredTextWidth + HorizontalPadding * 2f, choiceWidth), 320f, MaximumWidth);
-            float width = Mathf.Clamp(space.width - 24f, 1f, bubbleWidth);
+            float bubbleWidth = Mathf.Clamp(Mathf.Max(preferredTextWidth + HorizontalPadding * 2f, choiceWidth), 358f, MaximumWidth);
+            float width = Mathf.Clamp(space.width - 24f, 1f, Hud.Recommending ? 490f : bubbleWidth);
             float availableTextWidth = Mathf.Max(1f, width - HorizontalPadding * 2f);
             if (textWidth != availableTextWidth)
             {
@@ -413,14 +459,13 @@ namespace Workerborn
             float proseHeight = VerticalPadding * 2f + textHeight;
             float height = Mathf.Min(proseHeight, Mathf.Max(1f, space.height - replyHeight - jobHeight - below - 32f));
             Rect.sizeDelta = new Vector2(width, height);
-            speaker.rectTransform.anchoredPosition = Vector2.down * WorldNameplateView.SpeechRimInset(height);
             textArea.offsetMin = new Vector2(HorizontalPadding, VerticalPadding);
             textArea.offsetMax = new Vector2(-HorizontalPadding, -VerticalPadding);
 
             float left = space.xMin + width * .5f + 10f;
             float right = space.xMax - width * .5f - 10f;
             float bottom = space.yMin + height * .5f + replyHeight + below + 10f;
-            float top = space.yMax - height * .5f - jobHeight - 18f;
+            float top = space.yMax - height * .5f - jobHeight - 24f;
             left = Mathf.Min(left, right);
             bottom = Mathf.Min(bottom, top);
             bool tracked = TryProjectSpeaker(out var speakerPoint, out var head);
@@ -444,16 +489,17 @@ namespace Workerborn
         private static float PreferredChoiceWidth(RectTransform button, float maximum)
         {
             var label = button.GetComponentInChildren<TMP_Text>(true);
-            return Mathf.Min(maximum, Mathf.Max(MinimumChoiceWidth, (label != null ? label.GetPreferredValues(label.text).x : 0f) + 30f));
+            return Mathf.Min(maximum, Mathf.Max(MinimumChoiceWidth, (label != null ? label.GetPreferredValues(label.text).x : 0f) + 68f));
         }
 
         private float ArrangeChoices(float width, bool layout)
         {
+            if (Hud.Recommending) return Hud.RecommendationHeight;
             if (visibleChoices.Count == 0) return 0;
             int columns = Mathf.Min(MaximumChoiceColumns, Mathf.Max(1, Mathf.FloorToInt(width / 146f)));
             if (visibleChoices.Count == 4 && columns == 3) columns = 2;
             int rows = (visibleChoices.Count + columns - 1) / columns;
-            const float rowHeight = 42f;
+            const float rowHeight = 46f;
             float bottom = ChoiceOffset + rows * (rowHeight + ChoiceGap);
             bool paged = AnswerPages > 1;
             if (layout)
@@ -480,15 +526,24 @@ namespace Workerborn
 
         private void LayoutChoices()
         {
+            if (Hud.Recommending) Hud.PlaceRecommendation(Rect);
             ArrangeChoices(Rect.rect.width, true);
-            float x = Rect.rect.width * .5f - 10;
+            float x = Rect.rect.width * .5f - 12;
             foreach (var control in visibleNavigation)
             {
-                float w = control == nextPage.transform ? 68 : 28;
-                control.sizeDelta = new Vector2(w, 28);
-                control.anchoredPosition = new Vector2(x - w / 2, 12);
+                bool pageButton = control == nextPage.transform;
+                float w = pageButton ? 68 : 34;
+                control.anchorMin = control.anchorMax = control.pivot = new Vector2(.5f, .5f);
+                control.sizeDelta = new Vector2(w, pageButton ? 34 : 38);
+                control.anchoredPosition = new Vector2(x - w * .5f, -3);
                 x -= w + 6;
             }
+            if (sharing.gameObject.activeSelf)
+            {
+                ((RectTransform)sharing.transform).anchoredPosition = new Vector2(x - Rect.rect.width * .5f - 13, -4);
+                x -= 31;
+            }
+            LayoutHeading(x + Rect.rect.width * .5f);
             if (jobInfo.activeSelf)
                 ((RectTransform)jobInfo.transform).anchoredPosition = Vector2.up * JobCardGap;
         }
@@ -502,6 +557,7 @@ namespace Workerborn
             button.localScale = Vector3.one * Mathf.LerpUnclamped(.18f, 1f, pop);
             button.anchoredPosition = Vector2.LerpUnclamped(start, destination, pop);
             if (customerChoice != null && button == customerChoice.rectTransform) AnimatePress(button);
+            else if (button.TryGetComponent<DialogueChoiceFeedback>(out var feedback)) feedback.Animate(button);
         }
 
         private void ShowPageChoices()
@@ -558,29 +614,46 @@ namespace Workerborn
                 DisableButtonSelection(view.GetComponent<Button>());
                 view.gameObject.SetActive(false);
                 var caption = view.GetComponentInChildren<TMP_Text>(true);
-                caption.margin = new Vector4(24,0,6,0);
+                caption.alignment = TextAlignmentOptions.Center;
+                caption.rectTransform.offsetMin = new Vector2(0, 4);
+                caption.rectTransform.offsetMax = Vector2.zero;
+                Bevel(view.GetComponent<Image>());
+                view.gameObject.AddComponent<DialogueChoiceFeedback>();
+                var disc = VillageUiElements.Panel("Choice number rim", view.transform, 0, 0, 25, 28,
+                    new Color32(56, 90, 106, 255), false);
+                disc.sprite = Hud.Library.roundButton;
+                disc.rectTransform.anchorMin = disc.rectTransform.anchorMax = disc.rectTransform.pivot = new Vector2(0, .5f);
+                disc.rectTransform.anchoredPosition = new Vector2(8, 2);
                 var ordinal = Instantiate(caption,view.transform);
                 ordinal.name = "Answer number";
                 ordinal.text = (replyCount + 1).ToString();
                 ordinal.margin = Vector4.zero;
-                ordinal.fontSize = 15;
+                ordinal.color = Color.white;
+                ordinal.fontSize = 14;
                 ordinal.enableAutoSizing = false;
                 ordinal.raycastTarget = false;
                 ordinal.alignment = TextAlignmentOptions.Center;
                 ordinal.rectTransform.anchorMin = ordinal.rectTransform.anchorMax = new Vector2(0,.5f);
                 ordinal.rectTransform.pivot = new Vector2(0,.5f);
-                ordinal.rectTransform.anchoredPosition = Vector2.right*3;
+                ordinal.rectTransform.anchoredPosition = new Vector2(10, 3);
                 ordinal.rectTransform.sizeDelta = new Vector2(21,30);
                 replies.Add(view);
             }
             var reply = replies[replyCount++];
-            if (reply.transform.Find("Product") is { } product) product.gameObject.SetActive(false);
-            reply.transform.Find("Answer number").gameObject.SetActive(true);
-            reply.GetComponent<Image>().color = dialogueChoice.GetComponent<Image>().color;
+            bool trade = text is "판촉하기" or "같이 골라주기" or "거래하기";
+            reply.GetComponent<Image>().color = trade ? new Color32(255, 214, 137, 255) : new Color32(255, 249, 226, 255);
+            var button = reply.GetComponent<Button>();
+            var colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color32(229, 255, 249, 255);
+            colors.pressedColor = new Color32(206, 231, 221, 255);
+            colors.fadeDuration = .12f;
+            button.colors = colors;
             var label = reply.GetComponentInChildren<TMP_Text>(true);
             if (label != null)
             {
-                label.margin = new Vector4(24, 0, 6, 0);
+                label.margin = new Vector4(34, 0, 34, 0);
+                label.alignment = TextAlignmentOptions.Center;
                 label.textWrappingMode = TextWrappingModes.NoWrap;
                 label.enableAutoSizing = true;
                 label.fontSizeMin = 10f;
@@ -599,7 +672,6 @@ namespace Workerborn
             speaker.text = npc.DisplayName;
             speaker.richText = false;
             body.richText = !interaction.IsPeer;
-            leaveLabel.text = "×";
             var state = Game.State;
             var job = Game.JobFor(npc);
             jobWasOpen = job?.IsOpen(state) == true;
@@ -708,7 +780,7 @@ namespace Workerborn
                     {
                         replyCount = 0;
                         Offer("다녀올게", "hunt");
-                        ShowLine("나도 같이 가고 싶지. 그런데 밤새 불씨가 몇 번이나 꺼질 뻔했어. 난 나뭇가지를 모아야 해. 부탁할게.");
+                        ShowLine("나야 사슴이랑 달리기 한번 하고 싶지. 근데 어젯밤 불씨가 두 번이나 죽을 뻔했거든. 내가 땔감을 맡을게. 부탁한다.");
                     });
                     Offer("다녀올게", "hunt");
                     ShowLine("어젯밤에 잠깐 눈을 떴는데, 언덕 너머로 사슴 떼가 지나가더라. 내 단검을 빌려줄게. 두 마리만 잡아 올 수 있을까?");
@@ -726,7 +798,7 @@ namespace Workerborn
                 if (!camp.barracks)
                 {
                     Offer("같이 짓자", "barracks");
-                    ShowLine("밤새 다들 바람을 맞았어. 기둥이랑 천은 손질해 뒀으니 막사를 올리자. 침낭 옆에 짐을 놓고, 등잔은 탁자에, 외투는 벽에 걸면 돼.");
+                    ShowLine("어젯밤엔 네 번을 깼어. 돌아누울 때마다 누가 떨고 있더라. 오늘은 기둥을 세우고 천을 씌워서 넷 다 바람을 피하자.");
                 }
                 else if (camp.ReadyForLight && !camp.logging)
                 {
@@ -748,10 +820,10 @@ namespace Workerborn
                 if (!camp.kitchen)
                 {
                     Offer("같이 해 보자", "kitchen");
-                    ShowLine("도마랑 식탁을 꺼냈는데 어디에 둬야 할지 모르겠어. 내가 지켜볼 테니 세 가지를 만들어 볼래? 재료는 상자에 있어.");
+                    ShowLine("도마에서 칼 소리가 날 때마다 뜨거운 솥 옆을 비집고 지나가게 돼. 네가 세 가지를 끓여 볼래? 어디서 길이 엉키는지 옆에서 볼게.");
                 }
-                else ShowLine(camp.relocate ? camp.courses == 1 ? "식재 상자를 도마 옆으로 옮겨 볼까?" :
-                    "뜨거운 걸 멀리 들고 가면 위험해. 식탁을 솥 가까이 옮기자." :
+                else ShowLine(camp.relocate ? camp.courses == 1 ? "도마에 칼 내려놓는 소리만 벌써 몇 번째야. 식재 상자를 바로 옆으로 옮겨 볼까?" :
+                    "조금 전에도 뜨거운 국물이 찰랑했어. 식탁을 솥 가까이 옮기자." :
                     $"상자에서 재료를 꺼내 도마에서 썰고 물 300 mL랑 끓여 봐. {camp.CourseName} 한 그릇을 식탁에 놓아 줘.");
             }
             else return false;
@@ -786,7 +858,7 @@ namespace Workerborn
             if (canTrade && !shopOffered && !Game.State.IsRefugeePartyBeforeCamp(VillagePrototype.SubjectId(npc)))
                 Reply("거래하기", () => Hud.OpenShop(npc));
             if (CompanionIndex >= 0 || HasSmallTalk(SmallTalkTopic.Wellbeing) || HasSmallTalk(SmallTalkTopic.Rumors))
-                Reply("잡담 나누기", () =>
+                Reply("대화하기", () =>
                 {
                     smallTalkOpen = true;
                     Refresh();
@@ -802,7 +874,6 @@ namespace Workerborn
                     Reply(label, () => AskNeighbour(who, kind));
                 Ask("안부 묻기", NeighbourTopic.CatchUp);
                 Ask("주변 소문", NeighbourTopic.Rumour);
-                if (Game.State.Town.market != null) Ask("요즘 유행", NeighbourTopic.Fashion);
                 if (Game.State.Neighbours[who].Familiar && Game.State.Rules.FavouriteFoods.ContainsKey(who))
                     Ask("좋아하는 음식", NeighbourTopic.Meal);
                 return;
@@ -815,10 +886,7 @@ namespace Workerborn
         {
             if (!IsOpen || !smallTalkOpen || interaction.HasSequence)
                 return false;
-            smallTalkOpen = false;
-            neighbourPage = NeighbourPage.Main;
-            neighbourReply = null;
-            Refresh();
+            GoTo(neighbourPage == NeighbourPage.Tastes ? NeighbourPage.Talk : NeighbourPage.Main, null);
             return true;
         }
 
@@ -956,7 +1024,7 @@ namespace Workerborn
                     return prose;
                 case DialogueAction.Rest:
                     if (!Game.CanEnterGuestRoom(npc))
-                        return "여관 안에서 이야기해 주면 방을 안내해 줄게.";
+                        return npc.Definition.Speech.lodging;
                     Reply("내 방으로 들어간다", () => Game.EnterGuestRoom(npc));
                     return prose;
                 case DialogueAction.Rebirth:
@@ -984,7 +1052,10 @@ namespace Workerborn
             if (job == null)
                 return prose;
             if (!job.IsAvailable(s))
-                return "일터가 준비되면 여기에서 일자리를 안내합니다.";
+            {
+                if (npc.Role == VillageRole.NoticeBoard) return "아직 게시된 일감이 없습니다.";
+                return npc.Definition.Speech?.notReady;
+            }
             var record = s.JobRecord(job.Id);
             bool active = record?.status == JobStatus.Active;
             bool workedToday = record?.day == job.ScheduleDay(s);
@@ -1004,14 +1075,14 @@ namespace Workerborn
             if (npc.Role == VillageRole.NoticeBoard)
                 return prose;
             if (active)
-                Reply("납품한다", () => Respond(() => Game.Perform(() => s.TryDeliverJob(job.Id)), "잘 받았어. 오늘 일은 여기까지야. 고마워."),
+                Reply("납품한다", () => Respond(() => Game.Perform(() => s.TryDeliverJob(job.Id)), npc.Definition.Speech.workDone),
                     !jobWasOpen ? "지금은 납품 시간이 아니다." :
                     s.Inventory.AvailableCount(job.ItemId) < record.quantity ? "납품할 물품이 부족하다." : null);
             else if (!closed && jobWasOpen)
                 Reply("일을 맡는다", () => Respond(() => Game.Perform(() => s.TryAcceptJob(job.Id)),
-                    string.IsNullOrEmpty(job.DocumentItemId) ? "마감 시간 전에 다시 와 줘." : "계약서를 챙겨 가. 마감 시간 전에 다시 와 줘."),
+                    string.IsNullOrEmpty(job.DocumentItemId) ? npc.Definition.Speech.takeWork : npc.Definition.Speech.contract),
                     s.HasOtherActiveJob(job.Id) ? "먼저 맡은 일을 마쳐야 한다." : null);
-            return closed ? "오늘 일은 마감했어. 내일 다시 들러 줘." : prose;
+            return closed ? npc.Definition.Speech.closed : prose;
         }
 
         private string RebirthResponse(VillageState s, string prose)

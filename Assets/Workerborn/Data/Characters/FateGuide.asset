@@ -40,6 +40,14 @@ MonoBehaviour:
   toonPalette: {fileID: 0}
   run: {fileID: 1827226128182048838, guid: 6a7d7d61145c8194fbba9ce8b5f88210, type: 3}
   useP09: 1
-  p09Look: {body: 0, hair: 12, outfit: 6, face: 2}
+  p09Look:
+    body: 0
+    hair: 12
+    outfit: 9
+    face: 2
+    hairTint: 15721162
+    hairAccentTint: 16772539
+    browTint: 10057568
+    eyeTint: 5414304
   rightHandSocket: Weapon_Target_Hand_R
   leftHandSocket: Weapon_Target_Hand_L

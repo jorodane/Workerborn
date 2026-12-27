@@ -56,8 +56,9 @@ namespace Workerborn
                 hud.IsDialogueOpen || IsWorldTransitioning) yield break;
             bool agreed = resident.Definition != null && resident.Definition.AcceptsCarry &&
                 person.Conversation == null && person.CombatThreat == null && NpcQuestState(person.CharacterId) == null;
-            hud.ShowToast(agreed && worker.Lift(person) ? $"{resident.DisplayName}  ·  응, 부탁할게." :
-                $"{resident.DisplayName}  ·  괜찮아. 지금은 내가 걸을게.");
+            var lines = resident.Definition?.Speech;
+            string reply = agreed && worker.Lift(person) ? lines?.ride : lines?.walk;
+            if (!string.IsNullOrWhiteSpace(reply)) hud.SayNearbyCharacter(person, reply);
         }
 
         internal enum WalkTask { None, Follow, Return, Lift, PrepareSite, Lower, MovingPassenger }

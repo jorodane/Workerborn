@@ -14,6 +14,28 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: lena
   displayName: 레나
+  speech:
+    eat: "조금 식었어도 맛은 괜찮네."
+    hungry: "내 끼니도 좀 챙겨야겠어."
+    gather: "{item} 몇 개만 더 챙겨야겠네."
+    rest: "여기서 잠깐 앉았다 가자."
+    seekSupply: "{item} 사러 나갔다 올게."
+    noFood: "남은 음식이 없구나. 가까운 데부터 알아보자."
+    contribute: "여분을 가져다 두면 누군가는 쓰겠지."
+    cold: "따뜻한 데서 발 좀 녹여야겠다."
+    hot: "시원한 바람이 들어오는 자리가 없을까?"
+    askToTrade: "잠시 실례할게. 물건 좀 보러 왔어."
+    examine: "{item} 하나 보려고 하는데…"
+    thank: "고마워. 찾던 걸 바로 구했네."
+    leave: "나중에 천천히 다시 들러야겠다."
+    offer: "고르는 동안 여기서 기다릴게."
+    ride: "조금만 업어 주겠니? 고마워."
+    walk: "괜찮아. 함께 천천히 걷자."
+    lodging: "방 열쇠를 안에 두고 왔네. 같이 들어갈까?"
+  wakeRemark: "잠이 들었나 봐. 혹시 방이 불편하니?"
+  combatStart: "위험해! 문 안쪽으로 들어가!"
+  combatRetreat: "안전한 곳으로 먼저 가자."
+  combatEnd: "이제 문을 열어도 되겠네."
   occupation: 여관 주인
   role: 2
   appearance: {fileID: 11400000, guid: d9ca2b88fd4f50febd7e846d65f10e43, type: 2}

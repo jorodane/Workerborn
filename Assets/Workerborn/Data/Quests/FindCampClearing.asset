@@ -117,32 +117,32 @@ MonoBehaviour:
         carrier: ''
       lines:
       - partnerSpeaks: 1
-        text: 왔구나! 한참을 불러도 대답이 없어서 다시 올라가려던 참이야.
+        text: 하나, 둘, 셋… 넷. 이제야 넷이네. 안 오면 내가 다시 올라갈 참이었어.
         gesture: 0
       - partnerSpeaks: 0
         text: 미안해. 바위 뒤에서 잠깐 숨을 돌렸는데, 길을 잘못 들었나 봐.
         gesture: 0
       - partnerSpeaks: 0
         speakerId: camphunter
-        text: 키어런이 끝까지 기다리자고 했어. 휘파람 소리가 들렸다나?
+        text: 아까 저 바위 틈에서 휘파람 소리가 났어. 짧게 두 번, 길게 한 번.
         gesture: 0
       - partnerSpeaks: 0
         speakerId: campwoodcutter
-        text: 넌 어릴 때도 길을 잃으면 꼭 그렇게 휘파람을 불었잖아.
+        text: 거봐. 나야 몰라도 저 엉터리 휘파람을 니브가 못 알아듣겠어?
         gesture: 0
       - partnerSpeaks: 0
         text: 나 오늘은 안 불었는데… 바람이었나?
         gesture: 0
       - partnerSpeaks: 0
         speakerId: camphunter
-        text: 어쩐지. 옛날엔 그 소리만 나면 온 동네 개들이 다 짖었잖아.
+        text: 그러게. 옛날엔 네가 휘파람을 불면 온 동네 개들이 따라 울었는데.
         gesture: 0
       - partnerSpeaks: 1
         text: 키어런, 왜 자꾸 발을 끌어? 이리 와. 내 팔 잡아.
         gesture: 0
       - partnerSpeaks: 0
         speakerId: campwoodcutter
-        text: 괜찮아. 잠깐… 발이, 내 맘대로 안…
+        text: 왼발이 먼저 집에 갔나 봐. 잠깐만… 오른발도…
         gesture: 0
       - partnerSpeaks: 1
         text: 키어런! …숨은 쉬어. 내가 업을게. 넌 니브 곁에 있어 줘.

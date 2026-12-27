@@ -14,6 +14,27 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   id: campcook
   displayName: 모이라
+  speech:
+    eat: "하나, 둘, 셋… 아, 내 몫을 또 빼먹었네."
+    hungry: "저녁까지 몇 끼가 모자라지? 내가 좀 구해 올게."
+    gather: "{item} 한 묶음 더. 혹시 늦게 오는 사람이 있을지 모르잖아."
+    rest: "여기 앉으면 다들 어디 있는지 보이겠어."
+    seekSupply: "수첩에 적어 뒀는데… 그래, {item} 먼저."
+    noFood: "빈 솥을 걸어 둘 순 없지. 먹을 걸 찾으러 가자."
+    contribute: "내 몫을 조금 덜면 한 사람은 더 먹겠네."
+    cold: "손가락 열 개, 발가락 열 개. 다 녹이고 가야지."
+    hot: "한낮엔 나도 그늘에서 쉬어야겠어. 그래야 남도 쉬지."
+    askToTrade: "지금 잠깐 괜찮아? 장 볼 게 좀 있어."
+    examine: "{item}… 우리한테 얼마나 더 있어야 할까?"
+    thank: "잘 받았어. 이걸로 한시름 놓겠네."
+    leave: "집에 남은 게 얼만지 먼저 세어 보고 올게."
+    offer: "따로 챙겨 둔 건 빼 놨어. 여기 있는 건 골라도 돼."
+    ride: "…나도 가끔은 기대도 되겠지? 부탁할게."
+    walk: "난 맨 뒤에서 갈게. 빠진 사람이 없는지 봐야지."
+  wakeRemark: "누가 안 돌아왔어? …다 있구나. 무슨 일이야?"
+  combatStart: "넌 뒤쪽을 봐! 앞은 내가 맡을게."
+  combatRetreat: "다 같이 물러나! 마지막 한 명까지 보고 갈 거야."
+  combatEnd: "하나, 둘… 다들 있지? 다친 데부터 보여 줘."
   occupation: 캠프 대표 · 조리와 시설 관리
   role: 6
   appearance: {fileID: 11400000, guid: d9ca2b88fd4f50febd7e846d65f10e43, type: 2}
@@ -47,12 +68,8 @@ MonoBehaviour:
     sociability: 1.45
     preferredRestDistance: 1.6
     standDuringBreaks: 0
-  wakeRemark: "일어났어. 캠프에 무슨 일 있어?"
   travellingGreeting: 잠깐, 발밑 조심해. 이 근처에 바람을 피할 만한 곳이 있는지 같이 보자.
   clearingGreeting: 내가 둘을 살필게. 불을 피울 마른 나뭇가지부터 구하자.
-  combatStart: "다들 물러나! 내가 막을게."
-  combatEnd: "다친 사람이 없는지 살펴봐야겠어."
-  combatRetreat: "부상부터 돌보고 다시 정리하자."
   dailySchedule:
   - activity: 6
     facility: {fileID: 11400000, guid: d2cc4560e6885464b64aa531db148909, type: 2}

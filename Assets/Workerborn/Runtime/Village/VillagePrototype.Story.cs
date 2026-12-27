@@ -230,8 +230,29 @@ namespace Workerborn
                 yield break;
             string subject = SubjectId(npc);
             if (state.TownActive)
+            {
+                // The three survivors meet the returned traveller as a newcomer.
+                // A greeting is a fallback so a quest can still open first.
+                int companion = NeighbourNote.Companion(subject);
+                if (companion >= 0)
+                {
+                    bool known = state.Neighbours[companion].Known;
+                    string welcome = subject switch
+                    {
+                        "campcook" => known ? "거기 서 있으면 네 몫을 또 빼고 세잖아. 이리 와서 앉아." :
+                            "갈 곳이 없어서 왔니? 잠깐, 자리부터 세어 볼게. 한 사람은 더 누울 수 있겠다.",
+                        "campwoodcutter" => known ? "딱 잘 왔어. 내 농담을 들어 줄 나무가 다 떨어졌거든." :
+                            "길 잃고 여기까지 왔어? 나도 그랬는데 어쩌다 보니 눌러살게 됐네. 키어런이야.",
+                        "camphunter" => known ? "걸음만 듣고도 누군지 알겠어. 오늘은 어디까지 다녀왔어?" :
+                            "처음 듣는 발소린데… 이상하네. 왜 이렇게 반가울까? 난 니브야.",
+                        _ => null
+                    };
+                    if (welcome != null)
+                        yield return (new DialogueTopicDefinition { action = DialogueAction.Greeting, text = welcome }, false);
+                }
                 foreach (var topic in VillageStories(subject, state))
                     yield return (topic, false);
+            }
             if (subject == story.campLeaderId && state.IsPrologue)
             {
                 if (!state.CampArrivalComplete)
@@ -281,13 +302,13 @@ namespace Workerborn
             {
                 string next = state.EraGoal?.workshop == true ? state.Era switch
                 {
-                    2 => "들리니? 네가 고른 터에서 망치 소리가 들려오는구나. 두 해 동안 새벽마다 도란이 문을 열었지.\n<page>\n이번에는 너도 그 소리를 내는 법을 배워 보렴. 하루를 아낀 손으로 사람들은 무엇을 만들까?",
-                    3 => "세라가 옷 가게를 열던 날이었단다. 밤새 쏟아진 비로 개울이 넘쳤지.\n<page>\n세라는 옷을 걸 자리에 젖은 이불부터 널었어. 밤새 깨어 있던 사람들에게 먹을 걸 좀 구해 주겠니?",
-                    4 => "그 처마 밑에 가게가 세 곳이나 생겼어. 빵 냄새가 여기까지 날 것 같구나.\n<page>\n이번엔 사람들 이야기에 귀를 기울여 보렴. 어제까지 찾던 옷도 오늘은 달라질 수 있으니까.",
-                    5 => "네가 떠난 뒤 모이라가 고개에 길을 냈단다. 들판에 등불이 하나씩 늘더구나.\n<page>\n바람 소리밖에 없던 들에서 이젠 누가 밥 짓는 냄새를 맡고 돌아올까? 하람이 짐을 묶고 널 기다리는구나.",
-                    6 => "네가 맡긴 항구가 완성됐단다. 새벽이면 이솔이 잔교에 낚싯대를 늘어놓지.\n<page>\n썰물에 드러나는 섬에선 오래전부터 누군가 물때를 적어 왔단다. 여울이 보여 주고 싶은 게 있다더구나.",
+                    2 => "네 손에 남은 온기가 여기까지 전해지는구나. 저 아래 도란이 새벽마다 불을 지펴 온 지도 벌써 두 해란다.\n<page>\n이번엔 네 손으로 쇠를 두드려 보겠니? 사람들이 일을 일찍 마치고 돌아오면, 아이들을 안아 줄 저녁이 조금 더 길어지겠지.",
+                    3 => "세라가 가게 문을 열던 밤에 개울이 넘쳤단다. 많이 놀랐지? 다행히 세라는 무사해. 새 옷을 걸 자리에 이웃들의 젖은 이불을 널고 있구나.\n<page>\n저 아이도 밤새 한술 못 떴을 텐데… 내려가거든 세라와 함께 따뜻한 밥부터 나눠 먹으렴.",
+                    4 => "그날 이불을 널었던 처마가 보이니? 이제 그 아래 가게가 셋이나 들어섰단다. 사람들 웃음소리에 나도 자꾸 귀를 기울이게 되는구나.\n<page>\n저마다 가슴에 품고 온 이야기가 있겠지. 그중엔 네 안부가 궁금해 온 이도 있을 거란다.",
+                    5 => "한때는 눈이 무릎까지 차던 고개였지. 이제 모이라가 길을 내어 저 들에도 저녁마다 등불이 켜지는구나.\n<page>\n저기 길 끝에 자꾸 뒤를 돌아보는 사람이 보이니? 하람이란다. 먼 길을 떠날 때 누군가 곁에 있으면 참 든든하지.",
+                    6 => "저 물가를 기억하니? 이제는 배들이 긴 밤을 편히 쉬어 가는 항구가 되었단다. 새벽마다 이솔이 낚싯대를 들고 제일 먼저 나오는구나.\n<page>\n물이 빠지면 저 너머 섬에 길이 열린다지. 여울과 함께 다녀오렴. 아무리 멀리 가도 네가 돌아올 곳은 여기 있단다.",
                     _ => story.guide
-                } : "훌륭하구나. 그대가 마련한 것은 다음 세대를 살아갈 이들의 힘이 되었단다.\n<page>\n다음 시대에 필요한 일이 무엇인지 함께 살펴보자.";
+                } : "애썼구나. 네가 돌아오면 꼭 이 말을 먼저 해 주고 싶었단다.\n<page>\n이리 오렴. 네가 떠난 뒤 그곳에서 어떤 꽃이 피었는지 함께 보자꾸나.";
                 yield return (new DialogueTopicDefinition { action = DialogueAction.EraGuidance, text = state.ReturningFromEra ? next : story.guide }, true);
             }
 

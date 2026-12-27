@@ -1,4 +1,5 @@
 using TMPro;
+using UnityEngine.UI;
 using UnityEngine;
 
 namespace Workerborn
@@ -18,6 +19,18 @@ namespace Workerborn
         private UiListRow listRow;
         [SerializeField]
         private SkillBalloonView skillBalloon;
+        [Header("Conversations")]
+        [SerializeField] internal Sprite replyPlate, roundButton, closeGlyph, backGlyph;
+        [SerializeField] private Sprite[] bondIcons;
+
+        internal void ShowBond(Image image, int bond)
+        {
+            image.sprite = bondIcons[bond];
+            image.color = bond == 0 ? new Color32(145, 166, 180, 255) :
+                bond == 1 ? new Color32(68, 185, 168, 255) : Color.white;
+            image.preserveAspect = true;
+        }
+
         [SerializeField] private Sprite putDownIcon;
         internal Sprite PutDownIcon => putDownIcon;
         [SerializeField]

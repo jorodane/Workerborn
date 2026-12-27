@@ -78,7 +78,7 @@ namespace Workerborn
             {
                 var listing = game.State.FindPersonalShopListing(personalListing);
                 if (listing == null || !shoppingInteraction.OpenShop()) { StopPersonalShopping(); return false; }
-                shoppingInteraction.PresentLine(character, $"{listing.Spec.Name} 좀 볼게.");
+                shoppingInteraction.Examine(listing.Spec.Name);
                 shoppingInteraction.PlanChoice("구매하기", SelectionSeconds);
                 return true;
             }

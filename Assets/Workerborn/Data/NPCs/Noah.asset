@@ -14,6 +14,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: noah
   displayName: 노아
+  speech:
+    eat: "손님 뜸할 때 한입 먹어 둬야지."
+    hungry: "장을 보기 전에 배부터 채워야겠어."
+    gather: "{item} 몇 개 더 있으면 넉넉하겠군."
+    rest: "잠시 다리 좀 쉬었다 가야겠다."
+    seekSupply: "{item} 파는 곳이 아직 열려 있을 텐데."
+    noFood: "먹을 게 하나도 안 남았네. 다른 데도 들러 봐야겠어."
+    contribute: "여분은 함께 쓰도록 가져다 놓자."
+    cold: "손이 곱아서 동전도 못 세겠네."
+    hot: "지붕 아래가 좀 시원하겠지."
+    askToTrade: "무슨 물건이 들어왔나 좀 볼까?"
+    examine: "{item} 쪽이 눈에 들어오네."
+    thank: "좋은 물건 잘 샀어."
+    leave: "좀 더 생각해 보고 들를게."
+    offer: "필요하면 하나씩 꺼내서 봐도 돼."
+    ride: "그럼 잠깐 신세 좀 질게."
+    walk: "짐이 많아서 그냥 걷는 게 낫겠어."
+  wakeRemark: "무슨 소리지? 가게에 누가 왔나?"
+  combatStart: "물건은 두고 피해야겠어!"
+  combatRetreat: "일단 골목으로 피하자!"
+  combatEnd: "다행이다. 다친 덴 없어?"
   occupation: 상인
   role: 1
   appearance: {fileID: 11400000, guid: b2e360a79e9f59948308c09115d979c0, type: 2}

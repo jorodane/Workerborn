@@ -138,6 +138,11 @@ namespace Workerborn
 
         internal void TryLeaveDialogue()
         {
+            if (Recommending && views["conversation"] is ConversationWindowView source)
+            {
+                source.TryReturnFromSmallTalk();
+                return;
+            }
             if (IsShopOpen)
                 CloseDialogue(animate: true);
             else if (views.TryGetValue("conversation", out var panel) && panel is ConversationWindowView dialogue)
@@ -164,6 +169,7 @@ namespace Workerborn
                 game.State.SuspendQuestWalk(dialogueInteraction.EventQuest.Id);
                 dialogueInteraction.EndEvent();
             }
+            CloseRecommendation();
             bool wasTrading = views.TryGetValue("shop", out var shop) && shop.IsOpen;
             if (dialogueInteraction.IsPeer)
             {

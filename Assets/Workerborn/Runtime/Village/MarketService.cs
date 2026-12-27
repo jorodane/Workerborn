@@ -176,7 +176,7 @@ namespace Workerborn
             ref var p = ref posts[k];
             bool table = k == 0 && (tick / 3 + day) % 2 == 0;
             if (p.request != 0 || (tick + who) % 3 != 0) return false;
-            int i = Preference(who, k, day, date);
+            int i = ErrandItem(who, k, day, date, now);
             if (Available(i) < 1 || visits[who].purse < Price(i)) return false;
             p.request = who + 1;
             p.item = i;

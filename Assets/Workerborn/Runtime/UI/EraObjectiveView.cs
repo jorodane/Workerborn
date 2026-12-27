@@ -91,7 +91,7 @@ namespace Workerborn
             else if (s.NeedsEraGoalFromGuide)
             {
                 heading = "시대 목표";
-                text.AppendLine("운명 인도자에게 목표 받기");
+                text.AppendLine("운명의 인도자에게 목표 받기");
             }
             else if (s.EraGoal is EraGoalRule goal)
             {

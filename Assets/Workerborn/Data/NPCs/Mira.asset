@@ -14,6 +14,32 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: mira
   displayName: 미라
+  speech:
+    eat: "밭일은 새참 먹고 마저 하자."
+    hungry: "새참거리가 더 있어야겠네."
+    gather: "{item} 조금 더 모아서 한 바구니 채워야겠다."
+    rest: "허리 좀 펴고 가야지."
+    seekSupply: "장터 가는 김에 {item} 좀 사 와야겠어."
+    noFood: "마침 먹을 게 다 나갔네. 밭에 뭐가 남았나 볼까?"
+    contribute: "이만큼은 같이 써도 되겠네."
+    cold: "발이 시려서 안 되겠어. 잠깐 녹이고 올게."
+    hot: "밭둑에 그늘이 좀 졌으려나."
+    askToTrade: "혹시 지금 물건 좀 볼 수 있을까?"
+    examine: "{item} 상태가 괜찮네."
+    thank: "덕분에 잘 샀어. 다음에 또 올게."
+    leave: "오늘은 구경만 하고 갈게."
+    offer: "아침에 거둔 것부터 꺼내 놨어."
+    ride: "그럼 저 밭둑까지만 부탁해."
+    walk: "고맙지만 이 길은 걷는 게 좋아."
+    notReady: "아직 밭을 다 고르지 못했어. 심을 자리가 나면 그때 부탁할게."
+    workDone: "흙도 잘 털어 왔네. 수고했어, 이제 내가 정리할게."
+    takeWork: "해 지기 전까지만 와 주면 돼."
+    contract: "이 종이 받아 둬. 해 지기 전에 밭에서 보자."
+    closed: "오늘 거둔 건 다 묶어 뒀어. 내일 아침에 보자."
+  wakeRemark: "벌써 밭에 나갈 시간이야?"
+  combatStart: "다들 밭둑에서 떨어져!"
+  combatRetreat: "이쪽 밭을 돌아가자."
+  combatEnd: "이제 좀 안심이 돼."
   occupation: 농부
   role: 0
   appearance: {fileID: 11400000, guid: d195591d827a5f5d85db44c05d58632d, type: 2}

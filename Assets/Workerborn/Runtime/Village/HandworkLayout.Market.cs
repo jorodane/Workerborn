@@ -41,7 +41,8 @@ namespace Workerborn
                 if (note.Familiar) Bar(12, y, 586, 71, Leaf);
                 Bar(22, y, 564, 1, 0x84918d68);
                 Text(NeighbourNote.Name(i), 26, y + 6, 93, 29, 20, InkBlue, -1);
-                Text(note.Familiar ? "친해진 이웃" : "안면이 있는 사이", 120, y + 6, 210, 29, 15, Teal, -1);
+                Art.Add(new Mark(Ink.Bond, 118, y + 8, 24, 24, White, note.Bond.ToString()));
+                Text(note.Relation, 150, y + 6, 250, 29, 15, Teal, -1);
                 string details = note.Details(i);
                 if (i >= NeighbourNote.FirstCompanion && (note.facts & 1) != 0 &&
                     state.Rules.FavouriteFoods.TryGetValue(i, out string favourite))
@@ -83,7 +84,7 @@ namespace Workerborn
                 int y = 224 + 112 * shown++;
                 Bar(647, y, 495, 1, 0x84918d78);
                 Text($"{NeighbourNote.Name(i)}   ·   {state.Rules.Calendar.DateAt(notes[i].rumourDay).Title}", 647, y + 7, 494, 31, 16, Teal, -1);
-                Text(NeighbourNote.News(key), 647, y + 37, 494, 64, 18, InkBlue, -1);
+                Text(ResidentRumours.Hear(i, key), 647, y + 37, 494, 64, 18, InkBlue, -1);
                 if (shown == 3) break;
             }
             return count;

@@ -153,7 +153,7 @@ namespace Workerborn
                     PresentLine(SpeakerFor(sequence[i]), sequence[i].Text);
                     return;
                 }
-            PresentLine(Partner, "다음 대화를 기다리는 중");
+            PresentLine(Partner, string.Empty);
         }
 
         private HarvestWorker SpeakerFor(NpcConversationLine line)
@@ -272,39 +272,48 @@ namespace Workerborn
             Version++;
         }
 
+        private ResidentSpeech BuyerSpeech => Initiator != null && Initiator.TryGetComponent<VillageInteractable>(out var actor)
+            ? actor.Definition?.Speech : null;
+
+        internal void Examine(string name)
+        {
+            var buyer = BuyerSpeech;
+            PresentLine(Initiator, buyer?.WithItem(buyer.examine, name));
+        }
+
         internal void AskToTrade()
         {
-            PresentLine(Initiator, "잠깐 물건 좀 봐도 될까?");
+            PresentLine(Initiator, BuyerSpeech?.askToTrade);
             PlanChoice("거래하기", 1.65f);
         }
 
         internal void EndShoppingChoice(bool bought)
         {
             NpcChoice = null;
-            PresentLine(Initiator, bought ? "고마워. 잘 쓸게!" : "다음에 다시 올게.");
+            PresentLine(Initiator, bought ? BuyerSpeech?.thank : BuyerSpeech?.leave);
         }
 
         internal int Counter { get; private set; } = -1;
         private GridInventory displayed;
-        private int first = -1, second = -1;
+        private int first = -1, second = -1, shownCounter = -1;
         internal void MeetKeeper(int shop)
         {
             Counter = shop;
             SetStoryLock(true);
         }
 
-        internal string CounterLine => Target != null && Target.IsRemotePlayer ? game.State.Town.market.Title(Counter) :
-            Counter == 0 ? "빵을 구울 때면 저 골목 끝까지 냄새가 퍼진다니까." :
-            Counter == 1 ? "오늘 볕이 좋아서 옷이 잘 말랐어. 이쪽으로 와서 한번 대 봐." :
-            "이 그릇은 밑을 조금 더 넓게 깎았어. 이젠 탁자에서 덜 흔들릴 거야.";
+        internal string CounterLine => Target is MarketKeeper resident ? CustomerDialogue.CounterGreeting(resident.Neighbour) :
+            Target != null && Target.IsRemotePlayer ? game.State.Town.market.Title(Counter) : string.Empty;
 
-        internal GridInventory CounterStock()
+        internal GridInventory CounterStock(int recommendation = -1)
         {
-            if (!IsActive || Counter < 0 || game.State.Town?.market is not MarketState m) return null;
-            int a = m.Available(Counter * 2), b = m.Available(Counter * 2 + 1);
-            if (first != a || second != b)
+            int shop = recommendation >= 0 ? recommendation : Counter;
+            if (!IsActive || (uint)shop >= 3 || game.State.Town?.market is not MarketState m) return null;
+            int a = m.Available(shop * 2), b = m.Available(shop * 2 + 1);
+            if (shownCounter != shop || first != a || second != b)
             {
-                displayed = game.State.StockAt(Counter);
+                displayed = game.State.StockAt(shop);
+                shownCounter = shop;
                 first = a;
                 second = b;
             }
@@ -333,12 +342,12 @@ namespace Workerborn
                 Window = ConversationWindow.MerchantShop;
                 var topic = game.FindDialogueTopic(Target, DialogueAction.Shop, Initiator.CharacterState);
                 SetStoryLock(topic?.Locked == true);
-                PresentLine(Partner, topic?.text ?? "진열대에서 마음에 드는 걸 골라 봐.");
+                PresentLine(Partner, topic?.text ?? Target.Definition?.Speech.offer);
             }
             else if (Target == null && Partner != null && Partner.CharacterState.PersonalShopCatalog.Entries.Count > 0)
             {
                 Window = ConversationWindow.PersonalShop;
-                PresentLine(Partner, "진열대에서 마음에 드는 걸 골라 봐.");
+                PresentLine(Partner, string.Empty);
             }
             else
                 return false;

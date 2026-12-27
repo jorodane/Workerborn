@@ -21,6 +21,27 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: plot_merchant
   displayName: 잡화 상인
+  speech:
+    eat: "끼니부터 챙기고 다시 열자."
+    hungry: "근처에 요기할 데가 있겠지."
+    gather: "{item} 몇 개쯤 더 챙겨 둘까."
+    rest: "종일 서 있었더니 다리가 뻐근하군."
+    seekSupply: "{item} 사러 갈 시간이군."
+    noFood: "오늘은 다 팔렸다니 딴 곳에서 찾아봐야지."
+    contribute: "좀 남는데 같이 쓰면 되겠어."
+    cold: "옷깃을 세워도 춥군. 불부터 찾자."
+    hot: "해를 피할 곳을 찾아야겠어."
+    askToTrade: "잠시 구경해도 되겠습니까?"
+    examine: "{item} 좀 꺼내 주시겠습니까?"
+    thank: "잘 받았습니다. 수고하셨습니다."
+    leave: "좀 더 둘러보고 오겠습니다."
+    offer: "찾으시는 물건이 있습니까?"
+    ride: "그럼 잠깐 부탁드리겠습니다."
+    walk: "마음만 받겠습니다."
+  wakeRemark: "예? 아, 지금 일어났습니다."
+  combatStart: "조심하십시오!"
+  combatRetreat: "뒤로 물러섭시다!"
+  combatEnd: "다들 무사하십니까?"
   occupation: 상인
   role: 1
   appearance:
@@ -29,7 +50,7 @@ MonoBehaviour:
     type: 2
   dialogue:
     fileID: 11400000
-    guid: f8bddd83fdba54558bf20bf731bea3f5
+    guid: d62b3468ef604001bcb2819f48691c17
     type: 2
   job:
     fileID: 0

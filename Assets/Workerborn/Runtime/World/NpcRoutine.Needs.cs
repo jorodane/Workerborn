@@ -23,12 +23,13 @@ namespace Workerborn
             needMemory.Observe(currentNeeds, resident.WorldMinute);
         }
 
-        private bool AnnounceNeed(CharacterNeed need, params string[] alternatives)
+        private ResidentSpeech Speech => npc.Definition.Speech;
+
+        private bool AnnounceNeed(CharacterNeed need, string line)
         {
             if (PlayerEngaged || character.ObservedConversation != null ||
                 !needMemory.TryAnnounce(need, character.CharacterState.WorldMinute))
                 return false;
-            string line = alternatives.Length > 0 ? alternatives[Random.Range(0, alternatives.Length)] : need.Rule.remark;
             if (!string.IsNullOrWhiteSpace(line))
                 game.Hud.BeginNeedRemark(character, line);
             return true;
@@ -40,9 +41,7 @@ namespace Workerborn
             {
                 if (need.Rule.source is not (NeedSource.Food or NeedSource.Meal))
                     continue;
-                if (hasFood ? AnnounceNeed(need, "일단 밥부터 먹고 다시 시작하자.", "잠깐 식사를 해야겠어.", "먹을 게 남아 있어서 다행이네.")
-                    : AnnounceNeed(need, "먹을 것을 구하러 가야겠어.", "식량이 부족하니 살 수 있는 곳을 찾아보자.",
-                        "배를 채울 것을 챙겨 가지고 돌아오자."))
+                if (AnnounceNeed(need, hasFood ? Speech.eat : Speech.hungry))
                     return;
             }
         }
@@ -51,9 +50,7 @@ namespace Workerborn
         {
             foreach (var need in currentNeeds)
                 if (need.Rule.source == NeedSource.ItemReserve && need.Rule.itemId == item &&
-                    AnnounceNeed(need, $"{ItemCatalog.Get(item).Name}부터 몇 개 더 모아서 가져가야겠어.",
-                        "한 번에 넉넉히 챙겨 가면 여러 번 오갈 필요는 없겠지.",
-                        "지금 모아 두면 나중에 조금은 여유가 생길 거야."))
+                    AnnounceNeed(need, Speech.WithItem(Speech.gather, ItemCatalog.Get(item).Name)))
                     return;
         }
 
@@ -96,7 +93,7 @@ namespace Workerborn
             foreach (var need in currentNeeds)
                 if (need.Rule.source == NeedSource.Rest && need.Satisfaction < need.Rule.complainBelow)
                 {
-                    AnnounceNeed(need, "잠깐 숨을 돌리고 다시 일하자.", "앉아서 기운을 좀 되찾아야겠어.", "무리하기 전에 조금 쉬어야지.");
+                    AnnounceNeed(need, Speech.rest);
                     RestForProduction();
                     return true;
                 }
@@ -132,7 +129,7 @@ namespace Workerborn
                 requestedReserve = material;
                 merchant = seller;
                 shoppingFromPlayer = seller == null;
-                AnnounceNeed(need, $"{ItemCatalog.Get(material).Name}도 구해 놓아야겠어.", "필요한 물품을 살 수 있는 곳을 찾아보자.");
+                AnnounceNeed(need, Speech.WithItem(Speech.seekSupply, ItemCatalog.Get(material).Name));
                 return ContinueShopping() || ContinuePlayerStockShopping();
             }
             return false;
@@ -152,7 +149,7 @@ namespace Workerborn
             {
                 foreach (var need in currentNeeds)
                     if (need.Rule.source is NeedSource.Food or NeedSource.Meal &&
-                        AnnounceNeed(need, "팔고 있는 음식이 없네. 먹을 만한 것을 찾아보자.", "직접 먹을 것을 구해 와야겠어."))
+                        AnnounceNeed(need, Speech.noFood))
                         break;
             }
             else
@@ -217,7 +214,7 @@ namespace Workerborn
             }
             if (receiver == null)
                 return false;
-            AnnounceNeed(need, "내가 가진 물품도 조금 보태 둬야겠어.", "남은 것을 시설에 가져다 놓으면 도움이 되겠지.");
+            AnnounceNeed(need, Speech.contribute);
             ChangeState(RoutineState.Scheduled, activeSchedule?.Activity ?? NpcActivity.Idle, activeSchedule?.Facility);
             if (firstDoor != null)
                 firstDoor.RequestInteraction(character);
@@ -257,9 +254,9 @@ namespace Workerborn
             ChangeState(RoutineState.SeekingComfort, NpcActivity.Resting);
             bool cold = resident.OutdoorTemperature < resident.Rules.Needs.comfortLow;
             if (cold)
-                AnnounceNeed(need, "몸을 녹일 수 있는 곳에서 잠깐 쉬어야겠어.", "불 가까이 가거나 바람을 피하고 오자.", "이대로 일하다간 너무 추워지겠어.");
+                AnnounceNeed(need, Speech.cold);
             else
-                AnnounceNeed(need, "시원한 곳에서 더위를 식히고 와야겠어.", "잠깐 더위를 피하고 다시 움직이자.");
+                AnnounceNeed(need, Speech.hot);
             return ContinueThermalRecovery(true);
 
             void Consider(Vector3 point)

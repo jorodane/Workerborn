@@ -68,6 +68,8 @@ namespace Workerborn
                         mark.Align < 0 ? TextAlignmentOptions.Left : TextAlignmentOptions.Right;
                     if (text.text != mark.Content) text.text = mark.Content;
                 }
+                else if (mark.Kind == Ink.Bond)
+                    hud.Library.ShowBond((Image)view, int.Parse(mark.Content));
                 else if (mark.Kind == Ink.Picture)
                     ((Image)view).sprite = content.FindItem(mark.Content)?.Icon ?? WorkshopIcons.Get(mark.Content);
             }

@@ -1859,7 +1859,12 @@ namespace Workerborn.Tests
                         Assert.That(game.Worker.WarpTo(resident.transform.position + Vector3.right), Is.True);
                         game.Hud.OpenDialogue(resident);
                         var chat = game.Hud.GetComponentInChildren<ConversationWindowView>();
+                        yield return Until(() => ButtonFor(chat, "대화하기") != null, 3);
+                        Assert.That(ButtonFor(chat, "안부 묻기"), Is.Null);
+                        ButtonFor(chat, "대화하기").onClick.Invoke();
                         yield return Until(() => ButtonFor(chat, "안부 묻기") != null, 3);
+                        Assert.That(ButtonFor(chat, "주변 소문"), Is.Not.Null);
+                        Assert.That(ButtonFor(chat, "요즘 유행"), Is.Null);
                         Assert.That(ButtonFor(chat, "판촉하기"), Is.Null);
                         ButtonFor(chat, "안부 묻기").onClick.Invoke();
                         yield return Until(() => s.NextWork.Id == Milestone.Recommend, 3);
@@ -1921,11 +1926,35 @@ namespace Workerborn.Tests
                             game.Hud.OpenDialogue(customer);
                             var dialogue = game.Hud.GetComponentInChildren<ConversationWindowView>();
                             yield return Until(() => ButtonFor(dialogue, "판촉하기") != null, 3);
+                            Assert.That(ButtonFor(dialogue, "대화하기"), Is.Not.Null);
+                            Assert.That(ButtonFor(dialogue, "안부 묻기"), Is.Null);
                             ButtonFor(dialogue, "판촉하기").onClick.Invoke();
-                            int item = MarketState.Preference(who, shop, s.Day, s.Date);
-                            string label = $"{MarketState.Name(item)}  {s.Town.market.Price(item):N0} G";
-                            yield return Until(() => ButtonFor(dialogue, label) != null, 3);
-                            ButtonFor(dialogue, label).onClick.Invoke();
+                            Assert.That(game.Hud.Recommending, Is.True);
+                            Assert.That(game.Hud.IsShopOpen, Is.False);
+                            game.Hud.TryLeaveDialogue();
+                            Assert.That(game.Hud.Recommending, Is.False);
+                            Assert.That(game.Hud.IsDialogueOpen, Is.True);
+                            yield return Until(() => ButtonFor(dialogue, "판촉하기") != null, 3);
+                            ButtonFor(dialogue, "판촉하기").onClick.Invoke();
+                            // Escape backs out of the stock grid. The bubble's X ends the conversation.
+                            yield return Until(() => ButtonFor(dialogue, "대화 끝내기") != null, 3);
+                            ButtonFor(dialogue, "대화 끝내기").onClick.Invoke();
+                            Assert.That(game.Hud.Recommending, Is.False);
+                            Assert.That(game.Hud.IsDialogueOpen, Is.False);
+                            game.Hud.OpenDialogue(customer);
+                            yield return Until(() => ButtonFor(dialogue, "판촉하기") != null, 3);
+                            ButtonFor(dialogue, "판촉하기").onClick.Invoke();
+                            int item = s.Town.market.WantedItem(who, s.Day, s.Date);
+                            var stock = game.Hud.GetComponentInChildren<ShopWindowView>();
+                            Assert.That(stock, Is.Not.Null);
+                            Assert.That(ButtonFor(dialogue, MarketState.Name(item)), Is.Null);
+                            Assert.That(game.Hud.TryBuyShopItem(MarketState.Items[item], 1, false), Is.False);
+                            yield return null;
+                            var tile = stock.GetComponentsInChildren<UiItemView>().First(x =>
+                                x.GetComponentsInChildren<UnityEngine.UI.Image>().Any(icon =>
+                                    icon.sprite == game.Settings.FindItem(MarketState.Items[item]).InventoryIcon));
+                            tile.GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                            Assert.That(game.Hud.Recommending, Is.False);
                             Assert.That(s.Town.market.served, Is.False);
                             yield return Until(() => s.Town.market.served, 4);
                             game.Hud.CloseDialogue();

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Workerborn
 {
     // All coordinates, including the interaction regions, share one 1280 x 720 safe area.
-    internal enum Ink { Card, Bar, Disc, Rim, Picture, Text }
+    internal enum Ink { Card, Bar, Disc, Rim, Picture, Text, Bond }
 
     internal readonly struct Mark
     {

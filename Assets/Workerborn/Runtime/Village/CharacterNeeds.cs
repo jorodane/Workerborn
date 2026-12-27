@@ -22,7 +22,6 @@ namespace Workerborn
         // resident keeping a private copy in their bag.
         public bool sharedReserve;
         public float complainBelow = .32f;
-        public string remark;
 
         internal bool IsActive(SeasonalCalendarRules calendar, int day, float minute, out double periodStart)
         {
@@ -51,21 +50,21 @@ namespace Workerborn
         public float thermalChangePerHour = .28f;
         public CharacterNeedRule[] needs =
         {
-            new CharacterNeedRule { id = "food", title = "식사", source = NeedSource.Food, complainBelow = .32f, remark = "먹을 게 조금 더 있었으면 좋겠어." },
-            new CharacterNeedRule { id = "rest", title = "휴식", source = NeedSource.Rest, complainBelow = .20f, remark = "잠깐 쉴 수 있으면 좋겠는데." },
+            new CharacterNeedRule { id = "food", title = "식사", source = NeedSource.Food, complainBelow = .32f },
+            new CharacterNeedRule { id = "rest", title = "휴식", source = NeedSource.Rest, complainBelow = .20f },
             new CharacterNeedRule { id = "warmth", title = "온기", source = NeedSource.ThermalComfort,
-                seasons = VillageSeasons.Imbolc | VillageSeasons.Lughnasadh | VillageSeasons.Samhain, remark = "몸을 녹일 만한 곳이 있었으면 좋겠어." },
+                seasons = VillageSeasons.Imbolc | VillageSeasons.Lughnasadh | VillageSeasons.Samhain },
             new CharacterNeedRule { id = "cooling", title = "시원함", source = NeedSource.ThermalComfort,
-                seasons = VillageSeasons.Beltane, remark = "조금 시원한 곳에서 쉬고 싶어." },
+                seasons = VillageSeasons.Beltane },
             new CharacterNeedRule { id = "breakfast", title = "아침 식사", source = NeedSource.Meal,
-                startMinute = 480, endMinute = 600, remark = "아직 아침을 먹지 못했어." },
+                startMinute = 480, endMinute = 600 },
             new CharacterNeedRule { id = "lunch", title = "점심 식사", source = NeedSource.Meal,
-                startMinute = 720, endMinute = 840, remark = "슬슬 점심을 먹어야겠어." },
+                startMinute = 720, endMinute = 840 },
             new CharacterNeedRule { id = "dinner", title = "저녁 식사", source = NeedSource.Meal,
-                startMinute = 1080, endMinute = 1200, remark = "저녁거리가 남아 있었으면 좋겠어." },
+                startMinute = 1080, endMinute = 1200 },
             new CharacterNeedRule { id = "winter-preparation", title = "월동 준비", source = NeedSource.ItemReserve,
                 seasons = VillageSeasons.Samhain, firstSeasonDay = 1, lastSeasonDay = SeasonalCalendarRules.BrightDays, itemId = "firewood",
-                targetStock = 3, sharedReserve = true, complainBelow = .2f, remark = "추운 날을 대비할 장작을 마련해 두고 싶어." }
+                targetStock = 3, sharedReserve = true, complainBelow = .2f }
         };
     }
 

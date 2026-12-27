@@ -187,6 +187,48 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void ResidentsHaveIndividualVoicesAndExplicitConversationPartners()
+        {
+            const string root = "Assets/Workerborn/Data/";
+            var lines = new System.Collections.Generic.HashSet<string>();
+            var books = new System.Collections.Generic.HashSet<DialogueDefinition>();
+            void Check(string line)
+            {
+                Assert.That(string.IsNullOrWhiteSpace(line), Is.False);
+                Assert.That(lines.Add(line), Is.True, line);
+            }
+
+            foreach (string id in new[] { "CampCook", "CampHunter", "CampWoodcutter", "Noah",
+                "Mira", "Lena", "PlotMerchant", "PlotInnkeeper" })
+            {
+                var npc = AssetDatabase.LoadAssetAtPath<NpcDefinition>(root + "NPCs/" + id + ".asset");
+                Assert.That(books.Add(npc.Dialogue), Is.True, id);
+                foreach (var topic in npc.Dialogue.Topics) Check(topic.text);
+                var s = npc.Speech;
+                foreach (var line in new[] { s.eat, s.hungry, s.gather, s.rest, s.seekSupply, s.noFood, s.contribute,
+                    s.cold, s.hot, s.askToTrade, s.examine, s.thank, s.leave, s.offer, s.ride, s.walk,
+                    npc.WakeRemark, npc.CombatStart, npc.CombatRetreat, npc.CombatEnd }) Check(line);
+            }
+            foreach (string scene in new[] { "VillageSettings", "RefugeeCampSettings" })
+            {
+                var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>(root + scene + ".asset");
+                var topics = settings.NpcConversations;
+                foreach (var t in topics)
+                {
+                    Assert.That(t.Speaker != t.Partner, Is.True, "A missing actor denotes the player only.");
+                    if (t.Speaker == null || t.Partner == null) Assert.That(t.SmallTalk, Is.Not.EqualTo(SmallTalkTopic.None));
+                    foreach (var line in t.Lines) Check(line.Text);
+                }
+                var residents = topics.SelectMany(t => new[] { t.Speaker, t.Partner }).Where(n => n != null).Distinct();
+                foreach (var resident in residents)
+                    foreach (var kind in new[] { SmallTalkTopic.Wellbeing, SmallTalkTopic.Rumors })
+                        Assert.That(topics.Any(t => t.SmallTalk == kind &&
+                            (t.Speaker == resident && t.Partner == null || t.Partner == resident && t.Speaker == null)),
+                            Is.True, resident.DisplayName);
+            }
+        }
+
+        [Test]
         public void RefugeeCampHasVariedContextualConversationsAndBatchWork()
         {
             var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/RefugeeCampSettings.asset");

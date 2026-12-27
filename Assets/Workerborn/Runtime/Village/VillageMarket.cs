@@ -162,6 +162,22 @@ namespace Workerborn
             return 2 * shop + (score == 0 ? usual : score > 0 ? 1 : 0);
         }
 
+        // A change of mind on this errand does not rewrite a resident's everyday
+        // tastes. Decide before setting out, including for errands with a budget.
+        private static int ErrandItem(int who, int shop, int day, VillageDate date, double departure)
+        {
+            int usual = Preference(who, shop, day, date);
+            int changeEvery = 8 - People[who].fashion;
+            long trip = (long)departure / Interval;
+            return (trip + who * 3 + day + shop) % changeEvery == 0 ? usual ^ 1 : usual;
+        }
+
+        internal int WantedItem(int who, int day, VillageDate date)
+        {
+            var visit = visits[who];
+            return visit.shop < 0 ? -1 : ErrandItem(who, visit.shop, day, date, visit.departed);
+        }
+
         internal bool Serving(int shop, string player)
         {
             if (string.IsNullOrEmpty(player)) return false;
@@ -251,7 +267,7 @@ namespace Workerborn
                 }
                 if (t >= Checkout)
                 {
-                    int i = Preference(who, v.shop, day, date);
+                    int i = WantedItem(who, day, date);
                     if (!TryPurchase(who, i) && stock[i].shelf == 0)
                         stock[i].demand = Math.Min(8, stock[i].demand + 2);
                 }
@@ -272,7 +288,7 @@ namespace Workerborn
                 for (int k = 0; k < 3; k++)
                 {
                     int need = k == 0 ? v.hunger : k == 1 ? v.clothing : v.household;
-                    if (need <= best || (occupied & 1 << k) != 0 || v.purse < Price(Preference(who, k, day, date))) continue;
+                    if (need <= best || (occupied & 1 << k) != 0 || v.purse < Price(ErrandItem(who, k, day, date, now))) continue;
                     shop = k;
                     best = need;
                 }

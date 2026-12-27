@@ -21,6 +21,28 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: plot_innkeeper
   displayName: 여관 주인
+  speech:
+    eat: "아직 따뜻할 때 먹어야지."
+    hungry: "먹을 것부터 조금 사 둬야겠다."
+    gather: "{item} 좀 더 있으면 내일까지 쓰겠어."
+    rest: "객실을 돌았더니 다리가 당기네."
+    seekSupply: "{item} 남은 데가 있나 물어봐야겠다."
+    noFood: "음식이 다 나갔구나. 직접 구하러 가야겠네."
+    contribute: "남은 건 다 같이 쓰는 편이 좋겠지."
+    cold: "난롯가에 조금 있다 와야지."
+    hot: "잠깐 그늘에서 땀 좀 식히자."
+    askToTrade: "안녕하세요. 물건 보러 왔습니다."
+    examine: "{item} 좀 보여 주시겠어요?"
+    thank: "고맙습니다. 덕분에 한결 낫겠어요."
+    leave: "한번 더 생각해 보겠습니다."
+    offer: "필요한 게 있으면 말씀하세요."
+    ride: "도와주신다면 감사하겠습니다."
+    walk: "혼자 걸을 수 있습니다. 고맙습니다."
+    lodging: "빈방은 여관 안에서 확인해 드리겠습니다."
+  wakeRemark: "부르셨습니까? 불편한 게 있으신가요?"
+  combatStart: "이쪽으로 피하세요!"
+  combatRetreat: "건물 안으로 갑시다!"
+  combatEnd: "이제 조용해졌네요."
   occupation: 여관 주인
   role: 2
   appearance:
@@ -29,7 +51,7 @@ MonoBehaviour:
     type: 2
   dialogue:
     fileID: 11400000
-    guid: 73930501070e551282e0e760db9ffc06
+    guid: bfc1920c052e4fd095df371accfbce61
     type: 2
   job:
     fileID: 0
