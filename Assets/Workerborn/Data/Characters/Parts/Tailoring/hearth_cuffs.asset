@@ -36,3 +36,5 @@ MonoBehaviour:
   - forearm_R
   - hand_L
   - hand_R
+  - z_elbow_L
+  - z_elbow_R

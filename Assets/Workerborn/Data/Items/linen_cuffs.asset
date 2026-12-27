@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: linen_cuffs
+  m_EditorClassIdentifier: ''
+  id: linen_cuffs
+  displayName: 두 줄 가죽 팔찌
+  description: 손목을 두 번 감고 징으로 고정한다.
+  icon: {fileID: 21300044, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
+  inventoryIcon: {fileID: 21300044, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  worldPrefab: {fileID: 100001, guid: ef8abe14ce2c545f877674ec194c839d, type: 3}
+  width: 2
+  height: 1
+  maxStack: 1
+  price: 600
+  equipmentSlot: 3
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: ac6a762f30805cf188f121f7b7a6f8ce, type: 2}
+  groundPrefab: {fileID: 100008, guid: ef8abe14ce2c545f877674ec194c839d, type: 3}
+  dyeRegions:
+  - region:
+      id: leather
+      label: 두 줄 팔찌
+      material: 1
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 2
+      referenceBrightness: 0.35
+  - region:
+      id: hardware
+      label: 고정 징
+      material: 3
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 3
+      referenceBrightness: 0.61

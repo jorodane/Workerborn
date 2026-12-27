@@ -26,3 +26,34 @@ MonoBehaviour:
   maxDurability: 100
   equipmentPart: {fileID: 11400000, guid: e7b3e7243c0e52578273356675a3fb01, type: 2}
   groundPrefab: {fileID: 100008, guid: ad579f8f52f45e27953cc68a188377ab, type: 3}
+  dyeRegions:
+  - region:
+      id: fabric
+      label: 바지
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 0
+      referenceBrightness: 0.48
+  - region:
+      id: trim
+      label: 무릎 덧댐
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 1
+      referenceBrightness: 0.61
+  - region:
+      id: leather
+      label: 장화
+      material: 1
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 2
+      referenceBrightness: 0.35

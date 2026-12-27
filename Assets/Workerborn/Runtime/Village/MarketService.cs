@@ -330,11 +330,12 @@ namespace Workerborn
 
         // One example of each cut is offered per day, independent of the six
         // staples which the clerks restock and use for delivery contracts.
-        public int tailoringDay, soldGarments;
-        internal int SoldOn(int day) => tailoringDay == day ? soldGarments : 0;
+        public int tailoringDay;
+        public long soldGarments;
+        internal long SoldOn(int day) => tailoringDay == day ? soldGarments : 0;
         internal void SellGarment(int index, int day, int price)
         {
-            soldGarments = SoldOn(day) | (1 << index);
+            soldGarments = SoldOn(day) | (1L << index);
             tailoringDay = day;
             CreditKeeper(1, price);
         }

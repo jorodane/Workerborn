@@ -69,6 +69,97 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void BothCutsUseEveryAdvertisedDyeRegionAndKeepTheirOwnLabels()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/VillageSettings.asset");
+            var mask = Resources.Load<Texture2D>("ItemDyes/WeaveRegions");
+            var baseMap = Resources.Load<Texture2D>("ItemDyes/VillageWeave");
+            Assert.That(mask.isReadable && baseMap.isReadable, Is.True);
+            Assert.That((mask.width, mask.height), Is.EqualTo((baseMap.width, baseMap.height)));
+            var pixels = mask.GetPixels32();
+            foreach (var spec in TownWardrobe.Pieces)
+            {
+                var item = settings.FindItem(spec.Id);
+                var channels = new HashSet<int>();
+                foreach (var region in item.DyeRegions)
+                {
+                    var rule = spec.DyeRegions.Single(r => r.id == region.region.id);
+                    Assert.That((rule.label, rule.material), Is.EqualTo((region.region.label, region.region.material)), spec.Id);
+                    var surface = region.surfaces.Single();
+                    Assert.That(surface.source, Is.SameAs(item.EquipmentPart.Materials[0].GetTexture("_MainTex")), spec.Id);
+                    Assert.That(surface.maskResource, Is.EqualTo("ItemDyes/WeaveRegions"));
+                    Assert.That(surface.readableAlbedoResource, Is.EqualTo("ItemDyes/VillageWeave"));
+                    Assert.That(channels.Add((int)surface.maskChannel), Is.True);
+                }
+                Assert.That(channels.Count, Is.EqualTo(spec.DyeRegions.Count));
+                foreach (bool male in new[] { true, false })
+                {
+                    var mesh = item.EquipmentPart.Pattern(male);
+                    var used = new HashSet<int>();
+                    foreach (var uv in mesh.uv)
+                    {
+                        Color32 c = pixels[(int)(uv.y * mask.height) * mask.width + (int)(uv.x * mask.width)];
+                        if (c.r + c.g + c.b + c.a > 255) Assert.Fail("Overlapping dyes on " + mesh.name);
+                        if (c.r > 0) used.Add(0);
+                        if (c.g > 0) used.Add(1);
+                        if (c.b > 0) used.Add(2);
+                        if (c.a > 0) used.Add(3);
+                    }
+                    Assert.That(used, Is.EquivalentTo(channels), mesh.name);
+                }
+            }
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void LayeredAccessoriesFitTheHairAndDyeOnlyTheirOwnMesh(int body)
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/VillageSettings.asset");
+            var look = new CharacterLook { body = body, face = 1, hair = 10 };
+            var model = CharacterAssembler.Build(settings.Player, null, look);
+            var gear = new Dictionary<EquipmentSlot, string> { [EquipmentSlot.Body] = "linen_shirt" };
+            void Apply() => P09Wardrobe.Apply(model.transform, look, gear, settings, equipmentOnly: true);
+            Renderer Worn(EquipmentSlot slot) => TailoredGarment.RenderersFor(model.transform,
+                settings.FindItem(gear[slot]).EquipmentPart, slot, look.Male).Single();
+            using var dyes = new ItemDyeVisuals();
+            try
+            {
+                Apply();
+                var hair = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == "Hair_10");
+                var original = hair.sharedMesh;
+                var shirt = Worn(EquipmentSlot.Body);
+                var originalFabric = shirt.sharedMaterial;
+                foreach (var spec in TownWardrobe.Pieces.Skip(TownWardrobe.OutfitPieceCount))
+                {
+                    var item = settings.FindItem(spec.Id);
+                    var part = item.EquipmentPart;
+                    Assert.That(part.Pattern(true).vertices.SequenceEqual(part.Pattern(false).vertices), Is.False, spec.Id);
+                    gear[item.EquipmentSlot] = spec.Id;
+                    Apply();
+                    var skin = (SkinnedMeshRenderer)Worn(item.EquipmentSlot);
+                    Assert.That(skin.bones.Select(b => b.name), Is.EqualTo(part.CutBones), spec.Id);
+                    Assert.That(skin.sharedMesh.boneWeights.Length, Is.EqualTo(skin.sharedMesh.vertexCount));
+                    Assert.That(hair.sharedMesh, Is.Not.SameAs(original));
+                }
+                var hat = settings.FindItem(gear[EquipmentSlot.Head]);
+                Assert.That(new EquipmentCondition(95, 0).TryWithDye(hat.ToSpec(), "trim", "cloth_dye", "leaf", out var tinted), Is.True);
+                var hatRenderer = Worn(EquipmentSlot.Head);
+                dyes.Add(new[] { hatRenderer }, hat, tinted);
+                dyes.Apply();
+                Assert.That(hatRenderer.sharedMaterial, Is.Not.SameAs(originalFabric));
+                Assert.That(shirt.sharedMaterial, Is.SameAs(originalFabric));
+                Assert.That(Worn(EquipmentSlot.Outerwear).sharedMaterial, Is.SameAs(originalFabric));
+                dyes.Clear();
+                Assert.That(hatRenderer.sharedMaterial, Is.SameAs(originalFabric));
+                gear.Remove(EquipmentSlot.Head);
+                Apply();
+                Assert.That(hair.sharedMesh, Is.SameAs(original));
+                Assert.That(Worn(EquipmentSlot.Outerwear).enabled, Is.True);
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+
+        [Test]
         public void FittedPiecesChangeCutOnTheSameRigAndFollowBodyMorphs()
         {
             var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/RefugeeCampSettings.asset");
@@ -80,7 +171,7 @@ namespace Workerborn.Tests
                 var meshAssets = new HashSet<Mesh>();
                 var gear = new Dictionary<EquipmentSlot, string>();
                 var rig = model.transform.GetChild(0);
-                for (int start = 0; start < TownWardrobe.Pieces.Length; start += 4)
+                for (int start = 0; start < TownWardrobe.OutfitPieceCount; start += 4)
                 {
                     foreach (var spec in TownWardrobe.Pieces.Skip(start).Take(4))
                     {

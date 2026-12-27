@@ -26,3 +26,44 @@ MonoBehaviour:
   maxDurability: 100
   equipmentPart: {fileID: 11400000, guid: 85c45d50eaec53758dd8fbf26dbffa05, type: 2}
   groundPrefab: {fileID: 100008, guid: c462a83506bd5f52a6f56d9c7a11edc2, type: 3}
+  dyeRegions:
+  - region:
+      id: fabric
+      label: 조끼
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 0
+      referenceBrightness: 0.48
+  - region:
+      id: trim
+      label: 소매와 깃
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 1
+      referenceBrightness: 0.61
+  - region:
+      id: leather
+      label: 여밈끈
+      material: 1
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 2
+      referenceBrightness: 0.35
+  - region:
+      id: hardware
+      label: 끈 고리
+      material: 3
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 3
+      referenceBrightness: 0.61

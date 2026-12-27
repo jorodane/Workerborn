@@ -35,7 +35,7 @@ namespace Workerborn
             string outerChest = cloakMesh != null || clothMesh != null ? ResolvePart(parts, body, outer, "Chest") : null;
             int nativeHair = look.hair <= CharacterLook.NativeHairCount ? look.hair : 1;
 #if !UNITY_SERVER
-            if (P09StylizedHair.Show(root, look, headMesh == null))
+            if (P09StylizedHair.Show(root, look, headMesh == null, tailored.Hat))
                 nativeHair = 0;
 #endif
 
@@ -55,7 +55,11 @@ namespace Workerborn
                     case "Weapon": Set(part, false); continue;
                 }
                 if (Numbered(name, "Hair_", 2, out int hair))
-                    Set(part, hair == nativeHair && headMesh == null);
+                {
+                    bool selected = hair == nativeHair && headMesh == null;
+                    if (selected) TailoredGarment.FitHair(part.GetComponent<SkinnedMeshRenderer>(), tailored.Hat);
+                    Set(part, selected);
+                }
                 else if (name.StartsWith("Male_Face_", StringComparison.Ordinal) || name.StartsWith("Female_Face_", StringComparison.Ordinal))
                     Set(part, name == $"{body}_Face_{look.face:00}");
                 else if (Numbered(name, "Male_FacialHair_", 2, out int beard))

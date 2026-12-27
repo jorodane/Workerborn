@@ -28,7 +28,6 @@ MonoBehaviour:
   cutBones:
   - Arm_L
   - Arm_R
-  - Chest
   - finger_thumbs_proximal_L
   - finger_thumbs_proximal_R
   - forarm_Twist_L

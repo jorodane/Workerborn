@@ -62,6 +62,48 @@ TextureImporter:
   - first:
       213: 21300038
     second: watch_boots
+  - first:
+      213: 21300040
+    second: linen_shirt
+  - first:
+      213: 21300042
+    second: linen_waist
+  - first:
+      213: 21300044
+    second: linen_cuffs
+  - first:
+      213: 21300046
+    second: linen_boots
+  - first:
+      213: 21300048
+    second: wool_shirt
+  - first:
+      213: 21300050
+    second: wool_waist
+  - first:
+      213: 21300052
+    second: wool_cuffs
+  - first:
+      213: 21300054
+    second: wool_boots
+  - first:
+      213: 21300056
+    second: moss_beret
+  - first:
+      213: 21300058
+    second: summer_hat
+  - first:
+      213: 21300060
+    second: ember_cap
+  - first:
+      213: 21300062
+    second: moss_cape
+  - first:
+      213: 21300064
+    second: wayfarer_cape
+  - first:
+      213: 21300066
+    second: ember_cape
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -90,7 +132,7 @@ TextureImporter:
       rect:
         serializedVersion: 2
         x: 9
-        y: 477
+        y: 633
         width: 138
         height: 138
       alignment: 0
@@ -117,8 +159,8 @@ TextureImporter:
       name: orchard_waist
       rect:
         serializedVersion: 2
-        x: 9
-        y: 321
+        x: 165
+        y: 633
         width: 138
         height: 138
       alignment: 0
@@ -145,8 +187,8 @@ TextureImporter:
       name: orchard_cuffs
       rect:
         serializedVersion: 2
-        x: 9
-        y: 165
+        x: 321
+        y: 633
         width: 138
         height: 138
       alignment: 0
@@ -173,8 +215,8 @@ TextureImporter:
       name: orchard_boots
       rect:
         serializedVersion: 2
-        x: 9
-        y: 9
+        x: 477
+        y: 633
         width: 138
         height: 138
       alignment: 0
@@ -201,8 +243,8 @@ TextureImporter:
       name: hearth_shirt
       rect:
         serializedVersion: 2
-        x: 165
-        y: 477
+        x: 633
+        y: 633
         width: 138
         height: 138
       alignment: 0
@@ -229,8 +271,8 @@ TextureImporter:
       name: hearth_waist
       rect:
         serializedVersion: 2
-        x: 165
-        y: 321
+        x: 789
+        y: 633
         width: 138
         height: 138
       alignment: 0
@@ -257,8 +299,8 @@ TextureImporter:
       name: hearth_cuffs
       rect:
         serializedVersion: 2
-        x: 165
-        y: 165
+        x: 945
+        y: 633
         width: 138
         height: 138
       alignment: 0
@@ -285,8 +327,8 @@ TextureImporter:
       name: hearth_boots
       rect:
         serializedVersion: 2
-        x: 165
-        y: 9
+        x: 9
+        y: 477
         width: 138
         height: 138
       alignment: 0
@@ -313,7 +355,7 @@ TextureImporter:
       name: village_shirt
       rect:
         serializedVersion: 2
-        x: 321
+        x: 165
         y: 477
         width: 138
         height: 138
@@ -342,7 +384,7 @@ TextureImporter:
       rect:
         serializedVersion: 2
         x: 321
-        y: 321
+        y: 477
         width: 138
         height: 138
       alignment: 0
@@ -369,8 +411,8 @@ TextureImporter:
       name: village_cuffs
       rect:
         serializedVersion: 2
-        x: 321
-        y: 165
+        x: 477
+        y: 477
         width: 138
         height: 138
       alignment: 0
@@ -397,8 +439,8 @@ TextureImporter:
       name: village_boots
       rect:
         serializedVersion: 2
-        x: 321
-        y: 9
+        x: 633
+        y: 477
         width: 138
         height: 138
       alignment: 0
@@ -425,7 +467,7 @@ TextureImporter:
       name: ridge_shirt
       rect:
         serializedVersion: 2
-        x: 477
+        x: 789
         y: 477
         width: 138
         height: 138
@@ -453,8 +495,8 @@ TextureImporter:
       name: ridge_waist
       rect:
         serializedVersion: 2
-        x: 477
-        y: 321
+        x: 945
+        y: 477
         width: 138
         height: 138
       alignment: 0
@@ -481,8 +523,8 @@ TextureImporter:
       name: ridge_cuffs
       rect:
         serializedVersion: 2
-        x: 477
-        y: 165
+        x: 9
+        y: 321
         width: 138
         height: 138
       alignment: 0
@@ -509,8 +551,8 @@ TextureImporter:
       name: ridge_boots
       rect:
         serializedVersion: 2
-        x: 477
-        y: 9
+        x: 165
+        y: 321
         width: 138
         height: 138
       alignment: 0
@@ -537,8 +579,8 @@ TextureImporter:
       name: watch_shirt
       rect:
         serializedVersion: 2
-        x: 633
-        y: 477
+        x: 321
+        y: 321
         width: 138
         height: 138
       alignment: 0
@@ -565,7 +607,7 @@ TextureImporter:
       name: watch_waist
       rect:
         serializedVersion: 2
-        x: 633
+        x: 477
         y: 321
         width: 138
         height: 138
@@ -594,7 +636,7 @@ TextureImporter:
       rect:
         serializedVersion: 2
         x: 633
-        y: 165
+        y: 321
         width: 138
         height: 138
       alignment: 0
@@ -621,8 +663,8 @@ TextureImporter:
       name: watch_boots
       rect:
         serializedVersion: 2
-        x: 633
-        y: 9
+        x: 789
+        y: 321
         width: 138
         height: 138
       alignment: 0
@@ -641,6 +683,398 @@ TextureImporter:
       bones: []
       spriteID: 07d678a1cbf95e098c2dd8df29a76773
       internalID: 21300038
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: linen_shirt
+      rect:
+        serializedVersion: 2
+        x: 945
+        y: 321
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 202fca3f154155ea9867af6b58b58e3a
+      internalID: 21300040
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: linen_waist
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8812a393d1615934a55905cbc1d56c51
+      internalID: 21300042
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: linen_cuffs
+      rect:
+        serializedVersion: 2
+        x: 165
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9165ac9f5f07510bb3546a9ef7c3ad1d
+      internalID: 21300044
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: linen_boots
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 542f992335025324baa420415053f1fd
+      internalID: 21300046
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: wool_shirt
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2e9e3851e8775eeca62c296d3a90ce9d
+      internalID: 21300048
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: wool_waist
+      rect:
+        serializedVersion: 2
+        x: 633
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 87066233aad5564d85641d18cce2ce85
+      internalID: 21300050
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: wool_cuffs
+      rect:
+        serializedVersion: 2
+        x: 789
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 941bcfbe095c5ecc981950fd1ad04136
+      internalID: 21300052
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: wool_boots
+      rect:
+        serializedVersion: 2
+        x: 945
+        y: 165
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0695ccd69a6d5f91955a2f645c715ad5
+      internalID: 21300054
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moss_beret
+      rect:
+        serializedVersion: 2
+        x: 9
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7e668b22e36955a584a7abb2e8ffa5a7
+      internalID: 21300056
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: summer_hat
+      rect:
+        serializedVersion: 2
+        x: 165
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a58a4c5357ce54d49b0e129a87d0e0b6
+      internalID: 21300058
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ember_cap
+      rect:
+        serializedVersion: 2
+        x: 321
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5503fd47328c5bb4b1d746d38522ca1a
+      internalID: 21300060
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: moss_cape
+      rect:
+        serializedVersion: 2
+        x: 477
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d9a0f134d93d5b04b6e1eb96bc9abe2d
+      internalID: 21300062
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: wayfarer_cape
+      rect:
+        serializedVersion: 2
+        x: 633
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0ee8da1060c35a33a3a53ceb4b6f72c1
+      internalID: 21300064
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ember_cape
+      rect:
+        serializedVersion: 2
+        x: 789
+        y: 9
+        width: 138
+        height: 138
+      alignment: 0
+      pivot:
+        x: 0.5
+        y: 0.5
+      border:
+        x: 0
+        y: 0
+        z: 0
+        w: 0
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f78ec554a99b51fea219267f3526b2f7
+      internalID: 21300066
       vertices: []
       indices:
       edges: []
@@ -676,6 +1110,20 @@ TextureImporter:
       watch_waist: 21300034
       watch_cuffs: 21300036
       watch_boots: 21300038
+      linen_shirt: 21300040
+      linen_waist: 21300042
+      linen_cuffs: 21300044
+      linen_boots: 21300046
+      wool_shirt: 21300048
+      wool_waist: 21300050
+      wool_cuffs: 21300052
+      wool_boots: 21300054
+      moss_beret: 21300056
+      summer_hat: 21300058
+      ember_cap: 21300060
+      moss_cape: 21300062
+      wayfarer_cape: 21300064
+      ember_cape: 21300066
   userData:
   assetBundleName:
   assetBundleVariant:

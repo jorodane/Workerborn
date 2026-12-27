@@ -29,7 +29,6 @@ MonoBehaviour:
   - Arm_L
   - Arm_R
   - Chest
-  - Foot_L
   - Head
   - Hips
   - Leg_Crotch_L
@@ -47,6 +46,8 @@ MonoBehaviour:
   - bust_01_R
   - bust_02_L
   - bust_02_R
+  - forarm_Twist_L
+  - forarm_Twist_R
   - forearm_L
   - forearm_R
   - shoulder_L

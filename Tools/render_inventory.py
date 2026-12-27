@@ -1,7 +1,7 @@
 """Render actual equipment meshes into cell-sized sprites. Run in Blender 4.3 background."""
 from pathlib import Path
 from math import radians
-from mathutils import Vector, Euler
+from mathutils import Vector, Euler, Matrix
 import bpy, bmesh, struct, re, json, sys
 ROOT = Path(__file__).resolve().parents[1] / "Assets"
 A = ROOT / "Workerborn"
@@ -58,13 +58,20 @@ def garment(key):
             uv.data[i].uv=vertices[loop.vertex_index][6:8]
         for poly in mesh.polygons: poly.use_smooth=True
         inner=min(abs(p[0]) for p in vertices)
-        # Let the sleeves fall from the shoulder. Keep the front open to view.
+        if key.endswith('shirt'):
+            # Pose the sleeve with its actual arm weights. A shear would
+            # collapse the cuff into a sliver when viewed from the front.
+            cut=(A/'Data/Characters/Parts/Tailoring'/(key+'.asset')).read_text()
+            bones=re.findall(r'^  - (.+)$',cut.split('  cutBones:')[1],re.M)
+            arms=[name.startswith(('Arm_','forearm_','forarm_','z_elbow_')) for name in bones]
         for v in mesh.vertices:
             side=1 if v.co.x>0 else -1
             if key.endswith('shirt'):
-                arm=max(0,abs(v.co.x)-.109)
-                v.co.x-=side*arm*.53
-                v.co.z-=arm*.76
+                src=vertices[v.index]
+                weight=sum(src[8+j] for j in range(4) if arms[int(src[12+j])])
+                pivot=Vector((side*.122,0,1.238))
+                turn=Matrix.Rotation(radians(58*side),3,'Y')
+                v.co=v.co.lerp(pivot+turn@(v.co-pivot),weight)
             elif key.endswith('cuffs'):
                 v.co.x-=side*(inner-.009)
         obj=bpy.data.objects.new(key,mesh)
@@ -169,11 +176,12 @@ small='--badges' in sys.argv
 W,H=(6,4) if small else (10,9)
 tailoring='--tailoring' in sys.argv
 if tailoring:
-    keys=[style+'_'+piece for style in ('orchard','hearth','village','ridge','watch')
+    keys=[style+'_'+piece for style in ('orchard','hearth','village','ridge','watch','linen','wool')
           for piece in ('shirt','waist','cuffs','boots')]
-    W,H=(5,4) if small else (10,8)
+    keys.extend(('moss_beret','summer_hat','ember_cap','moss_cape','wayfarer_cape','ember_cape'))
+    W,H=(7,5) if small else (12,13)
     for key in keys:
-        angles[key]=(17,0,-14) if key.endswith('boots') else (24,0,-9) if key.endswith('waist') else (14,0,-8)
+        angles[key]=(29,0,-21) if key in keys[28:31] else (17,0,-14) if key.endswith('boots') else (24,0,-9) if key.endswith('waist') else (14,0,-8)
 cells=set()
 rects={}
 for k in keys:
@@ -181,8 +189,16 @@ for k in keys:
     w,h=[int(re.search('  '+name+r': (\d+)',raw)[1]) for name in ['width','height']]
     if small: w=h=1
     if tailoring:
-        col,row=divmod(keys.index(k),4)
-        x,y=(col,row) if small else (col*2,(0,2,4,5)[row])
+        i=keys.index(k)
+        if small:
+            x,y=i%7,i//7
+        elif i<24:
+            x,y=i//4*2,(0,2,4,5)[i%4]
+        else:
+            x,y=i%6*2,8 if i<30 else (11 if i==33 else 10)
+        block={(x+a,y+b) for a in range(w) for b in range(h)}
+        assert x+w<=W and y+h<=H and not (block & cells)
+        cells.update(block)
     else:
         x,y,block=next((x,y,b) for y in range(H-h+1) for x in range(W-w+1)
                        if not (b:={(x+i,y+j) for i in range(w) for j in range(h)}) & cells)
@@ -211,7 +227,7 @@ for k in keys:
 bpy.ops.object.camera_add(location=(26*W,-1400,-26*H),rotation=(radians(90),0,0))
 scene.camera=bpy.context.object
 scene.camera.data.type='ORTHO'
-scene.camera.data.ortho_scale=52*W
+scene.camera.data.ortho_scale=52*max(W,H)
 scene.camera.data.clip_end=3000
 density=3
 scene.render.resolution_x=52*W*density

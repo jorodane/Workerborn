@@ -1,5 +1,11 @@
 """Bake the village wardrobe using the measurements from fit_residents.py.
-python Tools/author_residents.py /tmp/fit.json
+Run from the project root with Blender, NumPy, SciPy and PyYAML installed:
+    blender -b --python-exit-code 1 -P Tools/fit_residents.py -- /tmp/fit.json
+    python Tools/author_residents.py /tmp/fit.json
+    blender -b --python-exit-code 1 -P Tools/render_inventory.py -- /tmp/wardrobe --tailoring
+    blender -b --python-exit-code 1 -P Tools/render_inventory.py -- /tmp/wardrobe --tailoring --badges
+    python Tools/import_inventory.py /tmp/wardrobe --tailoring
+
 The mesh's first UV channel is the textile sheet. The second and third
 store four influences and their bone ordinals for runtime skin binding.
 """
@@ -14,7 +20,8 @@ from pathlib import Path
 
 import numpy as np
 import yaml
-from resident_patterns import Pattern, Tailor, SETS, SLOTS
+from resident_patterns import Pattern, Tailor, SETS, SLOTS, EXTRAS
+from textiles import maps, REGIONS, pigment_groups
 
 A = Path(__file__).resolve().parents[1]/'Assets/Workerborn'
 M = A/'Models/Tailoring'
@@ -66,37 +73,35 @@ def texture(path, pixels, feature=False):
 
 
 def swatches():
-    palette = ('f3e5c8','d5bb91','809765','375941','558499','283e59','bd675c','8d4232',
-               '8b563b','563931','eed191','ba853f','9faebe','536579','30272c','71343b')
-    sheet = np.zeros((1024,1024,3))
-    y,x = np.mgrid[0:256,0:256]/256.
-    rng = np.random.default_rng(81)
-    for i,h in enumerate(palette):
-        rgb = np.array(list(bytes.fromhex(h)))
-        threads = (np.cos(367*x)*np.sin(533*y)+np.cos(589*y))*.016
-        relief = .96+.072*np.cos(3*y-1)+.035*np.sin(x*42+y*3)+.013*np.cos(113*x-y*8)
-        if i in (8,9,14):
-            threads *= .3
-            relief += .023*np.sin(y*150+4*np.sin(29*x))
-        elif i in (10,11,12,13):
-            relief = .9+.12*np.cos(13*y+x*2)+.20*np.exp(-((y+x*.24-.52)/.11)**2)
-        if i in (2,4,5,6):
-            d=np.minimum(abs(np.sin((x+y)*25.13)),abs(np.sin((x-y)*25.13)))
-            relief-=.072*np.exp(-d**2/.025)
-        edge = np.minimum.reduce([x,y,1-x,1-y])
-        relief-=.17*np.exp(-((edge-.079)/.019)**2)
-        relief+=.09*np.exp(-((edge-.102)/.01)**2)
-        if i not in (10,11,12,13):
-            relief+=.20*((abs(edge-.118)<.004)&(np.sin(188*(x+y))>-.3))
-        a,b=divmod(i,4)
-        sheet[256*a:256*(a+1),256*b:256*(b+1)]=rgb*(relief+threads+rng.normal(0,.011,x.shape))[:,:,None]
-    texture(T/'VillageWeave.png',sheet)
+    for size in (2048,1024):
+        for name,pixels in maps(size):
+            readable=size==1024
+            if readable and name not in ('VillageWeave','WeaveRegions') or not readable and name=='WeaveRegions':
+                continue
+            path=(A/'Resources/ItemDyes' if readable else T)/(name+'.png')
+            texture(path,pixels)
+            settings=meta(path).read_text()
+            if name!='VillageWeave':
+                settings=settings.replace('sRGBTexture: 1','sRGBTexture: 0')
+            if name=='WeaveNormal':
+                settings=settings.replace('textureType: 0','textureType: 1')
+            if readable:
+                settings=settings.replace('isReadable: 0','isReadable: 1').replace('textureCompression: 1','textureCompression: 0')
+                settings=settings.replace('enableMipMap: 1','enableMipMap: 0')
+            meta(path).write_text(settings)
     mat=(A.parent/'P09_Modular_Humanoid/Model_DATA/Materials/Armor/P09_Male_Armor_010.mat').read_text()
     mat=mat.replace('P09_Male_Armor_010','VillageWeave')
-    mat=re.sub(r'm_Texture: \{fileID: [^}]+\}', 'm_Texture: {fileID: 0}',mat)
-    mat=re.sub(r'(- _(?:BaseMap|MainTex|BaseColorMap):\n        m_Texture: )\{fileID: 0\}',r'\g<1>'+ref(T/'VillageWeave.png',2800000,3),mat)
-    mat=re.sub(r'(_Use(?:MatCap2?|Rim|Reflection|BumpMap|RimShade|Shadow2ndTex|Anisotropy): )1\b',r'\g<1>0',mat)
+    def assign(match):
+        prop=match[2]
+        if prop=='MatCapTex':return match[0]
+        atlas={'BaseMap':'VillageWeave','MainTex':'VillageWeave','BaseColorMap':'VillageWeave',
+               'BumpMap':'WeaveNormal','MetallicGlossMap':'WeaveMetal','MatCapBlendMask':'WeaveMetal',
+               'ReflectionColorTex':'WeaveMetal','RimColorTex':'WeaveMetal'}.get(prop)
+        return match[1]+(ref(T/(atlas+'.png'),2800000,3) if atlas else '{fileID: 0}')
+    mat=re.sub(r'(- _(\w+):\n        m_Texture: )\{fileID: [^}]+\}',assign,mat)
     mat=mat.replace('_Cull: 2','_Cull: 0')
+    for key,value in (('BumpScale',.62),('Metallic',.69),('MatCapBlend',.44),('Smoothness',.39)):
+        mat=re.sub('(- _'+key+': ).*',lambda m:m[1]+str(value),mat)
     native(T/'VillageWeave.mat',mat,2100000)
 
 
@@ -124,31 +129,40 @@ def save_mesh(p,cloth,bones):
     native(p,template,4300000)
 
 
+channels={}
+
+
 def cut():
     library = (A/'Resources/P09AppearanceLibrary.asset').read_text()
     rest = library[library.index('  restBones:'):library.index('  morphs:')]
     known = set(re.findall('^  - name: (.+)', rest, re.M))
     tailors = [Tailor(body,s) for s in (0,1)]
-    for k,style in enumerate(SETS):
-        for slot,which in zip(SLOTS,[8,12,11,10]):
-            name = style+'_'+slot
-            pieces = [tailors[s].drape(Pattern(k,slot,s)) for s in (0,1)]
-            bones = sorted(set(pieces[0].bones+pieces[1].bones))
-            assert set(bones) <= known, (name, set(bones)-known)
-            assert not np.array_equal(pieces[0].p, pieces[1].p), name
-            meshes=[M/(name+'_'+sex+'.asset') for sex in ('M','F')]
-            for mesh,piece in zip(meshes,pieces):
-                save_mesh(mesh,piece,bones)
-            text=(P.parent/'P09/FieldCoat.asset').read_text().split('  materials:')[0]
-            text=text.replace('m_Name: FieldCoat','m_Name: '+name).replace('  slot: 8',f'  slot: {which}')
-            text+='  materials:\n  - '+ref(T/'VillageWeave.mat',2100000)+'\n  tint: {r: 1, g: 1, b: 1, a: 1}\n'
-            text+='  maleCut: '+ref(meshes[0],4300000)+'\n  femaleCut: '+ref(meshes[1],4300000)+'\n  cutBones:\n'
-            text+=''.join('  - '+bone+'\n' for bone in bones)
-            native(P/(name+'.asset'),text)
+    items = [(i,slot,no,style+'_'+slot) for i,style in enumerate(SETS)
+             for slot,no in zip(SLOTS,[8,12,11,10])]
+    items.extend((j%3,'hat' if j<3 else 'cape',5 if j<3 else 13,name) for j,name in enumerate(EXTRAS))
+    for k,slot,which,name in items:
+        pieces = [tailors[s].drape(Pattern(k,slot,s)) for s in (0,1)]
+        pigments=[pigment_groups(piece.uv) for piece in pieces]
+        assert pigments[0]==pigments[1] and len(pigments[0])>=2, (name,pigments)
+        channels[name]=sorted(pigments[0])
+        bones = sorted(set(pieces[0].bones+pieces[1].bones))
+        assert set(bones) <= known, (name, set(bones)-known)
+        assert not np.array_equal(pieces[0].p, pieces[1].p), name
+        meshes=[M/(name+'_'+sex+'.asset') for sex in ('M','F')]
+        for mesh,piece in zip(meshes,pieces):
+            save_mesh(mesh,piece,bones)
+        text=(P.parent/'P09/FieldCoat.asset').read_text().split('  materials:')[0]
+        text=text.replace('m_Name: FieldCoat','m_Name: '+name).replace('  slot: 8',f'  slot: {which}')
+        text+='  materials:\n  - '+ref(T/'VillageWeave.mat',2100000)+'\n  tint: {r: 1, g: 1, b: 1, a: 1}\n'
+        text+='  maleCut: '+ref(meshes[0],4300000)+'\n  femaleCut: '+ref(meshes[1],4300000)+'\n  cutBones:\n'
+        text+=''.join('  - '+bone+'\n' for bone in bones)
+        native(P/(name+'.asset'),text)
 
 
-swatches()
+if '--mesh' not in sys.argv:
+    swatches()
 cut()
+if '--mesh' in sys.argv or '--sample' in sys.argv: sys.exit(0)
 
 
 # Strokes are in millimetres on the front of the head. Project each stroke
@@ -274,8 +288,8 @@ garments = [
     ('씨주머니 허리띠','비탈진 밭에서도 손이 닿도록 짧은 앞자락에 주머니를 달았다.',1400),
     ('밭일 토시','흙이 묻어도 털어 내기 쉬운 가죽 토시.',1100),
     ('밭일 바지와 장화','무릎에 여유를 둔 갈색 바지에 흙길용 장화를 맞췄다.',2200),
-    ('화덕 겹단추 셔츠','두 줄로 단추를 달고 소매를 걷어 올린 미색 조리복.',2400),
-    ('쪽빛 주방 앞치마','가운데에 행주를 꽂을 수 있는 넓은 주머니가 있다.',1500),
+    ('화덕 단추 셔츠','옆으로 단추를 달고 목수건을 맨 미색 조리복.',2400),
+    ('쪽빛 주방 앞치마','넓은 주머니 옆에 줄무늬 행주를 끼웠다.',1500),
     ('주방 손목싸개','그릇을 씻을 때 소매가 내려오지 않게 잡아 준다.',900),
     ('조리 바지와 단화','통이 넉넉한 바지와 오래 서 있기 편한 단화.',1800),
     ('산딸기 깃옷','흰 테를 두른 깃에 작은 푸른 단추를 달았다.',2600),
@@ -285,24 +299,102 @@ garments = [
     ('고갯길 덧상의','어깨에 가죽을 덧대고 가슴을 비스듬히 가로질러 띠를 둘렀다.',3200),
     ('길잡이 지도집','접은 지도와 말아 둔 종이를 따로 넣는 허리 주머니.',1800),
     ('산길 가죽 팔토시','가시덤불에 긁히는 팔뚝을 넓게 감싼다.',1400),
-    ('오솔길 바지와 등산화','발목을 세 번 묶는 등산화와 이끼색 바지.',2800),
+    ('오솔길 바지와 등산화','덧가죽을 접어 내린 등산화와 모래색 바지.',2800),
     ('경비대 찰갑','짙은 누비옷에 굽힌 쇳조각을 여러 단으로 이어 달았다.',5100),
     ('경비대 드림','움직임을 따라 벌어지는 다섯 폭의 허리 갑주.',2700),
     ('경비대 완갑','금속 띠를 두른 팔 보호구.',2500),
-    ('경비대 경갑과 군화','무릎과 정강이에 보호판을 댄 바지와 두꺼운 군화.',4000)]
+    ('경비대 경갑과 군화','무릎과 정강이에 보호판을 댄 바지와 두꺼운 군화.',4000),
+    ('아마 끈 셔츠','목에 짧은 끈을 맨 엷은 아마포 셔츠.',1600),
+    ('민가죽 허리띠','남는 끈을 고리에 끼워 늘어뜨렸다.',800),
+    ('두 줄 가죽 팔찌','손목을 두 번 감고 징으로 고정한다.',600),
+    ('통바지와 끈 구두','짙은 잿빛 통바지와 발목까지 묶는 구두.',1700),
+    ('나무단추 모직 저고리','잔잔한 누빔 위에 고리단추를 건 겉옷.',2600),
+    ('꼭두서니 허리끈','옆구리에 매듭을 지어 묶는 넓은 띠.',1050),
+    ('줄무늬 손목 덮개','두 줄의 배색이 들어간 두툼한 손목 덮개.',850),
+    ('무릎바지와 접은 장화','무릎 아래로 긴 양말을 받쳐 신고 장화의 윗단을 접었다.',2400),
+    ('이끼빛 베레모','옆으로 살짝 기운 모직 모자에 가죽 띠를 둘렀다.',1300),
+    ('보리짚 챙모자','햇볕을 가릴 만큼 넓게 짠 챙에 띠를 둘렀다.',950),
+    ('술 달린 겨울모자','가느다란 술이 옆으로 늘어지는 털모자.',1450),
+    ('두 겹 어깨망토','가장자리를 두 줄로 두른 짧은 어깨망토.',1950),
+    ('고갯길 긴 망토','등판에 후드를 접어 내린 긴 여행용 망토.',3600),
+    ('다홍 한쪽 망토','한쪽 어깨로 길게 늘어뜨려 금속 장식으로 여민다.',2250)]
+# A label describes the cloth the player can actually point to. The
+# column order follows WeaveRegions (RGBA), irrespective of worn cut.
+labels = {
+    'orchard_shirt': ('조끼', '소매와 깃', '여밈끈', '끈 고리'),
+    'orchard_waist': ('앞자락', '가장자리', '허리띠와 주머니', '버클과 징'),
+    'orchard_cuffs': (None, None, '가죽 토시', '끈 고리'),
+    'orchard_boots': ('바지', '무릎 덧댐', '장화', None),
+    'hearth_shirt': ('셔츠', '목수건과 깃', '단추 여밈선', '단추'),
+    'hearth_waist': ('앞치마와 주머니', '행주와 끈', '허리띠', '버클과 징'),
+    'hearth_cuffs': ('손목싸개', '끝단', None, None),
+    'hearth_boots': ('바지', '양말', '단화', '신발 장식'),
+    'village_shirt': ('깃옷', '목깃과 테두리', None, '여밈 장식'),
+    'village_waist': ('겹치마', None, '허리띠와 주머니', '버클과 테두리'),
+    'village_cuffs': ('손목띠', None, None, '금속 테두리'),
+    'village_boots': ('바지', None, '가죽신', '신발 장식'),
+    'ridge_shirt': ('덧상의', '목도리와 깃', '어깨 덧댐과 띠', '버클과 징'),
+    'ridge_waist': ('옷자락', '가장자리', '지도집과 띠', '버클과 징'),
+    'ridge_cuffs': (None, None, '가죽 토시', '고정 징'),
+    'ridge_boots': ('바지', None, '등산화와 끈', '버클'),
+    'watch_shirt': ('누비옷', '목도리와 깃', None, '찰갑과 어깨판'),
+    'watch_waist': ('늘어뜨린 끈', '안쪽 띠와 테', '허리띠와 주머니', '갑주와 버클'),
+    'watch_cuffs': ('안감', None, '팔목 가죽', '보호판'),
+    'watch_boots': ('바지', None, '군화와 고정끈', '무릎과 정강이판'),
+    'linen_shirt': ('셔츠', '깃과 안단', '여밈끈', '끈 고리'),
+    'linen_waist': (None, None, '가죽 띠', '버클과 징'),
+    'linen_cuffs': (None, None, '두 줄 팔찌', '고정 징'),
+    'linen_boots': ('통바지', None, '구두와 끈', None),
+    'wool_shirt': ('누빈 몸판', '배색과 안단', '여밈 고리', '고정 징'),
+    'wool_waist': ('허리끈', '가장자리', None, None),
+    'wool_cuffs': ('손목 덮개', '줄무늬', None, None),
+    'wool_boots': ('무릎바지', '긴 양말', '장화', None),
+    'moss_beret': ('모직 모자', None, '가죽 띠', None),
+    'summer_hat': ('챙과 몸판', '모자 띠', None, None),
+    'ember_cap': ('털모자', '접은 단과 술', None, None),
+    'moss_cape': ('두 겹 망토', '두 줄 테두리', None, '여밈쇠'),
+    'wayfarer_cape': ('망토와 후드', '가장자리', None, '여밈쇠와 버클'),
+    'ember_cape': ('어깨 자락', '가장자리', None, '어깨 장식'),
+}
+assert len(garments) == len(labels) < 64  # Saved in a signed 64-bit stock mask.
 inventory = A/'UI/Icons'
 paths = []
+default_specs=[]
 for j,(title,description,price) in enumerate(garments):
     i,s = divmod(j,4)
-    name = SETS[i]+'_'+SLOTS[s]
+    if i<len(SETS):
+        name = SETS[i]+'_'+SLOTS[s]
+        slot = (2,10,3,4)[s]
+        height = (2,2,1,3)[s]
+    else:
+        name=EXTRAS[j-len(SETS)*4]
+        slot=11 if name.endswith('cape') else 1
+        height=3 if name=='wayfarer_cape' else 2
+    equipment={1:'Head',2:'Body',3:'Hands',4:'Feet',10:'Waist',11:'Outerwear'}[slot]
+    dye='  dyeRegions:\n'
+    for channel in channels[name]:
+        code,m=REGIONS[channel]
+        label=labels[name][channel]
+        dye+=f"""  - region:
+      id: {code}
+      label: {label}
+      material: {m}
+    surfaces:
+    - source: {ref(T/'VillageWeave.png',2800000,3)}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: {channel}
+      referenceBrightness: {(.48,.61,.35,.61)[channel]}
+"""
+    assert channels[name]==[i for i,v in enumerate(labels[name]) if v], name
+    parts_label=', '.join(f'"{v}"' if v else 'null' for v in labels[name])
+    default_specs.append(f'            new("{name}", "{title}", "{description}", 2, {height}, 1, {price}, EquipmentSlot.{equipment}, dyeRegions: Regions({parts_label})),\n')
     part = P/(name+'.asset')
     item = A/'Data/Items'/(name+'.asset')
     drop = A/'Prefabs/Items'/(name+'.prefab')
     paths.append(item)
     def sprite(sheet):
         return ref(inventory/(sheet+'.png'),21300000+2*j,3)
-    height = (2,2,1,3)[s]
-    slot = (2,10,3,4)[s]
     template = (item.parent/'field_coat.asset').read_text().split('  m_Name:')[0]
     native(item,template+f"""  m_Name: {name}
   m_EditorClassIdentifier: ''
@@ -320,7 +412,7 @@ for j,(title,description,price) in enumerate(garments):
   maxDurability: 100
   equipmentPart: {ref(part)}
   groundPrefab: {ref(drop,100008,3)}
-""")
+"""+dye)
     template=(drop.parent/'field_coat.prefab').read_text().replace('숲길 작업복',title)
     mesh=M/(name+'_M.asset')
     template=re.sub('m_Mesh: .*','m_Mesh: '+ref(mesh,4300000),template)
@@ -334,7 +426,13 @@ for j,(title,description,price) in enumerate(garments):
     visual=visual.replace('m_LocalScale: {x: 1, y: 1, z: 1}','m_LocalScale: {x: %.6f, y: %.6f, z: %.6f}'%(scale,scale,scale))
     drop.write_text(parts[0]+'--- !u!4 &100004'+visual)
     meta(drop).write_text(header(drop)+'PrefabImporter:\n  externalObjects: {}\n  userData:\n  assetBundleName:\n  assetBundleVariant:\n')
-for settings in ('VillageSettings','RefugeeCampSettings'):
+# Keep the headless catalogue in the same order as the save bitset.
+catalog=A/'Runtime/Village/TownWardrobe.cs'
+text=catalog.read_text()
+left=text.index('            new("orchard_shirt"')
+right=text.index('        };',left)
+catalog.write_text(text[:left]+''.join(default_specs)+text[right:])
+for settings in ('VillageSettings' ,'RefugeeCampSettings'):
     p=A/'Data'/(settings+'.asset')
     text=p.read_text()
     missing=''.join('  - '+ref(item)+'\n' for item in paths if guid(item) not in text)

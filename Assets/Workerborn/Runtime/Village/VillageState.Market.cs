@@ -20,7 +20,7 @@ namespace Workerborn
 
         internal GridInventory StockAt(int shop, bool recommending = false)
         {
-            var catalog = new GridInventory(InventoryColumns, 12);
+            var catalog = new GridInventory(InventoryColumns, shop == 1 && !recommending ? 20 : 12);
             for (int i = shop * 2; i < shop * 2 + 2; i++)
             {
                 int count = Town.market.Available(i);
@@ -28,12 +28,16 @@ namespace Workerborn
             }
             if (shop == 1 && !recommending)
             {
-                // Keep each row a single slot type so the long trousers fit together.
-                int sold = Town.market.SoldOn(Day);
-                for (int part = 0; part < 4; part++)
-                    for (int j = part; j < TownWardrobe.Pieces.Length; j += 4)
-                        if ((sold & (1 << j)) == 0)
-                            catalog.TryAdd(TownWardrobe.Pieces[j].Id, 1, default, listed: true);
+                long sold = Town.market.SoldOn(Day);
+                // Put tall items together in the scrollable wardrobe. Saved bit
+                // positions always refer to the original, unsorted catalogue.
+                for (int height = 3; height >= 1; height--)
+                    for (int j = 0; j < TownWardrobe.Pieces.Length; j++)
+                    {
+                        var piece = TownWardrobe.Pieces[j];
+                        if (piece.Height == height && (sold & (1L << j)) == 0)
+                            catalog.TryAdd(piece.Id, 1, default, listed: true);
+                    }
             }
             return catalog;
         }
@@ -52,7 +56,7 @@ namespace Workerborn
             var m = Town.market;
             int cut = i - MarketState.Items.Length;
             if (cut >= 0)
-                return (m.SoldOn(Day) & (1 << cut)) == 0 && Gold >= ItemCatalog.Get(TownWardrobe.Pieces[cut].Id).Price ? 1 : 0;
+                return (m.SoldOn(Day) & (1L << cut)) == 0 && Gold >= ItemCatalog.Get(TownWardrobe.Pieces[cut].Id).Price ? 1 : 0;
             int limit = PurchaseLimit(ItemCatalog.Get(MarketState.Items[i]));
             return Math.Min(Math.Min(Gold / m.Price(i), limit), m.Available(i));
         }

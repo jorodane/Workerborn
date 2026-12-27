@@ -26,3 +26,34 @@ MonoBehaviour:
   maxDurability: 100
   equipmentPart: {fileID: 11400000, guid: 67d24a6c64f75f3eb69083caacad487d, type: 2}
   groundPrefab: {fileID: 100008, guid: 8c1304d042b75c22a3b92926501bdcc9, type: 3}
+  dyeRegions:
+  - region:
+      id: fabric
+      label: 겹치마
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 0
+      referenceBrightness: 0.48
+  - region:
+      id: leather
+      label: 허리띠와 주머니
+      material: 1
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 2
+      referenceBrightness: 0.35
+  - region:
+      id: hardware
+      label: 버클과 테두리
+      material: 3
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 3
+      referenceBrightness: 0.61

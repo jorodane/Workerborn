@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 100007}
   - component: {fileID: 100008}
   m_Layer: 0
-  m_Name: 화덕 겹단추 셔츠
+  m_Name: 화덕 단추 셔츠
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -60,8 +60,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 100003}
   m_LocalRotation: {x: -0.70710678, y: 0, z: 0, w: 0.70710678}
-  m_LocalPosition: {x: -0.000000, y: 0.098685, z: 0.843196}
-  m_LocalScale: {x: 0.733533, y: 0.733533, z: 0.733533}
+  m_LocalPosition: {x: -0.000000, y: 0.096321, z: 0.766486}
+  m_LocalScale: {x: 0.673077, y: 0.673077, z: 0.673077}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 100002}

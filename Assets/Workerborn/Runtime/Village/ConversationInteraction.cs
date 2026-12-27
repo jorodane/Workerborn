@@ -295,7 +295,8 @@ namespace Workerborn
 
         internal int Counter { get; private set; } = -1;
         private GridInventory displayed;
-        private int first = -1, second = -1, shownCounter = -1, shownGarments = -1;
+        private int first = -1, second = -1, shownCounter = -1;
+        private long shownGarments = -1;
         internal void MeetKeeper(int shop)
         {
             Counter = shop;
@@ -310,7 +311,7 @@ namespace Workerborn
             int shop = recommendation >= 0 ? recommendation : Counter;
             if (!IsActive || (uint)shop >= 3 || game.State.Town?.market is not MarketState m) return null;
             int a = m.Available(shop * 2), b = m.Available(shop * 2 + 1);
-            int garments = shop == 1 && recommendation < 0 ? m.SoldOn(game.State.Day) : -1;
+            long garments = shop == 1 && recommendation < 0 ? m.SoldOn(game.State.Day) : -1;
             if (shownCounter != shop || first != a || second != b || shownGarments != garments)
             {
                 displayed = game.State.StockAt(shop, recommendation >= 0);

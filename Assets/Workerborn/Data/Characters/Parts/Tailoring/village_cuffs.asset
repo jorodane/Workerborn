@@ -26,8 +26,6 @@ MonoBehaviour:
   maleCut: {fileID: 4300000, guid: fcccc57732fa5e84a156e8e9a6a613ae, type: 2}
   femaleCut: {fileID: 4300000, guid: 76ca400193245f61a27ac1e9c466e5c9, type: 2}
   cutBones:
-  - Arm_L
-  - Arm_R
   - finger_thumbs_proximal_L
   - finger_thumbs_proximal_R
   - forarm_Twist_L

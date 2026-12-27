@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd66e0cfb6da54d7be0b1a62fdfca3d3, type: 3}
+  m_Name: wool_cuffs
+  m_EditorClassIdentifier: ''
+  id: wool_cuffs
+  displayName: 줄무늬 손목 덮개
+  description: 두 줄의 배색이 들어간 두툼한 손목 덮개.
+  icon: {fileID: 21300052, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
+  inventoryIcon: {fileID: 21300052, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  worldPrefab: {fileID: 100001, guid: 60d2bade12e55c97972bbe2b371a84b2, type: 3}
+  width: 2
+  height: 1
+  maxStack: 1
+  price: 850
+  equipmentSlot: 3
+  maxDurability: 100
+  equipmentPart: {fileID: 11400000, guid: 77c05d4b8a285306be6f30c46aff9e36, type: 2}
+  groundPrefab: {fileID: 100008, guid: 60d2bade12e55c97972bbe2b371a84b2, type: 3}
+  dyeRegions:
+  - region:
+      id: fabric
+      label: 손목 덮개
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 0
+      referenceBrightness: 0.48
+  - region:
+      id: trim
+      label: 줄무늬
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 1
+      referenceBrightness: 0.61

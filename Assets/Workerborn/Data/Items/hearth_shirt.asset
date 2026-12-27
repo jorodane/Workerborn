@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: hearth_shirt
   m_EditorClassIdentifier: ''
   id: hearth_shirt
-  displayName: 화덕 겹단추 셔츠
-  description: 두 줄로 단추를 달고 소매를 걷어 올린 미색 조리복.
+  displayName: 화덕 단추 셔츠
+  description: 옆으로 단추를 달고 목수건을 맨 미색 조리복.
   icon: {fileID: 21300008, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
   inventoryIcon: {fileID: 21300008, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
   worldPrefab: {fileID: 100001, guid: 963d75a42b875b4f9fbd55c297e83de6, type: 3}
@@ -26,3 +26,44 @@ MonoBehaviour:
   maxDurability: 100
   equipmentPart: {fileID: 11400000, guid: 1a29c8847226537ab5281d5876d9786b, type: 2}
   groundPrefab: {fileID: 100008, guid: 963d75a42b875b4f9fbd55c297e83de6, type: 3}
+  dyeRegions:
+  - region:
+      id: fabric
+      label: 셔츠
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 0
+      referenceBrightness: 0.48
+  - region:
+      id: trim
+      label: 목수건과 깃
+      material: 0
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 1
+      referenceBrightness: 0.61
+  - region:
+      id: leather
+      label: 단추 여밈선
+      material: 1
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 2
+      referenceBrightness: 0.35
+  - region:
+      id: hardware
+      label: 단추
+      material: 3
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 3
+      referenceBrightness: 0.61

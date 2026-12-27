@@ -26,8 +26,6 @@ MonoBehaviour:
   maleCut: {fileID: 4300000, guid: 089620be5742578a958c285bb806c167, type: 2}
   femaleCut: {fileID: 4300000, guid: a17370de9da0587e88027d075b336eeb, type: 2}
   cutBones:
-  - Arm_L
-  - Arm_R
   - Chest
   - Foot_L
   - Foot_R

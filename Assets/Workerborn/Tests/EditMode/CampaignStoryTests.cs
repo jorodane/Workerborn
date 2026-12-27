@@ -1100,7 +1100,9 @@ namespace Workerborn.Tests
             for (int who = 0; who < NeighbourNote.Count; who++)
             {
                 var before = TownWardrobe.Outfit(who, workday, calendar.DateAt(workday));
-                Assert.That(before.Count, Is.EqualTo(4));
+                Assert.That(before.Keys, Is.SupersetOf(new[] { EquipmentSlot.Body, EquipmentSlot.Waist,
+                    EquipmentSlot.Hands, EquipmentSlot.Feet }));
+                Assert.That(before.Count, Is.InRange(4, 6));
                 foreach (var pair in before)
                     Assert.That(ItemCatalog.Get(pair.Value).EquipmentSlot, Is.EqualTo(pair.Key));
                 var after = TownWardrobe.Outfit(who, festival, calendar.DateAt(festival));
@@ -1108,6 +1110,33 @@ namespace Workerborn.Tests
                     before[EquipmentSlot.Waist] != after[EquipmentSlot.Waist], Is.True, NeighbourNote.Name(who));
                 Assert.That(TownWardrobe.Outfit(who, workday, calendar.DateAt(workday)), Is.EquivalentTo(before));
             }
+        }
+
+        [Test]
+        public void AYearOfOutfitsUsesTheSeparatesAndOnlyFitsAccessoriesToTheirOwnSlot()
+        {
+            var calendar = new SeasonalCalendarRules();
+            var worn = new HashSet<string>();
+            for (int day = 1; day <= calendar.DaysPerYear; day++)
+            {
+                var date = calendar.DateAt(day);
+                for (int who = 0; who < NeighbourNote.Count; who++)
+                {
+                    var gear = TownWardrobe.Outfit(who, day, date);
+                    foreach (var (slot, id) in gear)
+                    {
+                        Assert.That(ItemCatalog.Get(id).EquipmentSlot, Is.EqualTo(slot), id);
+                        worn.Add(id);
+                    }
+                    if (NeighbourNote.Name(who) == "에다")
+                    {
+                        Assert.That(gear.ContainsKey(EquipmentSlot.Head), Is.EqualTo(date.Season == VillageSeason.Beltane));
+                        Assert.That(gear.ContainsKey(EquipmentSlot.Outerwear), Is.EqualTo(date.Season != VillageSeason.Beltane));
+                    }
+                }
+            }
+            foreach (var piece in TownWardrobe.Pieces.Skip(5 * 4))
+                Assert.That(worn.Contains(piece.Id), Is.True, piece.Id);
         }
 
         [Test]
@@ -1141,6 +1170,32 @@ namespace Workerborn.Tests
             Assert.That(s.TryCampAction(Buy(), 1, here), Is.False);
             Assert.That(s.Town.market.SoldOn(s.Day + 1), Is.Zero);
             Assert.That(s.Town.market.stock[2].shelf, Is.EqualTo(MarketState.Slots));
+        }
+
+        [Test]
+        public void CloaksKeepTheirOwnStockAboveBit31AndTheirOwnDyeAfterReload()
+        {
+            var s = MarketTown();
+            var here = s.WorkPoint(MarketState.Site(1));
+            Assert.That(s.Inventory.TryAdd(ItemIds.Gold, 10000), Is.True);
+            const string id = "wayfarer_cape";
+            int index = TownWardrobe.Index(id);
+            Assert.That(index, Is.GreaterThanOrEqualTo(32));
+            Assert.That(s.TryCampAction(s.CounterCommand(1, VillageState.ProductIndex(id), -1, false), 1, here), Is.True);
+            Assert.That(s.TryEquip(s.Inventory.Entries.Single(row => row.ItemId == id).Id), Is.True);
+            var slot = EquipmentSlot.Outerwear;
+            Assert.That(s.TryDyeEquipment(slot, "fabric", "cloth_dye", "madder"), Is.True);
+            Assert.That(s.TryDyeEquipment(slot, "trim", "cloth_dye", "indigo"), Is.True);
+            Assert.That(s.TryDyeEquipment(slot, "hardware", "iron_oxide", "blue_steel"), Is.True);
+            Assert.That(s.TryDyeEquipment(slot, "hardware", "cloth_dye", "indigo"), Is.False);
+            s = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(s.StockAt(1).Count(id), Is.Zero);
+            Assert.That(s.StockAt(1).Count(TownWardrobe.Pieces[index - 32].Id), Is.EqualTo(1));
+            Assert.That(s.EquippedCondition(slot).DyeFor("fabric")?.color, Is.EqualTo("madder"));
+            Assert.That(s.EquippedCondition(slot).DyeFor("trim")?.color, Is.EqualTo("indigo"));
+            Assert.That(s.EquippedCondition(slot).DyeFor("hardware")?.color, Is.EqualTo("blue_steel"));
+            Assert.That(s.TryUnequip(slot), Is.True);
+            Assert.That(s.Inventory.Entries.Single(row => row.ItemId == id).Condition.DyeFor("trim")?.color, Is.EqualTo("indigo"));
         }
 
         [Test]
