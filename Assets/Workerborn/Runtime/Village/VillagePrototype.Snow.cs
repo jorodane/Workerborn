@@ -5,9 +5,26 @@ using UnityEngine;
 
 namespace Workerborn
 {
+    internal readonly struct SolePad
+    {
+        internal readonly Vector3 Position;
+        internal readonly float Clearance, Load;
+        internal readonly FootingSurface Surface;
+
+        internal SolePad(Vector3 position, FootingSurface surface, float bottom, float compression)
+        {
+            Position = position;
+            Surface = surface;
+            float above = position.y - bottom;
+            Clearance = above - FootContact.Depth(surface) * (1f - compression);
+            Load = FootContact.Compression(surface, above);
+        }
+    }
+
     public sealed partial class VillagePrototype
     {
-        private SnowFootprints snowFootprints;
+        private SurfaceInteractions surfaces;
+        private FishingWater[] fishingSurfaces;
         private TerrainData footingData;
         private FootingSurface[] footingLayers;
         private readonly Dictionary<int, FootingSurface> footingCells = new();
@@ -15,28 +32,26 @@ namespace Workerborn
             GroundTerrain != null;
 
         private TerrainCollider footprintGround;
-        internal bool TrySoleContact(Vector3 pad, out float top, out float load)
+        internal bool NearSurfaces(Vector3 position) => worker != null &&
+            (position - worker.StandingPosition).sqrMagnitude <= 13f * 13f &&
+            SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+
+        internal bool TrySoleContact(Vector3 pad, out SolePad sample)
         {
-            top = load = 0f;
+            sample = default;
             if (!IsOutdoorGround(pad.x, pad.z)) return false;
             if (footprintGround == null || footprintGround.gameObject != GroundTerrain.gameObject)
                 footprintGround = GroundTerrain.GetComponent<TerrainCollider>();
             if (footprintGround == null || !footprintGround.Raycast(new Ray(pad + Vector3.up * .5f, Vector3.down),
                 out var hit, 2f)) return false;
+            if (WaterHeight(hit.point, out float level))
+            {
+                sample = new SolePad(pad, FootingSurface.Water, level, 0);
+                return true;
+            }
             var surface = FootingAt(pad);
-            float compression = snowFootprints != null ? snowFootprints.CompressionAt(hit.point) : 0;
-            top = hit.point.y + FootContact.Depth(surface) * (1f - compression);
-            load = FootContact.Compression(surface, pad.y - hit.point.y);
-            return true;
-        }
-
-        internal bool TryTerrainFooting(Vector3 point, out float height)
-        {
-            height = 0f;
-            if (!IsOutdoorGround(point.x, point.z))
-                return false;
-            var terrain = GroundTerrain;
-            height = terrain.SampleHeight(point) + terrain.transform.position.y;
+            float compression = surfaces != null ? surfaces.CompressionAt(hit.point, surface) : 0;
+            sample = new SolePad(pad, surface, hit.point.y, compression);
             return true;
         }
 
@@ -73,27 +88,72 @@ namespace Workerborn
             return footingCells[key] = footingLayers[dominant];
         }
 
-        internal void PressFootprint(int walker, bool left, float heel, float toe)
+        private SurfaceInteractions NearbySurface(Vector3 position)
         {
-            if (snowFootprints != null)
-                snowFootprints.Press(walker, left, heel, toe);
+            if (!NearSurfaces(position)) return null;
+            if (surfaces == null)
+            {
+                var root = new GameObject("Surface interaction fields");
+                root.transform.SetParent(transform, false);
+                surfaces = root.AddComponent<SurfaceInteractions>();
+                surfaces.Bind(this);
+            }
+            return surfaces;
         }
 
-        internal void LeaveFootprint(Vector3 center, Vector3 forward, float scale, bool left,
-            FootingSurface surface, int walker, float life)
+        private bool WaterHeight(Vector3 ground, out float level)
         {
-            if (snowFootprints == null)
+            level = VillageNavigation.SeaLevel;
+            if (coast != null && coast.activeInHierarchy && ground.y <= level)
             {
-                var shader = Resources.Load<Shader>("VillageSnowFootprint");
-                if (shader == null || !shader.isSupported)
-                    return;
-                var root = new GameObject("Footprints");
-                root.transform.SetParent(transform, false);
-                snowFootprints = root.AddComponent<SnowFootprints>();
-                snowFootprints.Bind(this, shader);
+                Vector3 p = coast.transform.InverseTransformPoint(ground);
+                if (Mathf.Abs(p.x) <= 5 && Mathf.Abs(p.z) <= 5) return true;
             }
-            snowFootprints.Add(center, forward, scale, left, surface, walker, life);
+            if (InPool(floodwater, out level) || InPool(springWater, out level)) return true;
+            fishingSurfaces ??= allCrops.FindAll(c => c is FishingWater).ConvertAll(c => (FishingWater)c).ToArray();
+            foreach (var water in fishingSurfaces)
+                if (water != null && water.isActiveAndEnabled && water.TrySurfaceHeight(ground, out level) &&
+                    ground.y <= level) return true;
+            return false;
+
+            bool InPool(Transform pool, out float height)
+            {
+                height = 0;
+                if (pool == null || !pool.gameObject.activeInHierarchy) return false;
+                Vector3 p = pool.InverseTransformPoint(ground);
+                height = pool.TransformPoint(Vector3.up).y;
+                return p.x * p.x + p.z * p.z <= .25f && ground.y <= height;
+            }
         }
+
+        internal void BrushSurface(SolePad heel, SolePad toe, Vector3 bend, bool landed, bool heelFirst,
+            float scale, bool left, float life)
+        {
+            Vector3 center = (heel.Position + toe.Position) * .5f;
+            var field = NearbySurface(center);
+            if (field == null) return;
+            if (bend.sqrMagnitude > .000001f) field.Disturb(center, Vector3.ClampMagnitude(bend, 1), 0);
+            if (!landed && heel.Load <= 0 && toe.Load <= 0) return;
+            var pad = landed ? (heelFirst ? heel : toe) : (heel.Load > toe.Load ? heel : toe);
+            if (pad.Surface == FootingSurface.Water)
+            {
+                // A wading foot can stay submerged throughout the stride.
+                float splash = landed ? .65f : Mathf.Min(.1f, bend.magnitude * .15f);
+                if (splash > .001f) field.Disturb(pad.Position, Vector3.zero, splash);
+            }
+            if (Mathf.Abs(center.x - worker.StandingPosition.x) >= 4 || Mathf.Abs(center.z - worker.StandingPosition.z) >= 4)
+                return;
+            if (heel.Surface == toe.Surface)
+                field.Press(heel.Position, toe.Position, heel.Load, toe.Load, scale, left, heel.Surface, life);
+            else
+            {
+                field.Press(heel.Position, toe.Position, heel.Load, 0, scale, left, heel.Surface, life);
+                field.Press(heel.Position, toe.Position, 0, toe.Load, scale, left, toe.Surface, life);
+            }
+        }
+
+        internal void Splash(Vector3 position, float strength) =>
+            NearbySurface(position)?.Disturb(position, Vector3.zero, strength);
     }
 }
 #endif

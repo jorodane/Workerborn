@@ -134,6 +134,7 @@
             #include "Packages/com.unity.shadergraph/ShaderGraphLibrary/ShaderVariablesFunctions.hlsl"
 
             #pragma vertex vert
+            #include "Assets/Workerborn/Resources/SurfaceFlow.hlsl"
             #pragma fragment frag
 
             #if defined(_COLORMODE_GRADIENT_TEXTURE)
@@ -378,7 +379,9 @@
                 const float noise11_refraction = noise01_refraction * 2.0f - 1.0f;
                 const float2 screen_uv = i.screenPosition.xy / i.screenPosition.w;
                 const float depth_fade_original = DepthFade(screen_uv, i);
-                float2 displaced_uv = screen_uv + noise11_refraction * _RefractionAmplitude * depth_fade_original;
+                float2 slope = WBWaterSlope(i.positionWS.xz);
+                float2 deflection = mul((float3x3)UNITY_MATRIX_V, float3(slope.x, 0, slope.y)).xy;
+                float2 displaced_uv = screen_uv + (noise11_refraction * _RefractionAmplitude + deflection * .035) * depth_fade_original;
                 float depth_fade = DepthFade(displaced_uv, i);
 
                 if (depth_fade <= 0.0f) // If above water surface.
@@ -489,6 +492,10 @@
                 #endif
                 #endif
 
+                // Preserve the pond's transparency and shoreline foam. The
+                // cylinder has no interior vertices to carry small wave crests.
+                c *= 1 + .58 * dot(slope, float2(.7, .72));
+                c += color_shallow.rgb * .38 * length(slope);
                 c = MixFog(c, i.fogFactor);
 
                 return half4(c, 1);

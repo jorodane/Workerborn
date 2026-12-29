@@ -2,17 +2,15 @@ using System;
 
 namespace Workerborn
 {
-    internal enum FootingSurface { Firm, Mud, Snow }
+    internal enum FootingSurface { Firm, Mud, Snow, Water }
 
-    // Each foot has its own contact history. A planted sole rolls from
-    // heel to toe without stamping a second time.
+    // One landing impulse per foot, even as the load rolls from heel to toe.
     internal struct FootContact
     {
         private bool lifted;
         private float lastTime, previousHeel, previousToe;
         internal float Fraction { get; private set; }
         internal bool HeelFirst { get; private set; }
-        internal bool Planted => !lifted && lastTime > 0f;
 
         internal static float Compression(FootingSurface surface, float aboveBase)
         {

@@ -15,7 +15,9 @@ namespace Workerborn
         private WorkerAnimation motion;
         private Transform foldedLine, foldedFloat;
         private bool lineWasActive, floatWasActive;
-        private LineRenderer line, outerRing, innerRing;
+        private LineRenderer line;
+        private VillagePrototype world;
+        private bool splashed, lifted;
         private const int Segments = 16;
         // From the reel to the penultimate eye. The tip comes from the part.
         private static readonly Vector3[] Guides =
@@ -28,9 +30,11 @@ namespace Workerborn
         private float FlightTime => (Time.time - castStartedAt) * playbackRate;
         internal float WetSeconds => released ? FlightTime - flight.Duration : -1f;
 
-        internal void Launch(Vector3 origin, Vector3 destination, CharacterPartInstance tool, WorkerAnimation animation)
+        internal void Launch(Vector3 origin, Vector3 destination, CharacterPartInstance tool, WorkerAnimation animation, VillagePrototype village)
         {
             ReleaseRod();
+            world = village;
+            splashed = lifted = false;
             waterPoint = destination;
             transform.localScale = Vector3.one;
             released = false;
@@ -49,8 +53,6 @@ namespace Workerborn
                 if (line == null)
                 {
                     line = MakeLine(gameObject, Guides.Length + Segments + 1, new Color(.79f, .73f, .56f));
-                    outerRing = MakeRing();
-                    innerRing = MakeRing();
                 }
                 line.enabled = true;
                 previousTip = Tip;
@@ -83,30 +85,6 @@ namespace Workerborn
             properties.SetColor("_Color", colour);
             stroke.SetPropertyBlock(properties);
             return stroke;
-        }
-
-        private LineRenderer MakeRing()
-        {
-            var ripple = new GameObject("Landing ripple");
-            ripple.transform.SetParent(transform, false);
-            var ring = MakeLine(ripple, 48, new Color(.72f, .91f, .95f));
-            ring.loop = true;
-            ring.enabled = false;
-            return ring;
-        }
-
-        private void Ripple(LineRenderer ring, float wet)
-        {
-            float t = wet / .66f;
-            ring.enabled = t >= 0f && t < 1f;
-            if (!ring.enabled) return;
-            float radius = .028f + .393f * t * (2f - t);
-            ring.widthMultiplier = .01f * (1f - t);
-            for (int i = 0; i < ring.positionCount; i++)
-            {
-                float a = 2f * Mathf.PI * i / ring.positionCount;
-                ring.SetPosition(i, waterPoint + new Vector3(radius * Mathf.Cos(a), .004f, radius * Mathf.Sin(a)));
-            }
         }
 
         private void DrawLine(Vector3 tip, float slack)
@@ -152,18 +130,25 @@ namespace Workerborn
             var current = Vector3.Lerp(World(flight.Position(elapsed)), HangingPoint(tip, 0), reel) +
                 Vector3.up * (.35f * Mathf.Sin(reel * Mathf.PI));
             transform.SetPositionAndRotation(current, Facing * Quaternion.Euler(flight.Tilt(elapsed) * (1f - reel), 0, 0));
-            if (rod == null) return;
-            DrawLine(tip, Mathf.Min(.09f, Vector3.Distance(tip, Knot) * .025f) * (1f - reel));
-            if (WetSeconds < .8f || outerRing.enabled || innerRing.enabled)
+#if !UNITY_SERVER
+            if (!splashed && WetSeconds >= 0)
             {
-                Ripple(outerRing, WetSeconds);
-                Ripple(innerRing, WetSeconds - .095f);
+                splashed = true;
+                world?.Splash(waterPoint, .85f);
             }
+            if (splashed && !lifted && reel > .01f)
+            {
+                lifted = true;
+                world?.Splash(waterPoint, -.35f);
+            }
+#endif
+            if (rod != null)
+                DrawLine(tip, Mathf.Min(.09f, Vector3.Distance(tip, Knot) * .025f) * (1f - reel));
         }
 
         private void ReleaseRod()
         {
-            if (line != null) line.enabled = outerRing.enabled = innerRing.enabled = false;
+            if (line != null) line.enabled = false;
             if (rod != null) rod.Flex(0);
             if (foldedLine != null) foldedLine.gameObject.SetActive(lineWasActive);
             if (foldedFloat != null) foldedFloat.gameObject.SetActive(floatWasActive);

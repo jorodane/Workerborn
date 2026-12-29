@@ -132,12 +132,23 @@ namespace Workerborn
             }
         }
 
+        private Material WaterMaterial()
+        {
+            if (tidalWater == null && Resources.Load<Shader>("NorthChannel") is { } shader)
+                tidalWater = new Material(shader);
+            return tidalWater;
+        }
+
+        private Transform WaterPool(Transform root, Vector3 offset, Vector3 size)
+        {
+            var pool = Piece(root, offset, size, Stream, 0, PrimitiveType.Cylinder);
+            if (WaterMaterial() is { } water) pool.GetComponent<Renderer>().sharedMaterial = water;
+            return pool;
+        }
+
         private void ShowSea()
         {
-            if (coast != null) return;
-            var shader = Resources.Load<Shader>("NorthChannel");
-            if (shader == null) return;
-            tidalWater = new Material(shader);
+            if (coast != null || WaterMaterial() == null) return;
             coast = GameObject.CreatePrimitive(PrimitiveType.Plane);
             coast.name = "북쪽 해협";
             coast.transform.SetParent(mapRoot, false);

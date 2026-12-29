@@ -73,6 +73,7 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/DedicatedAdminProtocol.cs" Link="DedicatedAdminProtocol.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Multiplayer/VillageChatText.cs" Link="VillageChatText.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Characters/FootContact.cs" Link="FootContact.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/World/SurfaceFields.cs" Link="SurfaceFields.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Characters/FishingTackle.cs" Link="FishingTackle.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Characters/MotionKeys.cs" Link="MotionKeys.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/FootContactTests.cs" Link="FootContactTests.cs" />

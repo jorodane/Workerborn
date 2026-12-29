@@ -5,6 +5,110 @@ namespace Workerborn.Tests
     public sealed class FootContactTests
     {
         [Test]
+        public void WeightTransfersAtTheMovingBootWithoutDeepeningItsFirstContact()
+        {
+            var ground = new GroundPressure();
+            void Press(float x, float heel, float toe, float t) =>
+                ground.Press(x, -.082f, x, .082f, heel, toe, 1, true, FootingSurface.Snow, t, 2);
+            float Depth(float x, float z, float t) => ground.Compression(x, z, FootingSurface.Snow, t);
+            Press(0, .12f, 0f, 1f);
+            Press(.24f, 1f, 1f, 1.1f);
+            Press(.24f, 0f, .3f, 1.2f);
+            Assert.That(Depth(0, -.0625f, 1.2f), Is.EqualTo(.12f).Within(.01f));
+            Assert.That(Depth(0, .0625f, 1.2f), Is.Zero);
+            Assert.That(Depth(.24f, -.0625f, 1.2f), Is.EqualTo(1f));
+            Assert.That(Depth(.24f, .0625f, 1.2f), Is.EqualTo(1f));
+            Assert.That(Depth(.12f, 0, 1.2f), Is.Zero);
+            Assert.That(Depth(.24f, -.0625f, 2.7f), Is.InRange(.45f,.55f));
+            Assert.That(Depth(.24f, -.0625f, 3.2f), Is.Zero);
+        }
+
+        [Test]
+        public void ThePressureMapFollowsWorldCoordinatesAndClearsThawedSnow()
+        {
+            var ground = new GroundPressure();
+            var data = new byte[2 * GroundPressure.Size * GroundPressure.Size];
+            ground.Press(-2, .918f, -2, 1.082f, 1, 0, 1, true, FootingSurface.Snow, 1, 3);
+            ground.Write(data, -256, 0, 1, (_, _) => true);
+            Assert.That(data[(60 * GroundPressure.Size + 128) * 2], Is.EqualTo(255));
+            ground.Write(data, -288, 32, 1, (_, _) => true);
+            Assert.That(data[(28 * GroundPressure.Size + 160) * 2], Is.EqualTo(255));
+            Assert.That(data[(60 * GroundPressure.Size + 128) * 2], Is.Zero);
+            ground.Write(data, -288, 32, 1, (_, _) => false);
+            Assert.That(ground.Active, Is.False);
+            Assert.That(data[(28 * GroundPressure.Size + 160) * 2], Is.Zero);
+        }
+
+        [Test]
+        public void RotatedSolesLoadOnlyTheLowerPadAndRespectTheGroundMaterial()
+        {
+            var ground = new GroundPressure();
+            var data = new byte[2 * GroundPressure.Size * GroundPressure.Size];
+            void Step(FootingSurface kind, float load) =>
+                ground.Press(-.082f, 0, .082f, 0, 0, load, 1, false, kind, 0, 2);
+            Step(FootingSurface.Water, 1);
+            Step(FootingSurface.Firm, 1);
+            Step(FootingSurface.Snow, 0);
+            Assert.That(ground.Active, Is.False);
+            Step(FootingSurface.Mud, 1);
+            ground.Write(data, -16, -16, .1f, (_, _) => false);
+            int toe = (16 * GroundPressure.Size + 20) * 2;
+            int heel = (16 * GroundPressure.Size + 12) * 2;
+            Assert.That(data[heel], Is.Zero);
+            Assert.That(data[toe], Is.EqualTo(255));
+            Assert.That(data[toe + 1], Is.EqualTo(51));
+            Assert.That(ground.Compression(.0625f, 0, FootingSurface.Snow, .1f), Is.Zero);
+        }
+
+        [TestCase(1, 1)]
+        [TestCase(-1, -1)]
+        [TestCase(-1, 1)]
+        [TestCase(1, -1)]
+        public void GrassKeepsItsDirectionAndRecoversWhenTheWindowScrolls(int sx, int sz)
+        {
+            var flow = new SurfaceFlow();
+            flow.Centre(0, 0);
+            flow.Disturb(0, 0, .8f * sx, -.5f * sz, 0);
+            flow.Advance(SurfaceFlow.Step);
+            int Offset() => (-flow.Z0 * SurfaceFlow.Size - flow.X0) * 4;
+            int first = Offset();
+            int bend = (flow.Pixels[first] - 128) * sx;
+            Assert.That(bend, Is.GreaterThan(60));
+            Assert.That((flow.Pixels[first + 1] - 128) * sz, Is.LessThan(0));
+            flow.Centre(sx * 2, sz * 3);
+            flow.Advance(SurfaceFlow.Step);
+            Assert.That((flow.Pixels[Offset()] - 128) * sx, Is.InRange(1, bend - 1));
+            Assert.That(flow.Pixels[first], Is.EqualTo(128));
+            Assert.That(flow.Pixels[Offset() + 2], Is.EqualTo(128));
+            for (int i = 0; i < 60; i++) flow.Advance(SurfaceFlow.Step);
+            Assert.That(flow.Pixels[Offset()], Is.EqualTo(128));
+            Assert.That(flow.Active, Is.False);
+        }
+
+        [Test]
+        public void WaterDisturbancesPropagateDampAndDoNotWrapAfterTeleport()
+        {
+            var flow = new SurfaceFlow();
+            flow.Centre(0, 0);
+            flow.Disturb(0, 0, 0, 0, .8f);
+            int centre = (-flow.Z0 * SurfaceFlow.Size - flow.X0) * 4;
+            int far = centre + 4 * 4 + 2;
+            flow.Advance(SurfaceFlow.Step);
+            Assert.That(flow.Pixels[centre + 2], Is.LessThan(128));
+            Assert.That(flow.Pixels[far], Is.EqualTo(128));
+            for (int i = 0; i < 6; i++) flow.Advance(SurfaceFlow.Step);
+            Assert.That(flow.Pixels[far], Is.Not.EqualTo(128));
+            Assert.That(flow.Pixels[centre], Is.EqualTo(128));
+            for (int i = 0; i < 95; i++) flow.Advance(SurfaceFlow.Step);
+            Assert.That(flow.Pixels[far], Is.EqualTo(128));
+            Assert.That(flow.Active, Is.False);
+            flow.Disturb(0, 0, 0, 0, 1);
+            flow.Centre(85, -50);
+            flow.Advance(SurfaceFlow.Step);
+            Assert.That(flow.Pixels[centre + 2], Is.EqualTo(128));
+        }
+
+        [Test]
         public void SurfaceCompressionFollowsActualSolePenetration()
         {
             Assert.That(FootContact.Compression(FootingSurface.Snow, .06f), Is.Zero);

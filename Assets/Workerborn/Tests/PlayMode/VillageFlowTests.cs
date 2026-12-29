@@ -4561,6 +4561,18 @@ namespace Workerborn.Tests
                 new Vector2(clicked.x, clicked.z)), Is.LessThan(.025f));
             Assert.That(floatInWater.transform.position.y, Is.GreaterThan(clicked.y));
             yield return new WaitForEndOfFrame();
+#if !UNITY_SERVER
+            if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                var map = Shader.GetGlobalTexture("_WBFlow") as Texture2D;
+                Assert.That(map, Is.Not.Null);
+                var window = Shader.GetGlobalVector("_WBFlowWindow");
+                int x = Mathf.FloorToInt((clicked.x - window.x) / window.w);
+                int z = Mathf.FloorToInt((clicked.z - window.y) / window.w);
+                Assert.That(map.GetPixels(x - 7, z - 7, 15, 15).Any(pixel =>
+                    Mathf.Abs(pixel.b * 255f - 128) > 2), Is.True);
+            }
+#endif
             var held = game.Worker.Actor.HandTool;
             Assert.That(held.Definition.Grip, Is.EqualTo(ToolGrip.Rod));
             var parked = held.transform.Find("Fishing_Rod_Tier_1_Float");

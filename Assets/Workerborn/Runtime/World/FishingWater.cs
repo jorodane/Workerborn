@@ -81,14 +81,20 @@ namespace Workerborn
             return float.IsFinite(best);
         }
 
-        internal bool CoversGround(Vector3 point)
+        internal bool CoversGround(Vector3 point) => TrySurfaceHeight(point, out _);
+
+        internal bool TrySurfaceHeight(Vector3 point, out float height)
         {
+            height = 0f;
+            if (surface == null || !surface.enabled) return false;
             Bounds bounds = surface.bounds;
             float aboveWater = bounds.max.y + .06f;
             if (point.y > aboveWater || point.x < bounds.min.x || point.x > bounds.max.x || point.z < bounds.min.z || point.z > bounds.max.z)
                 return false;
             var ray = new Ray(new Vector3(point.x, aboveWater, point.z), Vector3.down);
-            return surface.Raycast(ray, out var hit, bounds.size.y + .12f) && point.y <= hit.point.y + .06f;
+            if (!surface.Raycast(ray, out var hit, bounds.size.y + .12f)) return false;
+            height = hit.point.y;
+            return point.y <= height + .06f;
         }
     }
 }

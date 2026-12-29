@@ -6,7 +6,7 @@ namespace Workerborn
 {
     public sealed partial class VillagePrototype
     {
-        private Transform workDistrict, floodwater, workshopCrops, dryClothes, villageYoke, eveningBowls;
+        private Transform workDistrict, floodwater, springWater, workshopCrops, dryClothes, villageYoke, eveningBowls;
         private readonly Dictionary<WorkSite, CampWorkSpot> sites = new();
         private readonly Dictionary<WorkSite, MarketKeeper> artisans = new();
         private Settlement lastTown;
@@ -423,7 +423,7 @@ namespace Workerborn
                     Prop(settings.workWood, root, new Vector3(-1.03f, 0, .39f), .205f);
                     break;
                 case WorkSite.Spring:
-                    Piece(root, Vector3.up * .02f, new Vector3(2.1f, .08f, 1.3f), Stream, 0, PrimitiveType.Cylinder);
+                    springWater = WaterPool(root, Vector3.up * .02f, new Vector3(2.1f, .08f, 1.3f));
                     Prop(settings.campLamp, root, Vector3.left * .57f, .52f);
                     containers[site] = Vessel(root, Vector3.up * .08f, .66f);
                     break;
@@ -483,7 +483,7 @@ namespace Workerborn
                                 site == WorkSite.Copper ? Copper : site == WorkSite.Tin ? Color.gray : Leather, i * 38);
                     }
                     if (site == WorkSite.Drain)
-                        floodwater = Piece(root, new Vector3(-1.4f, .065f, 0), new Vector3(7, .04f, 3), Stream, 0, PrimitiveType.Cylinder);
+                        floodwater = WaterPool(root, new Vector3(-1.4f, .065f, 0), new Vector3(7, .04f, 3));
                     break;
                 case WorkSite.Kiln:
                     Prop(settings.benchModels[(int)BenchProp.Furnace], root, Vector3.zero, 1.55f);

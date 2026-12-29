@@ -38,7 +38,8 @@ namespace Workerborn
         private sealed class Sole
         {
             internal SkinPoint RearA, RearB, FrontA, FrontB;
-            internal Vector3 PreviousHeel, PreviousToe;
+            internal Vector3 PreviousCenter;
+            internal bool Sampled;
             internal FootContact Contact;
             internal float Length;
             internal bool Left;
@@ -128,6 +129,7 @@ namespace Workerborn
         {
             if (!keepFeetGrounded || footingMotion is not (WorkerMotion.Walk or WorkerMotion.Run) ||
                 footingWorker == null || !footingWorker.HasGroundedTravel || footingWorker.Village == null ||
+                !footingWorker.Village.NearSurfaces(footingWorker.StandingPosition) ||
                 leftSole == null || rightSole == null)
             {
                 ResetFooting();
@@ -155,24 +157,27 @@ namespace Workerborn
         {
             var village = footingWorker.Village;
             if (!TrySampleSole(sole.Left, out var heel, out var toe)) return;
-            if (!village.TrySoleContact(heel, out float rear, out var heelLoad) ||
-                !village.TrySoleContact(toe, out float front, out var toeLoad))
+            if (!village.TrySoleContact(heel, out var rear) || !village.TrySoleContact(toe, out var front))
             {
                 sole.Contact = default;
+                sole.Sampled = false;
                 return;
             }
-            if (sole.Contact.Land(heel.y - rear, toe.y - front, Time.time) && hasFootingOrigin)
+            Vector3 center = (heel + toe) * .5f;
+            bool landed = sole.Contact.Land(rear.Clearance, front.Clearance, Time.time);
+            // A crossing is an impulse, never the anchor for the rest of the
+            // stride. Each loaded pad writes at its current skinned position.
+            float above = Mathf.Min(rear.Clearance, front.Clearance);
+            if (above < .24f)
             {
-                Vector3 a = Vector3.Lerp(sole.PreviousHeel, heel, sole.Contact.Fraction);
-                Vector3 b = Vector3.Lerp(sole.PreviousToe, toe, sole.Contact.Fraction);
-                var center = (a + b) * .5f;
-                village.LeaveFootprint(center, b - a, HeightFactor * sole.Length / .20f, sole.Left,
-                    village.FootingAt(center), GetInstanceID(), trailSeconds);
+                Vector3 travel = hasFootingOrigin && sole.Sampled ? center - sole.PreviousCenter : Vector3.zero;
+                travel.y = 0;
+                float brush = 1f - Mathf.Clamp01(above / .24f);
+                village.BrushSurface(rear, front, travel * (brush * 5f), landed, sole.Contact.HeelFirst,
+                    HeightFactor * sole.Length / .20f, sole.Left, trailSeconds);
             }
-            if (sole.Contact.Planted)
-                village.PressFootprint(GetInstanceID(), sole.Left, heelLoad, toeLoad);
-            sole.PreviousHeel = heel;
-            sole.PreviousToe = toe;
+            sole.Sampled = true;
+            sole.PreviousCenter = center;
         }
 
         private void ResetFooting()

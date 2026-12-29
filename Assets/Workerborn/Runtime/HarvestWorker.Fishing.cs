@@ -120,7 +120,7 @@ namespace Workerborn
             var hand = animator != null && animator.avatar != null && animator.avatar.isValid && animator.isHuman
                 ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
             var from = hand != null ? hand.position : transform.TransformPoint(new Vector3(.28f, 1.25f, .28f));
-            bobber.Launch(from, point, rod, animationDriver);
+            bobber.Launch(from, point, rod, animationDriver, village);
         }
 
         internal void ClearFishingCast()

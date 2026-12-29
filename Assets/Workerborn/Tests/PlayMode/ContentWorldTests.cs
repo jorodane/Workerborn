@@ -509,17 +509,28 @@ namespace Workerborn.Tests
 #if !UNITY_SERVER
             if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
             {
-                Mesh Trail() => game.GetComponentInChildren<SnowFootprints>()?.GetComponent<MeshFilter>().sharedMesh;
-                yield return Until(() => Trail() is { subMeshCount: > 0 } path && path.GetIndexCount(0) >= 12, 3f);
-                var trail = Trail();
-                Assert.That(trail.bounds.Contains(trail.vertices[0]), Is.True);
-                Assert.That(trail.bounds.Contains(trail.vertices[7]), Is.True);
-                var stamps = new List<Vector4>();
-                trail.GetUVs(1, stamps);
-                Assert.That(stamps[0].x, Is.LessThanOrEqualTo(Time.time));
-                Assert.That(stamps[0].y, Is.GreaterThan(0f));
-                Assert.That(stamps[0].z, Is.EqualTo((float)FootingSurface.Snow));
-                Assert.That(Mathf.Abs(stamps[0].w), Is.EqualTo(1f));
+                // A current contact must compress the cell under the rendered
+                // boot, even when joining the walk mid-stride.
+                var skin = game.Worker.Actor.Deformation;
+                Assert.That(skin, Is.Not.Null);
+                bool LoadedBoot()
+                {
+                    var field = game.GetComponentInChildren<SurfaceInteractions>();
+                    if (field == null || !field.TryGetComponent<MeshRenderer>(out var sheet) || !sheet.enabled)
+                        return false;
+                    bool Bearing(bool left)
+                    {
+                        if (!skin.TrySampleSole(left, out var heel, out var toe)) return false;
+                        return Loaded(heel) || Loaded(toe);
+                    }
+                    bool Loaded(Vector3 pad) => game.TrySoleContact(pad, out var contact) &&
+                        contact.Surface == FootingSurface.Snow && contact.Load > .4f &&
+                        field.CompressionAt(pad, FootingSurface.Snow) > .15f;
+                    return Bearing(true) || Bearing(false);
+                }
+                yield return Until(LoadedBoot, 3f);
+                var renderer = game.GetComponentInChildren<SurfaceInteractions>().GetComponent<MeshRenderer>();
+                Assert.That(renderer.sharedMaterial.GetTexture("_Pressure").width, Is.EqualTo(GroundPressure.Size));
             }
 #endif
             var ongoing = game.Hud.CurrentDialogue;
