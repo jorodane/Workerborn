@@ -167,10 +167,14 @@ namespace Workerborn
             var rr = right.rotation;
             float height = Mathf.Abs(hip.position.y - .5f * (l.y + r.y));
             Vector3 forward = transform.forward;
-            float bend = weight * (pouringVessel ? .44f : 1) *
+            float lower = MotionKeys.Ramp(0, .76f, weight);
+            float tiltWeight = MotionKeys.Ramp(.58f, 1f, weight);
+            var arc = (Vector3.up * .078f + transform.right * .027f) * (4 * weight * (1 - weight));
+            float bend = lower * (pouringVessel ? .44f : 1) *
                 Mathf.Clamp01(1 - (vesselTarget.y - transform.position.y) * .8f);
-            if (hearth != null) bend = Mathf.Lerp(.4f, sip ? 0 : pouringVessel ? .57f : .78f, weight);
-            hip.position -= height * bend * (Vector3.up * .45f + forward * .145f);
+            if (hearth != null) bend = Mathf.Lerp(.4f, sip ? 0 : pouringVessel ? .57f : .78f, lower);
+            SaveBalance(hip);
+            hip.position -= height * bend * (Vector3.up * .45f + forward * .145f - transform.right * .045f);
             ReachLimb(Bone(HumanBodyBones.LeftUpperLeg), Bone(HumanBodyBones.LeftLowerLeg), left, l, forward - transform.right * .24f);
             ReachLimb(Bone(HumanBodyBones.RightUpperLeg), Bone(HumanBodyBones.RightLowerLeg), right, r, forward + transform.right * .24f);
             left.rotation = lr;
@@ -187,19 +191,20 @@ namespace Workerborn
                     pouringVessel ? vesselTarget + transform.right * .17f - forward * .19f + Vector3.up * .26f :
                     vesselTarget - Vector3.up * .022f;
                 float tilt = sip ? -68 : pouringVessel ? 102 : 0;
-                var rotation = Quaternion.LookRotation(forward) * Quaternion.Euler(tilt * weight, 0, 0);
-                var goal = Vector3.Lerp(rest, contact, weight) - rotation * vesselGrip;
+                var rotation = Quaternion.LookRotation(forward) * Quaternion.Euler(tilt * tiltWeight, 0, 0);
+                var bowl = Vector3.Lerp(rest, contact, weight) + arc;
+                var goal = bowl - rotation * vesselGrip;
                 ReachLimb(shoulder, elbow, hand, goal, transform.right - forward * .5f);
-                prop.SetPositionAndRotation(Vector3.Lerp(rest, contact, weight), rotation);
+                prop.SetPositionAndRotation(bowl, rotation);
             }
             else
             {
                 var grip = overVessel ? vesselTarget + Vector3.up * (pouringVessel ? .31f : -.025f) :
                     vesselTarget + Vector3.up * (pouringVessel ? .78f : .09f) + transform.right * .085f;
                 grip -= forward * vesselGrip.z;
-                ReachLimb(shoulder, elbow, hand, Vector3.Lerp(hand.position, grip, weight), transform.right - forward * .5f);
+                ReachLimb(shoulder, elbow, hand, Vector3.Lerp(hand.position, grip, weight) + arc, transform.right - forward * .5f);
                 prop.rotation = Quaternion.LookRotation(forward) *
-                    Quaternion.Euler(pouringVessel ? 112 * weight : 16 * (1 - weight), 0, -8);
+                    Quaternion.Euler(pouringVessel ? 112 * tiltWeight : 16 * (1 - weight), 0, -8);
                 prop.position = hand.position + prop.rotation * vesselGrip;
                 if (overVessel && !pouringVessel)
                 {

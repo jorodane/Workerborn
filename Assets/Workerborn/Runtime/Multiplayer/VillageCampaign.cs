@@ -38,6 +38,11 @@ namespace Workerborn
         public CharacterEmote emote;
         public float x, y, z, yaw, jumpOffset, gestureProgress;
         public float timberProgress;
+        // Presentation only. A pose never starts a harvest or awards a yield.
+        public string workTarget;
+        public float workPhase;
+        public bool hasCast;
+        public float castX, castY, castZ;
         public float standingTurnAngle, standingTurnProgress;
         public float overeating;
         public bool hasSeat;
@@ -622,6 +627,14 @@ namespace Workerborn
                 pose.luckyTarget.Length <= 512 ? pose.luckyTarget : null;
             target.luckyPhase = float.IsFinite(pose.luckyPhase) ? Math.Clamp(pose.luckyPhase, 0f, 1f) : 0f;
             target.luckySeconds = float.IsFinite(pose.luckySeconds) ? Math.Clamp(pose.luckySeconds, .08f, .4f) : .15f;
+            target.workTarget = target.motion == (int)WorkerMotion.Work && target.luckyTarget == null &&
+                pose.workTarget is { Length: > 0 and <= 512 } ? pose.workTarget : null;
+            target.workPhase = target.workTarget != null && float.IsFinite(pose.workPhase) ? Math.Clamp(pose.workPhase, 0f, 1f) : 0f;
+            target.hasCast = pose.hasCast && target.timberSwing == 0 && (target.workTarget != null || target.luckyTarget != null)
+                && FiniteCoordinate(pose.castX) && FiniteCoordinate(pose.castY) && FiniteCoordinate(pose.castZ);
+            target.castX = target.hasCast ? pose.castX : 0;
+            target.castY = target.hasCast ? pose.castY : 0;
+            target.castZ = target.hasCast ? pose.castZ : 0;
             target.overeating = !character.awaitingIncarnation && float.IsFinite(pose.overeating)
                 ? Math.Clamp(pose.overeating, 0f, 1f) : 0f;
             target.restPose = !character.awaitingIncarnation && pose.restPose is >= 0 and <= (int)WorkerRestPose.Wake
@@ -895,6 +908,9 @@ namespace Workerborn
             avatar.gestureProgress = 0f;
             avatar.foodItem = null;
             avatar.timberSwing = 0;
+            avatar.workTarget = null;
+            avatar.hasCast = false;
+            avatar.workPhase = avatar.castX = avatar.castY = avatar.castZ = 0f;
             avatar.luckyTarget = null;
             avatar.timberProgress = 0f;
             avatar.standingTurnAngle = avatar.standingTurnProgress = 0f;

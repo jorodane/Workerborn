@@ -25,10 +25,12 @@ namespace Workerborn
         {
             WorkerAction.Harvesting when cropTarget is LoggingTree => TimberSwing.Fell,
             WorkerAction.Attacking when strikeTarget is TimberPiece => TimberSwing.Split,
-            WorkerAction.Attacking when strikeTarget is LoggingTree => TimberSwing.Strike,
+            WorkerAction.Attacking when CurrentMount == null => TimberSwing.Strike,
             _ => TimberSwing.None
         };
         internal float CurrentTimberProgress => StrikePhase;
+        internal string PresentedWorkTarget => CurrentTimberSwing == TimberSwing.Split
+            ? strikeTarget.PersistentId : !IsLuckyHarvesting ? ActiveCrop?.PersistentId : null;
 
         private void BeginAxeCut(TimberOrder order, AnimationClip clip, float impact, int stamina)
         {
@@ -47,7 +49,10 @@ namespace Workerborn
             axeCutResult = null;
             float duration = axeCutClip != null ? axeCutClip.length : attackDelay;
             StartStrikeClock(duration / CharacterState.ActionSpeed);
-            animationDriver?.BeginStrike(axeCutClip);
+            bool split = axeCut.action == TimberAction.Split;
+            Vector3? contact = split && strikeTarget is TimberPiece piece ? piece.AxeContact() :
+                cropTarget is LoggingTree tree ? tree.AxeContact(StandingPosition) : (Vector3?)null;
+            animationDriver?.BeginWoodStrike(axeCutClip, axeCutImpact, split, contact);
         }
 
         private void UpdateAxeCut()

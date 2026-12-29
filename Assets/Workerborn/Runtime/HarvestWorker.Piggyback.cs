@@ -12,7 +12,6 @@ namespace Workerborn
         internal bool CarriedUnconscious { get; private set; }
         internal bool ChangingCarry => Passenger != null && (lowering || CarryPhase < 1f);
         internal float CarryPhase { get; private set; }
-        internal float SeatBlend => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.22f, .74f, CarryPhase));
         private bool resumeNavigation, lowering;
         private float nextRelease;
         private Collider passengerBody;
@@ -63,10 +62,19 @@ namespace Workerborn
         {
             // Both actors have finished moving. Position the pair and solve
             // their limbs together before body proportions and cloth update.
-            float blend = Carrier.SeatBlend;
-            transform.SetPositionAndRotation(Vector3.Lerp(Carrier.groundAnchor, Carrier.transform.position, blend),
-                Quaternion.Slerp(Carrier.groundFacing, Carrier.transform.rotation, blend));
-            animationDriver?.PosePiggyback(Carrier, CarriedUnconscious);
+            var key = new MotionKeys.Passenger(Carrier.CarryPhase, CarriedUnconscious);
+            var anchor = Carrier.groundAnchor;
+            var toBack = Vector3.ProjectOnPlane(Carrier.transform.position - anchor, Vector3.up);
+            var facing = toBack.sqrMagnitude > .001f ? Quaternion.LookRotation(toBack) : Carrier.transform.rotation;
+            // Step within reach before transferring weight. Keep the landing
+            // frame independent of the turning carrier until the feet lift.
+            var stance = anchor + facing * Vector3.forward * (toBack.magnitude - .46f);
+            var approach = Vector3.Lerp(anchor, stance, key.Approach);
+            var turn = Quaternion.Slerp(Carrier.groundFacing, facing, key.Turn);
+            transform.SetPositionAndRotation(Vector3.Lerp(approach, Carrier.transform.position, key.Seat),
+                Quaternion.Slerp(turn, Carrier.transform.rotation, key.Seat));
+            animationDriver?.PosePiggyback(Carrier, CarriedUnconscious, key, approach, anchor,
+                Carrier.groundFacing, stance, facing);
         }
 
         // Orient the saved ground pose along the cloth. The actor's pivot

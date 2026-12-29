@@ -60,7 +60,17 @@ namespace Workerborn
         private AnimationClip fallbackWork;
         private int workInput = Work;
         private int sitInput = -1;
-        private float workDuration, beginDuration, finishDuration;
+        private bool reverseSit, sampledMeal;
+        private float seatClock, gestureClock;
+        private float RestSample => MotionKeys.Rest(RestPose, RestProgress);
+        private float workDuration, beginDuration, finishDuration, sampledWorkTime;
+        internal float CastPhase => workGrip == ToolGrip.Rod && beginDuration > 0f
+            ? Mathf.Clamp01(sampledWorkTime / beginDuration) : 1f;
+        internal float TimeSinceRelease => Mathf.Max(0, sampledWorkTime - beginDuration * ToolMotion.Release);
+        internal float TimeToReel => workDuration - beginDuration * ToolMotion.Release -
+            (workDuration >= 1f ? finishDuration : 0f);
+        internal float ReelIn => workGrip == ToolGrip.Rod && finishDuration > 0f && workDuration >= 1f
+            ? Mathf.SmoothStep(0, 1, (sampledWorkTime - workDuration + finishDuration) / finishDuration) : 0f;
         private float loopCycles, loopImpact, lastLoopPosition;
         private bool timedWork;
         private int target;
@@ -96,6 +106,11 @@ namespace Workerborn
 
         public void Initialize(Animator animator, AnimationClip idle, AnimationClip move, AnimationClip work, AnimationClip walk = null)
         {
+            RestorePose();
+            fan = default;
+            hands = null;
+            woodContact = pickPoint = null;
+            workGrip = ToolGrip.None;
             if (graph.IsValid())
                 graph.Destroy();
             ClearUpperBodyLayers();
@@ -106,6 +121,7 @@ namespace Workerborn
             fallbackWork = work != null ? work : idle;
             timedWork = false;
             riding = false;
+            saddle = null;
             workInput = Work;
             sitInput = -1;
             target = 0;
@@ -195,7 +211,7 @@ namespace Workerborn
                     return target == (int)WorkerMotion.SeatSit ? 1f : 0f;
                 var clip = clips[sitInput];
                 float phase = Mathf.Clamp01((float)clip.GetTime() / lengths[sitInput]);
-                if (sitInput == SitFinish && clip.GetSpeed() >= 0d)
+                if (sitInput == SitFinish && !reverseSit)
                     phase = 1f - phase;
                 // The pose moves vertically as it seats or rises. The world-space foothold stays fixed.
                 return Mathf.SmoothStep(0f, 1f, phase);
@@ -210,7 +226,7 @@ namespace Workerborn
         internal WorkerGesture Gesture { get; private set; }
         internal float EatingSeconds => eatingClip != null ? Mathf.Max(.1f, eatingClip.length) : 2f;
         internal float GestureProgress => Gesture == WorkerGesture.None || !graph.IsValid()
-            ? 0f : Mathf.Clamp01((float)GesturePose.GetTime() / GestureLength);
+            ? 0f : Mathf.Clamp01(gestureClock);
         private AnimationClipPlayable GesturePose => Gesture == WorkerGesture.Eat ? eatingPose : clips[GestureInput];
         private float GestureLength => Gesture == WorkerGesture.Eat ? EatingSeconds : lengths[GestureInput];
         private int Input => sitInput >= 0 ? sitInput : target == Work ? workInput :
@@ -228,7 +244,7 @@ namespace Workerborn
                 BindClip(TurnInput, clip, sampled: true);
             StandingTurnAngle = angle;
             StandingTurnProgress = Mathf.Clamp01(progress);
-            clips[TurnInput].SetTime(Mathf.Min(StandingTurnProgress, .999f) * lengths[TurnInput]);
+            clips[TurnInput].SetTime(Mathf.Min(MotionKeys.Turn(StandingTurnProgress), .999f) * lengths[TurnInput]);
         }
 
         internal void StopStandingTurn()
@@ -261,11 +277,22 @@ namespace Workerborn
             clips[input].SetSpeed(sampled ? 0d : 1d);
         }
 
-        public void BeginStrike(AnimationClip clip)
+        public void BeginStrike(AnimationClip clip) =>
+            StartStrike(clip, ToolGrip.Knife, WorldInteractable.BasicStrikeImpact, false, null);
+
+        internal void BeginWoodStrike(AnimationClip clip, float impact, bool vertical, Vector3? contact) =>
+            StartStrike(clip, ToolGrip.Axe, impact, vertical, contact);
+
+        private void StartStrike(AnimationClip clip, ToolGrip tool, float impact, bool vertical, Vector3? contact)
         {
             if (!graph.IsValid())
                 return;
             timedWork = true;
+            workGrip = tool;
+            contactPhase = impact;
+            verticalCut = vertical;
+            woodContact = contact;
+            loopImpact = loopCycles = 0;
             workInput = Work;
             BindClip(Work, clip != null ? clip : fallbackWork, true);
             SampleStrike(0f);
@@ -274,16 +301,28 @@ namespace Workerborn
 
         public void SampleStrike(float progress)
         {
+            strikePhase = Mathf.Clamp01(progress);
+            // AttackPunch01_R reaches full extension at a quarter of its
+            // clip. Match the hit frame without changing attack cost or time.
+            float phase = strikePhase;
+            if (workGrip == ToolGrip.Knife)
+                phase = phase <= contactPhase ? .25f * phase / contactPhase
+                    : .25f + .75f * (phase - contactPhase) / (1f - contactPhase);
             if (graph.IsValid())
-                clips[Work].SetTime(Mathf.Clamp(progress, 0, .999f) * lengths[Work]);
+                clips[Work].SetTime(Mathf.Min(phase, .999f) * lengths[Work]);
         }
 
-        public void BeginWork(WorkAnimationDefinition animation, float duration)
+        public void BeginWork(WorkAnimationDefinition animation, float duration, Vector3? groundContact = null)
         {
             if (!graph.IsValid())
                 return;
 
             timedWork = animation != null && animation.Loop != null;
+            workGrip = timedWork ? animation.Grip : ToolGrip.None;
+            pickPoint = workGrip == ToolGrip.None ? groundContact : null;
+            woodContact = workGrip == ToolGrip.Axe ? groundContact : null;
+            verticalCut = true;
+            contactPhase = timedWork ? animation.LoopImpact : 0f;
             workInput = Work;
             BindClip(Work, timedWork ? animation.Loop : fallbackWork, timedWork);
             clips[Work].SetTime(0d);
@@ -310,6 +349,7 @@ namespace Workerborn
                 return false;
 
             float elapsed = Mathf.Clamp01(progress) * workDuration;
+            sampledWorkTime = elapsed;
             float finishAt = workDuration - finishDuration;
             float loopPosition = WorkLoopPosition(progress);
             bool impact = loopImpact > 0f && Mathf.FloorToInt(loopPosition - loopImpact) > Mathf.FloorToInt(lastLoopPosition - loopImpact);
@@ -331,6 +371,9 @@ namespace Workerborn
                 phase = Mathf.Repeat(loopPosition, 1f);
             }
 
+            strikePhase = workInput == Work ? phase : 0f;
+            if (workInput == Work && workGrip == ToolGrip.None && loopImpact <= 0)
+                phase = MotionKeys.Gather(phase);
             clips[workInput].SetTime(phase * lengths[workInput]);
             return impact;
         }
@@ -385,8 +428,9 @@ namespace Workerborn
                     upperBodyLayers.SetLayerMaskFromAvatarMask(MealLayer, eatingMask);
                 }
                 Gesture = WorkerGesture.Eat;
-                eatingPose.SetTime(Mathf.Clamp(progress, 0f, .999f) * EatingSeconds);
-                eatingPose.SetSpeed(1d);
+                sampledMeal = false;
+                eatingPose.SetSpeed(0d);
+                SampleGesture(progress);
                 return;
             }
             if (Gesture == WorkerGesture.Eat)
@@ -410,10 +454,14 @@ namespace Workerborn
             }
 
             Gesture = gesture;
-            BindClip(GestureInput, clip);
-            float duration = gesture == WorkerGesture.Jump ? JumpSeconds : Mathf.Min(1.15f, lengths[GestureInput]);
-            clips[GestureInput].SetTime(Mathf.Clamp(progress, 0f, .999f) * lengths[GestureInput]);
-            clips[GestureInput].SetSpeed(lengths[GestureInput] / duration);
+            BindClip(GestureInput, clip, sampled: true);
+            SampleGesture(progress);
+        }
+
+        private void SampleGesture(float progress)
+        {
+            gestureClock = Mathf.Clamp01(progress);
+            GesturePose.SetTime(Mathf.Min(MotionKeys.Gesture(Gesture, gestureClock), .999f) * GestureLength);
         }
 
         internal void ConfigureTimberToss(AnimationClip clip) => timberToss = clip;
@@ -445,10 +493,10 @@ namespace Workerborn
         private void SampleRestPose()
         {
             if (graph.IsValid() && RestPose != WorkerRestPose.None)
-                clips[RestInput].SetTime(Mathf.Min(RestProgress, .997f) * lengths[RestInput]);
+                clips[RestInput].SetTime(Mathf.Min(RestSample, .997f) * lengths[RestInput]);
         }
 
-        private void StartConversationClip(AnimationClip clip, bool headOnly, float seconds, float elapsed)
+        private void StartConversationClip(AnimationClip clip, bool headOnly)
         {
             if (!conversationPose.IsValid() || conversationPose.GetAnimationClip() != clip)
             {
@@ -465,9 +513,7 @@ namespace Workerborn
                 ? listeningMask ??= UpperBodyMask(AvatarMaskBodyPart.Head, includeArms: false)
                 : conversationMask ??= UpperBodyMask(AvatarMaskBodyPart.Head);
             upperBodyLayers.SetLayerMaskFromAvatarMask(ConversationLayer, mask);
-            float speed = clip.length / seconds;
-            conversationPose.SetTime(elapsed * speed);
-            conversationPose.SetSpeed(speed);
+            conversationPose.SetSpeed(0d);
             showingConversationGesture = true;
         }
 
@@ -475,8 +521,8 @@ namespace Workerborn
         {
             if (Gesture != WorkerGesture.Eat)
                 return;
-            eatingPose.SetTime(Mathf.Clamp(phase, 0f, .999f) * EatingSeconds);
-            eatingPose.SetSpeed(0d);
+            sampledMeal = true;
+            SampleGesture(phase);
         }
 
         internal void ShowMeal(ItemDefinition food, Transform model, CharacterDefinition appearance)
@@ -524,6 +570,7 @@ namespace Workerborn
 
         internal void SetRiding(VillageMount mount, Transform riderVisual = null)
         {
+            saddle = mount;
             var pose = SetRidePose(mount != null, mount != null ? mount.RiderPose : null);
             if (pose == null) return;
             if (!humanoid || !pose.isHumanMotion || riderVisual == null)
@@ -585,46 +632,18 @@ namespace Workerborn
 
         internal void SetOvereating(float amount) => deformation?.SetFullness(amount);
 
-        private int fanTaps;
-        private float fanWeight, fanPhase, lastFan;
-
-        internal void FanEmbers()
-        {
-            lastFan = Time.unscaledTime;
-            ++fanTaps;
-        }
-
-        private void PoseFanningHand()
-        {
-            if (!humanoid || rig == null || target != (int)WorkerMotion.GroundSit)
-            {
-                fanTaps = 0;
-                fanPhase = fanWeight = 0;
-                return;
-            }
-            fanWeight = Mathf.MoveTowards(fanWeight, fanTaps > 0 && Time.unscaledTime - lastFan < .8f ? 1f : 0f,
-                Time.unscaledDeltaTime * 4);
-            if (fanWeight == 0) return;
-            fanPhase = Mathf.MoveTowards(fanPhase, (fanTaps / 2) % 2, Time.unscaledDeltaTime * 3.2f);
-            var upper = rig.GetBoneTransform(HumanBodyBones.RightUpperArm);
-            var lower = rig.GetBoneTransform(HumanBodyBones.RightLowerArm);
-            var hand = rig.GetBoneTransform(HumanBodyBones.RightHand);
-            if (upper == null || lower == null || hand == null)
-                return;
-            float weight = Mathf.SmoothStep(0, 1, fanWeight);
-            float sweep = Mathf.SmoothStep(0, 1, fanPhase);
-            Vector3 reach = transform.forward * .8f + transform.right * .24f - Vector3.up * (.35f + .5f * sweep);
-            upper.rotation = Quaternion.Slerp(Quaternion.identity,
-                Quaternion.FromToRotation(lower.position - upper.position, reach), weight) * upper.rotation;
-            Vector3 push = transform.forward - transform.right * .43f + Vector3.up * (.75f - sweep * 1.4f);
-            lower.rotation = Quaternion.Slerp(Quaternion.identity,
-                Quaternion.FromToRotation(hand.position - lower.position, push), weight) * lower.rotation;
-            hand.rotation = Quaternion.AngleAxis((sweep * 65 - 28) * weight, transform.right) * hand.rotation;
-        }
-
         private void LateUpdate()
         {
+            if (humanoid && rig != null && back == null && (footingWorker == null || footingWorker.Passenger == null))
+            {
+                // Breathing and upper-body accents are additive even if the
+                // source graph stays on the same sample (paused cooking).
+                posedSpine = rig.GetBoneTransform(HumanBodyBones.Spine);
+                if (posedSpine != null) neutralSpine = posedSpine.localRotation;
+            }
+            PoseBalance();
             PoseSeatedReach();
+            SettleBoots();
             PoseFanningHand();
             PoseVessel();
             float trailSeconds = (target == (int)WorkerMotion.Walk || target == (int)WorkerMotion.Run) && graph.IsValid()
@@ -704,9 +723,10 @@ namespace Workerborn
         {
             if (clip == null)
                 return;
-            BindClip(input, clip);
+            BindClip(input, clip, sampled: true);
+            seatClock = 0f;
+            reverseSit = false;
             clips[input].SetTime(0);
-            clips[input].SetSpeed(SitSpeed);
             sitInput = input;
         }
 
@@ -718,18 +738,19 @@ namespace Workerborn
                 return;
             }
 
-            double time = clips[SitBegin].GetTime();
-            if (time <= 0d)
+            float current = seatClock;
+            if (current <= 0f)
                 return;
             PlaySitTransition(SitFinish, clips[SitBegin].GetAnimationClip());
-            clips[SitFinish].SetTime(time);
-            clips[SitFinish].SetSpeed(-SitSpeed);
+            reverseSit = true;
+            seatClock = current;
+            clips[SitFinish].SetTime(MotionKeys.Sit(current) * lengths[SitFinish]);
         }
 
         private void FinishSitTransition()
         {
             var clip = clips[sitInput];
-            clip.SetTime(clip.GetSpeed() < 0d ? 0d : lengths[sitInput]);
+            clip.SetTime(reverseSit ? 0d : lengths[sitInput]);
             clip.SetSpeed(0d);
             if (sitInput == SitBegin)
                 clips[target].SetTime(0d);
@@ -738,20 +759,23 @@ namespace Workerborn
 
         private void Update()
         {
-            RestoreCarryHips();
-            RestoreSeatedSpine();
+            RestorePose();
             if (!graph.IsValid())
                 return;
             if (sitInput >= 0)
             {
-                var clip = clips[sitInput];
-                if (clip.GetSpeed() < 0d ? clip.GetTime() <= 0d : clip.GetTime() >= lengths[sitInput])
-                    FinishSitTransition();
+                seatClock += Time.deltaTime * (float)SitSpeed / lengths[sitInput] * (reverseSit ? -1 : 1);
+                float sample = sitInput == SitBegin || reverseSit
+                    ? MotionKeys.Sit(seatClock) : 1 - MotionKeys.Sit(1 - seatClock);
+                clips[sitInput].SetTime(sample * lengths[sitInput]);
+                if (reverseSit ? seatClock <= 0f : seatClock >= 1f) FinishSitTransition();
             }
-            if (Gesture != WorkerGesture.None && GesturePose.GetTime() >= GestureLength)
+            if (Gesture != WorkerGesture.None && !(Gesture == WorkerGesture.Eat && sampledMeal))
             {
-                GesturePose.SetTime(GestureLength * .999f);
-                SetGesture(WorkerGesture.None);
+                float duration = Gesture == WorkerGesture.Jump ? JumpSeconds :
+                    Gesture == WorkerGesture.Eat ? EatingSeconds : Mathf.Min(1.15f, GestureLength);
+                SampleGesture(gestureClock + Time.deltaTime / duration);
+                if (gestureClock >= 1f) SetGesture(WorkerGesture.None);
             }
             SampleRestPose();
             if (RestPose == WorkerRestPose.Wake && RestProgress >= 1f)
@@ -817,8 +841,8 @@ namespace Workerborn
 
         private void OnDisable()
         {
-            RestoreCarryHips();
-            RestoreSeatedSpine();
+            RestorePose();
+            fan = default;
             ClearVessel();
         }
 

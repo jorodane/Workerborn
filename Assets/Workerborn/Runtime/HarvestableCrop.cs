@@ -16,6 +16,8 @@ namespace Workerborn
         private Func<bool> gatherAttempt;
         [SerializeField]
         private Transform visual;
+        [SerializeField, Tooltip("Horizontal log cylinders in a work pile. Local Y runs along each log.")]
+        private Transform[] choppingLogs;
         [SerializeField]
         private Renderer[] charges;
         [SerializeField] private bool keepVisualWhenDepleted;
@@ -24,6 +26,52 @@ namespace Workerborn
         private Collider[] hoverAssistColliders;
         public CropDefinition Definition => definition;
         protected Transform Visual => visual;
+
+        // Sample once per action, before depletion hides the picked item.
+        // Remote actors use the same visible crop and their own approach.
+        internal Vector3? WorkContact(Vector3 from)
+        {
+            if (definition?.WorkAnimation == null || definition.WorkAnimation.Grip != ToolGrip.None)
+                return GroundChopContact(from);
+            Vector3? nearest = null;
+            float distance = float.PositiveInfinity;
+            if (charges != null)
+                foreach (var marker in charges)
+                    if (marker != null && marker.enabled && marker.gameObject.activeInHierarchy)
+                    {
+                        var point = marker.bounds.ClosestPoint(from + Vector3.up * marker.bounds.extents.y);
+                        float gap = (point - from).sqrMagnitude;
+                        if (gap >= distance) continue;
+                        distance = gap;
+                        nearest = point;
+                    }
+            if (nearest.HasValue) return nearest;
+            if (visual != null)
+            {
+                var plant = visual.GetComponentInChildren<Renderer>();
+                if (plant != null) return plant.bounds.ClosestPoint(from + Vector3.up * .21f);
+            }
+            return transform.position + Vector3.up * .16f;
+        }
+
+        internal Vector3? GroundChopContact(Vector3 from)
+        {
+            if (choppingLogs == null || choppingLogs.Length == 0) return null;
+            Vector3? nearest = null;
+            float distance = float.PositiveInfinity;
+            foreach (var log in choppingLogs)
+            {
+                if (log == null || !log.gameObject.activeInHierarchy) continue;
+                // Stay a little inside the cut end and hit the top of the bark.
+                float along = Mathf.Clamp(log.InverseTransformPoint(from).y, -.8f, .8f);
+                var point = log.TransformPoint(Vector3.up * along) + Vector3.up * (.5f * Mathf.Abs(log.lossyScale.x));
+                float gap = Vector3.ProjectOnPlane(from - point, Vector3.up).sqrMagnitude;
+                if (gap >= distance) continue;
+                distance = gap;
+                nearest = point;
+            }
+            return nearest;
+        }
         public override string DisplayName => definition != null ? definition.DisplayName : name;
         protected override float DefaultDistance => 1.05f;
 

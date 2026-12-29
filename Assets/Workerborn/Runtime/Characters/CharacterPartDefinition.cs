@@ -3,6 +3,7 @@ using UnityEngine;
 namespace Workerborn
 {
     public enum CharacterPartSlot { Hair, Outfit, Eyes, Eyebrows, Mouth, Headwear, RightHand, LeftHand, Top, Trousers, Boots, Gloves, Waist, Outerwear, Bag }
+    internal enum ToolGrip { None, Axe, Rod, Hoe, Knife }
 
     [CreateAssetMenu(menuName = "Workerborn/Characters/Part", fileName = "CharacterPart")]
     public sealed class CharacterPartDefinition : ScriptableObject
@@ -30,6 +31,20 @@ namespace Workerborn
         [SerializeField] private bool useP09Grip;
         [SerializeField] private Vector3 p09Position;
         [SerializeField] private Vector3 p09EulerAngles;
+        [SerializeField] private ToolGrip toolGrip;
+        [SerializeField, Tooltip("Handle radius at the palm in metres after the part scale.")]
+        private float handleRadius;
+        [SerializeField, Tooltip("Supporting hand centre in the tool mesh's local space.")]
+        private Vector3 supportPoint;
+        [SerializeField, Tooltip("Cutting edge or last line guide in the tool mesh's local space.")]
+        private Vector3 workingPoint;
+        [SerializeField] private Mesh rodBlank, rodCord;
+        internal Mesh RodBlank => rodBlank;
+        internal Mesh RodCord => rodCord;
+        internal ToolGrip Grip => useP09Grip ? toolGrip : ToolGrip.None;
+        internal float HandleRadius => handleRadius;
+        internal Vector3 SupportPoint => supportPoint;
+        internal Vector3 WorkingPoint => workingPoint;
 
         [Header("Tailored garment")]
         [SerializeField] private Mesh maleCut;

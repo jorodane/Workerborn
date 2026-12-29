@@ -14,6 +14,7 @@ namespace Workerborn
         private const float MaximumWalkSeconds = 18f;
         private static readonly int Idle = Animator.StringToHash("Base Layer.Idle_A");
         private static readonly int Walk = Animator.StringToHash("Base Layer.Walk");
+        private static readonly int Run = Animator.StringToHash("Base Layer.Run");
         private NavMeshAgent agent;
         private NavMeshPath path;
         private Animator animator;
@@ -22,7 +23,9 @@ namespace Workerborn
         private float stopWalkingAt;
         private float roamingSpeed, roamingStopDistance;
         private bool suspended;
-        private bool combatMoving;
+        private bool combatMoving, running;
+        private float baseRate = 1;
+        internal bool Pursuing => combatMoving;
 
         internal bool IsWalking { get; private set; }
         internal Vector3 Home => home;
@@ -40,7 +43,10 @@ namespace Workerborn
             path = new NavMeshPath();
             animator = GetComponentInChildren<Animator>(true);
             if (animator != null)
+            {
                 animator.applyRootMotion = false;
+                baseRate = animator.speed;
+            }
         }
 
         private void OnEnable() => Rest();
@@ -83,7 +89,11 @@ namespace Workerborn
             agent.stoppingDistance = stoppingDistance;
             agent.isStopped = false;
             if (!combatMoving)
-                Play(Walk);
+            {
+                running = speed > roamingSpeed * 1.4f && animator != null && animator.isActiveAndEnabled &&
+                    animator.runtimeAnimatorController != null && animator.HasState(0, Run);
+                Play(running ? Run : Walk);
+            }
             combatMoving = true;
             return true;
         }
@@ -111,6 +121,14 @@ namespace Workerborn
 
         private void Update()
         {
+            // Follow navigation acceleration as well as the cruise speed.
+            // Give speed control back to the other clips on every stop.
+            if ((IsWalking || combatMoving) && animator != null && agent.enabled && agent.isOnNavMesh)
+            {
+                float pace = agent.velocity.magnitude / Mathf.Max(.1f, running ? agent.speed : roamingSpeed);
+                float rate = Mathf.Clamp(pace, .32f, running ? 1.2f : 1.55f);
+                animator.speed = Mathf.MoveTowards(animator.speed, baseRate * rate, Time.deltaTime * 7);
+            }
             if (suspended)
                 return;
             if (IsWalking)
@@ -194,6 +212,11 @@ namespace Workerborn
 
         private void Play(int state)
         {
+            if (state == Idle)
+            {
+                running = false;
+                if (animator != null) animator.speed = baseRate;
+            }
             if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null &&
                 animator.HasState(0, state))
                 animator.CrossFadeInFixedTime(state, .12f);

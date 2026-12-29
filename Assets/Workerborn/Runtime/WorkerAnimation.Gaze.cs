@@ -94,7 +94,8 @@ namespace Workerborn
             if (!gazePlayable.IsValid())
                 return;
             float oldPointWeight = pointWeight;
-            pointWeight = Mathf.MoveTowards(pointWeight, PointingTarget.HasValue ? 1f : 0f, Time.deltaTime * 7f);
+            pointWeight = Mathf.MoveTowards(pointWeight, PointingTarget.HasValue ?
+                MotionKeys.Conversation(ConversationGesture.Point, EmotePhase) : 0f, Time.deltaTime * 9f);
             if (oldPointWeight == pointWeight && pointWeight == 0f && shownGaze.weight == 0f && wantedGaze.weight == 0f)
                 return;
             float blend = 1f - Mathf.Exp(-12f * Time.deltaTime);

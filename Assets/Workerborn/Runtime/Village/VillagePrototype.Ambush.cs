@@ -20,7 +20,8 @@ namespace Workerborn
             var animator = animal.GetComponentInChildren<Animator>();
             if (animator == null || animator.runtimeAnimatorController == null) return;
             int hash = Animator.StringToHash("Base Layer." + state);
-            if (animator.HasState(0, hash)) animator.CrossFadeInFixedTime(hash, .12f);
+            animator.updateMode = AnimatorUpdateMode.UnscaledTime;
+            if (animator.HasState(0, hash)) animator.CrossFadeInFixedTime(hash, .085f);
         }
 
         private static Transform Apparition(GameObject model, Transform parent, Vector3 position, Quaternion facing)
@@ -74,12 +75,16 @@ namespace Workerborn
             IEnumerator Rush(bool flee)
             {
                 if (bear == null) yield break;
+                var direction = Vector3.ProjectOnPlane(flee ? start - hit : hit - start, Vector3.up);
+                var turnFrom = bear.rotation;
+                var facing = direction.sqrMagnitude < .0001f ? turnFrom : Quaternion.LookRotation(direction);
                 BearMotion(bear, "Run");
                 for (float t = 0; t < 1; t += Time.unscaledDeltaTime / (flee ? 1.65f : 2.45f))
                 {
-                    var p = Vector3.Lerp(start, hit, flee ? 1 - t : t);
+                    float progress = MotionKeys.Rush(flee ? Mathf.InverseLerp(.12f, 1, t) : t);
+                    var p = Vector3.Lerp(start, hit, flee ? 1 - progress : progress);
                     bear.position = SurfacePosition(p.x, p.z);
-                    bear.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(flee ? start - hit : hit - start, Vector3.up));
+                    bear.rotation = Quaternion.Slerp(turnFrom, facing, MotionKeys.Ramp(0, .16f, t));
                     if (!flee) Aim(view, Vector3.Lerp(focus, bear.position + Vector3.up, .26f));
                     yield return null;
                 }
@@ -88,10 +93,19 @@ namespace Workerborn
             {
                 hud.ShowToast("얼음 아래로 물이 흐른다. 뒤에서 들리는 소리는…?");
                 yield return Rush(false);
-                if (bear != null) BearMotion(bear, "Attack");
-                yield return new WaitForSecondsRealtime(.32f);
+                var attacker = bear != null ? bear.GetComponentInChildren<Animator>() : null;
+                int strike = Animator.StringToHash("Base Layer.Attack");
+                bool canStrike = attacker != null && attacker.runtimeAnimatorController != null && attacker.HasState(0, strike);
+                for (float t = 0; t < .32f; t += Time.unscaledDeltaTime)
+                {
+                    if (canStrike) attacker.Play(strike, 0, MotionKeys.Windup(t / .32f));
+                    yield return null;
+                }
+                if (canStrike) attacker.Play(strike, 0, MotionKeys.AnimalImpact);
                 worker.BeginCollapse();
-                yield return new WaitForSecondsRealtime(.84f);
+                yield return new WaitForSecondsRealtime(.29f);
+                if (bear != null) BearMotion(bear, "Idle_A");
+                yield return new WaitForSecondsRealtime(.55f);
                 var source = glow.transform.position;
                 for (float t = 0; t < 1; t += Time.unscaledDeltaTime / 1.4f)
                 {

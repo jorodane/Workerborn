@@ -21,5 +21,9 @@ MonoBehaviour:
   materials: []
   tint: {r: 1, g: 1, b: 1, a: 1}
   useP09Grip: 1
-  p09Position: {x: 0, y: 0, z: 0}
+  p09Position: {x: 0.002, y: -0.0065, z: -0.017}
   p09EulerAngles: {x: 180, y: 0, z: 0}
+  toolGrip: 1
+  handleRadius: 0.016
+  supportPoint: {x: 0.006, y: 0.17, z: 0.0004}
+  workingPoint: {x: 0.205, y: 0.471, z: 0}

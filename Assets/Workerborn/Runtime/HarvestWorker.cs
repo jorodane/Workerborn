@@ -136,6 +136,8 @@ namespace Workerborn
             (pendingDrop != null || pickupTarget.IsAssigned || interactionTarget != null);
         private SkillId? ActiveWorkSkill => luckyHarvest?.Skill ?? ActiveCrop?.Definition.Skill ??
             (CurrentTimberSwing is TimberSwing.Fell or TimberSwing.Split ? SkillId.Woodcutting : (SkillId?)null);
+        internal bool CanCancelWork => !IsLuckyHarvesting &&
+            (ActiveWorkSkill.HasValue || TimberSkill.HasValue && CanPerformWorldActions);
         internal SkillId? DisplayedWorkSkill => ActiveWorkSkill ??
             (Time.unscaledTime < workFeedbackUntil ? completedWorkSkill : null);
         internal float DisplayedWorkProgress => luckyHarvest?.Progress ?? ActiveCrop?.Progress ?? 1f;
@@ -731,7 +733,19 @@ namespace Workerborn
                 return;
 
             float offset = crop.InteractionDistance * .85f;
-            if (!NavigateNear(crop.transform.position, offset))
+            // InteractionDistance also covers the canopy and other obstacles.
+            // Prefer a reachable cut at the near bark, keeping the old route as a fallback.
+            float preferred = offset;
+            if (crop is LoggingTree tree)
+                preferred = tree.TrunkRadius + ToolMotion.FellDistance;
+            else if (crop.WorkContact(StandingPosition) is Vector3 contact)
+            {
+                float reach = crop.Definition.WorkAnimation?.Grip == ToolGrip.None ? .48f : ToolMotion.SplitDistance;
+                preferred = Vector3.ProjectOnPlane(contact - crop.transform.position, Vector3.up).magnitude + reach;
+            }
+            if (preferred < offset && NavigateNear(crop.transform.position, preferred))
+                offset = preferred;
+            else if (!NavigateNear(crop.transform.position, offset))
                 return;
             TrackApproach(crop, offset);
             cropTarget = crop;
@@ -912,6 +926,13 @@ namespace Workerborn
             }
             if (DeferUntilStanding(() => CommandAttack(target)))
                 return;
+            if (target is TimberPiece && !InReach(target.transform.position, ToolMotion.SplitDistance + .08f) &&
+                TryApproachPath(target.transform.position, ToolMotion.SplitDistance, out _, out var splitFooting) &&
+                !InReach(splitFooting, .12f))
+            {
+                CommandApproachAt(target, splitFooting, () => StartAttack(target));
+                return;
+            }
             if (CanReachTarget(target))
                 StartAttack(target);
             else if (target != interactionTarget || Action != WorkerAction.Moving)
@@ -1428,7 +1449,8 @@ namespace Workerborn
             savedHarvestProgress = 0f;
             savedLuckyActions = 0;
             harvestOrigin = HarvestPoint;
-            Face(harvestOrigin);
+            var contact = cropTarget.WorkContact(StandingPosition);
+            Face(contact ?? harvestOrigin);
             if (cropTarget is LoggingTree tree && village != null)
             {
                 var work = tree.Definition.WorkAnimation;
@@ -1436,7 +1458,7 @@ namespace Workerborn
                     work?.Loop ?? attackClip, work?.LoopImpact ?? .5f, tree.StaminaCostFor(CharacterState));
                 return;
             }
-            animationDriver?.BeginWork(cropTarget.Definition.WorkAnimation, cropTarget.Definition.HarvestSeconds);
+            animationDriver?.BeginWork(cropTarget.Definition.WorkAnimation, cropTarget.Definition.HarvestSeconds, contact);
             animationDriver?.SampleWork(cropTarget.Progress);
             if (FishingPoint is Vector3 spot)
                 ShowFishingCast(spot);
@@ -1564,7 +1586,7 @@ namespace Workerborn
             float steps = turnSeconds / turnStepSeconds;
             int completed = Mathf.Min((int)steps, turnSteps - 1);
             float phase = Mathf.Clamp01(steps - completed);
-            float yaw = turnStartYaw + turnStepAngle * (completed + Mathf.SmoothStep(0f, 1f, phase));
+            float yaw = turnStartYaw + turnStepAngle * (completed + MotionKeys.Turn(phase));
             transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             animationDriver?.SampleStandingTurn(turnStepAngle, phase);
             if (phase >= 1f)

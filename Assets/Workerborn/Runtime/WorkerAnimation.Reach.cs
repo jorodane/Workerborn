@@ -98,16 +98,21 @@ namespace Workerborn
             if (forward.sqrMagnitude < .5f) return;
             var across = Vector3.Cross(Vector3.up, forward);
             float elapsed = Time.time - reachStarted;
-            float blend = Mathf.SmoothStep(0, 1, Mathf.Min(elapsed, reachUntil - Time.time) / .6f);
-            float phase = elapsed * 2.9f;
+            float remaining = reachUntil - Time.time;
+            float entry = Mathf.Min(.43f, (reachUntil - reachStarted) * .37f);
+            if (entry <= 0) return;
+            float blend = MotionKeys.Ramp(0, entry * .85f, elapsed) * MotionKeys.Ramp(0, entry, remaining);
+            float touch = MotionKeys.Ramp(entry * .32f, entry, elapsed) * MotionKeys.Ramp(entry * .32f, entry, remaining);
+            float phase = Mathf.Repeat((elapsed - entry) / .69f, 1f);
+            float pat = MotionKeys.Beat(phase, .12f, .49f, .54f, .81f);
             var palmDirection = (forward - Vector3.up * .16f).normalized;
             // The anchor is inside the shoulder. Follow the clothed surface,
             // easing the palm up a little between pats.
             if (reachAnchor != null)
-                contact += Vector3.up * (.068f + .012f * Mathf.Cos(phase)) - forward * .024f
-                    + across * (.018f * Mathf.Sin(phase));
+                contact += Vector3.up * (.058f + .029f * pat) - forward * .024f
+                    + across * (.015f * pat);
             else
-                contact += Vector3.up * .095f + across * (.045f * Mathf.Sin(phase));
+                contact += Vector3.up * .095f + across * (.037f * pat);
             var wrist = contact - palmDirection * active.PalmLength;
 
             // Pivot at the hips. Solve the absolute pitch from this avatar's
@@ -131,8 +136,8 @@ namespace Workerborn
                 active.Shoulder.rotation = Quaternion.RotateTowards(Quaternion.identity, reach, 24f * blend)
                     * active.Shoulder.rotation;
             }
-            active.Place(wrist, across, blend);
-            active.FacePalmDown(palmDirection, blend);
+            active.Place(wrist + Vector3.up * (.17f * touch * (1 - touch)), across, touch);
+            active.FacePalmDown(palmDirection, touch);
             support.Place(rest, across, blend);
             support.Hand.rotation = Quaternion.Slerp(support.Hand.rotation, restingRotation, blend);
         }
@@ -182,6 +187,41 @@ namespace Workerborn
                 ReachLimb(Upper, lower, Hand, goal, pole);
                 Upper.localRotation = Quaternion.Slerp(upperRest, Upper.localRotation, weight);
                 lower.localRotation = Quaternion.Slerp(lowerRest, lower.localRotation, weight);
+            }
+
+            public Quaternion GripRotation(Vector3 point, Vector3 shaft, Vector3 pole, Vector3 socket)
+            {
+                var q = ToolMotion.Grasp(Local(Upper.position), Local(point), Local(shaft), Local(pole),
+                    Vector3.Distance(Upper.position, lower.position), Vector3.Distance(lower.position, Hand.position), Local(socket));
+                return new Quaternion(q.X, q.Y, q.Z, q.W);
+            }
+
+            public Quaternion SingleGrip(Vector3 point, Vector3 axis, Vector3 pole, Vector3 socket, Transform root)
+            {
+                var q = ToolMotion.SingleGrip(Local(Upper.position), Local(point), Local(axis), Local(pole),
+                    Vector3.Distance(Upper.position, lower.position), Vector3.Distance(lower.position, Hand.position),
+                    Local(socket), Local(root.forward), Local(root.up));
+                return new Quaternion(q.X, q.Y, q.Z, q.W);
+            }
+
+            public void Carry(Quaternion desired)
+            {
+                var forearm = Hand.position - lower.position;
+                if (forearm.sqrMagnitude < .0001f) return;
+                var correction = Quaternion.FromToRotation(desired * Vector3.up, forearm);
+                Hold(Quaternion.RotateTowards(correction, Quaternion.identity, 28f) * desired);
+            }
+
+            // Pronation comes from the forearm. Rotating about its long axis
+            // preserves the wrist position already solved by the two-bone chain.
+            public void Hold(Quaternion rotation)
+            {
+                var axis = (Hand.position - lower.position).normalized;
+                var from = Vector3.ProjectOnPlane(lower.forward, axis);
+                var to = Vector3.ProjectOnPlane(rotation * Vector3.forward, axis);
+                if (from.sqrMagnitude > .0001f && to.sqrMagnitude > .0001f)
+                    lower.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(from, to, axis), axis) * lower.rotation;
+                Hand.rotation = rotation;
             }
 
             public void FacePalmDown(Vector3 direction, float weight) => OrientHand(direction, Vector3.up, weight);

@@ -157,6 +157,25 @@ namespace Workerborn
 
         protected override void Interact(HarvestWorker worker) => worker.InteractWithMount(this);
 
+        internal void RiderBalance(out float pitch, out float roll)
+        {
+            pitch = roll = 0;
+            if (animator == null || !animator.isActiveAndEnabled) return;
+            if (motion == attack && attack != 0)
+            {
+                float t = 1 - Mathf.Clamp01((attackEndsAt - Time.time) / Mathf.Max(.01f, AttackSeconds));
+                float hit = Mathf.Clamp(AttackImpact, .05f, .9f);
+                pitch = -9 * MotionKeys.Beat(t, 0, hit * .38f, hit * .48f, hit)
+                    + 13 * MotionKeys.Beat(t, hit * .58f, hit + .046f, hit + .09f, 1);
+                return;
+            }
+            if (motion == 0 || motion == idle) return;
+            var state = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0);
+            float step = state.normalizedTime * Mathf.PI * 2;
+            pitch = motion == run ? 8 + 5 * Mathf.Sin(step - .45f) : 2 * Mathf.Sin(2 * step - .36f);
+            roll = (motion == run ? 1.5f : 3f) * Mathf.Sin(step);
+        }
+
         private void Update()
         {
             if (driver != null)
@@ -186,8 +205,14 @@ namespace Workerborn
             int next = speed < idleThreshold ? idle : speed < (walkSpeed + runSpeed) * .5f ? walk : run;
             if (next != 0 && next != motion && animator.HasState(0, next))
             {
+                bool gaitChange = (motion == walk && next == run) || (motion == run && next == walk);
                 motion = next;
-                animator.CrossFadeInFixedTime(next, .12f, 0);
+                if (gaitChange)
+                {
+                    float step = Mathf.Repeat(animator.GetCurrentAnimatorStateInfo(0).normalizedTime, 1f);
+                    animator.CrossFade(next, .12f, 0, step);
+                }
+                else animator.CrossFadeInFixedTime(next, .12f, 0);
             }
         }
 

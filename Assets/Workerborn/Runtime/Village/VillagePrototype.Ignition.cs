@@ -183,6 +183,7 @@ namespace Workerborn
                     if (fanAnimation == null || !fanAnimation.IsSittingDown)
                     {
                         ignition = IgnitionStep.Fan;
+                        fanAnimation?.SetFanningReady(true);
                         ignitionStart = Time.unscaledTimeAsDouble;
                         hud.BeginFanning(selectedEmber);
                         hud.DisplayFanning(fanning);
@@ -307,6 +308,7 @@ namespace Workerborn
             hud.DisplayFanning(fanning);
             if (fanning.Result == IgnitionResult.Fanning)
                 return;
+            fanAnimation?.SetFanningReady(false);
             if (IsOnline)
             {
                 ignition = IgnitionStep.Finishing;
@@ -322,6 +324,8 @@ namespace Workerborn
 
         private void CancelIgnition()
         {
+            if (fanAnimation != null) fanAnimation.SetFanningReady(false);
+            fanAnimation = null;
             if (ignition is (IgnitionStep.Fan or IgnitionStep.Seating) && IsOnline && !IsWorldTransitioning)
                 Session?.Submit(CampaignAction.CompleteIgnition, ignition: new IgnitionCommand { abandon = true });
             if (ignition is not (IgnitionStep.Choose or IgnitionStep.Aim) && !worker.IsResting)

@@ -151,6 +151,7 @@ namespace Workerborn
             module.transform.localPosition = part.GripPosition(p09);
             module.transform.localRotation = Quaternion.Euler(part.GripRotation(p09));
             module.transform.localScale = part.LocalScale;
+            if (p09 && part.Grip == ToolGrip.Rod) instance.PrepareRod();
             foreach (var animator in module.GetComponentsInChildren<Animator>(true))
                 animator.enabled = false;
             foreach (var renderer in module.GetComponentsInChildren<SkinnedMeshRenderer>(true))

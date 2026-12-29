@@ -107,20 +107,23 @@ namespace Workerborn
             return bestPath != null;
         }
 
-        private void ShowFishingCast(Vector3 point)
+        internal void ShowFishingCast(Vector3 point, CharacterPartInstance rod = null)
         {
             if (fishingBobberPrefab == null)
                 return;
             if (bobber == null)
                 bobber = Instantiate(fishingBobberPrefab, transform);
+            // A cast at the current footing can start in the same tick as equip.
+            if (rod == null && Actor != null) RefreshEquipment();
+            rod ??= Actor?.HandTool;
             var animator = Actor?.Animator;
             var hand = animator != null && animator.avatar != null && animator.avatar.isValid && animator.isHuman
                 ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
             var from = hand != null ? hand.position : transform.TransformPoint(new Vector3(.28f, 1.25f, .28f));
-            bobber.Launch(from, point);
+            bobber.Launch(from, point, rod, animationDriver);
         }
 
-        private void ClearFishingCast()
+        internal void ClearFishingCast()
         {
             FishingPoint = null;
             if (bobber != null && bobber.gameObject.activeSelf)

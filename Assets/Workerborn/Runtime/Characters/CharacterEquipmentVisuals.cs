@@ -26,6 +26,9 @@ namespace Workerborn
         private readonly Dictionary<EquipmentSlot, WornPart> worn = new Dictionary<EquipmentSlot, WornPart>();
         private readonly List<EquipmentSlot> removed = new List<EquipmentSlot>();
         private readonly ItemDyeVisuals dyes = new ItemDyeVisuals();
+        private readonly WorkerAnimation animation;
+        private CharacterDeformation host;
+        internal CharacterPartInstance HandTool { get; private set; }
         private bool mealInHand;
 
         internal CharacterEquipmentVisuals(Transform rig, CharacterDefinition appearance, VillageSettings settings, int renderLayer)
@@ -34,13 +37,22 @@ namespace Workerborn
             this.appearance = appearance;
             this.settings = settings;
             this.renderLayer = renderLayer;
+            animation = rig.GetComponentInParent<WorkerAnimation>(true);
         }
 
         internal void SetMealInHand(bool active)
         {
+            if (mealInHand == active) return;
             mealInHand = active;
             if (worn.TryGetValue(EquipmentSlot.MainHand, out var held) && held.Visual != null)
                 held.Visual.SetActive(!active);
+        }
+
+        internal void PoseHands()
+        {
+            if (HandTool == null || animation == null || !animation.isActiveAndEnabled) return;
+            bool show = !mealInHand && animation.PoseHandTool(HandTool);
+            if (HandTool.gameObject.activeSelf != show) HandTool.gameObject.SetActive(show);
         }
 
         internal void ClearDyes() => dyes.Clear();
@@ -68,6 +80,12 @@ namespace Workerborn
         {
             if (rig == null || settings == null)
                 return;
+            if (deformation != null && appearance.UsesP09 && host != deformation)
+            {
+                if (host != null && host.Equipment == this) host.Equipment = null;
+                host = deformation;
+                host.Equipment = this;
+            }
             bool changedParts = worn.Count != equipment.Count;
             bool changedDyes = false;
             removed.Clear();
@@ -91,6 +109,7 @@ namespace Workerborn
             foreach (var slot in removed)
             {
                 var previous = worn[slot];
+                if (slot == EquipmentSlot.MainHand) HandTool = null;
                 if (previous.Visual != null)
                 {
                     previous.Visual.SetActive(false);
@@ -119,6 +138,8 @@ namespace Workerborn
                 if (partVisual == null)
                     continue;
                 applied.Visual = partVisual;
+                if (entry.Key == EquipmentSlot.MainHand && appearance.UsesP09 && part.Grip != ToolGrip.None)
+                    HandTool = partVisual.GetComponent<CharacterPartInstance>();
                 foreach (var garment in defaults)
                     if (garment.Slot == entry.Key)
                     {
@@ -147,6 +168,11 @@ namespace Workerborn
             ApplyDyes(look);
         }
 
-        public void Dispose() => ClearDyes();
+        public void Dispose()
+        {
+            if (host != null && host.Equipment == this) host.Equipment = null;
+            HandTool = null;
+            ClearDyes();
+        }
     }
 }

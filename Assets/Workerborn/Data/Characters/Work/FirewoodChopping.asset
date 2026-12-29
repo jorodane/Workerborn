@@ -16,3 +16,4 @@ MonoBehaviour:
   loop: {fileID: 3094330708855449807, guid: bc322ece381c20f449a86c75eb204295, type: 3}
   finish: {fileID: 3094330708855449807, guid: 98cd8b0564ff2834ca502617d3f972d6, type: 3}
   loopImpact: 0.5
+  toolGrip: 1

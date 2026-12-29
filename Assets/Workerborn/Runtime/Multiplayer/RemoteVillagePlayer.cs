@@ -35,7 +35,9 @@ namespace Workerborn
         private TimberSwing timberSwing;
         private VillagePrototype game;
         private int luckyStep, workLuckyStep = -1;
-        private string luckyTarget;
+        private string workTarget;
+        private Vector3? castPoint;
+        private WorldInteractable workObject;
         internal string PlayerId { get; private set; }
         internal HarvestWorker Character { get; private set; }
         internal Vector3 NamePosition => head != null ? head.position + Vector3.up * .32f
@@ -175,21 +177,7 @@ namespace Workerborn
             seatLift = avatar.hasSeat ? avatar.seatLift : 0f;
             seatPosition = avatar.hasSeat ? new Vector3(avatar.seatX, avatar.seatY, avatar.seatZ) : destination;
             IsUsingMountAttack = avatar.motion == (int)WorkerMotion.Work;
-            PresentTimberSwing(avatar);
-            if (!string.IsNullOrEmpty(avatar.luckyTarget))
-            {
-                if (luckyTarget != avatar.luckyTarget || workLuckyStep != avatar.luckyStep)
-                    animationDriver?.BeginWork(game?.LuckyWorkAnimation(avatar.luckyTarget), avatar.luckySeconds);
-                luckyTarget = avatar.luckyTarget;
-                workLuckyStep = avatar.luckyStep;
-                animationDriver?.SampleWork(avatar.luckyPhase);
-            }
-            else if (luckyTarget != null)
-            {
-                luckyTarget = null;
-                if (avatar.motion == (int)WorkerMotion.Work && avatar.timberSwing == 0)
-                    animationDriver?.BeginWork(null, 1f);
-            }
+            PresentWork(avatar);
             animationDriver?.SetAction(avatar.motion);
             animationDriver?.SampleStandingTurn(avatar.standingTurnAngle, avatar.standingTurnProgress);
             animationDriver?.SetOvereating(avatar.overeating);
@@ -208,31 +196,71 @@ namespace Workerborn
                 ? Mathf.Clamp(avatar.jumpOffset, 0f, .6f) : 0f;
         }
 
-        private void PresentTimberSwing(SessionAvatar avatar)
+        private void PresentWork(SessionAvatar avatar)
         {
-            if (animationDriver == null || timber == null)
-                return;
+            if (animationDriver == null) return;
             var swing = (TimberSwing)avatar.timberSwing;
-            if (swing != timberSwing)
+            bool lucky = !string.IsNullOrEmpty(avatar.luckyTarget);
+            string id = lucky ? avatar.luckyTarget : avatar.workTarget;
+            int step = lucky ? avatar.luckyStep : -1;
+            bool changed = id != workTarget || step != workLuckyStep || swing != timberSwing ||
+                avatar.motion == (int)WorkerMotion.Work && animationDriver.CurrentAction != avatar.motion;
+            if (changed)
             {
+                workTarget = id;
+                workLuckyStep = step;
                 timberSwing = swing;
+                workObject = null;
+                if (!string.IsNullOrEmpty(id))
+                    foreach (var obj in WorldInteractable.Active)
+                        if (obj != null && obj.PersistentId == id)
+                        {
+                            workObject = obj;
+                            break;
+                        }
                 switch (swing)
                 {
                     case TimberSwing.Fell:
-                        animationDriver.BeginStrike(timber.Felling.WorkAnimation?.Loop);
+                        var work = timber?.Felling.WorkAnimation;
+                        animationDriver.BeginWoodStrike(work?.Loop, work?.LoopImpact ?? .5f, false,
+                            (workObject as LoggingTree)?.AxeContact(destination));
                         break;
                     case TimberSwing.Split:
+                        animationDriver.BeginWoodStrike(timber?.Split, .52f, true, (workObject as TimberPiece)?.AxeContact());
+                        break;
                     case TimberSwing.Strike:
-                        animationDriver.BeginStrike(swing == TimberSwing.Split ? timber.Split : timber.Strike);
+                        animationDriver.BeginStrike(timber?.Strike ?? settings.BasicAttack);
                         break;
                     default:
                         if (avatar.motion == (int)WorkerMotion.Work)
-                            animationDriver.BeginWork(null, 1f);
+                        {
+                            var site = workObject as HarvestableCrop;
+                            var crop = site?.Definition;
+                            animationDriver.BeginWork(crop?.WorkAnimation ?? (lucky ? game?.LuckyWorkAnimation(id) : null),
+                                lucky ? avatar.luckySeconds : crop?.HarvestSeconds ?? 1f, site?.WorkContact(destination));
+                        }
                         break;
                 }
             }
             if (swing != TimberSwing.None)
                 animationDriver.SampleStrike(avatar.timberProgress);
+            else if (id != null)
+                animationDriver.SampleWork(lucky ? avatar.luckyPhase : avatar.workPhase);
+
+            Vector3? next = null;
+            if (avatar.hasCast && workObject is FishingWater water && water.CanInteract)
+            {
+                var point = new Vector3(avatar.castX, avatar.castY, avatar.castZ);
+                float range = water.InteractionDistance + .3f;
+                if ((point - destination).sqrMagnitude <= range * range && water.CoversGround(point))
+                    next = point;
+            }
+            if (changed || next != castPoint)
+            {
+                castPoint = next;
+                if (next.HasValue) Character.ShowFishingCast(next.Value, equipmentVisuals?.HandTool);
+                else Character.ClearFishingCast();
+            }
         }
 
         private void Update()

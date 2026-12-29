@@ -527,6 +527,11 @@ MonoBehaviour:
   interactionDistance: 1.7
   definition: {fileID: 11400000, guid: 5aeca25f884f524cb7f4e574d9dfe64b, type: 2}
   visual: {fileID: 100004}
+  choppingLogs:
+  - {fileID: 100006}
+  - {fileID: 100010}
+  - {fileID: 100014}
+  - {fileID: 100018}
   charges: []
   keepVisualWhenDepleted: 0
   depletedVisual: {fileID: 0}

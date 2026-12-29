@@ -1798,6 +1798,15 @@ namespace Workerborn.Tests
                 var cloak = FindCloth("Fem_Armor_012_Chest_Cloak");
                 Assert.That(cloak.SerializeData.clothType, Is.EqualTo(ClothProcess.ClothType.MeshCloth));
                 Assert.That(cloak.SerializeData.sourceRenderers.Count, Is.EqualTo(1));
+                var animator = model.GetComponentInChildren<Animator>();
+                foreach (var joint in new[] { HumanBodyBones.LeftLowerArm, HumanBodyBones.RightLowerArm })
+                {
+                    var forearm = animator.GetBoneTransform(joint);
+                    var capsule = cloak.SerializeData.colliderCollisionConstraint.colliderList
+                        .OfType<MagicaCapsuleCollider>().Single(c => c.transform.parent == forearm);
+                    Assert.That(FindCloth("Hair_04").SerializeData.colliderCollisionConstraint.colliderList,
+                        Does.Not.Contain(capsule));
+                }
                 Assert.That(model.GetComponentsInChildren<Collider>(true).Length, Is.EqualTo(hitboxes));
                 deformation.ApplyLook(dressed.With(AppearanceControl.Height, 80));
                 yield return null;
@@ -2805,6 +2814,28 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator GatheringFreesTheHandsAndRestoresTheEquippedHoeOnCancel()
+        {
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Hoe, 1), Is.True);
+            var item = game.State.Inventory.Entries.Single(e => e.ItemId == ItemIds.Hoe);
+            Assert.That(game.State.TryEquip(item.Id), Is.True);
+            var worker = game.Worker;
+            yield return Until(() => worker.Actor.HandTool != null, 1f);
+            var hoe = worker.Actor.HandTool;
+            Assert.That(hoe.Definition.Grip, Is.EqualTo(ToolGrip.Hoe));
+            Assert.That(hoe.gameObject.activeSelf, Is.True);
+            var crop = PotatoCrops.First(c => c.CanInteract);
+            Assert.That(NavMesh.SamplePosition(crop.transform.position, out var at, 1f, NavMesh.AllAreas), Is.True);
+            Assert.That(worker.WarpTo(at.position), Is.True);
+            worker.CommandHarvest(crop);
+            yield return Until(() => worker.ActiveCrop == crop && !hoe.gameObject.activeSelf, 4f);
+            Assert.That(game.State.Equipment[EquipmentSlot.MainHand], Is.EqualTo(ItemIds.Hoe));
+            worker.Cancel();
+            yield return Until(() => hoe.gameObject.activeSelf, 1f);
+            Assert.That(worker.Actor.HandTool, Is.SameAs(hoe));
+        }
+
+        [UnityTest]
         public IEnumerator TreeReactsToBareHandedAndAxeImpacts()
         {
             var tree = game.Crops.OfType<LoggingTree>().First();
@@ -2834,6 +2865,8 @@ namespace Workerborn.Tests
             float swingTime = tree.Definition.WorkAnimation.Loop.length;
             yield return Until(() => Quaternion.Angle(visual.localRotation, rest) > .2f, swingTime + 1f);
             Assert.That(game.Worker.ActiveCrop, Is.SameAs(tree));
+            yield return new WaitForEndOfFrame();
+            AssertAxeContact(tree.AxeContact(game.Worker.StandingPosition));
             Assert.That(game.Worker.DisplayedWorkSteps.Value.Confirmed, Is.EqualTo(.35f).Within(.001f));
             Assert.That(tree.WorkCostFor(game.Worker).Stamina,
                 Is.EqualTo(tree.StaminaCostFor(game.State) * .65d).Within(.001d));
@@ -2880,6 +2913,8 @@ namespace Workerborn.Tests
             yield return Until(() => game.Worker.DisplayedWorkSteps is { Confirmed: > 0f }, splitTime + 1f);
             Assert.That(trunk.CanInteract, Is.True);
             Assert.That(game.Worker.DisplayedWorkSteps.Value.Confirmed, Is.EqualTo(.4f).Within(.001f));
+            yield return new WaitForEndOfFrame();
+            AssertAxeContact(trunk.AxeContact());
             game.State.SpendWorkStamina(game.State.Stamina);
             yield return Until(() => trunk == null, splitTime * 3f + 1f);
             Assert.That(GameObject.Find("TimberAxeImpact(Clone)"), Is.Not.Null);
@@ -2889,6 +2924,27 @@ namespace Workerborn.Tests
             {
                 Assert.That(piece.GetComponentInChildren<MeshFilter>().sharedMesh.subMeshCount, Is.EqualTo(2));
                 AssertNoWind(piece);
+            }
+
+            void AssertAxeContact(Vector3 target)
+            {
+                var actor = game.Worker.Actor;
+                var held = actor.HandTool;
+                Assert.That(held, Is.Not.Null);
+                Assert.That(held.gameObject.activeInHierarchy, Is.True);
+                Assert.That(held.Definition.Grip, Is.EqualTo(ToolGrip.Axe));
+                var edge = held.transform.TransformPoint(held.Definition.WorkingPoint);
+                Assert.That(Vector3.Distance(edge, target), Is.LessThan(.08f), "Blade missed the impact effect");
+                var left = actor.Animator.GetBoneTransform(HumanBodyBones.LeftHand);
+                var right = actor.Animator.GetBoneTransform(HumanBodyBones.RightHand);
+                float radius = held.Definition.HandleRadius;
+                var rear = left.TransformPoint(new Vector3(-.024f - radius, .0571f, .002f));
+                var front = right.TransformPoint(new Vector3(.024f + radius, .0571f, .002f));
+                Vector3 shaft = held.transform.up;
+                Assert.That(Vector3.ProjectOnPlane(front - held.transform.position, shaft).magnitude, Is.LessThan(.015f));
+                Assert.That(Vector3.ProjectOnPlane(rear - held.transform.position, shaft).magnitude, Is.LessThan(.015f));
+                Assert.That(Vector3.Dot(front - rear, shaft) / right.lossyScale.y, Is.InRange(.085f, .125f),
+                    "The leading right hand should have slid down towards the left hand at impact");
             }
 
             static void AssertNoWind(TimberPiece piece)
@@ -4311,10 +4367,27 @@ namespace Workerborn.Tests
 
             var floatInWater = UnityEngine.Object.FindFirstObjectByType<FishingBobber>();
             Assert.That(floatInWater, Is.Not.Null);
-            yield return Until(() => Vector2.Distance(new Vector2(floatInWater.transform.position.x, floatInWater.transform.position.z),
-                new Vector2(clicked.x, clicked.z)) < .025f, 2f);
+            yield return Until(() => floatInWater.WetSeconds >= .28f, 3f);
+            Assert.That(Vector2.Distance(new Vector2(floatInWater.transform.position.x, floatInWater.transform.position.z),
+                new Vector2(clicked.x, clicked.z)), Is.LessThan(.025f));
             Assert.That(floatInWater.transform.position.y, Is.GreaterThan(clicked.y));
+            yield return new WaitForEndOfFrame();
+            var held = game.Worker.Actor.HandTool;
+            Assert.That(held.Definition.Grip, Is.EqualTo(ToolGrip.Rod));
+            var parked = held.transform.Find("Fishing_Rod_Tier_1_Float");
+            var rope = held.transform.Find("Fishing_Rod_Tier_1_Rope");
+            var line = floatInWater.GetComponent<LineRenderer>();
+            Assert.That(parked.gameObject.activeSelf || rope.gameObject.activeSelf, Is.False);
+            Assert.That(line.enabled && line.useWorldSpace, Is.True);
+            Assert.That(held.GetComponent<MeshFilter>().sharedMesh.vertexCount,
+                Is.EqualTo(held.Definition.RodBlank.vertexCount));
+            var tip = held.Guide(held.Definition.WorkingPoint);
+            Assert.That(Vector3.Distance(line.GetPosition(FishingBobber.TipIndex), tip), Is.LessThan(.005f));
+            Assert.That(Vector3.Distance(line.GetPosition(line.positionCount - 1),
+                floatInWater.Knot), Is.LessThan(.005f));
             game.Worker.Cancel();
+            Assert.That(line.enabled, Is.False);
+            Assert.That(parked.gameObject.activeSelf && rope.gameObject.activeSelf, Is.True);
             Assert.That(floatInWater.gameObject.activeSelf, Is.False);
             Assert.That(water.Remaining, Is.EqualTo(remaining));
         }

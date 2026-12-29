@@ -99,7 +99,8 @@ namespace Workerborn
         internal virtual InteractionCursor CursorFor(HarvestWorker worker) => InteractionCursor.Inspect;
         internal virtual bool CanReceiveStrike => false;
         internal virtual AnimationClip StrikeClip(HarvestWorker worker) => null;
-        internal virtual float StrikeImpact => .36f;
+        internal const float BasicStrikeImpact = .36f;
+        internal virtual float StrikeImpact => BasicStrikeImpact;
         internal virtual int StrikeStaminaCost(VillageState state, int baseCost) =>
             state.WorkEnergyCost(SkillId.UnarmedCombat, null, baseCost);
         internal virtual void ReceiveStrike(HarvestWorker worker, int damage)

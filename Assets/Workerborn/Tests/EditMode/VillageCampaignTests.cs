@@ -1316,6 +1316,39 @@ namespace Workerborn.Tests
         private static readonly Dictionary<string, string> Sites = new Dictionary<string, string> { ["east"] = "동쪽 밭터" };
 
         [Test]
+        public void WorkPoseClearsStaleCastsAndRejectsInvalidSamples()
+        {
+            var campaign = new VillageCampaign(Rules(), Sites, 10, 22);
+            Assert.That(campaign.Connect("a", "일꾼", out _), Is.True);
+            Incarnate(campaign, "a");
+            var pose = new SessionAvatar { x = 10, z = 22, motion = (int)WorkerMotion.Work,
+                workTarget = "pond", workPhase = .45f, hasCast = true, castX = 12f, castY = 1f, castZ = 23f };
+            campaign.Move("a", pose);
+            var shown = campaign.Avatars()[0];
+            Assert.That(shown.workTarget, Is.EqualTo("pond"));
+            Assert.That(shown.workPhase, Is.EqualTo(.45f));
+            Assert.That(shown.hasCast, Is.True);
+            Assert.That(shown.castZ, Is.EqualTo(23f));
+
+            pose.workPhase = float.NaN;
+            pose.castX = float.PositiveInfinity;
+            campaign.Move("a", pose);
+            Assert.That(campaign.Avatars()[0].hasCast, Is.False);
+            Assert.That(campaign.Avatars()[0].workPhase, Is.Zero);
+            pose.castX = 12f;
+            pose.workPhase = 2f;
+            pose.timberSwing = (int)TimberSwing.Fell;
+            campaign.Move("a", pose);
+            Assert.That(campaign.Avatars()[0].hasCast, Is.False);
+            Assert.That(campaign.Avatars()[0].workPhase, Is.EqualTo(1f));
+            pose.motion = (int)WorkerMotion.Idle;
+            campaign.Move("a", pose);
+            Assert.That(campaign.Avatars()[0].workTarget, Is.Null);
+            Assert.That(campaign.Avatars()[0].hasCast, Is.False);
+            Assert.That(campaign.Avatars()[0].castZ, Is.Zero);
+        }
+
+        [Test]
         public void EatingPoseCarriesFoodOnlyForAnIncarnatedPlayerAtRest()
         {
             var campaign = new VillageCampaign(Rules(), Sites, 10, 22);

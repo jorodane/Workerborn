@@ -157,8 +157,10 @@ namespace Workerborn
         private P09ClothRig clothRig;
 
         internal CharacterLook Look => look;
+        internal CharacterEquipmentVisuals Equipment { get; set; }
         internal float DisplayedFullness => displayedFullness;
         internal float EffectiveAbdomen => look.bodyShape.AbdomenWithFullness(displayedFullness);
+        internal float LegLift => (proportions.Legs - 1f) * restLegSpan;
         internal bool UsesMeshShapes => library != null;
         internal float HeightFactor => CharacterProportions.HeightScale(look.bodyShape.height);
 
@@ -248,7 +250,7 @@ namespace Workerborn
         private Transform HumanBone(HumanBodyBones bone) => animator != null && animator.isHuman && animator.avatar != null && animator.avatar.isValid
             ? animator.GetBoneTransform(bone) : null;
 
-        private Transform Bone(string name) => bones.TryGetValue(name, out var bone) ? bone : null;
+        internal Transform Bone(string name) => bones.TryGetValue(name, out var bone) ? bone : null;
 
         internal void ApplyLook(CharacterLook next, bool refreshWardrobe = false)
         {
@@ -299,7 +301,10 @@ namespace Workerborn
             // Gameplay also reapplies the pose after each animation evaluation.
             ApplyPose();
             if (library != null)
+            {
+                FollowDeformedHead();
                 clothRig = P09ClothRig.Refresh(this, clothRig, refreshWardrobe || visibilityChanged, shapeChanged);
+            }
             if (!Application.isPlaying)
                 foreach (var binding in visible)
                     binding.ApplyExpression();
@@ -385,6 +390,9 @@ namespace Workerborn
                 Mathf.Max(0f, elapsed) * 2.5f);
             UpdateAbdomen();
             ApplyPose();
+            // Hand targets use the character's final shoulder span and arm length.
+            Equipment?.PoseHands();
+            if (library != null) FollowDeformedHead();
 #if !UNITY_SERVER
             SampleSoles();
             eyelids = Mathf.MoveTowards(eyelids, closeEyes ? 1 : 0, elapsed * 4);
@@ -496,7 +504,7 @@ namespace Workerborn
             {
                 // Leg length is a property of the rest rig. A bent knee
                 // during a step must not change the pelvis correction.
-                float lift = (leg - 1f) * restLegSpan * Mathf.Abs(transform.lossyScale.y);
+                float lift = LegLift * Mathf.Abs(transform.lossyScale.y);
                 Change(hips, hips.parent.InverseTransformVector(Vector3.up * lift), Vector3.one);
             }
             if (!look.Male && body.bust != 0)
@@ -509,7 +517,6 @@ namespace Workerborn
                 Scale(Bone("bust_01_L"), scale);
                 Scale(Bone("bust_01_R"), scale);
             }
-            FollowDeformedHead();
         }
 
         private CharacterProportions MeasureProportions(CharacterBodyShape shape)

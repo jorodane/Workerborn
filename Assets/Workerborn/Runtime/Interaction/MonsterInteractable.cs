@@ -23,7 +23,9 @@ namespace Workerborn
         private float nextCounterAt;
         private float nextPursuitAt;
         private float despawnAt;
-        private bool counterAnimation;
+        private const float WindupSeconds = .215f;
+        private const string HitState = "Base Layer.Hit";
+        private bool counterAnimation, flinching;
         private bool lootTaken;
         internal string LootOwnerCharacterId { get; private set; }
         private bool corpseHidden;
@@ -92,7 +94,7 @@ namespace Workerborn
             opponent = null;
             returning = false;
             wander?.StopCombatMovement();
-            counterAnimation = false;
+            counterAnimation = flinching = false;
             corpseVillage = null;
             SetBodyAlive(!IsDefeated);
             if (IsDefeated)
@@ -194,6 +196,8 @@ namespace Workerborn
                 nextCounterAt = Time.time + combat.CounterDelay;
                 nextPursuitAt = 0f;
             }
+            if (!IsDefeated && !counterAnimation && nextCounterAt - Time.time > .38f && wander?.Pursuing != true)
+                flinching = Play(HitState);
             HealthVisibleUntil = Time.unscaledTime + VisibleHealthSeconds;
             worker.Village.Hud.ShowPlayerHealthUntil(HealthVisibleUntil);
         }
@@ -210,12 +214,12 @@ namespace Workerborn
                 }
                 return;
             }
-            if (counterAnimation && animator != null)
+            if ((counterAnimation || flinching) && animator != null)
             {
                 var playing = animator.GetCurrentAnimatorStateInfo(0);
-                if (playing.IsName(attackState) && playing.normalizedTime >= 1f)
+                if (playing.IsName(flinching ? HitState : attackState) && playing.normalizedTime >= .97f)
                 {
-                    counterAnimation = false;
+                    counterAnimation = flinching = false;
                     Play(idleState);
                 }
             }
@@ -242,21 +246,25 @@ namespace Workerborn
                 if (Time.time < nextPursuitAt)
                     return;
                 nextPursuitAt = Time.time + PursuitUpdateSeconds;
-                counterAnimation = false;
+                counterAnimation = flinching = false;
                 if (wander != null && !wander.MoveForCombat(destination, combat.ChaseSpeed, InteractionDistance * .75f))
                     ReturnHome();
                 return;
             }
 
             wander?.StopCombatMovement();
-            if (Time.time < nextCounterAt || !opponent.AcceptsMovementCommands)
-                return;
-            nextCounterAt = Time.time + combat.CounterDelay;
-            Vector3 facing = destination - transform.position;
-            facing.y = 0;
+            float remaining = nextCounterAt - Time.time;
+            if (remaining > WindupSeconds || !opponent.AcceptsMovementCommands) return;
+            Vector3 facing = Vector3.ProjectOnPlane(destination - transform.position, Vector3.up);
             if (facing.sqrMagnitude > .001f)
-                transform.rotation = Quaternion.LookRotation(facing);
-            counterAnimation = Play(attackState);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(facing),
+                    remaining <= 0 ? 180f : 840f * Time.deltaTime);
+            flinching = false;
+            // Only anticipate while the opponent is still in range. The old
+            // combat deadline remains authoritative even after a late pursuit.
+            counterAnimation = Play(attackState, MotionKeys.Windup(1 - remaining / WindupSeconds));
+            if (remaining > 0) return;
+            nextCounterAt = Time.time + combat.CounterDelay;
             village.ReceiveAnimalHit(opponent, combat.CounterDamage, this);
         }
 
@@ -270,7 +278,7 @@ namespace Workerborn
         private void ReturnHome()
         {
             opponent = null;
-            counterAnimation = false;
+            counterAnimation = flinching = false;
             returning = !WithinHome(transform.position, .55f) &&
                 wander?.MoveForCombat(home, combat.ChaseSpeed, .2f) == true;
             if (!returning)
@@ -284,14 +292,14 @@ namespace Workerborn
             Play(idleState);
         }
 
-        private bool Play(string state)
+        private bool Play(string state, float normalizedTime = 0)
         {
             if (animator == null || animator.runtimeAnimatorController == null || !animator.isActiveAndEnabled)
                 return false;
             int hash = Animator.StringToHash(state);
             if (!animator.HasState(0, hash))
                 return false;
-            animator.Play(hash, 0, 0f);
+            animator.Play(hash, 0, normalizedTime);
             return true;
         }
 

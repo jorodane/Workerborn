@@ -17,9 +17,13 @@ MonoBehaviour:
   attachmentBone: weapon_R
   localPosition: {x: 0, y: -0.11, z: 0}
   localEulerAngles: {x: 0, y: 0, z: 90}
-  localScale: {x: 0.51, y: 0.51, z: 0.51}
+  localScale: {x: 0.34, y: 0.51, z: 0.34}
   materials: []
   tint: {r: 1, g: 1, b: 1, a: 1}
   useP09Grip: 1
-  p09Position: {x: 0, y: 0, z: 0}
+  p09Position: {x: 0, y: -0.0065, z: -0.02}
   p09EulerAngles: {x: 180, y: 0, z: 0}
+  toolGrip: 1
+  handleRadius: 0.02
+  supportPoint: {x: 0, y: 0.206, z: 0}
+  workingPoint: {x: 0.295, y: 0.567, z: 0}

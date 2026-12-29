@@ -215,11 +215,13 @@ namespace Workerborn
             return worker.AttackObstacle(this);
         }
 
-        internal void PlayAxeImpact()
+        internal Vector3 AxeContact()
         {
             Vector3 above = TargetCenter + Vector3.up * (hitVolume.bounds.extents.y + .15f);
-            village.PlayTimberAxeImpact(hitVolume.ClosestPoint(above));
+            return hitVolume.ClosestPoint(above);
         }
+
+        internal void PlayAxeImpact() => village.PlayTimberAxeImpact(AxeContact());
 
         private void LateUpdate()
         {

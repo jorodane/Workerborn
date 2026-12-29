@@ -21,5 +21,11 @@ MonoBehaviour:
   materials: []
   tint: {r: 1, g: 1, b: 1, a: 1}
   useP09Grip: 1
-  p09Position: {x: 0, y: -0.065, z: 0}
-  p09EulerAngles: {x: 0, y: 0, z: 85}
+  p09Position: {x: 0, y: 0.0082, z: -0.0195}
+  p09EulerAngles: {x: 180, y: 0, z: 0}
+  toolGrip: 2
+  handleRadius: 0.0195
+  supportPoint: {x: -0.001, y: -0.144, z: 0}
+  workingPoint: {x: 0.032, y: 3.58, z: 0}
+  rodBlank: {fileID: 4300000, guid: 4beac838c7f35b388b874f8cb298d531, type: 2}
+  rodCord: {fileID: 4300000, guid: 1e703840eff750049698ef12511a25c9, type: 2}

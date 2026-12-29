@@ -40,6 +40,14 @@ namespace Workerborn
         internal Transform FoliageVisual => Visual;
         internal bool Produces(string item) => Array.Exists(products ?? Array.Empty<Product>(), row => row.item != null && row.item.Id == item);
         internal BoxCollider StandingCollision => standingNavigation != null ? standingNavigation.GetComponent<BoxCollider>() : null;
+        internal float TrunkRadius => barkRadius * Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.z));
+
+        internal Vector3 AxeContact(Vector3 from)
+        {
+            Vector3 near = Vector3.ProjectOnPlane(from - transform.position, Vector3.up).normalized;
+            return transform.position + Vector3.up * (ToolMotion.FellHeight * Mathf.Abs(transform.lossyScale.y)) +
+                (near * .883f + Vector3.Cross(near, Vector3.up) * .47f) * TrunkRadius;
+        }
 
         internal TimberSite Site()
         {
@@ -50,7 +58,7 @@ namespace Workerborn
             cutSource = levels.Length > 0 && levels[0].renderers.Length > 0 && levels[0].renderers[0] != null
                 ? levels[0].renderers[0].GetComponent<MeshFilter>() : Visual?.GetComponentInChildren<MeshFilter>(true);
             float cut = cutHeight * Mathf.Abs(transform.lossyScale.y);
-            float radius = barkRadius * Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.z));
+            float radius = TrunkRadius;
             float top = cut + 6f;
             if (cutSource != null && cutSource.sharedMesh != null)
             {
@@ -140,7 +148,7 @@ namespace Workerborn
             Vector3 away = transform.position - worker.transform.position;
             away.y = 0f;
             if (withAxe)
-                worker.Village?.PlayTimberAxeImpact(transform.position + Vector3.up * (cutHeight + .14f) - away.normalized * barkRadius);
+                worker.Village?.PlayTimberAxeImpact(AxeContact(worker.StandingPosition));
             Vector3 axis = away.sqrMagnitude > .001f ? Vector3.Cross(Vector3.up, away.normalized) : transform.right;
             impactAxis = Visual.parent != null ? Visual.parent.InverseTransformDirection(axis) : axis;
             impactStartedAt = Time.time;

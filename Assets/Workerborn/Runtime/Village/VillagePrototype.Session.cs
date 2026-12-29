@@ -295,6 +295,8 @@ namespace Workerborn
             var pose = worker.transform;
             var animation = player.GetComponent<WorkerAnimation>();
             var seat = worker.OccupiedSeat;
+            var cast = worker.FishingPoint;
+            var aim = cast.GetValueOrDefault();
             Vector3 seatPoint = seat != null ? seat.Position : pose.position;
             return new SessionAvatar { x = pose.position.x, y = pose.position.y, z = pose.position.z,
                 mapId = State.Rules.MapId, era = State.Era,
@@ -306,6 +308,8 @@ namespace Workerborn
                 gaze = animation.Gaze, emote = animation.CurrentEmote,
                 standingTurnAngle = animation.StandingTurnAngle, standingTurnProgress = animation.StandingTurnProgress,
                 timberSwing = (int)worker.CurrentTimberSwing, timberProgress = worker.CurrentTimberProgress,
+                workTarget = worker.PresentedWorkTarget, workPhase = worker.HarvestProgress,
+                hasCast = cast.HasValue, castX = aim.x, castY = aim.y, castZ = aim.z,
                 luckyStep = worker.LuckyStepSerial, luckyTarget = worker.LuckyWorkTarget,
                 luckyPhase = worker.LuckyWorkPhase, luckySeconds = worker.LuckyWorkSeconds,
                 overeating = worker.CharacterState.Overeating };
