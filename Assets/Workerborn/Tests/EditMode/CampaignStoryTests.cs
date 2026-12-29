@@ -330,6 +330,12 @@ namespace Workerborn.Tests
             var done = new QuestProgress(first.Page, report.Title, 1, QuestProgressStatus.Completed, Array.Empty<QuestObjective>());
             Assert.That(done.HasUpdateFrom(report), Is.True);
             Assert.That(done.HasUpdateFrom(done), Is.False);
+            Assert.That(first.ChangeFrom(default), Is.EqualTo(QuestChange.Accepted));
+            Assert.That(gathering.ChangeFrom(first), Is.EqualTo(QuestChange.Accepted));
+            Assert.That(partial.ChangeFrom(gathering), Is.EqualTo(QuestChange.None));
+            Assert.That(report.ChangeFrom(partial), Is.EqualTo(QuestChange.Advanced));
+            Assert.That(done.ChangeFrom(report), Is.EqualTo(QuestChange.Completed));
+            Assert.That(done.ChangeFrom(done), Is.EqualTo(QuestChange.None));
         }
 
         [Test]

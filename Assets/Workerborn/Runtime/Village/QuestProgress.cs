@@ -4,6 +4,7 @@ using System.Collections.Generic;
 namespace Workerborn
 {
     internal enum QuestProgressStatus { Inactive, Active, Completed }
+    internal enum QuestChange { None, Accepted, Advanced, Completed }
     internal enum QuestFinish { None, Report, Delivery }
     internal enum QuestNpcMark { None, Available, TurnIn }
 
@@ -126,6 +127,14 @@ namespace Workerborn
             Objectives = objectives;
             Finish = finish;
             FinishText = finishText;
+        }
+
+        internal QuestChange ChangeFrom(QuestProgress old)
+        {
+            if (!HasUpdateFrom(old)) return QuestChange.None;
+            if (Status == QuestProgressStatus.Completed) return QuestChange.Completed;
+            return old.Status != QuestProgressStatus.Active || old.Page != Page || old.Title != Title
+                ? QuestChange.Accepted : QuestChange.Advanced;
         }
 
         // A progress row may change quests without changing page. Match the

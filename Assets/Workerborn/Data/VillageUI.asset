@@ -80,6 +80,7 @@ MonoBehaviour:
     fileID: 100027
     guid: d7ac2b6406ce5d7b968739566072ba04
     type: 3
+  levelStar: {fileID: 21300000, guid: d249acd8c8f234a4093464e66d8c92f8, type: 3}
   replyPlate: {fileID: 21300000, guid: 4d10ef0304b5e45778652712aa250fc2, type: 3}
   roundButton: {fileID: 21300000, guid: 04cd773d68781407a9b88958a474e347, type: 3}
   closeGlyph: {fileID: 21300000, guid: 2f09b1a29f90b474ebd56862d203df91, type: 3}

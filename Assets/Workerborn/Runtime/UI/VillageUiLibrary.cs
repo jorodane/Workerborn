@@ -19,6 +19,7 @@ namespace Workerborn
         private UiListRow listRow;
         [SerializeField]
         private SkillBalloonView skillBalloon;
+        [SerializeField] internal Sprite levelStar;
         [Header("Conversations")]
         [SerializeField] internal Sprite replyPlate, roundButton, closeGlyph, backGlyph;
         [SerializeField] private Sprite[] bondIcons;

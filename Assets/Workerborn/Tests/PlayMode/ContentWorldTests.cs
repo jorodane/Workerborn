@@ -1294,6 +1294,7 @@ namespace Workerborn.Tests
                 Assert.That(game.State.WorldMinute, Is.EqualTo(startMinute));
             }
             Assert.That(game.State.WorldMinute, Is.EqualTo(startMinute));
+            Assert.That(UpdateLine("Quest phase"), Is.EqualTo("퀘스트 수락"));
             Assert.That(UpdateLine("Quest update heading"), Is.EqualTo("공용 캠프 마련"));
             Assert.That(UpdateLine("Next objective"), Does.Contain("나뭇가지"));
             Assert.That(game.WeatherVisibility, Is.EqualTo(weather));
@@ -1406,6 +1407,7 @@ namespace Workerborn.Tests
             Assert.That(game.State.Inventory.TryAdd(ItemIds.Branch, 4), Is.True);
             game.Hud.RefreshWindows();
             string UpdateLine(string id) => game.Hud.GetComponentsInChildren<TMP_Text>().Single(t => t.name == id).text;
+            Assert.That(UpdateLine("Quest phase"), Is.EqualTo("목표 갱신"));
             Assert.That(UpdateLine("Quest update heading"), Is.EqualTo("공용 캠프 마련에 필요한 아이템을 모두 모았다."));
             Assert.That(UpdateLine("Next objective"), Is.EqualTo("모이라에게 돌아가 점화 배우기"));
             game.Hud.OpenDialogue(game.CampLeader);

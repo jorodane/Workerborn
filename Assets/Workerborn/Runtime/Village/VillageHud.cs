@@ -412,7 +412,7 @@ namespace Workerborn
             UpdateWalkOverhead();
             UpdateNeedRemark();
             UpdateConversationThoughts();
-            characterStatus?.Refresh(game.LegendPlayerName, state);
+            characterStatus?.Refresh(game.LegendPlayerName, state, library);
             if (state.NoticeSerial != seenNotice)
             {
                 if (state.NoticeSerial > 0)
