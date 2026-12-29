@@ -25,7 +25,9 @@ namespace Workerborn
         private byte[] packed;
         private int x0, z0;
         private TerrainData terrainData;
-        private System.Func<int, int, bool> snowAt;
+        private System.Func<int, int, float> snowAt;
+        private float[,] originalHeights;
+        private bool snowy;
         private Vector3 Focus => world.Worker.StandingPosition;
 
         internal void Bind(VillagePrototype village)
@@ -49,6 +51,9 @@ namespace Workerborn
         internal void Press(Vector3 heel, Vector3 toe, float rearLoad, float frontLoad,
             float scale, bool left, FootingSurface surface, float life) =>
             ground.Press(heel.x, heel.z, toe.x, toe.z, rearLoad, frontLoad, scale, left, surface, Time.time, life);
+
+        internal void SweepSnow(Vector3 from, Vector3 to, float penetration, float scale, float life) =>
+            ground.SweepSnow(from.x, from.z, to.x, to.z, penetration, scale, Time.time, life);
 
         internal void Disturb(Vector3 position, Vector3 bend, float splash)
         {
@@ -83,7 +88,8 @@ namespace Workerborn
             if (mesh == null && !CreateSheet()) return;
             var terrain = world.GroundTerrain;
             int x = GroundPressure.Index(focus.x), z = GroundPressure.Index(focus.z);
-            if (terrainData != terrain.terrainData || Mathf.Abs(x - x0 - GroundPressure.Size / 2) >= 32 ||
+            if (terrainData != terrain.terrainData || snowy != world.HasSnowCover ||
+                Mathf.Abs(x - x0 - GroundPressure.Size / 2) >= 32 ||
                 Mathf.Abs(z - z0 - GroundPressure.Size / 2) >= 32)
                 FitTerrain(terrain, x - GroundPressure.Size / 2, z - GroundPressure.Size / 2);
             ground.Write(packed, x0, z0, Time.time, snowAt);
@@ -92,7 +98,14 @@ namespace Workerborn
             pressure.Apply(false);
         }
 
-        private bool SnowAt(int x, int z) => world.State.SnowAt(new FirePoint(x * GroundPressure.Cell, z * GroundPressure.Cell));
+        private float SnowAt(int x, int z)
+        {
+            if (!snowy) return 0f;
+            if (originalHeights == null) return 1f;
+            int i = Mathf.Clamp(((x - x0) >> 1) - 1, 0, Grid - 1);
+            int j = Mathf.Clamp(((z - z0) >> 1) - 1, 0, Grid - 1);
+            return Mathf.Clamp01(1f + (heights[j, i] - originalHeights[j, i]) / SnowCover.FullDepth);
+        }
 
         // One continuous subdivided surface. The metre-scale Terrain mesh
         // cannot represent a boot. Its physics and navigation stay unchanged.
@@ -142,6 +155,14 @@ namespace Workerborn
             Vector3 size = terrainData.size;
             terrainData.GetInterpolatedHeights(heights, 0, 0, local.x / size.x, local.z / size.z,
                 Grid, Grid, Spacing / size.x, Spacing / size.z);
+            snowy = world.HasSnowCover;
+            if (snowy && world.SnowReferenceGround is { } original)
+            {
+                originalHeights ??= new float[Grid, Grid];
+                original.GetInterpolatedHeights(originalHeights, 0, 0, local.x / size.x, local.z / size.z,
+                    Grid, Grid, Spacing / size.x, Spacing / size.z);
+            }
+            else originalHeights = null;
             transform.position = start;
             for (int j = 0; j < Grid; j++)
             for (int i = 0; i < Grid; i++)

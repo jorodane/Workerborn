@@ -8,16 +8,16 @@ namespace Workerborn
     internal readonly struct SolePad
     {
         internal readonly Vector3 Position;
-        internal readonly float Clearance, Load;
+        internal readonly float Clearance, Load, Top;
         internal readonly FootingSurface Surface;
 
-        internal SolePad(Vector3 position, FootingSurface surface, float bottom, float compression)
+        internal SolePad(Vector3 position, FootingSurface surface, float top, float depth, float compression)
         {
             Position = position;
             Surface = surface;
-            float above = position.y - bottom;
-            Clearance = above - FootContact.Depth(surface) * (1f - compression);
-            Load = FootContact.Compression(surface, above);
+            Top = top;
+            Clearance = position.y - top + depth * compression;
+            Load = FootContact.Compression(depth, position.y - top + depth);
         }
     }
 
@@ -31,10 +31,33 @@ namespace Workerborn
         internal bool HasSnowCover => State?.SnowOnGround == true &&
             GroundTerrain != null;
 
+        internal TerrainData SnowReferenceGround => lighting != null ? lighting.AuthoredGround : null;
         private TerrainCollider footprintGround;
         internal bool NearSurfaces(Vector3 position) => worker != null &&
             (position - worker.StandingPosition).sqrMagnitude <= 13f * 13f &&
             SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+
+        // The terrain is the undisturbed top surface. At a thaw boundary its
+        // metre-spaced samples interpolate between snow and exposed ground.
+        internal float BootSinkAt(Vector3 point)
+        {
+            if (!HasSnowCover || !IsOutdoorGround(point.x, point.z)) return 0f;
+            if (WaterHeight(point, out _)) return 0f;
+            return SnowSink(point);
+        }
+
+        private float SnowSink(Vector3 point)
+        {
+            float depth = State.SnowDepthAt(new FirePoint(point.x, point.z));
+            if (depth <= 0f) return 0f;
+            if (SnowReferenceGround is { } original)
+            {
+                Vector3 local = point - GroundTerrain.transform.position;
+                float before = original.GetInterpolatedHeight(local.x / original.size.x, local.z / original.size.z);
+                depth = SnowCover.FullDepth + GroundTerrain.SampleHeight(point) - before;
+            }
+            return SnowCover.BootSink(depth);
+        }
 
         internal bool TrySoleContact(Vector3 pad, out SolePad sample)
         {
@@ -42,16 +65,18 @@ namespace Workerborn
             if (!IsOutdoorGround(pad.x, pad.z)) return false;
             if (footprintGround == null || footprintGround.gameObject != GroundTerrain.gameObject)
                 footprintGround = GroundTerrain.GetComponent<TerrainCollider>();
-            if (footprintGround == null || !footprintGround.Raycast(new Ray(pad + Vector3.up * .5f, Vector3.down),
+            if (footprintGround == null || !footprintGround.Raycast(new Ray(pad + Vector3.up * (.5f + SnowCover.FullDepth), Vector3.down),
                 out var hit, 2f)) return false;
             if (WaterHeight(hit.point, out float level))
             {
-                sample = new SolePad(pad, FootingSurface.Water, level, 0);
+                sample = new SolePad(pad, FootingSurface.Water, level, 0, 0);
                 return true;
             }
             var surface = FootingAt(pad);
             float compression = surfaces != null ? surfaces.CompressionAt(hit.point, surface) : 0;
-            sample = new SolePad(pad, surface, hit.point.y, compression);
+            float depth = surface == FootingSurface.Snow ? SnowSink(hit.point) : FootContact.Depth(surface);
+            float top = surface == FootingSurface.Snow ? hit.point.y : hit.point.y + depth;
+            sample = new SolePad(pad, surface, top, depth, compression);
             return true;
         }
 
@@ -151,6 +176,12 @@ namespace Workerborn
                 field.Press(heel.Position, toe.Position, heel.Load, 0, scale, left, heel.Surface, life);
                 field.Press(heel.Position, toe.Position, 0, toe.Load, scale, left, toe.Surface, life);
             }
+        }
+
+        internal void PushSnow(Vector3 from, Vector3 to, float penetration, float scale, float life)
+        {
+            if (Mathf.Abs(to.x - worker.StandingPosition.x) < 4 && Mathf.Abs(to.z - worker.StandingPosition.z) < 4)
+                NearbySurface(to)?.SweepSnow(from, to, penetration, scale, life);
         }
 
         internal void Splash(Vector3 position, float strength) =>

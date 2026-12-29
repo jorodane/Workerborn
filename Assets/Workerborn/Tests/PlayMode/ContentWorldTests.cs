@@ -524,7 +524,7 @@ namespace Workerborn.Tests
                         return Loaded(heel) || Loaded(toe);
                     }
                     bool Loaded(Vector3 pad) => game.TrySoleContact(pad, out var contact) &&
-                        contact.Surface == FootingSurface.Snow && contact.Load > .4f &&
+                        contact.Surface == FootingSurface.Snow && contact.Load > .7f && contact.Top - pad.y > .25f &&
                         field.CompressionAt(pad, FootingSurface.Snow) > .15f;
                     return Bearing(true) || Bearing(false);
                 }

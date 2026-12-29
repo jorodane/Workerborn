@@ -12,9 +12,8 @@ namespace Workerborn
         internal float Fraction { get; private set; }
         internal bool HeelFirst { get; private set; }
 
-        internal static float Compression(FootingSurface surface, float aboveBase)
+        internal static float Compression(float depth, float aboveBase)
         {
-            float depth = Depth(surface);
             if (depth == 0f) return aboveBase <= 0f ? 1f : 0f;
             return Math.Clamp(1f - aboveBase / depth, 0f, 1f);
         }
@@ -73,7 +72,7 @@ namespace Workerborn
 
         internal static float Depth(FootingSurface ground) => ground switch
         {
-            FootingSurface.Snow => .045f,
+            FootingSurface.Snow => SnowCover.BootSink(SnowCover.FullDepth),
             FootingSurface.Mud => .009f,
             _ => 0f
         };

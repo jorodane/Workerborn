@@ -627,6 +627,25 @@ namespace Workerborn
 
         internal void SetOvereating(float amount) => deformation?.SetFullness(amount);
 
+        // Keep navigation, targets and the camera on the terrain. Only the
+        // evaluated body bears weight in loose snow, once per pair.
+        private float SnowLoad
+        {
+            get
+            {
+                if (back != null)
+                {
+                    float seat = new MotionKeys.Passenger(back.footingWorker?.CarryPhase ?? 0f, limpPassenger).Seat;
+                    return Mathf.Lerp(limpPassenger ? 0f : 1f, back.SnowLoad, seat);
+                }
+                if (riding || footingWorker == null || !footingWorker.HasGroundedTravel || CurrentBed != null) return 0f;
+                if (RestPose != WorkerRestPose.None)
+                    return RestPose == WorkerRestPose.Wake ? RestProgress : 1f - RestProgress;
+                if (IsStandingUp || IsSittingDown) return 1f - SeatLiftWeight;
+                return target >= (int)WorkerMotion.GroundSit ? 0f : 1f;
+            }
+        }
+
         private void LateUpdate()
         {
             UpdateVesselProp();
@@ -650,7 +669,7 @@ namespace Workerborn
                 ? FootContact.TrailSeconds(lengths[target], (float)clips[target].GetSpeed()) : 0f;
             deformation?.SetMotionContext(!riding && !IsStandingUp &&
                 target < (int)WorkerMotion.GroundSit && RestPose == WorkerRestPose.None && Gesture != WorkerGesture.Jump,
-                (WorkerMotion)target, footingWorker, RestPose, trailSeconds);
+                (WorkerMotion)target, footingWorker, RestPose, trailSeconds, SnowLoad);
         }
 
         internal void SetCarrying(AnimationClip clip, bool active)

@@ -50,16 +50,49 @@ namespace Workerborn
                 if (distance >= .01f) continue;
                 float t = Math.Clamp((v + .05f) * 10f, 0f, 1f);
                 float pressure = (heel + (toe - heel) * t) * Math.Clamp((.01f - distance) / .024f, 0f, 1f);
-                if (pressure <= .005f) continue;
-                var key = (x, z);
-                if (cells.TryGetValue(key, out var old) && old.Ground == surface && old.At(time) > pressure)
-                    continue;
-                cells[key] = new Load { Ground = surface, Strength = pressure, End = time + life, Recovery = life * .4f };
+                Deposit(x, z, pressure, surface, time, life);
             }
         }
 
-        // RG is the fraction compressed and the uncompressed thickness in units of snow depth.
-        internal void Write(byte[] pixels, int x0, int z0, float time, Func<int, int, bool> snowAt)
+        // A boot can swing without ever clearing the powder. Sweep the shin's
+        // surface intersection so the channel stays continuous at low FPS.
+        internal void SweepSnow(float x0, float z0, float x1, float z1, float load, float scale, float time, float life)
+        {
+            if (load <= 0f || life <= 0f) return;
+            float dx = x1 - x0, dz = z1 - z0;
+            float span = dx * dx + dz * dz;
+            if (span > .6f * .6f)
+            {
+                x0 = x1;
+                z0 = z1;
+                span = dx = dz = 0f;
+            }
+            float radius = .115f * Math.Clamp(scale, .65f, 1.55f);
+            int left = Index(Math.Min(x0, x1) - radius), right = Index(Math.Max(x0, x1) + radius);
+            int back = Index(Math.Min(z0, z1) - radius), front = Index(Math.Max(z0, z1) + radius);
+            for (int z = back; z <= front; z++)
+            for (int x = left; x <= right; x++)
+            {
+                float a = x * Cell - x0, b = z * Cell - z0;
+                float t = span > 0 ? Math.Clamp((a * dx + b * dz) / span, 0, 1) : 0f;
+                a -= dx * t;
+                b -= dz * t;
+                float profile = Math.Max(0, 1f - (a * a + b * b) / (radius * radius));
+                Deposit(x, z, profile * profile * load, FootingSurface.Snow, time, life);
+            }
+        }
+
+        private void Deposit(int x, int z, float pressure, FootingSurface surface, float time, float life)
+        {
+            if (pressure <= .005f) return;
+            var key = (x, z);
+            if (cells.TryGetValue(key, out var old) && old.Ground == surface && old.At(time) > pressure)
+                return;
+            cells[key] = new Load { Ground = surface, Strength = pressure, End = time + life, Recovery = life * .4f };
+        }
+
+        // RG holds compression and remaining compressible depth relative to fresh snow.
+        internal void Write(byte[] pixels, int x0, int z0, float time, Func<int, int, float> snowAt)
         {
             Array.Clear(pixels, 0, pixels.Length);
             expired.Clear();
@@ -68,7 +101,8 @@ namespace Workerborn
                 var (x, z) = entry.Key;
                 float pressure = entry.Value.At(time);
                 bool snow = entry.Value.Ground == FootingSurface.Snow;
-                if (pressure <= 0 || snow && !snowAt(x, z))
+                float depth = snow ? snowAt(x, z) : 0f;
+                if (pressure <= 0 || snow && depth <= 0)
                 {
                     expired.Add(entry.Key);
                     continue;
@@ -78,7 +112,7 @@ namespace Workerborn
                 if ((uint)x >= Size || (uint)z >= Size) continue;
                 int i = (z * Size + x) * 2;
                 pixels[i] = (byte)(pressure * 255f + .5f);
-                pixels[i + 1] = snow ? (byte)255 : MudDepth;
+                pixels[i + 1] = snow ? (byte)(depth * 255f + .5f) : MudDepth;
             }
             foreach (var key in expired) cells.Remove(key);
         }

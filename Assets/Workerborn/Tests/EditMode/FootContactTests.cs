@@ -29,12 +29,12 @@ namespace Workerborn.Tests
             var ground = new GroundPressure();
             var data = new byte[2 * GroundPressure.Size * GroundPressure.Size];
             ground.Press(-2, .918f, -2, 1.082f, 1, 0, 1, true, FootingSurface.Snow, 1, 3);
-            ground.Write(data, -256, 0, 1, (_, _) => true);
+            ground.Write(data, -256, 0, 1, (_, _) => 1f);
             Assert.That(data[(60 * GroundPressure.Size + 128) * 2], Is.EqualTo(255));
-            ground.Write(data, -288, 32, 1, (_, _) => true);
+            ground.Write(data, -288, 32, 1, (_, _) => 1f);
             Assert.That(data[(28 * GroundPressure.Size + 160) * 2], Is.EqualTo(255));
             Assert.That(data[(60 * GroundPressure.Size + 128) * 2], Is.Zero);
-            ground.Write(data, -288, 32, 1, (_, _) => false);
+            ground.Write(data, -288, 32, 1, (_, _) => 0f);
             Assert.That(ground.Active, Is.False);
             Assert.That(data[(28 * GroundPressure.Size + 160) * 2], Is.Zero);
         }
@@ -51,12 +51,12 @@ namespace Workerborn.Tests
             Step(FootingSurface.Snow, 0);
             Assert.That(ground.Active, Is.False);
             Step(FootingSurface.Mud, 1);
-            ground.Write(data, -16, -16, .1f, (_, _) => false);
+            ground.Write(data, -16, -16, .1f, (_, _) => 0f);
             int toe = (16 * GroundPressure.Size + 20) * 2;
             int heel = (16 * GroundPressure.Size + 12) * 2;
             Assert.That(data[heel], Is.Zero);
             Assert.That(data[toe], Is.EqualTo(255));
-            Assert.That(data[toe + 1], Is.EqualTo(51));
+            Assert.That(data[toe + 1], Is.EqualTo(6));
             Assert.That(ground.Compression(.0625f, 0, FootingSurface.Snow, .1f), Is.Zero);
         }
 
@@ -111,11 +111,34 @@ namespace Workerborn.Tests
         [Test]
         public void SurfaceCompressionFollowsActualSolePenetration()
         {
-            Assert.That(FootContact.Compression(FootingSurface.Snow, .06f), Is.Zero);
-            Assert.That(FootContact.Compression(FootingSurface.Snow, .0225f), Is.EqualTo(.5f).Within(.001f));
-            Assert.That(FootContact.Compression(FootingSurface.Mud, .0225f), Is.Zero);
-            Assert.That(FootContact.Compression(FootingSurface.Mud, -.001f), Is.EqualTo(1f));
-            Assert.That(FootContact.Compression(FootingSurface.Firm, .0001f), Is.Zero);
+            float snow = FootContact.Depth(FootingSurface.Snow);
+            float mud = FootContact.Depth(FootingSurface.Mud);
+            Assert.That(FootContact.Compression(snow, snow + .01f), Is.Zero);
+            Assert.That(FootContact.Compression(snow, .18f), Is.EqualTo(.5f).Within(.001f));
+            Assert.That(FootContact.Compression(mud, .0225f), Is.Zero);
+            Assert.That(FootContact.Compression(mud, -.001f), Is.EqualTo(1f));
+            Assert.That(FootContact.Compression(0f, .0001f), Is.Zero);
+        }
+
+        [Test]
+        public void DeepPowderCompressesToSixCentimetresAndThawedGroundHasNoSink()
+        {
+            Assert.That(SnowCover.BootSink(.42f), Is.EqualTo(.36f).Within(.0001f));
+            Assert.That(SnowCover.BootSink(.21f), Is.EqualTo(.18f).Within(.0001f));
+            Assert.That(SnowCover.BootSink(0f), Is.Zero);
+            Assert.That(SnowCover.BootSink(-.01f), Is.Zero);
+            var tracks = new GroundPressure();
+            tracks.SweepSnow(-.2f, 0, .2f, 0, .7f, 1f, 0f, 3f);
+            float Compression(float x, float z) => tracks.Compression(x, z, FootingSurface.Snow, 0f);
+            Assert.That(Compression(0, 0), Is.EqualTo(.7f).Within(.01f));
+            Assert.That(Compression(0, .14f), Is.Zero);
+            tracks.SweepSnow(.2f, 0, 2f, 0, .7f, 1f, 0f, 3f);
+            Assert.That(Compression(1f, 0), Is.Zero, "Warping cannot dig a trench.");
+            var data = new byte[2 * GroundPressure.Size * GroundPressure.Size];
+            tracks.Write(data, 0, 0, .1f, (_, _) => .5f);
+            Assert.That(data[1], Is.EqualTo(128));
+            tracks.Write(data, 0, 0, .2f, (_, _) => 0);
+            Assert.That(tracks.Active, Is.False);
         }
 
         [Test]
@@ -193,12 +216,12 @@ namespace Workerborn.Tests
 
         [TestCase("Mud01", .009f)]
         [TestCase("Mud02", .009f)]
-        [TestCase("snow", .045f)]
+        [TestCase("snow", .36f)]
         [TestCase("Grass01", 0f)]
         [TestCase("stone", 0f)]
         public void OnlySoftGroundCompresses(string layer, float expected)
         {
-            Assert.That(FootContact.Depth(FootContact.LayerSurface(layer)), Is.EqualTo(expected));
+            Assert.That(FootContact.Depth(FootContact.LayerSurface(layer)), Is.EqualTo(expected).Within(.000001f));
         }
     }
 }

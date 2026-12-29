@@ -356,11 +356,12 @@ namespace Workerborn
 
         internal void SetFullness(float value) => liveFullness = CharacterLook.UnitInterval(value);
 
-        internal void SetMotionContext(bool grounded, WorkerMotion motion, HarvestWorker worker, WorkerRestPose rest, float trailDuration)
+        internal void SetMotionContext(bool grounded, WorkerMotion motion, HarvestWorker worker, WorkerRestPose rest, float trailDuration, float weightInSnow)
         {
             keepFeetGrounded = grounded;
 #if !UNITY_SERVER
             trailSeconds = trailDuration;
+            snowLoad = weightInSnow;
             footingMotion = motion;
             footingWorker = worker;
             closeEyes = worker != null && worker.CarriedUnconscious ||
@@ -386,6 +387,7 @@ namespace Workerborn
             UpdateAbdomen();
             ApplyPose();
 #if !UNITY_SERVER
+            SettleInSnow();
             SampleSoles();
             eyelids = Mathf.MoveTowards(eyelids, closeEyes ? 1 : 0, elapsed * 4);
 #endif

@@ -38,7 +38,9 @@ namespace Workerborn
         private sealed class Sole
         {
             internal SkinPoint RearA, RearB, FrontA, FrontB;
-            internal Vector3 PreviousCenter;
+            internal Transform Knee;
+            internal Vector3 PreviousCenter, SnowEntry;
+            internal bool InSnow;
             internal bool Sampled;
             internal FootContact Contact;
             internal float Length;
@@ -50,7 +52,18 @@ namespace Workerborn
         private WorkerMotion footingMotion;
         private Vector3 previousFootingOrigin;
         private bool hasFootingOrigin;
-        private float trailSeconds;
+        private float trailSeconds, snowLoad;
+
+        private void SettleInSnow()
+        {
+            if (snowLoad <= 0f || hips == null || hips.parent == null || footingWorker == null) return;
+            var worker = footingWorker.Carrier != null ? footingWorker.Carrier : footingWorker;
+            if (worker.Village == null || !worker.Village.HasSnowCover) return;
+            float sink = worker.Village.BootSinkAt(worker.StandingPosition) * snowLoad;
+            // RestorePose removes this translation before the next graph
+            // evaluation. Never feed the bobbing foot back into the support.
+            Change(hips, hips.parent.InverseTransformVector(Vector3.down * sink), Vector3.one);
+        }
 
         private void BindSoles()
         {
@@ -119,6 +132,7 @@ namespace Workerborn
                     {
                         RearA = Nearest(.28f, .09f), RearB = Nearest(.72f, .09f),
                         FrontA = Nearest(.28f, .91f), FrontB = Nearest(.72f, .91f),
+                        Knee = HumanBone(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg),
                         Length = bounds.size.z, Left = left
                     };
                 }
@@ -127,8 +141,9 @@ namespace Workerborn
 
         private void SampleSoles()
         {
-            if (!keepFeetGrounded || footingMotion is not (WorkerMotion.Walk or WorkerMotion.Run) ||
-                footingWorker == null || !footingWorker.HasGroundedTravel || footingWorker.Village == null ||
+            if (!keepFeetGrounded || footingWorker == null || footingWorker.RidingPerson ||
+                !footingWorker.HasGroundedTravel || footingWorker.Village == null ||
+                footingMotion is not (WorkerMotion.Walk or WorkerMotion.Run) && !footingWorker.Village.HasSnowCover ||
                 !footingWorker.Village.NearSurfaces(footingWorker.StandingPosition) ||
                 leftSole == null || rightSole == null)
             {
@@ -165,6 +180,30 @@ namespace Workerborn
             }
             Vector3 center = (heel + toe) * .5f;
             bool landed = sole.Contact.Land(rear.Clearance, front.Clearance, Time.time);
+            bool snow = rear.Surface == FootingSurface.Snow && front.Surface == FootingSurface.Snow;
+            if (trailSeconds <= 0 && !snow)
+            {
+                sole.Sampled = sole.InSnow = false;
+                return;
+            }
+            float life = Mathf.Max(trailSeconds, snow ? 3f : 0f);
+            float scale = HeightFactor * sole.Length / .20f;
+            // Follow the part of the shin actually crossing the powder. An
+            // angled leg and a lifted heel rarely share the same XZ footprint.
+            var ankle = sole.Left ? leftFoot : rightFoot;
+            var knee = sole.Knee;
+            float top = (rear.Top + front.Top) * .5f;
+            bool buried = snow && knee != null && top > ankle.position.y;
+            if (buried)
+            {
+                Vector3 entry = Vector3.Lerp(ankle.position, knee.position,
+                    Mathf.InverseLerp(ankle.position.y, knee.position.y, top));
+                var from = hasFootingOrigin && sole.Sampled && sole.InSnow ? sole.SnowEntry : entry;
+                float pressure = Mathf.Clamp01((top - ankle.position.y) / SnowCover.FullDepth);
+                village.PushSnow(from, entry, pressure, scale, life);
+                sole.SnowEntry = entry;
+            }
+            sole.InSnow = buried;
             // A crossing is an impulse, never the anchor for the rest of the
             // stride. Each loaded pad writes at its current skinned position.
             float above = Mathf.Min(rear.Clearance, front.Clearance);
@@ -174,7 +213,7 @@ namespace Workerborn
                 travel.y = 0;
                 float brush = 1f - Mathf.Clamp01(above / .24f);
                 village.BrushSurface(rear, front, travel * (brush * 5f), landed, sole.Contact.HeelFirst,
-                    HeightFactor * sole.Length / .20f, sole.Left, trailSeconds);
+                    scale, sole.Left, life);
             }
             sole.Sampled = true;
             sole.PreviousCenter = center;

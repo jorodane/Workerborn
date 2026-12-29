@@ -7,6 +7,9 @@ namespace Workerborn
     internal readonly struct SnowCover : IEquatable<SnowCover>
     {
         internal const float FullDepth = .42f;
+        // Under a boot about one seventh remains as packed snow. Keep this
+        // support plane independent of the animated foot and old tracks.
+        internal static float BootSink(float depth) => Math.Clamp(depth, 0f, FullDepth) * (6f / 7f);
         internal readonly FirePoint Center;
         internal readonly float Radius, Remaining;
 
