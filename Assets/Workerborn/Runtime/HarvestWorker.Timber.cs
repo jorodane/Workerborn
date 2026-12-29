@@ -49,10 +49,7 @@ namespace Workerborn
             axeCutResult = null;
             float duration = axeCutClip != null ? axeCutClip.length : attackDelay;
             StartStrikeClock(duration / CharacterState.ActionSpeed);
-            bool split = axeCut.action == TimberAction.Split;
-            Vector3? contact = split && strikeTarget is TimberPiece piece ? piece.AxeContact() :
-                cropTarget is LoggingTree tree ? tree.AxeContact(StandingPosition) : (Vector3?)null;
-            animationDriver?.BeginWoodStrike(axeCutClip, axeCutImpact, split, contact);
+            animationDriver?.BeginStrike(axeCutClip, ToolGrip.Axe);
         }
 
         private void UpdateAxeCut()

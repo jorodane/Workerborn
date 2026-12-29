@@ -16,7 +16,7 @@ MonoBehaviour:
   lower: {fileID: 100008, guid: 9ab5fbd4c3bd5a61a3bf9c137e579129, type: 3}
   upper: {fileID: 100008, guid: 41f41d04352e5db9bf027cae944d53ff, type: 3}
   log: {fileID: 100008, guid: 6ebb0b405345571ea2bfaf0a187f195d, type: 3}
-  split: {fileID: 3094330708855449807, guid: bc322ece381c20f449a86c75eb204295, type: 3}
+  split: {fileID: 3094330708855449807, guid: 40a6d2569d3a5346b93bc4b72a38b1dc, type: 3}
   carry: {fileID: 3094330708855449807, guid: aabebd9211db3d540bacf22aeaab6299, type: 3}
   toss: {fileID: 3094330708855449807, guid: 562bded4075988e4286c5c2c026d0db7, type: 3}
   felling: {fileID: 11400000, guid: ef506ebca5fa5cdca2fd7517887fcc6f, type: 2}

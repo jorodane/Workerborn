@@ -94,6 +94,8 @@ namespace Workerborn
         [SerializeField] private AnimationClip lieDownAnimation;
         [SerializeField] private AnimationClip wakeAnimation;
         [Header("Common character actions")]
+        [SerializeField] private CharacterActionClips actions;
+        internal CharacterActionClips Actions => actions;
         [SerializeField] private AnimationClip basicAttack;
         [SerializeField] private FishingBobber fishingBobber;
         [SerializeField] private AnimationClip groundSit;
@@ -187,6 +189,7 @@ namespace Workerborn
             ConversationGesture.Wave => conversationWave,
             ConversationGesture.Nod => conversationNod,
             ConversationGesture.Talk => conversationTalk,
+            ConversationGesture.Point => actions?.point,
             _ => null
         };
         public PartTimeJobDefinition DefaultJob => defaultJob;

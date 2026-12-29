@@ -46,6 +46,7 @@ namespace Workerborn
             person.CarriedUnconscious = unconscious || person.IsCollapsed;
             person.animationDriver?.BeginPiggyback(animationDriver);
             person.StandUpFromBed();
+            person.animationDriver?.SamplePiggyback(0f, person.CarriedUnconscious);
             person.resumeNavigation = person.agent != null && person.agent.enabled;
             if (person.resumeNavigation) person.agent.enabled = false;
             if (person.TryGetComponent<CapsuleCollider>(out var body) && body.enabled)
@@ -60,8 +61,7 @@ namespace Workerborn
 
         private void AlignPassenger()
         {
-            // Both actors have finished moving. Position the pair and solve
-            // their limbs together before body proportions and cloth update.
+            // The paired clips include the lift. Move only the gameplay root between the two actors.
             var key = new MotionKeys.Passenger(Carrier.CarryPhase, CarriedUnconscious);
             var anchor = Carrier.groundAnchor;
             var toBack = Vector3.ProjectOnPlane(Carrier.transform.position - anchor, Vector3.up);
@@ -73,8 +73,6 @@ namespace Workerborn
             var turn = Quaternion.Slerp(Carrier.groundFacing, facing, key.Turn);
             transform.SetPositionAndRotation(Vector3.Lerp(approach, Carrier.transform.position, key.Seat),
                 Quaternion.Slerp(turn, Carrier.transform.rotation, key.Seat));
-            animationDriver?.PosePiggyback(Carrier, CarriedUnconscious, key, approach, anchor,
-                Carrier.groundFacing, stance, facing);
         }
 
         // Orient the saved ground pose along the cloth. The actor's pivot
@@ -367,6 +365,7 @@ namespace Workerborn
             if (ChangingCarry)
             {
                 CarryPhase = Mathf.MoveTowards(CarryPhase, lowering ? 0f : 1f, Time.deltaTime / (lowering ? 1.3f : 1.55f));
+                Passenger.animationDriver?.SamplePiggyback(CarryPhase, Passenger.CarriedUnconscious);
                 if (!IsReplica && turnSteps > 0) AdvanceStandingTurn();
                 if (lowering && CarryPhase == 0f) PutDown();
                 return true;

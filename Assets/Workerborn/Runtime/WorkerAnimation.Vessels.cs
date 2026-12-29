@@ -25,18 +25,7 @@ namespace Workerborn
         private double flowDuration;
         private float drops;
         private bool powder;
-        private Transform vesselHips, vesselSpine;
-        private Vector3 hipsBeforeReach;
-        private Quaternion spineBeforeReach;
-
-        // A paused cooking view may evaluate the same frame repeatedly.
-        // Undo only the additive offsets applied by the last vessel reach.
-        private void RestoreVesselPose()
-        {
-            if (vesselHips != null) vesselHips.localPosition = hipsBeforeReach;
-            if (vesselSpine != null) vesselSpine.localRotation = spineBeforeReach;
-            vesselHips = vesselSpine = null;
-        }
+        private Quaternion vesselRotation;
 
         private bool EquipVessel(ItemDefinition item)
         {
@@ -49,6 +38,7 @@ namespace Workerborn
             foreach (var part in vesselProp.GetComponentsInChildren<Transform>(true))
                 part.gameObject.layer = rig.gameObject.layer;
             vesselGrip = item.VesselGrip;
+            vesselRotation = transform.rotation;
             vesselProp.transform.localPosition = vesselGrip;
             vesselProp.transform.localScale *= item.HeldScale;
             vesselFill = VesselFill.Attach(vesselProp, item, footingWorker?.Village?.Settings?.VesselLiquid);
@@ -85,8 +75,8 @@ namespace Workerborn
         private float ReachWeight()
         {
             double elapsed = Time.unscaledTimeAsDouble - reachTime;
-            return reachingVessel ? Mathf.SmoothStep(0, 1, (float)(elapsed / TransferMeasure.Preparation)) :
-                Mathf.SmoothStep(returnWeight, 0, (float)elapsed / .32f);
+            return reachingVessel ? Mathf.Clamp01((float)(elapsed / TransferMeasure.Preparation)) :
+                Mathf.Lerp(returnWeight, 0, (float)elapsed / .32f);
         }
 
         private void ClearVessel()
@@ -105,7 +95,7 @@ namespace Workerborn
             reachingVessel = false;
         }
 
-        private void PoseVessel()
+        private void SampleVessel()
         {
             if (!reachingVessel && (vesselProp == null || heldVessel != null) &&
                 footingWorker != null && footingWorker.IsLocallyControlled)
@@ -125,114 +115,73 @@ namespace Workerborn
                     heldVessel = item;
                 }
                 vesselFill?.Show(entry.Condition.contents.id, entry.Condition.contents.ml, entry.Spec.CapacityMl);
-                if (village.CameraRig?.KitchenFocus == null)
-                {
-                    HoldAtWaist();
-                    return;
-                }
             }
             if (vesselProp == null) return;
             bool resting = heldVessel != null;
-            float weight = resting ? 0 : ReachWeight();
-            if (rig == null || !humanoid || !resting && !reachingVessel && weight <= 0 || target != (int)WorkerMotion.Idle)
+            float phase = resting ? 0 : ReachWeight();
+            if (!resting && !reachingVessel && phase <= 0)
             {
                 ClearVessel();
                 return;
             }
-
-            void HoldAtWaist()
+            var hearth = footingWorker != null && footingWorker.IsLocallyControlled ?
+                footingWorker.Village?.CameraRig?.KitchenFocus : null;
+            vesselRotation = transform.rotation;
+            if (resting)
             {
-                var handBone = rig.GetBoneTransform(HumanBodyBones.RightHand);
-                var direction = transform.forward;
-                var rest = rig.GetBoneTransform(HumanBodyBones.Hips).position + direction * .3f +
-                    Vector3.up * .18f + transform.right * .22f;
-                ReachLimb(rig.GetBoneTransform(HumanBodyBones.RightUpperArm),
-                    rig.GetBoneTransform(HumanBodyBones.RightLowerArm), handBone, rest, transform.right - direction * .5f);
-                vesselProp.transform.rotation = Quaternion.LookRotation(direction);
-                vesselProp.transform.position = handBone.position + vesselProp.transform.rotation * vesselGrip;
+                var hold = actions.vesselHold;
+                if (hold != null)
+                    SampleInteraction(hold, Mathf.Repeat(Time.unscaledTime / hold.length, 1), 1, upperOnly: true);
+                if (hearth != null)
+                    SetHandContact(false, hearth.Rim + transform.right * .30f - transform.forward * .18f +
+                        Vector3.up * .11f - vesselRotation * vesselGrip, 1f);
+                return;
             }
 
-            Transform Bone(HumanBodyBones bone) => rig.GetBoneTransform(bone);
-            var hip = Bone(HumanBodyBones.Hips);
-            var spine = Bone(HumanBodyBones.Spine);
-            var shoulder = Bone(HumanBodyBones.RightUpperArm);
-            var elbow = Bone(HumanBodyBones.RightLowerArm);
-            var hand = Bone(HumanBodyBones.RightHand);
-            var left = Bone(HumanBodyBones.LeftFoot);
-            var right = Bone(HumanBodyBones.RightFoot);
-            if (hip == null || left == null || right == null || spine == null || shoulder == null || elbow == null || hand == null)
+            float weight = Mathf.Clamp01(phase * 4f);
+            float tilt = Mathf.InverseLerp(.61f, 1f, phase);
+            if (drinkingVessel)
+            {
+                // The source take includes lowering the cup. Hold its sipping pose during the transfer.
+                float sip = reachingVessel ? phase * .5f : returnWeight >= 1f ? 1f - phase * .5f : phase * .5f;
+                SampleInteraction(actions.drink, sip, weight, upperOnly: true);
+                vesselRotation *= Quaternion.Euler(-68f * tilt, 0, 0);
                 return;
+            }
 
+            var clip = pouringVessel ? actions.vesselPour :
+                overVessel || hearth != null ? actions.vesselDip : actions.scoopSnow;
+            SampleInteraction(clip, phase, weight);
+            vesselRotation *= Quaternion.Euler((pouringVessel ? 102 : overVessel ? 0 : -17) * tilt, 0, 0);
+            // A ground click selects a patch of snow. Only the rim of a container
+            // is a hand target, since the click itself may be well outside arm's reach.
+            if (!overVessel && hearth == null) return;
+            var contact = vesselTarget + (pouringVessel
+                ? transform.right * .17f - transform.forward * .19f + Vector3.up * .26f
+                : Vector3.down * .022f);
+            SetHandContact(false, contact - vesselRotation * vesselGrip, Mathf.InverseLerp(.53f, 1f, phase));
+        }
+
+        // The stream starts at the actual rim after graph evaluation. Never move the skeleton here.
+        private void UpdateVesselProp()
+        {
+            if (vesselProp == null) return;
+            if (target != (int)WorkerMotion.Idle || riding || RestPose != WorkerRestPose.None ||
+                Gesture != WorkerGesture.None || workshopClip != null || actions == null)
+            {
+                ClearVessel();
+                return;
+            }
+            var prop = vesselProp.transform;
+            prop.SetPositionAndRotation(prop.parent.position + vesselRotation * vesselGrip, vesselRotation);
             if (reachingVessel && vesselFill != null)
             {
                 int moved = vesselMeasure.Amount(Time.unscaledTimeAsDouble - reachTime);
                 vesselFill.Show(vesselMaterial, vesselMeasure.Remaining(moved), vesselMeasure.Capacity);
             }
-            var hearth = footingWorker != null && footingWorker.IsLocallyControlled ?
-                footingWorker.Village?.CameraRig?.KitchenFocus : null;
-            bool sip = !resting && drinkingVessel;
-
-            // Keep both ankles at their animated contacts while lowering the hips.
-            var l = left.position;
-            var r = right.position;
-            var lr = left.rotation;
-            var rr = right.rotation;
-            float height = Mathf.Abs(hip.position.y - .5f * (l.y + r.y));
-            Vector3 forward = transform.forward;
-            float lower = MotionKeys.Ramp(0, .76f, weight);
-            float tiltWeight = MotionKeys.Ramp(.58f, 1f, weight);
-            var arc = (Vector3.up * .078f + transform.right * .027f) * (4 * weight * (1 - weight));
-            float bend = lower * (pouringVessel ? .44f : 1) *
-                Mathf.Clamp01(1 - (vesselTarget.y - transform.position.y) * .8f);
-            if (hearth != null) bend = Mathf.Lerp(.4f, sip ? 0 : pouringVessel ? .57f : .78f, lower);
-            vesselHips = hip;
-            hipsBeforeReach = hip.localPosition;
-            vesselSpine = spine;
-            spineBeforeReach = spine.localRotation;
-            hip.position -= height * bend * (Vector3.up * .45f + forward * .145f - transform.right * .045f);
-            ReachLimb(Bone(HumanBodyBones.LeftUpperLeg), Bone(HumanBodyBones.LeftLowerLeg), left, l, forward - transform.right * .24f);
-            ReachLimb(Bone(HumanBodyBones.RightUpperLeg), Bone(HumanBodyBones.RightLowerLeg), right, r, forward + transform.right * .24f);
-            left.rotation = lr;
-            right.rotation = rr;
-            spine.rotation = Quaternion.AngleAxis(53 * bend, transform.right) * spine.rotation;
-            var prop = vesselProp.transform;
-            if (hearth != null)
-            {
-                // Keep the selected vessel beside the rim, including during
-                // the approach and return, so the user can see both levels.
-                var rest = hearth.Rim + transform.right * .30f - forward * .18f + Vector3.up * .11f;
-                var contact = sip ? (EyePosition ?? Bone(HumanBodyBones.Head).position) + forward * .31f -
-                        Vector3.up * .12f + transform.right * .04f :
-                    pouringVessel ? vesselTarget + transform.right * .17f - forward * .19f + Vector3.up * .26f :
-                    vesselTarget - Vector3.up * .022f;
-                float tilt = sip ? -68 : pouringVessel ? 102 : 0;
-                var rotation = Quaternion.LookRotation(forward) * Quaternion.Euler(tilt * tiltWeight, 0, 0);
-                var bowl = Vector3.Lerp(rest, contact, weight) + arc;
-                var goal = bowl - rotation * vesselGrip;
-                ReachLimb(shoulder, elbow, hand, goal, transform.right - forward * .5f);
-                prop.SetPositionAndRotation(bowl, rotation);
-            }
-            else
-            {
-                var grip = overVessel ? vesselTarget + Vector3.up * (pouringVessel ? .31f : -.025f) :
-                    vesselTarget + Vector3.up * (pouringVessel ? .78f : .09f) + transform.right * .085f;
-                grip -= forward * vesselGrip.z;
-                ReachLimb(shoulder, elbow, hand, Vector3.Lerp(hand.position, grip, weight) + arc, transform.right - forward * .5f);
-                prop.rotation = Quaternion.LookRotation(forward) *
-                    Quaternion.Euler(pouringVessel ? 112 * tiltWeight : 16 * (1 - weight), 0, -8);
-                prop.position = hand.position + prop.rotation * vesselGrip;
-                if (overVessel && !pouringVessel)
-                {
-                    // Dip the bowl of the utensil through the surface, keeping the
-                    // handle at the grasp point during the approach.
-                    var contact = vesselTarget - Vector3.up * .022f;
-                    prop.position = Vector3.Lerp(prop.position, contact, weight);
-                    ReachLimb(shoulder, elbow, hand, prop.position - prop.rotation * vesselGrip, transform.right - forward * .5f);
-                }
-            }
             double pouringTime = Time.unscaledTimeAsDouble - reachTime - TransferMeasure.Preparation;
             if (stream != null && reachingVessel && pouringTime >= 0 && pouringTime < flowDuration)
-                PourFrom(hearth != null && vesselFill != null ? vesselFill.Rim : prop.position);
+                PourFrom(vesselFill != null ? vesselFill.Rim : prop.position);
         }
 
         private void PrepareStream(Color color)
@@ -285,21 +234,6 @@ namespace Workerborn
                     startLifetime = Mathf.Max(.01f, fallTime - age)
                 }, 1);
             }
-        }
-
-        private static void ReachLimb(Transform upper, Transform lower, Transform tip, Vector3 goal, Vector3 pole)
-        {
-            if (upper == null || lower == null) return;
-            float a = Vector3.Distance(upper.position, lower.position);
-            float b = Vector3.Distance(lower.position, tip.position);
-            var axis = goal - upper.position;
-            if (a < .001f || b < .001f || axis.sqrMagnitude < .00001f) return;
-            float length = Mathf.Clamp(axis.magnitude, Mathf.Abs(a - b) + .0001f, a + b - .0001f);
-            axis.Normalize();
-            float along = (a * a - b * b + length * length) / (2 * length);
-            var bend = Vector3.ProjectOnPlane(pole, axis).normalized * Mathf.Sqrt(Mathf.Max(0, a * a - along * along));
-            upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, axis * along + bend) * upper.rotation;
-            lower.rotation = Quaternion.FromToRotation(tip.position - lower.position, goal - lower.position) * lower.rotation;
         }
     }
 }

@@ -28,7 +28,7 @@ namespace Workerborn
 
         private Vector3 Deform(Vector3 p)
         {
-            var v = ToolMotion.RodPoint(new System.Numerics.Vector3(p.x, p.y, p.z), bend);
+            var v = FishingTackle.RodPoint(new System.Numerics.Vector3(p.x, p.y, p.z), bend);
             return new Vector3(v.X, v.Y, v.Z);
         }
 

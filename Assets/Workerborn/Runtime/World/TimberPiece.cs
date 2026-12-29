@@ -20,6 +20,7 @@ namespace Workerborn
     [DisallowMultipleComponent]
     public sealed class TimberPiece : WorldInteractable
     {
+        internal const float CutReach = .65f;
         private static readonly int BigWindAmount = Shader.PropertyToID("_Big_Wind_Amount");
         private static readonly int SmallWindAmount = Shader.PropertyToID("_Small_Wind_Amount");
 

@@ -240,7 +240,7 @@ namespace Workerborn
                 var center = SitePoint(location);
                 actor.transform.SetPositionAndRotation(SurfacePosition(center.x + offset.x, center.z + offset.z),
                     Quaternion.LookRotation(-offset));
-                actor.SetActivity(working ? WorkerMotion.Work : WorkerMotion.GroundSit);
+                actor.SetActivity(working ? actor.PrepareWork(settings.Actions?.AtStation(location)) : WorkerMotion.GroundSit);
             }
         }
 

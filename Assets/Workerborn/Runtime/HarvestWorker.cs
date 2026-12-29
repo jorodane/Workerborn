@@ -737,9 +737,9 @@ namespace Workerborn
             // Prefer a reachable cut at the near bark, keeping the old route as a fallback.
             float preferred = offset;
             if (crop is LoggingTree tree)
-                preferred = tree.TrunkRadius + ToolMotion.FellDistance;
+                preferred = tree.TrunkRadius + LoggingTree.CutReach;
             else if (crop.GroundChopContact(StandingPosition) is Vector3 contact)
-                preferred = Vector3.ProjectOnPlane(contact - crop.transform.position, Vector3.up).magnitude + ToolMotion.SplitDistance;
+                preferred = Vector3.ProjectOnPlane(contact - crop.transform.position, Vector3.up).magnitude + TimberPiece.CutReach;
             if (preferred < offset && NavigateNear(crop.transform.position, preferred))
                 offset = preferred;
             else if (!NavigateNear(crop.transform.position, offset))
@@ -923,8 +923,8 @@ namespace Workerborn
             }
             if (DeferUntilStanding(() => CommandAttack(target)))
                 return;
-            if (target is TimberPiece && !InReach(target.transform.position, ToolMotion.SplitDistance + .08f) &&
-                TryApproachPath(target.transform.position, ToolMotion.SplitDistance, out _, out var splitFooting) &&
+            if (target is TimberPiece && !InReach(target.transform.position, TimberPiece.CutReach + .08f) &&
+                TryApproachPath(target.transform.position, TimberPiece.CutReach, out _, out var splitFooting) &&
                 !InReach(splitFooting, .12f))
             {
                 CommandApproachAt(target, splitFooting, () => StartAttack(target));
@@ -965,7 +965,7 @@ namespace Workerborn
 
             StartStrikeClock(mount != null ? mount.AttackSeconds : attackDelay / CharacterState.ActionSpeed);
             if (mount == null)
-                animationDriver?.BeginStrike(clip);
+                animationDriver?.BeginStrike(clip, actor?.HandTool?.Definition.Grip ?? ToolGrip.None);
         }
 
         private void StartStrikeClock(float duration)
@@ -1455,7 +1455,7 @@ namespace Workerborn
                     work?.Loop ?? attackClip, work?.LoopImpact ?? .5f, tree.StaminaCostFor(CharacterState));
                 return;
             }
-            animationDriver?.BeginWork(cropTarget.Definition.WorkAnimation, cropTarget.Definition.HarvestSeconds, contact);
+            animationDriver?.BeginWork(cropTarget.Definition.WorkAnimation, cropTarget.Definition.HarvestSeconds);
             animationDriver?.SampleWork(cropTarget.Progress);
             if (FishingPoint is Vector3 spot)
                 ShowFishingCast(spot);

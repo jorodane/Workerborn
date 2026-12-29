@@ -26,8 +26,6 @@ namespace Workerborn
         private readonly Dictionary<EquipmentSlot, WornPart> worn = new Dictionary<EquipmentSlot, WornPart>();
         private readonly List<EquipmentSlot> removed = new List<EquipmentSlot>();
         private readonly ItemDyeVisuals dyes = new ItemDyeVisuals();
-        private readonly WorkerAnimation animation;
-        private CharacterDeformation host;
         internal CharacterPartInstance HandTool { get; private set; }
         private bool mealInHand;
 
@@ -37,7 +35,6 @@ namespace Workerborn
             this.appearance = appearance;
             this.settings = settings;
             this.renderLayer = renderLayer;
-            animation = rig.GetComponentInParent<WorkerAnimation>(true);
         }
 
         internal void SetMealInHand(bool active)
@@ -48,10 +45,10 @@ namespace Workerborn
                 held.Visual.SetActive(!active);
         }
 
-        internal void PoseHands()
+        internal void ShowHandTool(bool visible)
         {
-            if (HandTool == null || animation == null || !animation.isActiveAndEnabled) return;
-            bool show = !mealInHand && animation.PoseHandTool(HandTool);
+            if (HandTool == null) return;
+            bool show = visible && !mealInHand;
             if (HandTool.gameObject.activeSelf != show) HandTool.gameObject.SetActive(show);
         }
 
@@ -80,12 +77,6 @@ namespace Workerborn
         {
             if (rig == null || settings == null)
                 return;
-            if (deformation != null && appearance.UsesP09 && host != deformation)
-            {
-                if (host != null && host.Equipment == this) host.Equipment = null;
-                host = deformation;
-                host.Equipment = this;
-            }
             bool changedParts = worn.Count != equipment.Count;
             bool changedDyes = false;
             removed.Clear();
@@ -170,7 +161,6 @@ namespace Workerborn
 
         public void Dispose()
         {
-            if (host != null && host.Equipment == this) host.Equipment = null;
             HandTool = null;
             ClearDyes();
         }

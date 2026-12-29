@@ -40,12 +40,13 @@ namespace Workerborn
         internal Transform FoliageVisual => Visual;
         internal bool Produces(string item) => Array.Exists(products ?? Array.Empty<Product>(), row => row.item != null && row.item.Id == item);
         internal BoxCollider StandingCollision => standingNavigation != null ? standingNavigation.GetComponent<BoxCollider>() : null;
+        internal const float CutReach = .68f;
         internal float TrunkRadius => barkRadius * Mathf.Max(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.z));
 
         internal Vector3 AxeContact(Vector3 from)
         {
             Vector3 near = Vector3.ProjectOnPlane(from - transform.position, Vector3.up).normalized;
-            return transform.position + Vector3.up * (ToolMotion.FellHeight * Mathf.Abs(transform.lossyScale.y)) +
+            return transform.position + Vector3.up * (.84f * Mathf.Abs(transform.lossyScale.y)) +
                 (near * .883f + Vector3.Cross(near, Vector3.up) * .47f) * TrunkRadius;
         }
 

@@ -24,7 +24,7 @@ namespace Workerborn
             new(.067f, 1.99f, 0), new(.054f, 2.69f, 0), new(.044f, 3.23f, 0)
         };
         internal static int TipIndex => Guides.Length;
-        internal Vector3 Knot => transform.TransformPoint(Vector3.up * ToolMotion.KnotHeight);
+        internal Vector3 Knot => transform.TransformPoint(Vector3.up * FishingTackle.KnotHeight);
         private float FlightTime => (Time.time - castStartedAt) * playbackRate;
         internal float WetSeconds => released ? FlightTime - flight.Duration : -1f;
 
@@ -66,7 +66,7 @@ namespace Workerborn
         private static Vector3 World(V3 p) => new(p.X, p.Y, p.Z);
         private static V3 Point(Vector3 p) => new(p.x, p.y, p.z);
         private Vector3 HangingPoint(Vector3 tip, float phase) =>
-            rod != null ? tip + Facing * World(ToolMotion.Leader(phase)) : tip;
+            rod != null ? tip + Facing * World(FishingTackle.Leader(phase)) : tip;
 
         private LineRenderer MakeLine(GameObject owner, int count, Color colour)
         {
@@ -126,9 +126,9 @@ namespace Workerborn
             if (!released)
             {
                 float phase = motion != null ? motion.CastPhase : 1f;
-                if (phase < ToolMotion.Release)
+                if (phase < FishingTackle.Release)
                 {
-                    transform.SetPositionAndRotation(HangingPoint(tip, phase), Facing * Quaternion.Euler(ToolMotion.LeaderTilt(phase), 0, 0));
+                    transform.SetPositionAndRotation(HangingPoint(tip, phase), Facing * Quaternion.Euler(FishingTackle.LeaderTilt(phase), 0, 0));
                     if (rod != null) DrawLine(tip, .007f);
                     previousTip = tip;
                     previousTime = Time.time;
@@ -137,8 +137,8 @@ namespace Workerborn
                 }
                 // A render frame can straddle release. Start from the tip at
                 // that instant and advance flight for the remainder of the frame.
-                float fraction = previousPhase > 0f ? Mathf.InverseLerp(previousPhase, phase, ToolMotion.Release) : 1f;
-                var origin = HangingPoint(Vector3.Lerp(previousTip, tip, fraction), ToolMotion.Release);
+                float fraction = previousPhase > 0f ? Mathf.InverseLerp(previousPhase, phase, FishingTackle.Release) : 1f;
+                var origin = HangingPoint(Vector3.Lerp(previousTip, tip, fraction), FishingTackle.Release);
                 flight = new FloatFlight(Point(origin), Point(waterPoint));
                 castStartedAt = Mathf.Lerp(previousTime, Time.time, fraction);
                 playbackRate = motion != null ? flight.PlaybackRate(motion.TimeToReel) : 1f;

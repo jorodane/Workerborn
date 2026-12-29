@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b07afc61bbd5ffe864ee932c53b42f6, type: 3}
+  m_Name: Actions
+  m_EditorClassIdentifier: ''
+  liftCarrier: {fileID: 3094330708855449807, guid: 4f12b9aa1bda5fd5add7028c517f0b79, type: 3}
+  liftPassenger: {fileID: 3094330708855449807, guid: 4262c8785b0751b19ddb336300c5ed4f, type: 3}
+  liftCarrierLimp: {fileID: 3094330708855449807, guid: 21d6f11ef51e5e5f8c476395bc45ea71, type: 3}
+  liftPassengerLimp: {fileID: 3094330708855449807, guid: 11ae3e43cdac5bc1868bf60afbf858f0, type: 3}
+  fanEmbers: {fileID: 3094330708855449807, guid: 21bb3d4fab675082b61d5f71f3e884bb, type: 3}
+  tendLeft: {fileID: 3094330708855449807, guid: 20aec764e1a451149e51cbce73c7cc7e, type: 3}
+  tendRight: {fileID: 3094330708855449807, guid: 99418754b7785f3d945e45637689949a, type: 3}
+  point: {fileID: 3094330708855449807, guid: ff14ae93a18a5f0aa3efb576ceca8a0c, type: 3}
+  daggerThrust: {fileID: 3094330708855449807, guid: 92c180243d465a1e9f23ef3e8713522e, type: 3}
+  vesselHold: {fileID: 3094330708855449807, guid: d3e8c8219f8657459474cd9ac0f6051c, type: 3}
+  scoopSnow: {fileID: 3094330708855449807, guid: 8e5f539ff3245934b0f41659cd2c3984, type: 3}
+  vesselDip: {fileID: 3094330708855449807, guid: e0f0f1de216055eaaeba23cda1fc8900, type: 3}
+  vesselPour: {fileID: 3094330708855449807, guid: 50efa77b4e9656f799825f432feaeb4c, type: 3}
+  stitch: {fileID: 3094330708855449807, guid: 955593f155af5f0c8601686eaf381181, type: 3}
+  spinThread: {fileID: 3094330708855449807, guid: 44fe77be4bc95420acd5e74476f5378b, type: 3}
+  weave: {fileID: 3094330708855449807, guid: 3de858dd46d552ffa15c070588b258e8, type: 3}
+  hone: {fileID: 3094330708855449807, guid: 8d9a317551f85ddba5fa6272464c87c9, type: 3}
+  washCloth: {fileID: 3094330708855449807, guid: d9587d0c4759595ea427322eed17d189, type: 3}
+  stirPot: {fileID: 3094330708855449807, guid: 45f9325303e854bb9b695241732ddfe2, type: 3}
+  workBellows: {fileID: 3094330708855449807, guid: 7a28d5f3fe92453f80cd25f86011f652, type: 3}
+  tipCrucible: {fileID: 3094330708855449807, guid: 9c81594a8251411394be9f3ae3d67d2e, type: 3}
+  drink: {fileID: 7794671704934787529, guid: b0b461b3ffd939440ab665fe6dd74c16, type: 3}
+  hammerAnvil: {fileID: 3094330708855449807, guid: 6a9186be312ef9b4993d9697f2e9f24c, type: 3}
+  hammerWall: {fileID: 3094330708855449807, guid: 7aa7733a49f680f468aff1ba93f08ba8, type: 3}
+  hammerGround: {fileID: 3094330708855449807, guid: 1264c74b59285994a85c7eefd31c0c83, type: 3}
+  hammerTable: {fileID: 3094330708855449807, guid: e6364af9fd3a50746bca9c8d3cca1b8c, type: 3}
+  sow: {fileID: 3094330708855449807, guid: b15687ad04bd8eb46880a75f3c667779, type: 3}
+  water: {fileID: 3094330708855449807, guid: ccdd54351a7c45b498e00c1445ae27dd, type: 3}
+  gather: {fileID: 3094330708855449807, guid: 618edf69b8f104948a120032f1395d72, type: 3}
+  mine: {fileID: 3094330708855449807, guid: bc322ece381c20f449a86c75eb204295, type: 3}
+  mineWall: {fileID: 3094330708855449807, guid: 479580b61f919444ba4c1e21878b6390, type: 3}
+  hammer: {fileID: 919132149155446097, guid: 316d26e51c5571c46abacc421d5d41f9, type: 3}
+  pickaxe: {fileID: 919132149155446097, guid: 97971ff6a8fc1934b80604a2a69ba389, type: 3}
+  wateringCan: {fileID: 919132149155446097, guid: bcdd284f34bac824eba98394be020719, type: 3}
+  toolMaterial: {fileID: 2100000, guid: 0372ab14364c451e814fc772fc09e2e2, type: 2}
+  splittingAxe: {fileID: 11400000, guid: a7262cef74845a7e97a0d8d607314bac, type: 2}

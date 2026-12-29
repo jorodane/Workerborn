@@ -49,6 +49,7 @@ namespace Workerborn
         internal CharacterLook CurrentLook => customLook ?? (Appearance?.DefaultLook ?? default(CharacterLook).Validated());
         internal CharacterDeformation Deformation => deformation;
         internal CharacterPartInstance HandTool => equipmentVisuals?.HandTool;
+        internal void ShowHandTool(bool visible) => equipmentVisuals?.ShowHandTool(visible);
         internal float VisualHeight => (Appearance?.Height ?? 1.7f) * (deformation?.HeightFactor ?? 1f);
 
         // Runtime residents have no player inventory. Use their authored wardrobe

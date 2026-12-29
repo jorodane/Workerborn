@@ -100,7 +100,8 @@ namespace Workerborn
             {
                 float duration = atPot ? 3f : 12f;
                 careUntil = Time.time + duration;
-                character.GetComponent<WorkerAnimation>()?.ReachWhileSeated(duration, shoulder, workPoint);
+                character.GetComponent<WorkerAnimation>()?.ReachWhileSeated(duration, shoulder, workPoint,
+                    atPot ? game.Settings.Actions?.stirPot : null);
             }
             else if (!atPot) visit++;
             return true;

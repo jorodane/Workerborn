@@ -1066,6 +1066,7 @@ MonoBehaviour:
   conversationWave: {fileID: 3094330708855449807, guid: 2ca145d436cfd7647afdc69628ba7962, type: 3}
   conversationNod: {fileID: 3094330708855449807, guid: aebbf5f310305114e8a2aba689949942, type: 3}
   conversationTalk: {fileID: 3094330708855449807, guid: 5277e5180e302184fb73653674a14c85, type: 3}
+  actions: {fileID: 11400000, guid: 71f0f665bef05bc5a9525a61b45acde5, type: 2}
   basicAttack: {fileID: 992911294148604404, guid: dddab171c4921bd4aa92cfec58cc6a53, type: 3}
   fishingBobber: {fileID: 100015, guid: b0904e8a70d85938824fae2360acc308, type: 3}
   groundSit: {fileID: 3094330708855449807, guid: 99b0420829b9c8e4fa745e88563277ef, type: 3}

@@ -19,6 +19,8 @@ namespace Workerborn
         private const int CarryLayer = 1;
         private const int MealLayer = 2;
         private const int ConversationLayer = 3;
+        private const int InteractionLayer = 4;
+        private const int SupportLayer = 5;
         private const double SitSpeed = .85d;
         [SerializeField] private AnimationClip groundSit;
         [SerializeField] private AnimationClip groundSitBegin;
@@ -58,13 +60,16 @@ namespace Workerborn
         internal float RestSecondsRemaining => restDuration * (1f - RestProgress);
         private bool riding;
         private AnimationClip fallbackWork;
+        private ToolGrip workGrip;
+        private CharacterActor character;
+        internal CharacterEquipmentVisuals ReplicaEquipment { private get; set; }
         private int workInput = Work;
         private int sitInput = -1;
         private float workDuration, beginDuration, finishDuration, sampledWorkTime;
         internal float CastPhase => workGrip == ToolGrip.Rod && beginDuration > 0f
             ? Mathf.Clamp01(sampledWorkTime / beginDuration) : 1f;
-        internal float TimeSinceRelease => Mathf.Max(0, sampledWorkTime - beginDuration * ToolMotion.Release);
-        internal float TimeToReel => workDuration - beginDuration * ToolMotion.Release -
+        internal float TimeSinceRelease => Mathf.Max(0, sampledWorkTime - beginDuration * FishingTackle.Release);
+        internal float TimeToReel => workDuration - beginDuration * FishingTackle.Release -
             (workDuration >= 1f ? finishDuration : 0f);
         internal float ReelIn => workGrip == ToolGrip.Rod && finishDuration > 0f && workDuration >= 1f
             ? Mathf.SmoothStep(0, 1, (sampledWorkTime - workDuration + finishDuration) / finishDuration) : 0f;
@@ -77,6 +82,7 @@ namespace Workerborn
 
         internal void UseDefaultGestures(VillageSettings settings)
         {
+            actions = settings.Actions;
             if (groundSit == null)
                 groundSit = settings.GroundSit;
             if (groundSitBegin == null)
@@ -103,10 +109,8 @@ namespace Workerborn
 
         public void Initialize(Animator animator, AnimationClip idle, AnimationClip move, AnimationClip work, AnimationClip walk = null)
         {
-            RestorePose();
             fan = default;
-            hands = null;
-            woodContact = null;
+            character = GetComponent<CharacterActor>();
             workGrip = ToolGrip.None;
             if (graph.IsValid())
                 graph.Destroy();
@@ -140,7 +144,7 @@ namespace Workerborn
             // Connect the base pose through the humanoid layers before giving it an output.
             Playable pose = humanoid ? (Playable)CreateUpperBodyLayers() : mixer;
             BindGaze();
-            ConnectPoseOutput(BindBedRest(pose));
+            ConnectPoseOutput(BindHandContact(BindBedRest(pose)));
             AnimationClip[] source =
             {
                 idle,
@@ -249,6 +253,25 @@ namespace Workerborn
             StandingTurnProgress = 0f;
         }
 
+        private AnimationClipPlayable CreateClip(AnimationClip clip)
+        {
+            var input = AnimationClipPlayable.Create(graph, clip);
+            input.SetApplyFootIK(false);
+            return input;
+        }
+
+        private void BindLayerClip(ref AnimationClipPlayable input, int layer, AnimationClip clip)
+        {
+            if (input.IsValid())
+            {
+                if (input.GetAnimationClip() == clip) return;
+                graph.Disconnect(upperBodyLayers, layer);
+                graph.DestroyPlayable(input);
+            }
+            input = CreateClip(clip);
+            graph.Connect(input, 0, upperBodyLayers, layer);
+        }
+
         private void BindClip(int input, AnimationClip clip, bool sampled = false)
         {
             if (!clips[input].IsValid() || clips[input].GetAnimationClip() != clip)
@@ -263,8 +286,7 @@ namespace Workerborn
                     }
                     graph.DestroyPlayable(clips[input]);
                 }
-                clips[input] = AnimationClipPlayable.Create(graph, clip);
-                clips[input].SetApplyFootIK(false);
+                clips[input] = CreateClip(clip);
                 graph.Connect(clips[input], 0, mixer, input);
                 mixer.SetInputWeight(input, weights[input]);
             }
@@ -273,21 +295,16 @@ namespace Workerborn
             clips[input].SetSpeed(sampled ? 0d : 1d);
         }
 
-        public void BeginStrike(AnimationClip clip) =>
-            StartStrike(clip, ToolGrip.Knife, WorldInteractable.BasicStrikeImpact, false, null);
+        public void BeginStrike(AnimationClip clip) => BeginStrike(clip, ToolGrip.None);
 
-        internal void BeginWoodStrike(AnimationClip clip, float impact, bool vertical, Vector3? contact) =>
-            StartStrike(clip, ToolGrip.Axe, impact, vertical, contact);
-
-        private void StartStrike(AnimationClip clip, ToolGrip tool, float impact, bool vertical, Vector3? contact)
+        internal void BeginStrike(AnimationClip clip, ToolGrip grip)
         {
             if (!graph.IsValid())
                 return;
             timedWork = true;
-            workGrip = tool;
-            contactPhase = impact;
-            verticalCut = vertical;
-            woodContact = contact;
+            workGrip = grip is ToolGrip.Axe or ToolGrip.Knife ? grip : ToolGrip.None;
+            if (workGrip == ToolGrip.Knife && actions != null && actions.daggerThrust != null)
+                clip = actions.daggerThrust;
             loopImpact = loopCycles = 0;
             workInput = Work;
             BindClip(Work, clip != null ? clip : fallbackWork, true);
@@ -297,21 +314,17 @@ namespace Workerborn
 
         public void SampleStrike(float progress)
         {
-            strikePhase = Mathf.Clamp01(progress);
             if (graph.IsValid())
                 clips[Work].SetTime(Mathf.Clamp(progress, 0, .999f) * lengths[Work]);
         }
 
-        public void BeginWork(WorkAnimationDefinition animation, float duration, Vector3? groundContact = null)
+        public void BeginWork(WorkAnimationDefinition animation, float duration)
         {
             if (!graph.IsValid())
                 return;
 
             timedWork = animation != null && animation.Loop != null;
             workGrip = timedWork ? animation.Grip : ToolGrip.None;
-            woodContact = workGrip == ToolGrip.Axe ? groundContact : null;
-            verticalCut = true;
-            contactPhase = timedWork ? animation.LoopImpact : 0f;
             workInput = Work;
             BindClip(Work, timedWork ? animation.Loop : fallbackWork, timedWork);
             clips[Work].SetTime(0d);
@@ -360,7 +373,6 @@ namespace Workerborn
                 phase = Mathf.Repeat(loopPosition, 1f);
             }
 
-            strikePhase = workInput == Work ? phase : 0f;
             clips[workInput].SetTime(phase * lengths[workInput]);
             return impact;
         }
@@ -375,6 +387,18 @@ namespace Workerborn
                 return (Mathf.Clamp01(progress), 0f);
             float hits = Mathf.Clamp(Mathf.Floor(WorkLoopPosition(progress) - loopImpact) + 1f, 0f, loopCycles);
             return (hits / loopCycles, Mathf.Min(hits + 1f, loopCycles) / loopCycles);
+        }
+
+        internal void SetStationWork(AnimationClip clip)
+        {
+            if (!graph.IsValid()) return;
+            if (clip == null) return;
+            if (!timedWork && clips[Work].GetAnimationClip() == clip) return;
+            timedWork = false;
+            workGrip = ToolGrip.None;
+            workInput = Work;
+            BindClip(Work, clip);
+            clips[Work].SetTime(0d);
         }
 
         public void SetAction(int action)
@@ -408,9 +432,7 @@ namespace Workerborn
             {
                 if (!eatingPose.IsValid())
                 {
-                    eatingPose = AnimationClipPlayable.Create(graph, eatingClip);
-                    eatingPose.SetApplyFootIK(false);
-                    graph.Connect(eatingPose, 0, upperBodyLayers, MealLayer);
+                    BindLayerClip(ref eatingPose, MealLayer, eatingClip);
                     eatingMask = UpperBodyMask(AvatarMaskBodyPart.Head);
                     upperBodyLayers.SetLayerMaskFromAvatarMask(MealLayer, eatingMask);
                 }
@@ -480,17 +502,7 @@ namespace Workerborn
 
         private void StartConversationClip(AnimationClip clip, bool headOnly, float seconds, float elapsed)
         {
-            if (!conversationPose.IsValid() || conversationPose.GetAnimationClip() != clip)
-            {
-                if (conversationPose.IsValid())
-                {
-                    graph.Disconnect(upperBodyLayers, ConversationLayer);
-                    graph.DestroyPlayable(conversationPose);
-                }
-                conversationPose = AnimationClipPlayable.Create(graph, clip);
-                conversationPose.SetApplyFootIK(false);
-                graph.Connect(conversationPose, 0, upperBodyLayers, ConversationLayer);
-            }
+            BindLayerClip(ref conversationPose, ConversationLayer, clip);
             var mask = headOnly
                 ? listeningMask ??= UpperBodyMask(AvatarMaskBodyPart.Head, includeArms: false)
                 : conversationMask ??= UpperBodyMask(AvatarMaskBodyPart.Head);
@@ -615,19 +627,25 @@ namespace Workerborn
 
         internal void SetOvereating(float amount) => deformation?.SetFullness(amount);
 
-        private void RestorePose()
-        {
-            hands?.Restore();
-            RestoreCarryHips();
-            RestoreVesselPose();
-            RestoreSeatedSpine();
-        }
-
         private void LateUpdate()
         {
-            PoseSeatedReach();
-            PoseFanningHand();
-            PoseVessel();
+            UpdateVesselProp();
+            UpdateStationTool();
+            // Visibility only. A held tool follows its authored socket on the animated hand.
+            var tool = ReplicaEquipment?.HandTool ?? character?.HandTool;
+            if (tool != null)
+            {
+                bool show = !carrying && !riding && vesselProp == null && workshopClip == null &&
+                    RestPose == WorkerRestPose.None && target < (int)WorkerMotion.GroundSit &&
+                    sitInput < 0 && !showingConversationGesture &&
+                    Gesture is not (WorkerGesture.Eat or WorkerGesture.TimberToss or WorkerGesture.GatherSuccess or WorkerGesture.GatherFailure) &&
+                    (footingWorker == null || footingWorker.Passenger == null) &&
+                    (target != Work || tool.Definition.Grip == workGrip);
+                if (ReplicaEquipment != null) ReplicaEquipment.ShowHandTool(show);
+                else character.ShowHandTool(show);
+                if (tool.Definition.Grip == ToolGrip.Rod)
+                    tool.Flex(show && target == Work ? FishingTackle.Flex(CastPhase, ReelIn) : 0f);
+            }
             float trailSeconds = (target == (int)WorkerMotion.Walk || target == (int)WorkerMotion.Run) && graph.IsValid()
                 ? FootContact.TrailSeconds(lengths[target], (float)clips[target].GetSpeed()) : 0f;
             deformation?.SetMotionContext(!riding && !IsStandingUp &&
@@ -641,8 +659,7 @@ namespace Workerborn
             if (!active || !graph.IsValid() || !humanoid || clip == null || carryPose.IsValid())
                 return;
             carryMask = UpperBodyMask(AvatarMaskBodyPart.Body);
-            carryPose = AnimationClipPlayable.Create(graph, clip);
-            carryPose.SetApplyFootIK(false);
+            carryPose = CreateClip(clip);
             var hands = AnimationScriptPlayable.Create(graph, new OverheadCarry { Root = rig.BindSceneTransform(transform) }, 1);
             graph.Connect(carryPose, 0, hands, 0);
             graph.Connect(hands, 0, upperBodyLayers, CarryLayer);
@@ -651,12 +668,14 @@ namespace Workerborn
 
         private AnimationLayerMixerPlayable CreateUpperBodyLayers()
         {
-            upperBodyLayers = AnimationLayerMixerPlayable.Create(graph, 4);
+            upperBodyLayers = AnimationLayerMixerPlayable.Create(graph, SupportLayer + 1);
             graph.Connect(mixer, 0, upperBodyLayers, 0);
             upperBodyLayers.SetInputWeight(0, 1f);
             upperBodyLayers.SetInputWeight(CarryLayer, 0f);
             upperBodyLayers.SetInputWeight(MealLayer, 0f);
             upperBodyLayers.SetInputWeight(ConversationLayer, 0f);
+            upperBodyLayers.SetInputWeight(InteractionLayer, 0f);
+            upperBodyLayers.SetInputWeight(SupportLayer, 0f);
             return upperBodyLayers;
         }
 
@@ -739,7 +758,6 @@ namespace Workerborn
 
         private void Update()
         {
-            RestorePose();
             if (!graph.IsValid())
                 return;
             if (sitInput >= 0)
@@ -788,6 +806,7 @@ namespace Workerborn
                 if (foodInHand != null)
                     foodInHand.SetActive(eating && GestureProgress < .76f);
             }
+            UpdateInteraction();
             UpdateEmote();
             UpdateGaze();
         }
@@ -799,6 +818,8 @@ namespace Workerborn
         private void ClearUpperBodyLayers()
         {
             ClearFoodInHand();
+            ClearStationTool();
+            ClearInteraction();
             if (carryMask != null)
                 Destroy(carryMask);
             if (eatingMask != null)
@@ -817,8 +838,10 @@ namespace Workerborn
 
         private void OnDisable()
         {
-            RestorePose();
             fan = default;
+            StopSeatedReach();
+            workshopClip = null;
+            ClearStationTool();
             ClearVessel();
         }
 

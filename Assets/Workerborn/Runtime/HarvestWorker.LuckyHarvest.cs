@@ -201,7 +201,7 @@ namespace Workerborn
                         FishingPoint = cast;
                         if (cast is Vector3 point)
                             ShowFishingCast(point);
-                        animationDriver?.BeginWork(target.Definition.WorkAnimation, sequence.Seconds, target.GroundChopContact(StandingPosition));
+                        animationDriver?.BeginWork(target.Definition.WorkAnimation, sequence.Seconds);
                         animationDriver?.SampleWork(0f);
                         LuckyStepSerial++;
                         sequence.Elapsed = 0f;

@@ -2952,7 +2952,7 @@ namespace Workerborn.Tests
             yield return Until(() => Quaternion.Angle(visual.localRotation, rest) > .2f, swingTime + 1f);
             Assert.That(game.Worker.ActiveCrop, Is.SameAs(tree));
             yield return new WaitForEndOfFrame();
-            AssertAxeContact(tree.AxeContact(game.Worker.StandingPosition));
+            AssertAxeClip(tree.Definition.WorkAnimation.Loop);
             Assert.That(game.Worker.DisplayedWorkSteps.Value.Confirmed, Is.EqualTo(.35f).Within(.001f));
             Assert.That(tree.WorkCostFor(game.Worker).Stamina,
                 Is.EqualTo(tree.StaminaCostFor(game.State) * .65d).Within(.001d));
@@ -3000,7 +3000,7 @@ namespace Workerborn.Tests
             Assert.That(trunk.CanInteract, Is.True);
             Assert.That(game.Worker.DisplayedWorkSteps.Value.Confirmed, Is.EqualTo(.4f).Within(.001f));
             yield return new WaitForEndOfFrame();
-            AssertAxeContact(trunk.AxeContact());
+            AssertAxeClip(game.Settings.Timber.Split);
             game.State.SpendWorkStamina(game.State.Stamina);
             yield return Until(() => trunk == null, splitTime * 3f + 1f);
             Assert.That(GameObject.Find("TimberAxeImpact(Clone)"), Is.Not.Null);
@@ -3012,25 +3012,33 @@ namespace Workerborn.Tests
                 AssertNoWind(piece);
             }
 
-            void AssertAxeContact(Vector3 target)
+            void AssertAxeClip(AnimationClip expected)
             {
                 var actor = game.Worker.Actor;
                 var held = actor.HandTool;
                 Assert.That(held, Is.Not.Null);
                 Assert.That(held.gameObject.activeInHierarchy, Is.True);
                 Assert.That(held.Definition.Grip, Is.EqualTo(ToolGrip.Axe));
-                var edge = held.transform.TransformPoint(held.Definition.WorkingPoint);
-                Assert.That(Vector3.Distance(edge, target), Is.LessThan(.08f), "Blade missed the impact effect");
-                var left = actor.Animator.GetBoneTransform(HumanBodyBones.LeftHand);
-                var right = actor.Animator.GetBoneTransform(HumanBodyBones.RightHand);
-                float radius = held.Definition.HandleRadius;
-                var rear = left.TransformPoint(new Vector3(-.024f - radius, .0571f, .002f));
-                var front = right.TransformPoint(new Vector3(.024f + radius, .0571f, .002f));
-                Vector3 shaft = held.transform.up;
-                Assert.That(Vector3.ProjectOnPlane(front - held.transform.position, shaft).magnitude, Is.LessThan(.015f));
-                Assert.That(Vector3.ProjectOnPlane(rear - held.transform.position, shaft).magnitude, Is.LessThan(.015f));
-                Assert.That(Vector3.Dot(front - rear, shaft) / right.lossyScale.y, Is.InRange(.085f, .125f),
-                    "The leading right hand should have slid down towards the left hand at impact");
+                Assert.That(held.transform.parent.name, Is.EqualTo("Weapon_Target_Hand_R"));
+                Assert.That(Vector3.Distance(held.transform.localPosition, held.Definition.GripPosition(true)),
+                    Is.LessThan(.0001f), "Equipment must not move off the animated socket");
+                var animation = game.Worker.GetComponent<WorkerAnimation>();
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var clips = (AnimationClipPlayable[])typeof(WorkerAnimation).GetField("clips", flags).GetValue(animation);
+                var work = clips[(int)WorkerMotion.Work];
+                Assert.That(work.GetAnimationClip(), Is.SameAs(expected));
+                Assert.That(work.GetTime() / expected.length, Is.InRange(.49d, .68d));
+                // Compare graph output before and after equipment and post-animation updates.
+                var graph = (PlayableGraph)typeof(WorkerAnimation).GetField("graph", flags).GetValue(animation);
+                graph.Evaluate(0);
+                var bones = new[] { HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.LeftHand,
+                    HumanBodyBones.RightHand, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot }
+                    .Select(actor.Animator.GetBoneTransform).ToArray();
+                var rotations = bones.Select(b => b.localRotation).ToArray();
+                typeof(WorkerAnimation).GetMethod("LateUpdate", flags).Invoke(animation, null);
+                actor.Deformation.Advance(0);
+                for (int i = 0; i < bones.Length; i++)
+                    Assert.That(Quaternion.Angle(rotations[i], bones[i].localRotation), Is.LessThan(.1f), bones[i].name);
             }
 
             static void AssertNoWind(TimberPiece piece)

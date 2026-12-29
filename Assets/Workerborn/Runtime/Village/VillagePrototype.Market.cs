@@ -167,8 +167,9 @@ namespace Workerborn
                     shopRoutes[(site, key)] = trip = Route(start, center + new Vector3(-1.7f, 0, .65f), stop);
                 }
                 float at = (float)(State.WorldMinute - post.left);
+                var work = post.duty == ShopDuty.Repairs ? settings.Actions?.stitch : settings.Actions?.AtStation(post.Stop(k));
                 WalkRoute(clerk, trip, Mathf.Min(at, post.Duration - at) / MarketPost.Travel,
-                    at >= post.Duration - MarketPost.Travel, WorkerMotion.Work);
+                    at >= post.Duration - MarketPost.Travel, clerk.PrepareWork(work));
             }
             for (int i = 0; i < market.visits.Length; i++)
             {
@@ -193,7 +194,7 @@ namespace Workerborn
                     if (market.Relieving(i)) continue;
                     var origin = SitePoint(home) + Vector3.forward * 1.1f;
                     actor.transform.SetPositionAndRotation(SurfacePosition(origin.x, origin.z), Quaternion.Euler(0, 180, 0));
-                    actor.SetActivity(State.Town.Working ? WorkerMotion.Work : WorkerMotion.GroundSit);
+                    actor.SetActivity(State.Town.Working ? actor.PrepareWork(settings.Actions?.AtStation(home)) : WorkerMotion.GroundSit);
                     continue;
                 }
 

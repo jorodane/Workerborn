@@ -71,6 +71,7 @@ namespace Workerborn
                 }
                 var animator = model.GetComponentInChildren<Animator>();
                 animationDriver?.Initialize(animator, appearance.Idle, appearance.Run, appearance.Work, appearance.Walk);
+                if (animationDriver != null) animationDriver.ReplicaEquipment = equipmentVisuals;
                 animationDriver?.ConfigureEating(settings.EatingAnimation);
                 if (animator != null && animator.avatar != null && animator.avatar.isValid && animator.isHuman)
                     head = animator.GetBoneTransform(HumanBodyBones.Head);
@@ -221,15 +222,14 @@ namespace Workerborn
                 switch (swing)
                 {
                     case TimberSwing.Fell:
-                        var work = timber?.Felling.WorkAnimation;
-                        animationDriver.BeginWoodStrike(work?.Loop, work?.LoopImpact ?? .5f, false,
-                            (workObject as LoggingTree)?.AxeContact(destination));
+                        animationDriver.BeginStrike(timber?.Felling.WorkAnimation?.Loop, ToolGrip.Axe);
                         break;
                     case TimberSwing.Split:
-                        animationDriver.BeginWoodStrike(timber?.Split, .52f, true, (workObject as TimberPiece)?.AxeContact());
+                        animationDriver.BeginStrike(timber?.Split, ToolGrip.Axe);
                         break;
                     case TimberSwing.Strike:
-                        animationDriver.BeginStrike(timber?.Strike ?? settings.BasicAttack);
+                        animationDriver.BeginStrike(timber?.Strike ?? settings.BasicAttack,
+                            equipmentVisuals?.HandTool?.Definition.Grip ?? ToolGrip.None);
                         break;
                     default:
                         if (avatar.motion == (int)WorkerMotion.Work)
@@ -237,7 +237,7 @@ namespace Workerborn
                             var site = workObject as HarvestableCrop;
                             var crop = site?.Definition;
                             animationDriver.BeginWork(crop?.WorkAnimation ?? (lucky ? game?.LuckyWorkAnimation(id) : null),
-                                lucky ? avatar.luckySeconds : crop?.HarvestSeconds ?? 1f, site?.GroundChopContact(destination));
+                                lucky ? avatar.luckySeconds : crop?.HarvestSeconds ?? 1f);
                         }
                         break;
                 }

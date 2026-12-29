@@ -22,6 +22,13 @@ namespace Workerborn
             Initialize(seller ? VillageRole.Merchant : VillageRole.Resident, NeighbourNote.Name(who), ResidentStory.For(who).Trade);
         }
 
+        internal WorkerMotion PrepareWork(AnimationClip clip)
+        {
+            if (clip == null) return WorkerMotion.Idle;
+            driver.SetStationWork(clip);
+            return WorkerMotion.Work;
+        }
+
         // A local conversation pauses only the working pose. Scheduled travel,
         // meal breaks and simulated sales keep their world time.
         internal void SetActivity(WorkerMotion current, float pace = 0f)

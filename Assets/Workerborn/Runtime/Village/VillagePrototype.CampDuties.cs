@@ -118,7 +118,7 @@ namespace Workerborn
                         gatherUntil = Time.time + 5;
                         person.SetDutyDirection(branchPile - person.StandingPosition);
                         person.SitOnGround(closeWork: true);
-                        person.GetComponent<WorkerAnimation>()?.ReachWhileSeated(5, null, branchPile);
+                        person.GetComponent<WorkerAnimation>()?.ReachWhileSeated(5, null, branchPile, settings.Actions?.gather);
                     }
                     if (Time.time >= gatherUntil) { returningWithFuel = true; gatherUntil = 0; }
                 }
@@ -145,7 +145,8 @@ namespace Workerborn
                         {
                             simmerUntil = Time.time + 6;
                             person.SitOnGround(closeWork: true);
-                            person.GetComponent<WorkerAnimation>()?.ReachWhileSeated(6, null, hearth + Vector3.up * .65f);
+                            person.GetComponent<WorkerAnimation>()?.ReachWhileSeated(6, null, hearth + Vector3.up * .65f,
+                                settings.Actions?.stirPot);
                         }
                         if (Time.time >= simmerUntil && Work("cook"))
                         {
@@ -180,7 +181,8 @@ namespace Workerborn
                 ref float nextReach = ref (moira ? ref nextMoiraReach : ref nextNiamhReach);
                 if (person.Action == WorkerAction.Sitting && Time.time >= nextReach)
                 {
-                    person.GetComponent<WorkerAnimation>()?.ReachWhileSeated(2.2f, null, material + Vector3.up * .34f);
+                    var task = moira && plan.barracks && plan.furnishings == 0 ? settings.Actions?.hammerGround : settings.Actions?.gather;
+                    person.GetComponent<WorkerAnimation>()?.ReachWhileSeated(2.2f, null, material + Vector3.up * .34f, task);
                     nextReach = Time.time + 2.5f;
                 }
             }

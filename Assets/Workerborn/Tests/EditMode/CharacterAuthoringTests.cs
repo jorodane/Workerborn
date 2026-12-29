@@ -730,19 +730,93 @@ namespace Workerborn.Tests
             finally { Object.DestroyImmediate(model); }
         }
 
-        [TestCase(-1f, 0f)]
-        [TestCase(1f, 117f)]
-        public void SeatedPitchAccountsForTheArmOffsetAndTheActualReach(float side, float yaw)
+        [TestCase("VillageSettings")]
+        [TestCase("RefugeeCampSettings")]
+        public void ActionLibraryUsesRealHumanoidClipsAndPreservesVendorWork(string settingsName)
         {
-            Quaternion facing = Quaternion.Euler(0, yaw, 0);
-            var across = facing * Vector3.right;
-            var upper = facing * new Vector3(.107f * side, .30f, 0);
-            var wrist = facing * new Vector3(.012f * side, .065f, .585f);
-            const float reach = .409f;
-            float pitch = WorkerAnimation.SeatedPitch(upper, wrist, across, reach);
-            var leaned = Quaternion.AngleAxis(pitch, across) * upper;
-            Assert.That(Vector3.Distance(leaned, wrist), Is.EqualTo(reach).Within(.001f));
-            Assert.That(WorkerAnimation.SeatedPitch(upper, wrist * 2f, across, reach), Is.LessThan(60f));
+            const string root = "Assets/Workerborn/Data/";
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>(root + settingsName + ".asset");
+            var clips = settings.Actions;
+            Assert.That(clips, Is.Not.Null);
+            var fields = typeof(CharacterActionClips).GetFields(
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            foreach (var field in fields.Where(f => f.FieldType == typeof(AnimationClip)))
+            {
+                var clip = (AnimationClip)field.GetValue(clips);
+                Assert.That(clip, Is.Not.Null, field.Name);
+                Assert.That(clip.isHumanMotion, Is.True, field.Name);
+                Assert.That(clip.length, Is.GreaterThan(.1f), field.Name);
+            }
+            Assert.That(clips.liftCarrier.length, Is.EqualTo(clips.liftPassenger.length).Within(.001f));
+            Assert.That(clips.liftCarrierLimp.length, Is.EqualTo(clips.liftPassengerLimp.length).Within(.001f));
+            Assert.That(clips.liftCarrier.isLooping || clips.liftPassenger.isLooping, Is.False);
+            Assert.That(clips.fanEmbers.isLooping, Is.True);
+            Assert.That(clips.fanEmbers.length, Is.EqualTo(FanStroke.Seconds).Within(.01f));
+            Assert.That(clips.tendLeft, Is.Not.SameAs(clips.tendRight));
+            Assert.That(clips.daggerThrust, Is.Not.SameAs(settings.BasicAttack));
+            Assert.That(settings.Timber.Split, Is.Not.SameAs(clips.mine));
+            var fishing = AssetDatabase.LoadAssetAtPath<WorkAnimationDefinition>(root + "Characters/Work/Fishing.asset");
+            var wood = settings.Timber.Felling.WorkAnimation;
+            foreach (var clip in new[] { wood.Begin, wood.Loop, wood.Finish, fishing.Begin, fishing.Loop, fishing.Finish,
+                settings.BasicAttack, clips.drink, clips.hammerAnvil, clips.hammerWall, clips.hammerGround, clips.hammerTable })
+                Assert.That(AssetDatabase.GetAssetPath(clip), Does.StartWith("Assets/Kevin Iglesias/"));
+            Assert.That(wood.Loop.name, Does.Contain("TreeChopping"));
+            Assert.That(fishing.Begin.name, Does.Contain("FishingThrow"));
+        }
+
+        [Test]
+        public void WorkshopsUseTheOriginalHammerVariantsAndFollowTheActiveMechanism()
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/VillageSettings.asset");
+            var library = settings.Actions;
+            var orders = Enumerable.Range(1, 3).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs);
+            Handwork Trial(Milestone id) => new Handwork(orders.Single(o => o.Id == id));
+            (AnimationClip clip, float phase) Sample(Handwork trial) => library.AtStation(trial, settings.Timber);
+
+            foreach (var (id, original) in new[]
+            {
+                (Milestone.Raise, library.hammerWall), (Milestone.Install, library.hammerGround),
+                (Milestone.Forge, library.hammerAnvil), (Milestone.Hinge, library.hammerTable)
+            })
+            {
+                var clip = Sample(Trial(id)).clip;
+                Assert.That(clip, Is.SameAs(original), id.ToString());
+                Assert.That(library.ToolFor(clip), Is.SameAs(library.hammer));
+            }
+            Assert.That(library.hammer, Is.Not.Null);
+            Assert.That(library.pickaxe, Is.Not.Null);
+            Assert.That(library.wateringCan, Is.Not.Null);
+            Assert.That(Sample(Trial(Milestone.Spark)).clip, Is.SameAs(settings.Timber.Split));
+            Assert.That(Sample(Trial(Milestone.Draw)).clip, Is.SameAs(library.vesselDip));
+            Assert.That(Sample(Trial(Milestone.Fill)).clip, Is.SameAs(library.vesselPour));
+            Assert.That(Sample(Trial(Milestone.Spin)).clip, Is.SameAs(library.spinThread));
+            Assert.That(Sample(Trial(Milestone.Sew)).clip, Is.SameAs(library.stitch));
+            Assert.That(Sample(Trial(Milestone.Plan)).clip, Is.Null);
+
+            var furnace = Trial(Milestone.Bronze);
+            furnace.Pump = .36;
+            Assert.That(Sample(furnace), Is.EqualTo((library.workBellows, .36f)));
+            furnace.Tilt = .72;
+            Assert.That(Sample(furnace), Is.EqualTo((library.tipCrucible, .72f)));
+
+            var loom = Trial(Milestone.Weave);
+            var left = Sample(loom);
+            loom.Press(Handwork.ShuttleGoal);
+            var right = Sample(loom);
+            Assert.That(right.clip, Is.SameAs(library.weave));
+            Assert.That(Mathf.Abs(right.phase - left.phase), Is.EqualTo(.5f).Within(.001f));
+            Assert.That(Sample(loom), Is.EqualTo(right), "A paused trial must not keep animating");
+        }
+
+        [TestCase("SplitLog")]
+        [TestCase("DaggerThrust")]
+        public void ToolSocketTravelsInTheClip(string name)
+        {
+            var path = $"Assets/Workerborn/Models/Actions/{name}.fbx";
+            var clip = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Single(c => c.name == name);
+            Assert.That(clip.isHumanMotion, Is.True);
+            Assert.That(AnimationUtility.GetCurveBindings(clip).Any(b =>
+                b.type == typeof(Transform) && b.path.EndsWith("/hand_R/Weapon_Target_Hand_R")), Is.True);
         }
 
         [Test]

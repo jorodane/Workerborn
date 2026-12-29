@@ -56,14 +56,13 @@ namespace Workerborn
                 return false;
             var gesture = (ConversationGesture)pose.gesture;
             bool pointing = gesture == ConversationGesture.Point;
-            if (pointing ? !hasPointingArm : clip == null)
+            if (clip == null || pointing && !hasPointingArm)
                 return false;
 
             StopEmote();
             if (pointing)
                 pointTarget = new Vector3(pose.x, pose.y, pose.z);
-            else
-                StartConversationClip(clip, headOnly: gesture == ConversationGesture.Nod, pose.seconds, pose.elapsed);
+            StartConversationClip(clip, headOnly: gesture == ConversationGesture.Nod, pose.seconds, pose.elapsed);
             emote = pose;
             emoteStartedAt = Time.time - pose.elapsed;
             return true;
@@ -129,24 +128,6 @@ namespace Workerborn
                 human.SetHintPosition(AvatarIKHint.RightElbow, shoulder + (direction * .5f + bend * .35f) * reach);
                 human.SetHintWeightPosition(AvatarIKHint.RightElbow, weight);
                 human.SolveIK();
-
-                SetFinger(human, HumanPartDof.RightIndex, .7f, weight);
-                SetFinger(human, HumanPartDof.RightMiddle, -.8f, weight);
-                SetFinger(human, HumanPartDof.RightRing, -.8f, weight);
-                SetFinger(human, HumanPartDof.RightLittle, -.8f, weight);
-            }
-
-            private static void SetFinger(AnimationHumanStream human, HumanPartDof finger, float stretch, float weight)
-            {
-                SetMuscle(FingerDof.ProximalDownUp);
-                SetMuscle(FingerDof.IntermediateCloseOpen);
-                SetMuscle(FingerDof.DistalCloseOpen);
-
-                void SetMuscle(FingerDof joint)
-                {
-                    var handle = new MuscleHandle(finger, joint);
-                    human.SetMuscle(handle, Mathf.Lerp(human.GetMuscle(handle), stretch, weight));
-                }
             }
         }
     }

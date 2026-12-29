@@ -13,6 +13,7 @@ namespace Workerborn
         private Quaternion initialFacing;
         private float approachTime;
         private IDisposable workClock;
+        private WorkerAnimation workshopActor;
 
         internal void OpenHandwork(WorkOrder order, Transform target)
         {
@@ -21,6 +22,7 @@ namespace Workerborn
             if (order.Game == Craft.Service) return;
             targetStation = target;
             trial = new Handwork(order, state.Town);
+            workshopActor = game.Worker.GetComponent<WorkerAnimation>();
             var blocker = Panel("Village workshop", CanvasRect, 0, 0, 0, 0, new Color(0, .04f, .08f, trial.AtBench ? .94f : .14f));
             blocker.rectTransform.anchorMin = Vector2.zero;
             blocker.rectTransform.anchorMax = Vector2.one;
@@ -68,6 +70,11 @@ namespace Workerborn
             // Keep the clock aligned with the moment controls become usable.
             if (approachTime >= .51f && !handworkPanel.Suspended && blocked == null)
                 trial.Advance(Time.unscaledDeltaTime);
+            if (workshopActor != null && approachTime >= .51f && game.Settings.Actions is { } actions)
+            {
+                var (clip, phase) = actions.AtStation(trial, game.Settings.Timber);
+                workshopActor.SetWorkshopClip(clip, phase);
+            }
             game.PreviewWork(trial);
             handworkPanel.Draw(game.State, Mathf.SmoothStep(0, 1, (approachTime - .3f) / .21f), blocked);
             if (!trial.Complete || blocked != null) return;
@@ -85,6 +92,8 @@ namespace Workerborn
 
         internal void CloseHandwork()
         {
+            if (workshopActor != null) workshopActor.SetWorkshopClip(null);
+            workshopActor = null;
             workClock?.Dispose();
             workClock = null;
             if (game != null && game.CameraRig != null)
