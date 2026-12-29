@@ -738,11 +738,8 @@ namespace Workerborn
             float preferred = offset;
             if (crop is LoggingTree tree)
                 preferred = tree.TrunkRadius + ToolMotion.FellDistance;
-            else if (crop.WorkContact(StandingPosition) is Vector3 contact)
-            {
-                float reach = crop.Definition.WorkAnimation?.Grip == ToolGrip.None ? .48f : ToolMotion.SplitDistance;
-                preferred = Vector3.ProjectOnPlane(contact - crop.transform.position, Vector3.up).magnitude + reach;
-            }
+            else if (crop.GroundChopContact(StandingPosition) is Vector3 contact)
+                preferred = Vector3.ProjectOnPlane(contact - crop.transform.position, Vector3.up).magnitude + ToolMotion.SplitDistance;
             if (preferred < offset && NavigateNear(crop.transform.position, preferred))
                 offset = preferred;
             else if (!NavigateNear(crop.transform.position, offset))
@@ -1449,7 +1446,7 @@ namespace Workerborn
             savedHarvestProgress = 0f;
             savedLuckyActions = 0;
             harvestOrigin = HarvestPoint;
-            var contact = cropTarget.WorkContact(StandingPosition);
+            var contact = cropTarget.GroundChopContact(StandingPosition);
             Face(contact ?? harvestOrigin);
             if (cropTarget is LoggingTree tree && village != null)
             {
@@ -1586,7 +1583,7 @@ namespace Workerborn
             float steps = turnSeconds / turnStepSeconds;
             int completed = Mathf.Min((int)steps, turnSteps - 1);
             float phase = Mathf.Clamp01(steps - completed);
-            float yaw = turnStartYaw + turnStepAngle * (completed + MotionKeys.Turn(phase));
+            float yaw = turnStartYaw + turnStepAngle * (completed + Mathf.SmoothStep(0f, 1f, phase));
             transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             animationDriver?.SampleStandingTurn(turnStepAngle, phase);
             if (phase >= 1f)

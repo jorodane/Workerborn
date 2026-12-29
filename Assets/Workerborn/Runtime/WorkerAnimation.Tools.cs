@@ -21,54 +21,42 @@ namespace Workerborn
                 footingWorker != null && (footingWorker.Passenger != null || footingWorker.ChangingCarry))
                 return false;
             var part = tool.Definition;
-            bool atWork = target == Work;
-            if (atWork && part.Grip != workGrip) return false;
+            // Equipped tools follow the animated hand outside their own actions,
+            // even while the mixer is fading out a previous work clip.
+            if (target != Work)
+            {
+                if (part.Grip == ToolGrip.Rod) tool.Flex(0);
+                return true;
+            }
+            if (part.Grip != workGrip) return false;
+            if (!timedWork || Gesture != WorkerGesture.None ||
+                workGrip is not (ToolGrip.Axe or ToolGrip.Knife or ToolGrip.Rod)) return true;
+
+            float weight = Mathf.Clamp01(weights[Work] + weights[WorkBegin] + weights[WorkFinish]);
+            if (weight <= 0) return true;
             hands ??= new ToolHands(rig, deformation);
-            if (!hands.Valid) return true;
+            if (!hands.Valid || !hands.HasBody) return true;
             hands.Restore();
             hands.Capture();
-            var right = hands.Right;
-            var hand = right.Hand;
-            float weight = Mathf.Clamp01(weights[Work] + weights[WorkBegin] + weights[WorkFinish]);
-            bool matching = part.Grip == workGrip && workGrip is ToolGrip.Axe or ToolGrip.Knife or ToolGrip.Rod;
-            if (matching && weight > 0 && hands.HasBody)
+            var hand = hands.Right.Hand;
+            float scale = Mathf.Abs(hand.lossyScale.y);
+            ToolPose pose;
+            if (workGrip == ToolGrip.Axe)
             {
-                float scale = Mathf.Abs(hand.lossyScale.y);
-                ToolPose pose;
-                if (workGrip == ToolGrip.Axe)
-                {
-                    // Measure the authored socket once per sample, before moving either arm.
-                    Vector3 edge = Quaternion.Inverse(hand.rotation) *
-                        (tool.transform.TransformPoint(part.WorkingPoint) - hand.position) / scale - Palm(part);
-                    Vector3 targetPoint = woodContact.HasValue
-                        ? Quaternion.Inverse(transform.rotation) * (woodContact.Value - transform.position) / scale
-                        : verticalCut ? new Vector3(0, .4f, ToolMotion.SplitDistance) :
-                            new Vector3(.0893f, ToolMotion.FellHeight, ToolMotion.FellDistance + .02223f);
-                    pose = ToolMotion.Axe(strikePhase, contactPhase, verticalCut, Local(targetPoint), Local(edge));
-                }
-                else if (workGrip == ToolGrip.Rod)
-                    pose = ToolMotion.Cast(CastPhase, ReelIn, Mathf.Max(0, sampledWorkTime - beginDuration));
-                else
-                    pose = ToolMotion.Thrust(strikePhase, contactPhase);
-                hands.Solve(this, tool, pose, scale, weight);
+                // Measure the authored socket once per sample, before moving either arm.
+                Vector3 edge = Quaternion.Inverse(hand.rotation) *
+                    (tool.transform.TransformPoint(part.WorkingPoint) - hand.position) / scale - Palm(part);
+                Vector3 targetPoint = woodContact.HasValue
+                    ? Quaternion.Inverse(transform.rotation) * (woodContact.Value - transform.position) / scale
+                    : verticalCut ? new Vector3(0, .4f, ToolMotion.SplitDistance) :
+                        new Vector3(.0893f, ToolMotion.FellHeight, ToolMotion.FellDistance + .02223f);
+                pose = ToolMotion.Axe(strikePhase, contactPhase, verticalCut, Local(targetPoint), Local(edge));
             }
-            else if (!atWork && Gesture == WorkerGesture.None)
-            {
-                // Keep the blade beside the leg as the free arm swings.
-                float side = Vector3.Dot(hand.position - transform.position, transform.right);
-                float clearance = .21f * hand.lossyScale.y - side;
-                if (clearance > 0f)
-                {
-                    var rotation = hand.rotation;
-                    right.Reach(hand.position + transform.right * Mathf.Min(.12f, clearance),
-                        transform.right - transform.forward, 1f);
-                    hand.rotation = rotation;
-                }
-                float pitch = part.Grip == ToolGrip.Rod ? .48f : -.22f;
-                var carry = Quaternion.LookRotation(transform.forward + transform.right * .34f + Vector3.up * pitch, Vector3.down);
-                right.Carry(Quaternion.RotateTowards(hand.rotation, carry, 72f * (1f - weight)));
-            }
-            if (!atWork && part.Grip == ToolGrip.Rod) tool.Flex(0);
+            else if (workGrip == ToolGrip.Rod)
+                pose = ToolMotion.Cast(CastPhase, ReelIn, Mathf.Max(0, sampledWorkTime - beginDuration));
+            else
+                pose = ToolMotion.Thrust(strikePhase, contactPhase);
+            hands.Solve(this, tool, pose, scale, weight);
             hands.Close(false, part.HandleRadius, 1f);
             return true;
         }

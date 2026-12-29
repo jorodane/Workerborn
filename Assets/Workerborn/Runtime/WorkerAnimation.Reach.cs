@@ -204,14 +204,6 @@ namespace Workerborn
                 return new Quaternion(q.X, q.Y, q.Z, q.W);
             }
 
-            public void Carry(Quaternion desired)
-            {
-                var forearm = Hand.position - lower.position;
-                if (forearm.sqrMagnitude < .0001f) return;
-                var correction = Quaternion.FromToRotation(desired * Vector3.up, forearm);
-                Hold(Quaternion.RotateTowards(correction, Quaternion.identity, 28f) * desired);
-            }
-
             // Pronation comes from the forearm. Rotating about its long axis
             // preserves the wrist position already solved by the two-bone chain.
             public void Hold(Quaternion rotation)

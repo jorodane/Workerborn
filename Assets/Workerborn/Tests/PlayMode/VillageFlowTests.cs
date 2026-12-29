@@ -2208,6 +2208,28 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator RestClipsSampleTheOriginalFallAndWakeTiming()
+        {
+            var animation = game.Worker.GetComponent<WorkerAnimation>();
+            var clips = (AnimationClipPlayable[])typeof(WorkerAnimation)
+                .GetField("clips", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(animation);
+            foreach (var pose in new[] { WorkerRestPose.Collapse, WorkerRestPose.LieDown, WorkerRestPose.Wake })
+            {
+                var clip = game.Settings.RestAnimation(pose);
+                Assert.That(clip, Is.Not.Null, pose.ToString());
+                foreach (float phase in new[] { .12f, .31f, .59f, .71f, .91f })
+                {
+                    animation.SetRestPose(pose, clip, phase);
+                    var input = clips.Single(c => c.GetAnimationClip() == clip);
+                    Assert.That(input.GetTime() / clip.length, Is.EqualTo(phase).Within(.002),
+                        $"{pose} at {phase:P0}");
+                }
+            }
+            animation.SetRestPose(WorkerRestPose.None, null);
+            yield break;
+        }
+
+        [UnityTest]
         public IEnumerator LosingConsciousnessPlaysTheFallAndWakesThePlayerAtTheInnBed()
         {
             var animation = game.Worker.GetComponent<WorkerAnimation>();
@@ -2811,6 +2833,42 @@ namespace Workerborn.Tests
                 InputSystem.RemoveDevice(keyboard);
             }
 
+        }
+
+        [UnityTest]
+        public IEnumerator EquippedAxeLeavesTheAnimatedWalkAndFootContactsIntact()
+        {
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Axe, 1), Is.True);
+            var axe = game.State.Inventory.Entries.Single(item => item.ItemId == ItemIds.Axe);
+            Assert.That(game.State.TryEquip(axe.Id), Is.True);
+            var actor = game.Worker.Actor;
+            yield return Until(() => actor.HandTool != null, 1f);
+            Assert.That(actor.HandTool.Definition.Grip, Is.EqualTo(ToolGrip.Axe));
+
+            var animation = game.Worker.GetComponent<WorkerAnimation>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var graph = (PlayableGraph)typeof(WorkerAnimation).GetField("graph", flags).GetValue(animation);
+            var lateUpdate = typeof(WorkerAnimation).GetMethod("LateUpdate", flags);
+            var joints = new[] { HumanBodyBones.Hips, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
+                HumanBodyBones.RightHand };
+            var bones = joints.Select(actor.Animator.GetBoneTransform).ToArray();
+            foreach (float phase in new[] { .12f, .37f, .62f, .87f })
+            {
+                animation.RestoreWalkCycle(phase, 1f);
+                graph.Evaluate(0f);
+                var pose = bones.Select(b => (b.position, b.rotation)).ToArray();
+
+                // Run the two pose passes between clip evaluation and sole sampling.
+                lateUpdate.Invoke(animation, null);
+                Assert.That(animation.PoseHandTool(actor.HandTool), Is.True);
+                for (int i = 0; i < bones.Length; i++)
+                {
+                    string sample = $"{joints[i]} at {phase:P0}";
+                    Assert.That(Vector3.Distance(bones[i].position, pose[i].position), Is.LessThan(.0001f), sample);
+                    Assert.That(Quaternion.Angle(bones[i].rotation, pose[i].rotation), Is.LessThan(.1f), sample);
+                }
+            }
+            animation.SetAction((int)WorkerMotion.Idle);
         }
 
         [UnityTest]

@@ -2,8 +2,7 @@ using System;
 
 namespace Workerborn
 {
-    // Normalized playback is independent of action time. Networking, item
-    // transfers and contact events always use the unmodified action clock.
+    // Curves for procedural poses only. Imported clips keep their own timing.
     internal static class MotionKeys
     {
         internal static float Ramp(float a, float b, float t)
@@ -15,62 +14,6 @@ namespace Workerborn
 
         internal static float Beat(float t, float start, float arrive, float leave, float end) =>
             Ramp(start, arrive, t) * (1 - Ramp(leave, end, t));
-
-        // Two interior keys, continuous velocity through each. Limiting the
-        // tangents to the slower adjoining segment prevents time reversal.
-        private static float Timing(float t, float a, float poseA, float b, float poseB)
-        {
-            float first = poseA / a, middle = (poseB - poseA) / (b - a), last = (1 - poseB) / (1 - b);
-            float enter = Math.Min(first, middle), exit = Math.Min(middle, last);
-            if (t < a) return Segment(t, 0, 0, first, a, poseA, enter);
-            if (t < b) return Segment(t, a, poseA, enter, b, poseB, exit);
-            return Segment(t, b, poseB, exit, 1, 1, last);
-        }
-
-        private static float Segment(float t, float a, float p, float u, float b, float q, float v)
-        {
-            if (b <= a) return t < a ? 0 : 1;
-            float x = Math.Clamp((t - a) / (b - a), 0, 1);
-            return p + (q - p) * x * x * (3 - 2 * x) + (b - a) * x * (1 - x) * (u * (1 - x) - v * x);
-        }
-
-        internal static float Gesture(WorkerGesture gesture, float t) => gesture switch
-        {
-            WorkerGesture.Jump => Timing(t, .34f, .395f, .63f, .58f),
-            WorkerGesture.GatherSuccess => Timing(t, .24f, .16f, .47f, .65f),
-            WorkerGesture.GatherFailure => Timing(t, .39f, .25f, .62f, .71f),
-            WorkerGesture.TimberToss => Timing(t, .29f, .19f, .49f, .61f),
-            WorkerGesture.Eat => Timing(t, .32f, .42f, .71f, .62f),
-            _ => t
-        };
-
-        internal static float Conversation(ConversationGesture gesture, float t) => gesture switch
-        {
-            ConversationGesture.Wave => Timing(t, .22f, .30f, .75f, .70f),
-            ConversationGesture.Nod => Timing(t, .19f, .12f, .40f, .53f),
-            ConversationGesture.Talk => Timing(t, .35f, .29f, .54f, .62f),
-            ConversationGesture.Point => Beat(t, .065f, .26f, .81f, 1),
-            _ => t
-        };
-
-        internal static float Rest(WorkerRestPose pose, float t) => pose switch
-        {
-            WorkerRestPose.Collapse => Timing(t, .31f, .17f, .59f, .77f),
-            WorkerRestPose.LieDown => Timing(t, .38f, .33f, .71f, .8f),
-            WorkerRestPose.Wake => 1 - Rest(WorkerRestPose.LieDown, 1 - t),
-            _ => t
-        };
-
-        // Rabbit, reindeer and bear have ten-frame attacks. Their furthest
-        // forward reach is frame three. Spend the extra time on frame one.
-        internal const float AnimalImpact = .30f;
-        internal static float Windup(float t) =>
-            AnimalImpact * Timing(t, .36f, .29f, .63f, .36f);
-        internal static float Rush(float t) => Timing(t, .18f, .086f, .85f, .92f);
-
-        internal static float Turn(float t) => Timing(t, .21f, .11f, .76f, .88f);
-        internal static float Sit(float t) => Timing(t, .27f, .17f, .69f, .81f);
-        internal static float Gather(float t) => Timing(t, .36f, .44f, .64f, .56f);
 
         // Common, reversible clock. The carrier gets low before the passenger
         // loads a shoulder. The last push-off is later than the first knee lift.

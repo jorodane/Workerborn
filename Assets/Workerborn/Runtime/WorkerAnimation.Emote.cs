@@ -63,10 +63,9 @@ namespace Workerborn
             if (pointing)
                 pointTarget = new Vector3(pose.x, pose.y, pose.z);
             else
-                StartConversationClip(clip, headOnly: gesture == ConversationGesture.Nod);
+                StartConversationClip(clip, headOnly: gesture == ConversationGesture.Nod, pose.seconds, pose.elapsed);
             emote = pose;
             emoteStartedAt = Time.time - pose.elapsed;
-            SampleConversation();
             return true;
         }
 
@@ -80,20 +79,10 @@ namespace Workerborn
                 conversationPose.SetSpeed(0d);
         }
 
-        private float EmotePhase => emote.id == 0 ? 0 : Mathf.Clamp01((Time.time - emoteStartedAt) / emote.seconds);
-
-        private void SampleConversation()
-        {
-            if (!showingConversationGesture || !conversationPose.IsValid()) return;
-            var sample = MotionKeys.Conversation((ConversationGesture)emote.gesture, EmotePhase);
-            conversationPose.SetTime(sample * conversationPose.GetAnimationClip().length);
-        }
-
         private void UpdateEmote()
         {
             if (emote.id != 0 && (!CanPlayEmote || target == Work || Time.time - emoteStartedAt >= emote.seconds))
                 StopEmote();
-            SampleConversation();
             if (conversationPose.IsValid())
                 BlendUpperBody(ConversationLayer, showingConversationGesture);
         }

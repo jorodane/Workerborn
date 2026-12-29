@@ -293,35 +293,6 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void EmphasisKeepsClockOrderAndTheSamePoseWhenReversing()
-        {
-            void Check(Func<float, float> sample)
-            {
-                Assert.That(sample(0), Is.EqualTo(0).Within(.0001f));
-                Assert.That(sample(1), Is.EqualTo(1).Within(.0001f));
-                for (int i = 1; i <= 100; i++)
-                    Assert.That(sample(i * .01f), Is.GreaterThan(sample((i - 1) * .01f)));
-            }
-            foreach (WorkerGesture gesture in Enum.GetValues(typeof(WorkerGesture))) Check(t => MotionKeys.Gesture(gesture, t));
-            foreach (WorkerRestPose rest in Enum.GetValues(typeof(WorkerRestPose))) Check(t => MotionKeys.Rest(rest, t));
-            foreach (ConversationGesture gesture in Enum.GetValues(typeof(ConversationGesture)))
-                if (gesture != ConversationGesture.Point) Check(t => MotionKeys.Conversation(gesture, t));
-            Check(MotionKeys.Sit);
-            Check(MotionKeys.Gather);
-            Check(MotionKeys.Turn);
-            Check(MotionKeys.Rush);
-            Check(t => MotionKeys.Windup(t) / MotionKeys.AnimalImpact);
-            Assert.That(MotionKeys.Windup(.5f), Is.InRange(.08f, .12f));
-            Assert.That(MotionKeys.Windup(1f), Is.EqualTo(.3f).Within(.0001f));
-            for (int i = 0; i <= 100; i++)
-            {
-                float t = i * .01f;
-                Assert.That(MotionKeys.Rest(WorkerRestPose.LieDown, t),
-                    Is.EqualTo(1 - MotionKeys.Rest(WorkerRestPose.Wake, 1 - t)).Within(.0001f));
-            }
-        }
-
-        [Test]
         public void LiftSupportsTheThighBeforeTheLegsDriveUp()
         {
             Assert.That(MotionKeys.Lift(.28f).squat, Is.GreaterThan(.94f));

@@ -237,7 +237,7 @@ namespace Workerborn
                             var site = workObject as HarvestableCrop;
                             var crop = site?.Definition;
                             animationDriver.BeginWork(crop?.WorkAnimation ?? (lucky ? game?.LuckyWorkAnimation(id) : null),
-                                lucky ? avatar.luckySeconds : crop?.HarvestSeconds ?? 1f, site?.WorkContact(destination));
+                                lucky ? avatar.luckySeconds : crop?.HarvestSeconds ?? 1f, site?.GroundChopContact(destination));
                         }
                         break;
                 }

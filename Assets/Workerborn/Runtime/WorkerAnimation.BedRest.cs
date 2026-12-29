@@ -50,7 +50,7 @@ namespace Workerborn
                 job.Seat = restBed.SeatEdge.position;
                 job.Mattress = restBed.Pose.position;
                 job.MattressRotation = restBed.Pose.rotation;
-                job.Phase = RestPose == WorkerRestPose.Wake ? 1f - RestSample : RestSample;
+                job.Phase = RestPose == WorkerRestPose.Wake ? 1f - RestProgress : RestProgress;
             }
             bedRestPlayable.SetJobData(job);
         }

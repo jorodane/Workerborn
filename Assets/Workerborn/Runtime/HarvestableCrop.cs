@@ -27,33 +27,6 @@ namespace Workerborn
         public CropDefinition Definition => definition;
         protected Transform Visual => visual;
 
-        // Sample once per action, before depletion hides the picked item.
-        // Remote actors use the same visible crop and their own approach.
-        internal Vector3? WorkContact(Vector3 from)
-        {
-            if (definition?.WorkAnimation == null || definition.WorkAnimation.Grip != ToolGrip.None)
-                return GroundChopContact(from);
-            Vector3? nearest = null;
-            float distance = float.PositiveInfinity;
-            if (charges != null)
-                foreach (var marker in charges)
-                    if (marker != null && marker.enabled && marker.gameObject.activeInHierarchy)
-                    {
-                        var point = marker.bounds.ClosestPoint(from + Vector3.up * marker.bounds.extents.y);
-                        float gap = (point - from).sqrMagnitude;
-                        if (gap >= distance) continue;
-                        distance = gap;
-                        nearest = point;
-                    }
-            if (nearest.HasValue) return nearest;
-            if (visual != null)
-            {
-                var plant = visual.GetComponentInChildren<Renderer>();
-                if (plant != null) return plant.bounds.ClosestPoint(from + Vector3.up * .21f);
-            }
-            return transform.position + Vector3.up * .16f;
-        }
-
         internal Vector3? GroundChopContact(Vector3 from)
         {
             if (choppingLogs == null || choppingLogs.Length == 0) return null;

@@ -25,6 +25,18 @@ namespace Workerborn
         private double flowDuration;
         private float drops;
         private bool powder;
+        private Transform vesselHips, vesselSpine;
+        private Vector3 hipsBeforeReach;
+        private Quaternion spineBeforeReach;
+
+        // A paused cooking view may evaluate the same frame repeatedly.
+        // Undo only the additive offsets applied by the last vessel reach.
+        private void RestoreVesselPose()
+        {
+            if (vesselHips != null) vesselHips.localPosition = hipsBeforeReach;
+            if (vesselSpine != null) vesselSpine.localRotation = spineBeforeReach;
+            vesselHips = vesselSpine = null;
+        }
 
         private bool EquipVessel(ItemDefinition item)
         {
@@ -173,7 +185,10 @@ namespace Workerborn
             float bend = lower * (pouringVessel ? .44f : 1) *
                 Mathf.Clamp01(1 - (vesselTarget.y - transform.position.y) * .8f);
             if (hearth != null) bend = Mathf.Lerp(.4f, sip ? 0 : pouringVessel ? .57f : .78f, lower);
-            SaveBalance(hip);
+            vesselHips = hip;
+            hipsBeforeReach = hip.localPosition;
+            vesselSpine = spine;
+            spineBeforeReach = spine.localRotation;
             hip.position -= height * bend * (Vector3.up * .45f + forward * .145f - transform.right * .045f);
             ReachLimb(Bone(HumanBodyBones.LeftUpperLeg), Bone(HumanBodyBones.LeftLowerLeg), left, l, forward - transform.right * .24f);
             ReachLimb(Bone(HumanBodyBones.RightUpperLeg), Bone(HumanBodyBones.RightLowerLeg), right, r, forward + transform.right * .24f);
