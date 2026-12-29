@@ -15,7 +15,7 @@ namespace Workerborn
         {
             private readonly Transform[] bones = new Transform[(int)HumanBodyBones.LastBone];
             private readonly Quaternion[] rotations = new Quaternion[(int)HumanBodyBones.LastBone];
-            private readonly Vector3 hipOffset;
+            internal readonly Vector3 hipOffset;
             private readonly Quaternion hipRotation;
             internal readonly Vector3 Head, Feet;
             internal readonly float Width;
@@ -89,6 +89,9 @@ namespace Workerborn
             restingClip = RestPose == WorkerRestPose.Collapse && graph.IsValid() && clips[RestInput].IsValid()
                 ? clips[RestInput].GetAnimationClip() : null;
             beforeRide = humanoid && rig != null ? new GroundPose(this) : null;
+#if !UNITY_SERVER
+            deformation?.PairCarry(back?.deformation, beforeRide?.hipOffset ?? Vector3.zero);
+#endif
             ClearGaze();
             // Keep the actual ground clip under the transfer, including a forward fall.
             SetRidePose(true, restingClip);
@@ -100,6 +103,9 @@ namespace Workerborn
             back?.ResetInteractionWeights();
             ResetInteractionWeights();
             ResetPassengerMotion();
+#if !UNITY_SERVER
+            deformation?.PairCarry(null);
+#endif
             back = null;
             beforeRide = null;
             SetRidePose(false, null);
@@ -120,7 +126,8 @@ namespace Workerborn
         internal void SamplePiggyback(float phase, bool limp)
         {
             if (back == null || actions == null || back.actions == null) return;
-            seatedWeight = MotionKeys.Ramp(.82f, 1f, phase);
+            float settle = limp ? .935f : .82f;
+            seatedWeight = MotionKeys.Ramp(settle, 1f, phase);
             limpPassenger = limp;
             var carry = limp ? back.actions.liftCarrierLimp : back.actions.liftCarrier;
             var ride = limp ? actions.liftPassengerLimp : actions.liftPassenger;
@@ -129,8 +136,8 @@ namespace Workerborn
             // On the road the carrier's original walk owns the pelvis and both legs.
             // Both layers contain the same arm keys. Keep them at full weight as
             // the lower body blends out, so idle cannot briefly pull down the hands.
-            back.SampleInteraction(carry, phase, phase >= .82f ? 1f : 0f, upperOnly: true);
-            SampleInteraction(ride, phase, limp ? MotionKeys.Ramp(.22f, .64f, phase) : MotionKeys.Ramp(0, .08f, phase));
+            back.SampleInteraction(carry, phase, phase >= settle ? 1f : 0f, upperOnly: true);
+            SampleInteraction(ride, phase, limp ? MotionKeys.Ramp(.174f, .317f, phase) : MotionKeys.Ramp(0, .08f, phase));
         }
     }
 }

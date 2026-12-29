@@ -21,7 +21,18 @@ namespace Workerborn
             return x * x * (3 - 2 * x);
         }
 
-        // World-space approach and turning only. Limb motion belongs to the two clips.
+        // LiftCarrierLimp is authored relative to a helper pivoting on one
+        // knee. LiftPassengerLimp stays in the final travel frame throughout.
+        internal static float RescueYaw(float phase) => -160f * (1f - Ramp(.425f, .716f, phase));
+
+        internal static float BackSupport(float phase) =>
+            Ramp(.17f, .255f, phase) - Ramp(.42f, .54f, phase);
+
+        internal static float ShoulderContact(float phase, bool limp) =>
+            limp ? Ramp(.69f, .78f, phase) : Ramp(.55f, .70f, phase);
+
+        internal static float ThighContact(float phase, bool limp) =>
+            limp ? Ramp(.75f, .84f, phase) : Ramp(.65f, .80f, phase);
         internal readonly struct Passenger
         {
             internal readonly float Approach, Turn, Seat;
@@ -29,8 +40,8 @@ namespace Workerborn
             internal Passenger(float phase, bool limp)
             {
                 Approach = limp ? 0 : Ramp(.038f, .328f, phase);
-                Turn = limp ? Ramp(.26f, .62f, phase) : Ramp(.002f, .283f, phase);
-                Seat = Ramp(.353f, .624f, phase);
+                Turn = limp ? Ramp(.18f, .36f, phase) : Ramp(.002f, .283f, phase);
+                Seat = limp ? Ramp(.44f, .735f, phase) : Ramp(.353f, .624f, phase);
             }
         }
     }

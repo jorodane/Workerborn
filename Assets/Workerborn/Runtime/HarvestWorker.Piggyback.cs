@@ -16,7 +16,7 @@ namespace Workerborn
         private float nextRelease;
         private Collider passengerBody;
         private Vector3 groundAnchor;
-        private Quaternion groundFacing;
+        private Quaternion groundFacing, transferFacing;
         internal PlacementPose? PreparedLanding { get; private set; }
         internal Vector3 MatSide { get; private set; }
         internal bool RestingUnderCare => IsCollapsed && village != null &&
@@ -42,8 +42,8 @@ namespace Workerborn
             CarryPhase = 0;
             groundAnchor = person.transform.position;
             groundFacing = person.transform.rotation;
-            PrepareCarryTurn();
             person.CarriedUnconscious = unconscious || person.IsCollapsed;
+            PrepareCarryTurn();
             person.animationDriver?.BeginPiggyback(animationDriver);
             person.StandUpFromBed();
             person.animationDriver?.SamplePiggyback(0f, person.CarriedUnconscious);
@@ -71,8 +71,13 @@ namespace Workerborn
             var stance = anchor + facing * Vector3.forward * (toBack.magnitude - .46f);
             var approach = Vector3.Lerp(anchor, stance, key.Approach);
             var turn = Quaternion.Slerp(Carrier.groundFacing, facing, key.Turn);
+            // Let the helper turn under the arms. Applying the helper's
+            // intermediate rotation to the patient would twist them twice.
+            var seatFacing = CarriedUnconscious
+                ? Quaternion.Slerp(facing, Carrier.transform.rotation, MotionKeys.Ramp(.716f, .768f, Carrier.CarryPhase))
+                : Carrier.transform.rotation;
             transform.SetPositionAndRotation(Vector3.Lerp(approach, Carrier.transform.position, key.Seat),
-                Quaternion.Slerp(turn, Carrier.transform.rotation, key.Seat));
+                Quaternion.Slerp(turn, seatFacing, key.Seat));
             animationDriver?.AlignRideVisual(Carrier.CarryPhase);
         }
 
@@ -148,13 +153,26 @@ namespace Workerborn
             lowering = true;
         }
 
+        internal Vector3 GroundHip(Vector3 localHip, out Vector3 offset)
+        {
+            offset = Vector3.ProjectOnPlane(groundFacing * Vector3.Scale(localHip, Passenger.transform.lossyScale), Vector3.up);
+            return groundAnchor + offset;
+        }
+
+        internal Vector3 RescueForward => transferFacing * Vector3.forward;
+
+        private Quaternion TransferRotation => Passenger.CarriedUnconscious
+            ? transferFacing * Quaternion.Euler(0f, MotionKeys.RescueYaw(CarryPhase), 0f)
+            : transferFacing;
+
         private void PrepareCarryTurn()
         {
+            var away = Vector3.ProjectOnPlane(StandingPosition - groundAnchor, Vector3.up);
+            transferFacing = away.sqrMagnitude > .001f ? Quaternion.LookRotation(away) : transform.rotation;
             if (IsReplica) return;
             animationDriver?.SetGazeTarget(null);
-            // Face away once, stepping around before the passenger settles.
-            // Cancel() has discarded any turn queued on the approach.
-            PlanStandingTurn(StandingPosition - groundAnchor);
+            // Begin beside a prone patient. For a standing rider turn away immediately.
+            PlanStandingTurn(TransferRotation * Vector3.forward);
             if (turnSteps > 0)
                 turnStepSeconds = Mathf.Min(turnStepSeconds, .54f / turnSteps);
         }
@@ -365,9 +383,12 @@ namespace Workerborn
             if (Passenger == null && !RidingPerson) return false;
             if (ChangingCarry)
             {
-                CarryPhase = Mathf.MoveTowards(CarryPhase, lowering ? 0f : 1f, Time.deltaTime / (lowering ? 1.3f : 1.55f));
-                Passenger.animationDriver?.SamplePiggyback(CarryPhase, Passenger.CarriedUnconscious);
+                bool limp = Passenger.CarriedUnconscious;
+                float duration = limp ? (lowering ? 2.7f : 3f) : (lowering ? 1.3f : 1.55f);
+                CarryPhase = Mathf.MoveTowards(CarryPhase, lowering ? 0f : 1f, Time.deltaTime / duration);
+                Passenger.animationDriver?.SamplePiggyback(CarryPhase, limp);
                 if (!IsReplica && turnSteps > 0) AdvanceStandingTurn();
+                else if (!IsReplica && limp) transform.rotation = TransferRotation;
                 if (lowering && CarryPhase == 0f) PutDown();
                 return true;
             }

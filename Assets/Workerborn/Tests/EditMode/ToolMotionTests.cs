@@ -29,6 +29,31 @@ namespace Workerborn.Tests
             Assert.That(MotionKeys.NextPunch(2, 2, random), Is.EqualTo(1));
         }
 
+        [Test]
+        public void RescuerSupportsTheBackBeforePivotingAndTransfersTheWeightToBothHands()
+        {
+            Assert.That(MotionKeys.BackSupport(0f), Is.Zero);
+            Assert.That(MotionKeys.BackSupport(.27f), Is.EqualTo(1f));
+            Assert.That(MotionKeys.RescueYaw(.42f), Is.EqualTo(-160f));
+            Assert.That(MotionKeys.RescueYaw(.56f), Is.InRange(-105f, -65f));
+            Assert.That(MotionKeys.RescueYaw(.72f), Is.Zero);
+            Assert.That(MotionKeys.BackSupport(.55f), Is.Zero);
+            Assert.That(MotionKeys.ShoulderContact(.74f, true), Is.GreaterThan(0f));
+            Assert.That(MotionKeys.ThighContact(.74f, true), Is.Zero);
+            foreach (bool limp in new[] { false, true })
+            {
+                for (int i = 0; i <= 100; i++)
+                {
+                    float phase = i * .01f;
+                    var shoulders = MotionKeys.ShoulderContact(phase, limp);
+                    var hands = MotionKeys.ThighContact(phase, limp);
+                    Assert.That(shoulders, Is.GreaterThanOrEqualTo(hands));
+                    if (i < 55) Assert.That(shoulders, Is.Zero);
+                    if (i >= 85) Assert.That(hands, Is.EqualTo(1f));
+                }
+            }
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void PickupAndLowerUseTheSameRootPathWithoutMovingTheRestingPassenger(bool limp)
@@ -42,8 +67,8 @@ namespace Workerborn.Tests
                 Assert.That(reverse.Seat, Is.EqualTo(p.Seat).Within(.00001f));
                 if (limp) Assert.That(p.Approach, Is.Zero);
                 else if (p.Seat > 0) Assert.That(p.Approach, Is.EqualTo(1));
-                if (i <= 35) Assert.That(p.Seat, Is.Zero);
-                if (i >= 63) Assert.That(p.Seat, Is.EqualTo(1));
+                if (i <= (limp ? 44 : 35)) Assert.That(p.Seat, Is.Zero);
+                if (i >= (limp ? 74 : 63)) Assert.That(p.Seat, Is.EqualTo(1));
                 lastSeat = p.Seat;
             }
         }

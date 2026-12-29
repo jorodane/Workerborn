@@ -376,7 +376,13 @@ namespace Workerborn
                 binding.RestoreExpression();
         }
 
-        private void LateUpdate() => Advance(Time.unscaledDeltaTime);
+        private void LateUpdate()
+        {
+            Advance(Time.unscaledDeltaTime);
+#if !UNITY_SERVER
+            carryContacts?.AfterPose(this);
+#endif
+        }
 
         internal void Advance(float elapsed)
         {
@@ -388,7 +394,7 @@ namespace Workerborn
             ApplyPose();
 #if !UNITY_SERVER
             SettleInSnow();
-            SampleSoles();
+            if (carryContacts == null) SampleSoles();
             eyelids = Mathf.MoveTowards(eyelids, closeEyes ? 1 : 0, elapsed * 4);
 #endif
             foreach (var binding in visible)

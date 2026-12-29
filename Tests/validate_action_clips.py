@@ -58,7 +58,8 @@ def read_take(path):
     assert path.stem in action.name, action.name
     names = list(JOINTS)
     if path.stem.startswith("Lift"):
-        names += ["Arm_L", "forearm_R", "forearm_L", "finger_middle_proximal_L"]
+        names += ["Arm_L", "forearm_R", "forearm_L", "finger_middle_proximal_L", "Lower_Leg_L",
+                  "UpperChest", "Neck", "Toes_L", "Toes_R"]
     if path.stem == "DaggerThrust":
         socket = "Weapon_Target_Hand_R"
         assert rig.pose.bones[socket].parent.name == "hand_R"
@@ -117,6 +118,31 @@ def check_pair(takes, variant):
     assert rate == other_rate and len(a) == len(b)
     assert min(f["Hips"].translation.y for f in a) < .68
     assert min(f["Foot_L"].translation.y for f in a) > .075
+    if variant == "Limp":
+        # The patient is horizontal until the hands arrive, then the shoulders
+        # rise about the planted pelvis before the helper takes their weight.
+        assert len(a) == 91 and abs(rate - 30) < .01
+        assert b[0]["Head"].translation.y < .18 and b[0]["Hips"].translation.y < .16
+        assert all((f["Hips"].translation - b[0]["Hips"].translation).length < .01 for f in b[:31])
+        assert b[43]["Head"].translation.y > .5 and b[43]["Hips"].translation.y < .19
+        assert a[23]["Hips"].translation.y < .36 and a[65]["Hips"].translation.y < .42
+        assert b[65]["Hips"].translation.y > .48 and b[87]["Hips"].translation.y > .99
+        for i, (carrier, passenger) in enumerate(zip(a, b)):
+            # P09 toe joint sits 27 mm above the sole at rest. Keep support
+            # through the turn, and clear the floor before tucking the heels.
+            assert min(carrier["Toes_" + side].translation.y for side in "LR") < .05, i
+            assert min(passenger["Foot_" + side].translation.y for side in "LR") > .08, i
+            assert min(passenger["Toes_" + side].translation.y for side in "LR") > .02, i
+        facing = Matrix.Rotation(math.radians(-160), 3, "Y")
+        for i in range(22, 37):
+            # Undo the two gameplay root frames to check the support hand.
+            wrist = facing @ a[i]["hand_R"].translation
+            back = b[i]["UpperChest"].translation.lerp(b[i]["Neck"].translation, .38)
+            assert (wrist - (back + Vector((0, -.066, -.4)))).length < .035, (i, wrist, back)
+        for name in ("Lower_Leg_L", "Lower_Leg_R", "Foot_L", "Foot_R"):
+            for i in range(1, len(a)):
+                assert (a[i][name].translation - a[i - 1][name].translation).length < .13, (name, i)
+
     palm = a[-1]["finger_middle_proximal_R"].translation
     thigh = b[-1]["Upper_Leg_R"].translation.lerp(b[-1]["Lower_Leg_R"].translation, .53)
     assert (palm - thigh).length < .17 and palm.y < thigh.y

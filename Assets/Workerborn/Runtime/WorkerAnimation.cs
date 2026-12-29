@@ -639,6 +639,13 @@ namespace Workerborn
                     return Mathf.Lerp(limpPassenger ? 0f : 1f, back.SnowLoad, seat);
                 }
                 if (riding || footingWorker == null || !footingWorker.HasGroundedTravel || CurrentBed != null) return 0f;
+                // Knees bear the load near the snow surface while reaching
+                // for the patient. Both bodies settle onto the boots together.
+                if (footingWorker.Passenger != null && footingWorker.Passenger.CarriedUnconscious)
+                {
+                    float phase = footingWorker.CarryPhase;
+                    return 1f - MotionKeys.Ramp(.01f, .22f, phase) + MotionKeys.Ramp(.75f, .965f, phase);
+                }
                 if (RestPose != WorkerRestPose.None)
                     return RestPose == WorkerRestPose.Wake ? RestProgress : 1f - RestProgress;
                 if (IsStandingUp || IsSittingDown) return 1f - SeatLiftWeight;

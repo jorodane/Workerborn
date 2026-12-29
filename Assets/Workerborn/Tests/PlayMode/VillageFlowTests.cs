@@ -2999,13 +2999,33 @@ namespace Workerborn.Tests
             player.CommandMove(NearbyDestination(5f, direct: true), walk: true);
             yield return Until(() => player.IsWalking, 2f);
             yield return new WaitForSeconds(.25f);
+            // Read the post-deformation pose. The following Update removes
+            // the previous frame's IK before evaluating the next stride.
+            var frame = new WaitForEndOfFrame();
+            yield return frame;
+            var rig = player.Actor.Animator;
+            var carried = passenger.Actor.Animator;
+            var contacts = new[]
+            {
+                (rig.GetBoneTransform(HumanBodyBones.LeftShoulder), carried.GetBoneTransform(HumanBodyBones.LeftLowerArm)),
+                (rig.GetBoneTransform(HumanBodyBones.RightShoulder), carried.GetBoneTransform(HumanBodyBones.RightLowerArm)),
+                (carried.GetBoneTransform(HumanBodyBones.LeftUpperLeg), rig.GetBoneTransform(HumanBodyBones.LeftMiddleProximal)),
+                (carried.GetBoneTransform(HumanBodyBones.RightUpperLeg), rig.GetBoneTransform(HumanBodyBones.RightMiddleProximal))
+            };
+            var locked = contacts.Select(pair => pair.Item1.InverseTransformPoint(pair.Item2.position)).ToArray();
             var initial = player.transform.InverseTransformPoint(riderHip.position);
             var forearm = riderElbow.localRotation;
             float swing = 0f, travel = 0f;
             float min = float.PositiveInfinity, max = float.NegativeInfinity;
             for (float end = Time.time + 1.1f; Time.time < end; )
             {
-                yield return null;
+                yield return frame;
+                for (int i = 0; i < contacts.Length; i++)
+                {
+                    var (support, contact) = contacts[i];
+                    float slip = Vector3.Distance(support.TransformPoint(locked[i]), contact.position);
+                    Assert.That(slip, Is.LessThan(.025f), $"{contact.name} slipped on {support.name}");
+                }
                 var seat = player.transform.InverseTransformPoint(riderHip.position);
                 Assert.That(Vector3.Dot(carrierHip.position - riderHip.position, player.transform.forward), Is.InRange(.13f, .32f));
                 float gap = riderHip.position.y - carrierHip.position.y;
@@ -3050,7 +3070,8 @@ namespace Workerborn.Tests
                 for (int i = 0; i < bones.Length; i++)
                 {
                     string sample = $"{joints[i]} at {phase:P0}";
-                    Assert.That(Vector3.Distance(bones[i].position, pose[i].position), Is.LessThan(.0001f), sample);
+                    var settled = pose[i].position - Vector3.up * worker.Village.BootSinkAt(worker.StandingPosition);
+                    Assert.That(Vector3.Distance(bones[i].position, settled), Is.LessThan(.0001f), sample);
                     Assert.That(Quaternion.Angle(bones[i].rotation, pose[i].rotation), Is.LessThan(.1f), sample);
                 }
             }

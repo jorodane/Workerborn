@@ -62,13 +62,14 @@ namespace Workerborn
         internal void AlignRideVisual(float phase)
         {
             if (passengerVisual != null) passengerVisual.localPosition = passengerVisualBase;
-            float weight = MotionKeys.Ramp(.50f, .65f, phase);
+            float weight = limpPassenger ? MotionKeys.Ramp(.707f, .805f, phase) : MotionKeys.Ramp(.50f, .65f, phase);
             if (weight <= 0f || back == null || !HasRideBones || !back.HasRideBones) return;
             if (passengerVisual == null)
             {
-                passengerVisual = character?.VisualRoot;
-                if (passengerVisual == null) return;
-                passengerVisualBase = passengerVisual.localPosition;
+                var visual = character != null ? character.VisualRoot : deformation?.transform;
+                if (visual == null || visual == transform || !visual.IsChildOf(transform)) return;
+                passengerVisual = visual;
+                passengerVisualBase = visual.localPosition;
             }
 
             // P09's hip-to-collar span is 31 cm. Measure both actors in metres
