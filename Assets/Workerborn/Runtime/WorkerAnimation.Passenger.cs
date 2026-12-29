@@ -7,7 +7,10 @@ namespace Workerborn
     public sealed partial class WorkerAnimation
     {
         private AnimationScriptPlayable passengerPlayable;
-        private Transform carrierHip, carrierLeft, carrierRight;
+        private Transform rideHip, rideLeft, rideRight, rideHead, passengerVisual;
+        private Vector3 passengerVisualBase;
+        private Vector3 ShoulderCenter => (rideLeft.position + rideRight.position) * .5f;
+        private bool HasRideBones => humanoid && rideHip != null && rideLeft != null && rideRight != null && rideHead != null;
         private Vector3 seatedHip, seatedShoulders, trailingSeat;
         private Quaternion seatedFrame, trailingFrame;
         private float seatedWeight;
@@ -17,6 +20,12 @@ namespace Workerborn
         {
             passengerPlayable = default;
             if (!humanoid) return source;
+            rideHip = rig.GetBoneTransform(HumanBodyBones.Hips);
+            rideHead = rig.GetBoneTransform(HumanBodyBones.Head);
+            // Use the collarbone roots. Reaching around the other person's neck
+            // moves the upper arms forward without moving the ribcage.
+            rideLeft = rig.GetBoneTransform(HumanBodyBones.LeftShoulder) ?? rig.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            rideRight = rig.GetBoneTransform(HumanBodyBones.RightShoulder) ?? rig.GetBoneTransform(HumanBodyBones.RightUpperArm);
             var job = new PassengerPose
             {
                 Root = rig.BindSceneTransform(transform),
@@ -40,35 +49,59 @@ namespace Workerborn
         {
             seated = false;
             seatedWeight = 0f;
-            carrierHip = carrierLeft = carrierRight = null;
+            if (passengerVisual != null) passengerVisual.localPosition = passengerVisualBase;
+            passengerVisual = null;
             if (!passengerPlayable.IsValid()) return;
             var pose = passengerPlayable.GetJobData<PassengerPose>();
             pose.Weight = 0f;
             passengerPlayable.SetJobData(pose);
         }
 
+        // Called after both graphs have evaluated and the gameplay roots have
+        // turned. Keep the correction off navigation, networking and landing.
+        internal void AlignRideVisual(float phase)
+        {
+            if (passengerVisual != null) passengerVisual.localPosition = passengerVisualBase;
+            float weight = MotionKeys.Ramp(.50f, .65f, phase);
+            if (weight <= 0f || back == null || !HasRideBones || !back.HasRideBones) return;
+            if (passengerVisual == null)
+            {
+                passengerVisual = character?.VisualRoot;
+                if (passengerVisual == null) return;
+                passengerVisualBase = passengerVisual.localPosition;
+            }
+
+            // P09's hip-to-collar span is 31 cm. Measure both actors in metres
+            // so differences in stature and Humanoid root baking cancel out.
+            var facing = back.transform.rotation;
+            var local = Quaternion.Inverse(facing);
+            var hip = local * (back.rideHip.position - rideHip.position);
+            var shoulders = local * (back.ShoulderCenter - ShoulderCenter);
+            float scale = (Vector3.Distance(back.rideHip.position, back.ShoulderCenter) +
+                Vector3.Distance(rideHip.position, ShoulderCenter)) / (.31f * 2f);
+            var shift = Vector3.Lerp(hip, shoulders, .65f) + new Vector3(0f, .135f, -.20f) * scale;
+            shift.x = hip.x; // Preserve the sideways lean of the resting head.
+            shift.z = Mathf.Min(shift.z, Mathf.Min(hip.z - .17f * scale, shoulders.z - .165f * scale));
+
+            var head = local * (rideHead.position - back.rideHead.position) + shift;
+            float gap = .235f * scale;
+            float depth = Mathf.Sqrt(Mathf.Max(0f, gap * gap - head.x * head.x - head.y * head.y));
+            shift.z -= Mathf.Max(0f, head.z + depth);
+            passengerVisual.position += facing * (shift * weight);
+        }
+
         private void UpdatePassengerMotion()
         {
-            if (!passengerPlayable.IsValid() || back.rig == null || !back.humanoid) return;
-            if (!seated)
-            {
-                // Capture the carrier's own proportions once the lift has given
-                // the pelvis back to the locomotion clip.
-                if (seatedWeight < 1f) return;
-                carrierHip = back.rig.GetBoneTransform(HumanBodyBones.Hips);
-                carrierLeft = back.rig.GetBoneTransform(HumanBodyBones.LeftUpperArm);
-                carrierRight = back.rig.GetBoneTransform(HumanBodyBones.RightUpperArm);
-            }
-            if (carrierHip == null || carrierLeft == null || carrierRight == null) return;
+            if (!passengerPlayable.IsValid() || !back.HasRideBones || !seated && seatedWeight < 1f) return;
 
             // Sample the last evaluated pose in the carrier's frame. Walking
             // across the map or turning the entire pair adds no displacement.
             var root = back.transform;
             Quaternion local = Quaternion.Inverse(root.rotation);
-            Vector3 hip = local * (carrierHip.position - root.position);
-            Vector3 shoulders = local * ((carrierLeft.position + carrierRight.position) * .5f - root.position);
+            Vector3 hip = local * (back.rideHip.position - root.position);
+            Vector3 shoulders = local * (back.ShoulderCenter - root.position);
             Vector3 up = shoulders - hip;
-            Vector3 forward = Vector3.Cross(local * (carrierRight.position - carrierLeft.position), up);
+            Vector3 forward = Vector3.Cross(local * (back.rideRight.position - back.rideLeft.position), up);
             if (forward.sqrMagnitude < 1e-6f) return;
             var frame = Quaternion.LookRotation(forward, up);
             if (!seated)
@@ -90,7 +123,6 @@ namespace Workerborn
             var swing = Quaternion.Euler(lag.y * 125f - lag.z * 90f, 0f, lag.x * 135f);
             var pose = passengerPlayable.GetJobData<PassengerPose>();
             pose.Weight = seatedWeight;
-            pose.Seat = Vector3.Lerp(seat, trailingSeat, .18f);
             pose.Torso = Quaternion.Slerp(turn, trailingFrame, .25f);
             pose.Loose = swing * trailingFrame * Quaternion.Inverse(pose.Torso);
             passengerPlayable.SetJobData(pose);
@@ -103,7 +135,6 @@ namespace Workerborn
             public TransformSceneHandle Root;
             public TransformStreamHandle Hips, Spine, Head, ForearmL, ForearmR, ShinL, ShinR;
             public float Weight;
-            public Vector3 Seat;
             public Quaternion Torso, Loose;
 
             public void ProcessRootMotion(AnimationStream stream) { }
@@ -116,7 +147,6 @@ namespace Workerborn
                 var turn = rotation * Quaternion.Slerp(Quaternion.identity, Torso, Weight) * inverse;
                 var support = Quaternion.Slerp(Quaternion.identity, turn, .32f);
                 var swing = rotation * Quaternion.Slerp(Quaternion.identity, Loose, Weight) * inverse;
-                Hips.SetPosition(stream, Hips.GetPosition(stream) + rotation * Seat * Weight);
                 Hips.SetRotation(stream, support * Hips.GetRotation(stream));
                 Spine.SetRotation(stream, turn * Quaternion.Inverse(support) * Spine.GetRotation(stream));
                 Head.SetRotation(stream, swing * Head.GetRotation(stream));

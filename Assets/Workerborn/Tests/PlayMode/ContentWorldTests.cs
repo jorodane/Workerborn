@@ -733,31 +733,6 @@ namespace Workerborn.Tests
             yield return null;
         }
 
-        private static void CheckPiggybackPose(HarvestWorker carrier)
-        {
-            var rig = carrier.Actor.Animator;
-            var rider = carrier.Passenger.Actor.Animator;
-            foreach (bool left in new[] { true, false })
-            {
-                var palm = rig.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
-                var thigh = rider.GetBoneTransform(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
-                var knee = rider.GetBoneTransform(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
-                var contact = Vector3.Lerp(thigh.position, knee.position, .53f);
-                Assert.That(Vector3.Distance(palm.position, contact), Is.LessThan(.17f));
-                Assert.That(palm.position.y, Is.LessThan(contact.y));
-                var wrist = rider.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
-                var shoulder = rig.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
-                var upper = rider.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
-                var elbow = rider.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
-                var finger = rider.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
-                Assert.That(elbow.position.y, Is.LessThan(upper.position.y));
-                Assert.That(Vector3.Angle(elbow.position - upper.position, wrist.position - elbow.position), Is.LessThan(85f));
-                Assert.That(Vector3.Angle(wrist.position - elbow.position, finger.position - wrist.position), Is.LessThan(45f));
-                Assert.That(wrist.position.y, Is.LessThan(shoulder.position.y));
-                Assert.That(Vector3.Dot(wrist.position - shoulder.position, carrier.transform.forward), Is.GreaterThan(.03f));
-            }
-        }
-
         private static readonly string[] ReunionResidents = { "campcook", "campwoodcutter", "camphunter" };
 
         [UnityTest]
@@ -1116,8 +1091,8 @@ namespace Workerborn.Tests
             yield return Until(() => game.Worker.Passenger == fallen && !game.Worker.ChangingCarry, 6f);
             yield return null;
             Assert.That(UpdateLine("Next objective"), Is.EqualTo("모이라를 따라가며 대화하기"));
-            CheckPiggybackPose(game.Worker);
-            CheckPiggybackPose(leader);
+            VillageFlowTests.CheckPiggybackPose(game.Worker);
+            VillageFlowTests.CheckPiggybackPose(leader);
             Assert.That(liftBubble.gameObject.activeInHierarchy, Is.True);
             var canvas = game.Hud.CanvasRect;
             float BubbleGap()

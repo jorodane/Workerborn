@@ -73,6 +73,7 @@ namespace Workerborn
             var turn = Quaternion.Slerp(Carrier.groundFacing, facing, key.Turn);
             transform.SetPositionAndRotation(Vector3.Lerp(approach, Carrier.transform.position, key.Seat),
                 Quaternion.Slerp(turn, Carrier.transform.rotation, key.Seat));
+            animationDriver?.AlignRideVisual(Carrier.CarryPhase);
         }
 
         // Orient the saved ground pose along the cloth. The actor's pivot

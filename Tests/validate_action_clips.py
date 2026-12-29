@@ -120,8 +120,12 @@ def check_pair(takes, variant):
     palm = a[-1]["finger_middle_proximal_R"].translation
     thigh = b[-1]["Upper_Leg_R"].translation.lerp(b[-1]["Lower_Leg_R"].translation, .53)
     assert (palm - thigh).length < .17 and palm.y < thigh.y
-    # Test both forearms during the settle and in the held pose, before
-    # runtime retargeting. Elbows should drop, wrists should follow the arm.
+    # The passenger leans against the back with the wrists staggered across
+    # the collar. Check the actual take, including the final settling frames.
+    for carrier, passenger in zip(a[-6:], b[-6:]):
+        assert .17 < carrier["Hips"].translation.z - passenger["Hips"].translation.z < .23
+        assert (carrier["Head"].translation - passenger["Head"].translation).length > .22
+        assert .045 < passenger["hand_L"].translation.y - passenger["hand_R"].translation.y < .09
     for side in ("L", "R"):
         for part in ("Arm_", "forearm_", "hand_"):
             rotations = [frame[part + side].to_quaternion() for frame in b]
@@ -131,10 +135,12 @@ def check_pair(takes, variant):
             shoulder, elbow, wrist, finger = (passenger[key + side].translation for key in
                                                ("Arm_", "forearm_", "hand_", "finger_middle_proximal_"))
             upper, fore = elbow - shoulder, wrist - elbow
-            reach = wrist - carrier["Arm_" + side].translation
-            assert upper.y < -.025 and upper.z > .15, (variant, side, upper)
-            assert fore.y < -.10 and reach.y < -.04 and reach.z > .08, (variant, side, reach)
-            assert 12 < math.degrees(upper.angle(fore)) < 75, (variant, side, upper, fore)
+            center = carrier["Arm_L"].translation.lerp(carrier["Arm_R"].translation, .5)
+            reach = wrist - center
+            inward = 1 if side == "L" else -1
+            assert upper.z > .15 and fore.x * inward > .095, (variant, side, upper, fore)
+            assert abs(reach.x) < .05 and -.085 < reach.y < .03 and .09 < reach.z < .155, (variant, side, reach)
+            assert 35 < math.degrees(upper.angle(fore)) < 95, (variant, side, upper, fore)
             assert math.degrees(fore.angle(finger - wrist)) < 32, (variant, side, finger - wrist)
 
 

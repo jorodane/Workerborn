@@ -2945,6 +2945,41 @@ namespace Workerborn.Tests
             Assert.That(actor.HandTool.gameObject.activeSelf, Is.True);
         }
 
+        internal static void CheckPiggybackPose(HarvestWorker carrier)
+        {
+            var rig = carrier.Actor.Animator;
+            var rider = carrier.Passenger.Actor.Animator;
+            Vector3 Center(Animator actor) => (actor.GetBoneTransform(HumanBodyBones.LeftUpperArm).position +
+                actor.GetBoneTransform(HumanBodyBones.RightUpperArm).position) * .5f;
+            Vector3 Gap(HumanBodyBones bone) => rig.GetBoneTransform(bone).position - rider.GetBoneTransform(bone).position;
+            var forward = carrier.transform.forward;
+            var right = carrier.transform.right;
+            var center = Center(rig);
+            Assert.That(Vector3.Dot(Gap(HumanBodyBones.Hips), forward), Is.InRange(.135f, .32f));
+            Assert.That(Vector3.Dot(center - Center(rider), forward), Is.InRange(.105f, .29f));
+            Assert.That(Gap(HumanBodyBones.Head).magnitude, Is.GreaterThan(.19f));
+            foreach (bool left in new[] { true, false })
+            {
+                var palm = rig.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+                var thigh = rider.GetBoneTransform(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
+                var knee = rider.GetBoneTransform(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
+                var contact = Vector3.Lerp(thigh.position, knee.position, .53f);
+                Assert.That(Vector3.Distance(palm.position, contact), Is.LessThan(.17f));
+                Assert.That(palm.position.y, Is.LessThan(contact.y));
+                var wrist = rider.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                var upper = rider.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+                var elbow = rider.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                var finger = rider.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+                var forearm = wrist.position - elbow.position;
+                Assert.That(Vector3.Angle(elbow.position - upper.position, forearm), Is.InRange(25f, 110f));
+                Assert.That(Vector3.Dot(forearm, left ? right : -right), Is.GreaterThan(.045f));
+                Assert.That(Vector3.Angle(wrist.position - elbow.position, finger.position - wrist.position), Is.LessThan(45f));
+                Assert.That(wrist.position.y - center.y, Is.InRange(-.125f, .085f));
+                Assert.That(Mathf.Abs(Vector3.Dot(wrist.position - center, right)), Is.LessThan(.105f));
+                Assert.That(Vector3.Dot(wrist.position - center, forward), Is.InRange(.035f, .215f));
+            }
+        }
+
         [UnityTest]
         public IEnumerator CarryingAPassengerKeepsTheAnimatedPelvisAndFootContactsAfterLift()
         {
@@ -2956,20 +2991,22 @@ namespace Workerborn.Tests
             Assert.That(passenger.Carrier, Is.SameAs(player));
             AssertWalkPose(player);
             yield return null;
+            CheckPiggybackPose(player);
             var carrierHip = player.Actor.Animator.GetBoneTransform(HumanBodyBones.Hips);
             var riderHip = passenger.Actor.Animator.GetBoneTransform(HumanBodyBones.Hips);
             var riderElbow = passenger.Actor.Animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
             player.CommandMove(NearbyDestination(5f, direct: true), walk: true);
             yield return Until(() => player.IsWalking, 2f);
             yield return new WaitForSeconds(.25f);
-            var initial = passenger.transform.InverseTransformPoint(riderHip.position);
+            var initial = player.transform.InverseTransformPoint(riderHip.position);
             var forearm = riderElbow.localRotation;
             float swing = 0f, travel = 0f;
             float min = float.PositiveInfinity, max = float.NegativeInfinity;
             for (float end = Time.time + 1.1f; Time.time < end; )
             {
                 yield return null;
-                var seat = passenger.transform.InverseTransformPoint(riderHip.position);
+                var seat = player.transform.InverseTransformPoint(riderHip.position);
+                Assert.That(Vector3.Dot(carrierHip.position - riderHip.position, player.transform.forward), Is.InRange(.13f, .32f));
                 float gap = riderHip.position.y - carrierHip.position.y;
                 min = Mathf.Min(min, gap);
                 max = Mathf.Max(max, gap);
