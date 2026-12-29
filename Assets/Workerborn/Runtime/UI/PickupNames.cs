@@ -68,6 +68,7 @@ namespace Workerborn
                 var quest = game.Hud.QuestLabelFor(target);
                 var actor = target.GetComponent<HarvestWorker>();
                 if (game.Hud.DialogueDisplaysSpeaker(actor) ||
+                    actor != null && speaking.TryGetValue(actor, out var speech) && speech.Bubble.Scripted ||
                     (!alt && !target.ShowNameByDefault && target != tracked && quest == null && !HasSpeech(target)) ||
                     !TryProject(game, canvas, target.transform.position, target.NamePosition, out var point, out float depth))
                 {
@@ -98,6 +99,11 @@ namespace Workerborn
                 if (entry.Name == null || entry.Actor == null ||
                     !speaking.TryGetValue(entry.Actor, out var speaker) || speaker.Bubble == null || !speaker.Bubble.isActiveAndEnabled)
                     continue;
+                if (speaker.Bubble.Scripted)
+                {
+                    entry.Name.gameObject.SetActive(false);
+                    continue;
+                }
                 entry.Name.PlaceAt(speaker.Bubble.SpeechNameCenter);
                 entry.Group = speaker.Bubble.transform;
                 entry.Depth = speaker.Depth;

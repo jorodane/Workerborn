@@ -543,6 +543,9 @@ namespace Workerborn.Tests
             Assert.That(game.Hud.CurrentDialogue, Is.SameAs(ongoing));
             Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
             Assert.That(game.PresentedWalk, Is.Not.Null);
+            var miniMap = game.Hud.transform.Find("Normal HUD/Mini map/Map image");
+            Assert.That(miniMap.GetComponent<VillageMapView>().isActiveAndEnabled, Is.True);
+            Assert.That(miniMap.GetComponentsInParent<CanvasGroup>().All(group => group.alpha > 0f), Is.True);
             Assert.That(game.State.Minute, Is.EqualTo(780f));
 
             VillageSession.Instance.ReturnToMenu();
@@ -1110,7 +1113,18 @@ namespace Workerborn.Tests
                 }
                 return liftBubble.Rect.anchoredPosition.y + canvas.rect.yMin - Mathf.Max(Top(game.Worker), Top(fallen));
             }
-            Assert.That(BubbleGap(), Is.InRange(-5f, 50f));
+            var visibleSpeech = game.Hud.GetComponentsInChildren<SpeechBubbleView>();
+            if (visibleSpeech.Length == 0)
+                Assert.That(BubbleGap(), Is.InRange(-5f, 50f));
+            foreach (var speech in visibleSpeech)
+            {
+                var bounds = speech.Rect.rect;
+                bounds.yMin -= speech.SpaceBelow;
+                bounds.yMax += speech.SpaceAbove;
+                var min = speech.Rect.InverseTransformPoint(liftBubble.Rect.TransformPoint(liftBubble.Rect.rect.min));
+                var max = speech.Rect.InverseTransformPoint(liftBubble.Rect.TransformPoint(liftBubble.Rect.rect.max));
+                Assert.That(bounds.Overlaps(Rect.MinMaxRect(min.x, min.y, max.x, max.y)), Is.False);
+            }
             Assert.That(liftBubble.Icon.sprite, Is.SameAs(game.Hud.Library.PutDownIcon));
             Assert.That(liftBubble.Icon.sprite, Is.Not.Null);
             Assert.That(game.Targeting.CanPointAt(patient), Is.False);

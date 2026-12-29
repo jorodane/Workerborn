@@ -1,10 +1,28 @@
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace Workerborn.Tests
 {
     public sealed class InteractionPresentationTests
     {
+        [Test]
+        public void SkillClearsStackedSpeechAndUsesTheSideOrBottomAtTheScreenEdge()
+        {
+            var screen = new SpeechBubbleLayout.Area(-400, 400, -300, 300);
+            var bubbles = new List<SpeechBubbleLayout.Area>
+            {
+                new(-140, 140, 50, 130), new(-120, 120, -60, 35)
+            };
+            (float X, float Y) Place(float x) => SpeechBubbleLayout.PlaceSkill(x, 0, 68, 68, screen, bubbles);
+            Assert.That(Place(0), Is.EqualTo((0f, 138f)));
+            Assert.That(Place(290), Is.EqualTo((290f, 0f)));
+            bubbles.Add(new(-150, 180, 60, 245));
+            Assert.That(Place(0), Is.EqualTo((-192f, 0f)));
+            bubbles.Add(new(-385, 385, -70, 290));
+            Assert.That(Place(0), Is.EqualTo((0f, -146f)));
+        }
+
         [TestCase(1, 0, 240, -30)]
         [TestCase(-1, 0, -240, -30)]
         [TestCase(0, 1, 0, 90)]

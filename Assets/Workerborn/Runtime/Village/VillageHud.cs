@@ -238,7 +238,9 @@ namespace Workerborn
         {
             if (active)
             {
-                foreach (Component widget in new Component[] { characterStatus, clock, minimap,
+                if (hiddenWalkWidgets.Count != 0) return;
+                // The party still navigates during the story walk.
+                foreach (Component widget in new Component[] { characterStatus, clock,
                     eraObjective, mapSchedule, shortcutControls, itemShortcuts, shiftShortcuts })
                 {
                     if (widget == null)
@@ -406,8 +408,8 @@ namespace Workerborn
                         WindowDragHandle.KeepOnScreen(view.Rect);
             }
             UpdatePlayerOverhead();
-            UpdateNeedRemark();
             UpdateWalkOverhead();
+            UpdateNeedRemark();
             UpdateConversationThoughts();
             characterStatus?.Refresh(game.LegendPlayerName, state);
             if (state.NoticeSerial != seenNotice)
@@ -574,6 +576,15 @@ namespace Workerborn
             return null;
         }
 
+        private readonly HashSet<SpeechBubbleView> activeSpeech = new();
+        private readonly List<SpeechBubbleLayout.Area> speechBounds = new();
+
+        internal void TrackSpeech(SpeechBubbleView view, bool visible)
+        {
+            if (visible) activeSpeech.Add(view);
+            else activeSpeech.Remove(view);
+        }
+
         private void PositionSkillBubble(HarvestWorker worker)
         {
             // A fixed height in metres separates the bubble from the head at
@@ -592,9 +603,20 @@ namespace Workerborn
                 ? localOverhead.Nameplate.Rect.rect.height * .5f + localOverhead.Nameplate.HealthHeight : 0f;
             var canvas = CanvasRect.rect;
             var size = skillBubble.rect.size;
-            anchor.x = Mathf.Clamp(anchor.x, canvas.xMin + size.x * .5f, canvas.xMax - size.x * .5f);
-            anchor.y = Mathf.Min(anchor.y + clearance + 6f, canvas.yMax - size.y - 4f);
-            skillBubble.anchoredPosition = anchor - canvas.min;
+            speechBounds.Clear();
+            foreach (var bubble in activeSpeech)
+            {
+                var bounds = BoundsOnCanvas(bubble.Rect, bubble.SpaceAbove, bubble.SpaceBelow);
+                speechBounds.Add(new SpeechBubbleLayout.Area(bounds.xMin, bounds.xMax, bounds.yMin, bounds.yMax));
+            }
+            if (conversationPreview != null && conversationPreview.isActiveAndEnabled)
+            {
+                var bounds = BoundsOnCanvas(conversationPreview.Rect);
+                speechBounds.Add(new SpeechBubbleLayout.Area(bounds.xMin, bounds.xMax, bounds.yMin, bounds.yMax));
+            }
+            var screen = new SpeechBubbleLayout.Area(canvas.xMin + 4f, canvas.xMax - 4f, canvas.yMin + 4f, canvas.yMax - 4f);
+            var spot = SpeechBubbleLayout.PlaceSkill(anchor.x, anchor.y + clearance + 6f, size.x, size.y, screen, speechBounds);
+            skillBubble.anchoredPosition = new Vector2(spot.X, spot.Y) - canvas.min;
         }
 
         private void PlaceWorld(RectTransform rect, Vector3 position)

@@ -35,12 +35,10 @@ namespace Workerborn
             if (!characterSpeech.TryGetValue(speaker, out var current))
             {
                 var view = speechPool.Count > 0 ? speechPool.Pop() : CreatePlayerOverhead("");
-                view.Nameplate.gameObject.SetActive(false);
                 characterSpeech.Add(speaker, current = new CharacterSpeech { View = view });
             }
             current.Until = Time.unscaledTime + ConversationInteraction.ReadingSeconds(remark) * TitleSettingsView.SpeechDuration;
-            current.View.SetScriptedSpeech(remark);
-            LogCharacterSpeech(speaker, remark);
+            PresentCharacterSpeech(current.View, speaker, remark);
         }
 
         private void UpdateNeedRemark()
@@ -48,16 +46,16 @@ namespace Workerborn
             expiredSpeech.Clear();
             foreach (var (speaker, current) in characterSpeech)
             {
-                if (speaker == null || !speaker.isActiveAndEnabled || !game.SharesMap(speaker.StandingPosition) ||
-                    DialogueDisplaysSpeaker(speaker) || Time.unscaledTime >= current.Until)
+                if (speaker != null && speaker.isActiveAndEnabled && game.SharesMap(speaker.StandingPosition) &&
+                    !DialogueDisplaysSpeaker(speaker) && walkSpeech?.LineActor != speaker)
                 {
-                    current.View.SetScriptedSpeech(null);
-                    current.View.Position(default, false);
-                    speechPool.Push(current.View);
-                    expiredSpeech.Add(speaker);
-                    continue;
+                    if (Time.unscaledTime >= current.Until) current.View.Dismiss();
+                    PositionPlayerOverhead(current.View, speaker.StandingPosition, speaker.ConversationNamePosition, speaker: speaker);
+                    if (current.View.HasSpeech) continue;
                 }
-                PositionPlayerOverhead(current.View, speaker.StandingPosition, speaker.ConversationNamePosition, speaker: speaker);
+                current.View.ClearSpeech();
+                speechPool.Push(current.View);
+                expiredSpeech.Add(speaker);
             }
             foreach (var speaker in expiredSpeech)
                 characterSpeech.Remove(speaker);

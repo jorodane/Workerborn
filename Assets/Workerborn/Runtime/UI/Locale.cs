@@ -120,6 +120,7 @@ namespace Workerborn
             ["표시 언어"] = "Display language",
             ["변경한 설정은 바로 적용됩니다."] = "Changes take effect immediately.",
             ["국가를 선택하면 기본 언어도 바뀝니다."] = "Your country sets the default language.",
+            ["말풍선 닫기"] = "Dismiss speech bubble",
             ["말풍선 표시 시간"] = "Speech bubble duration",
             ["시간 표시"] = "Clock format",
             ["12시간제"] = "12 hour",

@@ -32,11 +32,10 @@ namespace Workerborn
             if (interaction.Invited) decideAt = Time.unscaledTime + 1.85f;
             if (speechPaper == null)
             {
-                speechPaper = speaker.transform.parent.Find("Dialogue bubble")?.GetComponent<Image>();
+                speechPaper = bubble.Backdrop;
                 if (speechPaper != null) usualPaper = speechPaper.color;
             }
             if (speechPaper != null) speechPaper.color = interaction.Invited ? new Color32(212, 249, 235, 255) : usualPaper;
-            namePlate.color = interaction.Invited ? new Color32(34, 102, 95, 255) : new Color32(46, 70, 87, 255);
         }
 
         private int AtWork(VillageState state, int who)

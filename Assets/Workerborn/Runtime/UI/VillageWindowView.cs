@@ -63,7 +63,7 @@ namespace Workerborn
         {
         }
 
-        protected static void DisableButtonSelection(Button button)
+        protected internal static void DisableButtonSelection(Button button)
         {
             var nav = button.navigation;
             nav.mode = Navigation.Mode.None;

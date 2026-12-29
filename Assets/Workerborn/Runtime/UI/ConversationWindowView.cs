@@ -9,18 +9,18 @@ namespace Workerborn
 {
     public sealed partial class ConversationWindowView : VillageWindowView, IPointerClickHandler
     {
-        [SerializeField] private TMP_Text speaker;
-        [SerializeField] private TMP_Text body;
-        [SerializeField] private RectTransform textArea;
-        [SerializeField] private RectTransform choices;
-        [SerializeField] private RectTransform navigation;
-        [SerializeField] private Button leave;
-        [SerializeField] private TMP_Text leaveLabel;
+        [SerializeField] private SpeechBubbleView bubble;
+        internal SpeechBubbleView Bubble => bubble;
+        private TMP_Text speaker => bubble.Speaker;
+        private TMP_Text body => bubble.Body;
+        private RectTransform choices => bubble.Choices;
+        private RectTransform navigation => bubble.Navigation;
+        private Button leave => bubble.Leave;
+        private GameObject jobInfo => bubble.JobInfo;
+        private Button sharing => bubble.Sharing;
         [SerializeField] private UiActionView dialogueChoice;
-        [SerializeField] private Button sharing;
         [SerializeField] private Image sharingIcon;
         [SerializeField] private Sprite unlockedIcon;
-        [SerializeField] private GameObject jobInfo;
         [SerializeField] private TMP_Text jobTitle;
         [SerializeField] private TMP_Text jobDetails;
         [SerializeField, Min(1f)] private float charactersPerSecond = 70f;
@@ -71,15 +71,11 @@ namespace Workerborn
         private int seenSequenceLine;
         private const float ChoiceHeight = 36f;
         private const float ChoiceGap = 10f;
-        private Image namePlate, bondIcon;
-        private UiHoverHint bondHint;
         private const float MinimumChoiceWidth = 142f;
         private const int MaximumChoiceColumns = 3;
         private const float ChoiceOffset = 14f;
         private const float BubbleHeadGap = 16f;
         private const float JobCardGap = 26f;
-        private const float HorizontalPadding = 21f;
-        private const float VerticalPadding = 32f;
         private const float MaximumWidth = 504f;
         internal bool WalkLineVisible => IsOpen && seenSequenceLine == interaction?.SequenceLineRevision &&
             !HasMorePages && body.maxVisibleCharacters >= pageEnd;
@@ -89,9 +85,7 @@ namespace Workerborn
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
-            leave.onClick.AddListener(Leave);
-            leave.transform.SetAsFirstSibling();
-            DisableButtonSelection(leave);
+            bubble.Bind(hud, Rect, Leave, false);
             nextPage = Instantiate(dialogueChoice, navigation);
             nextPage.Bind("다음", () => TryAdvancePage());
             DisableButtonSelection(nextPage.GetComponent<Button>());
@@ -99,9 +93,8 @@ namespace Workerborn
             goBack.Bind("돌아가기", () => TryReturnFromSmallTalk());
             DisableButtonSelection(goBack.GetComponent<Button>());
             choices.anchorMin = choices.anchorMax = new Vector2(.5f, 0);
-            navigation.anchorMin = navigation.anchorMax = new Vector2(.5f, 1);
-            choices.anchoredPosition = navigation.anchoredPosition = Vector2.zero;
-            choices.pivot = navigation.pivot = new Vector2(.5f, .5f);
+            choices.anchoredPosition = Vector2.zero;
+            choices.pivot = new Vector2(.5f, .5f);
             previousAnswers = Pager("◀", -1);
             nextAnswers = Pager("▶", 1);
             answerCounter = Instantiate(body, choices);
@@ -113,22 +106,7 @@ namespace Workerborn
             answerCounter.rectTransform.anchorMin = answerCounter.rectTransform.anchorMax = new Vector2(.5f, .5f);
             answerCounter.rectTransform.sizeDelta = new Vector2(74, 32);
             answerCounter.gameObject.SetActive(false);
-            Round(leave, hud.Library.closeGlyph, "대화 끝내기", new Color32(204, 84, 66, 255));
-            Round(goBack.GetComponent<Button>(), hud.Library.backGlyph, "돌아가기", new Color32(64, 115, 128, 255));
-            namePlate = VillageUiElements.Panel("Name plate", speaker.transform.parent, 12, -15, 110, 36,
-                new Color32(46, 70, 87, 255), false);
-            namePlate.transform.SetSiblingIndex(speaker.transform.GetSiblingIndex());
-            Bevel(namePlate);
-            speaker.alignment = TextAlignmentOptions.Left;
-            speaker.enableAutoSizing = true;
-            speaker.fontSizeMin = 12;
-            speaker.fontSizeMax = 18;
-            speaker.textWrappingMode = TextWrappingModes.NoWrap;
-            speaker.margin = Vector4.zero;
-            speaker.rectTransform.anchorMin = speaker.rectTransform.anchorMax = Vector2.up;
-            speaker.rectTransform.pivot = new Vector2(0, .5f);
-            bondIcon = VillageUiElements.Panel("Relationship", speaker.transform.parent, 0, 0, 24, 24, Color.white);
-            bondHint = bondIcon.gameObject.AddComponent<UiHoverHint>();
+            bubble.Round(goBack.GetComponent<Button>(), hud.Library.backGlyph, "돌아가기", new Color32(64, 115, 128, 255));
             Bevel(nextPage.GetComponent<Image>());
             lockedIcon = sharingIcon.sprite;
             sharing.onClick.AddListener(() =>
@@ -151,54 +129,9 @@ namespace Workerborn
                 control.gameObject.SetActive(false);
                 return control;
             }
-
-            void Round(Button button, Sprite glyph, string hint, Color color)
-            {
-                var image = button.GetComponent<Image>();
-                image.sprite = hud.Library.roundButton;
-                image.type = Image.Type.Simple;
-                image.color = color;
-                var label = button == leave ? leaveLabel : button.GetComponentInChildren<TMP_Text>(true);
-                label.enabled = false;
-                label.text = hint;
-                var icon = VillageUiElements.Panel("Symbol", button.transform, 0, 0, 17, 17, Color.white, false);
-                icon.sprite = glyph;
-                icon.preserveAspect = true;
-                var rect = icon.rectTransform;
-                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
-                rect.anchoredPosition = Vector2.up * 2;
-                var tip = button.GetComponent<UiHoverHint>() ?? button.gameObject.AddComponent<UiHoverHint>();
-                tip.Text = hint;
-            }
         }
 
-        private void Bevel(Image image)
-        {
-            image.sprite = Hud.Library.replyPlate;
-            image.type = Image.Type.Sliced;
-#if UNITY_2021_1_OR_NEWER
-            image.pixelsPerUnitMultiplier = 2.2f;
-#endif
-        }
-
-        private void LayoutHeading(float free)
-        {
-            int who = systemNotice || interaction.IsPeer || npc.IsRemotePlayer || interaction.HasSequence &&
-                interaction.LineActor == Game.Worker ? -1 : NeighbourNote.Index(speaker.text);
-            float extra = who >= 0 ? 57 : 30;
-            float width = Mathf.Clamp(speaker.preferredWidth + extra + 2, 80, Mathf.Max(80, free - 22));
-            if (npc.Role == VillageRole.Guide && !systemNotice)
-                namePlate.color = new Color32(58, 91, 109, 255);
-            namePlate.rectTransform.sizeDelta = new Vector2(width, 36);
-            speaker.rectTransform.anchoredPosition = new Vector2(27, -1);
-            speaker.rectTransform.sizeDelta = new Vector2(width - extra, 28);
-            bondIcon.gameObject.SetActive(who >= 0);
-            if (who < 0) return;
-            var note = Game.State.Neighbours[who];
-            Hud.Library.ShowBond(bondIcon, note.Bond);
-            bondHint.Text = $"{speaker.text}  ·  {note.Relation}";
-            bondIcon.rectTransform.anchoredPosition = new Vector2(width - 23, 11);
-        }
+        private void Bevel(Image image) => bubble.Bevel(image);
 
         internal string SharingHint(Vector2 pointer)
         {
@@ -284,6 +217,7 @@ namespace Workerborn
             else if (page < pageCount)
             {
                 page++;
+                bubble.BeginLine();
                 MeasurePage(restart: true);
             }
             else if (passage + 1 < passages.Length)
@@ -360,6 +294,7 @@ namespace Workerborn
 
         private void DisplayPassage(int index)
         {
+            bubble.BeginLine();
             passage = index;
             page = pageCount = 1;
             body.pageToDisplay = 1;
@@ -445,9 +380,9 @@ namespace Workerborn
                 choiceWidth += PreferredChoiceWidth(replies[i].GetComponent<RectTransform>(), MaximumWidth) + (i == 0 ? 0f : ChoiceGap);
             for (int i = desiredColumns; i < replyCount; i++)
                 choiceWidth = Mathf.Max(choiceWidth, PreferredChoiceWidth(replies[i].GetComponent<RectTransform>(), MaximumWidth));
-            float bubbleWidth = Mathf.Clamp(Mathf.Max(preferredTextWidth + HorizontalPadding * 2f, choiceWidth), 358f, MaximumWidth);
+            float bubbleWidth = Mathf.Clamp(Mathf.Max(preferredTextWidth + SpeechBubbleView.HorizontalPadding * 2f, choiceWidth), 358f, MaximumWidth);
             float width = Mathf.Clamp(space.width - 24f, 1f, Hud.Recommending ? 490f : bubbleWidth);
-            float availableTextWidth = Mathf.Max(1f, width - HorizontalPadding * 2f);
+            float availableTextWidth = Mathf.Max(1f, width - SpeechBubbleView.HorizontalPadding * 2f);
             if (textWidth != availableTextWidth)
             {
                 textWidth = availableTextWidth;
@@ -456,11 +391,11 @@ namespace Workerborn
             float replyHeight = ArrangeChoices(width, layout: false);
             float jobHeight = jobInfo.activeSelf ? ((RectTransform)jobInfo.transform).rect.height + JobCardGap : 0f;
             float below = 0;
-            float proseHeight = VerticalPadding * 2f + textHeight;
+            float proseHeight = SpeechBubbleView.VerticalPadding * 2f + textHeight;
             float height = Mathf.Min(proseHeight, Mathf.Max(1f, space.height - replyHeight - jobHeight - below - 32f));
             Rect.sizeDelta = new Vector2(width, height);
-            textArea.offsetMin = new Vector2(HorizontalPadding, VerticalPadding);
-            textArea.offsetMax = new Vector2(-HorizontalPadding, -VerticalPadding);
+            bubble.SpaceBelow = replyHeight;
+            bubble.Animate(Rect.sizeDelta);
 
             float left = space.xMin + width * .5f + 10f;
             float right = space.xMax - width * .5f - 10f;
@@ -527,7 +462,7 @@ namespace Workerborn
         private void LayoutChoices()
         {
             if (Hud.Recommending) Hud.PlaceRecommendation(Rect);
-            ArrangeChoices(Rect.rect.width, true);
+            bubble.SpaceBelow = ArrangeChoices(Rect.rect.width, true);
             float x = Rect.rect.width * .5f - 12;
             foreach (var control in visibleNavigation)
             {
@@ -543,7 +478,12 @@ namespace Workerborn
                 ((RectTransform)sharing.transform).anchoredPosition = new Vector2(x - Rect.rect.width * .5f - 13, -4);
                 x -= 31;
             }
-            LayoutHeading(x + Rect.rect.width * .5f);
+            var actor = interaction.LineActor;
+            var subject = actor != null ? actor.GetComponent<VillageInteractable>() : npc;
+            bool resident = !systemNotice && !interaction.IsPeer && actor != Game.Worker &&
+                subject != null && !subject.IsRemotePlayer;
+            bubble.LayoutHeading(x + Rect.rect.width * .5f, Game.State, resident,
+                resident && subject.Role == VillageRole.Guide, interaction.Invited);
             if (jobInfo.activeSelf)
                 ((RectTransform)jobInfo.transform).anchoredPosition = Vector2.up * JobCardGap;
         }

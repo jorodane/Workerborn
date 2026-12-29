@@ -55,6 +55,7 @@ namespace Workerborn
         public UiActionView ActionButton => actionButton;
         public UiListRow ListRow => listRow;
         public PlayerOverheadView PlayerOverhead => playerOverhead;
+        internal SpeechBubbleView SpeechBubble => ((ConversationWindowView)Find("conversation")).Bubble;
         internal ConversationThoughtView ConversationThought => conversationThought;
         internal ConversationPreviewView ConversationPreview => conversationPreview;
         public VillageChatView Chat => chat;

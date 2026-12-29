@@ -713,6 +713,8 @@ namespace Workerborn.Tests
                     Assert.That(conversation.TryAdvanceLine(out var actor, out _), Is.True);
                     Assert.That(actor, Is.SameAs(expected));
                     panel.Refresh();
+                    if (previousX.HasValue)
+                        Assert.That(panel.Rect.localScale.y, Is.LessThan(1f), "A speaker change with identical text still animates.");
                     yield return null;
                     Vector3 point = expected == resident ? merchant.NamePosition : game.PlayerActor.NamePosition;
                     Assert.That(PickupNames.TryProject(game, game.Hud.CanvasRect, expected.StandingPosition,
@@ -2816,7 +2818,7 @@ namespace Workerborn.Tests
             Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(11));
             Assert.That(inventory.GetComponentsInChildren<Button>(true).Any(button => button.name == "Minimize"), Is.False);
             Assert.That(inventory.GetComponentsInChildren<ItemShortcutSlotView>(true), Is.Empty);
-            var speechBackdrop = game.Hud.Library.PlayerOverhead.transform.Find("Speech bubble").GetComponent<Image>();
+            var speechBackdrop = game.Hud.Library.SpeechBubble.Backdrop;
             var backdrops = inventory.GetComponentsInChildren<Image>(true).Where(image => image.name == "Bubble background").ToArray();
             Assert.That(backdrops, Has.Length.EqualTo(2));
             foreach (var backdrop in backdrops)
@@ -4723,7 +4725,7 @@ namespace Workerborn.Tests
             var openingContent = (RectTransform)dialogue.transform.Find("Opening content");
             Assert.That(openingContent.anchoredPosition.y, Is.LessThan(0f));
             var bubble = openingContent.Find("Dialogue bubble").GetComponent<Image>();
-            var speech = game.Hud.Library.PlayerOverhead.transform.Find("Speech bubble").GetComponent<Image>();
+            var speech = game.Hud.Library.SpeechBubble.Backdrop;
             Assert.That(bubble.sprite, Is.SameAs(speech.sprite));
             Assert.That(bubble.type, Is.EqualTo(Image.Type.Sliced));
             Assert.That(openingContent.Find("Speech tail"), Is.Null);
@@ -4733,7 +4735,7 @@ namespace Workerborn.Tests
             Assert.That(openingContent.Find("Dialogue navigation").GetComponent<RectTransform>().anchorMin.y, Is.EqualTo(1f));
             Assert.That(speaker.pivot.y, Is.EqualTo(.5f));
             var line = dialogue.GetComponentsInChildren<TMP_Text>().Single(text => text.name == "Dialogue");
-            var chatLine = speech.GetComponentInChildren<TMP_Text>(true);
+            var chatLine = game.Hud.Library.SpeechBubble.Body;
             var ambientLine = game.Hud.Library.ConversationPreview.GetComponentsInChildren<TMP_Text>(true)
                 .Single(text => text.name == "Current line");
             foreach (var spokenLine in new[] { line, ambientLine })
@@ -6128,7 +6130,7 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator AWorldSpeechBubbleKeepsItsOwnNameOnTheRimAboveOtherNames()
+        public IEnumerator NearbySpeechUsesTheDialogueHeadingAndDismissesLocally()
         {
             var farmer = game.FindInteraction(VillageRole.Farmer);
             var resident = farmer.GetComponent<HarvestWorker>();
@@ -6140,13 +6142,47 @@ namespace Workerborn.Tests
             var names = game.Hud.GetComponentInChildren<PickupNames>();
             var speech = names.GetComponentsInChildren<PlayerOverheadView>()
                 .Single(view => view.HasSpeech && view.GetComponentsInChildren<TMP_Text>().Any(label => label.text == line));
-            var caption = names.GetComponentsInChildren<WorldNameplateView>().Single(view => view.Subject == farmer);
-            var playerCaption = names.GetComponentsInChildren<PlayerOverheadView>().Single(view => view.HasDetachedName).Nameplate;
-            Assert.That(caption.transform.GetSiblingIndex(), Is.GreaterThan(speech.transform.GetSiblingIndex()));
+            var view = speech.GetComponentInChildren<SpeechBubbleView>();
+            Assert.That(view.Backdrop.sprite, Is.SameAs(game.Hud.Library.SpeechBubble.Backdrop.sprite));
+            Assert.That(view.Speaker.text, Is.EqualTo(farmer.DisplayName));
+            Assert.That(view.transform.Find("Relationship").gameObject.activeSelf,
+                Is.EqualTo(NeighbourNote.Index(farmer.DisplayName) >= 0));
+            Assert.That(view.Leave.isActiveAndEnabled, Is.True);
+            Assert.That(view.Sharing.gameObject.activeInHierarchy, Is.False);
+            Assert.That(names.GetComponentsInChildren<WorldNameplateView>().Any(label => label.Subject == farmer), Is.False);
+            var playerCaption = names.GetComponentsInChildren<PlayerOverheadView>().Single(item => item.HasDetachedName).Nameplate;
             Assert.That(playerCaption.transform.GetSiblingIndex(), Is.LessThan(speech.transform.GetSiblingIndex()));
-            var frame = (RectTransform)speech.transform.Find("Speech bubble");
-            var center = caption.Rect.TransformPoint(caption.Rect.rect.center);
-            Assert.That(frame.InverseTransformPoint(center).y, Is.InRange(frame.rect.yMax - 4f, frame.rect.yMax + .1f));
+            var before = game.Hud.CurrentDialogue;
+            view.Leave.onClick.Invoke();
+            yield return Until(() => !speech.HasSpeech, 1f);
+            Assert.That(game.Hud.CurrentDialogue, Is.SameAs(before));
+        }
+
+        [UnityTest]
+        public IEnumerator ACancelableSkillClearsTheSpeakersTextAndControls()
+        {
+            game.Hud.SayNearbyCharacter(game.Worker, "여기서 조금만 더 기다려 줘.");
+            int canceled = 0;
+            game.Hud.ShowActionBubble(this, game.Hud.Library.PutDownIcon, () => canceled++);
+            try
+            {
+                yield return new WaitForSecondsRealtime(.35f);
+                var bubble = game.Hud.GetComponentsInChildren<SpeechBubbleView>().Single(view => view.Body.text.StartsWith("여기서"));
+                var skill = game.Hud.GetComponentInChildren<SkillBalloonView>();
+                var min = (Vector2)bubble.Rect.InverseTransformPoint(skill.Rect.TransformPoint(skill.Rect.rect.min));
+                var max = (Vector2)bubble.Rect.InverseTransformPoint(skill.Rect.TransformPoint(skill.Rect.rect.max));
+                var bounds = bubble.Rect.rect;
+                bounds.yMax += bubble.SpaceAbove;
+                Assert.That(bounds.Overlaps(Rect.MinMaxRect(min.x, min.y, max.x, max.y)), Is.False);
+                Assert.That(game.Targeting.UiAt(Center(skill.transform)).GetComponentInParent<SkillBalloonView>(), Is.SameAs(skill));
+                skill.GetComponent<Button>().onClick.Invoke();
+                Assert.That(canceled, Is.EqualTo(1));
+                Assert.That(bubble.isActiveAndEnabled, Is.True);
+            }
+            finally
+            {
+                game.Hud.HideActionBubble(this);
+            }
         }
 
         [UnityTest]
@@ -6161,9 +6197,9 @@ namespace Workerborn.Tests
             var historyViewport = chat.GetComponentInChildren<ScrollRect>().viewport;
             var recent = chat.GetComponentsInChildren<TMP_Text>(true).Single(text => text.name == "Recent messages");
             var overhead = UnityEngine.Object.FindFirstObjectByType<PlayerOverheadView>(FindObjectsInactive.Include);
-            var texts = overhead.GetComponentsInChildren<TMP_Text>(true);
-            var bubble = texts.Single(text => text.name == "Speech");
-            var speechFrame = (RectTransform)overhead.transform.Find("Speech bubble");
+            var speech = overhead.GetComponentInChildren<SpeechBubbleView>(true);
+            var bubble = speech.Body;
+            var speechFrame = speech.Rect;
             var label = overhead.Nameplate.GetComponentsInChildren<TMP_Text>(true).Single(text => text.text == game.LegendPlayerName);
             Assert.That(inputFrame.alpha, Is.Zero);
             Assert.That(historyFrame.enabled, Is.False);

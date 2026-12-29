@@ -65,10 +65,10 @@ namespace Workerborn
             shiftButton.onClick.AddListener(() => shiftLatched = !shiftLatched);
         }
 
-        private Rect BoundsOnCanvas(RectTransform content)
+        private Rect BoundsOnCanvas(RectTransform content, float above = 0f, float below = 0f)
         {
-            Vector2 min = CanvasRect.InverseTransformPoint(content.TransformPoint(content.rect.min));
-            Vector2 max = CanvasRect.InverseTransformPoint(content.TransformPoint(content.rect.max));
+            Vector2 min = CanvasRect.InverseTransformPoint(content.TransformPoint(content.rect.min - Vector2.up * below));
+            Vector2 max = CanvasRect.InverseTransformPoint(content.TransformPoint(content.rect.max + Vector2.up * above));
             return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
         }
 

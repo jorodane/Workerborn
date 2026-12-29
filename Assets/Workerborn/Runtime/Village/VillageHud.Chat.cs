@@ -34,9 +34,7 @@ namespace Workerborn
         internal PlayerOverheadView CreatePlayerOverhead(string playerName)
         {
             var overhead = Instantiate(library.PlayerOverhead, pickupNames != null ? pickupNames.transform : transform);
-            overhead.SetName(playerName);
-            if (!string.IsNullOrEmpty(playerName))
-                overhead.SeparateNameplate();
+            overhead.Bind(game, this, playerName);
             return overhead;
         }
 
@@ -80,27 +78,22 @@ namespace Workerborn
             {
                 if (walkOverhead != null && walkSpeech != null)
                 {
-                    walkOverhead.SetScriptedSpeech(null);
-                    walkOverhead.Position(default, false);
+                    walkOverhead.ClearSpeech();
                 }
                 walkSpeech = null;
                 return;
             }
 
             if (walkOverhead == null)
-            {
                 walkOverhead = CreatePlayerOverhead(string.Empty);
-                walkOverhead.Nameplate.gameObject.SetActive(false);
-            }
             if (walkSpeech != speech || walkSpeechRevision != speech.SequenceLineRevision)
             {
                 walkSpeech = speech;
                 walkSpeechRevision = speech.SequenceLineRevision;
-                walkOverhead.SetScriptedSpeech(speech.Line);
-                LogCharacterSpeech(speech.LineActor, speech.Line);
+                PresentCharacterSpeech(walkOverhead, speech.LineActor, speech.Line);
             }
             var actor = speech.LineActor;
-            PositionPlayerOverhead(walkOverhead, actor.StandingPosition, actor.ConversationNamePosition + Vector3.up * .25f, speaker: actor);
+            PositionPlayerOverhead(walkOverhead, actor.StandingPosition, actor.ConversationNamePosition, speaker: actor);
         }
 
         internal void ShowChat(string speakerId, string speaker, string message, bool local)
@@ -110,7 +103,7 @@ namespace Workerborn
                 localOverhead?.Say(message);
         }
 
-        private void LogCharacterSpeech(HarvestWorker speaker, string message)
+        private void PresentCharacterSpeech(PlayerOverheadView view, HarvestWorker speaker, string message)
         {
             if (speaker == null || string.IsNullOrWhiteSpace(message))
                 return;
@@ -118,6 +111,7 @@ namespace Workerborn
                 speaker.HasPlayerOwner ? speaker.PlayerId : ConversationSnapshot.NpcPrefix + speaker.CharacterId;
             string name = speaker == game.Worker ? game.LegendPlayerName :
                 speaker.TryGetComponent<VillageInteractable>(out var npc) ? npc.DisplayName : "일꾼";
+            view.SetScriptedSpeech(speaker, name, message);
             chat?.Append(name, message, id);
             GameAudio.Speak(name, message);
         }
