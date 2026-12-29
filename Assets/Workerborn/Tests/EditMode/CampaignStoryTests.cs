@@ -80,6 +80,27 @@ namespace Workerborn.Tests
             return rules;
         }
 
+        [Test]
+        public void WalkingChecksTheWholeLegButAllowsWarmthAndEscape()
+        {
+            var rules = FireRules();
+            rules.IgnitionRecipes[0].scale = 1.5f;
+            var state = PrepareFire(rules, new FirePoint(12, 10));
+            bool Unsafe(float start, float end, float z) => state.WalkFireHazard(
+                new FirePoint(start, z), new FirePoint(end, z), .25f, out _, out _);
+
+            Assert.That(Unsafe(9, 15, 10.8f), Is.True);
+            Assert.That(Unsafe(9, 15, 11), Is.False);
+            Assert.That(Unsafe(12, 12, 10), Is.True);
+            Assert.That(Unsafe(12.2f, 15, 10), Is.False);
+            Assert.That(Unsafe(12.2f, 9, 10), Is.True);
+            Assert.That(Unsafe(9, 11, 10), Is.False);
+            var world = state.ExportWorld();
+            world.fires = new[] { new HeatSource { point = new FirePoint(12, 10), recipe = "campfire", expiresAt = state.WorldMinute } };
+            state.ApplyWorld(world);
+            Assert.That(Unsafe(9, 15, 10), Is.False);
+        }
+
         internal static VillageState PrepareFire(VillageRules rules, FirePoint point)
         {
             rules.Story.startingGoods = Array.Empty<MaterialRequirement>();

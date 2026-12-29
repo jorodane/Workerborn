@@ -17,6 +17,9 @@ namespace Workerborn
         private bool catchingUp;
         private float nextRouteCheck;
 
+        internal bool WalkingInDialogue(HarvestWorker member) =>
+            member != worker && (walkParty.Contains(member) || hud?.CurrentDialogue?.Partner == member);
+
         internal bool RunningWithParty(HarvestWorker traveler) => catchingUp && traveler != worker &&
             walkParty.Contains(traveler) && !HoldingWalk(traveler);
 

@@ -1268,6 +1268,7 @@ namespace Workerborn
 
         private void UpdateMovement()
         {
+            if (SteerAroundDialogueFire()) return;
             if (mountedApproach is { } work && !CanRideToWork(work))
             {
                 Cancel();
@@ -1690,6 +1691,7 @@ namespace Workerborn
             StopStandingTurn();
             StopEating();
             followingDialogue = false;
+            afterFireDetour = null;
             manualMoving = false;
             walkPath = false;
             if (cropTarget != null)

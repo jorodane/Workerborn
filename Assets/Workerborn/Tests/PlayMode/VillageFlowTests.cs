@@ -874,6 +874,51 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator AFireLitDuringDialogueDivertsBothWalkersAndTheyStillReachTheDestination()
+        {
+            var target = game.FindInteraction(VillageRole.Farmer);
+            var leader = target.GetComponent<HarvestWorker>();
+            var player = game.Worker;
+            Vector3 start = player.StandingPosition;
+            Vector3 end = NearbyDestination(9f, direct: true);
+            Vector3 heading = Vector3.ProjectOnPlane(end - start, Vector3.up).normalized;
+            Assert.That(leader.WarpTo(start + heading * 2.6f), Is.True);
+            leader.CommandMove(end, walk: true);
+            target.RequestInteraction(player);
+            yield return Until(() => game.Hud.IsSpeakingWith(target) && player.IsWalking, 4f);
+
+            // Change the live world after both agents have committed to
+            // their paths. This fire has no obstacle or physics collider.
+            var state = game.State;
+            var recipe = state.Rules.IgnitionRecipes[0];
+            var mid = Vector3.Lerp(leader.StandingPosition, end, .5f);
+            var record = state.ExportWorld();
+            var fire = new FirePoint(mid.x, mid.z);
+            record.fires = new[] { new HeatSource
+                { recipe = recipe.id, point = fire, expiresAt = state.WorldMinute + 60 } };
+            state.ApplyWorld(record);
+
+            float deadline = Time.time + 10f;
+            while (Time.time < deadline)
+            {
+                CheckClear(player);
+                CheckClear(leader);
+                if (leader.InReach(end, .25f) && player.InReach(end, target.InteractionDistance + .3f)) break;
+                yield return null;
+            }
+            Assert.That(leader.InReach(end, .25f), Is.True);
+            Assert.That(player.InReach(end, target.InteractionDistance + .3f), Is.True);
+            Assert.That(game.Hud.IsSpeakingWith(target), Is.True);
+
+            void CheckClear(HarvestWorker actor)
+            {
+                Vector3 position = actor.StandingPosition;
+                Assert.That(new FirePoint(position.x, position.z).Within(fire, recipe.ContactRadius), Is.False);
+                Assert.That(actor.CharacterState.BurningSeconds, Is.Zero);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator QuestWalkResumesTheUnreadLineAndWaitsForBothCharactersAtItsCheckpoints()
         {
             var farmer = game.FindInteraction(VillageRole.Farmer);

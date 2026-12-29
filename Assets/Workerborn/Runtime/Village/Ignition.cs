@@ -12,6 +12,7 @@ namespace Workerborn
         public int initialMinutes = 240, fuelMinutes = 90, maximumMinutes = 1440;
         internal string Fuel => string.IsNullOrEmpty(fuel) ? material : fuel;
         public float radius = 4.5f, scale = 1f;
+        internal float ContactRadius => Math.Min(radius, .38f * scale);
         public float threshold = .8f, gain = .055f, decay = .115f;
         public float duration = 12f, sustain = 2f, overtime = 2f;
         internal bool Valid => !string.IsNullOrWhiteSpace(id) && !string.IsNullOrWhiteSpace(title) &&
@@ -171,6 +172,33 @@ namespace Workerborn
             return Result(true, "밤을 무사히 넘겼다.", false);
         }
 
+        // Test the swept body, including the middle of a long NavMesh edge.
+        // A newly lit fire may already overlap the walker. Allow escape only
+        // when the whole segment moves away from the centre.
+        internal bool WalkFireHazard(FirePoint from, FirePoint to, float clearance,
+            out FirePoint centre, out float radius)
+        {
+            centre = default;
+            radius = 0f;
+            float dx = to.x - from.x, dz = to.z - from.z;
+            float length2 = dx * dx + dz * dz;
+            float nearest = float.PositiveInfinity;
+            foreach (var fire in fires)
+            {
+                if (!IsLit(fire) || Rules.Recipe(fire.recipe) is not { } recipe) continue;
+                float reach = recipe.ContactRadius + clearance;
+                float projection = dx * (fire.point.x - from.x) + dz * (fire.point.z - from.z);
+                if (length2 > 0 && projection <= 0) continue;
+                float t = length2 > 0 ? Math.Min(1f, projection / length2) : 0f;
+                if (t >= nearest || !new FirePoint(from.x + t * dx, from.z + t * dz).Within(fire.point, reach))
+                    continue;
+                nearest = t;
+                centre = fire.point;
+                radius = reach;
+            }
+            return radius > 0f;
+        }
+
         internal bool IsLit(HeatSource fire) => fire.expiresAt > WorldMinute;
         internal int RemainingMinutes(HeatSource fire) => Math.Max(0, (int)Math.Ceiling(fire.expiresAt - WorldMinute));
 
@@ -219,7 +247,7 @@ namespace Workerborn
                     var recipe = world.Rules.Recipe(fire.recipe);
                     if (!world.IsLit(fire) || !point.Within(fire.point, recipe.radius)) continue;
                     nearby = true;
-                    touching |= point.Within(fire.point, .38f * recipe.scale);
+                    touching |= point.Within(fire.point, recipe.ContactRadius);
                 }
             RestedSeconds = Math.Max(0, RestedSeconds - seconds);
             if (touching) BurningSeconds = 4f;

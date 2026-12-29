@@ -14,6 +14,8 @@ namespace Workerborn
         private VillageBuildingDoor dialogueDoor;
         private NavMeshPath leftDialoguePath, rightDialoguePath;
         private bool followingDialogue;
+        private Vector3? afterFireDetour;
+        private NavMeshPath firePath;
         private float nextDialoguePath;
         private Vector3 dialogueHeading;
         private float dialogueFollowGap;
@@ -131,7 +133,7 @@ namespace Workerborn
             }
             if (followingDialogue)
                 walkPath = !moving || partner.IsWalking;
-            if (Time.time < nextDialoguePath || IsEating || IsStandingUp || CarriedLogs > 0 || IsResting ||
+            if (afterFireDetour.HasValue || Time.time < nextDialoguePath || IsEating || IsStandingUp || CarriedLogs > 0 || IsResting ||
                 Action != WorkerAction.Idle && Action != WorkerAction.Sitting && !followingDialogue)
                 return;
 
@@ -230,6 +232,12 @@ namespace Workerborn
 
             point = hit.position;
             float distance = PathLength(path);
+            if (AvoidWalkFires)
+            {
+                if (CrossesFire(point, point, out _, out _)) return float.PositiveInfinity;
+                // Prefer either clear side before routing around a fire.
+                if (CrossesFire(path)) distance += ConversationRange;
+            }
             // Keep the current side when both routes are almost equally short.
             if (followingDialogue && agent.hasPath && (agent.destination - point).sqrMagnitude < 1f)
                 distance -= .3f;
@@ -255,6 +263,88 @@ namespace Workerborn
             agent.speed = DialogueTravelSpeed();
             agent.isStopped = false;
             Action = WorkerAction.Moving;
+            SteerAroundDialogueFire();
+        }
+
+        private bool AvoidWalkFires => village?.State?.Fires.Count > 0 && village.ExposedToFire(StandingPosition);
+
+        private bool CrossesFire(Vector3 from, Vector3 to, out FirePoint centre, out float radius) =>
+            village.State.WalkFireHazard(new FirePoint(from.x, from.z), new FirePoint(to.x, to.z),
+                Mathf.Max(.25f, agent.radius), out centre, out radius);
+
+        private bool CrossesFire(NavMeshPath path)
+        {
+            Vector3 from = agent.nextPosition;
+            foreach (Vector3 corner in path.corners)
+            {
+                if ((corner - from).sqrMagnitude > .0001f && CrossesFire(from, corner, out _, out _))
+                    return true;
+                from = corner;
+            }
+            return false;
+        }
+
+        // Both the guide and the followers can be steered off their planned
+        // line by another agent. Check the current leg even between replans.
+        private bool SteerAroundDialogueFire()
+        {
+            if (agent.pathPending) return false;
+            if (afterFireDetour is Vector3 goal && (!agent.hasPath || agent.remainingDistance <= agent.stoppingDistance + .15f))
+            {
+                afterFireDetour = null;
+                if (!agent.CalculatePath(goal, firePath) || firePath.status != NavMeshPathStatus.PathComplete ||
+                    !agent.SetPath(firePath))
+                {
+                    Cancel();
+                    return true;
+                }
+            }
+            if (!agent.hasPath || village == null ||
+                !(followingDialogue || dialogueDoor != null || village.WalkingInDialogue(this)) || !AvoidWalkFires)
+                return false;
+
+            Vector3 start = agent.nextPosition;
+            Vector3 next = agent.steeringTarget;
+            if (!CrossesFire(start, next, out var fire, out var clearance) &&
+                !CrossesFire(start, start + agent.desiredVelocity * .25f, out fire, out clearance))
+                return afterFireDetour.HasValue;
+            Vector3 centre = new(fire.x, start.y, fire.z);
+            Vector3 forward = Vector3.ProjectOnPlane(next - start, Vector3.up).normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, forward);
+            Vector3 destination = afterFireDetour ?? agent.destination;
+            firePath ??= new NavMeshPath();
+            // A checkpoint itself can be occupied by a new fire. Finish
+            // just outside it rather than circling an unreachable goal.
+            if (new FirePoint(destination.x, destination.z).Within(fire, clearance))
+            {
+                Vector3 near = centre + (start - centre).normalized * (clearance + .12f);
+                afterFireDetour = null;
+                if (!TrySafeLeg(near)) Cancel();
+                return true;
+            }
+
+            // Check both flanks. When starting too close to cut directly
+            // across to one side, step back and out first.
+            float width = clearance + .45f;
+            float sign = Vector3.Dot(start - centre, side) < 0 ? -1f : 1f;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 flank = centre + side * (sign * width) - forward * (i < 2 ? 0f : width);
+                sign = -sign;
+                if (!TrySafeLeg(flank)) continue;
+                afterFireDetour = destination;
+                return true;
+            }
+            // A blocked passage is safer to retry than to walk through.
+            Cancel();
+            return true;
+
+            bool TrySafeLeg(Vector3 desired) =>
+                NavMesh.SamplePosition(village.SurfacePosition(desired.x, desired.z), out var hit, .4f, agent.areaMask) &&
+                SharesMap(hit.position) && !InReach(hit.position, .25f) &&
+                !CrossesFire(hit.position, hit.position, out _, out _) &&
+                agent.CalculatePath(hit.position, firePath) && firePath.status == NavMeshPathStatus.PathComplete &&
+                !CrossesFire(firePath) && agent.SetPath(firePath);
         }
 
         private float DialogueTravelSpeed()

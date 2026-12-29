@@ -97,6 +97,9 @@ namespace Workerborn
             return person.CharacterState.ExpectedThermalComfort(TemperatureAt(point), indoors, warming);
         }
 
+        internal bool ExposedToFire(Vector3 point) =>
+            InteriorAt(point.x, point.z) == null && rebirthZone?.Contains(point.x, point.z) != true;
+
         private void UpdateNeeds(HarvestWorker person, VillageFacilityStock[] stocks)
         {
             var state = person.CharacterState;
@@ -113,7 +116,7 @@ namespace Workerborn
                 }
             state.UpdateThermalComfort(TemperatureAt(point), indoors, warming);
             state.UpdateFireEffects(State, new FirePoint(point.x, point.z), person.Action == WorkerAction.Sitting,
-                !indoors && rebirthZone?.Contains(point.x, point.z) != true, needsSeconds);
+                ExposedToFire(point), needsSeconds);
             state.ClearSharedReserves();
             foreach (var rule in state.Rules.Needs.needs ?? Array.Empty<CharacterNeedRule>())
             {
