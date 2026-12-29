@@ -80,6 +80,7 @@
 - 업기 전환이 끝나면 업는 쪽에는 상체만 남긴다. 혼자 걸을 때와 업고 걸을 때 모두 발과 골반은 이동 클립을 따른다. 착지 미리보기는 저장한 자세로 형상을 복사한 직후 현재 자세를 복원한다.
 - 움직이는 대상에 필요한 시선, 손과 발의 접촉은 같은 그래프 안에서 처리한다. 줄, 찌, 낚싯대의 휨, 용기 안의 수량과 물줄기는 소품 표현이다.
 - 단검의 손잡이 이동은 FBX의 `hand_R/Weapon_Target_Hand_R`에 기록돼 있다. 별도 장비가 붙는 소켓이므로 FBX 편집 시 유지한다.
-- `Tests/validate_action_clips.py`는 Blender에서 원본 도끼 클립의 날 방향과 타격 시점, 자체 제작한 동작의 반복 경계, 업기 자세와 손목 이동을 확인한다. Unity 리타기팅 이후의 모습은 EditMode의 `CharacterAuthoringTests`와 PlayMode의 `VillageFlowTests`, `ContentWorldTests`에서 추가로 확인한다.
+- 자체 제작 FBX의 Rig는 `Humanoid`와 `Copy From Other Avatar`를 사용한다. 원본은 `P09_Body`의 아바타다. 각 `.fbx.meta`에 원본 참조와 함께 `humanDescription`의 인체 본 매핑과 기준 자세가 저장돼야 한다. 두 목록이 비어 있으면 Unity에서 `No human bone found` 오류가 발생한다.
+- `Tests/validate_action_clips.py`는 Blender와 PyYAML을 사용해 P09 매핑과 FBX 본 계층, 원본 도끼 클립의 날 방향과 타격 시점, 자체 제작한 동작의 반복 경계, 업기 자세와 손목 이동을 확인한다. Unity 리타기팅 이후의 모습은 EditMode의 `CharacterAuthoringTests`와 PlayMode의 `VillageFlowTests`, `ContentWorldTests`에서 추가로 확인한다.
 
 이전 v5 검수 화면은 당시의 코드 기반 동작을 기록한 자료다. 현재 클립과 비교하려면 이 문서의 연결 위치를 기준으로 삼는다.

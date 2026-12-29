@@ -1,18 +1,21 @@
 """Run with blender -b --factory-startup --python-exit-code 1 -P Tests/validate_action_clips.py.
 
-Check the exported takes themselves, before Unity's Humanoid retargeting.
+Requires PyYAML in Blender. Check FBX takes and avatar mappings before Unity retargeting.
 """
 from pathlib import Path
 import math
 import re
 
 import bpy
+import yaml
 from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[1] / "Assets/Workerborn"
 FOLDER = ROOT / "Models/Actions"
 DATA = ROOT / "Data"
 REFERENCES = (DATA / "Characters/Actions.asset").read_text()
+P09 = yaml.safe_load((ROOT.parent / "P09_Modular_Humanoid/Model_DATA/FBX/Body/P09_Body.fbx.meta").read_text())
+AVATAR = P09["ModelImporter"]["humanDescription"]
 # P09 is authored in Blender coordinates. Convert to right, up, forward in metres.
 WORLD = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
 LOCAL = Matrix.Diagonal((-1, 1, 1, 1))
@@ -20,21 +23,37 @@ JOINTS = ("Hips", "Head", "Arm_R", "hand_R", "hand_L", "Foot_L", "Foot_R",
           "finger_middle_proximal_R", "Upper_Leg_R", "Lower_Leg_R")
 
 
+def check_avatar(path, importer, rig):
+    # Copy From Other Avatar needs the serialized mapping as well as the source reference.
+    assert importer["animationType"] == 3 and importer["avatarSetup"] == 2, path.name
+    assert importer["lastHumanDescriptionAvatarSource"] == dict(fileID=9000000, guid=P09["guid"], type=3), path.name
+    description = importer["humanDescription"]
+    assert description["human"] and description["human"] == AVATAR["human"], path.name
+    assert description["skeleton"] and description["skeleton"] == AVATAR["skeleton"], path.name
+    parents = {node["name"]: node["parentName"] for node in description["skeleton"]}
+    for mapping in description["human"]:
+        bone = rig.data.bones.get(mapping["boneName"])
+        assert bone is not None, (path.name, mapping["humanName"])
+        while bone is not None:
+            parent = bone.parent.name if bone.parent else rig.name
+            assert parents[bone.name] == parent, (path.name, bone.name, parent)
+            bone = bone.parent
+
+
 def read_take(path):
-    meta = Path(str(path) + ".meta").read_text()
-    guid = re.search(r"^guid: (\w+)", meta, re.M)[1]
-    clip_id = re.search(r"internalID: (-?\d+)", meta)[1]
-    assert f"fileID: {clip_id}, guid: {guid}," in REFERENCES, path.name
-    assert "animationType: 3" in meta and "avatarSetup: 2" in meta, path.name
-    assert "guid: c0184ec9a6c2e1041a635b1378110a03" in meta, path.name
-    assert f"takeName: {path.stem}\n" in meta, path.name
+    meta = yaml.safe_load(Path(str(path) + ".meta").read_text())
+    importer = meta["ModelImporter"]
+    clip, = importer["animations"]["clipAnimations"]
+    assert f"fileID: {clip['internalID']}, guid: {meta['guid']}," in REFERENCES, path.name
+    assert clip["takeName"] == path.stem, path.name
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=str(path), anim_offset=0)
     scene = bpy.context.scene
     rig, = [o for o in scene.objects if o.type == "ARMATURE"]
+    check_avatar(path, importer, rig)
     assert not any(o.type == "MESH" for o in scene.objects)
     action = rig.animation_data.action
-    count = int(re.search(r"lastFrame: (\d+)", meta)[1])
+    count = int(clip["lastFrame"])
     assert tuple(action.frame_range) == (0, count), (path.name, action.frame_range)
     assert path.stem in action.name, action.name
     names = list(JOINTS)
@@ -51,7 +70,7 @@ def read_take(path):
             for name in JOINTS:
                 assert (frame[name].translation - frames[-1][name].translation).length < .25, (path.name, name, index)
         frames.append(frame)
-    if "loopTime: 1" in meta:
+    if clip["loopTime"]:
         for name in names:
             a, b = frames[0][name], frames[-1][name]
             assert (a.translation - b.translation).length < .005, (path.name, name)
