@@ -971,16 +971,12 @@ namespace Workerborn
             if (mount != null) return;
             var grip = actor?.HandTool?.Definition.Grip ?? ToolGrip.None;
             if (clip == null && grip != ToolGrip.Knife && attackClip == village.Settings.BasicAttack &&
-                village.Settings.Actions is { } actions)
+                village.Settings.Actions is { PunchCount: > 0 } actions)
             {
-                int count = target is LoggingTree ? actions.TreePunchCount : actions.PunchCount;
-                PunchVariant = MotionKeys.NextPunch(count, previousPunch, PunchRandom);
-                if (PunchVariant > 0)
-                {
-                    previousPunch = PunchVariant;
-                    clip = actions.Punch(PunchVariant);
-                    grip = ToolGrip.None;
-                }
+                PunchVariant = MotionKeys.NextPunch(actions.PunchCount, previousPunch, PunchRandom);
+                previousPunch = PunchVariant;
+                clip = actions.Punch(PunchVariant);
+                grip = ToolGrip.None;
             }
             animationDriver?.BeginStrike(clip ?? attackClip, grip);
         }

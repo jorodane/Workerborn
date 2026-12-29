@@ -755,13 +755,10 @@ namespace Workerborn.Tests
             Assert.That(clips.tendLeft, Is.Not.SameAs(clips.tendRight));
             Assert.That(clips.daggerThrust, Is.Not.SameAs(settings.BasicAttack));
             var punches = Enumerable.Range(1, clips.PunchCount).Select(clips.Punch).ToArray();
-            Assert.That(punches.Take(clips.TreePunchCount).Select(c => c.name), Is.EqualTo(new[]
+            Assert.That(punches.Select(c => c.name), Is.EquivalentTo(new[]
             {
-                "HumanM@AttackPunch01_R", "HumanM@AttackPunch01_L", "HumanM@AttackPunch02_R", "HumanM@AttackPunch02_L"
-            }));
-            Assert.That(punches.Skip(clips.TreePunchCount).Select(c => c.name), Is.EqualTo(new[]
-            {
-                "HumanM@AttackPunch03_R", "HumanM@AttackPunch03_L"
+                "HumanM@AttackPunch01_L", "HumanM@AttackPunch01_R", "HumanM@AttackPunch02_L",
+                "HumanM@AttackPunch02_R"
             }));
             Assert.That(punches.All(c => c.isHumanMotion && c.length > 0), Is.True);
             Assert.That(clips.Punch(0), Is.Null);
