@@ -12,6 +12,7 @@ namespace Workerborn
         private CampWorkSpot workTarget, pantry, chopping, dinner;
         private CampProjects rendered;
         private readonly List<GameObject> canopies = new();
+        private readonly List<(Transform Item, Vector3 Offset)> campFootings = new();
         private CampSupper seenSupper;
         private bool seenTown, calledByMoira;
         private Transform placementMarker;
@@ -103,7 +104,27 @@ namespace Workerborn
 
         private void RefreshProjects()
         {
-            lighting?.UpdateThaw(State);
+            if (lighting?.UpdateThaw(State) == true)
+            {
+#if !UNITY_SERVER
+                surfaces?.RefitGround();
+#endif
+                foreach (var view in activeFires)
+                    if (view != null)
+                        view.GroundAfterThaw();
+                foreach (var resident in villageCharacters.Values)
+                    if (resident != null && resident.IsCollapsed && !resident.RidingPerson &&
+                        resident.TryGetComponent<NpcRoutine>(out var routine))
+                        routine.GroundRestMat();
+                foreach (var (item, offset) in campFootings)
+                {
+                    if (item == null) continue;
+                    var foot = item.position - offset;
+                    item.position = SurfacePosition(foot.x, foot.z) + offset;
+                    if (item.TryGetComponent<CampWorkSpot>(out var spot) && spot.Footing.HasValue)
+                        spot.Footing = item.position;
+                }
+            }
             if (!State.ExtendedCamp) return;
             if (lakeside == null) BuildShore();
             var plan = State.Camp;
@@ -130,6 +151,7 @@ namespace Workerborn
             if (rendered != null && !town && (hud.CookingOpen || PlacementInput)) return;
             rendered = plan;
             canopies.Clear();
+            campFootings.Clear();
             seenTown = town;
             seenSupper = State.Supper;
             if (campWorks != null)
@@ -179,6 +201,15 @@ namespace Workerborn
                 if (plan.kitchen) OutdoorKitchen(plan);
             }
             for (int i = 0; i < plan.lamps; i++) Lamp(i);
+            foreach (Transform item in campWorks)
+            {
+                // Furnishings stand on the common barracks floor, including
+                // the lamp on the table. Keep their authored vertical offsets.
+                var p = item.position;
+                var floor = furnishingRoots.Contains(item) ? Socket(2) : SurfacePosition(p.x, p.z);
+                campFootings.Add((item, p - floor));
+            }
+            furnishingRoots.Clear();
         }
 
         private CampWorkSpot Spot(Transform parent, string title, string verb, Action use)
@@ -260,9 +291,12 @@ namespace Workerborn
             return p + Quaternion.Euler(0, State.Camp.Angle(2), 0) * local;
         }
 
+        private readonly HashSet<Transform> furnishingRoots = new();
+
         private Transform Installed(int slot)
         {
             var t = Node(campWorks, "Camp placement " + slot, Socket(slot));
+            if (slot is >= 3 and <= 12) furnishingRoots.Add(t);
             t.rotation = Quaternion.Euler(0, State.Camp.Angle(slot), 0);
             Shape(t, slot);
             return t;

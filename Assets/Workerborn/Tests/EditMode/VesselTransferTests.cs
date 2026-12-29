@@ -40,11 +40,45 @@ namespace Workerborn.Tests
             var state = CampaignStoryTests.PrepareFire(rules, Point);
             float radius = rules.IgnitionRecipes[0].radius;
             Assert.That(state.SnowOnGround, Is.True);
+            var rim = new FirePoint(Point.x + radius - .01f, Point.z);
+            Assert.That(state.SnowDepthAt(Point), Is.EqualTo(.42f));
+            var cold = state.Export();
+            state.AdvanceSnow(1f);
+            float near = state.SnowDepthAt(Point);
+            Assert.That(near, Is.GreaterThan(0f).And.LessThan(state.SnowDepthAt(rim)));
+            Assert.That(state.SnowDepthAt(rim), Is.LessThan(.42f));
+            Assert.That(VillageState.Restore(cold, rules).SnowDepthAt(Point), Is.EqualTo(.42f));
+            state = VillageState.Restore(state.Export(), rules);
+            Assert.That(state.SnowDepthAt(Point), Is.EqualTo(near));
+            state.AdvanceSnow(5f);
+            Assert.That(state.SnowAt(Point), Is.False);
+            Assert.That(state.SnowAt(rim), Is.True);
+            state.AdvanceSnow(15f);
             Assert.That(state.SnowAt(new FirePoint(Point.x + radius + .01f, Point.z)), Is.True);
             foreach (float dx in new[] { -3f, 3f, radius - .01f })
                 Assert.That(state.SnowAt(new FirePoint(Point.x + dx, Point.z)), Is.False);
             state.AdvanceTime((rules.IgnitionRecipes[0].initialMinutes + 1) / rules.MinutesPerSecond);
             Assert.That(state.SnowAt(Point), Is.True);
+        }
+
+        [Test]
+        public void SharedSnowUsesElapsedHeatAndPreservesEarlierSnapshots()
+        {
+            var rules = CampaignStoryTests.FireRules();
+            rules.Calendar = new SeasonalCalendarRules { startingSeason = VillageSeason.Samhain };
+            var state = CampaignStoryTests.PrepareFire(rules, Point);
+            var snapshot = state.ExportWorld();
+            var first = snapshot.fires;
+            state.AdvanceSnow(1f);
+            for (int i = 0; i < 5; i++)
+                VillageState.AdvanceSnow(ref snapshot.fires, ref snapshot.campProjects, rules, snapshot.day, snapshot.minute, .2f);
+            Assert.That(first[0].snowRemaining, Is.EqualTo(1f));
+            Assert.That(snapshot.fires[0].snowRemaining, Is.EqualTo(state.Fires[0].snowRemaining).Within(.00001f));
+            float normal = snapshot.fires[0].snowRemaining;
+            rules.Calendar.samhainTemperature -= 10f;
+            var colder = first;
+            VillageState.AdvanceSnow(ref colder, ref snapshot.campProjects, rules, snapshot.day, snapshot.minute, 1f);
+            Assert.That(colder[0].snowRemaining, Is.GreaterThan(normal));
         }
 
         [Test]

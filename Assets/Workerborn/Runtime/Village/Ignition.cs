@@ -37,6 +37,8 @@ namespace Workerborn
     {
         public string recipe, facility;
         public float yaw;
+        // Old saves default to zero, preserving already exposed ground.
+        public float snowRemaining;
         public double expiresAt;
         public bool cooking;
         public KitchenState kitchen;
@@ -237,6 +239,7 @@ namespace Workerborn
             if (entry < 0 || CarriedItem(entry)?.ItemId != recipe.Fuel || !TryRemoveCarriedItem(entry, 1))
                 return Result(false, $"{ItemCatalog.Get(recipe.Fuel).Name}을 들고 넣자.");
             fires = (HeatSource[])fires.Clone();
+            if (!IsLit(fires[i]) && SnowOnGround) fires[i].snowRemaining = 1f;
             fires[i].expiresAt = Math.Min(maximum, Math.Max(WorldMinute, fires[i].expiresAt) + recipe.fuelMinutes);
             return Result(true, $"불에 연료를 넣었다. 남은 시간 {RemainingMinutes(fires[i])}분");
         }
@@ -426,6 +429,7 @@ namespace Workerborn
             Array.Resize(ref fires, fires.Length + 1);
             var lit = trial.Source;
             lit.expiresAt = WorldMinute + trial.Recipe.initialMinutes;
+            lit.snowRemaining = SnowOnGround && string.IsNullOrEmpty(lit.facility) ? 1f : 0f;
             lit.cooking = false;
             lit.kitchen = null;
             fires[fires.Length - 1] = lit;
@@ -443,7 +447,8 @@ namespace Workerborn
             for (int i = 0; i < next.Length; i++)
             {
                 var source = next[i];
-                if (!source.point.Valid || !float.IsFinite(source.yaw) || !double.IsFinite(source.expiresAt) || source.expiresAt < 0 || Rules.Recipe(source.recipe) == null)
+                if (!source.point.Valid || !float.IsFinite(source.yaw) || !(source.snowRemaining is >= 0f and <= 1f) ||
+                    !double.IsFinite(source.expiresAt) || source.expiresAt < 0 || Rules.Recipe(source.recipe) == null)
                     throw new ArgumentException("Invalid heat source.");
                 if (!source.cooking) continue;
                 // An unused cooking stand can be authored with just the stand flag.

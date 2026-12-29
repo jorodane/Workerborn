@@ -810,8 +810,9 @@ namespace Workerborn
             {
                 var heated = VillageState.AdvanceKitchens(World.fires, rules.Kitchen, World.Clock, kitchenElapsed,
                     World.supper == CampSupper.Cooking ? rules.Story?.supperDish : null);
+                bool thawed = VillageState.AdvanceSnow(ref heated, ref World.campProjects, rules, World.day, World.minute, kitchenElapsed);
                 kitchenElapsed = 0;
-                if (!ReferenceEquals(heated, World.fires))
+                if (thawed || !ReferenceEquals(heated, World.fires))
                 {
                     World.fires = heated;
                     SyncConnectedWorld();

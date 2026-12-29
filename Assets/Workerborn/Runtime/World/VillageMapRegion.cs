@@ -66,7 +66,7 @@ namespace Workerborn
         {
             if (!isActiveAndEnabled || terrain == null || terrain.terrainData == null)
                 return null;
-            var data = terrain.terrainData;
+            var data = village != null && village.GroundTerrain == terrain ? village.MapSurface : terrain.terrainData;
             Vector3 origin = terrain.GetPosition();
             Vector3 size = data.size;
             Rect area = WorldBounds;

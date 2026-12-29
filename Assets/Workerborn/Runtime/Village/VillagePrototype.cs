@@ -51,6 +51,9 @@ namespace Workerborn
         [Header("Farm foundation")]
         [SerializeField] private Transform farm;
         public PointerTargeting Targeting => targeting;
+        // The paper map depicts the surveyed landscape. Local changes in snow
+        // depth should not regenerate the whole map on each heat step.
+        internal TerrainData MapSurface => lighting?.AuthoredGround ?? GroundTerrain?.terrainData;
         public Terrain GroundTerrain => navigation != null ? navigation.GroundTerrain : null;
         internal Collider CurrentGroundCollider => CurrentInterior != null ? CurrentInterior.Floor :
             InRebirthZone ? rebirthZone?.Floor :
@@ -1379,6 +1382,7 @@ namespace Workerborn
             UpdateSupperStock();
             if (!IsOnline && !IsWorldTransitioning && (kitchenElapsed += Time.deltaTime) >= .2f)
             {
+                State.AdvanceSnow(kitchenElapsed);
                 State.AdvanceKitchens(kitchenElapsed);
                 kitchenElapsed = 0;
             }

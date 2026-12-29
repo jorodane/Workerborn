@@ -186,6 +186,8 @@ namespace Workerborn.Tests
             }
             Assert.That(s.Camp.Angle(2), Is.EqualTo(45));
             Assert.That(s.InWarmCamp(new FirePoint(20,10)), Is.True);
+            Assert.That(s.SnowAt(new FirePoint(20,10)), Is.EqualTo(s.SnowOnGround));
+            s.AdvanceSnow(30f);
             Assert.That(s.SnowAt(new FirePoint(20,10)), Is.False);
             Assert.That(s.CanMakeWish, Is.True);
             int day = s.Day;

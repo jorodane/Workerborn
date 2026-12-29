@@ -31,6 +31,7 @@ namespace Workerborn
         private CameraVisibility visibility;
         private Terrain terrain;
         private Mesh terrainMask;
+        private Vector3[] terrainVertices;
         private CapsuleCollider playerCollider;
         private Vector2 worldPointer;
         private bool pointerOnWorld;
@@ -137,8 +138,35 @@ namespace Workerborn
 
         private void TerrainChanged(Terrain changed, RectInt region, bool synced)
         {
-            if (changed == terrain)
+            if (changed != terrain || terrain == null || terrain.terrainData == null) return;
+            var data = terrain.terrainData;
+            int intervals = data.heightmapResolution - 1, steps = Mathf.Min(128, intervals), side = steps + 1;
+            if (terrainMask == null || terrainVertices?.Length != side * side ||
+                terrainVertices[steps].x != data.size.x || terrainVertices[steps * side].z != data.size.z)
+            {
                 RebuildTerrainMask();
+                return;
+            }
+
+            // Reuse the depth proxy during a thaw. A small patch normally
+            // touches only one or two samples of the coarse selection mesh.
+            float ratio = (float)steps / intervals;
+            bool moved = false;
+            int x0 = Mathf.Max(0, Mathf.FloorToInt(region.xMin * ratio)), x1 = Mathf.Min(steps, Mathf.CeilToInt(region.xMax * ratio));
+            int z0 = Mathf.Max(0, Mathf.FloorToInt(region.yMin * ratio)), z1 = Mathf.Min(steps, Mathf.CeilToInt(region.yMax * ratio));
+            for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+            {
+                int index = z * side + x;
+                float height = data.GetInterpolatedHeight((float)x / steps, (float)z / steps);
+                if (terrainVertices[index].y == height) continue;
+                terrainVertices[index].y = height;
+                moved = true;
+            }
+            if (!moved) return;
+            terrainMask.vertices = terrainVertices;
+            terrainMask.RecalculateBounds();
+            InvalidatePicking();
         }
 
         // Selection-only depth proxy, derived from the authored Terrain. It never creates map objects.
@@ -175,6 +203,7 @@ namespace Workerborn
                     triangles[t++] = b + 1;
                 }
 
+            terrainVertices = vertices;
             terrainMask = new Mesh
             {
                 name = "Authored terrain selection depth",

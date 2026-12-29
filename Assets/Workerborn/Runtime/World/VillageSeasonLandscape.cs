@@ -268,6 +268,7 @@ namespace Workerborn
                 terrain.terrainData = source;
             if (collider != null && collider.terrainData == display)
                 collider.terrainData = source;
+            restoredHeights |= heated.Count > 0;
             heated.Clear();
             paired = false;
             Object.Destroy(display);

@@ -12,6 +12,7 @@ namespace Workerborn
         public const string Dagger = "hunting_dagger", Meat = "venison";
         public int revision, windbreaks, furnishings, courses, venison, mushrooms, lamps, meals;
         public double nextDinner, nextFuel;
+        public float snowRemaining;
         public Settlement settlement;
         public bool missedSupper;
         public bool hunting, reported, barracks, kitchen, relocate, logging, installing;
@@ -32,7 +33,7 @@ namespace Workerborn
 
         internal bool Valid => (settlement == null || settlement.Valid) && revision >= 0 && revision < int.MaxValue && windbreaks is >= 0 and <= 2 && furnishings is >= 0 and <= Furniture &&
             courses is >= 0 and <= 3 && meals is >= 0 and <= 3 && double.IsFinite(nextDinner) && double.IsFinite(nextFuel) && venison is >= 0 and <= 100 && mushrooms is >= 0 and <= 100 &&
-            lamps is >= 0 and <= 4 && (!installing || logging && lamps < 4) && (angles == null || angles.Length <= Furniture + 4) &&
+            snowRemaining is >= 0f and <= 1f && lamps is >= 0 and <= 4 && (!installing || logging && lamps < 4) && (angles == null || angles.Length <= Furniture + 4) &&
             (!reported || hunting) && (!logging || ReadyForLight);
         internal CampProjects Copy() => (CampProjects)MemberwiseClone();
         internal CampProjects Next()
@@ -244,6 +245,7 @@ namespace Workerborn
                         break;
                     }
                     plan.installing = false;
+                    plan.snowRemaining = SnowOnGround ? 1f : 0f;
                     CampStage = CampPhase.Searching;
                     message = "눈이 녹으니 물을 구하기 어렵겠어. 네가 처음 쉬었던 물가를 살펴봐 줄래?";
                     break;

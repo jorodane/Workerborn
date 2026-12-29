@@ -39,13 +39,25 @@ namespace Workerborn
         private void ShowRestMat(GameObject prefab, Vector3 center, Vector3 along)
         {
             if (RestMat != null) return;
-            along = Vector3.ProjectOnPlane(along, Vector3.up).normalized;
-            var across = Vector3.Cross(along, Vector3.up);
+            MatCenter = game.SurfacePosition(center.x, center.z);
+            matDirection = Vector3.ProjectOnPlane(along, Vector3.up).normalized;
+            RestMat = Instantiate(prefab, MatCenter + Vector3.up * .015f, MatFacing(), game.GroundGuideRoot).transform;
+        }
+
+        internal void GroundRestMat()
+        {
+            if (RestMat == null) return;
+            MatCenter = game.SurfacePosition(MatCenter.x, MatCenter.z);
+            RestMat.SetPositionAndRotation(MatCenter + Vector3.up * .015f, MatFacing());
+        }
+
+        private Quaternion MatFacing()
+        {
+            var across = Vector3.Cross(matDirection, Vector3.up);
             Vector3 Surface(Vector3 p) => game.SurfacePosition(p.x, p.z);
-            var length = Surface(center + along) - Surface(center - along);
-            var width = Surface(center + across * .5f) - Surface(center - across * .5f);
-            var facing = Quaternion.LookRotation(width, Vector3.Cross(width, length));
-            RestMat = Instantiate(prefab, Surface(center) + Vector3.up * .015f, facing, game.GroundGuideRoot).transform;
+            var length = Surface(MatCenter + matDirection) - Surface(MatCenter - matDirection);
+            var width = Surface(MatCenter + across * .5f) - Surface(MatCenter - across * .5f);
+            return Quaternion.LookRotation(width, Vector3.Cross(width, length));
         }
 
         // Keep the long edge beside the guide's hand fixed as the cloth opens.

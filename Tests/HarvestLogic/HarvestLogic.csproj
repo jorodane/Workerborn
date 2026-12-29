@@ -29,6 +29,7 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/Ignition.cs" Link="Ignition.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageState.Cooking.cs" Link="VillageState.Cooking.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/Cooking.cs" Link="Cooking.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/SnowCover.cs" Link="SnowCover.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VesselTransfer.cs" Link="VesselTransfer.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/WorldProgress.cs" Link="WorldProgress.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/VillageRules.cs" Link="VillageRules.cs" />

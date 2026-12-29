@@ -169,6 +169,12 @@ namespace Workerborn
             return view;
         }
 
+        internal void GroundAfterThaw()
+        {
+            if (string.IsNullOrEmpty(source.facility))
+                transform.position = game.SurfacePosition(source.point.x, source.point.z);
+        }
+
         internal void Burn(float amount)
         {
             if (strength == amount) return;

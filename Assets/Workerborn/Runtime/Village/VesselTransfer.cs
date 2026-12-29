@@ -249,26 +249,9 @@ namespace Workerborn
 
     public sealed partial class VillageState
     {
-        internal bool SnowOnGround => Rules.Calendar.DateAt(Day).Season == VillageSeason.Samhain;
-
-        internal float MeltRadius(HeatSource fire) => IsLit(fire) && string.IsNullOrEmpty(fire.facility)
-            ? (Rules.Recipe(fire.recipe)?.radius ?? 0f) : 0;
-        internal const float ThawedCampRadius = 14;
-        internal bool InWarmCamp(FirePoint point) => Camp.lamps == 4 && Rules.CampJoinPoint is { } camp &&
-            point.Within(new FirePoint(camp.X, camp.Z),ThawedCampRadius);
-        internal bool SnowAt(FirePoint point)
-        {
-            if (!SnowOnGround || InWarmCamp(point)) return false;
-            foreach (var fire in fires)
-            {
-                float radius = MeltRadius(fire);
-                if (radius > 0 && point.Within(fire.point,radius)) return false;
-            }
-            return true;
-        }
-
         internal bool CanTransferAt(FirePoint ground, bool pour) =>
-            ground.Valid && (pour || SnowAt(ground)) && Rules.OutdoorGround?.Invoke(ground.x, ground.z) == true;
+            ground.Valid && (pour || SnowAt(ground) && !WalkFireHazard(ground, ground, 0f, out _, out _)) &&
+            Rules.OutdoorGround?.Invoke(ground.x, ground.z) == true;
 
         internal bool PlanTransfer(VesselCommand cmd, FirePoint actor, out TransferMeasure measure, out string material, out string error)
         {

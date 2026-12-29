@@ -128,6 +128,8 @@ namespace Workerborn
             return true;
         }
 
+        internal void RefitGround() => terrainData = null;
+
         private void FitTerrain(Terrain terrain, int x, int z)
         {
             terrainData = terrain.terrainData;
