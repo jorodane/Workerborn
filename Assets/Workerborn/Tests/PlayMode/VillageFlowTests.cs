@@ -5419,7 +5419,8 @@ namespace Workerborn.Tests
             yield return null;
             Vector2 originalSize = image.rectTransform.rect.size;
             Assert.That(mini.ZoomLevel, Is.Zero);
-            Assert.That(image.uvRect, Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
+            Rect local = image.uvRect;
+            Assert.That(local.width * game.MapBounds.width, Is.LessThanOrEqualTo(56.01f));
 
             plus.onClick.Invoke();
             Assert.That(mini.ZoomLevel, Is.EqualTo(1));
@@ -5427,7 +5428,7 @@ namespace Workerborn.Tests
             plus.onClick.Invoke();
             Assert.That(mini.ZoomLevel, Is.EqualTo(1));
             Rect crop = image.uvRect;
-            Assert.That(crop.width, Is.LessThan(1f));
+            Assert.That(crop.width, Is.LessThan(local.width));
             Assert.That(crop.xMin, Is.GreaterThanOrEqualTo(0f));
             Assert.That(crop.xMax, Is.LessThanOrEqualTo(1.0001f));
             Assert.That(full.GetComponentInChildren<RawImage>().uvRect, Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
@@ -5448,12 +5449,13 @@ namespace Workerborn.Tests
                 Assert.That(mini.transform.Find("Job location/Direction arrow").gameObject.activeSelf, Is.True);
                 minus.onClick.Invoke();
                 Assert.That(mini.ZoomLevel, Is.Zero);
-                Assert.That(mini.transform.Find("Job location/Direction arrow").gameObject.activeSelf, Is.False);
+                Assert.That(image.uvRect, Is.EqualTo(local));
+                Assert.That(mini.transform.Find("Job location/Direction arrow").gameObject.activeSelf, Is.EqualTo(!local.Contains(outside)));
                 minus.onClick.Invoke();
                 Assert.That(mini.ZoomLevel, Is.EqualTo(-1));
                 Assert.That(minus.interactable, Is.False);
-                Assert.That(image.rectTransform.rect.width, Is.LessThan(originalSize.x));
-                Assert.That(image.uvRect, Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
+                Assert.That(image.uvRect.width, Is.GreaterThan(local.width));
+                Assert.That(image.uvRect.width * area.width, Is.LessThanOrEqualTo(112.01f));
                 minus.onClick.Invoke();
                 Assert.That(mini.ZoomLevel, Is.EqualTo(-1));
                 plus.onClick.Invoke();
@@ -5479,10 +5481,12 @@ namespace Workerborn.Tests
             Assert.That(miniImage.texture, Is.TypeOf<Texture2D>());
             Assert.That(fullImage.texture, Is.SameAs(miniImage.texture));
             Assert.That(fullImage.color, Is.EqualTo(miniImage.color));
-            Assert.That(miniImage.uvRect, Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
-            Assert.That(fullImage.uvRect, Is.EqualTo(miniImage.uvRect));
+            Assert.That(fullImage.uvRect, Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
+            Assert.That(miniImage.uvRect.Contains(region.WorldToMap(game.Worker.StandingPosition)), Is.True);
+            var localSize = Vector2.Scale(miniImage.uvRect.size, region.WorldBounds.size);
+            Assert.That(Mathf.Max(localSize.x, localSize.y), Is.LessThanOrEqualTo(56.01f));
             Assert.That(miniImage.rectTransform.rect.width / miniImage.rectTransform.rect.height,
-                Is.EqualTo(region.WorldBounds.width / region.WorldBounds.height).Within(.001f));
+                Is.EqualTo(localSize.x / localSize.y).Within(.001f));
             var point = new Vector2(.35f, .66f);
             Vector2 location = region.MapToWorld(point);
             Assert.That(game.TryMapGround(point, out var hit), Is.True);

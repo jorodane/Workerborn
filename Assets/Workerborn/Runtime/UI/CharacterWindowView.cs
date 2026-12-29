@@ -6,6 +6,7 @@ namespace Workerborn
 {
     public sealed class CharacterWindowView : VillageWindowView
     {
+        private StatusEffectRow effects;
         [SerializeField] private TMP_Text identity;
         [SerializeField] private TMP_Text level;
         [SerializeField] private TMP_Text health;
@@ -25,6 +26,8 @@ namespace Workerborn
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
+            var row = VillageUiElements.Rect("Status effects", statistics.transform.parent, 0, 450, 428, 46);
+            effects = new StatusEffectRow(game, hud.Library, row, statistics, detailed: true);
             strength.onClick.AddListener(() => game.Perform(() => game.State.TrySpendAttribute(LifeAttribute.Strength)));
             dexterity.onClick.AddListener(() => game.Perform(() => game.State.TrySpendAttribute(LifeAttribute.Dexterity)));
             knowledge.onClick.AddListener(() => game.Perform(() => game.State.TrySpendAttribute(LifeAttribute.Knowledge)));
@@ -63,6 +66,7 @@ namespace Workerborn
 
         private void RefreshStamina(VillageState state)
         {
+            effects.Refresh(state);
             stamina.SetText("스태미나  {0}/{1}   최대 {2}   만복도 {3}/{4}",
                 state.Energy, state.StaminaLimit, state.WellFedStaminaLimit, state.Fullness, state.FullnessLimit);
             staminaBar.fillAmount = state.StaminaFill;

@@ -1205,8 +1205,8 @@ namespace Workerborn
             if (!Enum.IsDefined(typeof(CampSupper), save.supper) ||
                 !float.IsFinite(save.restedSeconds + save.burningSeconds + save.burnTick + save.warmTick))
                 throw new ArgumentException("Invalid camp status.");
-            state.RestedSeconds = Math.Clamp(save.restedSeconds, 0, 30);
-            state.BurningSeconds = Math.Clamp(save.burningSeconds, 0, 4);
+            state.RestedSeconds = Math.Clamp(save.restedSeconds, 0, RestDuration);
+            state.BurningSeconds = Math.Clamp(save.burningSeconds, 0, BurnDuration);
             state.burnTick = Math.Clamp(save.burnTick, 0, 1);
             state.warmTick = Math.Clamp(save.warmTick, 0, 1);
             state.journal = save.journal ?? Array.Empty<WorldJournalEntry>();

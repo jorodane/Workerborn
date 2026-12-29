@@ -15,6 +15,7 @@ namespace Workerborn.Tests
             rules.IgnitionRecipes[0].radius = 1.25f;
             rules.OutdoorGround = (x, z) => x >= Point.x;
             var s = CampaignStoryTests.PrepareFire(rules, Point);
+            Assert.That(s.TryReportCampFire(s.Rules.Story.campLeaderId), Is.True);
             Assert.That(s.TrySetCookingPot(), Is.True);
             Assert.That(Cook(s, CookingAction.TakeLadle), Is.True);
             return s;
@@ -30,6 +31,21 @@ namespace Workerborn.Tests
                 other = s.Inventory.Find(destination)?.Condition.contents ?? default };
 
         private static int Ladle(VillageState s) => s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Ladle).Id;
+
+        [Test]
+        public void SnowRetreatsToTheActualHeatBoundaryAndReturnsWhenTheFireExpires()
+        {
+            var rules = CampaignStoryTests.FireRules();
+            rules.Calendar = new SeasonalCalendarRules { startingSeason = VillageSeason.Samhain };
+            var state = CampaignStoryTests.PrepareFire(rules, Point);
+            float radius = rules.IgnitionRecipes[0].radius;
+            Assert.That(state.SnowOnGround, Is.True);
+            Assert.That(state.SnowAt(new FirePoint(Point.x + radius + .01f, Point.z)), Is.True);
+            foreach (float dx in new[] { -3f, 3f, radius - .01f })
+                Assert.That(state.SnowAt(new FirePoint(Point.x + dx, Point.z)), Is.False);
+            state.AdvanceTime((rules.IgnitionRecipes[0].initialMinutes + 1) / rules.MinutesPerSecond);
+            Assert.That(state.SnowAt(Point), Is.True);
+        }
 
         [Test]
         public void CopperAndTinKeepTheirVolumesAcrossInventoryPotAndSaveTransfers()

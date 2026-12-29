@@ -169,14 +169,15 @@ namespace Workerborn
             var story = state.Rules.Story;
             if (state.Supper == CampSupper.Fed) return story.supperReady;
             if (state.CanServeSupper) return "냄새가 좋다. 네 몫은 챙겼지? 셋이 먹을 건 내게 줄래?";
-            if (state.Supper != CampSupper.Cooking || state.HearthIndex < 0) return story.requestFood;
+            if (state.AwaitingFireReport) return story.requestFood;
+            if (state.Supper == CampSupper.Gathering || state.HearthIndex < 0) return "이제 솥을 걸게. 잠깐만 기다려 줘.";
 
             var pot = state.Fires[state.HearthIndex].kitchen;
             if (pot?.output.id == story.supperDish && pot.Volume >= state.Rules.Kitchen.servingMl)
                 return "수프 냄새가 나는구나. 나무 그릇에 담아 오면 내가 아이들에게 먹일게.";
             if (state.SnowOnGround && pot != null && (pot.waterMl < state.Rules.Kitchen.waterCapacityMl || pot.Ready))
                 return "옛날엔 우물이 얼면 어머니가 눈을 녹여 쓰셨어. 저기 나뭇가지에 갓 내린 건 깨끗할 거야.";
-            return story.requestFood;
+            return $"숲 가장자리에서 버섯 {story.supperQuantity}개만 따 와 줄래? 물 900 mL와 함께 끓이면 돼.";
         }
 
         private static IEnumerable<DialogueTopicDefinition> VillageStories(string subject, VillageState state)

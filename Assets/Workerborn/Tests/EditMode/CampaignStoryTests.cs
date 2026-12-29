@@ -145,6 +145,20 @@ namespace Workerborn.Tests
             rules.ClockPauseConditions.Add(state => state.PreparingSupper || state.CampStage == CampPhase.Establish);
             var point = new FirePoint(10.5f, 9.4f);
             var state = PrepareFire(rules, point);
+            for (int who = NeighbourNote.FirstCompanion; who < NeighbourNote.FirstCompanion + 3; who++)
+            {
+                Assert.That(state.RelationTo(who), Is.EqualTo("피난길 동료"));
+                Assert.That(state.BondWith(who), Is.EqualTo(1));
+                Assert.That(state.Neighbours[who].Known, Is.False);
+            }
+            Assert.That(state.RelationTo(0), Is.EqualTo("처음 보는 사이"));
+            Assert.That(state.AwaitingFireReport, Is.True);
+            Assert.That(state.TrySetCookingPot(), Is.False);
+            Assert.That(state.NeedsSupperIngredients, Is.False);
+            Assert.That(state.TryReportCampFire("stranger"), Is.False);
+            state = VillageState.Restore(state.Export(), rules);
+            Assert.That(state.TryReportCampFire("leader"), Is.True);
+            Assert.That(state.TryReportCampFire("leader"), Is.False);
             Assert.That(state.Supper, Is.EqualTo(CampSupper.Gathering));
             Assert.That(state.TryWakeAtHearth(point), Is.False);
             Assert.That(state.TrySetCookingPot(), Is.True);
@@ -191,6 +205,7 @@ namespace Workerborn.Tests
             var first = player.ExportWorld();
             Assert.That(first.journal.Select(e => e.id), Does.Contain("safe"));
             Assert.That(first.journal.Select(e => e.id), Does.Not.Contain("farming"));
+            Assert.That(player.TryReportCampFire(player.Rules.Story.campLeaderId), Is.True);
             Assert.That(player.TrySetCookingPot(), Is.True);
             Assert.That(player.Inventory.TryAdd(ItemIds.Mushroom, 3), Is.True);
             CookingTests.MakeSoup(player);
@@ -238,6 +253,16 @@ namespace Workerborn.Tests
             state.AdvanceTime(20f / rules.MinutesPerSecond);
             Assert.That(state.Fires, Is.Empty);
         }
+
+        [TestCase(float.PositiveInfinity, "∞")]
+        [TestCase(4f, "4")]
+        [TestCase(1.02f, "2")]
+        [TestCase(1f, "1")]
+        [TestCase(.85f, "0.9")]
+        [TestCase(.01f, "0.1")]
+        [TestCase(0f, "")]
+        public void StatusEffectTimeShowsLiveSeconds(float seconds, string text) =>
+            Assert.That(VillageState.EffectTime(seconds), Is.EqualTo(text));
 
         [Test]
         public void WarmthAndBurnsRunInPlayTimeWhileCalendarIsHeld()

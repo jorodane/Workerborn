@@ -77,6 +77,9 @@ namespace Workerborn
                 landscape = new VillageSeasonLandscape(terrain, shader, crops);
         }
 
+        internal void UpdateThaw(VillageState state) => landscape?.UpdateThaw(state);
+        internal TerrainData AuthoredGround => landscape?.AuthoredGround;
+
         internal (float Range, bool Snow) Visibility => weather != null ? weather.Visibility : default;
 
         public string WeatherName(int day) => weather != null ? weather.NameForDay(day) : "";

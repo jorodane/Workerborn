@@ -269,6 +269,7 @@ namespace Workerborn
                 case CampaignAction.DeferSupper:
                     UpdateSupperStock();
                     return Perform(() => State.TryDeferSupper(argument));
+                case CampaignAction.ReportCampFire: return Perform(() => State.TryReportCampFire(argument));
                 case CampaignAction.ServeSupper: return Perform(() => State.TryServeSupper(argument));
                 case CampaignAction.WakeAtHearth: return Perform(() => State.TryWakeAtHearth(new FirePoint(worker.transform.position.x, worker.transform.position.z)));
                 case CampaignAction.LearnIgnition: return Perform(() => State.TryLearnIgnition(argument));

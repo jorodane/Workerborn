@@ -99,6 +99,13 @@ namespace Workerborn
     public sealed partial class VillageState
     {
         internal NeighbourNote[] Neighbours { get; private set; } = new NeighbourNote[NeighbourNote.Count];
+        // The shared journey predates personal introductions. A new life in
+        // town has its own greetings, memories and relationship progression.
+        private bool TravellingTogether(int who) => IsPrologue && who >= NeighbourNote.FirstCompanion &&
+            who < NeighbourNote.FirstCompanion + 3 && !Neighbours[who].Familiar;
+        internal int BondWith(int who) => TravellingTogether(who) ? 1 : Neighbours[who].Bond;
+        internal string RelationTo(int who) => TravellingTogether(who) ? "피난길 동료" : Neighbours[who].Relation;
+
         internal string TalkCommand(int who) => $"talk/{Era}/{who}";
         // A customer can return to the same counter. Bind their decision to the trip and
         // quote, without invalidating it on unrelated village work while they think.

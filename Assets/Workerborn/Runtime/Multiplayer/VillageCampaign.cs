@@ -18,7 +18,7 @@ namespace Workerborn
         AcceptFoundation, DeliverTimber, SelectFarmSite, DonateGold, DonateItems,
         Rebirth, VoteForEra, AnnounceEra, ParticipateInEra, CancelAnnouncement,
         RecordLegend, ProveLegend, SetCharacterLimit, BuildFacility, Incarnate, DepartIncarnation, CancelIncarnationDeparture,
-        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth, Cook, TransferContents, ReclaimFire, DeferSupper, HelpCamp, CommissionWorks
+        AcceptCampWork, ObserveCampShortage, MakeWish, ReceiveEraGoal, ContributeEraGoal, ProposeEraGoal, ClaimHomeBed, LearnIgnition, BeginIgnition, CompleteIgnition, FuelFire, SetCookingPot, ServeSupper, WakeAtHearth, Cook, TransferContents, ReclaimFire, DeferSupper, HelpCamp, CommissionWorks, ReportCampFire
     }
 
     [Serializable]
@@ -726,6 +726,7 @@ namespace Workerborn
                 CampaignAction.SetCookingPot => state.TrySetCookingPot(),
                 CampaignAction.ReclaimFire => state.TryReclaimFire(argument),
                 CampaignAction.DeferSupper => DeferSupper(state, identity, argument),
+                CampaignAction.ReportCampFire => state.TryReportCampFire(argument),
                 CampaignAction.ServeSupper => state.TryServeSupper(argument),
                 CampaignAction.WakeAtHearth => string.IsNullOrEmpty(profile.character.interior.id) && state.TryWakeAtHearth(FireActor(profile)),
                 CampaignAction.BeginIgnition => StartFanning(profile, state, ignition),

@@ -252,7 +252,7 @@ namespace Workerborn
         internal bool SnowOnGround => Rules.Calendar.DateAt(Day).Season == VillageSeason.Samhain;
 
         internal float MeltRadius(HeatSource fire) => IsLit(fire) && string.IsNullOrEmpty(fire.facility)
-            ? Math.Min(2.6f, Rules.Recipe(fire.recipe)?.radius ?? 0f) : 0;
+            ? (Rules.Recipe(fire.recipe)?.radius ?? 0f) : 0;
         internal const float ThawedCampRadius = 14;
         internal bool InWarmCamp(FirePoint point) => Camp.lamps == 4 && Rules.CampJoinPoint is { } camp &&
             point.Within(new FirePoint(camp.X, camp.Z),ThawedCampRadius);

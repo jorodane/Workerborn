@@ -57,39 +57,51 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void FlatKitSelectionChangesOnlyTheMainCameraOutlineProperties()
+        public void MovingSelectionReplacesCoverageWithoutChangingTheSourceMaterial()
         {
-            var cameraRoot = new GameObject("Outline camera test");
-            var prop = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Needs a graphics device.");
+            var previous = RenderTexture.active;
+            var mask = RenderTexture.GetTemporary(32, 32, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var samples = new Texture2D(32, 32, TextureFormat.RGBA32, false, true);
+            var prop = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            var material = new Material(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Workerborn/Shaders/TargetMask.shader"));
+            var command = new CommandBuffer();
             try
             {
-                var camera = cameraRoot.AddComponent<Camera>();
-                var visibility = cameraRoot.AddComponent<CameraVisibility>();
-                Invoke(visibility, "Awake");
-                var target = prop.AddComponent<GroundPickup>();
                 var renderer = prop.GetComponent<Renderer>();
-                var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/Workerborn/Materials/Toon/ForestRabbit.mat");
-                renderer.sharedMaterial = material;
+                var original = renderer.sharedMaterial;
                 var block = new MaterialPropertyBlock();
                 block.SetColor("_BaseColor", Color.red);
                 renderer.SetPropertyBlock(block);
-                Invoke(visibility, "Select", target, Color.yellow);
-                Invoke(visibility, "BeginCamera", default(ScriptableRenderContext), camera);
-                renderer.GetPropertyBlock(block, 0);
-                Assert.That(renderer.sharedMaterial, Is.SameAs(material));
-                Assert.That(block.GetColor("_OutlineColor"), Is.EqualTo(Color.yellow));
-                Assert.That(block.GetFloat("_OutlineWidth"), Is.GreaterThan(material.GetFloat("_OutlineWidth")));
-                Assert.That(block.GetColor("_BaseColor"), Is.EqualTo(Color.red));
-                Invoke(visibility, "EndCamera", default(ScriptableRenderContext), camera);
-                renderer.GetPropertyBlock(block, 0);
-                Assert.That(block.isEmpty, Is.True);
+                for (int frame = 0; frame < 8; frame++)
+                {
+                    bool left = frame % 2 == 0;
+                    prop.transform.position = new Vector3(left ? -.5f : .5f, 0, .5f);
+                    prop.transform.localScale = Vector3.one * .5f;
+                    PointerTargeting.BeginMask(command, mask);
+                    command.SetGlobalMatrix("_SelectionViewProjection", Matrix4x4.identity);
+                    command.SetGlobalVector("_SelectionId", Vector4.one);
+                    command.SetGlobalFloat("_SelectionCutoff", 0);
+                    command.SetGlobalVector("_SelectionWind", Vector4.zero);
+                    command.DrawRenderer(renderer, material, 0, 0);
+                    Graphics.ExecuteCommandBuffer(command);
+                    RenderTexture.active = mask;
+                    samples.ReadPixels(new Rect(0, 0, 32, 32), 0, 0);
+                    Assert.That(samples.GetPixel(left ? 8 : 24, 16).r, Is.GreaterThan(.95f));
+                    Assert.That(samples.GetPixel(left ? 24 : 8, 16).r, Is.LessThan(.05f));
+                }
+                Assert.That(renderer.sharedMaterial, Is.SameAs(original));
                 renderer.GetPropertyBlock(block);
                 Assert.That(block.GetColor("_BaseColor"), Is.EqualTo(Color.red));
             }
             finally
             {
-                Object.DestroyImmediate(cameraRoot);
+                RenderTexture.active = previous;
+                command.Release();
+                RenderTexture.ReleaseTemporary(mask);
+                Object.DestroyImmediate(material);
                 Object.DestroyImmediate(prop);
+                Object.DestroyImmediate(samples);
             }
         }
 
@@ -111,7 +123,7 @@ namespace Workerborn.Tests
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("Needs a graphics device.");
             var material = new Material(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Workerborn/Shaders/TargetMask.shader"));
-            var coverage = new Texture2D(16, 16, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point };
+            var coverage = new Texture2D(16, 16, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
             var output = RenderTexture.GetTemporary(16, 16, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             var samples = new Texture2D(16, 16, TextureFormat.RGBA32, false, true);
             var previous = RenderTexture.active;
@@ -123,9 +135,8 @@ namespace Workerborn.Tests
                     for (int x = 0; x < 16; x++)
                         coverage.SetPixel(x, y, x < 8 ? Color.clear : new Color(1, 1, 1, y < 8 ? 0 : 1));
                 coverage.Apply();
-                material.SetTexture("_SelectionCoverage", coverage);
                 material.SetVector("_SelectionOffsets", new Vector4(-1, 2, 0, 0));
-                Graphics.Blit(Texture2D.whiteTexture, output, material, material.FindPass("CompositeFlatKitOutline"));
+                Graphics.Blit(coverage, output, material, material.FindPass("CurrentSilhouette"));
                 RenderTexture.active = output;
                 samples.ReadPixels(new Rect(0, 0, 16, 16), 0, 0);
                 var lower = samples.GetPixel(7, 4);
@@ -134,6 +145,22 @@ namespace Workerborn.Tests
                 Assert.That(Mathf.Max(lower.r, upper.r), Is.GreaterThan(.95f));
                 Assert.That(Mathf.Min(lower.r, upper.r), Is.InRange(.45f, .8f));
                 Assert.That(samples.GetPixel(9, 7).a, Is.LessThan(.05f), "No edge where the wall crosses the mesh");
+
+                // Reuse both textures while the silhouette sways across a fixed
+                // cursor. No previous contour can survive on either side.
+                for (int frame = 0; frame < 10; frame++)
+                {
+                    int boundary = frame % 2 == 0 ? 4 : 11;
+                    for (int y = 0; y < 16; y++)
+                        for (int x = 0; x < 16; x++)
+                            coverage.SetPixel(x, y, x < boundary ? Color.clear : Color.white);
+                    coverage.Apply();
+                    Graphics.Blit(coverage, output, material, material.FindPass("CurrentSilhouette"));
+                    RenderTexture.active = output;
+                    samples.ReadPixels(new Rect(0, 0, 16, 16), 0, 0);
+                    for (int x = 0; x < 16; x++)
+                        Assert.That(samples.GetPixel(x, 8).a > .5f, Is.EqualTo(x >= boundary - 2 && x < boundary));
+                }
             }
             finally
             {

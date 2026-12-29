@@ -42,6 +42,7 @@ namespace Workerborn
         private bool TrailSpeech => interaction?.WalkQuest?.WalkAndTalk.CheckpointAt(interaction.WalkCheckpoint)?.Trail.Length > 1;
         private int AnswerPages => (replyCount + AnswersPerPage - 1) / AnswersPerPage;
         private Sprite lockedIcon;
+        private RectTransform sharingRim;
         private int replyCount;
         private string presentedText, followUp;
         private string laidOutText;
@@ -109,6 +110,15 @@ namespace Workerborn
             bubble.Round(goBack.GetComponent<Button>(), hud.Library.backGlyph, "돌아가기", new Color32(64, 115, 128, 255));
             Bevel(nextPage.GetComponent<Image>());
             lockedIcon = sharingIcon.sprite;
+            var backing = VillageUiElements.Panel("Lock frame", sharing.transform.parent, 0, 0, 27, 27, Color.white, false);
+            backing.sprite = hud.Library.roundButton;
+            sharingRim = backing.rectTransform;
+            sharingRim.anchorMin = sharingRim.anchorMax = sharingIcon.rectTransform.anchorMax;
+            sharingRim.pivot = sharingIcon.rectTransform.pivot;
+            sharingRim.SetSiblingIndex(sharing.transform.GetSiblingIndex());
+            var rim = backing.gameObject.AddComponent<Outline>();
+            rim.effectColor = new Color32(39, 55, 69, 255);
+            rim.effectDistance = new Vector2(1.2f, -1.2f);
             sharing.onClick.AddListener(() =>
             {
                 Hud.ToggleDialogueSharing();
@@ -353,14 +363,13 @@ namespace Workerborn
         {
             var actor = interaction.LineActor;
             // The current speaker can be another party member or the player.
-            var subject = npc;
-            if (actor != null && !actor.TryGetComponent(out subject))
+            if (actor != null)
             {
                 head = actor.ConversationNamePosition;
                 return PickupNames.TryProject(Game, Hud.CanvasRect, actor.StandingPosition, head, out point, out _);
             }
-            head = subject.NamePosition;
-            return PickupNames.TryProject(Game, Hud.CanvasRect, subject.transform.position, head, out point, out _);
+            head = npc.NamePosition;
+            return PickupNames.TryProject(Game, Hud.CanvasRect, npc.transform.position, head, out point, out _);
         }
 
         private void LayoutBubble()
@@ -475,7 +484,8 @@ namespace Workerborn
             }
             if (sharing.gameObject.activeSelf)
             {
-                ((RectTransform)sharing.transform).anchoredPosition = new Vector2(x - Rect.rect.width * .5f - 13, -4);
+                sharingRim.anchoredPosition = sharingIcon.rectTransform.anchoredPosition =
+                    new Vector2(x - Rect.rect.width * .5f - 13, -4);
                 x -= 31;
             }
             var actor = interaction.LineActor;
@@ -864,6 +874,7 @@ namespace Workerborn
         {
             bool canShare = interaction.Partner != null && !interaction.StoryLocked;
             sharing.gameObject.SetActive(canShare);
+            sharingRim.gameObject.SetActive(canShare);
             sharingIcon.sprite = interaction.Shared ? unlockedIcon : lockedIcon;
         }
 
@@ -883,6 +894,8 @@ namespace Workerborn
                     if (VillagePrototype.SubjectId(npc) != s.Rules.Story?.campLeaderId) return prose;
                     if (s.CanReclaimFire && s.CanReceiveFuel)
                         completeOnLeave = () => RespondToWorld(CampaignAction.ReclaimFire, VillagePrototype.SubjectId(npc));
+                    else if (s.AwaitingFireReport)
+                        completeOnLeave = () => RespondToWorld(CampaignAction.ReportCampFire, VillagePrototype.SubjectId(npc));
                     else if (s.CanDeferSupper)
                         completeOnLeave = () => RespondToWorld(CampaignAction.DeferSupper, VillagePrototype.SubjectId(npc));
                     else if (s.CanServeSupper)

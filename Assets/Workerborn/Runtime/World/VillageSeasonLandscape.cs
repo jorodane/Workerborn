@@ -24,7 +24,7 @@ namespace Workerborn
 
     // Keep the authored terrain and collider data available to navigation and era changes.
     // Temporary copies change the rendering layers without editing the landscape assets.
-    internal sealed class VillageSeasonLandscape : IDisposable
+    internal sealed partial class VillageSeasonLandscape : IDisposable
     {
         private enum Surface { Ground, Grass, Leaves, Needles }
         private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
@@ -71,6 +71,7 @@ namespace Workerborn
             }
             if (applied == season)
                 return;
+            RestoreWinterPatches();
             applied = season;
 
             var originalLayers = source.terrainLayers;
@@ -267,6 +268,8 @@ namespace Workerborn
                 terrain.terrainData = source;
             if (collider != null && collider.terrainData == display)
                 collider.terrainData = source;
+            heated.Clear();
+            paired = false;
             Object.Destroy(display);
             foreach (var layer in layers)
                 if (layer != null) Object.Destroy(layer);

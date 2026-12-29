@@ -379,7 +379,7 @@ namespace Workerborn
         {
             get
             {
-                if (CanServeSupper || CanRestAtHearth) return false;
+                if (Supper != CampSupper.Cooking || CanServeSupper) return false;
                 int hearth = HearthIndex;
                 var pot = hearth >= 0 ? fires[hearth].kitchen : null;
                 return pot?.Cooking != true && (pot?.Ready != true || pot.output.id != Rules.Story.supperDish);

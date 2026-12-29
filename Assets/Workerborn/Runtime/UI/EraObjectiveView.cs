@@ -52,10 +52,11 @@ namespace Workerborn
                 heading = "첫 생 · 캠프 마련";
                 if (s.PreparingSupper)
                 {
-                    heading = "따뜻한 한 끼";
+                    heading = s.AwaitingFireReport ? "모닥불 피우기" : "따뜻한 한 끼";
                     var story = s.Rules.Story;
                     int count = s.SupperIngredients;
-                    text.AppendLine(s.CanRestAtHearth ? "간이 조리대 옆에서 잠들기" :
+                    text.AppendLine(s.AwaitingFireReport ? "모이라에게 모닥불을 피웠다고 알리기" :
+                        s.CanRestAtHearth ? "간이 조리대 옆에서 잠들기" :
                         s.CanDeferSupper ? "모이라와 저녁 상의하기" : s.NeedsSupperIngredients ? $"숲버섯 따기 ({count}/{story.supperQuantity})" :
                         s.CanServeSupper ? "모이라에게 수프 건네기" : s.Supper == CampSupper.Gathering ?
                         "모이라가 솥을 걸 때까지 기다리기" : $"{s.Rules.Kitchen.Name(story.supperDish)} 끓여 담기 ({s.SupperBowls}/{story.supperServings})");

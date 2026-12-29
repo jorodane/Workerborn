@@ -178,9 +178,8 @@ namespace Workerborn
             speaker.rectTransform.sizeDelta = new Vector2(width - extra, 28);
             bondIcon.gameObject.SetActive(who >= 0);
             if (who < 0) return;
-            var note = state.Neighbours[who];
-            hud.Library.ShowBond(bondIcon, note.Bond);
-            bondHint.Text = $"{speaker.text}  ·  {note.Relation}";
+            hud.Library.ShowBond(bondIcon, state.BondWith(who));
+            bondHint.Text = $"{speaker.text}  ·  {state.RelationTo(who)}";
             bondIcon.rectTransform.anchoredPosition = new Vector2(width - 23, 11);
         }
     }

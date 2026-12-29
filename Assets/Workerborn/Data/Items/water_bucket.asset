@@ -17,14 +17,15 @@ MonoBehaviour:
   description: 물을 나르거나 눈을 담을 수 있습니다.
   icon: {fileID: 21300036, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
   inventoryIcon: {fileID: 21300036, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
-  worldPrefab: {fileID: 3599639538761866819, guid: 34047cc28841ca44593947dee396e8e6, type: 3}
+  worldPrefab: {fileID: 1056399640771702778, guid: f2e171ccd5ff42a42a63af2aacb0dae2, type: 3}
   width: 2
   height: 2
   maxStack: 1
   price: 500
   capacityMl: 1800
-  vesselProfile: {x: 0.033, y: 0.32, z: 0.172, w: 0.227}
-  vesselCenter: {x: 0.055, y: 0}
-  vesselGrip: {x: 0, y: -0.085, z: 0.14}
-  heldScale: 0.5
+  vesselProfile: {x: 0.032, y: 0.305, z: 0.113, w: 0.132}
+  vesselFreeboard: 0.035
+  vesselCenter: {x: 0, y: 0}
+  vesselGrip: {x: 0, y: -0.372, z: 0}
+  heldScale: 0.7
   groundPrefab: {fileID: 100008, guid: 93964a5b54e24158947f2c28071aae34, type: 3}

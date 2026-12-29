@@ -459,7 +459,9 @@ assert font['m_AtlasPopulationMode']==1 and font['m_IsMultiAtlasTexturesEnabled'
 outline=docs(CONTENT/'Fonts/WorkerbornKorean-NameOutline.mat')[0]['Material'];assert 'OUTLINE_ON'in outline['m_ValidKeywords']
 assert any(p.get('_OutlineWidth',0)>0 for p in outline['m_SavedProperties']['m_Floats'])
 hint=docs(CONTENT/'Prefabs/UI/WorldTooltip.prefab')
-assert not any(d.get('MonoBehaviour',{}).get('m_Script',{}).get('guid')=='fe87c0e1cc204ed48ad3b37840f39efc'and d['MonoBehaviour'].get('m_Enabled')for d in hint)
+backing=next(d['MonoBehaviour'] for d in hint if d.get('MonoBehaviour',{}).get('m_Script',{}).get('guid')=='fe87c0e1cc204ed48ad3b37840f39efc')
+assert backing['m_Enabled'] and backing['m_Color']['a'] >= .9
+assert not any(d.get('MonoBehaviour',{}).get('m_RaycastTarget') for d in hint)
 for p in (CONTENT/'Runtime').rglob('*.cs'):
     assert not re.search(r'UnityEngine\.Input(?!System)\b|Keyboard\.current|Mouse\.current|Pointer\.current',p.read_text()),p
 print(f'Validated {texts} TMP labels, Korean outlined SDF assets, authored input actions/UI references, camera visibility and interaction capsules.')

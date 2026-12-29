@@ -13,12 +13,10 @@ namespace Workerborn
         private const float PointerDistance = 200f;
         [SerializeField]
         private Material maskMaterial;
-        [SerializeField]
-        private Material outlineFilter;
         [SerializeField, Range(2f, 5f)]
         private float outlinePixels = 3f;
-        private Material flatKitOutline, silhouetteMaterial;
-        private RenderTexture silhouette, edges, outline;
+        private Material silhouetteMaterial;
+        private RenderTexture silhouette, outline;
         [SerializeField, Range(256, 1536), Tooltip("GPU readback resolution for mesh picking.")]
         private int maskWidth = 768;
         [SerializeField, Range(10, 60)]
@@ -108,17 +106,8 @@ namespace Workerborn
             playerCollider = game.Worker.GetComponent<CapsuleCollider>();
             visibility = game.WorldCamera.GetComponent<CameraVisibility>();
             drawCommands = new CommandBuffer();
-            if (outlineFilter != null && maskMaterial != null)
-            {
-                flatKitOutline = new Material(outlineFilter);
-                flatKitOutline.EnableKeyword("OUTLINE_USE_COLOR");
-                flatKitOutline.EnableKeyword("OUTLINE_ONLY");
-                flatKitOutline.SetColor("_EdgeColor", Color.white);
-                flatKitOutline.SetFloat("_ColorThresholdMin", .01f);
-                flatKitOutline.SetFloat("_ColorThresholdMax", .65f);
-                flatKitOutline.SetFloat("_Thickness", outlinePixels);
+            if (maskMaterial != null)
                 silhouetteMaterial = new Material(maskMaterial);
-            }
             terrain = game.GroundTerrain;
             useAsyncReadback = SystemInfo.supportsAsyncGPUReadback;
             RefreshStaticGeometry();
@@ -366,7 +355,7 @@ namespace Workerborn
                 else if (plate != null)
                     target = plate.Target;
                 else if (!overUi)
-                    target = PickTarget(cursor, control: false, confirmCurrentBounds: pressed || rightPressed);
+                    target = PickTarget(cursor, control: false);
             }
 
             if (!CanPointAt(target))
@@ -465,7 +454,7 @@ namespace Workerborn
 
         private WorldInteractable SnapshotTarget(int id) => snapshot != null && id > 0 && id < snapshot.Length ? snapshot[id].Target : null;
 
-        private WorldInteractable PickTarget(Vector2 cursor, bool control, bool confirmCurrentBounds = false)
+        private WorldInteractable PickTarget(Vector2 cursor, bool control)
         {
             if (!HasMask)
                 return control ? null : PickHoverAssist(cursor, fallbackOnly: true);
@@ -476,10 +465,8 @@ namespace Workerborn
                 var target = id != 0 ? SnapshotTarget(id) : null;
                 if (target is VillageMount mount && !mount.CoversPointer(game.WorldCamera.ScreenPointToRay(cursor)))
                     target = null;
-                // Readback describes an earlier camera/pose. On a real click,
-                // a target that has already left the ray must not steal a
-                // click on clear ground (especially while turning the view).
-                if (confirmCurrentBounds && target != null &&
+                // The async ID belongs to a previous pose, including on hover.
+                if (target != null &&
                     !TargetBoundsCover(target, game.WorldCamera.ScreenPointToRay(cursor), PointerDistance))
                     target = null;
                 return target ?? PickHoverAssist(cursor);
@@ -627,7 +614,7 @@ namespace Workerborn
             if (game == null)
                 return;
             var selected = CurrentTarget;
-            if (selected == null || flatKitOutline == null)
+            if (selected == null || !selected.CanInteract || silhouetteMaterial == null || !CanPickTargets || game.IsAppearanceEditing)
             {
                 link?.Hide();
                 game.Hud.SetSelectionOutline(null);
@@ -638,7 +625,6 @@ namespace Workerborn
             if (camera.pixelWidth < 1 || camera.pixelHeight < 1)
                 return;
             EnsureOutlineTextures(camera.pixelWidth, camera.pixelHeight);
-            game.Hud.SetSelectionOutline(outline);
             ShowTargetLink(selected, IsPressed ? pressedColor : highlightColor);
         }
 
@@ -651,44 +637,46 @@ namespace Workerborn
                 return;
 
             var active = RenderTexture.active;
-            if (!waiting && Time.unscaledTime >= nextCapture)
+            try
             {
-                EnsureTexture();
-                DrawMask(mask);
-                Capture();
+                if (!waiting && Time.unscaledTime >= nextCapture)
+                {
+                    EnsureTexture();
+                    DrawMask(mask);
+                    Capture();
+                }
+                var selected = CurrentTarget;
+                if (selected != null && selected.CanInteract && silhouette != null && silhouetteMaterial != null &&
+                    silhouette.width == camera.pixelWidth && silhouette.height == camera.pixelHeight)
+                {
+                    if (selected is VillageMount mount && !(controlTarget.Acquired && controlTarget.Target == selected) && (hoveredPlate == null || hoveredPlate.Target != selected) &&
+                        !mount.CoversPointer(camera.ScreenPointToRay(worldPointer)))
+                        game.Hud.SetSelectionOutline(null);
+                    else
+                    {
+                        DrawOutline(selected, IsPressed ? pressedColor : highlightColor);
+                        game.Hud.SetSelectionOutline(outline);
+                    }
+                }
+                else game.Hud.SetSelectionOutline(null);
             }
-            var selected = CurrentTarget;
-            if (selected != null && selected.CanInteract && silhouette != null && flatKitOutline != null &&
-                silhouette.width == camera.pixelWidth && silhouette.height == camera.pixelHeight)
+            finally
             {
-                if (selected is VillageMount mount && !(controlTarget.Acquired && controlTarget.Target == selected) && (hoveredPlate == null || hoveredPlate.Target != selected) &&
-                    !mount.CoversPointer(camera.ScreenPointToRay(worldPointer)))
-                    game.Hud.SetSelectionOutline(null);
-                else
-                    DrawOutline(selected, IsPressed ? pressedColor : highlightColor);
+                RenderTexture.active = active;
             }
-            RenderTexture.active = active;
         }
 
         private void DrawOutline(WorldInteractable selected, Color tint)
         {
             // Use the camera and animated meshes for this frame. Only picking waits for readback.
             DrawMask(silhouette, selected);
-            var draw = drawCommands;
-            draw.Clear();
-            draw.name = "Flat Kit selected object outline";
-            draw.SetGlobalTexture("_CameraColorTexture", silhouette);
-            draw.SetGlobalVector("_SourceSize", new Vector4(silhouette.width, silhouette.height,
-                1f / silhouette.width, 1f / silhouette.height));
-            draw.Blit(silhouette, edges, flatKitOutline, 0);
-            draw.SetGlobalTexture("_CameraColorTexture", Shader.GetGlobalTexture("_CameraColorTexture") ?? Texture2D.blackTexture);
-            draw.SetGlobalVector("_SourceSize", Shader.GetGlobalVector("_SourceSize"));
-            Graphics.ExecuteCommandBuffer(draw);
+            // One replacement pass from the current binary mask. A camera
+            // colour buffer or a previous edge image must never be an input.
             silhouetteMaterial.SetColor("_OutlineTint", tint);
-            silhouetteMaterial.SetTexture("_SelectionCoverage", silhouette);
             silhouetteMaterial.SetVector("_SelectionOffsets", new Vector4(-Mathf.Floor(outlinePixels * .5f),
                 Mathf.Ceil(outlinePixels * .5f), 0, 0));
-            Graphics.Blit(edges, outline, silhouetteMaterial, 1);
+            outline.DiscardContents();
+            Graphics.Blit(silhouette, outline, silhouetteMaterial, 1);
         }
 
         private void EnsureOutlineTextures(int width, int height)
@@ -697,7 +685,6 @@ namespace Workerborn
                 return;
             ReleaseOutlineTextures();
             silhouette = NewOutlineTexture(width, height, 24, FilterMode.Point, "Selection coverage");
-            edges = NewOutlineTexture(width, height, 0, FilterMode.Bilinear, "Flat Kit selection edges");
             outline = NewOutlineTexture(width, height, 0, FilterMode.Bilinear, "Visible selection edges");
         }
 
@@ -713,7 +700,7 @@ namespace Workerborn
 
         private void ReleaseOutlineTextures()
         {
-            foreach (var texture in new[] { silhouette, edges, outline })
+            foreach (var texture in new[] { silhouette, outline })
                 if (texture != null)
                 {
                     texture.Release();
@@ -793,7 +780,7 @@ namespace Workerborn
             }
 
             var command = PrepareMask(destination, forOutline ? "Selection coverage and visibility" : "Workerborn visible target mask");
-            // Flat Kit detects edges in RGB. Draw the entire subject first,
+            // Keep coverage in red. Draw the entire subject first,
             // then let nearer surfaces erase only its visibility in alpha.
             int occluderPass = forOutline ? 2 : 0;
             if (forOutline)
@@ -830,14 +817,22 @@ namespace Workerborn
             Graphics.ExecuteCommandBuffer(command);
         }
 
+        // The colour and depth attachments both belong to one camera pose.
+        // Clear commands as well as pixels before reusing the capture target.
+        internal static void BeginMask(CommandBuffer command, RenderTexture destination)
+        {
+            command.Clear();
+            command.SetRenderTarget(destination, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
+            command.DisableScissorRect();
+            command.SetViewport(new Rect(0, 0, destination.width, destination.height));
+            command.ClearRenderTarget(true, true, Color.clear);
+        }
+
         private CommandBuffer PrepareMask(RenderTexture destination, string label)
         {
             var command = drawCommands;
-            command.Clear();
             command.name = label;
-            command.SetRenderTarget(destination);
-            command.ClearRenderTarget(true, true, Color.clear);
-            command.SetViewport(new Rect(0, 0, destination.width, destination.height));
+            BeginMask(command, destination);
             command.SetGlobalMatrix("_SelectionViewProjection", GL.GetGPUProjectionMatrix(game.WorldCamera.projectionMatrix, false) * game.WorldCamera.worldToCameraMatrix);
             GeometryUtility.CalculateFrustumPlanes(game.WorldCamera, maskFrustum);
             return command;
@@ -1056,7 +1051,6 @@ namespace Workerborn
             TerrainCallbacks.heightmapChanged -= TerrainChanged;
             drawCommands?.Release();
             ReleaseOutlineTextures();
-            if (flatKitOutline != null) Destroy(flatKitOutline);
             if (silhouetteMaterial != null) Destroy(silhouetteMaterial);
             if (terrainMask != null)
                 Destroy(terrainMask);

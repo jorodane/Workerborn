@@ -123,17 +123,27 @@ namespace Workerborn
         }
     }
 
-    public enum CampSupper { None, Gathering, Cooking, Fed, Morning, Deferred }
+    public enum CampSupper { None, Gathering, Cooking, Fed, Morning, Deferred, ReportFire }
 
     public sealed partial class VillageState
     {
         public CampSupper Supper { get; private set; }
         internal bool CanRestAtHearth => !MakingBeds && Supper is CampSupper.Fed or CampSupper.Deferred;
-        internal bool PreparingSupper => MakingBeds || CanRestAtHearth || Supper is CampSupper.Gathering or CampSupper.Cooking;
+        internal bool AwaitingFireReport => Supper == CampSupper.ReportFire;
+        internal bool PreparingSupper => AwaitingFireReport || MakingBeds || CanRestAtHearth || Supper is CampSupper.Gathering or CampSupper.Cooking;
         internal bool CanServeSupper => Supper == CampSupper.Cooking &&
             Rules.Story.supperServings > 0 && SupperBowls >= Rules.Story.supperServings;
         internal int HearthIndex => Array.FindIndex(fires, fire => string.IsNullOrEmpty(fire.facility) &&
             fire.recipe == Rules.Story?.campFireRecipe && AtFireSite(fire.point));
+
+        internal bool TryReportCampFire(string leader)
+        {
+            int index = HearthIndex;
+            if (!AwaitingFireReport || leader != Rules.Story.campLeaderId || index < 0 || !IsLit(fires[index]))
+                return false;
+            Supper = CampSupper.Gathering;
+            return Result(true, null, false);
+        }
 
         internal bool TrySetCookingPot()
         {
@@ -231,6 +241,18 @@ namespace Workerborn
             return Result(true, $"불에 연료를 넣었다. 남은 시간 {RemainingMinutes(fires[i])}분");
         }
 
+        internal const int WarmHealth = 1, WarmStamina = 2, BurnDamage = 4;
+        internal const int RestDuration = 30, BurnDuration = 4, RestDelay = 4;
+
+        // Never display zero while a timed effect is still active.
+        internal static string EffectTime(float seconds)
+        {
+            if (float.IsPositiveInfinity(seconds)) return "∞";
+            if (seconds <= 0) return "";
+            if (seconds >= 1) return ((int)Math.Ceiling(seconds)).ToString();
+            return "0." + Math.Clamp((int)Math.Ceiling(seconds * 10f), 1, 9);
+        }
+
         public bool Warm { get; private set; }
         public float RestedSeconds { get; private set; }
         public float BurningSeconds { get; private set; }
@@ -250,13 +272,13 @@ namespace Workerborn
                     touching |= point.Within(fire.point, recipe.ContactRadius);
                 }
             RestedSeconds = Math.Max(0, RestedSeconds - seconds);
-            if (touching) BurningSeconds = 4f;
+            if (touching) BurningSeconds = BurnDuration;
             if (BurningSeconds > 0)
             {
                 burnTick += Math.Min(seconds, BurningSeconds);
                 while (burnTick >= .99999f)
                 {
-                    TakeHit(4);
+                    TakeHit(BurnDamage);
                     burnTick -= 1f;
                 }
                 if (!touching) BurningSeconds = Math.Max(0, BurningSeconds - seconds);
@@ -265,7 +287,7 @@ namespace Workerborn
             float temperature = nearby ? world.TemperatureAt(point) : 0;
             bool comfortable = nearby && temperature >= Rules.Needs.comfortLow && temperature <= Rules.Needs.comfortHigh;
             seatedSeconds = comfortable && sitting && BurningSeconds == 0 ? seatedSeconds + seconds : 0;
-            if (seatedSeconds >= 4) RestedSeconds = 30;
+            if (seatedSeconds >= RestDelay) RestedSeconds = RestDuration;
             Warm = (comfortable || RestedSeconds > 0) && BurningSeconds == 0 && Health > 0;
             warmTick = Warm ? warmTick + seconds : 0;
             if (warmTick >= 1)
@@ -274,10 +296,10 @@ namespace Workerborn
                 warmTick -= ticks;
                 if (Health < HealthLimit)
                 {
-                    Health = Math.Min(HealthLimit, Health + ticks);
+                    Health = Math.Min(HealthLimit, Health + ticks * WarmHealth);
                     Version++;
                 }
-                if (!HasHeldWorkBudget) SetStamina(Stamina + ticks * 2);
+                if (!HasHeldWorkBudget) SetStamina(Stamina + ticks * WarmStamina);
             }
         }
 

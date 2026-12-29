@@ -182,7 +182,7 @@ namespace Workerborn
                 CampStage = CampPhase.Survival;
                 CampEstablishedAt = WorldMinute;
                 if (Rules.Story.supperQuantity > 0 && ItemCatalog.Contains(Rules.Story.supperIngredient))
-                    Supper = CampSupper.Gathering;
+                    Supper = CampSupper.ReportFire;
                 Version++;
             }
         }

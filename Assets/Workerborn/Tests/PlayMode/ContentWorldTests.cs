@@ -715,7 +715,18 @@ namespace Workerborn.Tests
                 int capacity = item.ToSpec().CapacityMl;
                 fill.Show(VesselContents.Water, capacity, capacity);
                 Assert.That(renderer.enabled && renderer.HasPropertyBlock(), Is.True, id);
-                Assert.That(fill.Surface, Is.EqualTo(fill.Rim), id);
+                if (id == ItemIds.WaterJug)
+                {
+                    Assert.That(fill.Surface.y, Is.LessThan(fill.Rim.y));
+                    Assert.That(model.GetComponentsInChildren<MeshRenderer>().Any(r => r.name.Contains("handle")), Is.True);
+                    var mesh = fill.GetComponent<MeshFilter>().sharedMesh;
+                    Assert.That(mesh.bounds.size.y, Is.LessThan(.0001f));
+                    float full = fill.Surface.y;
+                    fill.Show(VesselContents.Water, capacity / 2, capacity);
+                    Assert.That(fill.Surface.y, Is.LessThan(full));
+                    Assert.That(mesh.bounds.extents.x, Is.LessThan(item.VesselProfile.w));
+                }
+                else Assert.That(fill.Surface, Is.EqualTo(fill.Rim), id);
                 fill.Show(VesselContents.Water, 0, capacity);
                 Assert.That(renderer.enabled, Is.False, id);
             }
@@ -1479,6 +1490,8 @@ namespace Workerborn.Tests
             game.Hud.RefreshWindows();
             Assert.That(choice.interactable, Is.True);
             Assert.That(choice.GetComponent<UiHoverHint>().Text, Is.Null);
+            var ground = game.GroundTerrain;
+            int snowyLayers = ground.terrainData.alphamapLayers;
             var target = game.State.CampFireSites().First();
             Vector2 screen = game.WorldCamera.WorldToScreenPoint(game.SurfacePosition(target.x, target.z));
             var mouse = InputSystem.AddDevice<Mouse>();
@@ -1533,6 +1546,34 @@ namespace Workerborn.Tests
                 InputSystem.RemoveDevice(mouse);
             }
             Assert.That(game.State.Fires.Single().yaw, Is.EqualTo(45f).Within(.01f));
+            Assert.That(game.State.AwaitingFireReport, Is.True);
+            Assert.That(game.State.Fires.Single().cooking, Is.False);
+            yield return Until(() => UpdateLine("Next objective").Contains("모이라에게"), 3f);
+            foreach (var friend in companions)
+            {
+                var spot = friend.StandingPosition;
+                Assert.That(game.State.SnowAt(new FirePoint(spot.x, spot.z)), Is.False);
+            }
+            if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                var thawedTerrain = ground.terrainData;
+                yield return Until(() => thawedTerrain.alphamapLayers == 2 * snowyLayers, 3f);
+                var local = game.SurfacePosition(target.x, target.z) - ground.transform.position;
+                var weights = thawedTerrain.GetAlphamaps((int)(local.x * thawedTerrain.alphamapWidth / thawedTerrain.size.x),
+                    (int)(local.z * thawedTerrain.alphamapHeight / thawedTerrain.size.z), 1, 1);
+                Assert.That(weights.Cast<float>().Skip(snowyLayers).Sum(), Is.GreaterThan(.95f));
+                Assert.That(game.GroundGuideRoot.GetComponentsInChildren<MeshFilter>(true)
+                    .Any(f => f.sharedMesh != null && f.sharedMesh.name == "Thawed soil"), Is.False);
+            }
+            game.Hud.OpenDialogue(game.CampLeader);
+            yield return null;
+            Assert.That(prose.text, Does.Contain("불을 잘 피웠네"));
+            for (int i = 0; i < 12 && !dialogue.CanLeave; i++)
+            {
+                Assert.That(dialogue.TryAdvancePage(), Is.True);
+                yield return null;
+            }
+            game.Hud.TryLeaveDialogue();
             yield return Until(() => game.State.Supper == CampSupper.Cooking, 26f);
             Assert.That(companions.All(n => n.IsCollapsed), Is.True);
             Assert.That(game.State.WorldMinute, Is.EqualTo(startMinute));
@@ -1548,6 +1589,20 @@ namespace Workerborn.Tests
             var restTimer = effects.Find("휴식함/Time remaining").GetComponent<Image>();
             Assert.That(restTimer.fillMethod, Is.EqualTo(Image.FillMethod.Radial360));
             Assert.That(restTimer.fillAmount, Is.GreaterThan(0f));
+            Assert.That(effects.Find("휴식함/Clock/Seconds").GetComponent<TMP_Text>().text, Is.Not.Empty);
+            var warmHint = effects.Find("따뜻함").GetComponent<UiHoverHint>();
+            Assert.That(warmHint.EffectTime, Is.EqualTo("∞"));
+            Assert.That(warmHint.Text, Does.Contain("생명력 회복 속도 +1/s").And.Contain("스태미나 회복 속도 +2/s"));
+            var effectTooltip = game.Hud.GetComponentInChildren<WorldTooltipView>(true);
+            effectTooltip.ShowText(warmHint.Text, warmHint, 800f);
+            Assert.That(effectTooltip.transform.Find("Effect/Duration").GetComponent<TMP_Text>().text, Is.EqualTo("∞"));
+            effectTooltip.ShowText("모이라  ·  피난길 동료", null, 800f);
+            Assert.That(effectTooltip.GetComponent<Image>().enabled, Is.True);
+            Assert.That(effectTooltip.Label.textWrappingMode, Is.EqualTo(TextWrappingModes.NoWrap));
+            Assert.That(effectTooltip.transform.Find("Effect").gameObject.activeSelf, Is.False);
+            var sheet = journal.GetComponentInChildren<CharacterWindowView>(true);
+            sheet.Refresh();
+            Assert.That(sheet.transform.Find("Body/Status effects/따뜻함").GetComponent<UiHoverHint>().Text, Is.EqualTo(warmHint.Text));
             var feed = (RectTransform)game.Hud.GetComponentInChildren<ItemActivityFeedView>().transform;
             Assert.That(feed.position.y, Is.LessThan(effects.TransformPoint(Vector3.down * 44).y));
             yield return Until(() => Object.FindFirstObjectByType<CampfireView>()?.InteractionVerb == "조리하기", 3f);
@@ -1763,6 +1818,7 @@ namespace Workerborn.Tests
                 trial.Fan(.18 * i);
             Assert.That(state.TryLightFire(trial), Is.True);
             Assert.That(state.Inventory.AvailableCount(ItemIds.Branch), Is.Zero);
+            Assert.That(state.TryReportCampFire(state.Rules.Story.campLeaderId), Is.True);
             Assert.That(state.TrySetCookingPot(), Is.True);
             Assert.That(state.Inventory.TryAdd(ItemIds.Mushroom, 3), Is.True);
             MakeSoup(state);

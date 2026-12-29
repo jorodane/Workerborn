@@ -155,7 +155,8 @@ sources={
     'hunting_dagger':village_part('knife_02','metal_02_BC','wood_07_BC'),
     'wooden_ladle':village_part('spoon_02','wood_05_BC'),
     'travel_pot':village_part('cookingpot_small','metal_01_BC','food'),
-    'water_bucket':village_part('bucket_01','wood_planks_07_BC','metal_02_BC'),
+    'water_bucket':(ROOT/'Fantastic Interior Pack/3d/PROPS/SM_PROP_bucket_interior_02.fbx',
+                    [ROOT/'Fantastic Interior Pack/2d/textures/T_PROP_wood_planks_interior_02_BC.png']),
     'bag':(ROOT/'LowPolyMedievalBlacksmithAndCrafting/Models/LeatherBag_1/LeatherBag_1.fbx',[]),
     'woodcutting_axe':(ROOT/'Synty/PolygonGeneric/Models/SM_Gen_Wep_Axe_01.fbx',[ROOT/'Synty/PolygonGeneric/Textures/Alts/Generic_01_A.png']),
     'legend_axe':cabin('Axe_Tier_3'),'fishing_rod':cabin('Fishing_Rod_Tier_1'),'hoe':cabin('Hoe_Tier_1')

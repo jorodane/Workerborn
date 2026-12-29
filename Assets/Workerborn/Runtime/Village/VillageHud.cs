@@ -192,6 +192,7 @@ namespace Workerborn
             cancel.onClick.AddListener(() => CancelSkill());
             skillBubble.gameObject.SetActive(false);
             var tooltip = Instantiate(library.WorldTooltip, transform);
+            tooltip.Bind(library);
             hoverTip = tooltip.Rect;
             hoverTip.gameObject.SetActive(false);
         }
@@ -515,11 +516,7 @@ namespace Workerborn
                 hover.TryGetComponent<Button>(out var button) && !button.IsInteractable();
             if (WorkerbornInput.TryGetPointerPosition(out var pointer) &&
                 (questList ?? hover?.Text ?? questTrackingButton?.Hint ?? NavigationHintAt(pointer) ?? ConversationSharingHint(pointer)) is { } hint)
-            {
                 verb = hint;
-                if (hoverTip.GetSiblingIndex() != CanvasRect.childCount - 1)
-                    hoverTip.SetAsLastSibling();
-            }
             bool overWork = !contextual && skill.HasValue && hoveredUi != null &&
                 hoveredUi.GetComponentInParent<SkillBalloonView>() == skillBalloon;
             if (overWork)
@@ -539,12 +536,19 @@ namespace Workerborn
             if (show)
             {
                 var tooltip = hoverTip.GetComponent<WorldTooltipView>();
-                tooltip.ShowText(verb, questList != null || disabledHint || overWork, CanvasRect.rect.width);
+                if (hoverTip.GetSiblingIndex() != CanvasRect.childCount - 1)
+                    hoverTip.SetAsLastSibling();
+                tooltip.ShowText(verb, hover, CanvasRect.rect.width);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, WorkerbornInput.Point, null, out var cursor);
                 var offset = tooltip.CursorOffset;
                 Vector2 at = cursor + offset;
-                at.x = Mathf.Clamp(at.x, CanvasRect.rect.xMin, CanvasRect.rect.xMax - hoverTip.rect.width);
-                at.y = Mathf.Clamp(at.y, CanvasRect.rect.yMin + hoverTip.rect.height, CanvasRect.rect.yMax);
+                Rect bounds = CanvasRect.rect;
+                if (at.x + hoverTip.rect.width > bounds.xMax)
+                    at.x = cursor.x - offset.x - hoverTip.rect.width;
+                if (at.y - hoverTip.rect.height < bounds.yMin)
+                    at.y = cursor.y - offset.y + hoverTip.rect.height;
+                at.x = Mathf.Clamp(at.x, bounds.xMin + 4, bounds.xMax - hoverTip.rect.width - 4);
+                at.y = Mathf.Clamp(at.y, bounds.yMin + hoverTip.rect.height + 4, bounds.yMax - 4);
                 hoverTip.anchoredPosition = at - CanvasRect.rect.min;
             }
 

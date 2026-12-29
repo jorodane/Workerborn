@@ -64,7 +64,8 @@ namespace Workerborn
             var terrain = GroundTerrain;
             if (terrain == null || terrain.terrainData == null)
                 return FootingSurface.Firm;
-            var data = terrain.terrainData;
+            // The seasonal copy can have two channels for the same surface.
+            var data = lighting != null && lighting.AuthoredGround != null ? lighting.AuthoredGround : terrain.terrainData;
             if (data != footingData)
             {
                 footingData = data;

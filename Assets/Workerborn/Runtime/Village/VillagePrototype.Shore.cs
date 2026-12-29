@@ -1,8 +1,5 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEngine.Rendering;
-using System.Collections;
 
 namespace Workerborn
 {
@@ -46,103 +43,6 @@ namespace Workerborn
                 var line = Piece(lakeside, (edge + end) * .5f, new Vector3(.036f, .02f, (edge - end).magnitude), rim);
                 line.localRotation = Quaternion.LookRotation(edge - end);
                 Piece(lakeside, end, new Vector3(.89f, .06f, .72f), rim, 0, PrimitiveType.Cylinder);
-            }
-        }
-
-        private readonly Dictionary<FirePoint, (Mesh mesh, GameObject ground)> thaw = new();
-        private readonly HashSet<FirePoint> hotGround = new();
-        private readonly List<FirePoint> cooling = new();
-        private float nextThaw;
-        private Material soil;
-
-        private void UpdateCampThaw()
-        {
-            if (Time.time < nextThaw) return;
-            nextThaw = Time.time + .4f;
-            hotGround.Clear();
-            if (State.SnowOnGround)
-            {
-                if (State.Camp.lamps == 4 && State.Rules.CampJoinPoint is { } camp)
-                    ExposeGround(new FirePoint(camp.X, camp.Z), VillageState.ThawedCampRadius);
-                foreach (var fire in State.Fires)
-                {
-                    float radius = State.MeltRadius(fire);
-                    if (radius > 0 && !State.InWarmCamp(fire.point)) ExposeGround(fire.point, radius);
-                }
-            }
-            cooling.Clear();
-            foreach (var pair in thaw)
-                if (!hotGround.Contains(pair.Key)) cooling.Add(pair.Key);
-            foreach (var key in cooling)
-            {
-                Destroy(thaw[key].ground);
-                Destroy(thaw[key].mesh);
-                thaw.Remove(key);
-            }
-        }
-
-        // Conform the exposed soil to the actual terrain without editing shared terrain data.
-        private void ExposeGround(FirePoint center, float radius)
-        {
-            hotGround.Add(center);
-            if (thaw.TryGetValue(center, out var existing))
-            {
-                if (existing.mesh.bounds.size.x > radius * 1.8f) return;
-                Destroy(existing.mesh);
-                Destroy(existing.ground);
-            }
-            int rings = Mathf.CeilToInt(radius * 2.5f), spokes = Mathf.Max(40, rings * 5);
-            var vertices = new Vector3[1 + rings * spokes];
-            var indices = new List<int>();
-            Vector3 origin = SurfacePosition(center.x, center.z);
-            for (int n = 1; n <= rings; n++)
-                for (int i = 0; i < spokes; i++)
-                {
-                    int j = 1 + (n - 1) * spokes + i;
-                    int k = 1 + (n - 1) * spokes + (i + 1) % spokes;
-                    float angle = i * Mathf.PI * 2 / spokes;
-                    float r = radius * n / rings * (.98f + .025f * Mathf.Sin(angle * 11) + .014f * Mathf.Cos(angle * 21));
-                    vertices[j] = SurfacePosition(center.x + r * Mathf.Cos(angle), center.z + r * Mathf.Sin(angle)) - origin;
-                    indices.Add(n == 1 ? 0 : j - spokes); indices.Add(k); indices.Add(j);
-                    if (n == 1) continue;
-                    indices.Add(j - spokes); indices.Add(k - spokes); indices.Add(k);
-                }
-            var uv = new Vector2[vertices.Length];
-            for (int i = 0; i < vertices.Length; i++)
-                uv[i] = new Vector2(vertices[i].x + center.x, vertices[i].z + center.z) * .35f;
-            var mesh = new Mesh { name = "Thawed soil", vertices = vertices, uv = uv, triangles = indices.ToArray() };
-            mesh.RecalculateNormals();
-            var node = Node(mapRoot, "녹은 눈", origin + Vector3.up * .033f);
-            node.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = node.gameObject.AddComponent<MeshRenderer>();
-            if (soil == null)
-            {
-                soil = Paint(new Color(.32f, .30f, .19f));
-                if (GroundTerrain != null)
-                    foreach (var layer in GroundTerrain.terrainData.terrainLayers)
-                        if (layer != null && layer.diffuseTexture != null && layer.name.Contains("Mud"))
-                        {
-                            soil.mainTexture = layer.diffuseTexture;
-                            soil.color = new Color(.79f, .79f, .69f);
-                            break;
-                        }
-            }
-            renderer.sharedMaterial = soil;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            thaw[center] = (mesh, node.gameObject);
-            if (!TitleSettingsView.ReducedMotion) StartCoroutine(MeltOutward(mesh, rings, spokes));
-        }
-
-        private static IEnumerator MeltOutward(Mesh mesh, int rings, int spokes)
-        {
-            // Triangles are ordered centre out. Reveal complete rings without
-            // scaling the vertices away from their terrain samples.
-            var section = mesh.GetSubMesh(0);
-            for (int ring = 1; ring <= rings && mesh != null; ring++)
-            {
-                section.indexCount = spokes * (3 + 6 * (ring - 1));
-                mesh.SetSubMesh(0, section, MeshUpdateFlags.DontRecalculateBounds);
-                yield return new WaitForSeconds(.14f);
             }
         }
     }

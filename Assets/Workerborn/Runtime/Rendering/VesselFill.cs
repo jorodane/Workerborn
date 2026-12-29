@@ -8,17 +8,18 @@ namespace Workerborn
     internal sealed class VesselFill : MonoBehaviour
     {
         private const int Sides = 32;
-        private Mesh volume;
+        private Mesh surfaceMesh;
         private MeshRenderer liquid;
         private Material hidden;
         private Vector4 profile;
-        private readonly Vector3[] vertices = new Vector3[2 * Sides + 1];
+        private float fullHeight;
+        private readonly Vector3[] vertices = new Vector3[Sides + 1];
         private MaterialPropertyBlock colors;
         private string materialId;
         private float level = -1;
         private int colorProperty, opacityProperty;
 
-        internal Vector3 Surface => transform.TransformPoint(Vector3.up * Mathf.Lerp(profile.x, profile.y, level));
+        internal Vector3 Surface => transform.TransformPoint(Vector3.up * Mathf.Lerp(profile.x, fullHeight, level));
         internal Vector3 Rim => transform.TransformPoint(Vector3.up * profile.y);
 
         internal static VesselFill Attach(GameObject model, ItemDefinition item, Material material)
@@ -29,6 +30,7 @@ namespace Workerborn
             node.transform.localPosition = new Vector3(item.VesselCenter.x, 0, item.VesselCenter.y);
             var fill = node.AddComponent<VesselFill>();
             fill.profile = item.VesselProfile;
+            fill.fullHeight = Mathf.Max(fill.profile.x, fill.profile.y - item.VesselFreeboard);
             if (item.FixedFoodSlot >= 0 && model.TryGetComponent<MeshRenderer>(out var pot))
             {
                 var parts = pot.sharedMaterials;
@@ -48,25 +50,25 @@ namespace Workerborn
         {
             // Attach can be followed by Show before an inactive model receives Awake.
             colors = new MaterialPropertyBlock();
-            volume = new Mesh { name = "Vessel fill" };
-            volume.MarkDynamic();
-            var triangles = new int[Sides * 9];
+            surfaceMesh = new Mesh { name = "Vessel surface" };
+            surfaceMesh.MarkDynamic();
+            // Only the free surface is visible inside an opaque vessel. A
+            // cylindrical skirt can poke through a tapered or uneven wooden wall.
+            var triangles = new int[Sides * 3];
+            var uv = new Vector2[Sides + 1];
+            uv[Sides] = new Vector2(.5f, .5f);
             for (int i = 0; i < Sides; i++)
             {
-                int next = (i + 1) % Sides, index = i * 9;
-                triangles[index] = 2 * Sides;
-                triangles[index + 1] = next;
-                triangles[index + 2] = i;
-                triangles[index + 3] = i;
-                triangles[index + 4] = next;
-                triangles[index + 5] = i + Sides;
-                triangles[index + 6] = i + Sides;
-                triangles[index + 7] = next;
-                triangles[index + 8] = next + Sides;
+                triangles[i * 3] = Sides;
+                triangles[i * 3 + 1] = (i + 1) % Sides;
+                triangles[i * 3 + 2] = i;
+                float arc = 2 * Mathf.PI * i / Sides;
+                uv[i] = uv[Sides] + new Vector2(Mathf.Cos(arc), Mathf.Sin(arc)) * .5f;
             }
-            volume.vertices = vertices;
-            volume.triangles = triangles;
-            gameObject.AddComponent<MeshFilter>().sharedMesh = volume;
+            surfaceMesh.vertices = vertices;
+            surfaceMesh.uv = uv;
+            surfaceMesh.triangles = triangles;
+            gameObject.AddComponent<MeshFilter>().sharedMesh = surfaceMesh;
             liquid = gameObject.AddComponent<MeshRenderer>();
             liquid.enabled = false;
             liquid.shadowCastingMode = ShadowCastingMode.Off;
@@ -94,24 +96,23 @@ namespace Workerborn
             colors.SetColor(colorProperty, tint);
             colors.SetFloat(opacityProperty, id == VesselContents.Water ? .68f : .96f);
             liquid.SetPropertyBlock(colors);
-            float height = Mathf.Lerp(profile.x, profile.y, ratio);
+            float height = Mathf.Lerp(profile.x, fullHeight, ratio);
             float radius = Mathf.Lerp(profile.z, profile.w, ratio);
             for (int i = 0; i < Sides; i++)
             {
                 float arc = 2 * Mathf.PI * i / Sides;
                 var radial = new Vector3(Mathf.Cos(arc), 0, Mathf.Sin(arc));
                 vertices[i] = radial * radius + Vector3.up * height;
-                vertices[i + Sides] = radial * profile.z + Vector3.up * profile.x;
             }
-            vertices[2 * Sides] = Vector3.up * height;
-            volume.vertices = vertices;
-            volume.RecalculateNormals();
-            volume.RecalculateBounds();
+            vertices[Sides] = Vector3.up * height;
+            surfaceMesh.vertices = vertices;
+            surfaceMesh.RecalculateNormals();
+            surfaceMesh.RecalculateBounds();
         }
 
         private void OnDestroy()
         {
-            if (volume != null) Destroy(volume);
+            if (surfaceMesh != null) Destroy(surfaceMesh);
             if (hidden != null) Destroy(hidden);
         }
     }

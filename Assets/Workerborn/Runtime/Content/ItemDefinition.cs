@@ -60,6 +60,9 @@ namespace Workerborn
         [SerializeField, Tooltip("Inside bottom, rim height, base radius and rim radius in prefab space.")]
         private Vector4 vesselProfile;
         [SerializeField] private Vector2 vesselCenter;
+        [SerializeField, Min(0), Tooltip("Gap from rim to full liquid surface in prefab space.")]
+        private float vesselFreeboard;
+        internal float VesselFreeboard => vesselFreeboard;
         [SerializeField] private int fixedFoodSlot = -1;
         internal Vector4 VesselProfile => vesselProfile;
         internal Vector2 VesselCenter => vesselCenter;

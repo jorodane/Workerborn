@@ -47,6 +47,7 @@ namespace Workerborn.Tests
             var rules = CampaignStoryTests.FireRules();
             Configure(rules);
             var state = CampaignStoryTests.PrepareFire(rules, Point);
+            Assert.That(state.TryReportCampFire(state.Rules.Story.campLeaderId), Is.True);
             Assert.That(state.TrySetCookingPot(), Is.True);
             Assert.That(state.Inventory.TryAdd(ItemIds.Mushroom, 6), Is.True);
             return state;

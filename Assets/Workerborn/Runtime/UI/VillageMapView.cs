@@ -23,8 +23,7 @@ namespace Workerborn
         [SerializeField] private Sprite plotIcon;
         [SerializeField] private bool showPlaceNames = true;
         [SerializeField] private bool allowZoom;
-        private const float WideScale = .76f;
-        private const float CloseFraction = .62f;
+        private const float LocalSpanMetres = 56f;
         private int zoomLevel;
         private Button zoomIn, zoomOut;
         private Rect visibleUv = new Rect(0f, 0f, 1f, 1f);
@@ -132,13 +131,15 @@ namespace Workerborn
             LateUpdate();
         }
 
-        internal static Rect ViewportAt(int level, Vector2 playerPoint)
+        // Zoom in world units so the same camp has the same scale on different maps.
+        internal static Rect ViewportAt(int level, Vector2 playerPoint, Vector2 size, Vector2 available)
         {
-            if (level <= 0)
-                return new Rect(0f, 0f, 1f, 1f);
-            float originLimit = 1f - CloseFraction;
-            return new Rect(Mathf.Clamp(playerPoint.x - CloseFraction * .5f, 0f, originLimit),
-                Mathf.Clamp(playerPoint.y - CloseFraction * .5f, 0f, originLimit), CloseFraction, CloseFraction);
+            float span = level < 0 ? LocalSpanMetres * 2f : level > 0 ? LocalSpanMetres * .5f : LocalSpanMetres;
+            float metresPerPixel = span / Mathf.Max(available.x, available.y);
+            float w = Mathf.Min(1f, available.x * metresPerPixel / size.x);
+            float h = Mathf.Min(1f, available.y * metresPerPixel / size.y);
+            return new Rect(Mathf.Clamp(playerPoint.x - w * .5f, 0f, 1f - w),
+                Mathf.Clamp(playerPoint.y - h * .5f, 0f, 1f - h), w, h);
         }
 
         private Marker AddMarker(string title, Sprite sprite)
@@ -171,12 +172,14 @@ namespace Workerborn
             Vector2 available = ((RectTransform)transform).rect.size;
             area = game.MapBounds;
             Vector2 size = area.size;
-            if (size.x <= 0f || size.y <= 0f)
+            if (size.x <= 0f || size.y <= 0f || available.x <= 0f || available.y <= 0f)
                 return;
-            int level = allowZoom ? zoomLevel : 0;
-            imageSize = size * Mathf.Min(available.x / size.x, available.y / size.y) * (level < 0 ? WideScale : 1f);
+            visibleUv = allowZoom
+                ? ViewportAt(zoomLevel, VillageMapRegion.WorldToMap(area, game.Worker.StandingPosition), size, available)
+                : new Rect(0f, 0f, 1f, 1f);
+            var visible = Vector2.Scale(size, visibleUv.size);
+            imageSize = visible * Mathf.Min(available.x / visible.x, available.y / visible.y);
             imagePadding = (available - imageSize) * .5f;
-            visibleUv = ViewportAt(level, VillageMapRegion.WorldToMap(area, game.Worker.StandingPosition));
             if (map.rectTransform.sizeDelta != imageSize)
                 map.rectTransform.sizeDelta = imageSize;
             if (map.uvRect != visibleUv)

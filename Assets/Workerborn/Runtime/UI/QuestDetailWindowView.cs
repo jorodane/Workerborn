@@ -109,6 +109,8 @@ namespace Workerborn
                     s.CanDeferSupper ? "따뜻한 한 끼\n\n이 근처에는 더 딸 버섯이 없다. 모이라와 저녁을 어떻게 할지 상의하자." :
                     s.Supper == CampSupper.Deferred ? "공용 캠프 마련\n\n식사는 나중에 준비하자. 모이라가 지키는 동안 불 옆에서 쉬자." :
                     s.CanRestAtHearth ? "따뜻한 한 끼\n\n모이라에게 밤을 맡기고 간이 조리대 옆에서 잠을 청하자." :
+                    s.AwaitingFireReport ? "모닥불 피우기\n\n모이라에게 돌아가 모닥불을 피웠다고 알리자." :
+                    s.Supper == CampSupper.Gathering ? "따뜻한 한 끼\n\n모이라가 모닥불에 솥을 걸 때까지 기다리자." :
                     s.PreparingSupper ? $"따뜻한 한 끼\n\n숲 가장자리에서 버섯 {s.Rules.Story.supperQuantity}개를 따자.\n간이 조리대에서 물 900 mL와 함께 끓여 그릇에 담고 모이라에게 {s.Rules.Story.supperServings}그릇을 건네자." : s.CampFire != null
                     ? "공용 캠프 마련\n\n주변 나무에서 나뭇가지 다섯 개를 모으자. " +
                         (s.IsSkillLearned(SkillId.Ignition) ? "점화를 사용해 " : "모이라에게 돌아가 점화를 배운 뒤 ") +

@@ -3446,7 +3446,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   maskMaterial: {fileID: 2100000, guid: 450a5892bf6657fab45191b7fbd131eb, type: 2}
-  outlineFilter: {fileID: 2100000, guid: eb77ddaf5b195cd8887ab0b15c7570cf, type: 2}
   outlinePixels: 3
   maskWidth: 768
   capturesPerSecond: 30

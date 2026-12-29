@@ -221,6 +221,7 @@ namespace Workerborn
             VillageQuestPage.CampKitchen => "야외 조리장 건설",
             VillageQuestPage.CampWork when state.MakingBeds || state.CampMorning => state.CampTitle,
             VillageQuestPage.CampWork => state.CanMakeWish ? "먹을 것을 찾아서" :
+                state.AwaitingFireReport ? "모닥불 피우기" :
                 state.PreparingSupper && state.Supper != CampSupper.Deferred ? "따뜻한 한 끼" :
                 state.Journey == SoulJourney.Refugee ? "안전한 곳으로 피난하기" : "공용 캠프 마련",
             VillageQuestPage.LegendTrial => state.HasLegendGuidance(player) ? "나무꾼에게 돌아온 기회" : "전설의 나무꾼 시련",
@@ -234,7 +235,7 @@ namespace Workerborn
             switch (DisplayPage(page))
             {
                 case VillageQuestPage.CampWork:
-                    return state.CanServeSupper || state.CanDeferSupper || state.CanReclaimFire || state.NeedsCampFire && state.CanLearnIgnition ? QuestNpcMark.TurnIn : QuestNpcMark.None;
+                    return state.AwaitingFireReport || state.CanServeSupper || state.CanDeferSupper || state.CanReclaimFire || state.NeedsCampFire && state.CanLearnIgnition ? QuestNpcMark.TurnIn : QuestNpcMark.None;
                 case VillageQuestPage.FarmFoundation:
                     var foundation = state.Rules.Foundation;
                     if (foundation == null)
@@ -380,7 +381,11 @@ namespace Workerborn
                     tasks.Add(new QuestObjective("처음 지나온 고갯길의 바위틈 살펴보기"));
                 else if (state.PreparingSupper)
                 {
-                    if (state.CanDeferSupper)
+                    if (state.AwaitingFireReport)
+                        tasks.Add(new QuestObjective($"{campLeader}에게 모닥불을 피웠다고 알리기"));
+                    else if (state.Supper == CampSupper.Gathering)
+                        tasks.Add(new QuestObjective($"{campLeader}가 솥을 걸 때까지 기다리기"));
+                    else if (state.CanDeferSupper)
                         tasks.Add(new QuestObjective($"{campLeader}에게 버섯이 다 떨어졌다고 알리기"));
                     else if (state.CanRestAtHearth)
                         tasks.Add(new QuestObjective(state.ExtendedCamp ? "바람막이 안에서 일행과 함께 잠들기" : "간이 조리대 옆에서 잠들기"));
@@ -390,8 +395,7 @@ namespace Workerborn
                         if (state.GatheringSupperIngredients && !state.CampMushroomsExhausted)
                             tasks.Add(QuestObjective.Item(story.supperIngredient, state.SupperIngredients, story.supperQuantity));
                         if (!state.CanServeSupper)
-                            tasks.Add(state.Supper == CampSupper.Gathering ? new QuestObjective("동료가 솥을 걸 때까지 기다리기") :
-                                new QuestObjective($"{rules.Kitchen.Name(story.supperDish)} 끓여 담기", state.SupperBowls, story.supperServings));
+                            tasks.Add(new QuestObjective($"{rules.Kitchen.Name(story.supperDish)} 끓여 담기", state.SupperBowls, story.supperServings));
                         tasks.Add(new QuestObjective($"{campLeader}에게 동료들 몫 건네기"));
                     }
                 }

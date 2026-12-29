@@ -188,7 +188,7 @@ MonoBehaviour:
         text: 다행이다. 바람부터 막고, 마른 가지를 모아 불을 피우자.
         gesture: 0
       - partnerSpeaks: 0
-        text: 불이 붙으면 내가 솥을 걸게. 다들 따뜻한 걸 좀 먹어야지.
+        text: 그래. 둘 다 몸을 녹일 수 있게 가까운 데 불을 피우자.
         gesture: 0
       - partnerSpeaks: 1
         text: 니브가 깨면 제일 먼저 뭘 찾을지 알아?

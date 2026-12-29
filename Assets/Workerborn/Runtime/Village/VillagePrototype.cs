@@ -1448,7 +1448,6 @@ namespace Workerborn
         private void OnDestroy()
         {
             if (tidalWater != null) Destroy(tidalWater);
-            foreach (var patch in thaw.Values) Destroy(patch.mesh);
             foreach (var material in campPaint.Values) Destroy(material);
             CancelPlacement(false);
             hud?.CurrentDialogue?.EndEvent();

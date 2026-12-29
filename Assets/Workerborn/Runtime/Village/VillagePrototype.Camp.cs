@@ -103,7 +103,7 @@ namespace Workerborn
 
         private void RefreshProjects()
         {
-            UpdateCampThaw();
+            lighting?.UpdateThaw(State);
             if (!State.ExtendedCamp) return;
             if (lakeside == null) BuildShore();
             var plan = State.Camp;

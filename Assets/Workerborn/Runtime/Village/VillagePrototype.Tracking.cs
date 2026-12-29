@@ -111,7 +111,7 @@ namespace Workerborn
                     if (LightingCampFire) return null;
                     if (s.CanMakeWish) return StoryRelic;
                     if (s.MakingBeds || s.CampMorning || s.ExtendedCamp && s.CanRestAtHearth) return ProjectTarget();
-                    if (s.CanReclaimFire || s.CanDeferSupper) return CampLeader;
+                    if (s.AwaitingFireReport || s.CanReclaimFire || s.CanDeferSupper) return CampLeader;
                     if (s.PreparingSupper)
                     {
                         if (s.NeedsSupperIngredients) return HarvestTrackingTarget(s.Rules.Story.supperIngredient, requireReady: false);
