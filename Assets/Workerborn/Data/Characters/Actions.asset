@@ -25,6 +25,7 @@ MonoBehaviour:
   - {fileID: 3703251632547715004, guid: d91203751b0bd8448a0090d39fbc0a0a, type: 3}
   - {fileID: -4725277914571804601, guid: 8d02e449ac9268746afba23edc429e9e, type: 3}
   - {fileID: -7307023477714413547, guid: ae5455a0411152e419a7e25f60415f24, type: 3}
+  combatOnlyPunches:
   - {fileID: 6463639787467006684, guid: 3876ef5f6caf71c4d8076fb6b1a90568, type: 3}
   - {fileID: -3918593891544521419, guid: 36f8f8b0d0d62af4d9fda9582fe2d21d, type: 3}
   daggerThrust: {fileID: 3094330708855449807, guid: 92c180243d465a1e9f23ef3e8713522e, type: 3}

@@ -12,6 +12,7 @@ namespace Workerborn
         [SerializeField] internal AnimationClip fanEmbers, tendLeft, tendRight, point;
         [Header("Combat")]
         [SerializeField] private AnimationClip[] punches = System.Array.Empty<AnimationClip>();
+        [SerializeField] private AnimationClip[] combatOnlyPunches = System.Array.Empty<AnimationClip>();
         [SerializeField] internal AnimationClip daggerThrust;
         [Header("Vessels")]
         [SerializeField] internal AnimationClip vesselHold, scoopSnow, vesselDip, vesselPour, drink;
@@ -26,11 +27,13 @@ namespace Workerborn
         [SerializeField] internal Material toolMaterial;
         [SerializeField] internal CharacterPartDefinition splittingAxe;
 
-        // Ignore empty slots and duplicate references when editing the library.
-        private AnimationClip[] uniquePunches;
-        private AnimationClip[] Punches => uniquePunches ??= punches.Where(c => c != null).Distinct().ToArray();
-        private void OnValidate() => uniquePunches = null;
+        // Shared punches come first so their network IDs stay the same for every target.
+        private AnimationClip[] sharedPunches, allPunches;
+        private AnimationClip[] SharedPunches => sharedPunches ??= punches.Where(c => c != null).Distinct().ToArray();
+        private AnimationClip[] Punches => allPunches ??= SharedPunches.Union(combatOnlyPunches.Where(c => c != null)).ToArray();
+        private void OnValidate() => sharedPunches = allPunches = null;
 
+        internal int TreePunchCount => SharedPunches.Length;
         internal int PunchCount => Punches.Length;
         internal AnimationClip Punch(int variant) =>
             variant > 0 && variant <= PunchCount ? Punches[variant - 1] : null;

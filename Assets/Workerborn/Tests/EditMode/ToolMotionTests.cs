@@ -6,21 +6,23 @@ namespace Workerborn.Tests
 {
     public sealed class ToolMotionTests
     {
-        [Test]
-        public void EveryPunchExceptTheLastCanFollowIt()
+        [TestCase(4)]
+        [TestCase(6)]
+        public void EveryEligiblePunchExceptTheLastCanFollowIt(int count)
         {
             var random = new Random(8791);
+            // The previous attack can be a combat-only uppercut when switching to a tree.
             for (int previous = 0; previous <= 6; previous++)
             {
                 var seen = new bool[7];
                 for (int i = 0; i < 300; i++)
                 {
-                    int next = MotionKeys.NextPunch(6, previous, random);
-                    Assert.That(next, Is.InRange(1, 6));
+                    int next = MotionKeys.NextPunch(count, previous, random);
+                    Assert.That(next, Is.InRange(1, count));
                     seen[next] = true;
                 }
                 for (int id = 1; id <= 6; id++)
-                    Assert.That(seen[id], Is.EqualTo(id != previous), $"Previous {previous}, candidate {id}");
+                    Assert.That(seen[id], Is.EqualTo(id <= count && id != previous), $"Previous {previous}, candidate {id}");
             }
 
             Assert.That(MotionKeys.NextPunch(0, 0, random), Is.Zero);

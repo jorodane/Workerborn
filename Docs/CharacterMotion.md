@@ -37,7 +37,8 @@
 | 실신, 눕기, 일어나기 | `Knockdown01 - Fall`, `SleepGround01 - Down/Up` | 두 마을 설정 |
 | 바닥과 의자에 앉기 | `SitGround01`, `SitMedium01`의 시작·반복·종료 | 두 마을 설정 |
 | 식사, 손 흔들기, 끄덕임, 대화, 채집 성공과 실패 | `Eat01_R`, `HandWave01`, `HeadNod01`, `Talk01`, `Cheer01`, `HeadShake01` | 두 마을 설정 |
-| 맨손 공격 | `AttackPunch01`, `02`, `03` 각 왼손·오른손 6종 | `Actions.asset`의 Punches |
+| 나무와 몬스터 공통 주먹 공격 | `AttackPunch01`, `02` 각 왼손·오른손 4종 | `Actions.asset`의 Punches |
+| 몬스터 전용 어퍼컷 | `AttackPunch03` 왼손·오른손 2종 | `Actions.asset`의 Combat Only Punches |
 | 서 있는 소나무와 자작나무 벌목 | `TreeChopping02 - Loop` | `Characters/Work/TreeChopping.asset` |
 | 쓰러진 나무와 밑동 쪼개기, 장작 패기 | `TreeChopping01 - Loop` | `Characters/Work/FirewoodChopping.asset`과 이를 참조하는 `TimberAssets.asset`의 Splitting |
 | 낚시 | `FishingThrow01`, `Fishing01 - Loop`, `FishingPullOut01` | `Characters/Work/Fishing.asset` |
@@ -49,7 +50,7 @@
 
 두 도끼 동작은 대상에 따라 고른다. 서 있는 나무는 옆면을 베는 21프레임, 쓰러진 나무와 장작은 위에서 내리찍는 25프레임에 타격을 판정한다. 두 클립 모두 0~52프레임이며 `Loop Impact`는 각각 21/52와 25/52다. 마른 장작 더미를 채집할 때는 공통 `TreeChopping - Begin`과 `TreeChopping - Stop` 사이에 01을 재생한다. 멀티플레이에서도 같은 작업 설정과 공격자의 진행률을 사용한다.
 
-나무나 몬스터를 일반 공격하면 첫 타격은 주먹 6종 중 하나를 고른다. 그다음부터는 캐릭터별로 직전 주먹 동작을 제외한 5종에서 같은 확률로 고른다. 공격 대상을 바꿔도 직전 동작을 기억한다. 멀티플레이에서는 공격자가 선택한 번호를 함께 전송한다. 빈 칸과 중복 클립은 건너뛰고, 후보가 하나면 그 동작을 사용한다. 후보가 없으면 기존 Basic Attack과 원격 캐릭터의 Strike 설정을 사용한다. 단검, 기승 공격, 벌목, 장작 쪼개기는 전용 동작을 유지한다.
+나무를 주먹으로 때릴 때는 공통 동작 4종에서, 몬스터를 공격할 때는 어퍼컷을 포함한 6종에서 고른다. 공격 대상을 바꿔도 캐릭터별로 직전 동작을 기억하고, 가능한 동작 중 직전 동작을 제외한 나머지를 같은 확률로 고른다. 멀티플레이에서는 공격자가 선택한 번호를 전송한다. 공통 동작은 1~4번, 어퍼컷은 5~6번이다. 빈 칸과 중복 클립은 건너뛰고, 후보가 하나면 그 동작을 사용한다. 후보가 없으면 기존 Basic Attack과 원격 캐릭터의 Strike 설정을 사용한다. 단검, 기승 공격, 벌목, 장작 쪼개기는 전용 동작을 유지한다.
 
 망치질은 왼손과 오른손의 시작·반복·종료 원본을 모두 보유한다. 현재 작업대는 오른손 반복 클립을 사용한다. 캐릭터 설정에 있는 공통 Work 슬롯은 `Warrior@Attack1`이다. 전용 동작이 지정된 채집·공방 작업은 해당 클립을 선택한다. 장터와 마을의 주민은 작업 장소에 맞는 클립이 없으면 대기한다.
 

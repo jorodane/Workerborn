@@ -2492,6 +2492,7 @@ namespace Workerborn.Tests
                     worker.CommandAttack(tree);
                     yield return Until(() => worker.Action == WorkerAction.Attacking, 2f);
                     var pose = game.CaptureAvatar();
+                    Assert.That(pose.punchVariant, Is.InRange(1, game.Settings.Actions.TreePunchCount));
                     var selected = game.Settings.Actions.Punch(pose.punchVariant);
                     Assert.That(selected, Is.Not.Null);
                     Assert.That(selected, Is.Not.SameAs(last));
