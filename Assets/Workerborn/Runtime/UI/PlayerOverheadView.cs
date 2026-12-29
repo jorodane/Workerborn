@@ -152,8 +152,9 @@ namespace Workerborn
                 spoken[0] = spoken[0].Substring(offset);
         }
 
-        internal void Position(Vector2 local, bool visible)
+        internal void Position(Vector2 local, bool visible, HarvestWorker speaker = null)
         {
+            bubble.LineActor = speaker;
             if (Time.unscaledTime >= shownUntil) Dismiss();
             gameObject.SetActive(visible);
             if (detachedName) playerName.gameObject.SetActive(visible);

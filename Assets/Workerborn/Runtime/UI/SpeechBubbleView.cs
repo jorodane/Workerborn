@@ -12,6 +12,7 @@ namespace Workerborn
         internal Image Backdrop => backdrop;
         [SerializeField] private TMP_Text speaker;
         internal TMP_Text Speaker => speaker;
+        internal HarvestWorker LineActor { get; set; }
         [SerializeField] private TMP_Text body;
         internal TMP_Text Body => body;
         [SerializeField] private RectTransform textArea;

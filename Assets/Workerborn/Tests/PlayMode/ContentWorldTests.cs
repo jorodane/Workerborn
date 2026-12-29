@@ -1105,7 +1105,7 @@ namespace Workerborn.Tests
                 }
                 return liftBubble.Rect.anchoredPosition.y + canvas.rect.yMin - Mathf.Max(Top(game.Worker), Top(fallen));
             }
-            var visibleSpeech = game.Hud.GetComponentsInChildren<SpeechBubbleView>();
+            var visibleSpeech = game.Hud.GetComponentsInChildren<SpeechBubbleView>().Where(b => b.LineActor == game.Worker).ToArray();
             if (visibleSpeech.Length == 0)
                 Assert.That(BubbleGap(), Is.InRange(-5f, 50f));
             foreach (var speech in visibleSpeech)
@@ -1119,6 +1119,25 @@ namespace Workerborn.Tests
             }
             Assert.That(liftBubble.Icon.sprite, Is.SameAs(game.Hud.Library.PutDownIcon));
             Assert.That(liftBubble.Icon.sprite, Is.Not.Null);
+            // Hold the camera still and pass a different speaker right over the button.
+            var placeSkill = typeof(VillageHud).GetMethod("PositionSkillBubble", BindingFlags.Instance | BindingFlags.NonPublic);
+            void PlaceSkill() => placeSkill.Invoke(game.Hud, new object[] { game.Worker });
+            PlaceSkill();
+            var cancelAt = liftBubble.Rect.anchoredPosition;
+            var passing = Object.Instantiate(game.Hud.Library.SpeechBubble, canvas);
+            passing.Bind(game.Hud, passing.Rect, () => { }, true);
+            passing.Rect.position = liftBubble.Rect.position;
+            passing.Rect.sizeDelta = new Vector2(260, 82);
+            passing.LineActor = leader;
+            PlaceSkill();
+            Assert.That(liftBubble.Rect.anchoredPosition, Is.EqualTo(cancelAt));
+            Assert.That(liftBubble.Rect.GetSiblingIndex(), Is.GreaterThan(passing.Rect.GetSiblingIndex()));
+            passing.LineActor = game.Worker;
+            PlaceSkill();
+            Assert.That(liftBubble.Rect.anchoredPosition, Is.Not.EqualTo(cancelAt));
+            passing.gameObject.SetActive(false);
+            Object.Destroy(passing.gameObject);
+            PlaceSkill();
             Assert.That(game.Targeting.CanPointAt(patient), Is.False);
             Assert.That(game.Targeting.CanPointAt(kieran.GetComponent<VillageInteractable>()), Is.False);
             Assert.That(liftBubble.GetComponent<UiHoverHint>(), Is.Null);

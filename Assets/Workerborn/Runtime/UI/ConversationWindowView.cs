@@ -493,6 +493,7 @@ namespace Workerborn
                 x -= 31;
             }
             var actor = interaction.LineActor;
+            bubble.LineActor = actor;
             var subject = actor != null ? actor.GetComponent<VillageInteractable>() : npc;
             bool resident = !systemNotice && !interaction.IsPeer && actor != Game.Worker &&
                 subject != null && !subject.IsRemotePlayer;

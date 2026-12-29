@@ -610,17 +610,28 @@ namespace Workerborn
             speechBounds.Clear();
             foreach (var bubble in activeSpeech)
             {
+                // Only the local speaker owns space at this anchor. Keep passing
+                // speech behind the cancel button, including its raycast targets.
+                if (bubble.LineActor != worker)
+                {
+                    KeepSkillAbove(bubble.transform);
+                    continue;
+                }
                 var bounds = BoundsOnCanvas(bubble.Rect, bubble.SpaceAbove, bubble.SpaceBelow);
                 speechBounds.Add(new SpeechBubbleLayout.Area(bounds.xMin, bounds.xMax, bounds.yMin, bounds.yMax));
             }
             if (conversationPreview != null && conversationPreview.isActiveAndEnabled)
-            {
-                var bounds = BoundsOnCanvas(conversationPreview.Rect);
-                speechBounds.Add(new SpeechBubbleLayout.Area(bounds.xMin, bounds.xMax, bounds.yMin, bounds.yMax));
-            }
+                KeepSkillAbove(conversationPreview.transform);
             var screen = new SpeechBubbleLayout.Area(canvas.xMin + 4f, canvas.xMax - 4f, canvas.yMin + 4f, canvas.yMax - 4f);
             var spot = SpeechBubbleLayout.PlaceSkill(anchor.x, anchor.y + clearance + 6f, size.x, size.y, screen, speechBounds);
             skillBubble.anchoredPosition = new Vector2(spot.X, spot.Y) - canvas.min;
+        }
+
+        private void KeepSkillAbove(Transform view)
+        {
+            while (view != null && view.parent != transform) view = view.parent;
+            if (view != null && view.GetSiblingIndex() > skillBubble.GetSiblingIndex())
+                skillBubble.SetSiblingIndex(view.GetSiblingIndex());
         }
 
         private void PlaceWorld(RectTransform rect, Vector3 position)

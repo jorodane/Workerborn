@@ -92,8 +92,10 @@ namespace Workerborn
                 conversationPreview = Instantiate(library.ConversationPreview, CanvasRect);
                 conversationPreview.Bind(game, this);
             }
-            if (conversationPreview.transform.GetSiblingIndex() != CanvasRect.childCount - 1)
-                conversationPreview.transform.SetAsLastSibling();
+            int top = CanvasRect.childCount - 1;
+            if (skillBubble.gameObject.activeSelf && skillBubble.GetSiblingIndex() == top) top--;
+            if (conversationPreview.transform.GetSiblingIndex() < top)
+                conversationPreview.transform.SetSiblingIndex(top);
             conversationPreview.Show(preview.Interaction, CanvasRect.InverseTransformPoint(preview.Rect.position),
                 automatic: incoming != null && preview == incoming);
         }

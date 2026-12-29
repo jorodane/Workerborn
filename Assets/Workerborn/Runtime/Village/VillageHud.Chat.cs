@@ -42,7 +42,7 @@ namespace Workerborn
         {
             var canvas = (RectTransform)overhead.transform.parent;
             bool visible = PickupNames.TryProject(game, canvas, position, namePosition, out var point, out float depth) && show;
-            overhead.Position(point, visible);
+            overhead.Position(point, visible, speaker);
             overhead.Nameplate.SetBox(WorkerbornInput.Held("Gameplay/Names"));
             if (visible && pickupNames != null && pickupNames.isActiveAndEnabled && canvas == pickupNames.transform)
             {
