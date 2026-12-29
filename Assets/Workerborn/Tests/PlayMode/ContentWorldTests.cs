@@ -1270,6 +1270,13 @@ namespace Workerborn.Tests
             game.Hud.TryLeaveDialogue();
             Assert.That(game.Hud.IsDialogueOpen, Is.True);
             Assert.That(dialogue.CanLeave, Is.False);
+            // Recompute both positions on the same frame, while the camera and speaker are stationary.
+            var arrangeBubble = typeof(ConversationWindowView).GetMethod("LayoutBubble", BindingFlags.Instance | BindingFlags.NonPublic);
+            arrangeBubble.Invoke(dialogue, null);
+            var readingAt = bubble.anchoredPosition;
+            dialogue.TryAdvancePage();
+            arrangeBubble.Invoke(dialogue, null);
+            Assert.That(Vector2.Distance(bubble.anchoredPosition, readingAt), Is.LessThan(.1f));
             var promise = dialogue.GetComponentsInChildren<Button>().Single(button =>
                 button.GetComponentInChildren<TMP_Text>()?.text == "나뭇가지를 가져올게");
             var caption = promise.GetComponentsInChildren<TMP_Text>().Single();
@@ -1280,6 +1287,7 @@ namespace Workerborn.Tests
             Assert.That(caption.alignment, Is.EqualTo(TextAlignmentOptions.Center));
             Assert.That(caption.rectTransform.anchoredPosition, Is.EqualTo(Vector2.zero));
             Assert.That(plate.Find("Choice number rim"), Is.Null);
+            yield return Until(() => promise.GetComponent<CanvasGroup>().blocksRaycasts, 1f);
             promise.onClick.Invoke();
             Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.CampHelper));
             Assert.That(game.ClockPauses.IsPaused, Is.True);

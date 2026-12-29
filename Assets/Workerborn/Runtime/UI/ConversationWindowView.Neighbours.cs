@@ -197,7 +197,10 @@ namespace Workerborn
                 customerCaption.margin = Vector4.zero;
                 customerChoice.gameObject.SetActive(false);
             }
-            customerCaption.text = $"{npc.DisplayName}   ·   {decision}";
+            string title = $"{npc.DisplayName}   ·   {decision}";
+            if (customerChoice.gameObject.activeSelf && customerCaption.text != title)
+                choicesOpenedAt = Time.unscaledTime;
+            customerCaption.text = title;
         }
 
         private void AnimatePress(RectTransform button)

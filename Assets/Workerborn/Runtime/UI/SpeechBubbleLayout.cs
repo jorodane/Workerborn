@@ -5,6 +5,13 @@ namespace Workerborn
 {
     internal static class SpeechBubbleLayout
     {
+        internal static (float Progress, float Scale) ChoicePop(float elapsed, int index)
+        {
+            float progress = Math.Clamp((elapsed - index * .065f) / .24f, 0f, 1f);
+            float u = progress - 1f;
+            return (progress, Math.Max(0f, 1f + u * u * (2.45f * u + 1.45f)));
+        }
+
         internal readonly struct Area
         {
             internal readonly float Left, Right, Bottom, Top;

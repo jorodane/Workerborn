@@ -505,9 +505,7 @@ namespace Workerborn
         private void AnimateChoice(RectTransform button, int index, float width, Vector2 destination, float height)
         {
             button.sizeDelta = new Vector2(width, height);
-            float t = Mathf.Clamp01((Time.unscaledTime - choicesOpenedAt - index * .065f) / .24f);
-            float remaining = t - 1f;
-            float pop = 1f + remaining * remaining * (2.45f * remaining + 1.45f);
+            var (t, pop) = SpeechBubbleLayout.ChoicePop(Time.unscaledTime - choicesOpenedAt, index);
             button.localScale = new Vector3(pop, pop, 1f);
             button.anchoredPosition = destination + Vector2.up * (12f * (1f - pop));
             if (customerChoice != null && button == customerChoice.rectTransform) AnimatePress(button);
@@ -591,6 +589,9 @@ namespace Workerborn
             colors.pressedColor = new Color32(206, 231, 221, 255);
             colors.fadeDuration = .12f;
             button.colors = colors;
+            // Reusing the same buttons for a new set of replies need not toggle their visibility.
+            if (reply.gameObject.activeSelf && reply.GetComponentInChildren<TMP_Text>().text != text)
+                choicesOpenedAt = Time.unscaledTime;
             reply.Bind(text, callback, blockedReason);
         }
 

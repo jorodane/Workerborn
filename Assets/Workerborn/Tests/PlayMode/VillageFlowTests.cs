@@ -480,7 +480,8 @@ namespace Workerborn.Tests
             var interaction = game.Worker.Conversation;
             Assert.That(interaction.Shared, Is.False);
             var window = UnityEngine.Object.FindFirstObjectByType<ConversationWindowView>();
-            Assert.That(FindButton(window, "아르바이트"), Is.Not.Null);
+            yield return Until(() => window.GetComponentsInChildren<Button>().Any(button =>
+                button.GetComponentInChildren<TMP_Text>()?.text == "아르바이트"), 4f);
             var mainChoices = window.transform.Find("Opening content/Dialogue choices");
             Assert.That(mainChoices.GetComponentsInChildren<Button>().Select(button => button.GetComponentInChildren<TMP_Text>().text),
                 Does.Not.Contain("아침 인사").And.Not.Contain("안부 묻기").And.Not.Contain("대화 공유"));

@@ -7,6 +7,17 @@ namespace Workerborn.Tests
     public sealed class InteractionPresentationTests
     {
         [Test]
+        public void RepliesPopInOrderAndSettleAtTheirNaturalSize()
+        {
+            Assert.That(SpeechBubbleLayout.ChoicePop(.04f, 0).Scale, Is.Positive);
+            Assert.That(SpeechBubbleLayout.ChoicePop(.04f, 1).Scale, Is.Zero);
+            Assert.That(SpeechBubbleLayout.ChoicePop(.10f, 1).Scale, Is.Positive);
+            Assert.That(SpeechBubbleLayout.ChoicePop(.10f, 2).Scale, Is.Zero);
+            Assert.That(SpeechBubbleLayout.ChoicePop(.16f, 0).Scale, Is.GreaterThan(1f));
+            Assert.That(SpeechBubbleLayout.ChoicePop(.8f, 8), Is.EqualTo((1f, 1f)));
+        }
+
+        [Test]
         public void SkillClearsStackedSpeechAndUsesTheSideOrBottomAtTheScreenEdge()
         {
             var screen = new SpeechBubbleLayout.Area(-400, 400, -300, 300);
