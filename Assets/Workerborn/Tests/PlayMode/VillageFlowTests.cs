@@ -3000,7 +3000,7 @@ namespace Workerborn.Tests
             yield return Until(() => Quaternion.Angle(visual.localRotation, rest) > .2f, swingTime + 1f);
             Assert.That(game.Worker.ActiveCrop, Is.SameAs(tree));
             yield return new WaitForEndOfFrame();
-            AssertAxeClip(tree.Definition.WorkAnimation.Loop);
+            AssertAxeClip(tree.Definition.WorkAnimation.Loop, tree.Definition.WorkAnimation.LoopImpact);
             Assert.That(game.Worker.DisplayedWorkSteps.Value.Confirmed, Is.EqualTo(.35f).Within(.001f));
             Assert.That(tree.WorkCostFor(game.Worker).Stamina,
                 Is.EqualTo(tree.StaminaCostFor(game.State) * .65d).Within(.001d));
@@ -3043,12 +3043,13 @@ namespace Workerborn.Tests
             game.State.RecoverStamina(60f, sitting: false);
             game.UseSkill(SkillId.Woodcutting);
             yield return Until(() => game.Worker.CurrentTimberSwing == TimberSwing.Split, 2f);
+            Assert.That(trunk.StrikeImpact, Is.EqualTo(game.Settings.Timber.SplitImpact));
             float splitTime = game.Settings.Timber.Split.length;
             yield return Until(() => game.Worker.DisplayedWorkSteps is { Confirmed: > 0f }, splitTime + 1f);
             Assert.That(trunk.CanInteract, Is.True);
             Assert.That(game.Worker.DisplayedWorkSteps.Value.Confirmed, Is.EqualTo(.4f).Within(.001f));
             yield return new WaitForEndOfFrame();
-            AssertAxeClip(game.Settings.Timber.Split);
+            AssertAxeClip(game.Settings.Timber.Split, game.Settings.Timber.SplitImpact);
             game.State.SpendWorkStamina(game.State.Stamina);
             yield return Until(() => trunk == null, splitTime * 3f + 1f);
             Assert.That(GameObject.Find("TimberAxeImpact(Clone)"), Is.Not.Null);
@@ -3060,7 +3061,7 @@ namespace Workerborn.Tests
                 AssertNoWind(piece);
             }
 
-            void AssertAxeClip(AnimationClip expected)
+            void AssertAxeClip(AnimationClip expected, float impact)
             {
                 var actor = game.Worker.Actor;
                 var held = actor.HandTool;
@@ -3075,7 +3076,7 @@ namespace Workerborn.Tests
                 var clips = (AnimationClipPlayable[])typeof(WorkerAnimation).GetField("clips", flags).GetValue(animation);
                 var work = clips[(int)WorkerMotion.Work];
                 Assert.That(work.GetAnimationClip(), Is.SameAs(expected));
-                Assert.That(work.GetTime() / expected.length, Is.InRange(.49d, .68d));
+                Assert.That(work.GetTime() / expected.length, Is.InRange(impact - .01d, impact + .18d));
                 // Compare graph output before and after equipment and post-animation updates.
                 var graph = (PlayableGraph)typeof(WorkerAnimation).GetField("graph", flags).GetValue(animation);
                 graph.Evaluate(0);

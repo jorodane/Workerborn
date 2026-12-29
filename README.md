@@ -171,7 +171,7 @@ Alma 머리 40종(14~53번)은 두 체형의 P09 두상에 맞춰 변환한 메�
 
 P09 머리카락과 별도 망토·천 메시는 `P09ClothRig`에서 설치된 **Magica Cloth 2**의 BoneCloth/MeshCloth로 연결합니다. 머리카락 뿌리와 옷의 부착부는 원본 본·정점에서 고정하고, 플레이어와 NPC 모두 현재 보이는 파츠에만 시뮬레이션을 실행합니다. 전용 충돌체는 시각 물리에만 사용하며 플레이어 또는 NPC의 이동·공격 충돌은 바꾸지 않습니다. 저장소에 없는 공식 `Setup_MagicaCloth2` 대신 프로젝트 설정을 사용하며, 공식 설정이 있는 모델에는 중복 적용하지 않습니다.
 
-감자와 달걀 채집에는 Kevin Iglesias의 `Gathering`, 벌목에는 `TreeChopping` 시작·반복·마무리 모션을 사용합니다. 각 채집 대상의 `CropDefinition`에서 `Data/Characters/Work`의 작업 모션을 골라 연결합니다. 동작 재생은 채집 진행률에 맞춰 작업 시간 안에서 끝납니다.
+감자와 달걀 채집에는 Kevin Iglesias의 `Gathering`을 사용합니다. 서 있는 나무는 `TreeChopping02`로 옆면을 베고, 쓰러진 나무와 장작은 `TreeChopping01`로 내려찍습니다. 각 채집 대상의 `CropDefinition`에서 `Data/Characters/Work`의 작업 모션을 골라 연결합니다. 동작 재생은 채집 진행률에 맞춰 작업 시간 안에서 끝납니다.
 
 상호작용은 공통 `WorldInteractable`을 상속합니다.
 

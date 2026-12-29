@@ -6,7 +6,7 @@
 
 1. Project 창에서 아래 표의 설정 파일을 선택한다. Inspector에서 해당 클립을 클릭하면 참조한 FBX를 찾을 수 있다.
 2. FBX 왼쪽의 삼각형을 열고 클립을 선택한다. Preview에 P09 캐릭터를 놓고 재생하거나 시간을 옮긴다. 업기와 내려주기는 두 클립을 같은 진행률로 비교한다.
-3. FBX의 원본 키를 Unity에서 편집하려면 하위 클립을 선택하고 복제해 독립적인 `.anim`을 만든다. 편집한 클립을 설정의 해당 칸에 넣는다. 작업용 목재와 쓰러진 통나무처럼 둘 이상의 설정이 같은 동작을 쓰는 경우 두 참조를 함께 확인한다.
+3. FBX의 원본 키를 Unity에서 편집하려면 하위 클립을 선택하고 복제해 독립적인 `.anim`을 만든다. 편집한 클립을 설정의 해당 칸에 넣는다. 장작과 쓰러진 통나무는 `FirewoodChopping.asset`에서 클립과 타격 시점을 함께 관리한다.
 4. 게임에서는 `WorkerAnimation`이 캐릭터의 `Animator`에 PlayableGraph를 연결한다. Animator의 Controller 칸은 비어 있다. 모든 캐릭터 클립은 같은 `AnimationClipPlayable`로 재생된다.
 
 ## 프로젝트가 보유한 작업 원본
@@ -16,7 +16,7 @@
 | 작업 | 개수 | 원본 내용 |
 | --- | ---: | --- |
 | 운반 | 3 | 물건을 집어 들기, 든 채 대기, 내려놓기 |
-| 벌목 | 4 | 시작과 종료, 나무를 찍는 두 가지 반복 동작 |
+| 벌목 | 4 | 공통 시작과 종료, 쓰러진 나무 내려찍기와 서 있는 나무 옆면 치기 |
 | 밭 갈기 | 3 | 쟁기질 시작, 반복, 종료 |
 | 낚시 | 9 | 던지기, 대기 시작·반복·종료, 물고기와 힘겨루기, 건져 올리기 두 종류 |
 | 채집 | 3 | 세 가지 채집 동작 |
@@ -38,13 +38,16 @@
 | 바닥과 의자에 앉기 | `SitGround01`, `SitMedium01`의 시작·반복·종료 | 두 마을 설정 |
 | 식사, 손 흔들기, 끄덕임, 대화, 채집 성공과 실패 | `Eat01_R`, `HandWave01`, `HeadNod01`, `Talk01`, `Cheer01`, `HeadShake01` | 두 마을 설정 |
 | 맨손 공격 | `AttackPunch01`, `02`, `03` 각 왼손·오른손 6종 | `Actions.asset`의 Punches |
-| 벌목 | `TreeChopping`의 시작·종료, `TreeChopping01 - Loop` | `Characters/Work/TreeChopping.asset` |
+| 서 있는 소나무와 자작나무 벌목 | `TreeChopping02 - Loop` | `Characters/Work/TreeChopping.asset` |
+| 쓰러진 나무와 밑동 쪼개기, 장작 패기 | `TreeChopping01 - Loop` | `Characters/Work/FirewoodChopping.asset`과 이를 참조하는 `TimberAssets.asset`의 Splitting |
 | 낚시 | `FishingThrow01`, `Fishing01 - Loop`, `FishingPullOut01` | `Characters/Work/Fishing.asset` |
 | 감자, 달걀, 버섯 채집 | `Gathering01` | `Characters/Work/Gathering.asset` |
 | 통나무 들기, 던지기 | `Carry01_Idle01`, `ThrowBigRock01` | `TimberAssets.asset` |
 | 마시기, 씨 뿌리기, 물 주기 | `Drink01_R`, `Seeding01_R`, `Watering01_R` | `Actions.asset` |
 | 대장간 단조, 경첩, 창고 쐐기, 물독 고정핀 | `HammeringAnvil`, `HammeringTable`, `HammeringWall`, `HammeringGround` 각각의 오른손 반복 클립 | `Actions.asset` |
 | 지면과 벽 채광 | `Mining01 - Loop Ground/Wall` | `Actions.asset` |
+
+두 도끼 동작은 대상에 따라 고른다. 서 있는 나무는 옆면을 베는 21프레임, 쓰러진 나무와 장작은 위에서 내리찍는 25프레임에 타격을 판정한다. 두 클립 모두 0~52프레임이며 `Loop Impact`는 각각 21/52와 25/52다. 마른 장작 더미를 채집할 때는 공통 `TreeChopping - Begin`과 `TreeChopping - Stop` 사이에 01을 재생한다. 멀티플레이에서도 같은 작업 설정과 공격자의 진행률을 사용한다.
 
 나무나 몬스터를 일반 공격하면 첫 타격은 주먹 6종 중 하나를 고른다. 그다음부터는 캐릭터별로 직전 주먹 동작을 제외한 5종에서 같은 확률로 고른다. 공격 대상을 바꿔도 직전 동작을 기억한다. 멀티플레이에서는 공격자가 선택한 번호를 함께 전송한다. 빈 칸과 중복 클립은 건너뛰고, 후보가 하나면 그 동작을 사용한다. 후보가 없으면 기존 Basic Attack과 원격 캐릭터의 Strike 설정을 사용한다. 단검, 기승 공격, 벌목, 장작 쪼개기는 전용 동작을 유지한다.
 
@@ -54,12 +57,11 @@
 
 ## 전용 원본이 없어서 제작한 동작
 
-총 22개 클립을 제작했다. 21개는 `Actions.asset`에 있고 `SplitLog`는 목재 작업 설정 두 곳에서 참조한다.
+자체 제작한 클립 21개는 모두 `Actions.asset`에서 참조한다.
 
 | 동작 | 클립 | 게임에서 확인할 부분 |
 | --- | --- | --- |
 | 사냥 단검 | `DaggerThrust` | 단검 장착 중에만 선택된다. 종전에는 맨손 공격 위에 자세를 덮어썼다. |
-| 장작과 쓰러진 통나무 쪼개기 | `SplitLog` | 기존 지면 채광 대용 동작을 교체했다. `TimberAssets.asset`의 Split과 `Characters/Work/FirewoodChopping.asset`의 Loop가 공유한다. 타격은 52%다. |
 | 업기, 내려주기 | `LiftCarrier`, `LiftPassenger` | 두 배우가 1.55초 동안 함께 올라간다. 내려줄 때 1.30초에 걸쳐 같은 동작을 거꾸로 읽는다. 도중에 취소하면 현재 진행률에서 되돌아간다. |
 | 실신한 사람 업기, 내려주기 | `LiftCarrierLimp`, `LiftPassengerLimp` | 앞사람이 더 낮게 앉는다. 업힌 사람은 출발할 때의 실신 클립으로 돌아간다. |
 | 불씨 부채질 | `FanEmbers` | 앉은 하체를 유지한다. 약 0.33초에 한 번 손목을 돌리고 연타 시 다음 한 획까지 예약한다. |
@@ -77,7 +79,7 @@
 - 작업 속도는 게임 진행률을 사용한다. 원본 키 사이에 추가 가감속을 걸지 않는다. 도구를 바꿔도 장비가 팔다리나 골반을 다시 움직이지 않는다.
 - 업기 전환이 끝나면 업는 쪽에는 상체만 남긴다. 혼자 걸을 때와 업고 걸을 때 모두 발과 골반은 이동 클립을 따른다. 착지 미리보기는 저장한 자세로 형상을 복사한 직후 현재 자세를 복원한다.
 - 움직이는 대상에 필요한 시선, 손과 발의 접촉은 같은 그래프 안에서 처리한다. 줄, 찌, 낚싯대의 휨, 용기 안의 수량과 물줄기는 소품 표현이다.
-- 단검과 쪼개기의 손잡이 이동은 FBX의 `hand_R/Weapon_Target_Hand_R`에 기록돼 있다. 별도 장비가 붙는 소켓이므로 FBX 편집 시 유지한다.
-- `Tests/validate_action_clips.py`는 블렌더에서 내보낸 FBX를 다시 불러와 반복 경계, 양손과 자루의 거리, 타격 위치, 업기 자세와 손목 이동을 확인한다. Unity 리타기팅 이후의 모습은 EditMode의 `CharacterAuthoringTests`와 PlayMode의 `VillageFlowTests`, `ContentWorldTests`에서 추가로 확인한다.
+- 단검의 손잡이 이동은 FBX의 `hand_R/Weapon_Target_Hand_R`에 기록돼 있다. 별도 장비가 붙는 소켓이므로 FBX 편집 시 유지한다.
+- `Tests/validate_action_clips.py`는 Blender에서 원본 도끼 클립의 날 방향과 타격 시점, 자체 제작한 동작의 반복 경계, 업기 자세와 손목 이동을 확인한다. Unity 리타기팅 이후의 모습은 EditMode의 `CharacterAuthoringTests`와 PlayMode의 `VillageFlowTests`, `ContentWorldTests`에서 추가로 확인한다.
 
 이전 v5 검수 화면은 당시의 코드 기반 동작을 기록한 자료다. 현재 클립과 비교하려면 이 문서의 연결 위치를 기준으로 삼는다.

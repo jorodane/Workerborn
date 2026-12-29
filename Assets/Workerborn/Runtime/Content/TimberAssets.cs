@@ -10,14 +10,15 @@ namespace Workerborn
         [SerializeField] private TimberPiece upper;
         [SerializeField] private TimberPiece log;
         [SerializeField] private CropDefinition felling;
-        [SerializeField] private AnimationClip split;
+        [SerializeField] private WorkAnimationDefinition splitting;
         [SerializeField] private AnimationClip carry;
         [SerializeField] private AnimationClip toss;
         [SerializeField] private AnimationClip strike;
         [SerializeField] private Material cutSurface;
 
         internal CropDefinition Felling => felling;
-        internal AnimationClip Split => split;
+        internal AnimationClip Split => splitting.Loop;
+        internal float SplitImpact => splitting.LoopImpact;
         internal AnimationClip Carry => carry;
         internal AnimationClip Toss => toss;
         internal AnimationClip Strike => strike;

@@ -7,13 +7,12 @@ import math
 import re
 
 import bpy
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[1] / "Assets/Workerborn"
 FOLDER = ROOT / "Models/Actions"
 DATA = ROOT / "Data"
-REFERENCES = "\n".join((DATA / name).read_text() for name in (
-    "Characters/Actions.asset", "Characters/Work/FirewoodChopping.asset", "TimberAssets.asset"))
+REFERENCES = (DATA / "Characters/Actions.asset").read_text()
 # P09 is authored in Blender coordinates. Convert to right, up, forward in metres.
 WORLD = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
 LOCAL = Matrix.Diagonal((-1, 1, 1, 1))
@@ -39,7 +38,7 @@ def read_take(path):
     assert tuple(action.frame_range) == (0, count), (path.name, action.frame_range)
     assert path.stem in action.name, action.name
     names = list(JOINTS)
-    if path.stem in ("DaggerThrust", "SplitLog"):
+    if path.stem == "DaggerThrust":
         socket = "Weapon_Target_Hand_R"
         assert rig.pose.bones[socket].parent.name == "hand_R"
         names.append(socket)
@@ -60,33 +59,35 @@ def read_take(path):
     return scene.render.fps / scene.render.fps_base, frames
 
 
-def check_split(frames):
-    part = (DATA / "Characters/Parts/WoodcuttingAxe.asset").read_text()
+def check_chop(work, number, blade_direction):
+    folder = ROOT.parent / "Kevin Iglesias/Human Animations/Animations/Male/Work/Chopping"
+    path = folder / f"HumanM@TreeChopping{number} - Loop.fbx"
+    meta = Path(str(path) + ".meta").read_text()
+    guid = re.search(r"^guid: (\w+)", meta, re.M)[1]
+    clip_id = re.search(r"internalID: (-?\d+)", meta)[1]
+    asset = (DATA / f"Characters/Work/{work}.asset").read_text()
+    assert f"loop: {{fileID: {clip_id}, guid: {guid}," in asset, work
+    impact = float(re.search(r"loopImpact: (.*)", asset)[1])
+    count = int(re.search(r"lastFrame: (\d+)", meta)[1])
 
-    def value(name):
-        line = re.search(rf"  {name}: (.*)", part)[1]
-        return Vector([float(v) for v in re.findall(r"[xyz]: ([0-9.-]+)", line)])
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=str(path), anim_offset=0)
+    scene = bpy.context.scene
+    rig, = [o for o in scene.objects if o.type == "ARMATURE"]
+    start, end = rig.animation_data.action.frame_range
 
-    rotation = value("p09EulerAngles")
-    assert rotation.y == rotation.z == 0
-    local = Matrix.Translation(value("p09Position")) @ Quaternion(
-        (1, 0, 0), math.radians(rotation.x)).to_matrix().to_4x4() @ Matrix.Diagonal((*value("localScale"), 1))
-    radius = float(re.search(r"handleRadius: (.*)", part)[1])
-    tips, gaps = [], []
-    for index, frame in enumerate(frames):
-        handle = frame["Weapon_Target_Hand_R"] @ local
-        shaft = handle.to_3x3().col[1].normalized()
-        front = frame["hand_R"] @ Vector((.024 + radius, .0571, .002))
-        rear = frame["hand_L"] @ Vector((-.024 - radius, .0571, .002))
-        for palm in (front, rear):
-            assert (palm - handle.translation).cross(shaft).length < .015, index
-        gaps.append((front - rear).dot(shaft))
-        tips.append(handle @ value("workingPoint"))
-    impact = float(re.search(r"loopImpact: (.*)", (DATA / "Characters/Work/FirewoodChopping.asset").read_text())[1])
-    hit = round((len(frames) - 1) * impact)
-    assert min(tip.z for tip in tips[:hit]) < -.2
-    assert .085 < gaps[hit] < .125 and max(gaps) > .18
-    assert (tips[hit] - Vector((0, .4, .65))).length < .025
+    def prop(frame):
+        time = start + (end - start) * frame / count
+        scene.frame_set(int(time), subframe=time % 1)
+        return (rig.matrix_world @ rig.pose.bones["B-handProp.R"].matrix).to_quaternion()
+
+    # The original axe runs along local Y with the blade facing -X. At contact
+    # the swing has just ended and the axe stays in the cut for the next frame.
+    hit = round(impact * count)
+    before, contact, after = [prop(frame) for frame in (hit - 1, hit, hit + 1)]
+    assert (contact @ Vector((-1, 0, 0))).dot(Vector(blade_direction)) > .95, work
+    assert abs(contact.dot(before)) < .95 and abs(contact.dot(after)) > .995, work
+    print(f"{work}: {path.stem}, impact {hit}/{count}")
 
 
 def check_pair(takes, variant):
@@ -103,7 +104,8 @@ def check_pair(takes, variant):
 
 
 takes = {p.stem: read_take(p) for p in sorted(FOLDER.glob("*.fbx"))}
-check_split(takes["SplitLog"][1])
+check_chop("TreeChopping", "02", (-1, 0, 0))
+check_chop("FirewoodChopping", "01", (0, 0, -1))
 for suffix in ("", "Limp"):
     check_pair(takes, suffix)
 fps, fan = takes["FanEmbers"]
@@ -117,4 +119,4 @@ for name in JOINTS:
 assert bellows[0]["hand_R"].translation.y - bellows[-1]["hand_R"].translation.y > .14
 for frame in crucible:
     assert .28 < (frame["hand_R"].translation - frame["hand_L"].translation).length < .30
-print(f"Validated {len(takes)} FBX takes, including both transfer pairs, socket travel, fanning and scooping.")
+print(f"Validated both original axe swings and {len(takes)} authored FBX takes, including both transfer pairs, socket travel, fanning and scooping.")

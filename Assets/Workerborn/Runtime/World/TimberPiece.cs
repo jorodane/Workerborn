@@ -58,8 +58,8 @@ namespace Workerborn
             part == TimberPart.Log && worker.CanSelectLog ? InteractionCursor.PickUp : InteractionCursor.Chop;
         public override bool CanInteract => base.CanInteract && carrier == null && motion == null;
         internal override bool CanReceiveStrike => CanInteract;
-        internal override AnimationClip StrikeClip(HarvestWorker worker) => worker.Village.Settings.Timber.Split;
-        internal override float StrikeImpact => .52f;
+        internal override AnimationClip StrikeClip(HarvestWorker worker) => village.Settings.Timber.Split;
+        internal override float StrikeImpact => village.Settings.Timber.SplitImpact;
         internal override int StrikeStaminaCost(VillageState state, int baseCost) =>
             state.WorkEnergyCost(SkillId.Woodcutting, ItemIds.Timber, 3);
 

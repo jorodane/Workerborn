@@ -267,6 +267,13 @@ settings=docs(resolve(controller[0]['settings']))[0]['MonoBehaviour']
 skills=[docs(resolve(pointer))[0]['MonoBehaviour'] for pointer in settings['skills']]
 # Ignition, Search and Disarm are available in the camp and the legacy village.
 camp_settings=docs(CONTENT/'Data/RefugeeCampSettings.asset')[0]['MonoBehaviour']
+timber=docs(resolve(settings['timber']))[0]['MonoBehaviour']
+assert camp_settings['timber']==settings['timber']
+assert resolve(timber['felling'])==CONTENT/'Data/Gathering/CutTimber.asset'
+for crop_name,work_name in (('CutTimber','TreeChopping'),('CutBirch','TreeChopping'),('GatherFirewood','FirewoodChopping')):
+    crop=docs(CONTENT/'Data/Gathering'/f'{crop_name}.asset')[0]['MonoBehaviour']
+    assert resolve(crop['workAnimation'])==CONTENT/'Data/Characters/Work'/f'{work_name}.asset'
+assert resolve(timber['splitting'])==CONTENT/'Data/Characters/Work/FirewoodChopping.asset'
 for config in (settings,camp_settings):
     skill_ids=[docs(resolve(p))[0]['MonoBehaviour']['skill'] for p in config['skills']]
     assert sorted(skill_ids)==sorted(set(range(16))-{7})

@@ -763,13 +763,18 @@ namespace Workerborn.Tests
             Assert.That(punches.All(c => c.isHumanMotion && c.length > 0), Is.True);
             Assert.That(clips.Punch(0), Is.Null);
             Assert.That(clips.Punch(int.MaxValue), Is.Null);
-            Assert.That(settings.Timber.Split, Is.Not.SameAs(clips.mine));
             var fishing = AssetDatabase.LoadAssetAtPath<WorkAnimationDefinition>(root + "Characters/Work/Fishing.asset");
             var wood = settings.Timber.Felling.WorkAnimation;
-            foreach (var clip in new[] { wood.Begin, wood.Loop, wood.Finish, fishing.Begin, fishing.Loop, fishing.Finish,
+            var firewood = AssetDatabase.LoadAssetAtPath<CropDefinition>(root + "Gathering/GatherFirewood.asset").WorkAnimation;
+            foreach (var clip in new[] { wood.Begin, wood.Loop, wood.Finish, firewood.Loop, fishing.Begin, fishing.Loop, fishing.Finish,
                 settings.BasicAttack, clips.drink, clips.hammerAnvil, clips.hammerWall, clips.hammerGround, clips.hammerTable })
                 Assert.That(AssetDatabase.GetAssetPath(clip), Does.StartWith("Assets/Kevin Iglesias/"));
-            Assert.That(wood.Loop.name, Does.Contain("TreeChopping"));
+            Assert.That(wood.Loop.name, Is.EqualTo("HumanM@TreeChopping02 - Loop"));
+            Assert.That(wood.LoopImpact, Is.EqualTo(21f / 52f).Within(.00001f));
+            Assert.That(firewood.Loop.name, Is.EqualTo("HumanM@TreeChopping01 - Loop"));
+            Assert.That(firewood.LoopImpact, Is.EqualTo(25f / 52f).Within(.00001f));
+            Assert.That(settings.Timber.Split, Is.SameAs(firewood.Loop));
+            Assert.That(settings.Timber.SplitImpact, Is.EqualTo(firewood.LoopImpact));
             Assert.That(fishing.Begin.name, Does.Contain("FishingThrow"));
         }
 
@@ -817,10 +822,10 @@ namespace Workerborn.Tests
             Assert.That(Sample(loom), Is.EqualTo(right), "A paused trial must not keep animating");
         }
 
-        [TestCase("SplitLog")]
-        [TestCase("DaggerThrust")]
-        public void ToolSocketTravelsInTheClip(string name)
+        [Test]
+        public void ToolSocketTravelsInTheDaggerClip()
         {
+            const string name = "DaggerThrust";
             var path = $"Assets/Workerborn/Models/Actions/{name}.fbx";
             var clip = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Single(c => c.name == name);
             Assert.That(clip.isHumanMotion, Is.True);
