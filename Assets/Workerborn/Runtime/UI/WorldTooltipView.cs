@@ -25,7 +25,7 @@ namespace Workerborn
             background.type = Image.Type.Sliced;
             label.color = Color.white;
             label.margin = Vector4.zero;
-            label.alignment = TextAlignmentOptions.Left;
+            label.alignment = TextAlignmentOptions.Center;
             header = VillageUiElements.Rect("Effect", transform, 12, 9, 0, 30);
             icon = VillageUiElements.Panel("Icon", header, 0, 0, 30, 30, Color.white, false);
             icon.preserveAspect = true;
@@ -43,20 +43,22 @@ namespace Workerborn
                 icon.sprite = hint.EffectIcon;
                 title.text = hint.EffectName;
                 time.text = hint.EffectTime;
+                time.gameObject.SetActive(!string.IsNullOrEmpty(hint.EffectTime));
             }
             if (text == label.text && lastWidth == availableWidth && lastEffect == effect) return;
             lastWidth = availableWidth;
             lastEffect = effect;
             header.gameObject.SetActive(effect);
+            label.alignment = effect ? TextAlignmentOptions.Left : TextAlignmentOptions.Center;
             label.text = text;
 
             // Measure the longest explicit line before constraining it to the canvas.
             label.textWrappingMode = TextWrappingModes.NoWrap;
             float maximum = Mathf.Max(48, Mathf.Min(availableWidth - 16, 720));
-            float natural = Mathf.Ceil(label.GetPreferredValues(text, Mathf.Infinity, Mathf.Infinity).x) + 28;
+            float natural = Mathf.Ceil(label.GetPreferredValues(text, Mathf.Infinity, Mathf.Infinity).x) + 24;
             float width = Mathf.Min(maximum, Mathf.Max(effect ? 282 : 64, natural));
             if (natural > width) label.textWrappingMode = TextWrappingModes.Normal;
-            float top = effect ? 45 : 8;
+            float top = effect ? 45 : 10;
             float height = Mathf.Ceil(label.GetPreferredValues(text, width - 24, Mathf.Infinity).y);
             Rect.sizeDelta = new Vector2(width, height + top + 10);
             label.rectTransform.offsetMin = new Vector2(12, 10);

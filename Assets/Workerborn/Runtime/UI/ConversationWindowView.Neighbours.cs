@@ -186,8 +186,11 @@ namespace Workerborn
                 var caption = customerCaption.rectTransform;
                 caption.anchorMin = caption.pivot = Vector2.zero;
                 caption.anchorMax = Vector2.one;
-                caption.offsetMin = Vector2.up * 4;
-                caption.offsetMax = Vector2.zero;
+                caption.offsetMin = new Vector2(ChoicePadding, 0);
+                caption.offsetMax = new Vector2(-ChoicePadding, 0);
+                customerCaption.enableAutoSizing = true;
+                customerCaption.fontSizeMin = 10f;
+                customerCaption.fontSizeMax = 17f;
                 customerCaption.richText = false;
                 customerCaption.alignment = TextAlignmentOptions.Center;
                 customerCaption.raycastTarget = false;

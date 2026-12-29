@@ -70,9 +70,10 @@ namespace Workerborn
         private bool jobWasOpen;
         private int seenConversationVersion;
         private int seenSequenceLine;
-        private const float ChoiceHeight = 36f;
+        private const float ChoiceHeight = 44f;
         private const float ChoiceGap = 10f;
-        private const float MinimumChoiceWidth = 142f;
+        private const float MinimumChoiceWidth = 80f;
+        private const float ChoicePadding = 14f;
         private const int MaximumChoiceColumns = 3;
         private const float ChoiceOffset = 14f;
         private const float BubbleHeadGap = 16f;
@@ -383,13 +384,7 @@ namespace Workerborn
                 preferredTextWidth = body.GetPreferredValues(pageText).x;
                 textWidth = 0f;
             }
-            int desiredColumns = Mathf.Min(replyCount, MaximumChoiceColumns);
-            float choiceWidth = 0f;
-            for (int i = 0; i < desiredColumns; i++)
-                choiceWidth += PreferredChoiceWidth(replies[i].GetComponent<RectTransform>(), MaximumWidth) + (i == 0 ? 0f : ChoiceGap);
-            for (int i = desiredColumns; i < replyCount; i++)
-                choiceWidth = Mathf.Max(choiceWidth, PreferredChoiceWidth(replies[i].GetComponent<RectTransform>(), MaximumWidth));
-            float bubbleWidth = Mathf.Clamp(Mathf.Max(preferredTextWidth + SpeechBubbleView.HorizontalPadding * 2f, choiceWidth), 358f, MaximumWidth);
+            float bubbleWidth = Mathf.Clamp(preferredTextWidth + SpeechBubbleView.HorizontalPadding * 2f, 358f, MaximumWidth);
             float width = Mathf.Clamp(space.width - 24f, 1f, Hud.Recommending ? 490f : bubbleWidth);
             float availableTextWidth = Mathf.Max(1f, width - SpeechBubbleView.HorizontalPadding * 2f);
             if (textWidth != availableTextWidth)
@@ -397,18 +392,19 @@ namespace Workerborn
                 textWidth = availableTextWidth;
                 textHeight = Mathf.Clamp(body.GetPreferredValues(pageText, textWidth, Mathf.Infinity).y, 24f, 112f);
             }
-            float replyHeight = ArrangeChoices(width, layout: false);
+            // Reserve only the screen edge, from the start of the line. Revealing
+            // the choices must never change the speaker anchor or repaginate text.
+            int slots = ShowingCustomerChoice ? 1 : Mathf.Min(AnswersPerPage, replyCount);
+            float below = Hud.Recommending ? Hud.RecommendationHeight : ChoiceSpace(width, slots);
             float jobHeight = jobInfo.activeSelf ? ((RectTransform)jobInfo.transform).rect.height + JobCardGap : 0f;
-            float below = 0;
             float proseHeight = SpeechBubbleView.VerticalPadding * 2f + textHeight;
-            float height = Mathf.Min(proseHeight, Mathf.Max(1f, space.height - replyHeight - jobHeight - below - 32f));
+            float height = Mathf.Min(proseHeight, Mathf.Max(1f, space.height - jobHeight - 32f));
             Rect.sizeDelta = new Vector2(width, height);
-            bubble.SpaceBelow = replyHeight;
             bubble.Animate(Rect.sizeDelta);
 
             float left = space.xMin + width * .5f + 10f;
             float right = space.xMax - width * .5f - 10f;
-            float bottom = space.yMin + height * .5f + replyHeight + below + 10f;
+            float bottom = space.yMin + height * .5f + below + 10f;
             float top = space.yMax - height * .5f - jobHeight - 24f;
             left = Mathf.Min(left, right);
             bottom = Mathf.Min(bottom, top);
@@ -416,7 +412,7 @@ namespace Workerborn
             Vector2 point;
             if (tracked)
                 point = new Vector2(Mathf.Clamp(speakerPoint.x, left, right),
-                    Mathf.Clamp(speakerPoint.y + height * .5f + BubbleHeadGap + replyHeight, bottom, top));
+                    Mathf.Clamp(speakerPoint.y + height * .5f + BubbleHeadGap, bottom, top));
             else
             {
                 // Camera-space XY keeps its sign even as the speaker passes
@@ -430,48 +426,56 @@ namespace Workerborn
             SetMotionOrigin(tracked, speakerPoint);
         }
 
-        private static float PreferredChoiceWidth(RectTransform button, float maximum)
+        private static int Columns(float width, int count) =>
+            Mathf.Min(count == 4 ? 2 : MaximumChoiceColumns, Mathf.Max(1, Mathf.FloorToInt((width + ChoiceGap) / 122f)));
+
+        private float ChoiceSpace(float width, int count)
         {
-            var label = button.GetComponentInChildren<TMP_Text>(true);
-            return Mathf.Min(maximum, Mathf.Max(MinimumChoiceWidth, (label != null ? label.GetPreferredValues(label.text).x : 0f) + 68f));
+            if (count == 0) return 0;
+            int rows = Mathf.CeilToInt((float)count / Columns(width, count));
+            return ChoiceOffset + rows * (ChoiceHeight + ChoiceGap) + (AnswerPages > 1 ? 36f : 0f);
         }
 
-        private float ArrangeChoices(float width, bool layout)
+        private readonly float[] rowWidths = new float[MaximumChoiceColumns];
+
+        private void ArrangeChoices(float width)
         {
-            if (Hud.Recommending) return Hud.RecommendationHeight;
-            if (visibleChoices.Count == 0) return 0;
-            int columns = Mathf.Min(MaximumChoiceColumns, Mathf.Max(1, Mathf.FloorToInt(width / 146f)));
-            if (visibleChoices.Count == 4 && columns == 3) columns = 2;
-            int rows = (visibleChoices.Count + columns - 1) / columns;
-            const float rowHeight = 46f;
-            float bottom = ChoiceOffset + rows * (rowHeight + ChoiceGap);
-            bool paged = AnswerPages > 1;
-            if (layout)
+            int columns = Columns(width, visibleChoices.Count);
+            for (int start = 0; start < visibleChoices.Count; start += columns)
             {
-                for (int i = 0; i < visibleChoices.Count; i++)
+                int count = Mathf.Min(columns, visibleChoices.Count - start);
+                float available = width - (count - 1) * ChoiceGap;
+                float total = 0;
+                for (int i = 0; i < count; i++)
                 {
-                    int row = i / columns;
-                    int count = Mathf.Min(columns, visibleChoices.Count - row * columns);
-                    float cell = Mathf.Min(254, (width + ChoiceGap) / count);
-                    var center = new Vector2((i % columns - (count - 1) * .5f) * cell,
-                        -ChoiceOffset - rowHeight / 2 - row * (rowHeight + ChoiceGap));
-                    AnimateChoice(visibleChoices[i], i, cell - ChoiceGap, Vector2.zero, center, rowHeight);
+                    var label = visibleChoices[start + i].GetComponentInChildren<TMP_Text>(true);
+                    rowWidths[i] = Mathf.Max(MinimumChoiceWidth, Mathf.Ceil(label.preferredWidth) + 2 * ChoicePadding);
+                    total += rowWidths[i];
                 }
-                if (paged)
+                float x = -(Mathf.Min(total, available) + (count - 1) * ChoiceGap) * .5f;
+                float y = -ChoiceOffset - ChoiceHeight * .5f - start / columns * (ChoiceHeight + ChoiceGap);
+                float fit = Mathf.Min(1f, available / total);
+                for (int i = 0; i < count; i++)
                 {
-                    float y = -bottom - 16;
-                    answerCounter.rectTransform.anchoredPosition = new Vector2(0, y);
-                    AnimateChoice((RectTransform)previousAnswers.transform, 0, 42, Vector2.zero, new Vector2(-60, y), 32);
-                    AnimateChoice((RectTransform)nextAnswers.transform, 0, 42, Vector2.zero, new Vector2(60, y), 32);
+                    float w = rowWidths[i] * fit;
+                    AnimateChoice(visibleChoices[start + i], start + i, w, new Vector2(x + w * .5f, y), ChoiceHeight);
+                    x += w + ChoiceGap;
                 }
             }
-            return bottom + (paged ? 36 : 0);
+            if (answerCounter.gameObject.activeSelf)
+            {
+                float y = -bubble.SpaceBelow + 20f;
+                answerCounter.rectTransform.anchoredPosition = new Vector2(0, y);
+                AnimateChoice((RectTransform)previousAnswers.transform, 0, 42, new Vector2(-60, y), 32);
+                AnimateChoice((RectTransform)nextAnswers.transform, 0, 42, new Vector2(60, y), 32);
+            }
         }
 
         private void LayoutChoices()
         {
+            bubble.SpaceBelow = Hud.Recommending ? Hud.RecommendationHeight : ChoiceSpace(Rect.rect.width, visibleChoices.Count);
             if (Hud.Recommending) Hud.PlaceRecommendation(Rect);
-            bubble.SpaceBelow = ArrangeChoices(Rect.rect.width, true);
+            else ArrangeChoices(Rect.rect.width);
             float x = Rect.rect.width * .5f - 12;
             foreach (var control in visibleNavigation)
             {
@@ -498,16 +502,16 @@ namespace Workerborn
                 ((RectTransform)jobInfo.transform).anchoredPosition = Vector2.up * JobCardGap;
         }
 
-        private void AnimateChoice(RectTransform button, int index, float width, Vector2 start, Vector2 destination, float height = ChoiceHeight)
+        private void AnimateChoice(RectTransform button, int index, float width, Vector2 destination, float height)
         {
             button.sizeDelta = new Vector2(width, height);
-            float t = Mathf.Clamp01((Time.unscaledTime - choicesOpenedAt - index * .035f) / .25f);
+            float t = Mathf.Clamp01((Time.unscaledTime - choicesOpenedAt - index * .065f) / .24f);
             float remaining = t - 1f;
             float pop = 1f + remaining * remaining * (2.45f * remaining + 1.45f);
-            button.localScale = Vector3.one * Mathf.LerpUnclamped(.18f, 1f, pop);
-            button.anchoredPosition = Vector2.LerpUnclamped(start, destination, pop);
+            button.localScale = new Vector3(pop, pop, 1f);
+            button.anchoredPosition = destination + Vector2.up * (12f * (1f - pop));
             if (customerChoice != null && button == customerChoice.rectTransform) AnimatePress(button);
-            else if (button.TryGetComponent<DialogueChoiceFeedback>(out var feedback)) feedback.Animate(button);
+            else if (button.TryGetComponent<DialogueChoiceFeedback>(out var feedback)) feedback.Animate(button, t);
         }
 
         private void ShowPageChoices()
@@ -521,10 +525,10 @@ namespace Workerborn
             bool back = smallTalkOpen && interaction?.HasSequence != true && !waitingForWorldReply;
             bool answers = !waitingForWorldReply && finishedTyping && !more && replyCount > 0;
             bool ending = !ShowingCustomerChoice && !TrailSpeech && CanLeave && !more && replyCount == 0 && !back;
-            bool changed = PresentChoice(leave.transform, CanLeave && !ending, visibleNavigation);
-            changed |= PresentChoice(goBack.transform, back, visibleNavigation);
+            PresentChoice(leave.transform, CanLeave && !ending, visibleNavigation);
+            PresentChoice(goBack.transform, back, visibleNavigation);
             nextPage.GetComponentInChildren<TMP_Text>(true).text = ending ? "끝" : "다음";
-            changed |= PresentChoice(nextPage.transform, !TrailSpeech && (more || ending) && finishedTyping, visibleNavigation);
+            PresentChoice(nextPage.transform, !TrailSpeech && (more || ending) && finishedTyping, visibleNavigation);
             answerPage = Mathf.Clamp(answerPage, 0, Mathf.Max(0, AnswerPages - 1));
             bool pages = answers && AnswerPages > 1;
             previousAnswers.gameObject.SetActive(pages);
@@ -536,6 +540,7 @@ namespace Workerborn
                 previousAnswers.GetComponent<Button>().interactable = answerPage > 0;
                 nextAnswers.GetComponent<Button>().interactable = answerPage + 1 < AnswerPages;
             }
+            bool changed = false;
             for (int i = 0; i < replies.Count; i++)
                 changed |= PresentChoice(replies[i].transform, answers && i < replyCount && i / AnswersPerPage == answerPage, visibleChoices);
             if (customerChoice != null)
@@ -565,28 +570,15 @@ namespace Workerborn
                 view.gameObject.SetActive(false);
                 var caption = view.GetComponentInChildren<TMP_Text>(true);
                 caption.alignment = TextAlignmentOptions.Center;
-                caption.rectTransform.offsetMin = new Vector2(0, 4);
-                caption.rectTransform.offsetMax = Vector2.zero;
+                caption.rectTransform.offsetMin = new Vector2(ChoicePadding, 0);
+                caption.rectTransform.offsetMax = new Vector2(-ChoicePadding, 0);
+                caption.margin = Vector4.zero;
+                caption.textWrappingMode = TextWrappingModes.NoWrap;
+                caption.enableAutoSizing = true;
+                caption.fontSizeMin = 10f;
+                caption.fontSizeMax = 18f;
                 Bevel(view.GetComponent<Image>());
                 view.gameObject.AddComponent<DialogueChoiceFeedback>();
-                var disc = VillageUiElements.Panel("Choice number rim", view.transform, 0, 0, 25, 28,
-                    new Color32(56, 90, 106, 255), false);
-                disc.sprite = Hud.Library.roundButton;
-                disc.rectTransform.anchorMin = disc.rectTransform.anchorMax = disc.rectTransform.pivot = new Vector2(0, .5f);
-                disc.rectTransform.anchoredPosition = new Vector2(8, 2);
-                var ordinal = Instantiate(caption,view.transform);
-                ordinal.name = "Answer number";
-                ordinal.text = (replyCount + 1).ToString();
-                ordinal.margin = Vector4.zero;
-                ordinal.color = Color.white;
-                ordinal.fontSize = 14;
-                ordinal.enableAutoSizing = false;
-                ordinal.raycastTarget = false;
-                ordinal.alignment = TextAlignmentOptions.Center;
-                ordinal.rectTransform.anchorMin = ordinal.rectTransform.anchorMax = new Vector2(0,.5f);
-                ordinal.rectTransform.pivot = new Vector2(0,.5f);
-                ordinal.rectTransform.anchoredPosition = new Vector2(10, 3);
-                ordinal.rectTransform.sizeDelta = new Vector2(21,30);
                 replies.Add(view);
             }
             var reply = replies[replyCount++];
@@ -599,16 +591,6 @@ namespace Workerborn
             colors.pressedColor = new Color32(206, 231, 221, 255);
             colors.fadeDuration = .12f;
             button.colors = colors;
-            var label = reply.GetComponentInChildren<TMP_Text>(true);
-            if (label != null)
-            {
-                label.margin = new Vector4(34, 0, 34, 0);
-                label.alignment = TextAlignmentOptions.Center;
-                label.textWrappingMode = TextWrappingModes.NoWrap;
-                label.enableAutoSizing = true;
-                label.fontSizeMin = 10f;
-                label.fontSizeMax = 18f;
-            }
             reply.Bind(text, callback, blockedReason);
         }
 

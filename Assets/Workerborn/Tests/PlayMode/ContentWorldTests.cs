@@ -1270,8 +1270,17 @@ namespace Workerborn.Tests
             game.Hud.TryLeaveDialogue();
             Assert.That(game.Hud.IsDialogueOpen, Is.True);
             Assert.That(dialogue.CanLeave, Is.False);
-            dialogue.GetComponentsInChildren<Button>().Single(button =>
-                button.GetComponentInChildren<TMP_Text>()?.text == "나뭇가지를 가져올게").onClick.Invoke();
+            var promise = dialogue.GetComponentsInChildren<Button>().Single(button =>
+                button.GetComponentInChildren<TMP_Text>()?.text == "나뭇가지를 가져올게");
+            var caption = promise.GetComponentsInChildren<TMP_Text>().Single();
+            var plate = (RectTransform)promise.transform;
+            Assert.That(plate.anchoredPosition.x, Is.EqualTo(0f).Within(.1f));
+            Assert.That(plate.anchoredPosition.y, Is.Negative);
+            Assert.That(plate.rect.width - caption.preferredWidth, Is.InRange(27f, 30f));
+            Assert.That(caption.alignment, Is.EqualTo(TextAlignmentOptions.Center));
+            Assert.That(caption.rectTransform.anchoredPosition, Is.EqualTo(Vector2.zero));
+            Assert.That(plate.Find("Choice number rim"), Is.Null);
+            promise.onClick.Invoke();
             Assert.That(game.State.Journey, Is.EqualTo(SoulJourney.CampHelper));
             Assert.That(game.ClockPauses.IsPaused, Is.True);
             Assert.That(game.State.Inventory.Count(ItemIds.Axe), Is.Zero);
@@ -1564,14 +1573,21 @@ namespace Workerborn.Tests
             var restTimer = effects.Find("휴식함/Time remaining").GetComponent<Image>();
             Assert.That(restTimer.fillMethod, Is.EqualTo(Image.FillMethod.Radial360));
             Assert.That(restTimer.fillAmount, Is.GreaterThan(0f));
-            Assert.That(effects.Find("휴식함/Clock/Seconds").GetComponent<TMP_Text>().text, Is.Not.Empty);
+            var seconds = effects.Find("휴식함/Seconds").GetComponent<TMP_Text>();
+            Assert.That(seconds.text, Is.Not.Empty);
+            Assert.That(seconds.fontSize, Is.EqualTo(18.75f));
+            Assert.That(seconds.outlineWidth, Is.GreaterThan(0f));
+            Assert.That(effects.Find("휴식함/Clock"), Is.Null);
+            Assert.That(effects.Find("따뜻함/Seconds").GetComponent<TMP_Text>().enabled, Is.False);
             var warmHint = effects.Find("따뜻함").GetComponent<UiHoverHint>();
-            Assert.That(warmHint.EffectTime, Is.EqualTo("∞"));
+            Assert.That(warmHint.EffectTime, Is.Null.Or.Empty);
             Assert.That(warmHint.Text, Does.Contain("생명력 회복 속도 +1/s").And.Contain("스태미나 회복 속도 +2/s"));
             var effectTooltip = game.Hud.GetComponentInChildren<WorldTooltipView>(true);
             effectTooltip.ShowText(warmHint.Text, warmHint, 800f);
-            Assert.That(effectTooltip.transform.Find("Effect/Duration").GetComponent<TMP_Text>().text, Is.EqualTo("∞"));
+            Assert.That(effectTooltip.transform.Find("Effect/Duration").gameObject.activeSelf, Is.False);
+            Assert.That(effectTooltip.Label.alignment, Is.EqualTo(TextAlignmentOptions.Left));
             effectTooltip.ShowText("모이라  ·  피난길 동료", null, 800f);
+            Assert.That(effectTooltip.Label.alignment, Is.EqualTo(TextAlignmentOptions.Center));
             Assert.That(effectTooltip.GetComponent<Image>().enabled, Is.True);
             Assert.That(effectTooltip.Label.textWrappingMode, Is.EqualTo(TextWrappingModes.NoWrap));
             Assert.That(effectTooltip.transform.Find("Effect").gameObject.activeSelf, Is.False);

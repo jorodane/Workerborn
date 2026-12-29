@@ -254,7 +254,7 @@ namespace Workerborn.Tests
             Assert.That(state.Fires, Is.Empty);
         }
 
-        [TestCase(float.PositiveInfinity, "∞")]
+        [TestCase(float.PositiveInfinity, "")]
         [TestCase(4f, "4")]
         [TestCase(1.02f, "2")]
         [TestCase(1f, "1")]

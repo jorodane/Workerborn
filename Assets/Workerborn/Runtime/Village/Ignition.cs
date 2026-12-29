@@ -247,8 +247,7 @@ namespace Workerborn
         // Never display zero while a timed effect is still active.
         internal static string EffectTime(float seconds)
         {
-            if (float.IsPositiveInfinity(seconds)) return "∞";
-            if (seconds <= 0) return "";
+            if (!float.IsFinite(seconds) || seconds <= 0) return "";
             if (seconds >= 1) return ((int)Math.Ceiling(seconds)).ToString();
             return "0." + Math.Clamp((int)Math.Ceiling(seconds * 10f), 1, 9);
         }

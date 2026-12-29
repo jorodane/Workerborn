@@ -47,8 +47,9 @@ namespace Workerborn
                 ring.fillMethod = Image.FillMethod.Radial360;
                 ring.fillOrigin = (int)Image.Origin360.Top;
                 ring.fillClockwise = true;
-                var clock = Panel("Clock", disc.transform, 5, 26, 34, 18, new Color32(13, 24, 35, 234), false);
-                var seconds = Label("Seconds", clock.transform, style, 0, 0, 34, 18, 15, Color.white, TextAlignmentOptions.Center);
+                var seconds = Label("Seconds", disc.transform, style, 0, 23, 44, 23, 18.75f, Color.white, TextAlignmentOptions.Center);
+                seconds.outlineColor = Color.black;
+                seconds.outlineWidth = .28f;
                 var hint = disc.gameObject.AddComponent<UiHoverHint>();
                 hint.EffectIcon = sprite;
                 hint.EffectName = name;
@@ -79,9 +80,10 @@ namespace Workerborn
                 if (remaining <= 0) return;
                 slot.Disc.rectTransform.anchoredPosition = new Vector2(heading != null ? 82 + 116 * count : 51 * count, 0);
                 count++;
-                slot.Ring.fillAmount = duration == 0 ? 1 : Mathf.Clamp01(remaining / duration);
+                slot.Ring.enabled = slot.Seconds.enabled = duration > 0;
+                if (duration > 0) slot.Ring.fillAmount = Mathf.Clamp01(remaining / duration);
                 string time = VillageState.EffectTime(remaining);
-                if (slot.Seconds.text == time) return;
+                if (slot.Seconds.text == time && slot.Hint.EffectTime != null) return;
                 slot.Seconds.text = time;
                 slot.Hint.EffectTime = duration == 0 ? time : time + "초";
             }
