@@ -1,12 +1,19 @@
 """Bake the village wardrobe using the measurements from fit_residents.py.
-Run from the project root with Blender, NumPy, SciPy and PyYAML installed:
+Run from the project root with Blender, NumPy, SciPy, Pillow and PyYAML installed:
     blender -b --python-exit-code 1 -P Tools/fit_residents.py -- /tmp/fit.json
     python Tools/author_residents.py /tmp/fit.json
     blender -b --python-exit-code 1 -P Tools/render_inventory.py -- /tmp/wardrobe --tailoring
     blender -b --python-exit-code 1 -P Tools/render_inventory.py -- /tmp/wardrobe --tailoring --badges
     python Tools/import_inventory.py /tmp/wardrobe --tailoring
+Repeat the last three commands with --tailoring --female and a different output
+directory for the other cut. Each sheet fits under the Unity 2048px limit.
 Repeat the last three commands with --majungbul in place of --tailoring
 for the hill shop's sheets. Their sprite indices are independent.
+
+For a fitting pass, use --mesh --only followed by item IDs to rebuild both
+cuts and their drop placements. Use --majung-weave for a change to the hill
+shop's cloth. After regenerating the affected sheets, run
+    python Tools/test_resident_patterns.py
 
 The mesh's first UV channel is the textile sheet. The second and third
 store four influences and their bone ordinals for runtime skin binding.
@@ -24,7 +31,7 @@ import numpy as np
 import yaml
 from resident_patterns import Pattern, Tailor, SETS, SLOTS, EXTRAS
 import majungbul
-from textiles import maps, REGIONS, pigment_groups
+from textiles import maps, REGIONS, pigment_groups, lay_grain
 
 A = Path(__file__).resolve().parents[1]/'Assets/Workerborn'
 M = A/'Models/Tailoring'
@@ -49,7 +56,13 @@ def header(p):
 
 
 def native(p, text, file_id=11400000):
-    p.write_text(re.sub(r'[ \t]+$', '', text, flags=re.M))
+    # A stopped bake must leave the previous Unity mesh readable.
+    pending = p.with_name(f'.{p.name}.{uuid.uuid4().hex}.tmp')
+    try:
+        pending.write_text(re.sub(r'[ \t]+$', '', text, flags=re.M))
+        pending.replace(p)
+    finally:
+        pending.unlink(missing_ok=True)
     meta(p).write_text(header(p)+f'NativeFormatImporter:\n  externalObjects: {{}}\n  mainObjectFileID: {file_id}\n  userData:\n  assetBundleName:\n  assetBundleVariant:\n')
 
 
@@ -136,6 +149,21 @@ def save_mesh(p,cloth,bones):
     native(p,template,4300000)
 
 
+def place_drop(template,mesh):
+    """Lay the mesh on its back. Only adjust the visual node, keeping the
+    pickup root and any authored components unchanged on a partial bake."""
+    text=mesh.read_text()
+    center,extent=[yaml.safe_load(re.search('m_'+key+': (.*)',text)[1]) for key in ('Center','Extent')]
+    scale=.49/(2*max(extent.values()))
+    head,visual=template.split('--- !u!4 &100004')
+    pose=dict(Rotation='{x: -0.70710678, y: 0, z: 0, w: 0.70710678}',
+              Position='{x: %.6f, y: %.6f, z: %.6f}'%(-center['x']*scale,.012+(extent['z']-center['z'])*scale,center['y']*scale),
+              Scale='{x: %.6f, y: %.6f, z: %.6f}'%(scale,scale,scale))
+    for key,value in pose.items():
+        visual=re.sub('m_Local'+key+': .*','m_Local'+key+': '+value,visual,count=1)
+    return head+'--- !u!4 &100004'+visual
+
+
 channels={}
 
 
@@ -146,7 +174,7 @@ def cut():
     tailors = [Tailor(body,s) for s in (0,1)]
     items = [(i,slot,no,style+'_'+slot) for i,style in enumerate(SETS)
              for slot,no in zip(SLOTS,[8,12,11,10])]
-    items.extend((j%3,'hat' if j<3 else 'cape',5 if j<3 else 13,name) for j,name in enumerate(EXTRAS))
+    items.extend((j if j<3 else j-3,'hat' if j<3 else 'cape',5 if j<3 else 13,name) for j,name in enumerate(EXTRAS))
     items.extend((7+j//4,SLOTS[j%4],(8,12,11,10)[j%4],name) for j,name in enumerate(majungbul.NAMES[:8]))
     items.extend(((7,'hat',5,'keeper_cap'),(7,'cape',13,'majung_cape')))
     for k,slot,which,name in items:
@@ -154,6 +182,8 @@ def cut():
             continue
         pattern = majungbul.MajungPattern if name in majungbul.NAMES else Pattern
         pieces = [tailors[s].drape(pattern(k,slot,s)) for s in (0,1)]
+        for piece in pieces:
+            lay_grain(piece, name in majungbul.NAMES)
         pigments=[pigment_groups(piece.uv) for piece in pieces]
         assert pigments[0]==pigments[1] and len(pigments[0])>=2, (name,pigments)
         channels[name]=sorted(pigments[0])
@@ -165,21 +195,32 @@ def cut():
         meshes=[M/(name+'_'+sex+'.asset') for sex in ('M','F')]
         for mesh,piece in zip(meshes,pieces):
             save_mesh(mesh,piece,bones)
+        drop=A/'Prefabs/Items'/(name+'.prefab')
+        if '--mesh' in sys.argv and drop.exists():
+            drop.write_text(place_drop(drop.read_text(),meshes[0]))
         text=(P.parent/'P09/FieldCoat.asset').read_text().split('  materials:')[0]
         text=text.replace('m_Name: FieldCoat','m_Name: '+name).replace('  slot: 8',f'  slot: {which}')
         material='MajungWeave.mat' if name in majungbul.NAMES else 'VillageWeave.mat'
         text+='  materials:\n  - '+ref(T/material,2100000)+'\n  tint: {r: 1, g: 1, b: 1, a: 1}\n'
         if slot=='hat' and getattr(pieces[0],'trailing',False):
             text+='  tuckNape: 1\n'
+        if getattr(pieces[0],'arm_drop',0):
+            text+=f'  armDrop: {pieces[0].arm_drop}\n'
         if getattr(pieces[0],'wraparound',False):
-            text+='  sideVents: 1\n'
+            # A crossed front can pass the centre line. Keep its trim
+            # attached to the correct panel even there.
+            for cut,piece in zip(('male','female'),pieces):
+                right,left,back=piece.front_panels
+                assert right[0]==-1 and left[0]==1 and back[0]==0
+                assert right[1].start==0 and right[1].stop==left[1].start
+                text+=f'  {cut}PanelEnds: {{x: {right[1].stop}, y: {left[1].stop}}}\n'
         text+='  maleCut: '+ref(meshes[0],4300000)+'\n  femaleCut: '+ref(meshes[1],4300000)+'\n  cutBones:\n'
         text+=''.join('  - '+bone+'\n' for bone in bones)
         native(P/(name+'.asset'),text)
 
 
-if '--majung-weave' in sys.argv:
-    swatches(True)
+if '--majung-weave' in sys.argv or '--village-weave' in sys.argv:
+    swatches('--majung-weave' in sys.argv)
     sys.exit(0)
 if '--only' in sys.argv and '--mesh' not in sys.argv:
     sys.exit('--only requires --mesh')
@@ -318,7 +359,7 @@ garments = [
     ('주방 손목싸개','그릇을 씻을 때 소매가 내려오지 않게 잡아 준다.',900),
     ('조리 바지와 단화','통이 넉넉한 바지와 오래 서 있기 편한 단화.',1800),
     ('산딸기 깃옷','흰 테를 두른 깃에 작은 푸른 단추를 달았다.',2600),
-    ('겹주름 허리치마','장밋빛 띠에 잔주름을 넣어 사뿐히 퍼지는 겉치마.',1700),
+    ('겹주름 허리치마','앞단을 둥글게 올리고 금빛 마름모를 수놓은 장밋빛 겉치마.',1700),
     ('자수 손목띠','가느다란 실로 테두리를 두 번 수놓았다.',900),
     ('마실 바지와 가죽신','마을을 거닐 때 입는 먹빛 바지와 부드러운 가죽신.',2100),
     ('고갯길 덧상의','어깨에 가죽을 덧대고 가슴을 비스듬히 가로질러 띠를 둘렀다.',3200),
@@ -341,8 +382,9 @@ garments = [
     ('보리짚 챙모자','햇볕을 가릴 만큼 넓게 짠 챙에 띠를 둘렀다.',950),
     ('술 달린 겨울모자','가느다란 술이 옆으로 늘어지는 털모자.',1450),
     ('두 겹 어깨망토','가장자리를 두 줄로 두른 짧은 어깨망토.',1950),
-    ('고갯길 긴 망토','등판에 후드를 접어 내린 긴 여행용 망토.',3600),
-    ('다홍 한쪽 망토','한쪽 어깨로 길게 늘어뜨려 금속 장식으로 여민다.',2250)]
+    ('고갯길 긴 망토','밀랍을 먹인 아마포로 지은 비옷. 넓은 후드를 등으로 넘기고 앞주머니에 두 손을 넣는다.',3600),
+    ('다홍 한쪽 망토','한쪽 어깨로 길게 늘어뜨려 금속 장식으로 여민다.',2250),
+    ('여행용 망토','두 어깨를 감싸고 등에서 한 폭으로 길게 흐르는 여행용 망토.',3000)]
 # A label describes the cloth the player can actually point to. The
 # column order follows WeaveRegions (RGBA), irrespective of worn cut.
 labels = {
@@ -378,8 +420,9 @@ labels = {
     'summer_hat': ('챙과 몸판', '모자 띠', None, None),
     'ember_cap': ('털모자', '접은 단과 술', None, None),
     'moss_cape': ('두 겹 망토', '두 줄 테두리', None, '여밈쇠'),
-    'wayfarer_cape': ('망토와 후드', '가장자리', None, '여밈쇠와 버클'),
+    'wayfarer_cape': ('망토와 후드', '가장자리', None, '여밈쇠와 끈고리'),
     'ember_cape': ('어깨 자락', '가장자리', None, '어깨 장식'),
+    'travel_cloak': ('겉감', '테두리', None, '여밈쇠'),
 }
 original=len(garments)
 garments.extend(majungbul.ITEMS)
@@ -402,8 +445,8 @@ for j,(title,description,price) in enumerate(garments):
         height = (2,2,1,3)[s]
     else:
         name=EXTRAS[j-len(SETS)*4]
-        slot=11 if name.endswith('cape') else 1
-        height=3 if name=='wayfarer_cape' else 2
+        slot=11 if name.endswith(('cape','cloak')) else 1
+        height=3 if name in ('wayfarer_cape','travel_cloak') else 2
     equipment={1:'Head',2:'Body',3:'Hands',4:'Feet',10:'Waist',11:'Outerwear'}[slot]
     dye='  dyeRegions:\n'
     threads=majungbul.THREADS.get(name,())
@@ -427,7 +470,10 @@ for j,(title,description,price) in enumerate(garments):
     parts_label=', '.join(f'"{v}"' if v else 'null' for v in labels[name])
     if 2 in threads: parts_label+=', binding: true'
     if 3 in threads: parts_label+=', embroidery: true'
-    default_specs.append(f'            new("{name}", "{title}", "{description}", 2, {height}, 1, {price}, EquipmentSlot.{equipment}, dyeRegions: Regions({parts_label})),\n')
+    # The travel cloak already belongs to the starter catalogue. Adding
+    # a town stock entry here would shift the saved Majungbul bits.
+    if name!='travel_cloak':
+        default_specs.append(f'            new("{name}", "{title}", "{description}", 2, {height}, 1, {price}, EquipmentSlot.{equipment}, dyeRegions: Regions({parts_label})),\n')
     part = P/(name+'.asset')
     item = A/'Data/Items'/(name+'.asset')
     drop = A/'Prefabs/Items'/(name+'.prefab')
@@ -436,10 +482,10 @@ for j,(title,description,price) in enumerate(garments):
         if j>=original:
             index=j-original+(len(majungbul.NAMES) if female else 0)
             return ref(inventory/(sheet.replace('Tailor','Majung')+'.png'),21300000+2*index,3)
+        if female:
+            sheet=sheet.replace('Tailor','TailorFemale')
         return ref(inventory/(sheet+'.png'),21300000+2*j,3)
-    alternate=''
-    if j>=original:
-        alternate=f"  femaleIcon: {sprite('TailorBadges',True)}\n  femaleInventoryIcon: {sprite('TailorInventory',True)}\n"
+    alternate=f"  femaleIcon: {sprite('TailorBadges',True)}\n  femaleInventoryIcon: {sprite('TailorInventory',True)}\n"
     template = (item.parent/'field_coat.asset').read_text().split('  m_Name:')[0]
     native(item,template+f"""  m_Name: {name}
   m_EditorClassIdentifier: ''
@@ -463,13 +509,7 @@ for j,(title,description,price) in enumerate(garments):
     template=re.sub('m_Mesh: .*','m_Mesh: '+ref(mesh,4300000),template)
     template=re.sub(r'- \{fileID: 2100000, .*','- '+ref(T/(weave+'.mat'),2100000),template)
     template=re.sub('  item: .*','  item: '+ref(item),template)
-    center,extent=[yaml.safe_load(re.search('m_'+key+': (.*)',mesh.read_text())[1]) for key in ('Center','Extent')]
-    scale=.49/(2*max(extent.values()))
-    parts=template.split('--- !u!4 &100004')
-    visual=parts[1].replace('m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}', 'm_LocalRotation: {x: -0.70710678, y: 0, z: 0, w: 0.70710678}')
-    visual=visual.replace('m_LocalPosition: {x: 0, y: 0, z: 0}','m_LocalPosition: {x: %.6f, y: %.6f, z: %.6f}'%(-center['x']*scale,.012+(extent['z']-center['z'])*scale,center['y']*scale))
-    visual=visual.replace('m_LocalScale: {x: 1, y: 1, z: 1}','m_LocalScale: {x: %.6f, y: %.6f, z: %.6f}'%(scale,scale,scale))
-    drop.write_text(parts[0]+'--- !u!4 &100004'+visual)
+    drop.write_text(place_drop(template,mesh))
     meta(drop).write_text(header(drop)+'PrefabImporter:\n  externalObjects: {}\n  userData:\n  assetBundleName:\n  assetBundleVariant:\n')
 # Keep the headless catalogue in the same order as the save bitset.
 catalog=A/'Runtime/Village/TownWardrobe.cs'

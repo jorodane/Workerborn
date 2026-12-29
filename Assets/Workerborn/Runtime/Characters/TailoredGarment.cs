@@ -9,10 +9,12 @@ namespace Workerborn
     internal static class TailoredGarment
     {
         private const string Prefix = "Tailored_";
+        private const string UnderMantle = "WB.UnderMantle";
         private static readonly Dictionary<Mesh, Mesh> bound = new();
         private static readonly Dictionary<Mesh, Mesh> uncovered = new();
         private static readonly Dictionary<Mesh, Mesh> tucked = new();
         private static readonly Dictionary<Mesh, Mesh> tuckedNape = new();
+        private static readonly Dictionary<Mesh, Mesh> tuckedFringe = new();
         private static readonly Dictionary<Mesh, Mesh> untucked = new();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -32,6 +34,7 @@ namespace Workerborn
             Release(uncovered);
             Release(tucked);
             Release(tuckedNape);
+            Release(tuckedFringe);
             untucked.Clear();
         }
 
@@ -43,6 +46,8 @@ namespace Workerborn
             if (root.name == "Appearance" && root.Find("Rig") is { } rig) root = rig;
             bool shirt = false, boots = false;
             CharacterPartDefinition hat = null;
+            SkinnedMeshRenderer top = null;
+            bool mantle = false;
             Dictionary<string, Transform> bones = null;
             HashSet<string> worn = null;
             if (gear != null && settings != null)
@@ -60,12 +65,19 @@ namespace Workerborn
                     if (piece == null) continue;
                     (worn ??= new HashSet<string>()).Add(name);
                     if (item.Key == EquipmentSlot.Head) hat = cut;
+                    if (item.Key == EquipmentSlot.Body) top = piece.GetComponent<SkinnedMeshRenderer>();
+                    if (item.Key == EquipmentSlot.Outerwear) mantle = cut.ArmDrop > 0;
                     boots |= item.Key == EquipmentSlot.Feet;
                     shirt |= item.Key == EquipmentSlot.Body;
                 }
 
             if (shirt)
             {
+                if (top != null && top.sharedMesh != null)
+                {
+                    int index = top.sharedMesh.GetBlendShapeIndex(UnderMantle);
+                    if (index >= 0) top.SetBlendShapeWeight(index, mantle ? 100f : 0f);
+                }
                 // Preserve the original neck and elbows. Rendering the whole
                 // underwear chest through a second shirt clips during breathing.
                 string chest = look.Male ? "Male_Body_Chest" : "Female_Body_Chest";
@@ -83,6 +95,28 @@ namespace Workerborn
             return (shirt, boots, hat);
         }
 
+        // A soft shoulder seam compresses under the weight of the mantle.
+        // Work in the shirt's T-pose, before the sleeve follows the arm.
+        private static void AddShoulderFold(Mesh mesh, bool male)
+        {
+            static float Ease(float a, float b, float v) =>
+                Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a, b, v));
+            var points = mesh.vertices;
+            var delta = new Vector3[points.Length];
+            // The straight men's sleeve needs less give than the higher
+            // gathered shoulder on the women's pattern.
+            float depth = male ? .5f : 1f;
+            for (int i = 0; i < points.Length; i++)
+            {
+                var p = points[i];
+                float x = Mathf.Abs(p.x);
+                if (p.y <= 1.244f || x <= .035f || x >= .22f) continue;
+                float fold = Ease(.035f, .094f, x) * Ease(.22f, .139f, x) * Ease(1.244f, 1.29f, p.y);
+                delta[i] = new Vector3(-Mathf.Sign(p.x) * .006f, -.012f, -.13f * (p.z + .022f)) * (fold * depth);
+            }
+            mesh.AddBlendShapeFrame(UnderMantle, 100, delta, null, null);
+        }
+
         // Pull the crown inside the band in the undeformed P09 frame. Keep the
         // fringe and long hair, and restore the exact original mesh on removal.
         internal static void FitHair(SkinnedMeshRenderer skin, CharacterPartDefinition hat)
@@ -97,13 +131,14 @@ namespace Workerborn
             }
             if (P09AppearanceLibrary.Shared == null ||
                 !P09AppearanceLibrary.Shared.TryMeshFrame(skin, true, out var frame)) return;
-            var fitted = UnderHat(mesh, frame, hat.TuckNape);
+            var fitted = UnderHat(mesh, frame, hat);
             if (skin.sharedMesh != fitted) skin.sharedMesh = fitted;
         }
 
-        internal static Mesh UnderHat(Mesh source, Matrix4x4 frame, bool tuckNape)
+        internal static Mesh UnderHat(Mesh source, Matrix4x4 frame, CharacterPartDefinition hat)
         {
-            var cache = tuckNape ? tuckedNape : tucked;
+            bool brow = !hat.Tailored;
+            var cache = brow ? tuckedFringe : hat.TuckNape ? tuckedNape : tucked;
             if (cache.TryGetValue(source, out var result) && result != null) return result;
             if (!source.isReadable) return source;
             var vertices = source.vertices;
@@ -111,19 +146,37 @@ namespace Workerborn
             for (int i = 0; i < vertices.Length; i++)
             {
                 var p = frame.MultiplyPoint3x4(vertices[i]);
-                if (tuckNape && p.z < -.125f)
+                if (brow)
+                {
+                    // The open leather guard ends at the temples. Ease only the fringe
+                    // inside its curved inner edge, preserving the crown and ponytail.
+                    if (p.z <= 0 || p.y < 1.382f || p.y > 1.524f) continue;
+                    float pressure = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.382f, 1.416f, p.y))
+                        * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.524f, 1.482f, p.y))
+                        * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, .044f, p.z));
+                    float depth = Mathf.Sqrt(Mathf.Max(0, .104f * .104f - p.x * p.x)) - .009f;
+                    p.z = Mathf.Lerp(p.z, Mathf.Min(p.z, Mathf.Max(.021f, depth)), pressure);
+                    vertices[i] = inverse.MultiplyPoint3x4(p);
+                    continue;
+                }
+                if (hat.TuckNape && p.z < -.125f)
                 {
                     float weight = Mathf.InverseLerp(1.16f, 1.245f, p.y) * Mathf.InverseLerp(1.47f, 1.398f, p.y);
                     p.z = Mathf.Lerp(p.z, -.125f, weight);
                     vertices[i] = inverse.MultiplyPoint3x4(p);
                 }
                 if (p.y < 1.404f) continue;
-                float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.404f, 1.471f, p.y));
+                // The short hats sit lower at the nape. Gather the ponytail
+                // there before it crosses the band, leaving the fringe loose.
+                float band = hat.TuckNape ? 1.471f : 1.437f + .025f * Mathf.Clamp01((p.z + .016f) / .1f);
+                float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.404f, band, p.y));
                 float radius = new Vector2(p.x, (p.z + .016f) / 1.09f).magnitude;
-                float scale = Mathf.Lerp(1f, Mathf.Min(1f, .096f / Mathf.Max(radius, .0001f)), t);
+                float limit = hat.TuckNape ? .096f : .091f;
+                float scale = Mathf.Lerp(1f, Mathf.Min(1f, limit / Mathf.Max(radius, .0001f)), t);
                 p.x *= scale;
                 p.z = (p.z + .016f) * scale - .016f;
-                p.y = Mathf.Min(p.y, 1.544f);
+                float turn = hat.TuckNape ? 0f : Mathf.Pow(Mathf.Clamp01(radius / limit), 6);
+                p.y = Mathf.Min(p.y, 1.544f - .041f * turn);
                 vertices[i] = inverse.MultiplyPoint3x4(p);
             }
             result = Object.Instantiate(source);
@@ -183,6 +236,8 @@ namespace Workerborn
             Dictionary<string, Transform> skeleton)
         {
             var source = cut.Pattern(male);
+            var panels = cut.PanelEnds(male);
+            bool cloak = cut.Slot == CharacterPartSlot.Outerwear;
             var bones = new Transform[cut.CutBones.Length];
             var library = P09AppearanceLibrary.Shared;
             if (library == null || !skeleton.TryGetValue("Hips", out var hips)) return null;
@@ -198,6 +253,20 @@ namespace Workerborn
                 for (int j = 0; j < bones.Length; j++)
                 {
                     if (!library.TryRestBone(bones[j].name, out var bone)) return null;
+                    // Bind a draped mantle in the pose it was cut in. Keep
+                    // each shoulder pivot fixed, even if equipped mid-stride.
+                    string boneName = bones[j].name;
+                    if (cut.ArmDrop > 0 && (boneName is "Arm_L" or "Arm_R" or "forearm_L" or "forearm_R"))
+                    {
+                        // Both links of a poncho sleeve are cut with the arm
+                        // down. Rotate the elbow around the shoulder as well.
+                        bool isLeftArm = boneName is "Arm_L" or "forearm_L";
+                        if (!library.TryRestBone(isLeftArm ? "Arm_L" : "Arm_R", out var shoulder)) return null;
+                        Vector3 pivot = shoulder.GetColumn(3);
+                        float angle = isLeftArm ? cut.ArmDrop : -cut.ArmDrop;
+                        var turn = Matrix4x4.Rotate(Quaternion.AngleAxis(angle, Vector3.forward));
+                        bone = Matrix4x4.Translate(pivot) * turn * Matrix4x4.Translate(-pivot) * bone;
+                    }
                     poses[j] = bone.inverse;
                 }
                 var weights = new List<Vector4>();
@@ -223,13 +292,20 @@ namespace Workerborn
                 mesh.bindposes = poses;
                 mesh.boneWeights = skin;
                 mesh.RecalculateTangents();
-                if (cut.SideVents) CloakVents.AddShapes(mesh);
+                if (cut.Slot == CharacterPartSlot.Top) AddShoulderFold(mesh, male);
+                if (cloak) CloakDrape.AddShapes(mesh, panels);
                 bound[source] = mesh;
             }
             var garment = Create(root, name, hips, bones, mesh, cut.Materials);
-            if (cut.SideVents && skeleton.TryGetValue("Chest", out var chest) &&
-                skeleton.TryGetValue("hand_L", out var left) && skeleton.TryGetValue("hand_R", out var right))
-                garment.gameObject.AddComponent<CloakVents>().Bind(garment, chest, left, right);
+            if (cloak && skeleton.TryGetValue("Chest", out var chest) &&
+                skeleton.TryGetValue("hand_L", out var left) && skeleton.TryGetValue("hand_R", out var right) &&
+                skeleton.TryGetValue("forearm_L", out var elbowL) && skeleton.TryGetValue("forearm_R", out var elbowR))
+            {
+                skeleton.TryGetValue("Lower_Leg_L", out var kneeL);
+                skeleton.TryGetValue("Lower_Leg_R", out var kneeR);
+                garment.gameObject.AddComponent<CloakDrape>().Bind(garment, chest, left, right,
+                    elbowL, elbowR, kneeL, kneeR, panels.y > 0);
+            }
             return garment.transform;
         }
 

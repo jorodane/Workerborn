@@ -46,7 +46,7 @@ def material(src):
     return mat
 
 def garment(key, female=False):
-    if tailoring:
+    if tailoring or key=='travel_cloak':
         text=(A/'Models/Tailoring'/(key+('_F.asset' if female else '_M.asset'))).read_text()
         data=bytes.fromhex(re.search('_typelessdata: (\\w+)',text)[1])
         ids=bytes.fromhex(re.search('m_IndexBuffer: (\\w+)',text)[1])
@@ -112,7 +112,7 @@ def garment(key, female=False):
             bm.free()
     obj=bpy.data.objects.new(key,mesh)
     scene.collection.objects.link(obj)
-    n=3 if key.startswith('traveler_') else 12 if key=='travel_cloak' else 4
+    n=3 if key.startswith('traveler_') else 4
     path=ROOT/'P09_Modular_Humanoid/Model_DATA/Textures/Armors'/f'Male_Armor_{n:03}'
     mesh.materials.append(material(next(p for p in path.glob('*.png') if p.stem.endswith(('_Diff','_BaseMap')))))
     return [obj]
@@ -176,6 +176,9 @@ small='--badges' in sys.argv
 W,H=(6,4) if small else (10,9)
 majung='--majungbul' in sys.argv
 tailoring='--tailoring' in sys.argv or majung
+female_sheet='--female' in sys.argv
+if female_sheet and (not tailoring or majung):
+    raise SystemExit('--female requires --tailoring. The hill shop uses a combined sheet.')
 if majung:
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from majungbul import NAMES
@@ -187,14 +190,15 @@ if majung:
 elif tailoring:
     keys=[style+'_'+piece for style in ('orchard','hearth','village','ridge','watch','linen','wool')
           for piece in ('shirt','waist','cuffs','boots')]
-    keys.extend(('moss_beret','summer_hat','ember_cap','moss_cape','wayfarer_cape','ember_cape'))
+    keys.extend(('moss_beret','summer_hat','ember_cap','moss_cape','wayfarer_cape','ember_cape','travel_cloak'))
     W,H=(7,5) if small else (12,13)
     for key in keys:
         angles[key]=(29,0,-21) if key in keys[28:31] else (17,0,-14) if key.endswith('boots') else (24,0,-9) if key.endswith('waist') else (14,0,-8)
+    angles['travel_cloak']=(10,0,164)
 cells=set()
 rects={}
 for index,k in enumerate(keys*2 if majung else keys):
-    female=index>=len(keys)
+    female=female_sheet or index>=len(keys)
     raw=(A/'Data/Items'/(k+'.asset')).read_text()
     w,h=[int(re.search('  '+name+r': (\d+)',raw)[1]) for name in ['width','height']]
     if small: w=h=1
@@ -209,7 +213,7 @@ for index,k in enumerate(keys*2 if majung else keys):
             x,y=i//4*2,(0,2,4,5)[i%4]
         else:
             x,y=i%6*2,8 if i<30 else (11 if i==33 else 10)
-        if female:x+=W//2
+        if majung and female:x+=W//2
         block={(x+a,y+b) for a in range(w) for b in range(h)}
         assert x+w<=W and y+h<=H and not (block & cells)
         cells.update(block)
@@ -252,7 +256,7 @@ scene.render.use_freestyle=True
 lines=bpy.context.view_layer.freestyle_settings.linesets
 line=lines[0] if lines else lines.new('Ink')
 line.select_crease=False
-if majung:
+if tailoring:
     # Keep the silhouette at the usual weight without painting over the
     # millimetre-scale embroidered motifs and lantern rails on the inside.
     line.select_silhouette=False

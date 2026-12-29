@@ -17,6 +17,8 @@ MonoBehaviour:
   description: 어깨에 가죽을 덧대고 가슴을 비스듬히 가로질러 띠를 둘렀다.
   icon: {fileID: 21300024, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
   inventoryIcon: {fileID: 21300024, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  femaleIcon: {fileID: 21300024, guid: b042182ec0ff501695da9747e1498d0b, type: 3}
+  femaleInventoryIcon: {fileID: 21300024, guid: e3fad86e3a45513aa750ffeeea4eb926, type: 3}
   worldPrefab: {fileID: 100001, guid: b88077c8390b5c5d9aad64dd2973ad4d, type: 3}
   width: 2
   height: 2

@@ -18,7 +18,9 @@ namespace Workerborn
             // Players earn their outer clothing through their inventory.
             // NPC definitions may still specify a fixed authored outfit.
             int fallback = equipmentOnly ? 0 : look.outfit;
-            int cap = Armor(EquipmentSlot.Head, 0, gear, settings, look);
+            var headwear = gear != null && settings != null && gear.TryGetValue(EquipmentSlot.Head, out var hatId)
+                ? settings.FindItem(hatId)?.EquipmentPart : null;
+            int cap = headwear != null ? headwear.ArmorSetFor(look) : 0;
             int torso = Armor(EquipmentSlot.Body, fallback, gear, settings, look);
             int arms = Armor(EquipmentSlot.Hands, fallback, gear, settings, look);
             // A kit's Leg piece owns the boots. The separate Waist piece includes the skirt.
@@ -30,12 +32,15 @@ namespace Workerborn
             string legMesh = ResolvePart(parts, body, legs, "Leg");
             string waistMesh = ResolvePart(parts, body, waist, "Waist");
             string headMesh = cap == 0 ? null : ResolvePart(parts, body, cap, "Head");
+            // Open headwear only covers the brow. A closed helm replaces the scalp.
+            bool keepHair = headMesh == null || !headwear.HideHair;
+            var hairFit = headMesh == null ? tailored.Hat : headwear;
             string cloakMesh = ResolvePart(parts, body, outer, "Chest_Cloak");
             string clothMesh = ResolvePart(parts, body, outer, "Chest_Cloth");
             string outerChest = cloakMesh != null || clothMesh != null ? ResolvePart(parts, body, outer, "Chest") : null;
             int nativeHair = look.hair <= CharacterLook.NativeHairCount ? look.hair : 1;
 #if !UNITY_SERVER
-            if (P09StylizedHair.Show(root, look, headMesh == null, tailored.Hat))
+            if (P09StylizedHair.Show(root, look, keepHair, hairFit))
                 nativeHair = 0;
 #endif
 
@@ -49,15 +54,15 @@ namespace Workerborn
                 {
                     case "Male": Set(part, male); continue;
                     case "Female": Set(part, !male); continue;
-                    case "SkinHead_Male": Set(part, male && headMesh == null); continue;
-                    case "SkinHead_Female": Set(part, !male && headMesh == null); continue;
+                    case "SkinHead_Male": Set(part, male && keepHair); continue;
+                    case "SkinHead_Female": Set(part, !male && keepHair); continue;
                     case "Nakid_Body": Set(part, false); continue;
                     case "Weapon": Set(part, false); continue;
                 }
                 if (Numbered(name, "Hair_", 2, out int hair))
                 {
-                    bool selected = hair == nativeHair && headMesh == null;
-                    if (selected) TailoredGarment.FitHair(part.GetComponent<SkinnedMeshRenderer>(), tailored.Hat);
+                    bool selected = hair == nativeHair && keepHair;
+                    if (selected) TailoredGarment.FitHair(part.GetComponent<SkinnedMeshRenderer>(), hairFit);
                     Set(part, selected);
                 }
                 else if (name.StartsWith("Male_Face_", StringComparison.Ordinal) || name.StartsWith("Female_Face_", StringComparison.Ordinal))

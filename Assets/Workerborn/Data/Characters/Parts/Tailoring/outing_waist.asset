@@ -27,5 +27,7 @@ MonoBehaviour:
   femaleCut: {fileID: 4300000, guid: 985837f906155a15ae557c22e0ad39a3, type: 2}
   cutBones:
   - Hips
+  - Lower_Leg_L
+  - Lower_Leg_R
   - Upper_Leg_L
   - Upper_Leg_R

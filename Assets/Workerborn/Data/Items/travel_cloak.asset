@@ -14,9 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: travel_cloak
   displayName: 여행용 망토
-  description: 상하의와 별도로 외투 슬롯에 덧입는 망토.
-  icon: {fileID: 21300018, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
-  inventoryIcon: {fileID: 21300018, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
+  description: 두 어깨를 감싸고 등에서 한 폭으로 길게 흐르는 여행용 망토.
+  icon: {fileID: 21300068, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
+  inventoryIcon: {fileID: 21300068, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  femaleIcon: {fileID: 21300068, guid: b042182ec0ff501695da9747e1498d0b, type: 3}
+  femaleInventoryIcon: {fileID: 21300068, guid: e3fad86e3a45513aa750ffeeea4eb926, type: 3}
   worldPrefab: {fileID: 100001, guid: cc6cc3d0c7185c0badc6318c2b710e69, type: 3}
   width: 2
   height: 3
@@ -24,7 +26,7 @@ MonoBehaviour:
   price: 3000
   equipmentSlot: 11
   maxDurability: 100
-  equipmentPart: {fileID: 11400000, guid: 942f78938f7453079eb3d0775b504e79, type: 2}
+  equipmentPart: {fileID: 11400000, guid: 28cd5eba880658e8be15e72f6215cde9, type: 2}
   groundPrefab: {fileID: 100008, guid: cc6cc3d0c7185c0badc6318c2b710e69, type: 3}
   dyeRegions:
   - region:
@@ -32,40 +34,28 @@ MonoBehaviour:
       label: 겉감
       material: 0
     surfaces:
-    - source: {fileID: 2800000, guid: 1c299de52ab3eed4791859a708430dc1, type: 3}
-      readableAlbedo: {fileID: 0}
-      readableAlbedoResource: ItemDyes/Fem_Armor_012_Albedo
-      renderer: ''
-      mask: {fileID: 0}
-      maskResource: ItemDyes/Fem_Armor_012_Regions
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
       maskChannel: 0
-      referenceBrightness: 0.2058
-    - source: {fileID: 2800000, guid: e41c544b1e5c9084e9c72cc53b453919, type: 3}
-      readableAlbedo: {fileID: 0}
-      readableAlbedoResource: ItemDyes/Male_Armor_012_Albedo
-      renderer: ''
-      mask: {fileID: 0}
-      maskResource: ItemDyes/Male_Armor_012_Regions
-      maskChannel: 0
-      referenceBrightness: 0.1995
+      referenceBrightness: 0.48
   - region:
       id: trim
       label: 테두리
       material: 0
     surfaces:
-    - source: {fileID: 2800000, guid: 1c299de52ab3eed4791859a708430dc1, type: 3}
-      readableAlbedo: {fileID: 0}
-      readableAlbedoResource: ItemDyes/Fem_Armor_012_Albedo
-      renderer: ''
-      mask: {fileID: 0}
-      maskResource: ItemDyes/Fem_Armor_012_Regions
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
       maskChannel: 1
-      referenceBrightness: 0.3042
-    - source: {fileID: 2800000, guid: e41c544b1e5c9084e9c72cc53b453919, type: 3}
-      readableAlbedo: {fileID: 0}
-      readableAlbedoResource: ItemDyes/Male_Armor_012_Albedo
-      renderer: ''
-      mask: {fileID: 0}
-      maskResource: ItemDyes/Male_Armor_012_Regions
-      maskChannel: 1
-      referenceBrightness: 0.2955
+      referenceBrightness: 0.61
+  - region:
+      id: hardware
+      label: 여밈쇠
+      material: 3
+    surfaces:
+    - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}
+      readableAlbedoResource: ItemDyes/VillageWeave
+      maskResource: ItemDyes/WeaveRegions
+      maskChannel: 3
+      referenceBrightness: 0.61

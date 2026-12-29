@@ -17,6 +17,8 @@ MonoBehaviour:
   description: 등판을 넉넉하게 재단하고 가슴에 가죽 끈을 엮었다.
   icon: {fileID: 21300000, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
   inventoryIcon: {fileID: 21300000, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  femaleIcon: {fileID: 21300000, guid: b042182ec0ff501695da9747e1498d0b, type: 3}
+  femaleInventoryIcon: {fileID: 21300000, guid: e3fad86e3a45513aa750ffeeea4eb926, type: 3}
   worldPrefab: {fileID: 100001, guid: c462a83506bd5f52a6f56d9c7a11edc2, type: 3}
   width: 2
   height: 2

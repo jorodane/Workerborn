@@ -14,9 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: village_waist
   displayName: 겹주름 허리치마
-  description: 장밋빛 띠에 잔주름을 넣어 사뿐히 퍼지는 겉치마.
+  description: 앞단을 둥글게 올리고 금빛 마름모를 수놓은 장밋빛 겉치마.
   icon: {fileID: 21300018, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
   inventoryIcon: {fileID: 21300018, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  femaleIcon: {fileID: 21300018, guid: b042182ec0ff501695da9747e1498d0b, type: 3}
+  femaleInventoryIcon: {fileID: 21300018, guid: e3fad86e3a45513aa750ffeeea4eb926, type: 3}
   worldPrefab: {fileID: 100001, guid: 8c1304d042b75c22a3b92926501bdcc9, type: 3}
   width: 2
   height: 2

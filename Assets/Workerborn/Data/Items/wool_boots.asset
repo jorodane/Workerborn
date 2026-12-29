@@ -17,6 +17,8 @@ MonoBehaviour:
   description: 무릎 아래로 긴 양말을 받쳐 신고 장화의 윗단을 접었다.
   icon: {fileID: 21300054, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
   inventoryIcon: {fileID: 21300054, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  femaleIcon: {fileID: 21300054, guid: b042182ec0ff501695da9747e1498d0b, type: 3}
+  femaleInventoryIcon: {fileID: 21300054, guid: e3fad86e3a45513aa750ffeeea4eb926, type: 3}
   worldPrefab: {fileID: 100001, guid: dbdd36e337d1563c96849a3601cc0536, type: 3}
   width: 2
   height: 3

@@ -17,6 +17,8 @@ MonoBehaviour:
   description: 남는 끈을 고리에 끼워 늘어뜨렸다.
   icon: {fileID: 21300042, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
   inventoryIcon: {fileID: 21300042, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  femaleIcon: {fileID: 21300042, guid: b042182ec0ff501695da9747e1498d0b, type: 3}
+  femaleInventoryIcon: {fileID: 21300042, guid: e3fad86e3a45513aa750ffeeea4eb926, type: 3}
   worldPrefab: {fileID: 100001, guid: 89bae855a6df56bab8a84729b583f872, type: 3}
   width: 2
   height: 2

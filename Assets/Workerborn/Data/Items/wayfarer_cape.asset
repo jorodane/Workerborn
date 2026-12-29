@@ -14,9 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: ''
   id: wayfarer_cape
   displayName: 고갯길 긴 망토
-  description: 등판에 후드를 접어 내린 긴 여행용 망토.
+  description: 밀랍을 먹인 아마포로 지은 비옷. 넓은 후드를 등으로 넘기고 앞주머니에 두 손을 넣는다.
   icon: {fileID: 21300064, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
   inventoryIcon: {fileID: 21300064, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  femaleIcon: {fileID: 21300064, guid: b042182ec0ff501695da9747e1498d0b, type: 3}
+  femaleInventoryIcon: {fileID: 21300064, guid: e3fad86e3a45513aa750ffeeea4eb926, type: 3}
   worldPrefab: {fileID: 100001, guid: c95aab8e7c785b88b67dc96d9a35723c, type: 3}
   width: 2
   height: 3
@@ -49,7 +51,7 @@ MonoBehaviour:
       referenceBrightness: 0.61
   - region:
       id: hardware
-      label: 여밈쇠와 버클
+      label: 여밈쇠와 끈고리
       material: 3
     surfaces:
     - source: {fileID: 2800000, guid: 4e5a6f98fe4152acb39e6a364a657705, type: 3}

@@ -18,7 +18,8 @@ namespace Workerborn
         private Sprite icon;
         [SerializeField, Tooltip("Full grid footprint at three source pixels per canvas unit.")]
         private Sprite inventoryIcon;
-        [SerializeField] private Sprite femaleIcon, femaleInventoryIcon;
+        [SerializeField] private Sprite femaleIcon;
+        [SerializeField] private Sprite femaleInventoryIcon;
         [SerializeField, Tooltip("Source model. Edit the complete ground prefab to change its scene appearance and collider.")]
         private GameObject worldPrefab;
         [SerializeField, Range(1, VillageState.InventoryColumns)]

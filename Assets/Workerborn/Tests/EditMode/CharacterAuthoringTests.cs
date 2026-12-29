@@ -81,17 +81,16 @@ namespace Workerborn.Tests
             {
                 var item = settings.FindItem(spec.Id);
                 var channels = new HashSet<int>();
-                if (TownWardrobe.MajungbulExclusive(spec.Id))
-                    foreach (bool grid in new[] { false, true })
-                    {
-                        var male = item.IconFor(false, grid);
-                        var female = item.IconFor(true, grid);
-                        Assert.That(male.name, Is.EqualTo(spec.Id));
-                        Assert.That(female.name, Is.EqualTo(spec.Id + "_F"));
-                        Assert.That(male.rect.size, Is.EqualTo(female.rect.size));
-                        Assert.That(male.rect.width, Is.EqualTo(3 * (52 * (grid ? spec.Width : 1) - 6)));
-                        Assert.That(male.rect.height, Is.EqualTo(3 * (52 * (grid ? spec.Height : 1) - 6)));
-                    }
+                foreach (bool grid in new[] { false, true })
+                {
+                    var male = item.IconFor(false, grid);
+                    var female = item.IconFor(true, grid);
+                    Assert.That(male.name, Is.EqualTo(spec.Id));
+                    Assert.That(female.name, Is.EqualTo(spec.Id + "_F"));
+                    Assert.That(male.rect.size, Is.EqualTo(female.rect.size));
+                    Assert.That(male.rect.width, Is.EqualTo(3 * (52 * (grid ? spec.Width : 1) - 6)));
+                    Assert.That(male.rect.height, Is.EqualTo(3 * (52 * (grid ? spec.Height : 1) - 6)));
+                }
                 string resource = TownWardrobe.MajungbulExclusive(spec.Id) ? "ItemDyes/MajungWeave" : "ItemDyes/VillageWeave";
                 var albedo = Resources.Load<Texture2D>(resource);
                 Assert.That(albedo != null && albedo.isReadable, Is.True, spec.Id);
@@ -125,6 +124,118 @@ namespace Workerborn.Tests
             }
         }
 
+        [TestCase(0, 10)]
+        [TestCase(1, 5)]
+        public void FieldBrowGuardKeepsTheScalpAndRestoresHairAfterChangingHats(int body, int style)
+        {
+            var settings = AssetDatabase.LoadAssetAtPath<VillageSettings>("Assets/Workerborn/Data/VillageSettings.asset");
+            var look = new CharacterLook { body = body, face = 1, hair = style };
+            var model = CharacterAssembler.Build(settings.Player, null, look);
+            var gear = new Dictionary<EquipmentSlot, string>();
+            void Apply() => P09Wardrobe.Apply(model.transform, look, gear, settings, equipmentOnly: true);
+            try
+            {
+                Apply();
+                var hair = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == $"Hair_{style:00}");
+                var original = hair.sharedMesh;
+                gear[EquipmentSlot.Head] = "field_cap";
+                Apply();
+                var fitted = hair.sharedMesh;
+                Assert.That(fitted, Is.Not.SameAs(original));
+                Assert.That(hair.gameObject.activeInHierarchy, Is.True);
+                var scalp = look.Male ? "SkinHead_Male" : "SkinHead_Female";
+                Assert.That(model.GetComponentsInChildren<Transform>().Any(t => t.name == scalp), Is.True);
+                Assert.That(P09Wardrobe.RenderersFor(model.transform, look, EquipmentSlot.Head, 4).Count(), Is.EqualTo(1));
+                gear[EquipmentSlot.Head] = "moss_beret";
+                Apply();
+                Assert.That(hair.sharedMesh, Is.Not.SameAs(fitted));
+                gear[EquipmentSlot.Head] = "field_cap";
+                Apply();
+                Assert.That(hair.sharedMesh, Is.SameAs(fitted));
+                gear.Clear();
+                Apply();
+                Assert.That(hair.sharedMesh, Is.SameAs(original));
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+
+        [TestCase(-1)]
+        [TestCase(1)]
+        public void TravelCloakKeepsShouldersFixedAndTailsInOrder(int side)
+        {
+            var pin = new Vector3(side * .088f, 1.25f, -.091f);
+            Assert.AreEqual(pin, P09MorphMesh.TravelCloak(pin));
+            var back = P09MorphMesh.TravelCloak(new Vector3(0f, .83f, -.25f));
+            Assert.That(back.x, Is.Zero);
+            Assert.That(back.z, Is.EqualTo(-.176f).Within(.001f));
+
+            Vector3 Hem(float x) => P09MorphMesh.TravelCloak(new Vector3(side * x, .43f, -.194f));
+            var corner = Hem(.318f);
+            Assert.That(corner.y, Is.EqualTo(.43f));
+            Assert.That(side * corner.x, Is.InRange(.21f, .24f));
+            float slit = side * (Hem(.151f).x - Hem(.080f).x);
+            Assert.That(slit, Is.InRange(.01f, .03f));
+        }
+
+        [TestCase(-1)]
+        [TestCase(1)]
+        public void CloakElbowPressureAndForearmTurnsAreIndependent(int side)
+        {
+            Vector3 P(float x, float y, float z) => new Vector3(side * x, y, z);
+            var elbow = P(.173f, 1.051f, -.029f);
+            var wrist = P(.24f, .863f, .025f);
+            foreach (bool wrapped in new[] { false, true })
+            {
+                CloakContact Pose(Vector3 e, Vector3 w) => CloakContact.ForArm(side, e, w, wrapped);
+                Assert.That(Pose(elbow, wrist), Is.EqualTo(default(CloakContact)));
+                var push = P(.079f, .045f, 0);
+                var lateral = Pose(elbow + push, wrist + push);
+                Assert.That(lateral.Side, Is.GreaterThan(.7f));
+                Assert.That(lateral.Back + lateral.Sweep + lateral.Turn, Is.Zero);
+                var back = Pose(P(.173f, 1.073f, -.119f), P(.24f, .891f, -.049f));
+                Assert.That(back.Back, Is.GreaterThan(.9f));
+                Assert.That(back.Side + back.Sweep + back.Turn, Is.Zero);
+
+                // Same wrist as the lateral push, different elbow. This
+                // forearm points outwards and catches the free edge.
+                var outward = Pose(elbow, wrist + push);
+                Assert.That(outward.Sweep, Is.GreaterThan(.5f));
+                Assert.That(outward.Side, Is.Zero);
+                var turn = Pose(elbow, P(.24f, .94f, -.18f));
+                Assert.That(turn.Turn, Is.GreaterThan(.9f));
+                Assert.That(Pose(elbow, P(-.36f, 1f, 0)).Sweep, Is.Zero);
+                var front = Pose(elbow, P(.24f, .94f, .142f));
+                Assert.That(front.Sweep > .5f, Is.EqualTo(wrapped));
+            }
+            var level = CloakContact.ForArm(side, P(.309f, 1.242f, -.029f), P(.516f, 1.242f, -.029f), true);
+            Assert.That(level.Sweep, Is.EqualTo(1f).Within(.0001f));
+            Assert.That(level.Side, Is.Zero);
+        }
+
+        [Test]
+        public void CloakFallsIndependentlyUntilSupportedAgain()
+        {
+            var raised = new CloakContact { Side = 1, Sweep = 1, Turn = 1 };
+            var motion = new CloakContact.Motion();
+            Assert.That(motion.Step(raised, 0), Is.EqualTo(raised));
+            var free = motion.Step(default, .1f);
+            Assert.That(free.Sweep, Is.InRange(.1f, .99f));
+            Assert.That(free.Side, Is.LessThan(free.Turn));
+            Assert.That(free.Turn, Is.LessThan(free.Sweep));
+            foreach (int fps in new[] { 30, 60, 120 })
+            {
+                var other = new CloakContact.Motion();
+                var actual = other.Step(raised, 0);
+                for (int i = 0; i < fps / 10; i++) actual = other.Step(default, 1f / fps);
+                Assert.That(actual.Sweep, Is.EqualTo(free.Sweep).Within(.0001f));
+                Assert.That(actual.Turn, Is.EqualTo(free.Turn).Within(.0001f));
+                Assert.That(actual.Side, Is.EqualTo(free.Side).Within(.0001f));
+            }
+            var caught = new CloakContact { Sweep = .7f };
+            Assert.That(motion.Step(caught, .2f), Is.EqualTo(caught));
+            Assert.That(motion.Step(default, .5f), Is.EqualTo(default(CloakContact)));
+        }
+
         [TestCase(0)]
         [TestCase(1)]
         public void LayeredAccessoriesFitTheHairAndDyeOnlyTheirOwnMesh(int body)
@@ -156,32 +267,99 @@ namespace Workerborn.Tests
                     Assert.That(skin.bones.Select(b => b.name), Is.EqualTo(part.CutBones), spec.Id);
                     Assert.That(skin.sharedMesh.boneWeights.Length, Is.EqualTo(skin.sharedMesh.vertexCount));
                     Assert.That(hair.sharedMesh, Is.Not.SameAs(original));
+                    if (item.EquipmentSlot == EquipmentSlot.Outerwear)
+                    {
+                        Assert.That(skin.GetComponent<CloakDrape>(), Is.Not.Null, spec.Id);
+                        foreach (var side in new[] { "L", "R" })
+                        foreach (var fold in new[] { "Press", "Trail", "Turn", "Sweep" })
+                        {
+                            int index = skin.sharedMesh.GetBlendShapeIndex($"WB.{fold}.{side}");
+                            Assert.That(index, Is.GreaterThanOrEqualTo(0), spec.Id);
+                        }
+                    }
+                    if (spec.Id is "moss_cape" or "wayfarer_cape" or "ember_cape")
+                    {
+                        var blouse = (SkinnedMeshRenderer)shirt;
+                        int fold = blouse.sharedMesh.GetBlendShapeIndex("WB.UnderMantle");
+                        Assert.That(fold, Is.GreaterThanOrEqualTo(0));
+                        Assert.That(blouse.GetBlendShapeWeight(fold), Is.EqualTo(100f));
+                        foreach (var arm in new[] { "Arm_L", "Arm_R" })
+                        {
+                            Assert.That(P09AppearanceLibrary.Shared.TryRestBone(arm, out var rest), Is.True);
+                            var drape = skin.sharedMesh.bindposes[System.Array.IndexOf(part.CutBones, arm)].inverse;
+                            Assert.That(Vector4.Distance(drape.GetColumn(3), rest.GetColumn(3)), Is.LessThan(.0001f));
+                            Assert.That(drape.MultiplyVector(Vector3.up).y, Is.LessThan(-.9f));
+                            if (spec.Id == "wayfarer_cape" || (spec.Id == "ember_cape" && arm == "Arm_L"))
+                            {
+                                // The elbow must still meet the upper arm after both
+                                // bind poses have been rotated down at the shoulder.
+                                string elbow = arm == "Arm_L" ? "forearm_L" : "forearm_R";
+                                int index = System.Array.IndexOf(part.CutBones, elbow);
+                                Assert.That(index, Is.GreaterThanOrEqualTo(0));
+                                Assert.That(P09AppearanceLibrary.Shared.TryRestBone(elbow, out var straight), Is.True);
+                                var bent = skin.sharedMesh.bindposes[index].inverse;
+                                var expected = drape * rest.inverse * straight;
+                                for (int column = 0; column < 4; column++)
+                                    Assert.That(Vector4.Distance(bent.GetColumn(column), expected.GetColumn(column)),
+                                        Is.LessThan(.0001f), elbow);
+                            }
+                        }
+                        gear.Remove(EquipmentSlot.Outerwear);
+                        Apply();
+                        Assert.That(blouse.GetBlendShapeWeight(fold), Is.Zero);
+                        gear[EquipmentSlot.Outerwear] = spec.Id;
+                        Apply();
+                        Assert.That(blouse.GetBlendShapeWeight(fold), Is.EqualTo(100f));
+                    }
                     if (spec.Id == "ember_cap") shortCap = hair.sharedMesh;
                     if (spec.Id == "keeper_cap") Assert.That(hair.sharedMesh, Is.Not.SameAs(shortCap));
                     if (spec.Id == "majung_cape")
                     {
-                        Assert.That(skin.GetComponent<CloakVents>(), Is.Not.Null);
                         var mesh = skin.sharedMesh;
                         var vertices = mesh.vertices;
                         var delta = new Vector3[mesh.vertexCount];
-                        foreach (var side in new[] { -1, 1 })
+                        var ends = part.PanelEnds(look.Male);
+                        foreach (int side in new[] { -1, 1 })
                         {
-                            int vent = mesh.GetBlendShapeIndex(side < 0 ? "WB.Vent.L" : "WB.Vent.R");
-                            Assert.That(vent, Is.GreaterThanOrEqualTo(0));
-                            mesh.GetBlendShapeFrameVertices(vent, 0, delta, null, null);
-                            bool liftsShoulder = false;
-                            for (int i = 0; i < vertices.Length; i++)
+                            int sweep = mesh.GetBlendShapeIndex(side < 0 ? "WB.Sweep.L" : "WB.Sweep.R");
+                            Assert.That(sweep, Is.GreaterThanOrEqualTo(0));
+                            int back = mesh.GetBlendShapeIndex(side < 0 ? "WB.Trail.L" : "WB.Trail.R");
+                            Assert.That(back, Is.GreaterThanOrEqualTo(0));
+                            mesh.GetBlendShapeFrameVertices(back, 0, delta, null, null);
+                            Assert.That(delta.Any(d => d.z < -.05f && side * d.x > .03f), Is.True);
+                            foreach (var fold in new[] { "Press", "Trail", "Turn" })
                             {
-                                var p = vertices[i];
-                                if (side * p.x <= 0 || p.y < .7f || p.y > 1.3f)
+                                int index = mesh.GetBlendShapeIndex($"WB.{fold}.{(side < 0 ? "L" : "R")}");
+                                mesh.GetBlendShapeFrameVertices(index, 0, delta, null, null);
+                                for (int i = 0; i < vertices.Length; i++)
                                 {
-                                    if (delta[i] != Vector3.zero)
-                                        Assert.Fail("A vent moved the opposite panel, hem or collar.");
+                                    var p = vertices[i];
+                                    bool opposite = i < ends.y && (i < ends.x) != (side > 0);
+                                    bool seam = p.z < 0 && Mathf.Abs(p.x) < .025f;
+                                    if ((opposite || seam || p.y >= 1.25f) && delta[i] != Vector3.zero)
+                                        Assert.Fail($"{fold} displaced the opposite panel, back seam or collar.");
                                 }
-                                else if (p.y > 1.14f && delta[i].y > .02f && delta[i].x * side > 0)
-                                    liftsShoulder = true;
                             }
-                            Assert.That(liftsShoulder, Is.True);
+                            int frames = mesh.GetBlendShapeFrameCount(sweep);
+                            Assert.That(frames, Is.GreaterThanOrEqualTo(3));
+                            for (int frame = 0; frame < frames; frame++)
+                            {
+                                mesh.GetBlendShapeFrameVertices(sweep, frame, delta, null, null);
+                                bool opens = false, liftsShoulder = false;
+                                for (int i = 0; i < vertices.Length; i++)
+                                {
+                                    var p = vertices[i];
+                                    bool opposite = i < ends.y && (i < ends.x) != (side > 0);
+                                    bool clasp = Mathf.Abs(p.x) < .105f && p.y >= 1.21f && i >= ends.y;
+                                    if ((opposite || clasp || p.y > 1.36f) && delta[i] != Vector3.zero)
+                                        Assert.Fail("A moving arm displaced the opposite panel, clasp or collar.");
+                                    if (p.y < .85f && delta[i].x * side > .035f) opens = true;
+                                    if (p.y > 1.14f && delta[i].y > .04f && i >= ends.y) liftsShoulder = true;
+                                }
+                                if (mesh.GetBlendShapeFrameWeight(sweep, frame) >= CloakDrape.Parted)
+                                    Assert.That(opens, Is.True);
+                                Assert.That(liftsShoulder, Is.EqualTo(mesh.GetBlendShapeFrameWeight(sweep, frame) >= CloakDrape.Shoulder));
+                            }
                         }
                     }
                 }
@@ -374,8 +552,24 @@ namespace Workerborn.Tests
                 };
                 void Apply() => P09Wardrobe.Apply(model.transform, look, gear, settings, equipmentOnly: true);
                 string coat = prefix + "_Armor_004_Chest", belt = prefix + "_Armor_004_Waist";
-                string pants = prefix + "_Armor_004_Leg", cape = prefix + "_Armor_012_Chest_Cloak";
+                string pants = prefix + "_Armor_004_Leg", cape = "Tailored_travel_cloak_" + (look.Male ? "M" : "F");
                 Apply();
+                var travel = model.GetComponentsInChildren<SkinnedMeshRenderer>().Single(r => r.name == cape);
+                Assert.That(travel.GetComponent<CloakDrape>(), Is.Not.Null);
+                foreach (var side in new[] { "L", "R" })
+                {
+                    var mesh = travel.sharedMesh;
+                    int index = mesh.GetBlendShapeIndex("WB.Stride." + side);
+                    Assert.That(index, Is.GreaterThanOrEqualTo(0));
+                    var delta = new Vector3[mesh.vertexCount];
+                    mesh.GetBlendShapeFrameVertices(index, 0, delta, null, null);
+                    var positions = mesh.vertices;
+                    Assert.That(delta.Any(d => d.z < -.10f), Is.True);
+                    for (int i = 0; i < delta.Length; i++)
+                        if (positions[i].y >= .90f || positions[i].z >= 0)
+                            Assert.That(delta[i], Is.EqualTo(Vector3.zero));
+                }
+                Assert.That(Visible(prefix + "_Armor_012_Chest_Cloak"), Is.False);
                 Assert.That(Visible(coat) && Visible(belt) && Visible(pants) && Visible(cape), Is.True);
                 Assert.That(Visible(prefix + "_Armor_012_Chest"), Is.False, "Do not draw the cape's original chest piece.");
                 gear.Remove(EquipmentSlot.Feet);

@@ -43,6 +43,7 @@ namespace Workerborn
         private CharacterDeformation owner;
         private readonly Dictionary<SkinnedMeshRenderer, MagicaCloth> active = new Dictionary<SkinnedMeshRenderer, MagicaCloth>();
         private readonly List<ColliderComponent> colliders = new List<ColliderComponent>();
+        private readonly List<ColliderComponent> forearms = new List<ColliderComponent>();
         private readonly List<ColliderComponent> skullColliders = new List<ColliderComponent>();
         private MagicaSphereCollider[] drapeColliders;
         private bool dirty = true, reset, inspectedAuthored, useAuthored;
@@ -336,6 +337,8 @@ namespace Workerborn
             data.colliderCollisionConstraint.colliderList.AddRange(skullColliders);
             if (!styledHair)
                 data.colliderCollisionConstraint.colliderList.AddRange(colliders);
+            if (!hair)
+                data.colliderCollisionConstraint.colliderList.AddRange(forearms);
             data.inertiaConstraint.particleSpeedLimit.SetValue(true, 3f);
             data.inertiaConstraint.teleportMode = InertiaConstraint.TeleportMode.Reset;
             data.inertiaConstraint.teleportDistance = 1.5f;
@@ -399,6 +402,11 @@ namespace Workerborn
             Sphere(animator, library, HumanBodyBones.Hips, new Vector3(0f, .94f, -.008f), .125f);
             Capsule(animator, library, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, .044f);
             Capsule(animator, library, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, .044f);
+            // Imported loose garments use Magica's contact and release.
+            // Cover the sweep from the elbow to the wrist without adding
+            // grasping hands or extending the collision set for hair.
+            Capsule(animator, library, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, .039f, forearms);
+            Capsule(animator, library, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, .039f, forearms);
             Capsule(animator, library, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, .068f);
             Capsule(animator, library, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, .068f);
             Capsule(animator, library, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, .045f);
@@ -449,7 +457,8 @@ namespace Workerborn
             (group ?? colliders).Add(sphere);
         }
 
-        private void Capsule(Animator animator, P09AppearanceLibrary library, HumanBodyBones first, HumanBodyBones last, float radius)
+        private void Capsule(Animator animator, P09AppearanceLibrary library, HumanBodyBones first, HumanBodyBones last,
+            float radius, List<ColliderComponent> group = null)
         {
             var bone = animator.GetBoneTransform(first);
             var end = animator.GetBoneTransform(last);
@@ -465,7 +474,7 @@ namespace Workerborn
             capsule.direction = MagicaCapsuleCollider.Direction.Y;
             capsule.SetSize(radius, radius, vector.magnitude + 2f * radius);
             capsule.UpdateParameters();
-            colliders.Add(capsule);
+            (group ?? colliders).Add(capsule);
         }
 
         private GameObject ColliderNode(Transform parent, Vector3 local)
@@ -515,6 +524,7 @@ namespace Workerborn
                 Retire(cloth);
             active.Clear();
             colliders.AddRange(skullColliders);
+            colliders.AddRange(forearms);
             if (drapeColliders != null)
                 colliders.AddRange(drapeColliders);
             foreach (var collider in colliders)

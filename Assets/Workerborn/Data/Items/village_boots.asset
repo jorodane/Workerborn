@@ -17,6 +17,8 @@ MonoBehaviour:
   description: 마을을 거닐 때 입는 먹빛 바지와 부드러운 가죽신.
   icon: {fileID: 21300022, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
   inventoryIcon: {fileID: 21300022, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  femaleIcon: {fileID: 21300022, guid: b042182ec0ff501695da9747e1498d0b, type: 3}
+  femaleInventoryIcon: {fileID: 21300022, guid: e3fad86e3a45513aa750ffeeea4eb926, type: 3}
   worldPrefab: {fileID: 100001, guid: 1c86b46c2cc459609006c29a048785e1, type: 3}
   width: 2
   height: 3

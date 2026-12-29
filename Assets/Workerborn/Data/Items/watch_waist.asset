@@ -17,6 +17,8 @@ MonoBehaviour:
   description: 움직임을 따라 벌어지는 다섯 폭의 허리 갑주.
   icon: {fileID: 21300034, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
   inventoryIcon: {fileID: 21300034, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  femaleIcon: {fileID: 21300034, guid: b042182ec0ff501695da9747e1498d0b, type: 3}
+  femaleInventoryIcon: {fileID: 21300034, guid: e3fad86e3a45513aa750ffeeea4eb926, type: 3}
   worldPrefab: {fileID: 100001, guid: cce03753ac93557684f5424b482b4657, type: 3}
   width: 2
   height: 2

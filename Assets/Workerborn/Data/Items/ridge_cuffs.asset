@@ -17,6 +17,8 @@ MonoBehaviour:
   description: 가시덤불에 긁히는 팔뚝을 넓게 감싼다.
   icon: {fileID: 21300028, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
   inventoryIcon: {fileID: 21300028, guid: 06c7590b597f55819aadd5c9723e175d, type: 3}
+  femaleIcon: {fileID: 21300028, guid: b042182ec0ff501695da9747e1498d0b, type: 3}
+  femaleInventoryIcon: {fileID: 21300028, guid: e3fad86e3a45513aa750ffeeea4eb926, type: 3}
   worldPrefab: {fileID: 100001, guid: c11537f4cf8c539aa883f297cbea22ca, type: 3}
   width: 2
   height: 1

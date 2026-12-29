@@ -25,8 +25,9 @@ def texture(path):
     meta=Path(str(path)+'.meta').read_text()
     assert 'isReadable: 1' in meta and 'textureCompression: 0' in meta, path
     return np.asarray(image)
-expected={'field_cap':1,'field_coat':2,'field_gloves':3,'field_boots':4,'field_trousers':8,'field_belt':10,'travel_cloak':11}
-ids=set(expected)|{'hoe','woodcutting_axe','legend_axe'}
+expected={'field_cap':1,'field_coat':2,'field_gloves':3,'field_boots':4,'field_belt':10}
+assert not (owned/'Data/Items/field_trousers.asset').exists()
+ids=set(expected)|{'travel_cloak','hoe','woodcutting_axe','legend_axe'}
 catalogs=[{p['guid'] for p in read(owned/'Data'/f'{name}.asset')['items']} for name in ('VillageSettings','RefugeeCampSettings')]
 specs={}
 masks={}
@@ -40,10 +41,20 @@ for name in ids:
     assert all(g in c for c in catalogs),name
     assert spec['maxStack']==1 and spec['equipmentSlot']>0
     regions=spec['dyeRegions'];assert regions and len({r['region']['id'] for r in regions})==len(regions)
+    if name=='travel_cloak':
+        part=read(resolve(spec['equipmentPart']))
+        assert spec['equipmentSlot']==11 and part['slot']==13
+        assert part['armDrop']==71
+        for key,sex in (('maleCut','M'),('femaleCut','F')):
+            assert resolve(part[key])==owned/f'Models/Tailoring/travel_cloak_{sex}.asset'
+        assert [r['region']['id'] for r in regions]==['fabric','trim','hardware']
+        drop=documents(resolve(spec['groundPrefab']))
+        assert next(d['MeshFilter']['m_Mesh'] for d in drop if 'MeshFilter' in d)==part['maleCut']
+        assert next(d['MeshRenderer']['m_Materials'] for d in drop if 'MeshRenderer' in d)==part['materials']
     if name in expected:
         assert spec['equipmentSlot']==expected[name]
         part=read(resolve(spec['equipmentPart']))
-        assert part['p09ArmorSet']==(12 if name=='travel_cloak' else 4)
+        assert part['p09ArmorSet']==4
         assert part['prefab']['fileID']==0
         renderer=next(r['MeshRenderer'] for r in documents(resolve(spec['groundPrefab'])) if 'MeshRenderer' in r)
         mat=documents(resolve(renderer['m_Materials'][0]))[0]['Material']
@@ -114,13 +125,14 @@ if len(sys.argv)>1:
         if name in expected:
             piece=native_slots[name]
             for sex in ('Fem','Male'):
-                tag=f'{sex}_Armor_{12 if name=="travel_cloak" else 4:03}'
+                tag=f'{sex}_Armor_004'
                 mesh=geometry['P09_'+tag][tag+'_'+piece]
                 polys=mesh['polygons']
                 indices={i for i,p in enumerate(polys) if 'Armor_' in p['mat']}
                 if piece=='Leg':
-                    upper,lower=leg_groups(polys)
-                    indices=upper if name=='field_trousers' else lower
+                    # The complete leg is worn in Feet. The leather and hardware
+                    # regions advertised on this item belong to the boots.
+                    _,indices=leg_groups(polys)
                 for region in specs[name]['dyeRegions']:
                     surface=next(s for s in region['surfaces'] if tag in s['maskResource'])
                     mask=masks[input_file(surface,'mask')][...,surface['maskChannel']]

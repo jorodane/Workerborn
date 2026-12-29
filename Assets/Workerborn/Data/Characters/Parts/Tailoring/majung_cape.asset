@@ -23,7 +23,8 @@ MonoBehaviour:
   materials:
   - {fileID: 2100000, guid: 58025a83be8f5eed8930cb7d400dc363, type: 2}
   tint: {r: 1, g: 1, b: 1, a: 1}
-  sideVents: 1
+  malePanelEnds: {x: 7657, y: 15606}
+  femalePanelEnds: {x: 7673, y: 15635}
   maleCut: {fileID: 4300000, guid: a0b3234bf64350f3b8a9e31bc3d7cc5b, type: 2}
   femaleCut: {fileID: 4300000, guid: 29f193a026465c25a7fe16f43acaf038, type: 2}
   cutBones:

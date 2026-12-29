@@ -153,52 +153,43 @@ def gray(path, size):
 
 native_slots = {
     'field_coat': 'Chest', 'field_cap': 'Head', 'field_gloves': 'Arm',
-    'field_trousers': 'Leg', 'field_boots': 'Leg', 'field_belt': 'Waist', 'travel_cloak': 'Chest_Cloak'
+    'field_trousers': 'Leg', 'field_boots': 'Leg', 'field_belt': 'Waist'
 }
 
 def author_masks(geometry):
     for sex in ('Fem','Male'):
-        for armor_set in (4,12):
-            size = 2048
-            tag = f'{sex}_Armor_{armor_set:03}'
-            folder = vendor / 'Textures/Armors' / tag
-            source = next(p for p in folder.glob('*.png') if p.stem.split('_')[-1] in ('Diff','BaseMap'))
-            rgb = rgba(source,size)
-            base = save_pixels(tag+'_Albedo',rgb,True)
-            color_mask = gray(next(folder.glob('*_ColorMask.png')),size)
-            metal = gray(next(folder.glob('*_Metal.png')),size)
-            meshes = geometry['P09_'+tag]
-            if armor_set == 12:
-                footprint = raster(armor_polygons(meshes[tag+'_Chest_Cloak']),size)
-                fabric = color_mask * (1-metal)
-                trim = (1-color_mask)*(1-metal)
-                path = save_pixels(tag+'_Regions',mask_image([fabric,trim]),False)
-                add('travel_cloak','fabric','겉감',0,source,base,path,0,fabric,footprint,rgb)
-                add('travel_cloak','trim','테두리',0,source,base,path,1,trim,footprint,rgb)
+        size = 2048
+        tag = f'{sex}_Armor_004'
+        folder = vendor / 'Textures/Armors' / tag
+        source = next(p for p in folder.glob('*.png') if p.stem.split('_')[-1] in ('Diff','BaseMap'))
+        rgb = rgba(source,size)
+        base = save_pixels(tag+'_Albedo',rgb,True)
+        color_mask = gray(next(folder.glob('*_ColorMask.png')),size)
+        metal = gray(next(folder.glob('*_Metal.png')),size)
+        meshes = geometry['P09_'+tag]
+        cloth = (1-color_mask)*(1-metal)
+        leather = color_mask*(1-metal)
+        path = save_pixels(tag+'_Regions',mask_image([cloth,leather,metal]),False)
+        for item,piece in native_slots.items():
+            if piece=='Leg':
                 continue
-            cloth = (1-color_mask)*(1-metal)
-            leather = color_mask*(1-metal)
-            path = save_pixels(tag+'_Regions',mask_image([cloth,leather,metal]),False)
-            for item,piece in native_slots.items():
-                if piece in ('Leg','Chest_Cloak'):
-                    continue
-                footprint = raster(armor_polygons(meshes[tag+'_'+piece]),size)
-                if piece in ('Chest','Arm'):
-                    add(item,'fabric','천 부분',0,source,base,path,0,cloth,footprint,rgb)
-                add(item,'leather','가죽 부분',1,source,base,path,1,leather,footprint,rgb)
-                add(item,'hardware','금속 장식',3,source,base,path,2,metal,footprint,rgb)
-            polys = meshes[tag+'_Leg']['polygons']
-            upper, lower = leg_groups(polys)
-            up = raster([polys[i] for i in upper],size,3)
-            low = raster([polys[i] for i in lower],size,3)
-            # Preserve pixels shared by an upper and a lower UV island.
-            u, l = up*(1-low), low*(1-up)
-            channels = [cloth*u, leather*u, leather*l, metal*l]
-            path = save_pixels(tag+'_LegRegions',mask_image(channels),False)
-            for item,rid,label,material,channel,scope in (
-                ('field_trousers','fabric','바지의 천',0,0,up), ('field_trousers','leather','바지의 가죽',1,1,up),
-                ('field_boots','leather','신발 가죽',1,2,low), ('field_boots','hardware','신발 장식',3,3,low)):
-                add(item,rid,label,material,source,base,path,channel,channels[channel],scope,rgb)
+            footprint = raster(armor_polygons(meshes[tag+'_'+piece]),size)
+            if piece in ('Chest','Arm'):
+                add(item,'fabric','천 부분',0,source,base,path,0,cloth,footprint,rgb)
+            add(item,'leather','가죽 부분',1,source,base,path,1,leather,footprint,rgb)
+            add(item,'hardware','금속 장식',3,source,base,path,2,metal,footprint,rgb)
+        polys = meshes[tag+'_Leg']['polygons']
+        upper, lower = leg_groups(polys)
+        up = raster([polys[i] for i in upper],size,3)
+        low = raster([polys[i] for i in lower],size,3)
+        # Preserve pixels shared by an upper and a lower UV island.
+        u, l = up*(1-low), low*(1-up)
+        channels = [cloth*u, leather*u, leather*l, metal*l]
+        path = save_pixels(tag+'_LegRegions',mask_image(channels),False)
+        for item,rid,label,material,channel,scope in (
+            ('field_trousers','fabric','바지의 천',0,0,up), ('field_trousers','leather','바지의 가죽',1,1,up),
+            ('field_boots','leather','신발 가죽',1,2,low), ('field_boots','hardware','신발 장식',3,3,low)):
+            add(item,rid,label,material,source,base,path,channel,channels[channel],scope,rgb)
     for mesh_name, item, source, wood_high in (
         ('Hoe_Tier_1','hoe',ROOT/'Assets/CozyCabin/Palette/Textures/Abledo.png',False),
         ('SM_Gen_Wep_Axe_01','woodcutting_axe',ROOT/'Assets/Synty/PolygonGeneric/Textures/Alts/Generic_01_A.png',True)):
@@ -279,7 +270,7 @@ def author_ground_models(geometry, traveler_only=False):
     if not traveler_only:
         drops.update({key: slot for key,slot in native_slots.items() if (items/(key+'.asset')).exists()})
     for item,piece in drops.items():
-        armor_set = 3 if item.startswith('traveler_') else 12 if item=='travel_cloak' else 4
+        armor_set = 3 if item.startswith('traveler_') else 4
         tag=f'Male_Armor_{armor_set:03}'
         mesh=geometry['P09_'+tag][tag+'_'+piece]
         selected=None
@@ -297,7 +288,7 @@ def author_ground_models(geometry, traveler_only=False):
                 indices.append(lookup[row])
         vertices=np.asarray(vertices,dtype=np.float32)
         p=vertices[:,:3];lo=p.min(axis=0);hi=p.max(axis=0)
-        size=.56 if item=='travel_cloak' else .45
+        size=.45
         p-=np.array([(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2])
         p*=size/max(hi-lo)
         p[:,1]+=.025
@@ -323,7 +314,7 @@ def author_ground_models(geometry, traveler_only=False):
             write_meta(drop,'PrefabImporter:\n  externalObjects: {}\n')
         text = replace_field(item_def.read_text(),'worldPrefab',dump(pptr(drop,100001)).strip())
         item_def.write_text(replace_field(text,'groundPrefab',dump(pptr(drop,100008)).strip()))
-        if item in ('field_belt','travel_cloak'):
+        if item=='field_belt':
             albedo=np.asarray(Image.open(inputs/(tag+'_Albedo.png')).convert('RGBA'))
             render_icon(icons/(item+'.png'),vertices,indices,albedo)
         print('Drop model',item,len(vertices),'vertices',flush=True)
@@ -360,7 +351,6 @@ if __name__ == '__main__':
             subprocess.run(['blender','-b','-t','2','--python',str(ROOT/'Tools/export_item_dye_uvs.py'),'--',str(exported)],check=True)
             geometry=json.loads(exported.read_text())
         add_sample('field_belt','작업용 허리띠','허리 슬롯에 따로 장착하는 가죽 허리띠.', 'FieldBelt',10,12,4,2,1,12)
-        add_sample('travel_cloak','여행용 망토','상하의와 별도로 외투 슬롯에 덧입는 망토.', 'TravelCloak',11,13,12,2,3,30)
         author_masks(geometry)
         for item, regions in bindings.items():
             # Do not advertise a native region that is absent on one body type.

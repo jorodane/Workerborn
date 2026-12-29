@@ -23,10 +23,10 @@ MonoBehaviour:
   materials:
   - {fileID: 2100000, guid: cb1ce4a20c775975b345edbddadb862c, type: 2}
   tint: {r: 1, g: 1, b: 1, a: 1}
+  armDrop: 71
   maleCut: {fileID: 4300000, guid: 5dbf5b8387525e2e9a50f648ec817b96, type: 2}
   femaleCut: {fileID: 4300000, guid: a458cd51397d55ebacb7f630b062f1be, type: 2}
   cutBones:
   - Arm_L
   - Arm_R
   - Chest
-  - Hips

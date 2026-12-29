@@ -37,9 +37,15 @@ namespace Workerborn
         [SerializeField, Tooltip("Keep long hair underneath a draped headpiece at the nape.")]
         private bool tuckNape;
         internal bool TuckNape => tuckNape;
-        [SerializeField, Tooltip("This cloak has separate front and back edges at each wrist.")]
-        private bool sideVents;
-        internal bool SideVents => sideVents;
+        // Exclusive vertex ends for the two continuous, arm-swept panels.
+        // A zero pair skips the parting motion, including on the closed
+        // poncho whose hand openings are skinned to the forearms.
+        [SerializeField] private Vector2Int malePanelEnds;
+        [SerializeField] private Vector2Int femalePanelEnds;
+        internal Vector2Int PanelEnds(bool male) => male ? malePanelEnds : femalePanelEnds;
+        [SerializeField, Range(0, 90), Tooltip("Degrees the upper arms hang below the P09 T-pose in this cut.")]
+        private float armDrop;
+        internal float ArmDrop => armDrop;
         [SerializeField] private string[] cutBones;
         internal string[] CutBones => cutBones;
         internal bool Tailored => maleCut != null && femaleCut != null && cutBones is { Length: > 0 } &&
