@@ -49,6 +49,7 @@ namespace Workerborn
         public float seatX, seatY, seatZ, seatLift;
         public int motion, gesture;
         public int timberSwing;
+        public int punchVariant;
         public int luckyStep;
         public string luckyTarget;
         public float luckyPhase, luckySeconds;
@@ -621,6 +622,7 @@ namespace Workerborn
                 ? 0f : Math.Clamp(pose.gestureProgress, 0f, 1f);
             target.timberSwing = pose.motion == (int)WorkerMotion.Work && pose.timberSwing is >= 0 and <= (int)TimberSwing.Strike
                 ? pose.timberSwing : 0;
+            target.punchVariant = target.timberSwing == (int)TimberSwing.Strike ? Math.Max(0, pose.punchVariant) : 0;
             target.timberProgress = float.IsFinite(pose.timberProgress) ? Math.Clamp(pose.timberProgress, 0f, 1f) : 0f;
             target.luckyStep = Math.Max(0, pose.luckyStep);
             target.luckyTarget = target.motion == (int)WorkerMotion.Work && !string.IsNullOrEmpty(pose.luckyTarget) &&
@@ -908,6 +910,7 @@ namespace Workerborn
             avatar.gestureProgress = 0f;
             avatar.foodItem = null;
             avatar.timberSwing = 0;
+            avatar.punchVariant = 0;
             avatar.workTarget = null;
             avatar.hasCast = false;
             avatar.workPhase = avatar.castX = avatar.castY = avatar.castZ = 0f;

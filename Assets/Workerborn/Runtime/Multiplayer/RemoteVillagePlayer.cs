@@ -33,6 +33,7 @@ namespace Workerborn
         private float jumpOffset, shownJumpOffset;
         private TimberAssets timber;
         private TimberSwing timberSwing;
+        private int punchVariant;
         private VillagePrototype game;
         private int luckyStep, workLuckyStep = -1;
         private string workTarget;
@@ -204,13 +205,16 @@ namespace Workerborn
             bool lucky = !string.IsNullOrEmpty(avatar.luckyTarget);
             string id = lucky ? avatar.luckyTarget : avatar.workTarget;
             int step = lucky ? avatar.luckyStep : -1;
+            // Two consecutive strikes can arrive without an intervening idle snapshot.
             bool changed = id != workTarget || step != workLuckyStep || swing != timberSwing ||
+                avatar.punchVariant != punchVariant ||
                 avatar.motion == (int)WorkerMotion.Work && animationDriver.CurrentAction != avatar.motion;
             if (changed)
             {
                 workTarget = id;
                 workLuckyStep = step;
                 timberSwing = swing;
+                punchVariant = avatar.punchVariant;
                 workObject = null;
                 if (!string.IsNullOrEmpty(id))
                     foreach (var obj in WorldInteractable.Active)
@@ -228,8 +232,9 @@ namespace Workerborn
                         animationDriver.BeginStrike(timber?.Split, ToolGrip.Axe);
                         break;
                     case TimberSwing.Strike:
-                        animationDriver.BeginStrike(timber?.Strike ?? settings.BasicAttack,
-                            equipmentVisuals?.HandTool?.Definition.Grip ?? ToolGrip.None);
+                        var punch = settings.Actions?.Punch(punchVariant);
+                        animationDriver.BeginStrike(punch ?? timber?.Strike ?? settings.BasicAttack,
+                            punch != null ? ToolGrip.None : equipmentVisuals?.HandTool?.Definition.Grip ?? ToolGrip.None);
                         break;
                     default:
                         if (avatar.motion == (int)WorkerMotion.Work)

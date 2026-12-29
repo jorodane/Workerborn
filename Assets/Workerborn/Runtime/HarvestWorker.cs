@@ -50,6 +50,10 @@ namespace Workerborn
         private WorldInteractable interactionTarget;
         private Vector3? interactionArrivalPoint;
         private WorldInteractable strikeTarget;
+        // Cosmetic draws must not consume the combat/loot random stream.
+        private static readonly System.Random PunchRandom = new();
+        private int previousPunch;
+        internal int PunchVariant { get; private set; }
         private float strikeStartedAt, nextStrikeAt;
         private int strikeStaminaCost;
         private double strikePaidProgress;
@@ -954,18 +958,27 @@ namespace Workerborn
             Action = WorkerAction.Attacking;
             WorkSequence++;
             workFeedbackUntil = 0f;
-            var clip = mount == null ? target.StrikeClip(this) ?? attackClip : null;
+            var clip = mount == null ? target.StrikeClip(this) : null;
             strikeStaminaCost = cost;
             if (target is TimberPiece piece)
             {
                 BeginAxeCut(new TimberOrder { action = TimberAction.Split, target = piece.TargetId, part = piece.Part },
-                    clip, target.StrikeImpact, strikeStaminaCost);
+                    clip ?? attackClip, target.StrikeImpact, strikeStaminaCost);
                 return;
             }
 
             StartStrikeClock(mount != null ? mount.AttackSeconds : attackDelay / CharacterState.ActionSpeed);
-            if (mount == null)
-                animationDriver?.BeginStrike(clip, actor?.HandTool?.Definition.Grip ?? ToolGrip.None);
+            if (mount != null) return;
+            var grip = actor?.HandTool?.Definition.Grip ?? ToolGrip.None;
+            if (clip == null && grip != ToolGrip.Knife && attackClip == village.Settings.BasicAttack &&
+                village.Settings.Actions is { PunchCount: > 0 } actions)
+            {
+                PunchVariant = MotionKeys.NextPunch(actions.PunchCount, previousPunch, PunchRandom);
+                previousPunch = PunchVariant;
+                clip = actions.Punch(PunchVariant);
+                grip = ToolGrip.None;
+            }
+            animationDriver?.BeginStrike(clip ?? attackClip, grip);
         }
 
         private void StartStrikeClock(float duration)
@@ -1693,6 +1706,7 @@ namespace Workerborn
             interactionArrivalPoint = null;
             reservedSeat = null;
             strikeTarget = null;
+            PunchVariant = 0;
             axeCut = null;
             onInteractionArrival = null;
             onGroundArrival = null;

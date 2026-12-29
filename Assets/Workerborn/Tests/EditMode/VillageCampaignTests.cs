@@ -1316,6 +1316,30 @@ namespace Workerborn.Tests
         private static readonly Dictionary<string, string> Sites = new Dictionary<string, string> { ["east"] = "동쪽 밭터" };
 
         [Test]
+        public void OnlyBasicStrikesRelayTheSelectedPunch()
+        {
+            var campaign = new VillageCampaign(Rules(), Sites, 10, 22);
+            Assert.That(campaign.Connect("a", "일꾼", out _), Is.True);
+            Incarnate(campaign, "a");
+            var pose = new SessionAvatar { x = 10, z = 22, motion = (int)WorkerMotion.Work,
+                timberSwing = (int)TimberSwing.Strike, punchVariant = 3 };
+            foreach (int id in new[] { 3, 3, 5, 1, 0, -1 })
+            {
+                pose.punchVariant = id;
+                campaign.Move("a", pose);
+                Assert.That(campaign.Avatars().Single().punchVariant, Is.EqualTo(Math.Max(0, id)));
+            }
+            pose.punchVariant = 6;
+            pose.timberSwing = (int)TimberSwing.Split;
+            campaign.Move("a", pose);
+            Assert.That(campaign.Avatars().Single().punchVariant, Is.Zero);
+            pose.timberSwing = (int)TimberSwing.Strike;
+            pose.motion = (int)WorkerMotion.Idle;
+            campaign.Move("a", pose);
+            Assert.That(campaign.Avatars().Single().punchVariant, Is.Zero);
+        }
+
+        [Test]
         public void WorkPoseClearsStaleCastsAndRejectsInvalidSamples()
         {
             var campaign = new VillageCampaign(Rules(), Sites, 10, 22);

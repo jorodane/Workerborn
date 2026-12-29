@@ -6,6 +6,29 @@ namespace Workerborn.Tests
 {
     public sealed class ToolMotionTests
     {
+        [Test]
+        public void EveryPunchExceptTheLastCanFollowIt()
+        {
+            var random = new Random(8791);
+            for (int previous = 0; previous <= 6; previous++)
+            {
+                var seen = new bool[7];
+                for (int i = 0; i < 300; i++)
+                {
+                    int next = MotionKeys.NextPunch(6, previous, random);
+                    Assert.That(next, Is.InRange(1, 6));
+                    seen[next] = true;
+                }
+                for (int id = 1; id <= 6; id++)
+                    Assert.That(seen[id], Is.EqualTo(id != previous), $"Previous {previous}, candidate {id}");
+            }
+
+            Assert.That(MotionKeys.NextPunch(0, 0, random), Is.Zero);
+            Assert.That(MotionKeys.NextPunch(1, 1, random), Is.EqualTo(1));
+            Assert.That(MotionKeys.NextPunch(2, 1, random), Is.EqualTo(2));
+            Assert.That(MotionKeys.NextPunch(2, 2, random), Is.EqualTo(1));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void PickupAndLowerUseTheSameRootPathWithoutMovingTheRestingPassenger(bool limp)

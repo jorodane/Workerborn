@@ -754,6 +754,15 @@ namespace Workerborn.Tests
             Assert.That(clips.fanEmbers.length, Is.EqualTo(FanStroke.Seconds).Within(.01f));
             Assert.That(clips.tendLeft, Is.Not.SameAs(clips.tendRight));
             Assert.That(clips.daggerThrust, Is.Not.SameAs(settings.BasicAttack));
+            var punches = Enumerable.Range(1, clips.PunchCount).Select(clips.Punch).ToArray();
+            Assert.That(punches.Select(c => c.name), Is.EquivalentTo(new[]
+            {
+                "HumanM@AttackPunch01_L", "HumanM@AttackPunch01_R", "HumanM@AttackPunch02_L",
+                "HumanM@AttackPunch02_R", "HumanM@AttackPunch03_L", "HumanM@AttackPunch03_R"
+            }));
+            Assert.That(punches.All(c => c.isHumanMotion && c.length > 0), Is.True);
+            Assert.That(clips.Punch(0), Is.Null);
+            Assert.That(clips.Punch(int.MaxValue), Is.Null);
             Assert.That(settings.Timber.Split, Is.Not.SameAs(clips.mine));
             var fishing = AssetDatabase.LoadAssetAtPath<WorkAnimationDefinition>(root + "Characters/Work/Fishing.asset");
             var wood = settings.Timber.Felling.WorkAnimation;

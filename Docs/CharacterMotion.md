@@ -37,7 +37,7 @@
 | 실신, 눕기, 일어나기 | `Knockdown01 - Fall`, `SleepGround01 - Down/Up` | 두 마을 설정 |
 | 바닥과 의자에 앉기 | `SitGround01`, `SitMedium01`의 시작·반복·종료 | 두 마을 설정 |
 | 식사, 손 흔들기, 끄덕임, 대화, 채집 성공과 실패 | `Eat01_R`, `HandWave01`, `HeadNod01`, `Talk01`, `Cheer01`, `HeadShake01` | 두 마을 설정 |
-| 맨손 공격 | `AttackPunch01_R` | 마을 설정의 Basic Attack, `TimberAssets.asset`의 Strike |
+| 맨손 공격 | `AttackPunch01`, `02`, `03` 각 왼손·오른손 6종 | `Actions.asset`의 Punches |
 | 벌목 | `TreeChopping`의 시작·종료, `TreeChopping01 - Loop` | `Characters/Work/TreeChopping.asset` |
 | 낚시 | `FishingThrow01`, `Fishing01 - Loop`, `FishingPullOut01` | `Characters/Work/Fishing.asset` |
 | 감자, 달걀, 버섯 채집 | `Gathering01` | `Characters/Work/Gathering.asset` |
@@ -45,6 +45,8 @@
 | 마시기, 씨 뿌리기, 물 주기 | `Drink01_R`, `Seeding01_R`, `Watering01_R` | `Actions.asset` |
 | 대장간 단조, 경첩, 창고 쐐기, 물독 고정핀 | `HammeringAnvil`, `HammeringTable`, `HammeringWall`, `HammeringGround` 각각의 오른손 반복 클립 | `Actions.asset` |
 | 지면과 벽 채광 | `Mining01 - Loop Ground/Wall` | `Actions.asset` |
+
+나무나 몬스터를 일반 공격하면 첫 타격은 주먹 6종 중 하나를 고른다. 그다음부터는 캐릭터별로 직전 주먹 동작을 제외한 5종에서 같은 확률로 고른다. 공격 대상을 바꿔도 직전 동작을 기억한다. 멀티플레이에서는 공격자가 선택한 번호를 함께 전송한다. 빈 칸과 중복 클립은 건너뛰고, 후보가 하나면 그 동작을 사용한다. 후보가 없으면 기존 Basic Attack과 원격 캐릭터의 Strike 설정을 사용한다. 단검, 기승 공격, 벌목, 장작 쪼개기는 전용 동작을 유지한다.
 
 망치질은 왼손과 오른손의 시작·반복·종료 원본을 모두 보유한다. 현재 작업대는 오른손 반복 클립을 사용한다. 캐릭터 설정에 있는 공통 Work 슬롯은 `Warrior@Attack1`이다. 전용 동작이 지정된 채집·공방 작업은 해당 클립을 선택한다. 장터와 마을의 주민은 작업 장소에 맞는 클립이 없으면 대기한다.
 

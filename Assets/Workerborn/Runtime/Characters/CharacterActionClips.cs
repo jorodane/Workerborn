@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace Workerborn
@@ -8,7 +9,10 @@ namespace Workerborn
         [Header("Piggyback (sample both roles at the same phase)")]
         [SerializeField] internal AnimationClip liftCarrier, liftPassenger, liftCarrierLimp, liftPassengerLimp;
         [Header("At camp")]
-        [SerializeField] internal AnimationClip fanEmbers, tendLeft, tendRight, point, daggerThrust;
+        [SerializeField] internal AnimationClip fanEmbers, tendLeft, tendRight, point;
+        [Header("Combat")]
+        [SerializeField] private AnimationClip[] punches = System.Array.Empty<AnimationClip>();
+        [SerializeField] internal AnimationClip daggerThrust;
         [Header("Vessels")]
         [SerializeField] internal AnimationClip vesselHold, scoopSnow, vesselDip, vesselPour, drink;
         [Header("Workshop")]
@@ -21,6 +25,15 @@ namespace Workerborn
         [SerializeField] internal GameObject hammer, pickaxe, wateringCan;
         [SerializeField] internal Material toolMaterial;
         [SerializeField] internal CharacterPartDefinition splittingAxe;
+
+        // Ignore empty slots and duplicate references when editing the library.
+        private AnimationClip[] uniquePunches;
+        private AnimationClip[] Punches => uniquePunches ??= punches.Where(c => c != null).Distinct().ToArray();
+        private void OnValidate() => uniquePunches = null;
+
+        internal int PunchCount => Punches.Length;
+        internal AnimationClip Punch(int variant) =>
+            variant > 0 && variant <= PunchCount ? Punches[variant - 1] : null;
 
         internal GameObject ToolFor(AnimationClip clip)
         {

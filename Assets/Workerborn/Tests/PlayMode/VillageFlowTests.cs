@@ -2471,6 +2471,54 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator ConsecutivePunchesChangeOncePerAttackAndReplicateWithoutAnIdleFrame()
+        {
+            var tree = game.Crops.OfType<LoggingTree>().First(t => t.CanInteract);
+            var worker = game.Worker;
+            var approach = tree.transform.position + Vector3.right * (tree.InteractionDistance * .8f);
+            Assert.That(NavMesh.SamplePosition(approach, out var at, .5f, NavMesh.AllAreas), Is.True);
+            Assert.That(worker.WarpTo(at.position), Is.True);
+            var peer = UnityEngine.Object.Instantiate(game.Settings.RemotePlayerPrefab, at.position, Quaternion.identity);
+            try
+            {
+                var look = worker.Actor.CurrentLook;
+                peer.Bind(game, "strike-peer", "동료", look);
+                peer.ShowTimberCarry(game.Settings.Timber, false);
+                var local = worker.GetComponent<WorkerAnimation>();
+                var remote = peer.GetComponent<WorkerAnimation>();
+                AnimationClip last = null;
+                for (int i = 0; i < 3; i++)
+                {
+                    worker.CommandAttack(tree);
+                    yield return Until(() => worker.Action == WorkerAction.Attacking, 2f);
+                    var pose = game.CaptureAvatar();
+                    var selected = game.Settings.Actions.Punch(pose.punchVariant);
+                    Assert.That(selected, Is.Not.Null);
+                    Assert.That(selected, Is.Not.SameAs(last));
+                    Assert.That(WorkClip(local), Is.SameAs(selected));
+                    worker.CommandAttack(tree);
+                    Assert.That(game.CaptureAvatar().punchVariant, Is.EqualTo(pose.punchVariant));
+
+                    // Deliberately deliver only the work snapshots, like two back-to-back clicks.
+                    pose.look = look;
+                    peer.SetPose(pose, at.position.y);
+                    Assert.That(WorkClip(remote), Is.SameAs(selected));
+                    last = selected;
+                    yield return Until(() => worker.Action == WorkerAction.Idle, 3f);
+                    Assert.That(game.CaptureAvatar().punchVariant, Is.Zero);
+                }
+            }
+            finally { UnityEngine.Object.Destroy(peer.gameObject); }
+
+            static AnimationClip WorkClip(WorkerAnimation animation)
+            {
+                var clips = (AnimationClipPlayable[])typeof(WorkerAnimation)
+                    .GetField("clips", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(animation);
+                return clips[(int)WorkerMotion.Work].GetAnimationClip();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator LosingStaminaDuringWindupDoesNotCancelTheStrike()
         {
             var rabbit = UnityEngine.Object.FindObjectsByType<MonsterInteractable>(FindObjectsSortMode.None)

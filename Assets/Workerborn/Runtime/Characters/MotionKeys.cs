@@ -5,6 +5,15 @@ namespace Workerborn
     // Placement and input timing shared by local and remote actors.
     internal static class MotionKeys
     {
+        // One-based for the network. Zero keeps the original single-clip fallback.
+        internal static int NextPunch(int count, int previous, Random random)
+        {
+            if (count <= 1) return count;
+            bool skip = previous > 0 && previous <= count;
+            int pick = 1 + random.Next(skip ? count - 1 : count);
+            return skip && pick >= previous ? pick + 1 : pick;
+        }
+
         internal static float Ramp(float a, float b, float t)
         {
             if (b <= a) return t < a ? 0 : 1;
