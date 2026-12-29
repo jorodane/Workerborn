@@ -1805,7 +1805,7 @@ namespace Workerborn.Tests
                     var capsule = cloak.SerializeData.colliderCollisionConstraint.colliderList
                         .OfType<MagicaCapsuleCollider>().Single(c => c.transform.parent == forearm);
                     Assert.That(FindCloth("Hair_04").SerializeData.colliderCollisionConstraint.colliderList,
-                        Does.Not.Contain(capsule));
+                        Has.No.Member(capsule));
                 }
                 Assert.That(model.GetComponentsInChildren<Collider>(true).Length, Is.EqualTo(hitboxes));
                 deformation.ApplyLook(dressed.With(AppearanceControl.Height, 80));
