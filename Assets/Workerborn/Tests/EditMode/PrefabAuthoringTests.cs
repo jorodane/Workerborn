@@ -110,7 +110,10 @@ namespace Workerborn.Tests
                 Assert.That(prop, Is.Not.Null);
                 Assert.That(prop.GetComponentsInChildren<Renderer>(true), Is.Not.Empty, prop.name);
             }
-            Assert.That(Resources.Load<Shader>("BenchSurface").isSupported, Is.True);
+            var shader = Resources.Load<Shader>("BenchSurface");
+            Assert.That(shader, Is.Not.Null);
+            Assert.That(ShaderUtil.ShaderHasError(shader), Is.False, shader.name);
+            Assert.That(shader.isSupported, Is.True);
         }
 
         [Test]
