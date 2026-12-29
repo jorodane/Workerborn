@@ -736,6 +736,12 @@ namespace Workerborn.Tests
                 Assert.That(palm.position.y, Is.LessThan(contact.y));
                 var wrist = rider.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
                 var shoulder = rig.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+                var upper = rider.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+                var elbow = rider.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                var finger = rider.GetBoneTransform(left ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+                Assert.That(elbow.position.y, Is.LessThan(upper.position.y));
+                Assert.That(Vector3.Angle(elbow.position - upper.position, wrist.position - elbow.position), Is.LessThan(85f));
+                Assert.That(Vector3.Angle(wrist.position - elbow.position, finger.position - wrist.position), Is.LessThan(45f));
                 Assert.That(wrist.position.y, Is.LessThan(shoulder.position.y));
                 Assert.That(Vector3.Dot(wrist.position - shoulder.position, carrier.transform.forward), Is.GreaterThan(.03f));
             }

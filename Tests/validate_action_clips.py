@@ -57,6 +57,8 @@ def read_take(path):
     assert tuple(action.frame_range) == (0, count), (path.name, action.frame_range)
     assert path.stem in action.name, action.name
     names = list(JOINTS)
+    if path.stem.startswith("Lift"):
+        names += ["Arm_L", "forearm_R", "forearm_L", "finger_middle_proximal_L"]
     if path.stem == "DaggerThrust":
         socket = "Weapon_Target_Hand_R"
         assert rig.pose.bones[socket].parent.name == "hand_R"
@@ -118,8 +120,22 @@ def check_pair(takes, variant):
     palm = a[-1]["finger_middle_proximal_R"].translation
     thigh = b[-1]["Upper_Leg_R"].translation.lerp(b[-1]["Lower_Leg_R"].translation, .53)
     assert (palm - thigh).length < .17 and palm.y < thigh.y
-    reach = b[-1]["hand_R"].translation - a[-1]["Arm_R"].translation
-    assert reach.y < 0 and reach.z > .03
+    # Test both forearms during the settle and in the held pose, before
+    # runtime retargeting. Elbows should drop, wrists should follow the arm.
+    for side in ("L", "R"):
+        for part in ("Arm_", "forearm_", "hand_"):
+            rotations = [frame[part + side].to_quaternion() for frame in b]
+            for prev, current in zip(rotations, rotations[1:]):
+                assert abs(prev.dot(current)) > math.cos(math.radians(35) / 2), (variant, side, part)
+        for carrier, passenger in zip(a[-6:], b[-6:]):
+            shoulder, elbow, wrist, finger = (passenger[key + side].translation for key in
+                                               ("Arm_", "forearm_", "hand_", "finger_middle_proximal_"))
+            upper, fore = elbow - shoulder, wrist - elbow
+            reach = wrist - carrier["Arm_" + side].translation
+            assert upper.y < -.025 and upper.z > .15, (variant, side, upper)
+            assert fore.y < -.10 and reach.y < -.04 and reach.z > .08, (variant, side, reach)
+            assert 12 < math.degrees(upper.angle(fore)) < 75, (variant, side, upper, fore)
+            assert math.degrees(fore.angle(finger - wrist)) < 32, (variant, side, finger - wrist)
 
 
 takes = {p.stem: read_take(p) for p in sorted(FOLDER.glob("*.fbx"))}

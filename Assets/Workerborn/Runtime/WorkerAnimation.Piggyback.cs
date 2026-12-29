@@ -83,6 +83,7 @@ namespace Workerborn
         internal void BeginPiggyback(WorkerAnimation carrier)
         {
             ResetInteractionWeights();
+            ResetPassengerMotion();
             back = carrier;
             // The landing preview and the final pose must agree even for a forward fall.
             restingClip = RestPose == WorkerRestPose.Collapse && graph.IsValid() && clips[RestInput].IsValid()
@@ -98,6 +99,7 @@ namespace Workerborn
         {
             back?.ResetInteractionWeights();
             ResetInteractionWeights();
+            ResetPassengerMotion();
             back = null;
             beforeRide = null;
             SetRidePose(false, null);
@@ -118,9 +120,11 @@ namespace Workerborn
         internal void SamplePiggyback(float phase, bool limp)
         {
             if (back == null || actions == null || back.actions == null) return;
+            seatedWeight = MotionKeys.Ramp(.82f, 1f, phase);
+            limpPassenger = limp;
             var carry = limp ? back.actions.liftCarrierLimp : back.actions.liftCarrier;
             var ride = limp ? actions.liftPassengerLimp : actions.liftPassenger;
-            float transfer = 1f - MotionKeys.Ramp(.82f, 1f, phase);
+            float transfer = 1f - seatedWeight;
             back.SampleInteraction(carry, phase, MotionKeys.Ramp(0, .105f, phase) * transfer);
             // On the road the carrier's original walk owns the pelvis and both legs.
             // Both layers contain the same arm keys. Keep them at full weight as

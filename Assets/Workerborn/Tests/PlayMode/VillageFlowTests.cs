@@ -2955,6 +2955,30 @@ namespace Workerborn.Tests
             yield return Until(() => player.CarryPhase >= 1f, 3f);
             Assert.That(passenger.Carrier, Is.SameAs(player));
             AssertWalkPose(player);
+            yield return null;
+            var carrierHip = player.Actor.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            var riderHip = passenger.Actor.Animator.GetBoneTransform(HumanBodyBones.Hips);
+            var riderElbow = passenger.Actor.Animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            player.CommandMove(NearbyDestination(5f, direct: true), walk: true);
+            yield return Until(() => player.IsWalking, 2f);
+            yield return new WaitForSeconds(.25f);
+            var initial = passenger.transform.InverseTransformPoint(riderHip.position);
+            var forearm = riderElbow.localRotation;
+            float swing = 0f, travel = 0f;
+            float min = float.PositiveInfinity, max = float.NegativeInfinity;
+            for (float end = Time.time + 1.1f; Time.time < end; )
+            {
+                yield return null;
+                var seat = passenger.transform.InverseTransformPoint(riderHip.position);
+                float gap = riderHip.position.y - carrierHip.position.y;
+                min = Mathf.Min(min, gap);
+                max = Mathf.Max(max, gap);
+                swing = Mathf.Max(swing, Quaternion.Angle(forearm, riderElbow.localRotation));
+                travel = Mathf.Max(travel, Vector3.Distance(initial, seat));
+            }
+            Assert.That(travel, Is.GreaterThan(.005f), "The passenger should ride the stride.");
+            Assert.That(swing, Is.GreaterThan(.15f), "The forearm should settle after the shoulder.");
+            Assert.That(max - min, Is.LessThan(.09f), "The seat must stay on the carrier.");
             player.LeavePiggyback();
             yield return Until(() => !passenger.RidingPerson, 3f);
         }
