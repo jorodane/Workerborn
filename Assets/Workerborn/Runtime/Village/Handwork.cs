@@ -23,8 +23,8 @@ namespace Workerborn
 
         internal int WaterOnPole(int before) => Order.Id switch
         {
-            Milestone.Draw => (int)Math.Round(10000 * Gauge),
-            Milestone.Fill or Milestone.Water or Milestone.Reserve => Math.Max(0, before - (int)Math.Round(Gauge * Order.Goal)),
+            Milestone.Draw => Measured,
+            Milestone.Fill or Milestone.Water or Milestone.Reserve => Math.Max(0, before - Measured),
             _ => before
         };
         internal Handwork(WorkOrder order, Settlement town = null)
@@ -41,10 +41,14 @@ namespace Workerborn
         };
         internal double Tolerance => Order.Game == Craft.Strike ? .115 + Math.Min(.12, misses * .035) : .15;
         internal bool InZone => Math.Abs(Gauge - Target) <= Tolerance;
+        internal bool StrikeReady => InZone && Elapsed - SuccessAt >= .24;
+        private bool Approaching => (phase % 2 < 1) == (Gauge < Target);
         internal int Next => Order.Game switch
         {
             Craft.Gather => ((int)Order.Id + Done * 7 + Done / 4) % 5,
             Craft.Weave => Done % 2,
+            Craft.Scrub when lastEnd >= 0 => 1 - lastEnd,
+            Craft.Hone => 1 - lastStone,
             _ => -1
         };
         internal double Fraction => AtBench ? WorkProgress : Order.Game switch
@@ -64,17 +68,22 @@ namespace Workerborn
             Craft.Meter => Ready ? "눈금에 맞았다. 마무리하자." : Gauge > 1 ? "조금 넘쳤다. 덜어 내자." : "길게 눌러 채우고 눈금에서 손을 떼자.",
             Craft.Heat when Order.Id == Milestone.Spin => InZone ? "실이 고르게 뽑힌다. 이 속도를 지키자." : Gauge > Target ? "잠시 손을 떼자." : "물레를 길게 눌러 속도를 높이자.",
             Craft.Heat => InZone ? "적당하다. 이 범위를 지키자." : Gauge > Target ? "손을 떼고 조금 식히자." : "길게 눌러 밝은 구간까지 올리자.",
-            Craft.Strike => "바늘이 금빛 구간에 닿으면 한 번 누르자.",
+            Craft.Strike when StrikeReady => "지금 한 번 누르자!",
+            Craft.Strike => "바늘이 표시된 구간에 들어오면 한 번 누르자.",
             Craft.Sow => "아직 비어 있는 자리를 하나씩 누르자.",
-            Craft.Scrub => "양 끝 사이를 문지르거나 번갈아 누르자.",
-            Craft.Weave => "빛나는 쪽부터 번갈아 북을 밀자.",
-            Craft.Gather => "빛깔이 선명한 것을 고르자.",
+            Craft.Scrub when Next == -1 => "한쪽 끝을 누른 뒤 반대쪽까지 문지르거나 번갈아 누르자.",
+            Craft.Scrub => Next == 0 ? "왼쪽 끝까지 당기거나 왼쪽을 누르자." : "오른쪽 끝까지 밀거나 오른쪽을 누르자.",
+            Craft.Weave => Next == 0 ? "왼쪽부터 양 끝을 번갈아 누르자." : "이번엔 오른쪽으로 잇자.",
+            Craft.Gather => "두 겹의 테가 있는 것을 고르자.",
             _ => ""
         };
+        // Never round an unfinished measure or hold up to the success threshold.
+        private int Measured => Gauge > 1 ? (int)Math.Ceiling(Gauge * Order.Goal) :
+            Ready ? Order.Goal : Math.Min(Order.Goal - 1, (int)Math.Round(Gauge * Order.Goal));
         internal string Readout => Order.Game switch
         {
-            Craft.Meter => $"{(int)Math.Round(Gauge * Order.Goal):#,0} / {Order.Goal:#,0} mL",
-            Craft.Heat => $"{Math.Min(Order.Goal, heatTime):0.0} / {Order.Goal}초",
+            Craft.Meter => $"{Measured:#,0} / {Order.Goal:#,0} mL",
+            Craft.Heat => $"{Math.Min(Order.Goal, Math.Floor(heatTime * 10) / 10):0.0} / {Order.Goal}초",
             Craft.Decide => "",
             _ => $"{Done} / {Order.Goal}"
         };
@@ -142,9 +151,9 @@ namespace Workerborn
                     holding = index;
                     break;
                 case Craft.Strike:
-                    if (Elapsed - SuccessAt < .24) break;
+                    if (index != 0 || Elapsed - SuccessAt < .24) break;
                     if (InZone) { misses = 0; Hit(); }
-                    else { misses++; Hint("조금 더 기다렸다가 다시 치자."); }
+                    else { misses++; Hint(Approaching ? "조금 빨랐다. 바늘이 구간 안에 들어올 때 치자." : "조금 늦었다. 돌아오는 바늘을 기다리자."); }
                     break;
                 case Craft.Sow:
                     if (index >= Order.Goal || (Mask & 1 << index) != 0) return;
@@ -152,14 +161,15 @@ namespace Workerborn
                     Hit();
                     break;
                 case Craft.Scrub:
-                    if (index > 1 || index == lastEnd) return;
+                    if (index > 1) return;
+                    if (index == lastEnd) { Hint("반대편 끝을 누르면 한 번으로 센다."); return; }
                     if (lastEnd >= 0) Hit();
                     lastEnd = index;
                     break;
                 case Craft.Gather:
                 case Craft.Weave:
                     if (Next == index) Hit();
-                    else Hint(Order.Game == Craft.Gather ? "빛이 탁하다. 다른 걸 찾아보자." : "금빛 표시부터 이어 가자.");
+                    else Hint(Order.Game == Craft.Gather ? "두 겹의 테를 찾아보자." : Prompt);
                     break;
             }
         }

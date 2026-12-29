@@ -25,6 +25,13 @@ namespace Workerborn
         private float stepTarget, fillPerSecond;
         private RectTransform cancelMark;
         private System.Action follow;
+        private bool hovering, canCancel = true;
+        internal void SetCancelable(bool value)
+        {
+            if (canCancel == value) return;
+            canCancel = value;
+            ShowCancel(hovering);
+        }
 
         private void Awake()
         {
@@ -55,8 +62,8 @@ namespace Workerborn
 
         private void ShowCancel(bool show)
         {
-            if (cancelMark == null) return;
-            cancelMark.gameObject.SetActive(show);
+            hovering = show;
+            if (cancelMark != null) cancelMark.gameObject.SetActive(show && canCancel);
         }
 
         public void SetIcon(Sprite sprite) => icon.sprite = sprite != null ? sprite : defaultIcon;

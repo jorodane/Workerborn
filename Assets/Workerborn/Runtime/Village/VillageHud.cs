@@ -481,6 +481,7 @@ namespace Workerborn
             skillBubble.gameObject.SetActive(contextual || skill.HasValue);
             if (contextual || skill.HasValue)
             {
+                skillBalloon.SetCancelable(contextual ? cancelBubble != null : worker.CanCancelWork);
                 skillBalloon.SetIcon(contextual ? bubbleIcon : game.Settings.FindSkill(skill.Value)?.Icon ?? active?.Definition.SkillIcon);
                 if (contextual || worker.TimberSkill.HasValue)
                     skillBalloon.SetProgress(Mathf.Clamp01(bubbleProgress?.Invoke() ?? 1f));
@@ -517,6 +518,17 @@ namespace Workerborn
                 if (hoverTip.GetSiblingIndex() != CanvasRect.childCount - 1)
                     hoverTip.SetAsLastSibling();
             }
+            bool overWork = !contextual && skill.HasValue && hoveredUi != null &&
+                hoveredUi.GetComponentInParent<SkillBalloonView>() == skillBalloon;
+            if (overWork)
+            {
+                string name = game.State.Rules.Skill(skill.Value).Name;
+                float completed = worker.DisplayedWorkSteps?.Confirmed ?? worker.DisplayedWorkProgress;
+                string progress = worker.TimberSkill.HasValue ? "" : $"  {Mathf.FloorToInt(Mathf.Clamp01(completed) * 100)}%";
+                string action = worker.IsLuckyHarvesting ? "연속 수확 중" : !worker.CanCancelWork ? "" :
+                    worker.CarriedLogs > 0 ? "클릭해서 내려놓기" : "클릭해서 취소";
+                verb = name + progress + (action.Length == 0 ? "" : "   ·   " + action);
+            }
             if (IsHoldingItem && !disabledHint)
                 verb = Measuring ? null : HeldTransferHint(target);
             if (CookingOpen && !disabledHint) verb = null;
@@ -525,7 +537,7 @@ namespace Workerborn
             if (show)
             {
                 var tooltip = hoverTip.GetComponent<WorldTooltipView>();
-                tooltip.ShowText(verb, questList != null || disabledHint, CanvasRect.rect.width);
+                tooltip.ShowText(verb, questList != null || disabledHint || overWork, CanvasRect.rect.width);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, WorkerbornInput.Point, null, out var cursor);
                 var offset = tooltip.CursorOffset;
                 Vector2 at = cursor + offset;

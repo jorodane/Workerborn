@@ -10,8 +10,7 @@ namespace Workerborn
 
         internal int DrawNeighbours(VillageState state, ref int page, int selected = -1)
         {
-            Art.Clear();
-            taps.Clear();
+            Clear();
             Array.Fill(StoryRows, -1);
             OpenStory = -1;
             const uint InkBlue = 0x183443ff, Quiet = 0x475b60ff, Teal = 0x116559ff, Leaf = 0xe4eeeaFF;
@@ -125,14 +124,13 @@ namespace Workerborn
         internal const int Collect = 20, Role = 30;
         internal void DrawNotebook(VillageState state, int highlighted, string player = "single-player", bool manage = false)
         {
-            Art.Clear();
-            taps.Clear();
+            Clear();
             hover = highlighted;
             var market = state.Town.market;
             Card(95, 58, 1056, 604);
             Text("장터 장부", 136, 87, 265, 45, 30, Gold, -1);
             Text($"일감 {market.jobs:N0}건   ·   받은 품삯 {market.wages:N0} Gold", 440, 92, 664, 38, 19, Muted, 1);
-            Bubble(Close, 1214, 62, 54, null, "닫기", false, "×");
+            Bubble(Close, 1214, 62, 54, null, "Esc 닫기", false, "×");
             for (int k = 0; k < 3; k++)
             {
                 int who = market.Visitor(k, state.WorldMinute);
@@ -155,14 +153,14 @@ namespace Workerborn
                 bool mine = p.Assigned && p.keeper == player;
                 bool use = mine || !p.Assigned || manage;
                 string title = mine ? "내려놓기" : p.Assigned ? manage ? "담당 해제" : p.keeperName : "가게 맡기";
-                Card(x + 12, 254, 116, 45, use ? 0x256260ff : Slate);
+                Card(x + 12, 254, 116, 45, use ? hover == Role + k ? 0x357a77ffu : 0x256260ffu : Slate);
                 Text(title, x + 16, 254, 108, 43, 16, Gold);
-                if (use) taps.Add((Role + k, x + 12, 254, 116, 45));
+                if (use) Action(Role + k, x + 12, 254, 116, 45);
                 if (mine && p.till > 0)
                 {
-                    Card(x + 136, 254, 164, 45, Slate);
+                    Card(x + 136, 254, 164, 45, hover == Collect + k ? 0x357a77ffu : Navy);
                     Text($"정산  {p.till / 100m:#,0.##} G", x + 140, 254, 156, 42, 16, Sea);
-                    taps.Add((Collect + k, x + 136, 254, 164, 45));
+                    Action(Collect + k, x + 136, 254, 164, 45);
                 }
                 else Text(p.Assigned ? $"{market.Keeper(k)} · {Settlement.Name(p.Stop(k))}" : "공동 매대 · 매출의 3%", x + 132, 254, 174, 40, 14, Paper);
             }

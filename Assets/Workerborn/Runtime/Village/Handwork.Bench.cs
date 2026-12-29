@@ -6,7 +6,7 @@ namespace Workerborn
     internal sealed partial class Handwork
     {
         internal const int Logs = 20, Wind = 21, Crucible = 22, Mould = 23, Embers = 24,
-            Tongs = 25, Bath = 26, Metal = 27, Copper = 28, Tin = 29, Waste = 30;
+            Tongs = 25, Bath = 26, Metal = 27, Copper = 28, Tin = 29, Waste = 30, ShuttleGoal = 31;
         internal const int CopperPoint = 1085, TinPoint = 232;
         internal bool AtBench => Order.Game is Craft.Smelt or Craft.Hammer or Craft.Temper or Craft.Hone or Craft.Stitch or Craft.Loom;
         internal bool Casting => Order.Game == Craft.Smelt;
@@ -15,11 +15,13 @@ namespace Workerborn
         internal bool CarryingShuttle { get; private set; }
         internal float LoomWidth => Order.Id == Milestone.Weave ? 486 : 272;
         internal float ShuttleX => 640 + (Shuttle - .5f) * (LoomWidth+160);
+        internal float DestinationX => 640 + (Done % 2 == 0 ? 1 : -1) * (LoomWidth * .5f + 80);
         internal float WeftY => 472 - (Done - Math.Max(0, 1-(float)(Elapsed-SuccessAt)*4))*30;
 
         internal void Slide(float x)
         {
             if (!Weaving || !CarryingShuttle || Complete || Done >= Order.Goal) return;
+            if (!float.IsFinite(x)) return;
             Shuttle = Math.Clamp((x-640)/(LoomWidth+160)+.5f,0,1);
             if (Done%2==0 ? Shuttle < .96f : Shuttle > .04f) return;
             Done++;
@@ -49,7 +51,13 @@ namespace Workerborn
         internal bool CanPour => Molten && Poured < 1;
         internal bool CanStrike => Trim || !quenching && !InFire && Lift < .05 && Flip <= 0 && Temperature >= 660;
         internal bool NeedFlip => !Trim && Back != (Done >= SideCount);
-        internal bool HammerTime => Math.Abs(Phase - .78) <= .15 + Math.Min(.07, misses * .012);
+        internal const double HammerTarget = .78;
+        internal double HammerWindow => .15 + Math.Min(.07, misses * .012);
+        internal bool HammerTime => Math.Abs(Phase - HammerTarget) <= HammerWindow && Elapsed - LastBlow >= .22;
+        internal bool Aiming => Order.Game == Craft.Hammer && Done < Order.Goal && CanStrike && !NeedFlip;
+        internal bool Settling => !double.IsPositiveInfinity(settleAt);
+        internal double FuelSeconds => Fuel / BurnRate;
+        private double BurnRate => holding == Wind ? 1.35 : .75;
         internal int Source { get; private set; }
         internal bool Pressed(int obj) => holding == obj;
         internal double WorkProgress => Casting ? Poured : Heating ? Math.Min(1, Temperature / 960) : (double)Done / Order.Goal;
@@ -58,7 +66,7 @@ namespace Workerborn
         internal double LastBlow = -5;
         internal float BlowX, BlowY;
         private double settleAt = double.PositiveInfinity;
-        private int lastStone = -1;
+        private int lastStone; // The stone starts on the left edge of the blade.
         private bool quenching;
 
         private void SetBench(Settlement town)
@@ -84,12 +92,32 @@ namespace Workerborn
             return 358 + (Axe ? 12 * along : -66 * along * along + 25 * along) * t;
         }
 
+        // The sand cavity, cooled casting and hammer all use the same outline.
+        internal static float TapRadius(float u) =>
+            14 + 11 * MathF.Pow(MathF.Cos(u * MathF.PI), 12) + 11 * MathF.Exp(-250 * (u - .54f) * (u - .54f)) +
+            (MathF.Abs(u - .11f) < .025f || MathF.Abs(u - .89f) < .025f ? 4 : 0);
+
+        internal static float NeckU(int i) => (i + .5f) / 4;
+
+        internal static (float x, float root, float strike, float end) TapGate(int i)
+        {
+            float u = NeckU(i), side = i % 2 == 0 ? -1 : 1;
+            float radius = TapRadius(u);
+            // The casting is slightly larger on the anvil. Strike the thin neck
+            // just outside the finished piece, leaving the round end visible.
+            return (465 + 345 * u, 358 + side * radius, 358 + side * (1.15f * radius + 6), 358 + side * 53);
+        }
+
         internal (float x, float y) StrikePoint(int i)
         {
-            int count = Trim ? Order.Goal : SideCount;
+            if (Trim)
+            {
+                var gate = TapGate(i);
+                return (gate.x, gate.strike);
+            }
+            int count = SideCount;
             int k = i % count;
-            float u = ((i >= count && !Trim ? count - 1 - k : k) + .5f) / count;
-            if (Trim) return (465 + 345 * u, i % 2 == 0 ? 305 : 411);
+            float u = ((i >= count ? count - 1 - k : k) + .5f) / count;
             return (448 + 350 * u, Edge(u) + (i % 2 == 0 ? -9 : 12) * (Back ? -1 : 1));
         }
 
@@ -103,10 +131,15 @@ namespace Workerborn
 
         private void PressBench(int index)
         {
-            if (settleAt < double.PositiveInfinity) return;
+            if (Settling) return;
             if (Weaving)
             {
-                if (index==0) CarryingShuttle = true;
+                if (index == 0) CarryingShuttle = true;
+                else if (index == ShuttleGoal)
+                {
+                    CarryingShuttle = true;
+                    Slide(DestinationX);
+                }
                 return;
             }
             if (Stitching)
@@ -123,12 +156,10 @@ namespace Workerborn
             if (Honing)
             {
                 if (index is not (0 or 1) || index == lastStone) return;
-                if (lastStone >= 0)
-                {
-                    Done++;
-                    SuccessAt = Elapsed;
-                    if (Done == Order.Goal) settleAt = Elapsed + .55;
-                }
+                Done++;
+                Feedback = null;
+                SuccessAt = Elapsed;
+                if (Done == Order.Goal) settleAt = Elapsed + .55;
                 lastStone = index;
                 return;
             }
@@ -152,6 +183,7 @@ namespace Workerborn
                     if (index == Copper && Left < WantedCopper) Left += 3;
                     else if (index == Tin && Right < WantedTin) Right++;
                     else return;
+                    Feedback = null;
                     Source = index;
                     Arrival = .34;
                     holding = index;
@@ -160,8 +192,8 @@ namespace Workerborn
                 else if (index is Crucible or Embers or Mould)
                 {
                     if (!Loaded) Hint("도가니에 원료를 먼저 담자.");
-                    else if (!InFire) InFire = true;
-                    else if (index != Embers && CanPour) holding = Mould;
+                    else if (!InFire) { InFire = true; Feedback = null; }
+                    else if (index != Embers && CanPour) { holding = Mould; Feedback = null; }
                     else if (index != Embers) Hint("아직 덩어리가 남아 있다.");
                 }
                 return;
@@ -170,6 +202,7 @@ namespace Workerborn
             if (index is Embers or Metal && !Trim)
             {
                 if (Heating && InFire && Temperature < 960) { Hint("아직 속이 어둡다. 조금만 더 달구자."); return; }
+                Feedback = null;
                 InFire = !InFire;
                 if (Heating && !InFire) settleAt = Elapsed + .54;
                 Phase = 0;
@@ -177,6 +210,7 @@ namespace Workerborn
             }
             if (index == Tongs && !Trim && !InFire && !Heating)
             {
+                Feedback = null;
                 Flip = .45;
                 Back = !Back;
                 Phase = 0;
@@ -186,15 +220,18 @@ namespace Workerborn
             {
                 if (Done < Order.Goal) Hint("아직 손볼 곳이 있다.");
                 else if (Temperature < 660) Hint("식은 날을 다시 달구고 물에 담그자.");
-                else if (!InFire) quenching = true;
+                else if (InFire) Hint("먼저 화로에서 꺼내자.");
+                else { quenching = true; Feedback = null; }
                 return;
             }
             if (Heating || Done >= Order.Goal || !CanStrike || Elapsed - LastBlow < .22) return;
             (BlowX, BlowY) = StrikePoint(Done);
+            bool onTime = HammerTime;
             LastBlow = Elapsed;
-            if (index != Done || NeedFlip || !HammerTime)
+            if (index != Done || NeedFlip || !onTime)
             {
-                Hint(NeedFlip ? "집게로 날을 뒤집자." : index != Done ? "자국이 남을 자리를 겨누자." : "두 원이 겹칠 때 내려치자.");
+                Hint(NeedFlip ? "집게로 날을 뒤집자." : index != Done ? "자국이 남을 자리를 겨누자." :
+                    Phase < HammerTarget ? "조금 빨랐다. 두 원이 겹칠 때 치자." : "조금 늦었다. 다음 원을 기다리자.");
                 misses++;
                 return;
             }
@@ -227,7 +264,7 @@ namespace Workerborn
             }
             bool air = holding == Wind;
             Pump = Move(Pump, air ? .55 + .45 * Math.Sin(Elapsed * 10) : 0, dt * 6);
-            Fuel = Math.Max(0, Fuel - dt * (air ? 1.35 : .75));
+            Fuel = Math.Max(0, Fuel - dt * BurnRate);
             double target = Fuel <= 0 ? 20 : air ? 1350 : 590;
             Fire = Move(Fire, target, dt * (Fire < target ? air ? 240 : 120 : 54));
             Flip = Math.Max(0, Flip - dt);
@@ -272,23 +309,26 @@ namespace Workerborn
         {
             get
             {
-                if (settleAt < double.PositiveInfinity) return "마무리가 됐다.";
-                if (Weaving) return Done%2==0 ? "북을 잡아 오른쪽 끝까지 밀자." : "실이 교차했다. 북을 왼쪽으로 당기자.";
+                if (Settling) return "마무리가 됐다.";
+                if (Weaving) return Done % 2 == 0 ? "북을 오른쪽으로 끌거나 오른쪽 화살표를 누르자." : "북을 왼쪽으로 끌거나 왼쪽 화살표를 누르자.";
                 if (Stitching) return Done == 0 ? "첫 바늘구멍을 누르자." : "표시된 구멍으로 바늘을 끌거나 한 땀씩 누르자.";
-                if (Honing) return "숫돌을 쥐고 날을 따라 양 끝까지 왕복하자.";
+                if (Honing) return Next == 1 ? "숫돌을 오른쪽 끝까지 밀거나 오른쪽 원을 누르자." : "숫돌을 왼쪽 끝까지 당기거나 왼쪽 원을 누르자.";
                 if (Casting && !Loaded) return "원료를 눌러 도가니에 담자.";
                 if (Casting && Poured >= 1) return "빛이 잦아들고 쇳물이 굳는다.";
                 if (Casting && !InFire) return "도가니를 눌러 화로 안으로 옮기자.";
-                if (Casting && Tilt > .8 && Poured < 1) return "흐르는 양을 보면서 손을 떼자.";
+                if (Casting && CanPour && Pressed(Mould)) return "주형이 가득 찰 때까지 누르고 있자.";
+                if (Casting && CanPour && Poured > 0) return "주형을 다시 길게 누르면 남은 양을 부을 수 있다.";
                 if (Casting && CanPour) return "주형이나 도가니를 길게 눌러 쇳물을 따르자.";
                 if (quenching) return "김이 걷힐 때까지 기다리자.";
                 if (!Casting && !Trim && !InFire && (Temperature < 660 || Heating)) return "화로에 쇠를 올려 달구자.";
                 if (InFire && !Casting && Temperature >= (Heating ? 960 : 860)) return "화로를 다시 눌러 달군 쇠를 꺼내자.";
+                if (Casting && Temperature >= (WantedCopper > 0 ? CopperPoint : TinPoint)) return "덩어리가 다 녹을 때까지 기다리자.";
                 if (InFire && Fuel <= 0) return "장작을 눌러 불을 살리자.";
-                if (InFire) return Order.Id == Milestone.MeltTin ? "주석이 잔열에 녹기 시작한다." : "풀무를 길게 눌러 화력을 높이자.";
+                if (InFire) return Order.Id == Milestone.MeltTin ? "주석이 녹을 때까지 기다리자." : "풀무를 길게 눌러 화력을 높이자.";
+                if (Flip > 0 || Lift >= .05) return "쇠를 모루 위에 놓고 있다.";
                 if (Done >= Order.Goal) return "물통에 뜨거운 날을 담그자.";
                 if (NeedFlip) return "집게로 반대편을 위로 돌리자.";
-                return "두 원이 겹칠 때 그 자리를 두드리자.";
+                return HammerTime ? "지금! 겹친 원 안을 두드리자." : "두 원이 겹칠 때 그 자리를 두드리자.";
             }
         }
     }

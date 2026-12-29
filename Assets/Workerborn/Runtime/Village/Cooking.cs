@@ -544,31 +544,41 @@ namespace Workerborn
         public CookingPoint(float x, float y) { this.x = x; this.y = y; }
     }
 
+    internal enum StrokeResult { Complete, TooShort, Outside, Centre, BrokenArc, MoreTurn, Slanted, SliceDown, FlipUp }
+
     internal static class CookingGesture
     {
         internal const int MaxPoints = 160;
-        internal static bool Completed(CookingMotion motion, IReadOnlyList<CookingPoint> path)
+        internal static bool Completed(CookingMotion motion, IReadOnlyList<CookingPoint> path) =>
+            Evaluate(motion, path) == StrokeResult.Complete;
+
+        // Both the live trace and the final command use the same acceptance limits.
+        internal static StrokeResult Evaluate(CookingMotion motion, IReadOnlyList<CookingPoint> path)
         {
-            if (path == null || path.Count < 2 || path.Count > MaxPoints) return false;
+            if (path == null || path.Count < 2) return StrokeResult.TooShort;
+            if (path.Count > MaxPoints) return StrokeResult.BrokenArc;
             var start = path[0];
             var end = path[path.Count - 1];
             float turn = 0;
             for (int i = 0; i < path.Count; i++)
             {
                 var p = path[i];
-                if (!float.IsFinite(p.x + p.y) || Math.Abs(p.x) > 1.3f || Math.Abs(p.y) > 1.3f) return false;
+                if (!float.IsFinite(p.x + p.y) || Math.Abs(p.x) > 1.3f || Math.Abs(p.y) > 1.3f)
+                    return StrokeResult.Outside;
                 if (motion != CookingMotion.Stir) continue;
-                if (p.x * p.x + p.y * p.y < .045f) return false;
+                if (p.x * p.x + p.y * p.y < .045f) return StrokeResult.Centre;
                 if (i == 0) continue;
                 var a = path[i - 1];
                 float angle = MathF.Atan2(a.x * p.y - a.y * p.x, a.x * p.x + a.y * p.y);
-                if (Math.Abs(angle) > 1.8f) return false;
+                if (Math.Abs(angle) > 1.8f) return StrokeResult.BrokenArc;
                 turn += angle;
             }
-            if (motion == CookingMotion.Stir) return Math.Abs(turn) >= MathF.PI * 1.8f;
-            if (Math.Abs(start.x - end.x) > .7f || Math.Abs(start.x + end.x) > 1.2f) return false;
-            return motion == CookingMotion.Slice ? start.y > .35f && end.y < -.35f :
-                motion == CookingMotion.Flip && start.y < -.35f && end.y > .45f;
+            if (motion == CookingMotion.Stir)
+                return Math.Abs(turn) >= MathF.PI * 1.8f ? StrokeResult.Complete : StrokeResult.MoreTurn;
+            if (Math.Abs(start.x - end.x) > .7f || Math.Abs(start.x + end.x) > 1.2f) return StrokeResult.Slanted;
+            if (motion == CookingMotion.Slice)
+                return start.y > .35f && end.y < -.35f ? StrokeResult.Complete : StrokeResult.SliceDown;
+            return motion == CookingMotion.Flip && start.y < -.35f && end.y > .45f ? StrokeResult.Complete : StrokeResult.FlipUp;
         }
     }
 }

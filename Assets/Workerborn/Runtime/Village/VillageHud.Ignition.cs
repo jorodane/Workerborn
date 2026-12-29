@@ -75,7 +75,7 @@ namespace Workerborn
         }
 
         private GameObject firePanel;
-        private TMP_Text fireTitle, fireHint;
+        private TMP_Text fireTitle, fireHint, chargeText, holdText;
         private Image chargeBar, holdBar;
         private EmberGlyph ember;
         private static readonly Color Amber = new(1f, .72f, .26f);
@@ -154,32 +154,39 @@ namespace Workerborn
 
         internal void BeginFanning(IgnitionRecipe recipe)
         {
-            var panel = FirePanel("손부채질", 162);
+            var panel = FirePanel("손부채질", 206);
             // Fanning accepts clicks anywhere without also pressing the underlying HUD.
             AddGraphic<Image>((RectTransform)firePanel.transform).color = Color.clear;
             skillBubble.SetAsLastSibling();
             float mark = 24f + 392f * recipe.threshold;
-            Panel("Charge track", panel, 24, 79, 392, 18, new Color(.26f, .3f, .33f), false);
-            chargeBar = Panel("Charge", panel, 24, 79, 0, 18, Amber, false);
-            Panel("Ember threshold", panel, mark - 1.5f, 73, 3, 30, Color.white, false);
-            ember = AddGraphic<EmberGlyph>(VillageUiElements.Rect("Ember", panel, mark - 16, 39, 32, 32));
+            var track = new Color(.26f, .3f, .33f);
+            ember = AddGraphic<EmberGlyph>(VillageUiElements.Rect("Ember", panel, 22, 40, 27, 27));
             ember.raycastTarget = false;
-            Label("Goal", panel, toastText, 24, 42, 260, 26, 16, Color.white, TextAlignmentOptions.Left).text =
-                $"{recipe.threshold * 100:0}% 이상  ·  {recipe.sustain:0.#}초 연속 유지";
-            Panel("Hold track", panel, 24, 108, 392, 5, new Color(.26f, .3f, .33f), false);
-            holdBar = Panel("Sustained", panel, 24, 108, 0, 5, Amber, false);
-            fireHint = Label("Fanning", panel, toastText, 8, 120, 424, 30, 16, Color.white, TextAlignmentOptions.Center);
+            Label("Goal", panel, toastText, 56, 41, 250, 26, 16, Color.white, TextAlignmentOptions.Left).text =
+                $"불씨   {recipe.threshold * 100:0}% 이상";
+            chargeText = Label("Charge reading", panel, toastText, 306, 41, 110, 26, 17, Amber, TextAlignmentOptions.Right);
+            Panel("Charge track", panel, 24, 74, 392, 16, track, false);
+            chargeBar = Panel("Charge", panel, 24, 74, 0, 16, Amber, false);
+            Panel("Ember threshold", panel, mark - 1.5f, 69, 3, 26, Color.white, false);
+            Label("Sustain goal", panel, toastText, 24, 101, 210, 26, 16, Color.white, TextAlignmentOptions.Left).text = "연속 유지";
+            holdText = Label("Hold reading", panel, toastText, 237, 101, 179, 26, 16, Color.white, TextAlignmentOptions.Right);
+            Panel("Hold track", panel, 24, 133, 392, 8, track, false);
+            holdBar = Panel("Sustained", panel, 24, 133, 0, 8, Amber, false);
+            fireHint = Label("Fanning", panel, toastText, 8, 154, 424, 34, 16, Color.white, TextAlignmentOptions.Center);
         }
 
         internal void DisplayFanning(IgnitionTrial trial)
         {
-            chargeBar.rectTransform.sizeDelta = new Vector2(392 * (float)trial.Charge, 18);
-            holdBar.rectTransform.sizeDelta = new Vector2(392 * (float)(trial.Held / trial.Recipe.sustain), 5);
+            chargeBar.rectTransform.sizeDelta = new Vector2(392 * (float)trial.Charge, 16);
+            holdBar.rectTransform.sizeDelta = new Vector2(392 * (float)(trial.Held / trial.Recipe.sustain), 8);
             chargeBar.color = trial.Glowing ? Amber : new Color(.38f, .7f, .72f);
+            chargeText.text = $"{trial.ChargePercent}%";
+            holdText.text = $"{trial.HeldTenths:0.0} / {trial.Recipe.sustain:0.#}초";
             ember.color = trial.Glowing ? new Color(1f, .35f, .04f) : new Color(.48f, .54f, .59f, .55f);
             float remaining = Mathf.Ceil((float)trial.Remaining * 10) / 10;
             fireTitle.text = (trial.Extended ? "추가 시간" : "손부채질") + $"    {remaining:0.0}초";
-            FireHint(trial.Glowing ? "불씨가 살아났다! 계속 클릭하자." : "클릭해서 바람을 넣자.  ·  Esc 포기");
+            FireHint(trial.Glowing ? "계속 클릭해 흰 선 위로 유지하자.  ·  Esc 포기" :
+                trial.LostHold ? "유지가 끊겼다. 다시 클릭해 올리자.  ·  Esc 포기" : "여러 번 클릭해 바람을 넣자.  ·  Esc 포기");
         }
 
         internal void CloseIgnition()

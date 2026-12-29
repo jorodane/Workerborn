@@ -381,6 +381,7 @@ namespace Workerborn
     public sealed partial class VillageHud
     {
         private TMPro.TMP_Text passengerHint;
+        private string passengerRotation;
 
         internal void PassengerHint(PlacementPose? pose)
         {
@@ -393,12 +394,14 @@ namespace Workerborn
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, 0);
                 rect.anchoredPosition = new Vector2(0, 90);
             }
+            if (!passengerHint.gameObject.activeSelf || passengerRotation == null)
+                passengerRotation = GameplayBindings.RotationGuide;
             passengerHint.gameObject.SetActive(true);
             bool onMat = game.Worker.PreparedLanding.HasValue;
             string action = pose == null ? "바닥을 고르자" :
                 pose.Value.Obstacle ?? (onMat ? "클릭해서 천 위에 눕히기" : "클릭해서 내려놓기");
             passengerHint.text = onMat ? $"{action}   ·   Esc 위치 선택 취소" :
-                $"{action}   ·   Q / E 회전   ·   Esc 위치 선택 취소";
+                $"{action}   ·   {passengerRotation} 회전   ·   Esc 위치 선택 취소";
         }
 
         internal void ClearPassengerHint()

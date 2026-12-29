@@ -62,6 +62,11 @@ namespace Workerborn
         internal double Held { get; private set; }
         internal bool Glowing => Charge >= Recipe.threshold;
         internal bool Extended { get; private set; }
+        internal bool LostHold { get; private set; }
+        internal int ChargePercent => Glowing
+            ? Math.Max((int)Math.Round(Recipe.threshold * 100), (int)Math.Floor(Charge * 100))
+            : Math.Min((int)Math.Round(Recipe.threshold * 100) - 1, (int)Math.Floor(Charge * 100));
+        internal double HeldTenths => Math.Floor(Held * 10) / 10;
         internal double Remaining => Math.Max(0, Recipe.duration + (Extended ? Recipe.overtime : 0) - Elapsed);
 
         internal IgnitionTrial(IgnitionRecipe recipe, HeatSource source)
@@ -96,6 +101,8 @@ namespace Workerborn
                     return;
                 }
                 Charge = Math.Max(0, Charge - Recipe.decay * interval);
+                if (!Glowing && Held + hot > 0) LostHold = true;
+                if (Glowing) LostHold = false;
                 Held = Glowing ? Held + hot : 0;
                 Elapsed = end;
                 if (Extended && !Glowing)

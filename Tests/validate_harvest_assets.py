@@ -265,14 +265,27 @@ assert not any('F1' in go['m_Name'] or 'F2' in go['m_Name'] for go in gos.values
 
 settings=docs(resolve(controller[0]['settings']))[0]['MonoBehaviour']
 skills=[docs(resolve(pointer))[0]['MonoBehaviour'] for pointer in settings['skills']]
-assert {skill['skill'] for skill in skills}==set(range(13))-{7}
+# Ignition, Search and Disarm are available in the camp and the legacy village.
+camp_settings=docs(CONTENT/'Data/RefugeeCampSettings.asset')[0]['MonoBehaviour']
+for config in (settings,camp_settings):
+    skill_ids=[docs(resolve(p))[0]['MonoBehaviour']['skill'] for p in config['skills']]
+    assert sorted(skill_ids)==sorted(set(range(16))-{7})
+    assert {resolve(p) for p in config['skills']}==set((CONTENT/'Data/Skills').glob('*.asset'))
 assert all(0<=row['fromRank']<=row['throughRank']<=100 for skill in skills for row in skill['rankEffects'])
 itemdefs=[docs(resolve(p))[0]['MonoBehaviour'] for p in settings['items']]
-wardrobe={'field_cap':1,'field_coat':2,'field_trousers':8,'field_boots':4,'field_gloves':3,'field_belt':10,'travel_cloak':11}
+wardrobe={'field_cap':1,'field_coat':2,'field_boots':4,'field_gloves':3,'field_belt':10,'travel_cloak':11}
 primers={'woodcutting_primer':1,'carving_primer':2,'unarmed_combat_primer':3,'egg_gathering_primer':4,
          'fishing_primer':5,'harvest_acquisition_primer':6,'soul_growth_primer':8,'critical_hit_primer':9,
          'lifting_primer':10,'throwing_primer':11,'rest_master_primer':12}
-assert {i['id'] for i in itemdefs}=={'potato','bread','health_potion','iron_hoe','small_bag','gold','egg','timber','woodcutting_axe','legend_axe','timber_contract','farm_contract','rabbit_meat','branch','fishing_rod','pond_fish','scrap_wood','pine_cone','pine_sapling'} | set(wardrobe) | set(primers) | {'lucky_bonus_primer'}
+# The legacy scene does not grant the camp-only starting supplies.
+catalog=set((CONTENT/'Data/Items').glob('*.asset'))
+camp_only={CONTENT/'Data/Items'/(name+'.asset') for name in ('firewood','camp_rabbit_stew','hunting_dagger')}
+assert camp_only <= catalog
+for config,expected in ((camp_settings,catalog),(settings,catalog-camp_only)):
+    paths=[resolve(p) for p in config['items']]
+    assert len(paths)==len(expected) and set(paths)==expected
+    assert len({docs(p)[0]['MonoBehaviour']['id'] for p in paths})==len(expected)
+assert {i['id'] for i in itemdefs}>={'potato','bread','health_potion','iron_hoe','small_bag','gold','egg','timber','woodcutting_axe','legend_axe','timber_contract','farm_contract','rabbit_meat','branch','fishing_rod','pond_fish','scrap_wood','pine_cone','pine_sapling'} | set(wardrobe) | set(primers) | {'lucky_bonus_primer'}
 assert all(i['icon']['fileID'] for i in itemdefs)
 potion = next(i for i in itemdefs if i['id'] == 'health_potion')
 assert potion['healthRestore'] > 0 and potion['maxStack'] > 1
@@ -290,7 +303,7 @@ retired_primer = 'soul_growth_primer'
 assert set(primers) - {retired_primer} <= {resolve(row).stem for row in noah['shopItems']}
 assert {item for item, skill in primers.items() if skill >= 6 and item != retired_primer} <= {resolve(row).stem for row in plot_merchant['shopItems']}
 assert all(not {retired_primer, 'lucky_bonus_primer'} & {resolve(row).stem for row in merchant['shopItems']} for merchant in (noah, plot_merchant))
-assert next(i for i in itemdefs if i['id']=='gold')['maxStack']==1000
+assert next(i for i in itemdefs if i['id']=='gold')['maxStack']==100000
 assert next(i for i in itemdefs if i['id']=='iron_hoe')['equipmentSlot']==5
 assert next(i for i in itemdefs if i['id']=='small_bag')['equipmentSlot']==9
 plots=behaviours(scene,'World/VillagePlot.cs')
@@ -328,8 +341,15 @@ for item in itemdefs:
     if item['id'] in wardrobe:
         assert item['equipmentSlot']==wardrobe[item['id']]
         part=docs(resolve(item['equipmentPart']))[0]['MonoBehaviour']
-        assert resolve(item['equipmentPart']).parent.name=='P09'
-        assert part['p09ArmorSet'] == (12 if item['id']=='travel_cloak' else 4) and item['groundPrefab']['fileID']
+        assert item['groundPrefab']['fileID']
+        if item['id']=='travel_cloak':
+            assert resolve(item['equipmentPart'])==CONTENT/'Data/Characters/Parts/Tailoring/travel_cloak.asset'
+            assert part['slot']==13
+            for field,sex in (('maleCut','M'),('femaleCut','F')):
+                assert resolve(part[field])==CONTENT/f'Models/Tailoring/travel_cloak_{sex}.asset'
+        else:
+            assert resolve(item['equipmentPart']).parent.name=='P09'
+            assert part['p09ArmorSet']==4
         assert not part['prefab']['fileID'] and not part['femalePrefab']['fileID']
 for actor in actors:
     definition=docs(resolve(actor['npc']))[0]['MonoBehaviour']['appearance'] if actor['npc']['fileID'] else settings['player']
@@ -344,13 +364,13 @@ for actor in actors:
         assert appearance['equipmentOnlyClothing'] == 1 and appearance['p09Look']['outfit'] == 0
     assert all(appearance[k]['fileID'] for k in ['idle','walk','run','work'])
 parts=list((CONTENT/'Data/Characters/Parts').rglob('*.asset'))
-assert {docs(p)[0]['MonoBehaviour']['slot'] for p in parts}>={5,6,8,9,10,11,12,13}
+assert {docs(p)[0]['MonoBehaviour']['slot'] for p in parts}=={5,6,8,10,11,12,13,14}  # Pants are integral to the base rig. Slot 14 holds bags.
 assert all(not (ROOT/'Assets'/name).exists() for name in ('stylizedLittleHero','Rukha93'))
 assert not (CONTENT/'Data/Characters/Parts/ModularAnime2').exists()
 
 build=(ROOT/'ProjectSettings/EditorBuildSettings.asset').read_text()
 assert re.search(r'path: (.+)',build)[1]==str((CONTENT/'Scenes/MainMenu.unity').relative_to(ROOT))
-for name in ['MainMenu','VillagePrototype','HarvestPrototype']:
+for name in ['MainMenu','VillagePrototype','HarvestPrototype','RefugeeCamp','CharacterCreation']:
     p=CONTENT/'Scenes'/(name+'.unity');assert str(p.relative_to(ROOT)) in build and guid_for(p) in build
 assert (CONTENT/'Fonts/WorkerbornKorean-Regular.otf').read_bytes().startswith(b'OTTO')
 print(f'Validated {files} project files, {pointers} pointers, authored fields, gatherables, farm plots, modular characters, content presets, HUD and build entries.')
@@ -363,6 +383,7 @@ allids=[a['id']for m in maps.values()for a in m['actions']]+[b['id']for m in map
 assert len(allids)==len(set(allids))
 required={'Gameplay':{'Interact':'<Mouse>/leftButton','Target':'<Keyboard>/leftCtrl','Names':'<Keyboard>/leftAlt','Walk':'<Keyboard>/leftShift',
                       'Sit':'<Keyboard>/space','Character':'<Keyboard>/o'},
+          'UI':{'WorkNext':'<Keyboard>/tab','WorkAction':'<Keyboard>/space','WorkBackwards':'<Keyboard>/leftShift'},
           'Camera':{'OrbitLeft':'<Mouse>/leftButton','OrbitMiddle':'<Mouse>/middleButton','OrbitRight':'<Mouse>/rightButton','Zoom':'<Mouse>/scroll/y'}}
 required['Gameplay'].update({f'Shortcut{digit}': f'<Keyboard>/{digit}' for digit in '1234567890'})
 for mapname,bindings in required.items():

@@ -89,7 +89,17 @@ namespace Workerborn
             surface = AddGraphic<CookingSurface>(VillageUiElements.Rect("Vessel input", Rect, 0, 0, 160, 160));
             surface.rectTransform.pivot = Vector2.one * .5f;
             surface.color = new Color(1, 1, 1, .001f);
-            surface.Miss = () => Hud.ShowToast("솥 위에서 한 번에 움직이자.");
+            surface.Miss = reason => Hud.ShowToast(reason switch
+            {
+                StrokeResult.Outside => "솥 밖으로 벗어났다. 점선을 따라 안쪽에서 움직이자.",
+                StrokeResult.Centre => "가운데를 피해 테두리를 따라 젓자.",
+                StrokeResult.MoreTurn => "한 방향으로 한 바퀴를 다 채우자.",
+                StrokeResult.BrokenArc => "도중에 건너뛰지 않게 천천히 한 번에 움직이자.",
+                StrokeResult.Slanted => "솥 가운데에서 세로로 곧게 긋자.",
+                StrokeResult.SliceDown => "윗부분에서 시작해 아래쪽 끝까지 긋자.",
+                StrokeResult.FlipUp => "아랫부분에서 위쪽 끝까지 밀어 올리자.",
+                _ => "누른 채 점선을 따라 움직인 뒤 놓자."
+            });
             surface.MoveTool = MoveTool;
             surface.StopTool = StopTool;
 
@@ -321,7 +331,11 @@ namespace Workerborn
                 (mode != Page.Vessel || fullness == state.Fullness) &&
                 busy == Game.AwaitingWorldCommand && eating == Game.Worker.IsEating && lit == state.IsLit(station)) return;
             dirty = false;
-            if (revision != version) CancelDiscard();
+            if (revision != version)
+            {
+                CancelDiscard();
+                surface.Display(null, false);
+            }
             revision = version;
             inventory = state.Inventory;
             bagVersion = inventory.Version;
@@ -359,7 +373,7 @@ namespace Workerborn
             companion.anchoredPosition = new Vector2(526, top);
             instruction.rectTransform.anchoredPosition = new Vector2(18, 30 - status.sizeDelta.y);
             reading.rectTransform.sizeDelta = new Vector2(378, status.sizeDelta.y - 70);
-            surface.Display(null, false);
+            if (!pot.Cooking) surface.Display(null, false);
             switch (mode)
             {
                 case Page.Home: Home(pot, wait); break;

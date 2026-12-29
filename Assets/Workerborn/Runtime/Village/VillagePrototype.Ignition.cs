@@ -83,6 +83,7 @@ namespace Workerborn
             ignition = IgnitionStep.Aim;
             hud.CommitChoice();
             hud.AimEmber(recipe);
+            string rotation = GameplayBindings.RotationGuide;
             HeatSource candidate = default;
             BeginPlacement(Settings.CampfirePrefab, recipe.scale, (point, fixture, yaw) =>
             {
@@ -99,7 +100,7 @@ namespace Workerborn
                 aimedPose = pose;
                 hud.FireHint(pose == null ? "평평한 땅이나 시설을 고르자.  ·  Esc 취소" :
                     pose.Value.Obstacle ?? (pose.Value.Socket ? "클릭해서 시설에 불붙이기  ·  Esc 취소" :
-                    $"클릭 배치  ·  Q / E 회전 {pose.Value.Yaw:0}°  ·  Esc 취소"));
+                    $"클릭 배치  ·  {rotation} 회전 {pose.Value.Yaw:0}°  ·  Esc 취소"));
             });
         }
 

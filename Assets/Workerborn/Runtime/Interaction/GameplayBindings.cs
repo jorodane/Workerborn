@@ -101,6 +101,8 @@ namespace Workerborn
             InputControlPath.ToHumanReadableString(action.bindings[index].effectivePath,
                 InputControlPath.HumanReadableStringOptions.OmitDevice);
 
+        internal static string RotationGuide => $"{Guide("PlacementLeft")} / {Guide("PlacementRight")}";
+
         internal static string Guide(string name)
         {
             var action = WorkerbornInput.Current?.Actions.FindAction("Gameplay/" + name, false);

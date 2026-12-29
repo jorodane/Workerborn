@@ -222,7 +222,7 @@ namespace Workerborn
                 Piece(corner, new Vector3(span * .75f, 0, span), new Vector3(span * .5f, .045f, .052f), gold);
                 Piece(corner, new Vector3(span, 0, span * .75f), new Vector3(.052f, .045f, span * .5f), gold);
             }
-            hud.ShowToast("금색 모서리에 맞춰 좌클릭으로 놓자.  ·  Q / E 회전");
+            hud.ShowToast($"금색 모서리에 맞춰 좌클릭으로 놓자.  ·  {GameplayBindings.RotationGuide} 회전");
             BeginPlacement(preview.gameObject, 1, (ground, _, angle) =>
             {
                 // Measure the pointer against the actual surface, even when

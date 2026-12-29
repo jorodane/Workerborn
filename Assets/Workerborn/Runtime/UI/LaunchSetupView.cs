@@ -141,6 +141,7 @@ namespace Workerborn
             removalPanel.SetActive(false);
             creationPanel.SetActive(false);
             status.text = "";
+            if (directory != null) RefreshActions();
         }
 
         private void AskRemoval(bool removeWorld)
@@ -200,6 +201,11 @@ namespace Workerborn
             launch.interactable = !busy && validWorld && (selectingWorld || character != null);
             editCharacter.interactable = deleteCharacter.interactable = !busy && character != null;
             deleteWorld.interactable = !busy && world != null;
+            if (busy || !choices.interactable || !string.IsNullOrEmpty(status.text)) return;
+            if (!validWorld)
+                status.text = Locale.Text(directory.worlds.Count == 0 ? "먼저 월드를 만들어 주세요." : "시작할 월드를 선택해 주세요.");
+            else if (!selectingWorld && character == null)
+                status.text = Locale.Text(directory.characters.Count == 0 ? "이 월드에서 플레이할 캐릭터를 만들어 주세요." : "플레이할 캐릭터를 선택해 주세요.");
         }
 
         private void RefreshWorlds()

@@ -8,7 +8,10 @@ namespace Workerborn
 {
     internal sealed class MarkSurface
     {
-        private readonly List<(Ink Kind, Graphic View)> pool = new();
+        // Changing a hint or adding one gauge segment must not destroy every
+        // differently typed graphic after it. Retain each kind up to its peak.
+        private readonly List<Graphic>[] pool = new List<Graphic>[(int)Ink.Bond + 1];
+        private readonly int[] used = new int[(int)Ink.Bond + 1];
         private readonly RectTransform stage;
         private readonly VillageHud hud;
         private readonly VillageSettings content;
@@ -24,17 +27,15 @@ namespace Workerborn
 
         internal void Draw(List<Mark> art, int firstSibling = 0)
         {
-            int i = 0;
+            System.Array.Clear(used, 0, used.Length);
+            int sibling = firstSibling;
             foreach (var mark in art)
             {
-                if (i >= pool.Count || pool[i].Kind != mark.Kind)
+                int kind = (int)mark.Kind;
+                var list = pool[kind] ??= new List<Graphic>();
+                int i = used[kind]++;
+                if (i == list.Count)
                 {
-                    if (i < pool.Count)
-                    {
-                        pool[i].View.gameObject.SetActive(false);
-                        Object.Destroy(pool[i].View.gameObject);
-                        pool.RemoveAt(i);
-                    }
                     Graphic graphic;
                     if (mark.Kind == Ink.Text)
                     {
@@ -53,10 +54,11 @@ namespace Workerborn
                         if (mark.Kind == Ink.Picture) image.preserveAspect = true;
                         graphic = image;
                     }
-                    graphic.transform.SetSiblingIndex(i + firstSibling);
-                    pool.Insert(i, (mark.Kind, graphic));
+                    list.Add(graphic);
                 }
-                var view = pool[i++].View;
+                var view = list[i];
+                if (view.transform.GetSiblingIndex() != sibling) view.transform.SetSiblingIndex(sibling);
+                sibling++;
                 if (!view.gameObject.activeSelf) view.gameObject.SetActive(true);
                 Place(view.rectTransform, mark.X, mark.Y, mark.W, mark.H);
                 uint c = mark.Color;
@@ -73,7 +75,13 @@ namespace Workerborn
                 else if (mark.Kind == Ink.Picture)
                     ((Image)view).sprite = content.FindItem(mark.Content)?.Icon ?? WorkshopIcons.Get(mark.Content);
             }
-            for (; i < pool.Count; i++) pool[i].View.gameObject.SetActive(false);
+            for (int kind = 0; kind < pool.Length; kind++)
+            {
+                var list = pool[kind];
+                if (list == null) continue;
+                for (int i = used[kind]; i < list.Count; i++)
+                    if (list[i].gameObject.activeSelf) list[i].gameObject.SetActive(false);
+            }
         }
     }
 }

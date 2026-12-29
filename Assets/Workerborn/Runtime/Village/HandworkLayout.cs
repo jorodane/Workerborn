@@ -34,6 +34,81 @@ namespace Workerborn
             return -1;
         }
 
+        // Use the same visible actions for the pointer and keyboard. Hidden hit boxes
+        // (the anvil around a strike and the moving shuttle) are drag / miss areas only.
+        private readonly List<int> actions = new();
+        private void Action(int id, float x, float y, float w, float h)
+        {
+            taps.Add((id, x, y, w, h));
+            if (id != Close && !actions.Contains(id)) actions.Add(id);
+        }
+
+        private void Clear()
+        {
+            Art.Clear();
+            taps.Clear();
+            actions.Clear();
+        }
+
+        internal int Cycle(int current, int direction)
+        {
+            if (actions.Count == 0) return -1;
+            int index = actions.IndexOf(current);
+            if (index < 0) return direction < 0 ? actions[actions.Count - 1] : actions[0];
+            return actions[(index + direction + actions.Count) % actions.Count];
+        }
+
+        internal bool Available(int id)
+        {
+            return actions.Contains(id);
+        }
+
+        internal void KeyboardGuide(int focus, bool notebook)
+        {
+            float x = notebook ? 508 : 28, y = notebook ? 672 : 629;
+            Card(x, y, 264, 36);
+            Text("Tab  선택    ·    Space  조작", x, y, 264, 36, 16, focus < 0 ? Muted : Gold);
+            if (focus < 0) return;
+            // Prefer the visible caption over a second hit area on the furnace.
+            for (int i = taps.Count - 1; i >= 0; i--)
+            {
+                var z = taps[i];
+                if (z.id != focus) continue;
+                for (int j = 0; j < 4; j++)
+                {
+                    float edge = z.x + (j % 2 == 0 ? -2 : z.w + 2);
+                    float row = z.y + (j < 2 ? -2 : z.h + 2);
+                    Bar(edge - (j % 2 == 0 ? 0 : 12), row - 1.5f, 12, 3, Gold);
+                    Bar(edge - 1.5f, row - (j < 2 ? 0 : 12), 3, 12, Gold);
+                }
+                return;
+            }
+        }
+
+        private void Timing(float x, float y, float w, double value, double center, double radius, bool ready)
+        {
+            float left = x + (float)(center - radius) * w;
+            float width = (float)(radius * 2) * w;
+            float cursor = x + (float)value * w;
+            Bar(x, y, w, 12, 0x3f5761ff);
+            Bar(left, y - 2, width, 16, ready ? 0x32ac9aff : 0xb48942ff);
+            Bar(left, y - 3, 2, 18, Gold);
+            Bar(left + width - 2, y - 3, 2, 18, Gold);
+            Bar(cursor - 5, y - 6, 10, 24, Navy);
+            Bar(cursor - 3, y - 5, 6, 22, White);
+        }
+
+        private void Segments(float x, float y, float w, int count, double fraction)
+        {
+            float step = (w + 4) / count;
+            for (int i = 0; i < count; i++)
+            {
+                Bar(x + i * step, y, step - 4, 7, 0x3f5761ff);
+                float part = Math.Clamp((float)fraction * count - i, 0, 1);
+                if (part > 0) Bar(x + i * step, y, (step - 4) * part, 7, Sea);
+            }
+        }
+
         private void Shape(Ink type, float x, float y, float w, float h, uint tint) =>
             Art.Add(new Mark(type, x, y, w, h, tint));
         private void Text(string value, float x, float y, float w, float h, float size, uint tint = Paper, int align = 0) =>
@@ -64,7 +139,7 @@ namespace Workerborn
                 Card(x - w / 2, y + d / 2 + 4, w, 31);
                 Text(label, x - w / 2, y + d / 2 + 4, w, 31, 16, lit ? Gold : Paper);
             }
-            if (id >= 0) taps.Add((id, x - w / 2, y - d / 2 - 6, w, d + (caption ? 46 : 12)));
+            if (id >= 0) Action(id, x - w / 2, y - d / 2 - 6, w, d + (caption ? 46 : 12));
         }
 
         private void Stocks(Settlement town, Handwork task)
@@ -108,8 +183,7 @@ namespace Workerborn
 
         internal void Draw(Handwork task, Settlement town, int highlighted, string disabledReason = null)
         {
-            Art.Clear();
-            taps.Clear();
+            Clear();
             hover = highlighted;
             var o = task.Order;
             var mode = o.Game;
@@ -121,10 +195,10 @@ namespace Workerborn
             Shape(Ink.Rim, 294, 49, 84, 84, Gold);
             Icon(o.Icon, 304, 59, 64);
             Text($"{town.era + 1}세대   /   {Settlement.Name(o.Site)}", 401, 40, 310, 22, 15, Sea, -1);
-            Text(o.Title, 400, 62, 456, 33, 24, Gold, -1);
+            Text(o.Title, 400, 62, 440, 33, 24, Gold, -1);
             Text(o.Speaker, 848, 65, 132, 26, 16, Muted, 1);
             Text(o.Line, 401, 95, 580, 52, 17, Paper, -1);
-            Bubble(Close, 1214, 62, 54, null, "닫기", false, "×");
+            Bubble(Close, 1214, 62, 54, null, "Esc 닫기", false, "×");
             bool main = !town.Finished && SettlementStory.Chapter(town.era)[town.step].Id == o.Id;
             Text(main ? $"이야기    {town.step + 1} / {town.Count}" : "마을 일손", 719, 40, 261, 22, 15, Sea, 1);
             Stocks(town, task);
@@ -155,7 +229,7 @@ namespace Workerborn
             }
 
             Card(320, 572, 640, 124);
-            if (task.SuccessAt > 0 && task.Elapsed - task.SuccessAt < .36)
+            if (task.SuccessAt >= 0 && task.Elapsed - task.SuccessAt < .36)
             {
                 float gain = (float)((task.Elapsed - task.SuccessAt) / .36);
                 Bar(570 + gain * 70, 573, 140 * (1 - gain), 3, Sea);
@@ -166,35 +240,30 @@ namespace Workerborn
             const float x = 348, y = 623, w = 584;
             float scale = mode == Craft.Meter && o.Id is not (Milestone.Draw or Milestone.Reserve) ? w / 1.18f : w;
             float amount = (float)task.Fraction * scale;
-            Bar(x, y, w, 13, 0x3f5761ff);
+            bool cue = mode == Craft.Strike ? task.StrikeReady : mode == Craft.Heat && task.InZone;
             if (mode == Craft.Strike || mode == Craft.Heat)
             {
-                Bar(x + (float)(task.Target - task.Tolerance) * w, y - 3, (float)(task.Tolerance * 2) * w, 19, 0xdbad52ff);
-                Bar(x - 3 + (float)task.Gauge * w, y - 7, 6, 27, task.InZone ? Sea : White);
-                int ticks = o.Goal;
-                for (int i = 0; i < ticks; i++)
-                {
-                    float segment = w / ticks;
-                    Bar(x + i * segment, y + 23, segment - 4, 6, 0x3f5761ff);
-                    float part = Math.Clamp((float)task.Fraction * ticks - i, 0, 1);
-                    if (part > 0) Bar(x + i * segment, y + 23, (segment - 4) * part, 6, Sea);
-                }
+                Timing(x, y, w, task.Gauge, task.Target, task.Tolerance, cue);
+                Segments(x, y + 22, w, o.Goal, task.Fraction);
             }
-            else
+            else if (mode == Craft.Meter)
             {
-                Bar(x, y, amount, 13, Sea);
-                if (mode == Craft.Meter)
-                    Bar(x + scale - 2, y - 6, 4, 25, Gold);
-                for (int i = 1; i < 10; i++) Bar(x + w * i / 10, y, 1, 6, Shadow);
+                Bar(x, y, w, 13, 0x3f5761ff);
+                Bar(x, y, Math.Min(amount, scale), 13, Sea);
+                if (amount > scale) Bar(x + scale, y, amount - scale, 13, 0xff996fff);
+                for (int i = 1; i < 10; i++) Bar(x + scale * i / 10, y, 1, 6, Shadow);
+                Bar(x + scale - 2, y - 6, 4, 25, Gold);
             }
-            Text(blocked ?? task.Feedback ?? task.Prompt, x, 653, w, 28, 17,
-                blocked != null || task.Feedback != null ? 0xffaf86ff : task.Ready || task.InZone && mode == Craft.Heat ? Sea : Muted);
+            else Segments(x, y + 4, w, o.Goal, task.Fraction);
+            string feedback = cue ? null : task.Feedback;
+            Text(blocked ?? feedback ?? task.Prompt, x, 655, w, 28, 17,
+                blocked != null || feedback != null ? 0xffaf86ff : task.Ready || cue ? Sea : Muted);
             if (blocked != null) return;
             switch (mode)
             {
                 case Craft.Meter:
-                    Bubble(1, 289, 466, 74, null, "덜기", false, "–");
-                    Bubble(0, 994, 466, 92, o.Icon, "길게 누르기");
+                    Bubble(1, 289, 466, 74, null, "길게 덜기", task.Gauge > 1, "–");
+                    Bubble(0, 994, 466, 92, o.Icon, "길게 채우기", task.Gauge < 1);
                     Bubble(task.Ready ? Finish : -1, 640, 471, 74, "Lifting", "마무리", task.Ready);
                     break;
                 case Craft.Sow:
@@ -206,17 +275,25 @@ namespace Workerborn
                         bool filled = mode == Craft.Sow && !next;
                         float cx = 640 + (i - (count - 1) * .5f) * 100;
                         float cy = 434 + (Math.Abs(cx - 640) * .13f);
-                        Bubble(i, cx, cy, 74, filled ? (o.Id == Milestone.SetTable ? "Dinner" : "Farming") : o.Icon, null, next);
+                        Bubble(filled ? -1 : i, cx, cy, 74, o.Icon, null, next);
+                        if (next && mode == Craft.Gather)
+                            Shape(Ink.Rim, cx - 46, cy - 46, 92, 92, Gold);
+                        if (mode == Craft.Sow)
+                        {
+                            Shape(Ink.Disc, cx + 13, cy + 13, 31, 31, filled ? Sea : Slate);
+                            Text(filled ? "완" : (i + 1).ToString(), cx + 13, cy + 13, 31, 31, 16, filled ? Navy : Paper);
+                        }
                     }
                     break;
                 case Craft.Scrub:
                 case Craft.Weave:
                     Bar(505, 456, 270, 4, Shadow);
                     for (int i = 0; i < 2; i++)
-                        Bubble(i, 505 + i * 270, 458, 82, null, null, mode != Craft.Weave || task.Next == i, i == 0 ? "‹" : "›");
+                        Bubble(i, 505 + i * 270, 458, 82, null, task.Next == i ? "다음" : null,
+                            task.Next < 0 || task.Next == i, i == 0 ? "‹" : "›");
                     break;
                 default:
-                    Bubble(0, 1008, 458, 98, o.Icon, mode == Craft.Heat ? "길게 누르기" : "한 번 치기", mode == Craft.Heat || task.InZone);
+                    Bubble(0, 1008, 458, 98, o.Icon, mode == Craft.Heat ? "길게 누르기" : cue ? "지금!" : "한 번 치기", mode == Craft.Heat || cue);
                     break;
             }
         }

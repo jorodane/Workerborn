@@ -93,7 +93,7 @@ namespace Workerborn
 
         internal void Draw(Handwork task)
         {
-            drawing.Draw(task);
+            if (!drawing.Draw(task)) return;
             foreach (var p in drawing.Models)
             {
                 if (!props.TryGetValue(p.model, out var obj)) obj = Create(p.model);

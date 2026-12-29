@@ -52,7 +52,8 @@ namespace Workerborn
                 CloseHandwork();
                 return;
             }
-            approachTime += Time.unscaledDeltaTime;
+            if (TitleSettingsView.ReducedMotion) approachTime = .51f;
+            else approachTime += Time.unscaledDeltaTime;
             float t = Mathf.SmoothStep(0, 1, approachTime / .42f);
             var point = targetStation.position + Vector3.up * .58f;
             var offset = game.Worker.StandingPosition - targetStation.position;
@@ -63,10 +64,13 @@ namespace Workerborn
             var end = point + Quaternion.AngleAxis(47, Vector3.up) * offset.normalized * 1.5f + Vector3.up * 2.08f;
             workShot.SetPositionAndRotation(Vector3.Lerp(initialPosition, end, t),
                 Quaternion.Slerp(initialFacing, Quaternion.LookRotation(point - end), t));
-            if (approachTime >= .42f) trial.Advance(Time.unscaledDeltaTime);
+            string blocked = game.State.WorkBlock(live);
+            // Keep the clock aligned with the moment controls become usable.
+            if (approachTime >= .51f && !handworkPanel.Suspended && blocked == null)
+                trial.Advance(Time.unscaledDeltaTime);
             game.PreviewWork(trial);
-            handworkPanel.Draw(game.State, Mathf.SmoothStep(0, 1, (approachTime - .3f) / .21f));
-            if (!trial.Complete) return;
+            handworkPanel.Draw(game.State, Mathf.SmoothStep(0, 1, (approachTime - .3f) / .21f), blocked);
+            if (!trial.Complete || blocked != null) return;
             var command = game.State.WorkCommand(live);
             int value = trial.Value;
             CloseHandwork();

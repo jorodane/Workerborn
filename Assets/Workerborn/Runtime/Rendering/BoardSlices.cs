@@ -10,6 +10,7 @@ namespace Workerborn
         private bool venison;
         private Material outside, inside;
         private readonly List<Mesh> generated = new();
+        private readonly Stack<(int start, GameObject piece)> pieces = new();
         private GameObject remainder;
         private int boundary;
 
@@ -24,14 +25,30 @@ namespace Workerborn
         internal void Cut(int percent)
         {
             if (percent - boundary < 5 || percent > 95) return;
-            var oldMesh = remainder.GetComponent<MeshFilter>().sharedMesh;
-            generated.Remove(oldMesh);
-            Destroy(oldMesh);
-            Destroy(remainder);
+            Discard(remainder);
             var piece = Portion(boundary, percent);
+            pieces.Push((boundary, piece));
             piece.transform.localPosition = new Vector3(-.004f, 0, .008f * Mathf.Sin(percent));
             boundary = percent;
             remainder = Portion(percent, 100);
+        }
+
+        internal void Undo()
+        {
+            if (pieces.Count == 0) return;
+            var last = pieces.Pop();
+            Discard(remainder);
+            Discard(last.piece);
+            boundary = last.start;
+            remainder = Portion(boundary, 100);
+        }
+
+        private void Discard(GameObject piece)
+        {
+            var mesh = piece.GetComponent<MeshFilter>().sharedMesh;
+            generated.Remove(mesh);
+            Destroy(mesh);
+            Destroy(piece);
         }
 
         private GameObject Portion(int start, int end)

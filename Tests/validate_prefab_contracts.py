@@ -18,9 +18,24 @@ assert not (CONTENT/'Data/Characters/Parts/ModularAnime2').exists()
 for name in ('Player_Default','Player_P09_Trial'):
     appearance=body(documents(CONTENT/f'Data/Characters/{name}.asset')[0])
     assert appearance['useP09']==appearance['equipmentOnlyClothing']==1 and appearance['p09Look']['outfit']==0
-for name in ('FieldBoots','FieldCap','FieldCoat','FieldGloves','FieldTrousers'):
+for name in ('FieldBoots','FieldCap','FieldCoat','FieldGloves','FieldBelt'):
     part=body(documents(CONTENT/f'Data/Characters/Parts/P09/{name}.asset')[0])
     assert part['p09ArmorSet']==4 and part['prefab']['fileID']==part['femalePrefab']['fileID']==0
+    if name=='FieldCap':
+        assert part['hideHair']==0, 'The open brow guard must preserve the scalp and hair.'
+# Every physical item, including both outfit collections, has its own
+# pickup. Contracts have no physical drop. Feet owns the complete P09 leg.
+catalog={p.stem for p in (CONTENT/'Data/Items').glob('*.asset')}
+assert {'field_cap','field_coat','field_boots','field_gloves','field_belt','travel_cloak'} <= catalog
+assert 'field_trousers' not in catalog
+primers={'woodcutting_primer','carving_primer','unarmed_combat_primer','egg_gathering_primer','fishing_primer',
+         'harvest_acquisition_primer','lucky_bonus_primer','soul_growth_primer','critical_hit_primer','lifting_primer','throwing_primer',
+         'rest_master_primer'}
+base_items={'potato','bread','health_potion','hoe','bag','gold','egg','timber','woodcutting_axe','legend_axe','rabbit_meat','branch','fishing_rod','pond_fish','scrap_wood','pine_cone','pine_sapling','firewood','camp_rabbit_stew'} | primers
+assert base_items <= catalog, base_items - catalog
+expected=(catalog-{'timber_contract','farm_contract'})|{'GroundPickup'}
+prefabs={p.stem for p in (CONTENT/'Prefabs/Items').glob('*.prefab')}
+assert prefabs==expected, prefabs ^ expected
 assert 'MagicaClothV2' in json.loads((CONTENT/'Runtime/Workerborn.Runtime.asmdef').read_text())['references']
 assert json.loads((ROOT/'Assets/MagicaCloth2/MagicaCloth2.asmdef').read_text())['name']=='MagicaClothV2'
 # Unity's native TagManager writes an empty string with a space after the
@@ -42,9 +57,9 @@ for path in (CONTENT/'Runtime').rglob('*.cs'):
     text=path.read_text();name=path.stem
     parent=re.search(r'\bclass\s+'+name+r'(?:\s*:\s*([\w.]+))?',text)
     if parent is None:continue
-    fields=dict(re.findall(r'\[SerializeField[^\]]*\]\s*(?:\[[^\]]*\]\s*)*(?:private|protected|public)\s+([\w.<>\[\],]+)\s+(\w+)',text))
-    # Convert the type/name regex to a name/type mapping.
-    fields={field:type for type,field in re.findall(r'\[SerializeField[^\]]*\]\s*(?:\[[^\]]*\]\s*)*(?:private|protected|public)\s+([\w.<>\[\],]+)\s+(\w+)',text)}
+    # Unity serializes internal fields and each name in a grouped declaration.
+    declarations=re.findall(r'\[SerializeField[^\]]*\]\s*(?:\[[^\]]*\]\s*)*(?:private|protected|public|internal)\s+([\w.<>\[\],]+)\s+(\w+(?:\s*,\s*\w+)*)',text)
+    fields={field.strip():kind for kind,names in declarations for field in names.split(',')}
     CLASSES[name]=(parent.group(1),fields,path)
 
 def fields_for(name):
@@ -385,11 +400,6 @@ assert subclass('FishingWater','HarvestableCrop')
 for name in ['Mira','Noah','Lena','Player']:assert (CONTENT/'Prefabs/Characters'/(name+'.prefab')).is_file()
 for name in ['Board','Shrine','Monster','ForestRabbit']:assert (CONTENT/'Prefabs/Interaction'/(name+'.prefab')).is_file()
 assert (CONTENT/'Prefabs/Crops/Potato.prefab').is_file()
-wardrobe={'field_cap','field_coat','field_trousers','field_boots','field_gloves','field_belt','travel_cloak'}
-primers={'woodcutting_primer','carving_primer','unarmed_combat_primer','egg_gathering_primer','fishing_primer',
-         'harvest_acquisition_primer','lucky_bonus_primer','soul_growth_primer','critical_hit_primer','lifting_primer','throwing_primer',
-         'rest_master_primer'}
-assert {p.stem for p in (CONTENT/'Prefabs/Items').glob('*.prefab')}=={'GroundPickup','potato','bread','health_potion','hoe','bag','gold','egg','timber','woodcutting_axe','legend_axe','rabbit_meat','branch','fishing_rod','pond_fish','scrap_wood','pine_cone','pine_sapling','firewood','camp_rabbit_stew'} | wardrobe | primers
 manifest=json.loads((ROOT/'Tools/ui-prefab-manifest.json').read_text())
 for name in ['InventoryWindow','SkillsWindow','QuestWindow','QuestScrollWindow','CharacterWindow','MapWindow','PartTimeScheduleRow','ShopWindow','QuantityWindow','ConversationWindow','ConversationThought','ConversationPreview','ItemDetailWindow','MainMenu','EraWindow','SystemWindow','SettingsWindow','ServerAdminWindow','ServerAdminRosterRow','VillageChat','PlayerOverhead','PlotWindow']:
     assert name in manifest and (ROOT/manifest[name]['path']).is_file()

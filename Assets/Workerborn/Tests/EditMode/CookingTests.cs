@@ -670,6 +670,18 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void CookingTraceUsesTheSameCriteriaAsSubmission()
+        {
+            Assert.That(CookingGesture.Evaluate(CookingMotion.Stir, Stir), Is.EqualTo(StrokeResult.Complete));
+            Assert.That(CookingGesture.Evaluate(CookingMotion.Stir, Stir.Take(9).ToArray()), Is.EqualTo(StrokeResult.MoreTurn));
+            Assert.That(CookingGesture.Evaluate(CookingMotion.Stir, Stir.Append(new CookingPoint(0, 0)).ToArray()), Is.EqualTo(StrokeResult.Centre));
+            Assert.That(CookingGesture.Evaluate(CookingMotion.Flip, Slice), Is.EqualTo(StrokeResult.FlipUp));
+            Assert.That(CookingGesture.Evaluate(CookingMotion.Slice, Slice.Reverse().ToArray()), Is.EqualTo(StrokeResult.SliceDown));
+            Assert.That(CookingGesture.Evaluate(CookingMotion.Slice, Slice.Append(new CookingPoint(2, 0)).ToArray()), Is.EqualTo(StrokeResult.Outside));
+            Assert.That(CookingGesture.Completed(CookingMotion.Stir, Enumerable.Repeat(Stir, 10).SelectMany(a => a).ToArray()), Is.False);
+        }
+
+        [Test]
         public void MinimaFallbackGestureAndColdHearth()
         {
             var s = Start();

@@ -8,7 +8,7 @@ namespace Workerborn
 
     // Orthographic authoring coordinates. X,Y point at the surface under the cursor,
     // H is height above the table. The renderer compensates for the 25 degree view.
-    internal sealed class BenchDrawing
+    internal sealed partial class BenchDrawing
     {
         internal readonly struct V
         {
@@ -63,15 +63,29 @@ namespace Workerborn
             }
         }
 
-        private void Cord(V a,V b,float radius,uint c,int sides=6)
+        private void Cord(V a,V b,float radius,uint c,int sides=6,float taper=1)
         {
             float ang=Atan2(b.y-a.y,b.x-a.x);
-            V Cross(V p,float t) => p.Add(-Sin(ang)*radius*Cos(t),Cos(ang)*radius*Cos(t)-radius*Sin(t)*.42f,radius*Sin(t));
+            V Cross(V p,float t,float r) => p.Add(-Sin(ang)*r*Cos(t),Cos(ang)*r*Cos(t)-r*Sin(t)*.42f,r*Sin(t));
             for(int i=0;i<sides;i++)
             {
                 float u=i*Tau/sides,v=(i+1)*Tau/sides;
-                Quad(Cross(a,u),Cross(b,u),Cross(b,v),Cross(a,v),c);
+                Quad(Cross(a,u,radius),Cross(b,u,radius*taper),Cross(b,v,radius*taper),Cross(a,v,radius),c);
             }
+        }
+
+        // h is measured above the workbench. Project height offsets along the
+        // 25 degree camera so stacked surfaces keep a common physical footprint.
+        private static V Up(V p, float h) => p.Add(0, -.42261826f * h, h);
+
+        private void Stud(V p, float radius, uint metal)
+        {
+            var top = Up(p, radius * .55f);
+            Band(p, radius, radius * .88f, top, radius * .75f, radius * .66f, Mix(metal, Black, .45f), 10);
+            Disk(top, radius * .75f, radius * .66f, metal, 10);
+            var edge = Up(top, .4f);
+            Cord(edge.Add(-radius * .4f, -radius * .22f), edge.Add(radius * .12f, -radius * .35f),
+                radius * .08f, Mix(metal, 0xffedcc, .55f), 4);
         }
 
         private void Table()
@@ -95,17 +109,36 @@ namespace Workerborn
             }
         }
 
-        internal void Draw(Handwork t)
+        // Timing rings live on the HUD. A stationary workpiece does not need a
+        // mesh rebuild just because the pointer, keyboard focus or ring moved.
+        private (Handwork task, int done, float x, float y, float animation) previous;
+
+        internal bool Draw(Handwork t)
         {
+            if (t.Weaving || t.Stitching || t.Honing || t.Trim)
+            {
+                float x=t.Weaving?t.ShuttleX:t.Honing?(float)t.Stone:t.Trim?t.BlowX:t.Pulling?t.ThreadX:-1;
+                float y=t.Weaving?t.WeftY:t.Trim?t.BlowY:t.Pulling?t.ThreadY:-1;
+                float animation=t.Trim?Min(.32f,(float)(t.Elapsed-t.LastBlow)):
+                    t.Stitching?Max(0,1-(float)(t.Elapsed-t.SuccessAt)*3):0;
+                var pose=(t,t.Done,x,y,animation);
+                if (pose==previous) return false;
+                previous=pose;
+            }
+            else previous=default;
             if (fixedFaces==0) { Table(); fixedFaces=Colours.Count; }
             Points.RemoveRange(fixedFaces*3,Points.Count-fixedFaces*3);
             Colours.RemoveRange(fixedFaces,Colours.Count-fixedFaces);
             Models.Clear();
-            if (t.Weaving) { Weave(t); return; }
-            if (t.Stitching) { Sew(t); return; }
-            if (!t.Trim && !t.Honing) Hearth(t);
-            if (t.Casting) Smelt(t);
-            else Smith(t);
+            if (t.Weaving) Weave(t);
+            else if (t.Stitching) Sew(t);
+            else
+            {
+                if (!t.Trim && !t.Honing) Hearth(t);
+                if (t.Casting) Smelt(t);
+                else Smith(t);
+            }
+            return true;
         }
 
         private void Hearth(Handwork t)
@@ -145,99 +178,6 @@ namespace Workerborn
             Cord(a.Add(0,0,1),b.Add(0,0,1),1.6f,Mix(c,0xfff4df,.48f));
         }
 
-        private void Smelt(Handwork t)
-        {
-            const uint copper=0xcb6b39,tin=0xa8b3bd;
-            for(int i=t.Left/3;i<t.WantedCopper/3;i++) Bar(new V(554+i*5,206-i*18,20+i*19),48,12,copper);
-            for(int i=t.Right;i<t.WantedTin;i++) Bar(new V(734+i*5,197-i*15,20+i*18),28,11,tin);
-            float lift=(float)t.Lift,tilt=(float)t.Tilt;
-            float x=601-293*lift+290*tilt,y=359-105*lift+35*tilt;
-            float h=14+185*lift+90*tilt;
-            var foot=new V(x-tilt*42,y+42,h);
-            var lip=new V(x+tilt*33,y-19,h+106);
-            float rim=76-tilt*24;
-            Disk(foot,63,50,Umber);
-            Band(foot,61,52,lip,89,rim,0x453442);
-            Band(foot.Add(1,-8,12),66,56,foot.Add(3,-12,21),67,57,0x93715a);
-            Band(lip.Add(-4,7,-13),90,rim,lip,92,rim,0x946949);
-            Band(lip,92,rim,lip,80,rim-9,0xc99366);
-            // Raised spout and curled handles are part of the vessel throughout the pour.
-            Tri(lip.Add(73,-23),lip.Add(112,6,1),lip.Add(73,23),0xac7649);
-            Cord(lip.Add(76,-20,2),lip.Add(110,4,2),3,Brass);
-            Cord(lip.Add(76,20,2),lip.Add(110,4,2),3,Brass);
-            for(int j=0;j<16;j++)
-            {
-                V Handle(int q) => lip.Add(-82-35*Sin(q*PI/16),24*Cos(q*PI/16),-6);
-                Cord(Handle(j),Handle(j+1),6,0x82584a);
-            }
-            Band(lip,80,rim-9,foot,55,42,0x32202b);
-            var bed=lip.Add(-3,6,-7);
-            Disk(bed,76,rim-11,Black);
-            var amount=(float)(t.Left*t.LiquidCopper+t.Right*t.LiquidTin)/(t.WantedCopper+t.WantedTin);
-            var hue=t.WantedTin==0?copper:t.WantedCopper==0?tin:0xe39b43;
-            uint liquid=Hot(hue,t.Temperature);
-            float scale=Sqrt(amount*(1-(float)t.Poured))*.91f;
-            if (scale>.01f)
-            {
-                var pool=bed.Add(75*tilt*(1-scale),-3,5);
-                Disk(pool,76*scale,(rim-10)*scale,liquid);
-                Disk(pool.Add(-14*scale,-20*scale,1),24*scale,4*scale,0xffeaab);
-            }
-            void Charge(int i,int count,bool isCopper)
-            {
-                float r=1-(float)(isCopper?t.LiquidCopper:t.LiquidTin);
-                if (r<=.01f) return;
-                var p=bed.Add(isCopper?-15:36,i*24-24,6+i*12);
-                if (i==count-1 && t.Source==(isCopper?Handwork.Copper:Handwork.Tin))
-                    p=p.Add(0,-(float)t.Arrival*192,(float)t.Arrival*100);
-                Bar(p,r*(isCopper?31:14),r*9,Hot(isCopper?copper:tin,t.Temperature));
-            }
-            for(int i=0;i<t.Left/3;i++) Charge(i,t.Left/3,true);
-            for(int i=0;i<t.Right;i++) Charge(i,t.Right,false);
-            // Carved sand mould with runners. A pool visibly travels from the lip to the far end.
-            var mold=new V(893,385,36);
-            Bar(mold,176,65,0x95674b);
-            Bar(mold.Add(0,0,15),168,57,0xcb976a);
-            float fill=(float)t.Poured;
-            var gate=mold.Add(-146,0,21);
-            uint cast=Hot(hue,t.IngotTemperature);
-            for(int i=0;i<32;i++)
-            {
-                float a=i/32f,b=(i+1)/32f;
-                V Channel(float u,float side,float rise) => gate.Add(292*u,side*(t.Order.Id == Milestone.Bronze ?
-                    15+13*Pow(Cos(u*PI),8)+10*Exp(-300*(u-.54f)*(u-.54f)):29),rise);
-                void Strip(float width,float rise,uint tint) =>
-                    Quad(Channel(a,-width,rise),Channel(b,-width,rise),Channel(b,width,rise),Channel(a,width,rise),tint);
-                Strip(1.15f,0,Umber); Strip(1,1,0x2a1d21);
-                if (fill>=b) Strip(.98f,2,cast);
-            }
-            for(int i=0;i<4;i++)
-            {
-                var p=gate.Add(292*(i+.5f)/4,0,24);
-                var e=p.Add(0,(i%2==0?-1:1)*45);
-                if (t.Order.Id == Milestone.Bronze) Cord(p,e,6,fill>(i+.5f)/4?cast:Umber);
-            }
-            if(tilt>.8f && fill<1 && t.Pressed(Handwork.Mould))
-            {
-                var from=lip.Add(74,3,6);
-                var mouth=from.Add(20,0,2);
-                var end=gate.Add(6,0,27);
-                Cord(from.Add(-5,0),mouth,8,liquid);
-                V Flow(float u) => mouth.Add((end.x-mouth.x)*u,(end.y-mouth.y)*u*u,(end.h-mouth.h)*u*u);
-                for(int i=0;i<14;i++)
-                {
-                    float u=i/14f;
-                    Cord(Flow(u),Flow(u+1/14f),7-u*3,Mix(liquid,Thread,.27f+.2f*Sin(u*14-(float)t.Elapsed*14)));
-                }
-                Disk(end,14,8,Thread);
-                for(int i=0;i<5;i++)
-                {
-                    float u=((float)t.Elapsed*2+i*.38f)%1;
-                    Disk(end.Add(u*Cos(i*2.4f)*24,u*Sin(i*2.4f)*12,4+14*Sin(u*PI)),3*(1-u),2*(1-u),Thread,8);
-                }
-            }
-        }
-
         private void Smith(Handwork t)
         {
             Models.Add(new Prop(BenchProp.Anvil,687,413,167,624));
@@ -247,16 +187,23 @@ namespace Workerborn
                 Models.Add(new Prop(BenchProp.Tongs,1081-205*reach,253+100*reach,33+405*reach,178,20-107*reach));
                 Models.Add(new Prop(BenchProp.Bath,1082,478,67,215));
             }
+            AnvilFace();
+            if (t.Trim)
+            {
+                TapBlank(t);
+                HammerBlow(t);
+                return;
+            }
             float lift=(float)t.Lift,steam=(float)t.Steam,turn=(float)t.Flip/.45f;
             float x=448-335*lift+565*steam,y=-90*lift+93*steam, length=350-218*lift-206*steam;
-            float ht=353+84*Sin(PI*Max(turn,Max(lift,steam)))-145*lift-219*steam;
+            float ht=371+84*Sin(PI*Max(turn,Max(lift,steam)))-163*lift-237*steam;
             float progress=t.Honing?1:(float)t.WorkProgress;
-            uint material=t.Trim?0xce8b4c:Hot(0x626b82,t.Temperature);
+            uint material=Hot(0x626b82,t.Temperature);
             float rotate=turn*PI;
             V Blade(float u,float side,bool top)
             {
                 float spread=0,depth=0;
-                for(int i=0;i<t.Done && !t.Trim && !t.Honing && !t.Heating;i++)
+                for(int i=0;i<t.Done && !t.Honing && !t.Heating;i++)
                 {
                     var hit=t.StrikePoint(i);
                     float distance=(448+u*350-hit.x)/46;
@@ -264,7 +211,7 @@ namespace Workerborn
                     spread+=influence*5;
                     if ((i>=t.SideCount)==t.Back) depth+=influence*8;
                 }
-                float width=t.Trim?15+13*Pow(Cos(PI*u),8)+10*Exp(-300*(u-.54f)*(u-.54f)):t.Hinge?25:31+progress*(t.Axe?58*u*u:-29*Pow(u,3));
+                float width=t.Hinge?25:31+progress*(t.Axe?58*u*u:-29*Pow(u,3));
                 if(t.Honing) width+=8;
                 float v=(width+spread)*side*(length/350);
                 float z=(top?14-depth-Abs(side)*progress*6:-13);
@@ -280,7 +227,7 @@ namespace Workerborn
                 Strip(-1,1,material,false);
                 Strip(-1,-.83f,Mix(material,Brass,.23f));
                 float dent=0;
-                if (!t.Trim && !t.Honing)
+                if (!t.Honing)
                     for(int k=0;k<t.Done;k++)
                     {
                         if ((k>=t.SideCount)!=t.Back) continue;
@@ -295,16 +242,10 @@ namespace Workerborn
             }
             for(int i=0;i<2;i++)
                 Quad(Blade(i,1,true),Blade(i,-1,true),Blade(i,-1,false),Blade(i,1,false),material);
-            if (t.Trim)
-                for(int j=t.Done;j<t.Order.Goal;j++)
-                {
-                    var target=t.StrikePoint(j);
-                    Cord(new V(target.x,358,373),new V(target.x,target.y,373),9,material);
-                }
             if (t.Honing)
             {
                 float u=(float)t.Stone;
-                Bar(new V(448+350*u,t.Edge(u)+19,406),31,49,0x98a29a);
+                Whetstone(new V(448+350*u,t.Edge(u)+19,406));
                 return;
             }
             if (steam>0)
@@ -314,6 +255,11 @@ namespace Workerborn
                     float xpos=1082+62*Sin(i*139+u*2),ypos=469-u*99;
                     Cord(new V(xpos,ypos,330),new V(xpos+6,ypos-14,342),3*(1-u),0xc7dcd7);
                 }
+            HammerBlow(t);
+        }
+
+        private void HammerBlow(Handwork t)
+        {
             float age=(float)(t.Elapsed-t.LastBlow);
             if (age<.32f)
             {
@@ -329,157 +275,5 @@ namespace Workerborn
         }
 
         private static readonly float[] sides={-1,1};
-        private void Weave(Handwork t)
-        {
-            float half=t.LoomWidth/2;
-            uint dye=t.Blue?0x308594u:0xa44640u;
-            foreach(float side in sides)
-            {
-                float x=640+side*(half+194);
-                Bar(new V(x,369,26),24,205,0x673524);
-                foreach(float y in new[]{170f,559f})
-                {
-                    Bar(new V(x,y,52),31,26,Umber);
-                    Disk(new V(x,y,54),11,11,Gold,8);
-                }
-            }
-            foreach(float y in new[]{177f,550f})
-            {
-                Cord(new V(482-half,y,22),new V(798+half,y,22),22,0x9f5932,12);
-                for(int j=0;j<11;j++) Cord(new V(631-half+j*3,y-18,41),new V(631-half+j*3,y+18,41),1,Brass);
-            }
-            int threads=(int)(half/5);
-            float dx=2*half/threads;
-            for(int j=0;j<=threads;j++)
-            {
-                float x=640-half+j*dx;
-                float shed=(j+t.Done)%2==0?16:-16;
-                var join=new V(x,t.WeftY,73+shed);
-                uint c=j%6==0?Gold:Thread;
-                Cord(new V(x,167,54),join,2.4f,c);
-                Cord(join,new V(x,550,51),2.4f,c);
-            }
-            for(int row=0;row<t.Done;row++)
-            {
-                float y=469-row*30;
-                for(int j=0;j<5;j++)
-                {
-                    var start=new V(640-half-2,y+j*6,72);
-                    for(int k=0;k<threads;k++)
-                    {
-                        int sign=(k+row+j)%2==0?1:-1;
-                        Cord(start.Add(k*dx,0,sign*4),start.Add((k+1)*dx,0,-sign*4),3.9f,
-                            (row+j)%5==0?Brass:Mix(dye,Black,.12f*(1+sign)),4);
-                    }
-                }
-            }
-            float sy=t.WeftY;
-            var q=new V(t.ShuttleX,sy,85);
-            float edge=t.Done%2==0?-half:half;
-            Cord(new V(640+edge,sy,74),q,2.6f,dye);
-            for(int j=0;j<26;j++)
-            {
-                V Point(int k,int side)
-                {
-                    float u=k/26f;
-                    return q.Add(136*u-68,22*side*Pow(Max(0,Sin(PI*u)),.7f),20+4*Sin(PI*u));
-                }
-                Quad(Point(j,1),Point(j+1,1),Point(j+1,-1),Point(j,-1),0xce8350);
-                foreach(float side in sides) Cord(Point(j,(int)side),Point(j+1,(int)side),3,Umber,4);
-            }
-            Disk(q.Add(0,0,29),39,15,Umber);
-            for(int k=0;k<19;k++)
-                Cord(q.Add(-28+k*3,-11,33),q.Add(-26+k*3,11,33),2.4f,k%4==0?Gold:dye);
-        }
-
-        private static V Cloth(float x,float y)
-        {
-            float bulge=9*Sin(x*.043f+y*.014f)+4*Sin(y*.072f)+4*Cos(x*.092f);
-            return new V(x,y,35+bulge);
-        }
-
-        private void Sew(Handwork t)
-        {
-            uint a=t.Blue?0x226677u:0x884035u,b=t.Blue?0x174455u:0x632c30u;
-            for(int half=0;half<2;half++)
-            {
-                float side=half==0?-1:1;
-                V Patch(float u,float v)
-                {
-                    float x=267+746*u+side*18*Sin(v*3.6f+u*4);
-                    float slack=Math.Clamp((x-358-526*(float)t.WorkProgress)/85,0,1);
-                    float y=Handwork.Seam(x)+side*(4+slack*12+v*(173+11*Sin(x*.018f)));
-                    return Cloth(x,y);
-                }
-                for(int i=0;i<60;i++)
-                {
-                    float u=i/60f,next=(i+1)/60f;
-                    for(int j=0;j<17;j++)
-                    {
-                        float v=j/17f,w=(j+1)/17f;
-                        uint c=half==0?a:b;
-                        if(j==0 || j==16)c=Mix(c,Black,.24f);
-                        if(j==14)c=Mix(c,Gold,.24f);
-                        Quad(Patch(u,v),Patch(next,v),Patch(next,w),Patch(u,w),c);
-                    }
-                    foreach(float edge in hems)
-                    {
-                        var l=Patch(u,edge).Add(0,0,4);
-                        var r=Patch(next,edge).Add(0,0,4);
-                        Cord(l,r,edge==0?3:1.5f,edge==0?Mix(b,Black,.5f):Brass);
-                    }
-                    Cord(Patch(u,.105f).Add(0,0,3),Patch(u+.009f,.105f).Add(0,0,3),1,0xc49765);
-                    Cord(Patch(u,.835f+i%2*.06f).Add(0,0,5),Patch(next,.895f-i%2*.06f).Add(0,0,5),1.1f,Gold);
-                }
-            }
-            for(int i=0;i<t.Order.Goal;i++)
-            {
-                var hole=t.Hole(i);
-                var p=Cloth(hole.x,hole.y).Add(0,0,6);
-                Disk(p,6,5,Brass,12); Disk(p.Add(0,0,1),4,3,Black,12);
-                if (i>=t.Done) continue;
-                if (i>0)
-                {
-                    var last=t.Hole(i-1);
-                    float slack=i==t.Done-1?Max(0,1-(float)(t.Elapsed-t.SuccessAt)*3):0;
-                    Stitch(new V(last.x,last.y,55),new V(p.x,p.y,55),slack);
-                }
-            }
-            var anchor=t.Hole(Math.Max(0,t.Done-1));
-            float reach=t.Pulling?t.ThreadX:anchor.x+66;
-            float rise=t.Pulling?t.ThreadY:anchor.y-54;
-            float pass=Max(0,1-(float)(t.Elapsed-t.SuccessAt)*3);
-            var eye=new V(reach,rise-10,93);
-            if (t.Done>0) Stitch(new V(anchor.x,anchor.y,55),eye,.88f);
-            var tip=eye.Add(-31+pass*22,65-pass*44,-24);
-            Cord(tip,eye,2.2f,0xcedade);
-            Cord(tip,tip.Add(-6,11,-5),1,0xe7eeee);
-            Band(eye,5,8,eye,3,5,0xf5ead1,12);
-            var bobbin=new V(151,357,12);
-            Band(bobbin,60,47,bobbin.Add(0,-12,22),60,47,Umber);
-            for(int i=0;i<22;i++)
-            {
-                var p=bobbin.Add(0,-11-i*2.2f,23+i*5);
-                Band(p,44,36,p.Add(0,-2,5),45,37,i%3==0?Gold:Thread);
-            }
-            var cap=bobbin.Add(0,-64,145);
-            Band(cap.Add(0,7,-14),60,48,cap,60,48,Umber);
-            Disk(cap,60,48,0xaa6744); Disk(cap.Add(0,0,1),17,14,Umber);
-            for(int i=0;i<3;i++)
-            {
-                var button=new V(1112+i%2*66,277+i*83,4);
-                Disk(button,29,26,Umber); Disk(button.Add(0,-3,6),27,24,Brass);
-                Disk(button.Add(0,-3,7),21,18,Gold);
-                foreach(float s in sides) foreach(float d in sides) Disk(button.Add(s*6,d*5-3,8),3,3,Umber,8);
-            }
-        }
-
-        private static readonly float[] hems={0,.8f,.93f};
-        private void Stitch(V a,V b,float slack)
-        {
-            V Point(float u) => new(a.x+(b.x-a.x)*u+slack*Sin(u*PI)*23,
-                a.y+(b.y-a.y)*u-slack*Sin(u*PI)*26,60+Sin(u*PI)*(6+slack*26)+u*(b.h-55));
-            for(int j=0;j<12;j++) Cord(Point(j/12f),Point((j+1)/12f),2.9f,Thread);
-        }
     }
 }

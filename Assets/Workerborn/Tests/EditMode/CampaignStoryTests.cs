@@ -424,9 +424,14 @@ namespace Workerborn.Tests
             Assert.That(trial.Held, Is.GreaterThan(0));
             trial.AdvanceTo(2);
             Assert.That(trial.Held, Is.Zero);
+            Assert.That(trial.LostHold, Is.True);
+            Assert.That(trial.ChargePercent, Is.LessThan(80));
             trial.Fan(2.5);
             trial.AdvanceTo(3);
             Assert.That(trial.Extended && trial.Glowing, Is.True);
+            Assert.That(trial.LostHold, Is.False);
+            Assert.That(trial.ChargePercent, Is.GreaterThanOrEqualTo(80));
+            Assert.That(trial.HeldTenths, Is.EqualTo(.5));
             trial.Fan(3.5);
             trial.AdvanceTo(6);
             Assert.That(trial.Result, Is.EqualTo(IgnitionResult.Success));
@@ -2043,6 +2048,253 @@ namespace Workerborn.Tests
                 }
                 Assert.That(t.Done,Is.EqualTo(o.Goal));
             }
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(0)]
+        public void AllWorkshopOrdersCanFinishFromVisibleActions(int chapter)
+        {
+            var town = Settlement.Start(chapter == 0 ? 2 : chapter, null, 0);
+            var board = new HandworkLayout();
+            IEnumerable<WorkOrder> orders = chapter == 0
+                ? SettlementStory.Jobs.Append(SettlementStory.WeaveStrap).Append(SettlementStory.MendStrap)
+                : SettlementStory.Chapter(chapter);
+            foreach (var order in orders)
+            {
+                if (order.Game is Craft.Service or Craft.Notebook) continue;
+                town.step = Math.Max(0, Array.IndexOf(SettlementStory.Chapter(chapter), order));
+                town.plot = 3;
+                var t = new Handwork(order, town);
+                int held = -1;
+                for (int tick = 0; tick < 1200 && !t.Complete; tick++)
+                {
+                    board.Draw(t, town, -1);
+                    int action = t.Settling ? -1 : order.Game switch
+                    {
+                        Craft.Decide => order.Alternative == null ? 0 : 1,
+                        Craft.Meter => t.Ready ? HandworkLayout.Finish : 0,
+                        Craft.Gather or Craft.Weave or Craft.Hone => t.Next,
+                        Craft.Scrub => Math.Max(0, t.Next),
+                        Craft.Heat => t.Gauge < t.Target ? 0 : -1,
+                        Craft.Strike => t.StrikeReady ? 0 : -1,
+                        Craft.Loom => Handwork.ShuttleGoal,
+                        Craft.Sow or Craft.Stitch => t.Done,
+                        Craft.Smelt when !t.Loaded => t.Left < t.WantedCopper ? Handwork.Copper : Handwork.Tin,
+                        Craft.Smelt when t.Poured >= 1 => -1,
+                        Craft.Smelt when t.CanPour => Handwork.Mould,
+                        Craft.Smelt when !t.InFire => Handwork.Crucible,
+                        Craft.Hammer when t.Steam > 0 => -1,
+                        Craft.Hammer when !t.Trim && !t.InFire && t.Temperature < 660 => Handwork.Embers,
+                        Craft.Temper when !t.InFire => Handwork.Embers,
+                        _ when t.InFire && !t.Casting && t.Temperature >= 970 => Handwork.Embers,
+                        _ when t.InFire => t.Fuel <= 0 ? Handwork.Logs : Handwork.Wind,
+                        Craft.Hammer when t.Done == order.Goal => Handwork.Bath,
+                        Craft.Hammer when t.NeedFlip => Handwork.Tongs,
+                        Craft.Hammer when t.Aiming && t.HammerTime => t.Done,
+                        _ => -1
+                    };
+                    if (held != action) { t.Release(); held = -1; }
+                    if (action >= 0 && held < 0)
+                    {
+                        int key = -1;
+                        for (int i = 0; i < 20 && key != action; i++) key = board.Cycle(key, 1);
+                        Assert.That(key, Is.EqualTo(action), $"{order.Id} at {tick}");
+                        Assert.That(board.Cycle(board.Cycle(key, -1), 1), Is.EqualTo(key));
+                        board.KeyboardGuide(key, false);
+                        Assert.That(board.Art.All(m => m.X >= 0 && m.Y >= 0 && m.W >= 0 && m.H >= 0 &&
+                            m.X + m.W <= 1280 && m.Y + m.H <= 720), Is.True, order.Title);
+                        if (key == HandworkLayout.Finish) t.Confirm();
+                        else t.Press(key);
+                        if (order.Game is Craft.Heat or Craft.Meter || key is Handwork.Wind or Handwork.Mould) held = key;
+                        else t.Release();
+                    }
+                    t.Advance(.05);
+                }
+                Assert.That(t.Complete, Is.True, order.Title);
+                Assert.That(t.Value, Is.EqualTo(order.Game == Craft.Decide ? order.Alternative == null ? 0 : 1 : order.Goal));
+            }
+        }
+
+        [Test]
+        public void HammerRingOnlyClosesOnAcceptedFramesEvenAfterAMiss()
+        {
+            var town = Settlement.Start(2, null, 0);
+            var board = new HandworkLayout();
+            var t = BenchOrder(Milestone.Cast);
+            void Check(bool ready)
+            {
+                board.Draw(t, town, -1);
+                var point = t.StrikePoint(t.Done);
+                var rings = board.Art.Where(m => m.Kind == Ink.Rim && Math.Abs(m.X + m.W / 2 - point.x) < .01).ToArray();
+                Assert.That(rings.Length, Is.EqualTo(2));
+                Assert.That(rings[0].W == rings[1].W, Is.EqualTo(ready));
+                Assert.That(board.Art.Any(m => m.Content?.StartsWith("지금") == true), Is.EqualTo(ready));
+                Assert.That(board.At(point.x, point.y), Is.EqualTo(t.Done));
+            }
+            t.Phase = .45;
+            Check(false);
+            t.Phase = .975;
+            Check(false);
+            t.Press(0);
+            t.Phase = Handwork.HammerTarget;
+            Check(false);
+            t.Press(0);
+            Assert.That(t.Done, Is.Zero);
+            for (int i = 0; i < 5; i++) t.Advance(.05);
+            t.Phase = Handwork.HammerTarget - .16;
+            Check(true);
+            t.Press(0);
+            Assert.That(t.Done, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CastStrikesFollowTheThinNeckOfEachGate()
+        {
+            var town = Settlement.Start(2, null, 0);
+            var board = new HandworkLayout();
+            var t = BenchOrder(Milestone.Cast);
+            for (int i = 0; i < 4; i++)
+            {
+                for (int tick = 0; tick < 5; tick++) t.Advance(.05);
+                t.Phase = Handwork.HammerTarget;
+                board.Draw(t, town, -1);
+                var point = t.StrikePoint(i);
+                float offset = (point.y - 358) * (i % 2 == 0 ? -1 : 1);
+                float edge = Handwork.TapRadius((point.x - 465) / 345) * 1.15f;
+                Assert.That(offset, Is.InRange(edge + 3, edge + 9));
+                Assert.That(offset, Is.LessThan(53 - 10));
+                int key = board.At(point.x, point.y);
+                Assert.That(key, Is.EqualTo(i));
+                t.Press(key);
+                Assert.That(t.Done, Is.EqualTo(i + 1));
+                Assert.That((t.BlowX, t.BlowY), Is.EqualTo(point));
+            }
+        }
+
+        [Test]
+        public void LoomClickDragAndInterruptedDragShareOneRowAtATime()
+        {
+            var town = Settlement.Start(3, null, 0);
+            var board = new HandworkLayout();
+            var t = BenchOrder(Milestone.Weave);
+            board.Draw(t, town, -1);
+            t.Press(board.At(t.ShuttleX, t.WeftY));
+            t.Slide(t.DestinationX - 50);
+            t.Release();
+            Assert.That(t.Done, Is.Zero);
+            board.Draw(t, town, -1);
+            t.Press(board.At(t.DestinationX, t.WeftY));
+            t.Slide(t.DestinationX);
+            Assert.That(t.Done, Is.EqualTo(1));
+            board.Draw(t, town, -1);
+            t.Press(board.At(t.ShuttleX, t.WeftY));
+            t.Slide(float.NaN);
+            Assert.That(float.IsFinite(t.ShuttleX), Is.True);
+            t.Slide(t.DestinationX);
+            Assert.That(t.Done, Is.EqualTo(2));
+            board.Draw(t, town, -1, "중단");
+            Assert.That(board.Cycle(-1, 1), Is.EqualTo(-1));
+            Assert.That(board.At(t.DestinationX, t.WeftY), Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void WorkshopFeedbackTracksLogicalStateBetweenFrames()
+        {
+            var stone = BenchOrder(Milestone.Sharpen);
+            Assert.That(stone.Next, Is.EqualTo(1));
+            stone.Press(1);
+            Assert.That(stone.Done, Is.EqualTo(1));
+            Assert.That(stone.Next, Is.Zero);
+            stone.Press(1);
+            Assert.That(stone.Done, Is.EqualTo(1));
+            var scrub = BenchOrder(Milestone.Wash);
+            scrub.Press(1);
+            Assert.That(scrub.Next, Is.Zero);
+            scrub.Press(1);
+            Assert.That(scrub.Done, Is.Zero);
+            scrub.Press(0);
+            Assert.That(scrub.Done, Is.EqualTo(1));
+            var pour = BenchOrder(Milestone.Fill);
+            pour.Press(0);
+            for (int i = 0; !pour.Ready && i < 500; i++) pour.Advance(.01);
+            Assert.That(pour.Ready, Is.True);
+            string full = pour.Readout;
+            pour.Press(0);
+            pour.Advance(.0005);
+            Assert.That(pour.Ready, Is.False);
+            Assert.That(pour.Readout, Is.Not.EqualTo(full));
+            Assert.That(pour.WaterOnPole(10000), Is.LessThan(8200));
+        }
+
+        [Test]
+        public void StaticBenchReusesOnlyTheCurrentPoseAndRebuildsMovingThreads()
+        {
+            var drawing = new BenchDrawing();
+            foreach (var id in new[] { Milestone.Weave, Milestone.WeaveStrap, Milestone.Sew, Milestone.Cast, Milestone.Sharpen })
+            {
+                var t = BenchOrder(id);
+                Assert.That(drawing.Draw(t), Is.True);
+                t.Advance(.05);
+                Assert.That(drawing.Draw(t), Is.False, id.ToString());
+                if (t.Weaving)
+                {
+                    t.Press(0);
+                    t.Slide(580);
+                }
+                else t.Press(t.Honing ? 1 : 0);
+                t.Advance(.05);
+                Assert.That(drawing.Draw(t), Is.True);
+                if (t.Stitching)
+                {
+                    t.MoveThread(580, 373);
+                    Assert.That(drawing.Draw(t), Is.True);
+                    t.Release();
+                    Assert.That(drawing.Draw(t), Is.True);
+                }
+                if (t.Weaving)
+                {
+                    t.Release();
+                    while (t.Done < t.Order.Goal)
+                    {
+                        t.Press(Handwork.ShuttleGoal);
+                        t.Advance(.1);
+                        Assert.That(drawing.Draw(t), Is.True);
+                    }
+                }
+                Assert.That(drawing.Points.Count, Is.EqualTo(3 * drawing.Colours.Count));
+                Assert.That(drawing.Points.All(v => float.IsFinite(v.x + v.y + v.h)), Is.True);
+                Assert.That(drawing.Draw(t), Is.False);
+            }
+        }
+
+        [Test]
+        public void CastingGuidanceAndSurfaceFollowInterruptedPourAndCooling()
+        {
+            var drawing = new BenchDrawing();
+            var t = BenchOrder(Milestone.Bronze);
+            bool stopped = false;
+            for (int tick = 0; tick < 650 && !t.Complete; tick++)
+            {
+                BenchStep(t);
+                t.Advance(.05);
+                if (!stopped && t.Poured > .25)
+                {
+                    Assert.That(t.BenchHint, Does.Contain("누르고"));
+                    t.Release();
+                    Assert.That(t.BenchHint, Does.Contain("다시"));
+                    stopped = true;
+                }
+                if (tick % 8 != 0) continue;
+                drawing.Draw(t);
+                Assert.That(drawing.Points.Count, Is.EqualTo(3 * drawing.Colours.Count));
+                Assert.That(drawing.Points.All(v => float.IsFinite(v.x + v.y + v.h)), Is.True);
+            }
+            Assert.That(stopped && t.Complete, Is.True);
         }
 
         [Test]

@@ -103,6 +103,8 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/Handwork.Bench.cs" Link="Handwork.Bench.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/HandworkLayout.Bench.cs" Link="HandworkLayout.Bench.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/BenchDrawing.cs" Link="BenchDrawing.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/BenchDrawing.Textiles.cs" Link="BenchDrawing.Textiles.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/BenchDrawing.Metal.cs" Link="BenchDrawing.Metal.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/Handwork.cs" Link="Handwork.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/HandworkLayout.cs" Link="HandworkLayout.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/CampaignStory.cs" Link="CampaignStory.cs" />
