@@ -2845,22 +2845,50 @@ namespace Workerborn.Tests
             yield return Until(() => actor.HandTool != null, 1f);
             Assert.That(actor.HandTool.Definition.Grip, Is.EqualTo(ToolGrip.Axe));
 
-            var animation = game.Worker.GetComponent<WorkerAnimation>();
+            AssertWalkPose(game.Worker);
+            Assert.That(actor.HandTool.gameObject.activeSelf, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator CarryingAPassengerKeepsTheAnimatedPelvisAndFootContactsAfterLift()
+        {
+            var player = game.Worker;
+            var passenger = game.FindInteraction(VillageRole.Farmer).GetComponent<HarvestWorker>();
+            Assert.That(passenger.WarpTo(NearbyDestination(.55f, direct: true)), Is.True);
+            Assert.That(player.Lift(passenger), Is.True);
+            yield return Until(() => player.CarryPhase >= 1f, 3f);
+            Assert.That(passenger.Carrier, Is.SameAs(player));
+            AssertWalkPose(player);
+            player.LeavePiggyback();
+            yield return Until(() => !passenger.RidingPerson, 3f);
+        }
+
+        private static void AssertWalkPose(HarvestWorker worker)
+        {
+            var actor = worker.Actor;
+            var animation = worker.GetComponent<WorkerAnimation>();
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var graph = (PlayableGraph)typeof(WorkerAnimation).GetField("graph", flags).GetValue(animation);
             var lateUpdate = typeof(WorkerAnimation).GetMethod("LateUpdate", flags);
-            var joints = new[] { HumanBodyBones.Hips, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
-                HumanBodyBones.RightHand };
+            var align = typeof(HarvestWorker).GetMethod("LateUpdate", flags);
+            var joints = new List<HumanBodyBones> { HumanBodyBones.Hips, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot };
+            if (worker.Passenger == null)
+                joints.AddRange(new[] { HumanBodyBones.Spine, HumanBodyBones.RightHand });
             var bones = joints.Select(actor.Animator.GetBoneTransform).ToArray();
-            foreach (float phase in new[] { .12f, .37f, .62f, .87f })
+            var pose = new Pose[bones.Length];
+            // Use the default proportions and cover both support legs and the loop boundary.
+            for (int frame = 0; frame <= 32; frame++)
             {
+                float phase = frame / 32f;
                 animation.RestoreWalkCycle(phase, 1f);
                 graph.Evaluate(0f);
-                var pose = bones.Select(b => (b.position, b.rotation)).ToArray();
+                for (int i = 0; i < bones.Length; i++)
+                    pose[i] = new Pose(bones[i].position, bones[i].rotation);
 
-                // Run the two pose passes between clip evaluation and sole sampling.
                 lateUpdate.Invoke(animation, null);
-                Assert.That(animation.PoseHandTool(actor.HandTool), Is.True);
+                if (worker.Passenger != null)
+                    align.Invoke(worker.Passenger, null);
+                actor.Deformation.Advance(0f);
                 for (int i = 0; i < bones.Length; i++)
                 {
                     string sample = $"{joints[i]} at {phase:P0}";

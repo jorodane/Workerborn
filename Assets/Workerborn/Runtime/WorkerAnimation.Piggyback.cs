@@ -152,7 +152,7 @@ namespace Workerborn
             if (back == null || beforeRide == null || !back.humanoid || rig == null || back.rig == null) return;
             float phase = carrier.CarryPhase;
             float seated = key.Seat;
-            var (bend, hold, press, settle) = MotionKeys.Lift(phase);
+            var (bend, hold, _, settle) = MotionKeys.Lift(phase);
             float lagging = key.Follow;
             var forward = back.transform.forward;
             var right = back.transform.right;
@@ -166,23 +166,19 @@ namespace Workerborn
             // Use measured reach rather than an imported avatar's unit scale.
             float scale = (leftArm.Length + leftSupport.Length) / .82f;
 
-            // Widen the base first, then step back in as the load settles.
-            if (phase > 0)
+            // The transfer step finishes just after the crouch. Once both
+            // end, the walk clip owns the carrier's pelvis and feet.
+            float carrierStep = MotionKeys.Ramp(.027f, .208f, phase) - MotionKeys.Ramp(.755f, .956f, phase);
+            if (bend > 0 || carrierStep > 0)
             {
-                float sink = (limp ? .50f : .252f) * bend + .025f * settle + .019f * press;
-                float travel = (limp ? -.217f : -.097f) * bend + .045f * press;
-                float step = Mathf.Clamp((back.rig.GetBoneTransform(HumanBodyBones.LeftFoot).position.y -
-                    back.rig.GetBoneTransform(HumanBodyBones.RightFoot).position.y) / (.068f * scale), -1, 1);
-                float overFoot = step * .022f * press;
-                var shift = (-up * sink + forward * travel + right * (.023f * (bend - seated + press) + overFoot)) * scale;
+                var shift = (-up * (limp ? .5f : .24f) - forward * .16f) * (scale * bend);
                 baseHips.position += shift;
                 foreach (bool left in BothSides)
                 {
                     var foot = back.rig.GetBoneTransform(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
                     var ankle = foot.rotation;
-                    float plant = MotionKeys.Ramp(.027f, .208f, phase) - MotionKeys.Ramp(.755f, .956f, phase);
-                    var adjust = left ? (forward * .083f - right * .07f + up * (.20f * (1 - plant)))
-                        * (plant * scale) : Vector3.zero;
+                    var adjust = left ? (forward * .083f - right * .07f + up * (.20f * (1 - carrierStep)))
+                        * (carrierStep * scale) : Vector3.zero;
                     ReachLimb(back.rig.GetBoneTransform(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg),
                         back.rig.GetBoneTransform(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg),
                         foot, foot.position - shift + adjust, forward + right * ((left ? -1 : 1) * (.19f + .38f * bend)));
