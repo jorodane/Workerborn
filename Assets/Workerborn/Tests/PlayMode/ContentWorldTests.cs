@@ -1126,12 +1126,24 @@ namespace Workerborn.Tests
             var cancelAt = liftBubble.Rect.anchoredPosition;
             var passing = Object.Instantiate(game.Hud.Library.SpeechBubble, canvas);
             passing.Bind(game.Hud, passing.Rect, () => { }, true);
+            passing.gameObject.SetActive(true);
+            // Make the entire passing panel interactive to exercise the worst overlap.
+            passing.Backdrop.raycastTarget = true;
             passing.Rect.position = liftBubble.Rect.position;
             passing.Rect.sizeDelta = new Vector2(260, 82);
             passing.LineActor = leader;
             PlaceSkill();
             Assert.That(liftBubble.Rect.anchoredPosition, Is.EqualTo(cancelAt));
             Assert.That(liftBubble.Rect.GetSiblingIndex(), Is.GreaterThan(passing.Rect.GetSiblingIndex()));
+            Canvas.ForceUpdateCanvases();
+            var click = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(null, liftBubble.Rect.TransformPoint(liftBubble.Rect.rect.center))
+            };
+            var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+            game.Hud.GetComponent<GraphicRaycaster>().Raycast(click, hits);
+            Assert.That(hits.Any(hit => hit.gameObject == passing.Backdrop.gameObject), Is.True);
+            Assert.That(hits[0].gameObject.GetComponentInParent<SkillBalloonView>(), Is.SameAs(liftBubble));
             passing.LineActor = game.Worker;
             PlaceSkill();
             Assert.That(liftBubble.Rect.anchoredPosition, Is.Not.EqualTo(cancelAt));
