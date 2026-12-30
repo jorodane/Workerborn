@@ -139,15 +139,43 @@ def check_rescue_frame(i, carrier, passenger):
         for other in "LR":
             assert gap(a["Lower_Leg_" + side], a["Foot_" + side],
                        b["Lower_Leg_" + other], b["Foot_" + other]) > .12, (i, side, other)
-        assert gap(a[fore], a[wrist], b[fore], b[wrist]) > .045, (i, side)
-        for pose in (a, b):
-            lower = pose[wrist] - pose[fore]
+        for start, end in ((arm, fore), (fore, wrist)):
+            for near, far in ((arm, fore), (fore, wrist)):
+                assert gap(a[start], a[end], b[near], b[far]) > .05, (i, side, start, near)
+        for pose, rig, facing in ((a, carrier, yaw), (b, passenger, Matrix.Identity(3))):
+            upper = (pose[fore] - pose[arm]).normalized()
+            lower = (pose[wrist] - pose[fore]).normalized()
             assert math.degrees(lower.angle(pose[finger] - pose[wrist])) < 35, (i, side, "wrist")
-            assert math.degrees(lower.angle(pose[fore] - pose[arm])) < 150, (i, side, "elbow")
-        if 22 <= i <= 36:
-            grip = b[wrist].lerp(b[fore], .18) + Vector((sign * .067, 0, 0))
+            assert math.degrees(lower.angle(upper)) < 150, (i, side, "elbow")
+            # A plausible flexion magnitude can still be a backwards or
+            # sideways elbow. P09's biceps face local +Z on both sides.
+            bend = lower - upper * upper.dot(lower)
+            biceps = facing @ (rig[arm].to_quaternion() @ Vector((0, 0, 1)))
+            if bend.length > .06:
+                assert math.degrees(bend.angle(biceps)) < 5, (i, side, "elbow direction")
+            axis = Vector((1, 0, 0))
+            twist = (rig[arm].to_quaternion() @ axis).angle(rig[fore].to_quaternion() @ axis)
+            assert math.degrees(twist) < 82, (i, side, "forearm twist")
+        palm = yaw @ (carrier[wrist].to_quaternion() @ Vector((sign, 0, 0)))
+        if 22 <= i <= 65:
+            assert gap(a[fore], a[wrist], a["Upper_Leg_" + side], a["Lower_Leg_" + side]) > .075, (i, side, "knee")
+        if 22 <= i <= 44:
+            assert gap(a[wrist], a[finger], b["Upper_Leg_" + side], b["Lower_Leg_" + side]) > .12, (
+                i, side, "hand inside patient's thigh")
+            scoop = ramp(.248, .383)
+            inward = ramp(.226, .324) - ramp(.324, .405)
+            grip = b[wrist] + Vector((-sign * (.056 - .037 * scoop + .022 * inward),
+                                      -.008 - .046 * scoop, -.043 + .068 * scoop))
             assert (a[finger] - grip).length < .035, (i, side, "grip")
+            # Load must be on the palm, not the back of the hand.
+            assert palm.dot((b[wrist] - a[finger]).normalized()) > .35, (i, side, "palm facing")
+
+        if 45 <= i <= 65:
+            # The elbow clears the carrier's shoulder before the wrist is released.
+            pad = b[fore] - a[arm]
+            assert pad.y > .025 and sign * pad.x > .02 and pad.z > -.075, (i, side, "shoulder")
         if i >= 68:
+            assert palm.y > .65, (i, side, "thigh support")
             thigh = b["Upper_Leg_" + side].lerp(b["Lower_Leg_" + side], .53)
             assert (a[finger] - thigh).length < .13 and a[finger].y < thigh.y, (i, side, "palm")
 
@@ -175,7 +203,11 @@ def check_pair(takes, variant):
             assert min(passenger["Foot_" + side].translation.y for side in "LR") > .08, i
             assert min(passenger["Toes_" + side].translation.y for side in "LR") > .02, i
             check_rescue_frame(i, carrier, passenger)
+            assert carrier["Lower_Leg_R"].translation.x - carrier["Lower_Leg_L"].translation.x > .11, i
         for side in "LR":
+            foot = "Foot_" + side
+            for frame in a[27:66]:
+                assert (frame[foot].translation - a[27][foot].translation).length < .005, (side, "planted boot")
             for part in ("Arm_", "forearm_", "hand_"):
                 rotations = [frame[part + side].to_quaternion() for frame in a]
                 for i, (prev, current) in enumerate(zip(rotations, rotations[1:])):

@@ -83,23 +83,32 @@ class Pose:
         self.turns[l] = frame(normal, -lower) @ frame(X, before(l) - before(f)).inverted()
         self.turns[f] = shoe
 
-    def hand(self, sd, side, direction, back, curl):
-        wrist = "hand_" + sd
-        axis = direction.normalized()
-        q = frame(axis.cross(back) * side, axis)
-        finger = "finger_middle_proximal_" + sd
-        r = q @ rest[wrist].to_quaternion().inverted()
-        self.turns[wrist] = (r @ (before(finger) - before(wrist))).rotation_difference(axis) @ r
-        qfore = self.turns["forearm_" + sd]
-        self.turns["forearm_" + sd] = (self.turns[wrist] @ X).rotation_difference(qfore @ X) @ self.turns[
-            wrist
-        ]
-        for finger, amount in zip(("index", "middle", "ring", "little"), (47, 58, 65, 69)):
-            q = self.turns[wrist]
-            for joint, degrees in zip(("proximal", "intermediate", "distal"), (amount, 67, 48)):
-                n = "finger_" + finger + "_" + joint + "_" + sd
-                q = q @ rot(Y, side * degrees * curl)
-                self.turns[n] = q
+    def arm_pose(self, sd, si, upper, lower, roll, curl, droop=0):
+        # The P09 bind pose points both biceps toward +Z. Align the upper
+        # arm to the bend plane, then flex the elbow about its single hinge.
+        u = upper.normalized()
+        f = lower.normalized()
+        hinge = u.cross(f).normalized()
+        q = frame(u * si, -hinge * si)
+        flex = u.rotation_difference(f) @ q
+        self.turns["Arm_" + sd] = q
+        self.turns["forearm_" + sd] = rot(f, si * roll * 0.70) @ flex
+        self.turns["forarm_Twist_" + sd] = rot(f, si * roll * 0.88) @ flex
+        hand = rot(f, si * roll) @ flex
+        vector = before("finger_middle_proximal_" + sd) - before("hand_" + sd)
+        hand = (hand @ vector).rotation_difference(f) @ hand
+        if droop:
+            hand = rot(f.cross(-Y).normalized(), droop) @ hand
+        self.turns["hand_" + sd] = hand
+        for finger, amount in zip(("index", "middle", "ring", "little"), (50, 58, 62, 66)):
+            q = hand
+            for joint, degrees in (("proximal", amount), ("intermediate", 74), ("distal", 46)):
+                q = q @ rot(Z, -si * degrees * curl)
+                self.turns["finger_" + finger + "_" + joint + "_" + sd] = q
+        self.turns["finger_thumbs_proximal_" + sd] = hand @ rot(Z, -si * 33 * curl) @ rot(Y, si * 24 * curl)
+        self.turns["finger_thumbs_intermediate_" + sd] = self.turns["finger_thumbs_proximal_" + sd] @ rot(
+            Y, si * 21 * curl
+        )
 
 
 def transfer(i):
@@ -119,17 +128,33 @@ def transfer(i):
     seat = S(0.49, 0.79)
     push = S(0.735, 0.958)
     crouch = drop - push
-    lean = 6 + 13 * arc(0.01, 0.12, 0.204) - 13 * drop + 26 * pull + 13 * arc(0.54, 0.74, 0.93) + 2 * push
+    # Take the slack out of the arms with the hips and back first,
+    # then rock forward over the planted feet as the elbows land.
+    lean = (
+        6
+        - 19 * arc(0.25, 0.38, 0.467)
+        + 13 * arc(0.01, 0.12, 0.204)
+        - 13 * drop
+        + 26 * pull
+        + 13 * arc(0.54, 0.74, 0.93)
+        + 2 * push
+    )
     yaw = -18 * (1 - S(0.06, 0.29))
     angle = rot(Y, yaw)
     look = -28 * arc(0.01, 0.17, 0.35) + 7 * arc(0.42, 0.54, 0.7)
     hip = Vector(
         (
             -0.034 * arc(0.007, 0.137, 0.28) + 0.009 * arc(0.56, 0.655, 0.755),
-            0.89 - 0.619 * crouch - 0.079 * arc(0.33, 0.52, 0.721) + 0.026 * arc(0.856, 0.952, 1),
+            0.89
+            - 0.619 * crouch
+            - 0.064 * arc(0.33, 0.52, 0.721)
+            + 0.055 * arc(0.242, 0.35, 0.469)
+            + 0.034 * arc(0.158, 0.259, 0.363)
+            + 0.026 * arc(0.856, 0.952, 1),
             -0.022
             - 0.101 * drop
-            - 0.004 * arc(0.21, 0.443, 0.625)
+            - 0.106 * arc(0.09, 0.324, 0.478)
+            - 0.009 * arc(0.21, 0.52, 0.714)
             + 0.144 * push
             + 0.032 * arc(0.68, 0.797, 0.96),
         )
@@ -144,15 +169,15 @@ def transfer(i):
     for sd, si in SIDES:
         step = S(0.008, 0.112) if si < 0 else S(0.085, 0.196)
         foot = Vector((si * 0.115, 0.095, -0.04 * si)).lerp(
-            Vector((si * 0.101, 0.095, 0.195 - 0.008 * si)), step
+            Vector((si * 0.088, 0.095, 0.121 + 0.033 * si)), step
         )
         foot.y += 0.045 * math.sin(math.pi * step)
         reset = S(0.787 + 0.053 * si, 0.888 + 0.053 * si)
-        foot.z += (0.024 + 0.006 * si) * step - 0.112 * reset
+        foot.z += (-0.036 - 0.033 * si) * reset
         foot.y += 0.022 * math.sin(math.pi * reset)
         a, k, e = ("Upper_Leg_" + sd, "Lower_Leg_" + sd, "Foot_" + sd)
         pos = helper.pos(a)
-        direction = rot(Y, yaw + si * (8 - 6.1 * crouch))
+        direction = rot(Y, yaw + si * (8 - 8.6 * crouch))
         upper = joints(pos, foot, direction @ Z, span(a, k), span(k, e))
         helper.leg(sd, upper, foot - pos - upper, direction)
     # The rider's pelvis rests on the floor until the back has made contact.
@@ -190,72 +215,96 @@ def transfer(i):
         shin = rot(Y, si * (stride - 14)) @ Z * math.cos(bend) - Y * math.sin(bend)
         b.leg(sd, upper, shin, rot(Y, si * (stride - 14)) @ rot(X, math.degrees(bend) - 79 + 5 * toe))
 
-    # Both forearms are guided up the outside of the shoulders.
+    # Guide the patient by the wrists. The elbows travel outside the
+    # helper's arms and the collarbones roll forward before the forearms
+    # can settle across the chest. Keep the two sides slightly out of phase.
     for sd, si in SIDES:
-        side = X * si
+        side = si * X
         arm, elbow, wrist, finger = [k + sd for k in ("Arm_", "forearm_", "hand_", "finger_middle_proximal_")]
         clav = "shoulder_" + sd
-        gather = S(0.257 + 0.009 * si, 0.514 + 0.009 * si)
-        fold = S(0.50 + 0.014 * si, 0.8 + 0.014 * si)
-        b.turns[clav] = b.turn(clav) @ rot(Y, -si * 29 * curl)
+        draw = S(0.245, 0.427)
+        gather = S(0.396 + 0.01 * si, 0.565 + 0.01 * si)
+        fold = S(0.48 + 0.022 * si, 0.732 + 0.022 * si)
+        tuck = S(0.55 + 0.02 * si, 0.75 + 0.02 * si)
+        b.turns[clav] = b.turn(clav) @ rot(Y, -si * 29 * curl) @ rot(Z, si * 29 * arc(0.327, 0.492, 0.704))
+        helper.turns[clav] = helper.turn(clav) @ rot(Y, si * (20 * arc(0.14, 0.34, 0.44) + 2 * tuck))
         start = b.pos(arm)
-        pad = (
-            helper.pos(arm)
-            + side * (0.054 + 0.012 * arc(0.39, 0.52, 0.687))
-            + Y * (0.122 if si < 0 else 0.111)
-            + Z * 0.018
-        )
+        shoulder = helper.pos(arm)
+        pad = shoulder + side * 0.054 + Y * (0.122 if si < 0 else 0.111) + Z * 0.018
         raised = (pad - start).normalized()
-        direction = (Z + 0.33 * side + Y * 0.34).normalized().lerp(raised, gather)
-        direction += side * 0.35 * arc(0.23, 0.385, 0.515)
+        direction = (
+            (Z + side * (0.55 + 0.09 * draw + 0.49 * (1 - S(0.29, 0.417))) + Y * (0.09 + 0.44 * draw))
+            .normalized()
+            .lerp(raised, gather)
+        )
         b.aim(arm, elbow, direction)
         front = (
-            helper.pos(arm)
+            shoulder
             - side * 0.108
-            + Z * (0.151 + 0.064 * arc(0.5, 0.68, 0.866))
+            + Z * (0.151 + 0.050 * arc(0.5, 0.64, 0.81))
             + Y * (0.009 if si < 0 else -0.071)
-            + Y * 0.053 * arc(0.36, 0.646, 0.834)
+            + Y * 0.032 * arc(0.4, 0.5, 0.72)
+            + Y * 0.115 * arc(0.52, 0.72, 0.90)
         )
         forward = (
-            Z + side * 0.12 + Y * (-0.075 + 1.13 * arc(0.241, 0.365, 0.457) - 0.26 * arc(0.438, 0.56, 0.665))
+            Z
+            + side * (0.115 - 0.185 * draw + 0.267 * (1 - S(0.29, 0.415)) + 0.17 * arc(0.343, 0.49, 0.643))
+            + Y
+            * (
+                0.31
+                - 0.31 * draw
+                + 0.06 * (1 - S(0.29, 0.407))
+                + 0.062 * arc(0.355, 0.443, 0.503)
+                - 0.08 * arc(0.26, 0.378, 0.451)
+            )
         )
         lower = forward.normalized().lerp((front - b.pos(elbow)).normalized(), fold)
-        b.aim(elbow, wrist, lower)
-        b.hand(sd, si, lower, side * 0.82 + Z * fold, 0.47 - 0.12 * fold)
-        # Maintain the first grasp until the elbow is supported. Slide one
-        # hand at a time down the outside before turning palm up.
-        handoff = S(0.478 + 0.021 * si, 0.732 + 0.021 * si)
-        grasp = S(0.02, 0.238)
-        anchor = b.pos(wrist).lerp(b.pos(elbow), 0.18) + side * 0.067
-        anchor += (Z * 0.040 - Y * 0.012 + side * 0.021) * S(0.365, 0.465)
-        thigh = b.pos("Upper_Leg_" + sd).lerp(b.pos("Lower_Leg_" + sd), 0.53)
-        support = thigh - Y * 0.093 + side * 0.008
-        shoulder = helper.pos(arm)
-        free = shoulder + angle @ (side * 0.126 - Y * 0.439 + Z * 0.092)
-        target = free.lerp(anchor, grasp)
-        pole = (side * 0.88 - Z * 0.33 - Y * 0.39).lerp(side * 0.96 - Y * 0.95 + Z * 0.38, S(0.30, 0.425))
-        length = span(arm, elbow)
-        reach = span(elbow, wrist) + span(wrist, finger)
-        lead = joints(shoulder, target, pole, length, reach)
-        tuck = joints(shoulder, support, side * 0.18 + Z * 1.15 - Y * 0.13, length, reach)
-        opening = ramp(0, 0.60, handoff)
-        closing = ramp(0.33, 1, handoff)
-        low = (side * 0.86 - Y + Z * 0.15).normalized() * length
-        upper = lead.lerp(low, opening).lerp(tuck, closing)
-        helper.aim(arm, elbow, upper)
-        initial = (target - shoulder - lead).normalized()
-        final = (support - shoulder - tuck).normalized()
-        pass_knee = (side * 0.34 - Y * 0.32 + Z).normalized()
-        fore = initial.lerp(pass_knee, ramp(0, 0.47, handoff))
-        fore = fore.lerp((side * 0.14 - Y).normalized(), ramp(0.285, 0.719, handoff))
-        fore = fore.lerp(final, ramp(0.54, 1, handoff)).normalized()
-        helper.aim(elbow, wrist, fore)
-        helper.hand(
+        b.arm_pose(
             sd,
             si,
+            direction,
+            lower,
+            -15 - 32 * draw + 76 * fold,
+            0.34 - 0.11 * fold,
+            8 * draw + 17 * S(0.49 + 0.02 * si, 0.614 + 0.02 * si) - 12 * S(0.705, 0.90),
+        )
+        # Move the contact around the wrist as the hand turns palm up.
+        # Match the wrist and thigh pads in CharacterDeformation.Carry.
+        grip = S(0.034, 0.236)
+        release = S(0.516 + 0.020 * si, 0.665 + 0.020 * si)
+        close = S(0.596 + 0.022 * si, 0.730 + 0.022 * si)
+        scoop = S(0.248, 0.383)
+        anchor = (
+            b.pos(wrist)
+            + Z * (-0.043 + 0.068 * scoop)
+            - Y * (0.008 + 0.046 * scoop)
+            - side * (0.056 - 0.037 * scoop + 0.022 * arc(0.226, 0.324, 0.405))
+        )
+        thigh = b.pos("Upper_Leg_" + sd).lerp(b.pos("Lower_Leg_" + sd), 0.57)
+        support = thigh - Y * 0.098 + side * 0.008
+        rest = shoulder + angle @ (side * 0.126 - Y * 0.421 + Z * 0.080)
+        free = shoulder + side * 0.244 - Y * 0.312 + Z * 0.229
+        target = rest.lerp(anchor, grip).lerp(free, release).lerp(support, close)
+
+        # Keep the elbows low through the pull. Uncurl one hand at a
+        # time and sweep outside the knees to cradle the thighs.
+        lift = S(0.245, 0.37)
+        cross = S(0.403, 0.49)
+        pole = (side * 0.10 - Z - Y * 0.17).lerp(-side * 0.095 - Y * 1.35 - Z * 0.55, lift)
+        pole = pole.lerp(side * 0.74 - Y * 1.35 - Z * 0.34, cross)
+        pole = pole.lerp(side * 1.42 + Z * 0.27 - Y * 0.29, release)
+        pole = pole.lerp(side * 0.77 + Z * 1.06 - Y * 0.48, close)
+        length = span(arm, elbow)
+        reach = span(elbow, wrist) + span(wrist, finger)
+        upper = joints(shoulder, target, pole, length, reach)
+        fore = target - shoulder - upper
+        helper.arm_pose(
+            sd,
+            si,
+            upper,
             fore,
-            side * (1 - 0.47 * closing) - Y * closing + Z * 0.23,
-            0.17 + 0.43 * grasp - 0.19 * handoff,
+            -10 - 98 * grip + 8 * scoop + 40 * release + 17 * close,
+            0.20 + 0.64 * grip - 0.67 * S(0.486 + 0.020 * si, 0.565 + 0.020 * si) + 0.43 * close,
         )
     # Remove root travel owned by the shared gameplay timeline.
     helper.hip = angle.inverted() @ helper.hip

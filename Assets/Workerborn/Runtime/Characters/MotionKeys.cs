@@ -55,11 +55,13 @@ namespace Workerborn
                 (here + (there - here) * Shift) * (1f - load);
         }
 
-        internal static float ForearmGrip(float phase) =>
-            Ramp(.22f, .25f, phase) - Ramp(.482f, .524f, phase);
+        // Both wrists stay supported through the shoulder roll. Change
+        // hands in sequence, reversing the same contacts on set-down.
+        internal static float ForearmGrip(float phase, bool left) =>
+            Ramp(.22f, .25f, phase) - (left ? Ramp(.494f, .530f, phase) : Ramp(.534f, .570f, phase));
 
         internal static float ShoulderContact(float phase, bool limp) =>
-            limp ? Ramp(.425f, .477f, phase) : Ramp(.55f, .70f, phase);
+            limp ? Ramp(.445f, .490f, phase) : Ramp(.55f, .70f, phase);
 
         internal static float ThighContact(float phase, bool limp, bool left) =>
             limp ? (left ? Ramp(.713f, .748f, phase) : Ramp(.755f, Seated, phase)) : Ramp(.65f, .80f, phase);

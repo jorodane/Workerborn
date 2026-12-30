@@ -33,9 +33,14 @@ namespace Workerborn.Tests
         public void BothForearmsAreHeldUntilTheShouldersTakeTheLoad()
         {
             Assert.That(MotionKeys.RescueYaw(0f), Is.EqualTo(-18f));
-            Assert.That(MotionKeys.ForearmGrip(0f), Is.Zero);
-            Assert.That(MotionKeys.ForearmGrip(.27f), Is.EqualTo(1f));
-            Assert.That(MotionKeys.ForearmGrip(.55f), Is.Zero);
+            foreach (bool left in new[] { true, false })
+            {
+                Assert.That(MotionKeys.ForearmGrip(0f, left), Is.Zero);
+                Assert.That(MotionKeys.ForearmGrip(.27f, left), Is.EqualTo(1f));
+                Assert.That(MotionKeys.ForearmGrip(.57f, left), Is.Zero);
+            }
+            Assert.That(MotionKeys.ForearmGrip(.532f, true), Is.Zero);
+            Assert.That(MotionKeys.ForearmGrip(.532f, false), Is.EqualTo(1f));
             Assert.That(MotionKeys.ThighContact(.75f, true, true), Is.EqualTo(1f));
             Assert.That(MotionKeys.ThighContact(.75f, true, false), Is.Zero);
             Assert.That(MotionKeys.RescueDuration(.3f, true), Is.GreaterThan(MotionKeys.RescueDuration(.8f, true)));
@@ -43,9 +48,10 @@ namespace Workerborn.Tests
             {
                 float phase = i / 1000f;
                 var elbows = MotionKeys.ShoulderContact(phase, true);
-                var grip = MotionKeys.ForearmGrip(phase);
                 if (phase >= .25f)
-                    Assert.That(Math.Max(grip, elbows), Is.EqualTo(1f), $"Lost support at {phase}");
+                    foreach (bool left in new[] { true, false })
+                        Assert.That(Math.Max(MotionKeys.ForearmGrip(phase, left), elbows), Is.EqualTo(1f),
+                            $"Lost support at {phase} (left={left})");
                 if (phase >= .29f) Assert.That(MotionKeys.RescueYaw(phase), Is.Zero);
                 if (phase <= .425f) Assert.That(elbows, Is.Zero);
                 if (phase < .55f) Assert.That(MotionKeys.ShoulderContact(phase, false), Is.Zero);
