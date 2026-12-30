@@ -127,7 +127,7 @@ namespace Workerborn
         internal void SamplePiggyback(float phase, bool limp)
         {
             if (back == null || actions == null || back.actions == null) return;
-            float settle = limp ? 135f / MotionKeys.RescueFrames : .82f;
+            float settle = limp ? MotionKeys.BothFeetDown : .82f;
             seatedWeight = MotionKeys.Ramp(settle, 1f, phase);
             limpPassenger = limp;
             var carry = limp ? back.actions.liftCarrierLimp : back.actions.liftCarrier;

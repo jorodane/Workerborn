@@ -9,6 +9,7 @@ import re
 import bpy
 import yaml
 from mathutils import Matrix, Vector
+from mathutils.geometry import convex_hull_2d
 
 ROOT = Path(__file__).resolve().parents[1] / "Assets/Workerborn"
 FOLDER = ROOT / "Models/Actions"
@@ -81,6 +82,24 @@ def check_joint_ranges(take, i, frame, bind):
         assert math.degrees(axis.angle(shin_axis)) < 2, (take, i, side, "shin twist")
 
 
+def add_rescue_markers(frame, bind):
+    # The takes contain bones only. Rotate P09 surface offsets from the
+    # bind pose so the heels follow the boots even when the toes point up.
+    def mark(name, bone, offset):
+        turn = frame[bone].to_quaternion() @ bind[bone].to_quaternion().inverted()
+        frame[name] = Matrix.Translation(frame[bone].translation + turn @ Vector(offset))
+
+    mark("Sternum", "Chest", (0, .061, .112))
+    mark("Skull", "Head", (0, .088, .004))
+    mark("LowBack", "Chest", (0, -.18, -.07))
+    mark("HighBack", "Chest", (0, .11, -.125))
+    for side, sign in (("L", -1), ("R", 1)):
+        mark("Heel_" + side, "Foot_" + side, (-sign * .005, -.092, -.043))
+        for end, z, width in (("Rear", -.036, .026), ("Ball", .111, .035)):
+            for edge in (-1, 1):
+                mark((side, end, edge), "Foot_" + side, (edge * width - sign * .005, -.092, z))
+
+
 def read_take(path):
     meta = yaml.safe_load(Path(str(path) + ".meta").read_text())
     importer = meta["ModelImporter"]
@@ -107,6 +126,7 @@ def read_take(path):
         names.append(socket)
     rescue = path.stem in ("LiftCarrierLimp", "LiftPassengerLimp")
     if rescue:
+        names.append("Chest")
         bind = {name: WORLD @ rig.matrix_world @ rig.data.bones[name].matrix_local @ LOCAL for name in names}
     frames = []
     for index in range(count + 1):
@@ -115,6 +135,7 @@ def read_take(path):
         assert all(math.isfinite(v) for m in frame.values() for row in m for v in row)
         if rescue:
             check_joint_ranges(path.stem, index, frame, bind)
+            add_rescue_markers(frame, bind)
         if frames:
             for name in JOINTS:
                 assert (frame[name].translation - frames[-1][name].translation).length < .25, (path.name, name, index)
@@ -247,6 +268,40 @@ def check_rescue_frame(i, carrier, passenger):
             assert palm.y > .22 and palm.dot(contact.normalized()) > .82, (i, side, "thigh support")
 
 
+def body_center(pose):
+    # Approximate adult segment masses. Both P09 characters use the same
+    # proportions. A hip midpoint alone misses the load of the trailing legs.
+    center = .497 * pose["Hips"].lerp(pose["Neck"], .5) + .081 * pose["Neck"].lerp(pose["Skull"], .78)
+    for side in "LR":
+        for start, end, fraction, mass in (
+            ("Arm_", "forearm_", .436, .028),
+            ("forearm_", "hand_", .43, .016),
+            ("hand_", "finger_middle_proximal_", .78, .006),
+            ("Upper_Leg_", "Lower_Leg_", .433, .1),
+            ("Lower_Leg_", "Foot_", .433, .0465),
+            ("Foot_", "Toes_", .5, .0145),
+        ):
+            center += mass * pose[start + side].lerp(pose[end + side], fraction)
+    return center
+
+
+def check_balance(i, carrier, passenger):
+    # Count only the planted parts of the carrier's boots. Include the
+    # lateral transfer between steps, even when one whole sole is in the air.
+    soles = [carrier[side, end, edge] for side in "LR" for end in ("Rear", "Ball") for edge in (-1, 1)]
+    points = [p.xz for p in soles if p.y < .018]
+    assert len(points) >= 3, (i, "no planted boot")
+    hull = [points[k] for k in convex_hull_2d(points)]
+    inside = sum(hull, Vector((0, 0))) / len(hull)
+    a, b = body_center(carrier).xz, body_center(passenger).xz
+    for ratio in (.75, 1., 1.25):
+        load = (a + ratio * b) / (1 + ratio)
+        for start, end in zip(hull, hull[1:] + hull[:1]):
+            edge = (end - start).normalized()
+            inward = math.copysign(1, edge.cross(inside - start))
+            assert inward * edge.cross(load - start) > 0, (i, ratio, "load outside planted soles")
+
+
 def check_sling(a, b):
     poses = [sling_space(i, h, p) for i, (h, p) in enumerate(zip(a, b))]
 
@@ -263,7 +318,7 @@ def check_sling(a, b):
         assert helper(i, "Lower_Leg_L").y < .1
         assert rider(i, "Foot_L").x < helper(i, "Foot_R").x < rider(i, "Foot_R").x
         assert helper(i, "Arm_R").z < helper(i, "Arm_L").z - .1
-    for i in range(26, 127):
+    for i in range(26, 130):
         assert (helper(i, "Foot_R") - helper(26, "Foot_R")).length < .005, (i, "right pivot")
     # Stack the loaded knee above the planted ankle until the pivot.
     # The neck advances toward the patient, past the kneeling hip.
@@ -289,16 +344,32 @@ def check_sling(a, b):
         drift = rider(i, "Hips") - rider(0, "Hips")
         assert math.hypot(drift.x, drift.z) < .01 and rider(i, "Upper_Leg_L").y < .14, (i, "hip roll")
 
-    # 3.5 ducks under a rising arm with the pelvis still down. At 4.5
-    # BOTH chests descend while the right elbow stays on the shoulder.
+    # Duck under the arm, clear the shin, then sink to meet the patient.
+    # The patient should not have to lift their seat to reach the back.
     assert rider(62, "Hips").y < .16 and rider(62, "Head").y > .45
-    # Stay low through the turn, then rise with the passenger at frame 76.
-    assert helper(62, "Neck").y < min(helper(i, "Neck").y for i in (55, 76)) - .10
-    assert helper(70, "Neck").y < helper(76, "Neck").y - .05
-    assert helper(83, "Hips").y < helper(77, "Hips").y - .07
-    assert helper(83, "Neck").y < helper(78, "Neck").y - .075
-    assert helper(83, "Neck").y < helper(104, "Neck").y - .035
-    assert rider(83, "Neck").y < rider(78, "Neck").y - .025
+    assert helper(62, "Neck").y < helper(55, "Neck").y - .09
+    assert helper(78, "Neck").y < helper(70, "Neck").y - .10
+    assert helper(78, "Hips").y < helper(70, "Hips").y - .16
+    assert helper(80, "Neck").y < helper(104, "Neck").y - .035
+    for i in range(63, 79):
+        assert rider(i, "Hips").y < .16, (i, "premature hip lift")
+
+    # The sternum first meets the lower back, then travels up the moving
+    # back as the pelvis follows. Check the whole slide, including descent.
+    for i in range(76, len(poses)):
+        low = helper(i, "LowBack")
+        back = helper(i, "HighBack") - low
+        chest = rider(i, "Sternum") - low
+        along = max(0, min(1, chest.dot(back) / back.length_squared))
+        assert (chest - along * back).length < .04, (i, "chest off back")
+        if i == 76:
+            assert along < .2, "first contact too high"
+        if i >= 90:
+            assert along > .45, (i, "weight still below shoulder blades")
+    for i in range(79, 91):
+        lift = rider(i, "Hips").y - rider(i-1, "Hips").y
+        assert 0 < lift < .05, (i, "hip transfer", lift)
+    assert rider(90, "Hips").y > .4
     assert rider(83, "forearm_L").x < helper(83, "Arm_L").x - .12
     # Weight comes onto the back before the second grip. The free wrist
     # swings past the shoulder while the helper's hand stays out in front.
@@ -309,10 +380,29 @@ def check_sling(a, b):
     assert all(free_wrist(i + 1) > free_wrist(i) for i in range(76, 85))
     for i in range(83, 93):
         assert helper(i, "Neck").z - helper(i, "Hips").z > .20, (i, "lean into load")
-        chest = rider(i, "UpperChest") - helper(i, "UpperChest")
-        assert chest.y > .085 and chest.z < -.12 and .18 < chest.length < .24, (i, "chest on back")
         assert free_wrist(i) > .145, (i, "wrist not through")
-    assert rider(106, "Foot_R").y > rider(106, "Foot_L").y + .08
+
+    # The initial knee roll briefly props up the right leg. After that
+    # both heels slide along the mat until their respective thigh grips.
+    for side, support in (("R", 106), ("L", 121)):
+        heel = "Heel_" + side
+        for i in range(support + 1):
+            if side == "R" and 29 <= i < 62:
+                continue
+            assert -.005 < rider(i, heel).y < .03, (i, side, "loose heel off mat")
+        travel = rider(support, heel) - rider(90, heel)
+        assert math.hypot(travel.x, travel.z) > .10, (side, "heel stuck in place")
+        assert rider(support + 8, heel).y > .07, (side, "leg not gathered")
+    assert rider(116, "Lower_Leg_R").y > rider(116, "Lower_Leg_L").y + .09
+    # Stay folded over the knees while gathering the legs. Let the
+    # second hand take the load before straightening the trunk.
+    for i in range(88, len(poses)):
+        check_balance(i, *poses[i][:2])
+    for i in range(106, 122):
+        trunk = helper(i, "Neck") - helper(i, "Hips")
+        assert trunk.z > .8 * trunk.y, (i, "stood up before both thigh grips")
+    assert helper(124, "Foot_L").y > .12 and helper(124, "Foot_R").y < .11
+    assert helper(134, "Foot_R").y > .12 and helper(134, "Foot_L").y < .11
     assert rider(144, "Hips").y > .99
 
     for i, (carrier, passenger) in enumerate(zip(a, b)):

@@ -26,6 +26,8 @@ namespace Workerborn
         internal const float RescueSpacing = .38f;
         internal const float EntrySide = -.56f;
         internal const float Seated = 121f / RescueFrames;
+        internal const float LeftFootDown = 128f / RescueFrames;
+        internal const float BothFeetDown = 139f / RescueFrames;
         internal static float Sling(float start, float end, float phase) =>
             Ramp(start / RescueFrames, end / RescueFrames, phase);
 
@@ -33,8 +35,10 @@ namespace Workerborn
         // the far wrist is supported, then pivot the entire stance under it.
         internal static float RescueYaw(float phase) => 103f * (1f - Sling(56, 79, phase));
         internal static float GroundPoseBlend(float phase) => Sling(3, 25, phase);
+        // Keep the pair at mat height while the passenger's loose heel
+        // slides. Both thighs must be supported before the standing load.
         internal static float RescueSnowLoad(float phase) =>
-            1f - Sling(12, 29, phase) + Sling(106, 135, phase);
+            1f - Sling(12, 29, phase) + Ramp(Seated, 135f / RescueFrames, phase);
 
         // The outside boot crosses above the patient's leg before planting.
         // Pulling it down to the soil here would twist the kneeling hip.
@@ -47,8 +51,10 @@ namespace Workerborn
 
             internal RescueStance(float phase)
             {
-                float left = Sling(1, 12, phase) - Sling(105, 124, phase);
-                float right = Sling(8, 25, phase) - Sling(126, 138, phase);
+                // Keep the wide stance through the forward lean. The left
+                // boot lands under the load before the right pivot moves.
+                float left = Sling(1, 12, phase) - Ramp(119f / RescueFrames, LeftFootDown, phase);
+                float right = Sling(8, 25, phase) - Ramp(129f / RescueFrames, BothFeetDown, phase);
                 Shift = (left + right) * .5f;
                 Split = (left - right) * .5f;
                 Seat = new Passenger(phase, true).Seat;
@@ -59,7 +65,7 @@ namespace Workerborn
                 (here + (there - here) * Shift) * (1f - load);
         }
 
-        // The right elbow carries the dip at 83. Let the free arm swing
+        // The right elbow carries the first load. Let the free arm swing
         // past the shoulder before the helper cups the left wrist.
         internal static float ForearmGrip(float phase, bool left) => left
             ? Sling(83, 88, phase) - Sling(99, 104, phase)

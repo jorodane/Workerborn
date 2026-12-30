@@ -47,8 +47,10 @@ namespace Workerborn.Tests
             Assert.That(MotionKeys.ShoulderContact(At(92), true, true), Is.Zero);
             Assert.That(MotionKeys.ShoulderContact(At(98), true, true), Is.EqualTo(1f));
             Assert.That(MotionKeys.ForearmGrip(At(104), true), Is.Zero);
-            Assert.That(MotionKeys.ThighContact(At(108), true, false), Is.EqualTo(1f));
-            Assert.That(MotionKeys.ThighContact(At(108), true, true), Is.Zero);
+            Assert.That(MotionKeys.ThighContact(At(101), true, false), Is.Zero);
+            Assert.That(MotionKeys.ThighContact(At(106), true, false), Is.EqualTo(1f));
+            Assert.That(MotionKeys.ThighContact(At(116), true, true), Is.Zero);
+            Assert.That(MotionKeys.ThighContact(At(121), true, true), Is.EqualTo(1f));
             Assert.That(MotionKeys.RescueDuration(At(50), true), Is.GreaterThan(MotionKeys.RescueDuration(.8f, true)));
             foreach (bool left in new[] { true, false })
             {
@@ -93,6 +95,9 @@ namespace Workerborn.Tests
             Assert.That(At(71), Is.Zero);
             Assert.That(At(78), Is.InRange(.01f, .99f));
             Assert.That(At(80), Is.EqualTo(1f));
+            Assert.That(MotionKeys.RescueSnowLoad(MotionKeys.Seated), Is.Zero);
+            Assert.That(MotionKeys.RescueSnowLoad(128f / MotionKeys.RescueFrames), Is.InRange(.01f, .99f));
+            Assert.That(MotionKeys.RescueSnowLoad(135f / MotionKeys.RescueFrames), Is.EqualTo(1f));
             for (int i = 0; i <= 1000; ++i)
             {
                 float t = i / 1000f;
@@ -102,7 +107,10 @@ namespace Workerborn.Tests
                 float rise = (there - here) * (1f - load);
                 float pelvis = here - here * load + rise * stance.Shift;
                 Assert.That(pelvis - stance.LegReach(here, there, load), Is.EqualTo(0f).Within(.00001f));
-                if (t >= 29f / MotionKeys.RescueFrames && t <= 105f / MotionKeys.RescueFrames)
+                // The return steps and the standing load have distinct timing.
+                if (t >= 29f / MotionKeys.RescueFrames && t <= MotionKeys.Seated)
+                    Assert.That(load, Is.Zero);
+                if (t >= 29f / MotionKeys.RescueFrames && t <= 119f / MotionKeys.RescueFrames)
                     Assert.That(pelvis, Is.EqualTo(there).Within(.00001f));
             }
         }
@@ -119,12 +127,16 @@ namespace Workerborn.Tests
                 float t = i / 1000f;
                 var stance = new MotionKeys.RescueStance(t);
                 if (t <= 8f / MotionKeys.RescueFrames) Assert.That(stance.Shift - stance.Split, Is.Zero);
-                if (t >= .20f && t <= 105f / MotionKeys.RescueFrames)
+                if (t >= .20f && t <= 119f / MotionKeys.RescueFrames)
                 {
                     Assert.That(stance.Shift, Is.EqualTo(1f));
                     Assert.That(stance.Split, Is.Zero);
                 }
-                if (t >= 138f / MotionKeys.RescueFrames) Assert.That(stance.Shift, Is.Zero);
+                if (t >= .20f && t <= 129f / MotionKeys.RescueFrames)
+                    Assert.That(stance.Shift - stance.Split, Is.EqualTo(1f).Within(.00001f));
+                if (t >= 128f / MotionKeys.RescueFrames)
+                    Assert.That(stance.Shift + stance.Split, Is.Zero);
+                if (t >= 139f / MotionKeys.RescueFrames) Assert.That(stance.Shift, Is.Zero);
                 // The FBX cancels its 38 cm root spacing as gameplay roots merge.
                 float passenger = (MotionKeys.RescueSpacing - distance) * (1f - stance.Seat)
                     + approach * stance.SharedStep;

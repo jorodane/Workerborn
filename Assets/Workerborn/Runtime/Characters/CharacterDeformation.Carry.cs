@@ -166,11 +166,16 @@ namespace Workerborn
                     var padPosition = shoulder.TransformPoint(shoulderPoint);
                     if (limp)
                     {
-                        // The right shoulder takes the dip first. Do not cache
-                        // the twisted clavicle until both actors are seated.
-                        float roll = 1f - MotionKeys.Sling(103, 121, phase);
-                        padPosition -= facing * new Vector3(side * .008f, left ? .014f : .017f, .035f)
-                            * (roll * helper.HeightFactor);
+                        var roll = new Vector3(side * .008f, left ? .014f : .017f, .035f)
+                            * (1f - MotionKeys.Sling(103, 121, phase));
+                        if (!left)
+                        {
+                            // The elbow first rests low on the rear of the shoulder.
+                            // Let it roll over the top as the hips leave the mat.
+                            roll.y += .042f * (1f - MotionKeys.Sling(76, 82, phase));
+                            roll.z += .047f * (1f - MotionKeys.Sling(82, 90, phase));
+                        }
+                        padPosition -= facing * (roll * helper.HeightFactor);
                     }
                     rider.Reach(collar, upper, elbow, padPosition, elbow.rotation, shoulderWeight,
                         limp ? ReachMode.RestElbow : ReachMode.FixedEnd);

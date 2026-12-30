@@ -62,7 +62,11 @@ namespace Workerborn
         internal void AlignRideVisual(float phase)
         {
             if (passengerVisual != null) passengerVisual.localPosition = passengerVisualBase;
-            float weight = limpPassenger ? MotionKeys.Sling(119, 135, phase) : MotionKeys.Ramp(.50f, .65f, phase);
+            // The passenger follows the bent back in the paired take. Apply
+            // the upright riding offset only after the first return step.
+            float weight = limpPassenger
+                ? MotionKeys.Ramp(MotionKeys.LeftFootDown, MotionKeys.BothFeetDown, phase)
+                : MotionKeys.Ramp(.50f, .65f, phase);
             if (weight <= 0f || back == null || !HasRideBones || !back.HasRideBones) return;
             if (passengerVisual == null)
             {
