@@ -39,7 +39,7 @@ namespace Workerborn
         // The outside boot crosses above the patient's leg before planting.
         // Pulling it down to the soil here would twist the kneeling hip.
         internal static float OutsideBootLoad(float phase) =>
-            1f - Sling(54, 65, phase) + Sling(72, 85, phase);
+            1f - Sling(54, 63, phase) + Sling(71, 80, phase);
 
         internal readonly struct RescueStance
         {
@@ -59,14 +59,18 @@ namespace Workerborn
                 (here + (there - here) * Shift) * (1f - load);
         }
 
-        // The right elbow lands before the second dip at 83. Keep that
-        // contact while the other arm crosses and the hands change jobs.
+        // The right elbow carries the dip at 83. Let the free arm swing
+        // past the shoulder before the helper cups the left wrist.
         internal static float ForearmGrip(float phase, bool left) => left
-            ? Sling(75, 81, phase) - Sling(97, 102, phase)
+            ? Sling(83, 88, phase) - Sling(99, 104, phase)
             : Sling(44, 47, phase) - Sling(82, 87, phase);
 
+        // Measured forward of the receiving shoulder in P09 metres. Body
+        // proportions can delay the crossing even at the same clip time.
+        internal static float IncomingWrist(float forward) => Ramp(.04f, .13f, forward);
+
         internal static float ShoulderContact(float phase, bool limp, bool left) =>
-            limp ? (left ? Sling(91, 96, phase) : Sling(74, 79, phase)) : Ramp(.55f, .70f, phase);
+            limp ? (left ? Sling(92, 98, phase) : Sling(74, 79, phase)) : Ramp(.55f, .70f, phase);
 
         internal static float ThighContact(float phase, bool limp, bool left) =>
             limp ? (left ? Sling(116, 121, phase) : Sling(101, 106, phase)) : Ramp(.65f, .80f, phase);

@@ -57,6 +57,13 @@ def check_joint_ranges(take, i, frame, bind):
 
     for side, sign in (("L", -1), ("R", 1)):
         arm = "Arm_" + side
+        if take == "LiftCarrierLimp" and side == "L" and 59 <= i <= 96:
+            # The helper turns through the pickup. Project into the moving
+            # chest plane to detect an elbow reaching behind the back.
+            forward = delta("UpperChest") @ Vector((0, 0, 1))
+            for bone, depth in (("forearm_L", .035), ("hand_L", .105)):
+                reach = frame[bone].translation - frame[arm].translation
+                assert reach.dot(forward) > depth, (take, i, bone, "reaching back")
         neutral = Matrix.Rotation(sign * math.pi / 2, 3, "Z").to_quaternion()
         check_angles(arm, delta("UpperChest").inverted() @ delta(arm) @ neutral,
                      ((-48, 147), (-18, 78), (-100, 70)))
@@ -221,7 +228,7 @@ def check_rescue_frame(i, carrier, passenger):
             i, side, "own knee")
         assert gap(a[fore], a[wrist], b["Upper_Leg_" + side], b["Lower_Leg_" + side]) > .095, (
             i, side, "forearm through patient's thigh")
-        start, release, shoulder, support = (81, 97, 94, 121) if side == "L" else (47, 82, 77, 106)
+        start, release, shoulder, support = (88, 99, 98, 121) if side == "L" else (47, 82, 77, 106)
         if start <= i <= release:
             assert gap(a[wrist], a[finger], b["Upper_Leg_" + side], b["Lower_Leg_" + side]) > .12, (
                 i, side, "hand inside patient's thigh")
@@ -258,6 +265,12 @@ def check_sling(a, b):
         assert helper(i, "Arm_R").z < helper(i, "Arm_L").z - .1
     for i in range(26, 127):
         assert (helper(i, "Foot_R") - helper(26, "Foot_R")).length < .005, (i, "right pivot")
+    # Stack the loaded knee above the planted ankle until the pivot.
+    # The neck advances toward the patient, past the kneeling hip.
+    for i in range(25, 63):
+        shin = helper(i, "Lower_Leg_R") - helper(i, "Foot_R")
+        assert math.degrees(shin.angle(Vector((0, 1, 0)))) < 6, (i, "right shin")
+        assert helper(i, "Neck").x - helper(i, "Hips").x > .15, (i, "side entry lean")
     # The outside leg steps over the patient's shin and lands on the
     # foot. A second kneel here would twist the planted hip.
     assert helper(68, "Foot_L").y > .25 and helper(68, "Lower_Leg_L").y > .2
@@ -279,12 +292,26 @@ def check_sling(a, b):
     # 3.5 ducks under a rising arm with the pelvis still down. At 4.5
     # BOTH chests descend while the right elbow stays on the shoulder.
     assert rider(62, "Hips").y < .16 and rider(62, "Head").y > .45
-    assert helper(62, "Neck").y < min(helper(i, "Neck").y for i in (55, 70)) - .10
+    # Stay low through the turn, then rise with the passenger at frame 76.
+    assert helper(62, "Neck").y < min(helper(i, "Neck").y for i in (55, 76)) - .10
+    assert helper(70, "Neck").y < helper(76, "Neck").y - .05
     assert helper(83, "Hips").y < helper(77, "Hips").y - .07
     assert helper(83, "Neck").y < helper(78, "Neck").y - .075
     assert helper(83, "Neck").y < helper(104, "Neck").y - .035
     assert rider(83, "Neck").y < rider(78, "Neck").y - .025
     assert rider(83, "forearm_L").x < helper(83, "Arm_L").x - .12
+    # Weight comes onto the back before the second grip. The free wrist
+    # swings past the shoulder while the helper's hand stays out in front.
+    def free_wrist(i):
+        return rider(i, "hand_L").z - helper(i, "Arm_L").z
+
+    assert free_wrist(76) < -.08 and abs(free_wrist(79)) < .045
+    assert all(free_wrist(i + 1) > free_wrist(i) for i in range(76, 85))
+    for i in range(83, 93):
+        assert helper(i, "Neck").z - helper(i, "Hips").z > .20, (i, "lean into load")
+        chest = rider(i, "UpperChest") - helper(i, "UpperChest")
+        assert chest.y > .085 and chest.z < -.12 and .18 < chest.length < .24, (i, "chest on back")
+        assert free_wrist(i) > .145, (i, "wrist not through")
     assert rider(106, "Foot_R").y > rider(106, "Foot_L").y + .08
     assert rider(144, "Hips").y > .99
 

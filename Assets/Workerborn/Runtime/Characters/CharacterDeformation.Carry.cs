@@ -176,22 +176,27 @@ namespace Workerborn
                         limp ? ReachMode.RestElbow : ReachMode.FixedEnd);
                 }
 
-                if (grip > 0f && hand != null && palm != null && elbow != null && riderHand != null)
+                if (grip > 0f && arm != null && hand != null && palm != null && elbow != null && riderHand != null)
                 {
                     // Wrist pads are authored in the patient's frame. Using
                     // the turning helper here would wind up the forearm.
                     Vector3 pad;
                     if (left)
                     {
-                        pad = Vector3.Lerp(new Vector3(-.032f, -.056f, .019f),
-                            new Vector3(-.038f, -.04f, .048f), MotionKeys.Sling(81, 91, phase));
+                        // By this point the pivot is complete. Catch a wrist
+                        // that has swung ahead, never pull the shoulder back
+                        // to chase one still behind the helper.
+                        float forward = Vector3.Dot(riderHand.position - arm.position, facing * Vector3.forward);
+                        grip *= MotionKeys.IncomingWrist(forward / helper.HeightFactor);
+                        pad = Vector3.Lerp(new Vector3(-.038f, -.052f, .02f),
+                            new Vector3(-.043f, -.037f, .039f), MotionKeys.Sling(86, 98, phase));
                     }
                     else
                     {
-                        pad = Vector3.Lerp(new Vector3(-.056f, -.022f, -.042f),
-                            new Vector3(-.042f, -.055f, -.022f), MotionKeys.Sling(44, 53, phase));
-                        pad = Vector3.Lerp(pad, new Vector3(.039f, -.062f, .008f), MotionKeys.Sling(53, 64, phase));
-                        pad = Vector3.Lerp(pad, new Vector3(.057f, -.032f, .027f), MotionKeys.Sling(64, 80, phase));
+                        pad = Vector3.Lerp(new Vector3(-.063f, -.015f, -.034f),
+                            new Vector3(-.042f, -.052f, -.024f), MotionKeys.Sling(44, 53, phase));
+                        pad = Vector3.Lerp(pad, new Vector3(.04f, -.063f, .011f), MotionKeys.Sling(53, 63, phase));
+                        pad = Vector3.Lerp(pad, new Vector3(.058f, -.031f, .026f), MotionKeys.Sling(65, 80, phase));
                     }
                     var contact = riderHand.position + Quaternion.LookRotation(helper.footingWorker.RescueForward)
                         * pad * rider.HeightFactor;

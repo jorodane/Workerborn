@@ -41,7 +41,12 @@ namespace Workerborn.Tests
             Assert.That(MotionKeys.ForearmGrip(At(62), true), Is.Zero);
             Assert.That(MotionKeys.ShoulderContact(At(83), true, false), Is.EqualTo(1f));
             Assert.That(MotionKeys.ShoulderContact(At(83), true, true), Is.Zero);
-            Assert.That(MotionKeys.ForearmGrip(At(83), true), Is.EqualTo(1f));
+            Assert.That(MotionKeys.ForearmGrip(At(83), true), Is.Zero);
+            Assert.That(MotionKeys.ForearmGrip(At(85), true), Is.InRange(.01f, .99f));
+            Assert.That(MotionKeys.ForearmGrip(At(88), true), Is.EqualTo(1f));
+            Assert.That(MotionKeys.ShoulderContact(At(92), true, true), Is.Zero);
+            Assert.That(MotionKeys.ShoulderContact(At(98), true, true), Is.EqualTo(1f));
+            Assert.That(MotionKeys.ForearmGrip(At(104), true), Is.Zero);
             Assert.That(MotionKeys.ThighContact(At(108), true, false), Is.EqualTo(1f));
             Assert.That(MotionKeys.ThighContact(At(108), true, true), Is.Zero);
             Assert.That(MotionKeys.RescueDuration(At(50), true), Is.GreaterThan(MotionKeys.RescueDuration(.8f, true)));
@@ -53,7 +58,7 @@ namespace Workerborn.Tests
                 {
                     float phase = i / 1000f;
                     float elbow = MotionKeys.ShoulderContact(phase, true, left);
-                    if (phase >= At(left ? 81 : 47))
+                    if (phase >= At(left ? 88 : 47))
                         Assert.That(Math.Max(MotionKeys.ForearmGrip(phase, left), elbow), Is.EqualTo(1f),
                             $"Lost support at {phase} (left={left})");
                     if (phase < .55f) Assert.That(MotionKeys.ShoulderContact(phase, false, left), Is.Zero);
@@ -67,6 +72,15 @@ namespace Workerborn.Tests
             }
         }
 
+        [Test]
+        public void LeftWristMustSwingPastTheShoulderBeforeItCanBeCaught()
+        {
+            Assert.That(MotionKeys.IncomingWrist(-.16f), Is.Zero);
+            Assert.That(MotionKeys.IncomingWrist(0f), Is.Zero);
+            Assert.That(MotionKeys.IncomingWrist(.08f), Is.InRange(.01f, .99f));
+            Assert.That(MotionKeys.IncomingWrist(.16f), Is.EqualTo(1f));
+        }
+
         [TestCase(0f, .42f)]
         [TestCase(.42f, 0f)]
         [TestCase(.42f, .42f)]
@@ -75,10 +89,10 @@ namespace Workerborn.Tests
             float At(int frame) => MotionKeys.OutsideBootLoad(frame / MotionKeys.RescueFrames);
             Assert.That(At(54), Is.EqualTo(1f));
             Assert.That(At(60), Is.InRange(.01f, .99f));
-            Assert.That(At(65), Is.Zero);
-            Assert.That(At(70), Is.Zero);
+            Assert.That(At(63), Is.Zero);
+            Assert.That(At(71), Is.Zero);
             Assert.That(At(78), Is.InRange(.01f, .99f));
-            Assert.That(At(85), Is.EqualTo(1f));
+            Assert.That(At(80), Is.EqualTo(1f));
             for (int i = 0; i <= 1000; ++i)
             {
                 float t = i / 1000f;
