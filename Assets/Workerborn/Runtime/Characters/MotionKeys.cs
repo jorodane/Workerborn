@@ -21,18 +21,53 @@ namespace Workerborn
             return x * x * (3 - 2 * x);
         }
 
-        // LiftCarrierLimp is authored relative to a helper pivoting on one
-        // knee. LiftPassengerLimp stays in the final travel frame throughout.
-        internal static float RescueYaw(float phase) => -160f * (1f - Ramp(.425f, .716f, phase));
+        // LiftCarrierLimp and LiftPassengerLimp share one reversible clock.
+        // The feet face out of the carry before either arm takes any load.
+        internal const float RescueSpacing = .38f;
+        internal const float Seated = .79f;
+        internal static float RescueYaw(float phase) => -18f * (1f - Ramp(.06f, .29f, phase));
 
-        internal static float BackSupport(float phase) =>
-            Ramp(.17f, .255f, phase) - Ramp(.42f, .54f, phase);
+        internal static float GroundPoseBlend(float phase) => Ramp(.018f, .204f, phase);
+
+        // Let the first boot clear the resting legs before raising the torso.
+        internal static float RescueSnowLoad(float phase) =>
+            1f - Ramp(.08f, .246f, phase) + Ramp(.735f, .94f, phase);
+
+        // Match the two footfalls in the P09 take. Keep both feet planted
+        // at the patient until the thighs have been gathered.
+        internal readonly struct RescueStance
+        {
+            internal readonly float Shift, Split, Seat, SharedStep;
+
+            internal RescueStance(float phase)
+            {
+                float left = Ramp(.008f, .112f, phase) - Ramp(.734f, .835f, phase);
+                float right = Ramp(.085f, .196f, phase) - Ramp(.840f, .941f, phase);
+                Shift = (left + right) * .5f;
+                Split = (left - right) * .5f;
+                Seat = new Passenger(phase, true).Seat;
+                SharedStep = Math.Max(0f, Shift + Seat - 1f);
+            }
+
+            // Only the torso rises to meet a patient lying on the powder.
+            // The remaining vertical reach belongs to the legs.
+            internal float LegReach(float here, float there, float load) =>
+                (here + (there - here) * Shift) * (1f - load);
+        }
+
+        internal static float ForearmGrip(float phase) =>
+            Ramp(.22f, .25f, phase) - Ramp(.482f, .524f, phase);
 
         internal static float ShoulderContact(float phase, bool limp) =>
-            limp ? Ramp(.69f, .78f, phase) : Ramp(.55f, .70f, phase);
+            limp ? Ramp(.425f, .477f, phase) : Ramp(.55f, .70f, phase);
 
-        internal static float ThighContact(float phase, bool limp) =>
-            limp ? Ramp(.75f, .84f, phase) : Ramp(.65f, .80f, phase);
+        internal static float ThighContact(float phase, bool limp, bool left) =>
+            limp ? (left ? Ramp(.713f, .748f, phase) : Ramp(.755f, Seated, phase)) : Ramp(.65f, .80f, phase);
+
+        // Leave time to lower the shoulders and head after the pelvis lands.
+        internal static float RescueDuration(float phase, bool lowering) =>
+            lowering ? 2.8f + 1.15f * (Ramp(.21f, .278f, phase) - Ramp(.42f, .50f, phase)) : 3f;
+
         internal readonly struct Passenger
         {
             internal readonly float Approach, Turn, Seat;
@@ -40,8 +75,8 @@ namespace Workerborn
             internal Passenger(float phase, bool limp)
             {
                 Approach = limp ? 0 : Ramp(.038f, .328f, phase);
-                Turn = limp ? Ramp(.18f, .36f, phase) : Ramp(.002f, .283f, phase);
-                Seat = limp ? Ramp(.44f, .735f, phase) : Ramp(.353f, .624f, phase);
+                Turn = limp ? GroundPoseBlend(phase) : Ramp(.002f, .283f, phase);
+                Seat = limp ? Ramp(.49f, Seated, phase) : Ramp(.353f, .624f, phase);
             }
         }
     }

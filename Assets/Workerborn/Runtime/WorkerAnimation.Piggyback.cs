@@ -8,6 +8,7 @@ namespace Workerborn
         private WorkerAnimation back;
         private GroundPose beforeRide;
         private AnimationClip restingClip;
+        internal Vector3 RestingHipOffset => beforeRide?.hipOffset ?? Vector3.zero;
         // Preserve the actual resting (or standing) pose in the actor's frame.
         // A new landing only changes the frame's origin and yaw. The preview,
         // lift and descent therefore all agree about where the head will be.
@@ -90,7 +91,7 @@ namespace Workerborn
                 ? clips[RestInput].GetAnimationClip() : null;
             beforeRide = humanoid && rig != null ? new GroundPose(this) : null;
 #if !UNITY_SERVER
-            deformation?.PairCarry(back?.deformation, beforeRide?.hipOffset ?? Vector3.zero);
+            deformation?.PairCarry(back?.deformation);
 #endif
             ClearGaze();
             // Keep the actual ground clip under the transfer, including a forward fall.
@@ -137,7 +138,7 @@ namespace Workerborn
             // Both layers contain the same arm keys. Keep them at full weight as
             // the lower body blends out, so idle cannot briefly pull down the hands.
             back.SampleInteraction(carry, phase, phase >= settle ? 1f : 0f, upperOnly: true);
-            SampleInteraction(ride, phase, limp ? MotionKeys.Ramp(.174f, .317f, phase) : MotionKeys.Ramp(0, .08f, phase));
+            SampleInteraction(ride, phase, limp ? MotionKeys.GroundPoseBlend(phase) : MotionKeys.Ramp(0, .08f, phase));
         }
     }
 }

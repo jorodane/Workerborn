@@ -59,7 +59,7 @@ def read_take(path):
     names = list(JOINTS)
     if path.stem.startswith("Lift"):
         names += ["Arm_L", "forearm_R", "forearm_L", "finger_middle_proximal_L", "Lower_Leg_L",
-                  "UpperChest", "Neck", "Toes_L", "Toes_R"]
+                  "Upper_Leg_L", "UpperChest", "Neck", "Toes_L", "Toes_R"]
     if path.stem == "DaggerThrust":
         socket = "Weapon_Target_Hand_R"
         assert rig.pose.bones[socket].parent.name == "hand_R"
@@ -112,6 +112,46 @@ def check_chop(work, number, blade_direction):
     print(f"{work}: {path.stem}, impact {hit}/{count}")
 
 
+def check_rescue_frame(i, carrier, passenger):
+    # Compose the two separate gameplay roots before measuring contacts.
+    def ramp(start, end):
+        u = min(1, max(0, (i / 90 - start) / (end - start)))
+        return u * u * (3 - 2 * u)
+
+    yaw = Matrix.Rotation(math.radians(-18 * (1 - ramp(.06, .29))), 3, "Y")
+    offset = Vector((0, 0, -.38 * (1 - ramp(.49, .79))))
+    a = {k: yaw @ m.translation for k, m in carrier.items()}
+    b = {k: offset + m.translation for k, m in passenger.items()}
+
+    def gap(start, end, other, far):
+        # Closest points on finite segments, including parallel limbs.
+        u, v, w = end - start, far - other, start - other
+        uu, uv, vv = u.dot(u), u.dot(v), v.dot(v)
+        uw, vw = u.dot(w), v.dot(w)
+        s = min(1, max(0, (uv * vw - vv * uw) / max(1e-10, uu * vv - uv * uv)))
+        t = min(1, max(0, (vw + uv * s) / vv))
+        s = min(1, max(0, (uv * t - uw) / uu))
+        return (w + s * u - t * v).length
+
+    assert (a["Head"] - b["Head"]).length > .21, i
+    for side, sign in (("L", -1), ("R", 1)):
+        arm, fore, wrist, finger = (k + side for k in ("Arm_", "forearm_", "hand_", "finger_middle_proximal_"))
+        for other in "LR":
+            assert gap(a["Lower_Leg_" + side], a["Foot_" + side],
+                       b["Lower_Leg_" + other], b["Foot_" + other]) > .12, (i, side, other)
+        assert gap(a[fore], a[wrist], b[fore], b[wrist]) > .045, (i, side)
+        for pose in (a, b):
+            lower = pose[wrist] - pose[fore]
+            assert math.degrees(lower.angle(pose[finger] - pose[wrist])) < 35, (i, side, "wrist")
+            assert math.degrees(lower.angle(pose[fore] - pose[arm])) < 150, (i, side, "elbow")
+        if 22 <= i <= 36:
+            grip = b[wrist].lerp(b[fore], .18) + Vector((sign * .067, 0, 0))
+            assert (a[finger] - grip).length < .035, (i, side, "grip")
+        if i >= 68:
+            thigh = b["Upper_Leg_" + side].lerp(b["Lower_Leg_" + side], .53)
+            assert (a[finger] - thigh).length < .13 and a[finger].y < thigh.y, (i, side, "palm")
+
+
 def check_pair(takes, variant):
     rate, a = takes["LiftCarrier" + variant]
     other_rate, b = takes["LiftPassenger" + variant]
@@ -123,22 +163,23 @@ def check_pair(takes, variant):
         # rise about the planted pelvis before the helper takes their weight.
         assert len(a) == 91 and abs(rate - 30) < .01
         assert b[0]["Head"].translation.y < .18 and b[0]["Hips"].translation.y < .16
-        assert all((f["Hips"].translation - b[0]["Hips"].translation).length < .01 for f in b[:31])
+        assert all((f["Hips"].translation - b[0]["Hips"].translation).length < .01 for f in b[:42])
         assert b[43]["Head"].translation.y > .5 and b[43]["Hips"].translation.y < .19
-        assert a[23]["Hips"].translation.y < .36 and a[65]["Hips"].translation.y < .42
-        assert b[65]["Hips"].translation.y > .48 and b[87]["Hips"].translation.y > .99
+        assert b[54]["Hips"].translation.y < .18  # No lift while the hands change grips.
+        assert a[23]["Hips"].translation.y < .36 and a[65]["Hips"].translation.y < .32
+        assert .36 < b[65]["Hips"].translation.y < .44 and b[87]["Hips"].translation.y > .99
         for i, (carrier, passenger) in enumerate(zip(a, b)):
             # P09 toe joint sits 27 mm above the sole at rest. Keep support
             # through the turn, and clear the floor before tucking the heels.
             assert min(carrier["Toes_" + side].translation.y for side in "LR") < .05, i
             assert min(passenger["Foot_" + side].translation.y for side in "LR") > .08, i
             assert min(passenger["Toes_" + side].translation.y for side in "LR") > .02, i
-        facing = Matrix.Rotation(math.radians(-160), 3, "Y")
-        for i in range(22, 37):
-            # Undo the two gameplay root frames to check the support hand.
-            wrist = facing @ a[i]["hand_R"].translation
-            back = b[i]["UpperChest"].translation.lerp(b[i]["Neck"].translation, .38)
-            assert (wrist - (back + Vector((0, -.066, -.4)))).length < .035, (i, wrist, back)
+            check_rescue_frame(i, carrier, passenger)
+        for side in "LR":
+            for part in ("Arm_", "forearm_", "hand_"):
+                rotations = [frame[part + side].to_quaternion() for frame in a]
+                for i, (prev, current) in enumerate(zip(rotations, rotations[1:])):
+                    assert abs(prev.dot(current)) > math.cos(math.radians(35) / 2), (i, side, part)
         for name in ("Lower_Leg_L", "Lower_Leg_R", "Foot_L", "Foot_R"):
             for i in range(1, len(a)):
                 assert (a[i][name].translation - a[i - 1][name].translation).length < .13, (name, i)

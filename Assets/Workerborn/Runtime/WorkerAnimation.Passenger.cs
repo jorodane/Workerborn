@@ -62,7 +62,7 @@ namespace Workerborn
         internal void AlignRideVisual(float phase)
         {
             if (passengerVisual != null) passengerVisual.localPosition = passengerVisualBase;
-            float weight = limpPassenger ? MotionKeys.Ramp(.707f, .805f, phase) : MotionKeys.Ramp(.50f, .65f, phase);
+            float weight = limpPassenger ? MotionKeys.Ramp(.775f, .905f, phase) : MotionKeys.Ramp(.50f, .65f, phase);
             if (weight <= 0f || back == null || !HasRideBones || !back.HasRideBones) return;
             if (passengerVisual == null)
             {
@@ -80,7 +80,8 @@ namespace Workerborn
             var shoulders = local * (back.ShoulderCenter - ShoulderCenter);
             float scale = (Vector3.Distance(back.rideHip.position, back.ShoulderCenter) +
                 Vector3.Distance(rideHip.position, ShoulderCenter)) / (.31f * 2f);
-            var shift = Vector3.Lerp(hip, shoulders, .65f) + new Vector3(0f, .135f, -.20f) * scale;
+            var seat = limpPassenger ? new Vector3(0f, .116f, -.217f) : new Vector3(0f, .135f, -.20f);
+            var shift = Vector3.Lerp(hip, shoulders, .65f) + seat * scale;
             shift.x = hip.x; // Preserve the sideways lean of the resting head.
             shift.z = Mathf.Min(shift.z, Mathf.Min(hip.z - .17f * scale, shoulders.z - .165f * scale));
 

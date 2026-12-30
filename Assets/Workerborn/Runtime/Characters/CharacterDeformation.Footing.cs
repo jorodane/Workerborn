@@ -65,6 +65,15 @@ namespace Workerborn
             Change(hips, hips.parent.InverseTransformVector(Vector3.down * sink), Vector3.one);
         }
 
+        private void MoveFoot(bool left, Vector3 adjustment)
+        {
+            var foot = left ? leftFoot : rightFoot;
+            if (foot == null || adjustment.sqrMagnitude < .0000001f) return;
+            var thigh = HumanBone(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
+            var knee = HumanBone(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
+            Reach(thigh, knee, foot, foot.position + adjustment, foot.rotation, 1f);
+        }
+
         private void BindSoles()
         {
             ResetFooting();

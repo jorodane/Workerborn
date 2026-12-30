@@ -43,8 +43,8 @@ namespace Workerborn
             groundAnchor = person.transform.position;
             groundFacing = person.transform.rotation;
             person.CarriedUnconscious = unconscious || person.IsCollapsed;
-            PrepareCarryTurn();
             person.animationDriver?.BeginPiggyback(animationDriver);
+            PrepareCarryTurn();
             person.StandUpFromBed();
             person.animationDriver?.SamplePiggyback(0f, person.CarriedUnconscious);
             person.resumeNavigation = person.agent != null && person.agent.enabled;
@@ -65,17 +65,15 @@ namespace Workerborn
             var key = new MotionKeys.Passenger(Carrier.CarryPhase, CarriedUnconscious);
             var anchor = Carrier.groundAnchor;
             var toBack = Vector3.ProjectOnPlane(Carrier.transform.position - anchor, Vector3.up);
-            var facing = toBack.sqrMagnitude > .001f ? Quaternion.LookRotation(toBack) : Carrier.transform.rotation;
+            var facing = CarriedUnconscious ? Carrier.transferFacing :
+                toBack.sqrMagnitude > .001f ? Quaternion.LookRotation(toBack) : Carrier.transform.rotation;
             // Step within reach before transferring weight. Keep the landing
             // frame independent of the turning carrier until the feet lift.
             var stance = anchor + facing * Vector3.forward * (toBack.magnitude - .46f);
             var approach = Vector3.Lerp(anchor, stance, key.Approach);
             var turn = Quaternion.Slerp(Carrier.groundFacing, facing, key.Turn);
-            // Let the helper turn under the arms. Applying the helper's
-            // intermediate rotation to the patient would twist them twice.
-            var seatFacing = CarriedUnconscious
-                ? Quaternion.Slerp(facing, Carrier.transform.rotation, MotionKeys.Ramp(.716f, .768f, Carrier.CarryPhase))
-                : Carrier.transform.rotation;
+            // Both actors already face forward when their shoulders meet.
+            var seatFacing = Carrier.transform.rotation;
             transform.SetPositionAndRotation(Vector3.Lerp(approach, Carrier.transform.position, key.Seat),
                 Quaternion.Slerp(turn, seatFacing, key.Seat));
             animationDriver?.AlignRideVisual(Carrier.CarryPhase);
@@ -153,12 +151,14 @@ namespace Workerborn
             lowering = true;
         }
 
-        internal Vector3 GroundHip(Vector3 localHip, out Vector3 offset)
+        internal Vector3 GroundHip(out Vector3 offset)
         {
+            var localHip = Passenger.animationDriver?.RestingHipOffset ?? Vector3.zero;
             offset = Vector3.ProjectOnPlane(groundFacing * Vector3.Scale(localHip, Passenger.transform.lossyScale), Vector3.up);
             return groundAnchor + offset;
         }
 
+        internal Vector3 RescueGround => groundAnchor;
         internal Vector3 RescueForward => transferFacing * Vector3.forward;
 
         private Quaternion TransferRotation => Passenger.CarriedUnconscious
@@ -167,11 +167,16 @@ namespace Workerborn
 
         private void PrepareCarryTurn()
         {
-            var away = Vector3.ProjectOnPlane(StandingPosition - groundAnchor, Vector3.up);
-            transferFacing = away.sqrMagnitude > .001f ? Quaternion.LookRotation(away) : transform.rotation;
+            // Use the saved head-to-feet axis for both pickup and landing.
+            // Approaching from the side must not spin the patient on the mat.
+            var axis = Vector3.ProjectOnPlane(StandingPosition - groundAnchor, Vector3.up);
+            if (Passenger.CarriedUnconscious && Passenger.animationDriver != null &&
+                Passenger.animationDriver.LandingAxis(groundAnchor, groundFacing.eulerAngles.y, out var head, out var feet, out _))
+                axis = feet - head;
+            transferFacing = axis.sqrMagnitude > .001f ? Quaternion.LookRotation(axis) : transform.rotation;
             if (IsReplica) return;
             animationDriver?.SetGazeTarget(null);
-            // Begin beside a prone patient. For a standing rider turn away immediately.
+            // Complete the approach turn on both feet, before the loaded squat.
             PlanStandingTurn(TransferRotation * Vector3.forward);
             if (turnSteps > 0)
                 turnStepSeconds = Mathf.Min(turnStepSeconds, .54f / turnSteps);
@@ -384,7 +389,12 @@ namespace Workerborn
             if (ChangingCarry)
             {
                 bool limp = Passenger.CarriedUnconscious;
-                float duration = limp ? (lowering ? 2.7f : 3f) : (lowering ? 1.3f : 1.55f);
+                if (limp && !IsReplica && turnSteps > 0)
+                {
+                    AdvanceStandingTurn();
+                    return true;
+                }
+                float duration = limp ? MotionKeys.RescueDuration(CarryPhase, lowering) : (lowering ? 1.3f : 1.55f);
                 CarryPhase = Mathf.MoveTowards(CarryPhase, lowering ? 0f : 1f, Time.deltaTime / duration);
                 Passenger.animationDriver?.SamplePiggyback(CarryPhase, limp);
                 if (!IsReplica && turnSteps > 0) AdvanceStandingTurn();
