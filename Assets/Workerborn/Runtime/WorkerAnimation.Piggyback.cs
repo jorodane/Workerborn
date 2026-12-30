@@ -127,13 +127,16 @@ namespace Workerborn
         internal void SamplePiggyback(float phase, bool limp)
         {
             if (back == null || actions == null || back.actions == null) return;
-            float settle = limp ? .935f : .82f;
+            float settle = limp ? 135f / MotionKeys.RescueFrames : .82f;
             seatedWeight = MotionKeys.Ramp(settle, 1f, phase);
             limpPassenger = limp;
             var carry = limp ? back.actions.liftCarrierLimp : back.actions.liftCarrier;
             var ride = limp ? actions.liftPassengerLimp : actions.liftPassenger;
             float transfer = 1f - seatedWeight;
-            back.SampleInteraction(carry, phase, MotionKeys.Ramp(0, .105f, phase) * transfer);
+            // Finish blending out of idle before the right foot steps
+            // between the patient's legs, and keep it planted on release.
+            float enter = limp ? MotionKeys.Sling(0, 8, phase) : MotionKeys.Ramp(0, .105f, phase);
+            back.SampleInteraction(carry, phase, enter * transfer);
             // On the road the carrier's original walk owns the pelvis and both legs.
             // Both layers contain the same arm keys. Keep them at full weight as
             // the lower body blends out, so idle cannot briefly pull down the hands.

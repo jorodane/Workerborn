@@ -30,37 +30,39 @@ namespace Workerborn.Tests
         }
 
         [Test]
-        public void BothForearmsAreHeldUntilTheShouldersTakeTheLoad()
+        public void SideEntryLoadsTheRightShoulderBeforeTheLeftAndReleasesInReverse()
         {
-            Assert.That(MotionKeys.RescueYaw(0f), Is.EqualTo(-18f));
+            float At(int frame) => frame / MotionKeys.RescueFrames;
+            Assert.That(MotionKeys.RescueDuration(0f, false), Is.EqualTo(4.8f));
+            Assert.That(MotionKeys.RescueYaw(At(56)), Is.EqualTo(103f));
+            Assert.That(MotionKeys.RescueYaw(At(68)), Is.InRange(35f, 65f));
+            Assert.That(MotionKeys.RescueYaw(At(79)), Is.Zero);
+            Assert.That(MotionKeys.ForearmGrip(At(50), false), Is.EqualTo(1f));
+            Assert.That(MotionKeys.ForearmGrip(At(62), true), Is.Zero);
+            Assert.That(MotionKeys.ShoulderContact(At(83), true, false), Is.EqualTo(1f));
+            Assert.That(MotionKeys.ShoulderContact(At(83), true, true), Is.Zero);
+            Assert.That(MotionKeys.ForearmGrip(At(83), true), Is.EqualTo(1f));
+            Assert.That(MotionKeys.ThighContact(At(108), true, false), Is.EqualTo(1f));
+            Assert.That(MotionKeys.ThighContact(At(108), true, true), Is.Zero);
+            Assert.That(MotionKeys.RescueDuration(At(50), true), Is.GreaterThan(MotionKeys.RescueDuration(.8f, true)));
             foreach (bool left in new[] { true, false })
             {
                 Assert.That(MotionKeys.ForearmGrip(0f, left), Is.Zero);
-                Assert.That(MotionKeys.ForearmGrip(.27f, left), Is.EqualTo(1f));
-                Assert.That(MotionKeys.ForearmGrip(.57f, left), Is.Zero);
-            }
-            Assert.That(MotionKeys.ForearmGrip(.532f, true), Is.Zero);
-            Assert.That(MotionKeys.ForearmGrip(.532f, false), Is.EqualTo(1f));
-            Assert.That(MotionKeys.ThighContact(.75f, true, true), Is.EqualTo(1f));
-            Assert.That(MotionKeys.ThighContact(.75f, true, false), Is.Zero);
-            Assert.That(MotionKeys.RescueDuration(.3f, true), Is.GreaterThan(MotionKeys.RescueDuration(.8f, true)));
-            for (int i = 0; i <= 1000; i++)
-            {
-                float phase = i / 1000f;
-                var elbows = MotionKeys.ShoulderContact(phase, true);
-                if (phase >= .25f)
-                    foreach (bool left in new[] { true, false })
-                        Assert.That(Math.Max(MotionKeys.ForearmGrip(phase, left), elbows), Is.EqualTo(1f),
-                            $"Lost support at {phase} (left={left})");
-                if (phase >= .29f) Assert.That(MotionKeys.RescueYaw(phase), Is.Zero);
-                if (phase <= .425f) Assert.That(elbows, Is.Zero);
-                if (phase < .55f) Assert.That(MotionKeys.ShoulderContact(phase, false), Is.Zero);
-                foreach (bool limp in new[] { true, false })
-                foreach (bool left in new[] { true, false })
+                Assert.That(MotionKeys.ForearmGrip(1f, left), Is.Zero);
+                for (int i = 0; i <= 1000; ++i)
                 {
-                    var hands = MotionKeys.ThighContact(phase, limp, left);
-                    Assert.That(MotionKeys.ShoulderContact(phase, limp), Is.GreaterThanOrEqualTo(hands));
-                    if (phase >= .80f) Assert.That(hands, Is.EqualTo(1f));
+                    float phase = i / 1000f;
+                    float elbow = MotionKeys.ShoulderContact(phase, true, left);
+                    if (phase >= At(left ? 81 : 47))
+                        Assert.That(Math.Max(MotionKeys.ForearmGrip(phase, left), elbow), Is.EqualTo(1f),
+                            $"Lost support at {phase} (left={left})");
+                    if (phase < .55f) Assert.That(MotionKeys.ShoulderContact(phase, false, left), Is.Zero);
+                    foreach (bool limp in new[] { true, false })
+                    {
+                        float hand = MotionKeys.ThighContact(phase, limp, left);
+                        Assert.That(MotionKeys.ShoulderContact(phase, limp, left), Is.GreaterThanOrEqualTo(hand));
+                        if (phase >= MotionKeys.Seated) Assert.That(hand, Is.EqualTo(1f));
+                    }
                 }
             }
         }
@@ -79,7 +81,8 @@ namespace Workerborn.Tests
                 float rise = (there - here) * (1f - load);
                 float pelvis = here - here * load + rise * stance.Shift;
                 Assert.That(pelvis - stance.LegReach(here, there, load), Is.EqualTo(0f).Within(.00001f));
-                if (t >= .25f && t <= .73f) Assert.That(pelvis, Is.EqualTo(there).Within(.00001f));
+                if (t >= 29f / MotionKeys.RescueFrames && t <= 105f / MotionKeys.RescueFrames)
+                    Assert.That(pelvis, Is.EqualTo(there).Within(.00001f));
             }
         }
 
@@ -94,19 +97,19 @@ namespace Workerborn.Tests
             {
                 float t = i / 1000f;
                 var stance = new MotionKeys.RescueStance(t);
-                if (t <= .085f) Assert.That(stance.Shift - stance.Split, Is.Zero);
-                if (t >= .20f && t <= .73f)
+                if (t <= 8f / MotionKeys.RescueFrames) Assert.That(stance.Shift - stance.Split, Is.Zero);
+                if (t >= .20f && t <= 105f / MotionKeys.RescueFrames)
                 {
                     Assert.That(stance.Shift, Is.EqualTo(1f));
                     Assert.That(stance.Split, Is.Zero);
                 }
-                if (t >= .945f) Assert.That(stance.Shift, Is.Zero);
+                if (t >= 138f / MotionKeys.RescueFrames) Assert.That(stance.Shift, Is.Zero);
                 // The FBX cancels its 38 cm root spacing as gameplay roots merge.
                 float passenger = (MotionKeys.RescueSpacing - distance) * (1f - stance.Seat)
                     + approach * stance.SharedStep;
                 float helper = approach * stance.Shift;
                 if (t >= .20f) Assert.That(passenger, Is.EqualTo(helper).Within(.00001f));
-                if (t <= .49f) Assert.That(passenger, Is.EqualTo(approach).Within(.00001f));
+                if (t <= 90f / MotionKeys.RescueFrames) Assert.That(passenger, Is.EqualTo(approach).Within(.00001f));
             }
         }
 
@@ -123,8 +126,8 @@ namespace Workerborn.Tests
                 Assert.That(reverse.Seat, Is.EqualTo(p.Seat).Within(.00001f));
                 if (limp) Assert.That(p.Approach, Is.Zero);
                 else if (p.Seat > 0) Assert.That(p.Approach, Is.EqualTo(1));
-                if (i <= (limp ? 49 : 35)) Assert.That(p.Seat, Is.Zero);
-                if (i >= (limp ? 79 : 63)) Assert.That(p.Seat, Is.EqualTo(1));
+                if (i <= (limp ? 62 : 35)) Assert.That(p.Seat, Is.Zero);
+                if (i >= (limp ? 85 : 63)) Assert.That(p.Seat, Is.EqualTo(1));
                 lastSeat = p.Seat;
             }
         }

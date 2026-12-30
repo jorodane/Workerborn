@@ -68,12 +68,11 @@ namespace Workerborn
                     // cannot slide away while the hands are still underneath.
                     var drift = Vector3.ProjectOnPlane(pivot - rider.hips.position, Vector3.up);
                     var carried = hipOffset * (1f - stance.Seat) + bodyStep * stance.SharedStep;
-                    rider.OffsetPelvis(Vector3.Lerp(drift, carried, MotionKeys.Ramp(.355f, .455f, phase)));
+                    rider.OffsetPelvis(Vector3.Lerp(drift, carried, MotionKeys.Sling(34, 48, phase)));
                 }
 
-                float elbow = MotionKeys.ShoulderContact(phase, limp);
-                left.Hold(helper, rider, phase, elbow, limp);
-                right.Hold(helper, rider, phase, elbow, limp);
+                left.Hold(helper, rider, phase, limp);
+                right.Hold(helper, rider, phase, limp);
                 // The kneeling helper may have stepped off the navigation
                 // pivot to reach the patient. Stamp only the final boot pose.
                 helper.SampleSoles();
@@ -84,24 +83,30 @@ namespace Workerborn
             {
                 var shift = bodyStep * stance.Shift;
                 var reach = Vector3.down * stance.LegReach(here, there, helper.snowLoad);
-                var split = Vector3.ClampMagnitude(soilStep * stance.Split, .22f);
                 var rightAxis = Vector3.Cross(Vector3.up, worker.RescueForward);
-                float across = Vector3.Dot(soilStep, rightAxis);
-                // Lead with the outside foot on lateral steps. The feet must
-                // never cross when walking in from the other side of the mat.
-                if (across * stance.Split > 0f)
-                    split = Vector3.Reflect(split, rightAxis);
+                bool entering = phase < 25f / MotionKeys.RescueFrames;
+                // The clip already moves the hips onto the patient's left.
+                // Include that travel only in the stride between the boots.
+                var stride = entering ? soilStep + rightAxis * MotionKeys.EntrySide : soilStep;
+                var split = Vector3.ClampMagnitude(stride * stance.Split, .22f);
+                var lateral = entering ? worker.transform.right : rightAxis;
+                if (Vector3.Dot(split, lateral) > 0f)
+                    split = Vector3.Reflect(split, lateral);
                 var leftStep = reach + split;
                 var rightStep = reach - split;
-                if (phase < .21f)
+                if (entering)
                 {
-                    // Coming from the head, round the torso before kneeling.
+                    // Round the left flank from the head, or pass beyond the
+                    // heels when approaching from the opposite side.
+                    float across = Vector3.Dot(soilStep, rightAxis);
                     float behind = Vector3.Dot(soilStep, worker.RescueForward) - MotionKeys.RescueSpacing;
                     float side = Mathf.Clamp01((behind + .1f) / .45f);
                     float arc = 4f * stance.Shift * (1f - stance.Shift);
-                    shift -= rightAxis * (Mathf.Sign(across) * .43f * side * arc);
+                    float opposite = Mathf.Clamp01(-across / .45f);
+                    shift -= rightAxis * (.43f * side * (1f - opposite) * arc);
+                    shift += worker.RescueForward * (.56f * opposite * arc);
                     float step = Mathf.Clamp01(Mathf.Abs(across) / .45f + side);
-                    float lead = across > 0f ? -stance.Split : stance.Split;
+                    float lead = Vector3.Dot(stride, lateral) > 0f ? -stance.Split : stance.Split;
                     Vector3 Clearance(float foot) => Vector3.up * (.15f * step * 4f * foot * (1f - foot));
                     leftStep += Clearance(stance.Shift + lead);
                     rightStep += Clearance(stance.Shift - lead);
@@ -137,17 +142,18 @@ namespace Workerborn
                 knee = rider.HumanBone(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
             }
 
-            internal void Hold(CharacterDeformation helper, CharacterDeformation rider, float phase,
-                float shoulderWeight, bool limp)
+            internal void Hold(CharacterDeformation helper, CharacterDeformation rider, float phase, bool limp)
             {
+                float shoulderWeight = MotionKeys.ShoulderContact(phase, limp, left);
                 float palmWeight = MotionKeys.ThighContact(phase, limp, left);
                 float grip = limp ? MotionKeys.ForearmGrip(phase, left) : 0f;
                 var facing = helper.footingWorker.transform.rotation;
                 float side = left ? -1f : 1f;
+                bool seated = !limp || phase >= MotionKeys.Seated;
                 if (shoulderWeight <= 0f) onShoulder = false;
                 else if (arm != null && shoulder != null && elbow != null)
                 {
-                    if (!onShoulder)
+                    if (!onShoulder || !seated)
                     {
                         // Cache the pad in the carrier's clavicle frame. The
                         // supported forearm and wrist retain the clip's sway.
@@ -155,15 +161,16 @@ namespace Workerborn
                             new Vector3(side * .044f, left ? .093f : .062f, .014f);
                         var offset = facing * (pad * helper.HeightFactor);
                         shoulderPoint = shoulder.InverseTransformPoint(arm.position + offset);
-                        onShoulder = true;
+                        onShoulder = seated;
                     }
                     var padPosition = shoulder.TransformPoint(shoulderPoint);
                     if (limp)
                     {
-                        // Roll from behind the shoulder onto its top while the
-                        // helper still has both wrists. Reverse on the way down.
-                        float roll = 1f - MotionKeys.Ramp(.535f, .693f, phase);
-                        padPosition -= facing * new Vector3(0f, .036f, .032f) * (roll * helper.HeightFactor);
+                        // The right shoulder takes the dip first. Do not cache
+                        // the twisted clavicle until both actors are seated.
+                        float roll = 1f - MotionKeys.Sling(103, 121, phase);
+                        padPosition -= facing * new Vector3(side * .012f, left ? .006f : .02f, .043f)
+                            * (roll * helper.HeightFactor);
                     }
                     rider.Reach(collar, upper, elbow, padPosition, elbow.rotation, shoulderWeight,
                         limp ? ReachMode.RestElbow : ReachMode.FixedEnd);
@@ -171,13 +178,18 @@ namespace Workerborn
 
                 if (grip > 0f && hand != null && palm != null && elbow != null && riderHand != null)
                 {
-                    // Cup the wrist from behind. As it rises, roll
-                    // the palm underneath without threading arms together.
-                    float scoop = MotionKeys.Ramp(.248f, .383f, phase);
-                    float inward = MotionKeys.Ramp(.226f, .324f, phase) - MotionKeys.Ramp(.324f, .405f, phase);
-                    var pad = new Vector3(-side * (.056f - .037f * scoop + .022f * inward),
-                        -.008f - .046f * scoop, -.043f + .068f * scoop);
-                    var contact = riderHand.position + facing * pad * rider.HeightFactor;
+                    // Wrist pads are authored in the patient's frame. Using
+                    // the turning helper here would wind up the forearm.
+                    var pad = new Vector3(-.032f, -.052f, .049f);
+                    if (!left)
+                    {
+                        pad = Vector3.Lerp(new Vector3(-.065f, -.012f, -.043f),
+                            new Vector3(-.049f, -.062f, -.016f), MotionKeys.Sling(44, 54, phase));
+                        pad = Vector3.Lerp(pad, new Vector3(.047f, -.062f, .011f), MotionKeys.Sling(54, 63, phase));
+                        pad = Vector3.Lerp(pad, new Vector3(.059f, -.033f, .024f), MotionKeys.Sling(63, 78, phase));
+                    }
+                    var contact = riderHand.position + Quaternion.LookRotation(helper.footingWorker.RescueForward)
+                        * pad * rider.HeightFactor;
                     helper.Reach(arm, forearm, hand, contact - (palm.position - hand.position), hand.rotation,
                         grip, ReachMode.BentArm);
                 }
@@ -185,7 +197,7 @@ namespace Workerborn
                 if (palmWeight <= 0f) underLeg = false;
                 else if (hand != null && palm != null && thigh != null && knee != null)
                 {
-                    if (!underLeg)
+                    if (!underLeg || !seated)
                     {
                         // Lock the palm surface to the thigh, not the wrist
                         // pivot. The hand turns with the leg after contact.
@@ -194,7 +206,7 @@ namespace Workerborn
                             facing * pad * rider.HeightFactor;
                         thighPoint = thigh.InverseTransformPoint(support);
                         handRotation = Quaternion.Inverse(thigh.rotation) * hand.rotation;
-                        underLeg = true;
+                        underLeg = seated;
                     }
                     var orientation = thigh.rotation * handRotation;
                     var offset = orientation * Quaternion.Inverse(hand.rotation) * (palm.position - hand.position);
