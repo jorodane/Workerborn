@@ -99,13 +99,15 @@ namespace Workerborn
             _ => VillageQuestPage.FirstWork
         };
 
-        internal QuestNpcState NpcStateFor(string characterId, VillageState state)
+        internal QuestNpcState NpcStateFor(string characterId, VillageState state) =>
+            NpcStateFor(characterId, DialogueStage(state), state.Rules);
+
+        internal QuestNpcState NpcStateFor(string characterId, DialogueQuestStage stage, VillageRules rules)
         {
             if (npcStates == null || npcStates.Length == 0)
                 return null;
-            var stage = DialogueStage(state);
             foreach (var assignment in npcStates)
-                if (assignment != null && assignment.Matches(characterId, stage, state.Rules))
+                if (assignment != null && assignment.Matches(characterId, stage, rules))
                     return assignment;
             return null;
         }
@@ -222,6 +224,10 @@ namespace Workerborn
         internal NpcConversationLine Greeting => greeting;
         internal Vector2[] Trail => trail ?? Array.Empty<Vector2>();
         [SerializeField] private WalkRescue[] rescues;
+        [SerializeField] private GameObject clearingTorch;
+        [SerializeField, TextArea] private string clearSnowLine;
+        internal GameObject ClearingTorch => clearingTorch;
+        internal string ClearSnowLine => clearSnowLine;
         [SerializeField, TextArea] private string arrivalLine;
         [SerializeField, TextArea] private string restMatLine;
         internal string ArrivalLine => arrivalLine;

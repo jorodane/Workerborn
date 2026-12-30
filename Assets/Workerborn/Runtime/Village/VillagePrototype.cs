@@ -1142,6 +1142,18 @@ namespace Workerborn
             return point;
         }
 
+        internal float SoftGroundDepth(Vector3 point)
+        {
+            if (State?.SnowOnGround != true || !IsOutdoorGround(point.x, point.z)) return 0f;
+#if !UNITY_SERVER
+            point.y = GroundTerrain.SampleHeight(point) + GroundTerrain.transform.position.y;
+            if (WaterHeight(point, out _)) return 0f;
+            if (SnowReferenceGround != null) return SnowSink(point);
+#endif
+            // Headless worlds still enforce the same travel rule.
+            return State.SnowDepthAt(new FirePoint(point.x, point.z));
+        }
+
         internal Vector3 SurfacePosition(float x, float z)
         {
             var point = new Vector3(x, 0, z);

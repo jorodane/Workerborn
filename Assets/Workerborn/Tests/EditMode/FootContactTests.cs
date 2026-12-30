@@ -5,6 +5,41 @@ namespace Workerborn.Tests
     public sealed class FootContactTests
     {
         [Test]
+        public void SoftGroundRequiresKneeDepthAndReleasesAfterAShallowMargin()
+        {
+            Assert.That(SoftGround.Sinks(.39f, false, false), Is.False);
+            Assert.That(SoftGround.Sinks(.40f, false, false), Is.True);
+            Assert.That(SoftGround.Sinks(.38f, true, false), Is.True);
+            Assert.That(SoftGround.Sinks(.36f, true, false), Is.False);
+            Assert.That(SoftGround.Sinks(.8f, true, true), Is.False);
+            Assert.That(SoftGround.Sinks(.8f, false, true), Is.False);
+        }
+
+        [Test]
+        public void ACollapsingBodyStopsAtTheSnowWithoutRisingAgain()
+        {
+            const float depth = SnowCover.FullDepth;
+            float last = float.MaxValue;
+            foreach (float height in new[] { .92f, .71f, .55f, .37f, .22f, .22f })
+            {
+                float hips = depth + height - SnowCover.RestSink(depth, height, 1f);
+                Assert.That(hips, Is.LessThanOrEqualTo(last + .0001f));
+                Assert.That(hips, Is.GreaterThanOrEqualTo(depth + .2199f));
+                last = hips;
+            }
+            Assert.That(SnowCover.RestSink(0f, .9f, 1f), Is.Zero);
+        }
+
+        [Test]
+        public void SnowThinsOnSlopesAndCannotSettleOnCliffs()
+        {
+            Assert.That(SnowCover.Retention(.1f), Is.EqualTo(1f));
+            Assert.That(SnowCover.Retention(.4f), Is.InRange(.1f, .9f));
+            Assert.That(SnowCover.Retention(.6f), Is.LessThan(SnowCover.Retention(.4f)));
+            Assert.That(SnowCover.Retention(1f), Is.Zero);
+        }
+
+        [Test]
         public void WeightTransfersAtTheMovingBootWithoutDeepeningItsFirstContact()
         {
             var ground = new GroundPressure();

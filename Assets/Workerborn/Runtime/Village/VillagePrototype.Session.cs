@@ -403,7 +403,9 @@ namespace Workerborn
                     State.Inventory.ReplaceWith(GridInventory.Restore(save.inventoryColumns, save.inventoryRows, save.inventory));
                 else
                 {
+                    var torch = State.CampTorchProgress;
                     State = VillageState.Restore(save, State.Rules);
+                    State.CampTorchProgress = torch;
                     worker.SetCharacterState(State);
                 }
             }

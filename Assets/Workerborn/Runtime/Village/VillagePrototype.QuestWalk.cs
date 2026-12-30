@@ -20,7 +20,7 @@ namespace Workerborn
         internal bool WalkingInDialogue(HarvestWorker member) =>
             member != worker && (walkParty.Contains(member) || hud?.CurrentDialogue?.Partner == member);
 
-        internal bool RunningWithParty(HarvestWorker traveler) => catchingUp && traveler != worker &&
+        internal bool RunningWithParty(HarvestWorker traveler) => catchingUp && traveler != worker && !traveler.FeetSinking &&
             walkParty.Contains(traveler) && !HoldingWalk(traveler);
 
         // Project onto the guide's remaining path, including bends. Keep each
@@ -360,15 +360,12 @@ namespace Workerborn
             MatchPartyPace(interaction);
             bool outOfRange = (trailCheckpoint != null || hud.IsCurrentDialogue(interaction)) && !InWalkSpeechRange(interaction.Partner);
             returningToParty = outOfRange && !catchingUp;
-            if (outOfRange)
+            if (ClearingCampSnow || dropOffs.Count > 0)
             {
-                interaction.BlockWalkLine(true);
-                return;
-            }
-            if (dropOffs.Count > 0)
-            {
-                interaction.BlockWalkLine(false);
-                if (ReachedRestSites()) FinishQuestWalk(interaction);
+                interaction.BlockWalkLine(outOfRange);
+                if (outOfRange) return;
+                if (ClearingCampSnow) UpdateCampTorch(interaction);
+                else if (ReachedRestSites()) FinishQuestWalk(interaction);
                 return;
             }
             var walk = quest.WalkAndTalk;
@@ -380,7 +377,14 @@ namespace Workerborn
             }
             var checkpoint = walk.CheckpointAt(progress.checkpoint);
             var gate = checkpoint != null && checkpoint.Rescues.Length > 0
-                ? UpdateWalkRescue(interaction, checkpoint, progress.nextLine) : WalkGate.Continue;
+                ? UpdateWalkRescue(interaction, checkpoint, progress.nextLine, outOfRange) : WalkGate.Continue;
+            if (outOfRange)
+            {
+                // A dropped companion may be beyond the guide's voice. Keep
+                // the line paused, but leave the rescue interaction available.
+                interaction.BlockWalkLine(true);
+                return;
+            }
             if (gate == WalkGate.Continue && WaitingForTrailCue(checkpoint, progress.nextLine))
             {
                 // Reading time runs during travel, so crossing a cue can actually
@@ -412,10 +416,8 @@ namespace Workerborn
                 ResetWalkSpeech(interaction);
                 SaveGame(false);
             }
-            else if (ApproachRestSites(checkpoint))
-                interaction.ShowWalkArrival(checkpoint.ArrivalLine);
-            else
-                FinishQuestWalk(interaction);
+            else if (!BeginCampTorch(interaction, checkpoint))
+                BeginRestSites(interaction, checkpoint);
         }
 
         private void FinishQuestWalk(ConversationInteraction interaction)

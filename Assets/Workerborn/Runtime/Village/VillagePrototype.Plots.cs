@@ -43,6 +43,21 @@ namespace Workerborn
                     {
                         Vector3 position = facility.StandingPoint.position;
                         rules.CampJoinPoint = (position.x, position.z);
+                        var last = arrival.CheckpointAt(arrival.Count - 1);
+                        // Finish by the guide's own passenger. The two clearings
+                        // follow the authored cloth positions, even on a rotated site.
+                        if (last.ClearingTorch != null)
+                            for (int i = last.Rescues.Length - 1; i >= 0; --i)
+                            {
+                                var rescue = last.Rescues[i];
+                                if (rescue == null) continue;
+                                var bed = settings.CampArrivalQuest.NpcStateFor(rules.ResidentId(rescue.passenger),
+                                    DialogueQuestStage.ReadyToReport, rules);
+                                if (bed?.RestMat == null || bed.Facility != clearing) continue;
+                                var offset = bed.StandingOffset;
+                                var site = facility.StandingPoint.TransformPoint(offset.x, 0f, offset.y);
+                                rules.CampRestSites.Add(new FirePoint(site.x, site.z));
+                            }
                         break;
                     }
             foreach (var facility in mapRoot.GetComponentsInChildren<VillageFacility>(true))

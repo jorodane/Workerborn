@@ -58,7 +58,7 @@ namespace Workerborn
                 return;
             if (agent.hasPath)
                 Face(agent.steeringTarget);
-            animationDriver?.RestoreWalkCycle(phase, village?.WalkPace(this) ?? 1f);
+            animationDriver?.RestoreWalkCycle(phase, village?.WalkPace(this) ?? 1f, FeetSinking ? agent.speed : 0f);
         }
 
         internal void UpdateDialogueFollow(bool rejoin = false)

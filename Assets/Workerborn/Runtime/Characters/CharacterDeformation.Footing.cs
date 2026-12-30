@@ -60,6 +60,8 @@ namespace Workerborn
             var worker = footingWorker.Carrier != null ? footingWorker.Carrier : footingWorker;
             if (worker.Village == null || !worker.Village.HasSnowCover) return;
             float sink = worker.Village.BootSinkAt(worker.StandingPosition) * snowLoad;
+            if (worker == footingWorker && worker.IsResting)
+                sink = SnowCover.RestSink(sink, hips.position.y - worker.StandingPosition.y, HeightFactor);
             // RestorePose removes this translation before the next graph
             // evaluation. Never feed the bobbing foot back into the support.
             Change(hips, hips.parent.InverseTransformVector(Vector3.down * sink), Vector3.one);

@@ -227,6 +227,11 @@ namespace Workerborn
         internal bool TryLanding(Vector3 point, float yaw, out PlacementPose pose)
         {
             bool onMat = PreparedLanding.HasValue;
+            if (IsLocallyControlled && village.ClearingCampSnow)
+            {
+                pose = new PlacementPose(point, yaw, "모이라가 눈을 녹일 때까지 기다리자.");
+                return false;
+            }
             if (onMat && IsLocallyControlled && village.PreparingRestMat)
             {
                 pose = new PlacementPose(point, yaw, "모이라가 천을 다 펼칠 때까지 기다리자.");
@@ -334,6 +339,8 @@ namespace Workerborn
         {
             if (PreparedLanding is { } bed)
                 return TryLanding(bed.Position, bed.Yaw, out pose);
+            if (IsLocallyControlled && village.ClearingCampSnow)
+                return TryLanding(StandingPosition, 0f, out pose);
             var start = StandingPosition;
             float yaw = transform.eulerAngles.y;
             foreach (var site in CarryLanding.Nearby(start.x, start.y, start.z, yaw, Passenger.CarriedUnconscious))

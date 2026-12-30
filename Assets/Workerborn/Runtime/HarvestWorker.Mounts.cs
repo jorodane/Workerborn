@@ -33,8 +33,14 @@ namespace Workerborn
         internal bool CanMount => !RidingPerson && Passenger == null && CurrentMount == null && CarriedLogs == 0 &&
             CharacterState is { AwaitingIncarnation: false, Health: > 0 };
 
-        private float TravelSpeed(bool walking) => CurrentMount != null ? CurrentMount.Speed(walking) :
-            (walking ? walkSpeed * (village?.WalkPace(this) ?? 1f) : runSpeed) * CarrySpeed * (CharacterState?.ActionSpeed ?? 1f);
+        private float TravelSpeed(bool walking)
+        {
+            if (CurrentMount != null) return CurrentMount.Speed(walking);
+            float pace = walking ? village?.WalkPace(this) ?? 1f : 1f;
+            float speed = FeetSinking ? Mathf.Min(walkSpeed, SoftGround.WalkLimit) : walking ? walkSpeed : runSpeed;
+            speed *= pace * CarrySpeed * (CharacterState?.ActionSpeed ?? 1f);
+            return FeetSinking ? Mathf.Min(speed, SoftGround.WalkLimit) : speed;
+        }
 
         internal void InteractWithMount(VillageMount mount)
         {

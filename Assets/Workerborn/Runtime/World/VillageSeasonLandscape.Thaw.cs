@@ -3,24 +3,93 @@ using UnityEngine;
 
 namespace Workerborn
 {
+    // Build once on unmodified soil. Terrain painting, footprints and snow
+    // gathering must not resample a slope made steeper by the snow itself.
+    internal sealed class SnowSlopes
+    {
+        private TerrainData data;
+        private readonly Vector3 origin;
+        private Vector3 step;
+        private float[,] cover;
+        private int last;
+
+        internal SnowSlopes(Terrain terrain)
+        {
+            origin = terrain.transform.position;
+            Use(terrain.terrainData);
+        }
+
+        internal void Use(TerrainData ground)
+        {
+            if (data == ground) return;
+            data = ground;
+            cover = null;
+        }
+
+        private void Build()
+        {
+            int count = data.heightmapResolution;
+            last = count - 1;
+            step = data.heightmapScale;
+            cover = new float[count, count];
+            var h = data.GetHeights(0, 0, count, count);
+            for (int z = 0; z < count; z++)
+            {
+                int down = Mathf.Max(z - 1, 0), up = Mathf.Min(z + 1, last);
+                for (int x = 0; x < count; x++)
+                {
+                    int left = Mathf.Max(x - 1, 0), right = Mathf.Min(x + 1, last);
+                    float dx = (h[z, right] - h[z, left]) * step.y / ((right - left) * step.x);
+                    float dz = (h[up, x] - h[down, x]) * step.y / ((up - down) * step.z);
+                    cover[z, x] = SnowCover.Retention(dx * dx + dz * dz);
+                }
+            }
+        }
+
+        internal float AtVertex(int x, int z)
+        {
+            if (cover == null) Build();
+            return cover[z, x];
+        }
+
+        internal float At(float x, float z)
+        {
+            if (cover == null)
+            {
+                if (data == null) return 1f;
+                Build();
+            }
+            float u = Mathf.Clamp((x - origin.x) / step.x, 0, last);
+            float v = Mathf.Clamp((z - origin.z) / step.z, 0, last);
+            int i = Mathf.Min((int)u, last - 1), j = Mathf.Min((int)v, last - 1);
+            return Mathf.LerpUnclamped(
+                Mathf.LerpUnclamped(cover[j, i], cover[j, i + 1], u - i),
+                Mathf.LerpUnclamped(cover[j + 1, i], cover[j + 1, i + 1], u - i), v - j);
+        }
+    }
+
     internal sealed partial class VillageSeasonLandscape
     {
         private readonly List<SnowCover> heated = new(), wanted = new();
         private readonly List<(FirePoint Center, float Radius)> dirtyPatches = new();
         private float nextHeatCheck;
-        private bool paired, restoredHeights;
+        private bool restoredHeights;
         internal TerrainData AuthoredGround => terrain != null && terrain.terrainData == display ? source : null;
 
         internal bool UpdateThaw(VillageState state)
         {
             bool restored = restoredHeights;
             restoredHeights = false;
-            if (applied != VillageSeason.Samhain || AuthoredGround == null || Time.time < nextHeatCheck) return restored;
+            bool finalTorchStep = state.CampTorchProgress >= state.Rules.CampRestSites.Count;
+            if (applied != VillageSeason.Samhain || AuthoredGround == null ||
+                Time.time < nextHeatCheck && !finalTorchStep) return restored;
             nextHeatCheck = Time.time + .1f;
             wanted.Clear();
             if (state.SnowOnGround)
             {
                 if (state.CampCover is { Radius: > 0f } camp) wanted.Add(camp);
+                for (int i = 0; i < state.Rules.CampRestSites.Count; i++)
+                    if (state.RestSiteCover(i) is { Radius: > 0f } bed) wanted.Add(bed);
                 foreach (var fire in state.Fires)
                     if (state.FireCover(fire) is { Radius: > 0f } patch) wanted.Add(patch);
             }
@@ -31,16 +100,6 @@ namespace Workerborn
                 if (!heated.Contains(patch) && !dirtyPatches.Contains((patch.Center, patch.Radius)))
                     dirtyPatches.Add((patch.Center, patch.Radius));
             if (dirtyPatches.Count == 0) return restored;
-            if (!paired)
-            {
-                // Preserve the original channel order and densities. Both versions
-                // live only on the runtime TerrainData, never on the scene asset.
-                display.terrainLayers = Pair(layers, source.terrainLayers);
-                display.detailPrototypes = Pair(detail, source.detailPrototypes);
-                display.RefreshPrototypes();
-                paired = true;
-            }
-
             // Always recompute from the authored map against the union of live
             // fires. Removing one fire must leave the others' footprints intact.
             foreach (var patch in dirtyPatches) PaintPatch(patch.Center, patch.Radius);
@@ -72,7 +131,7 @@ namespace Workerborn
                 if (depth > 0f)
                     for (int y = 0; y < rows; y++)
                     for (int x = 0; x < n; x++)
-                        heights[y, x] = SnowCover.SurfaceHeight(heights[y, x], metres, depth);
+                        heights[y, x] = SnowCover.SurfaceHeight(heights[y, x], metres, depth * slopes.AtVertex(x, row + y));
                 display.SetHeightsDelayLOD(0, row, heights);
             }
             display.SyncHeightmap();
@@ -80,13 +139,22 @@ namespace Workerborn
             nextHeatCheck = 0f;
         }
 
-        private void RestoreWinterPatches()
+        private void PaintSeason(bool winter)
         {
-            wanted.Clear();
-            foreach (var old in heated) PaintPatch(old.Center, old.Radius);
-            heated.Clear();
-            paired = false;
-            SetSnowpack(0f);
+            void Rows(int width, int height, bool grass)
+            {
+                for (int row = 0; row < height; row += 64)
+                    PaintLayer(new RectInt(0, row, width, Mathf.Min(64, height - row)), grass, winter);
+            }
+            if (layers.Length > 0) Rows(source.alphamapWidth, source.alphamapHeight, false);
+            if (detail.Length > 0) Rows(source.detailWidth, source.detailHeight, true);
+        }
+
+        private float Depth(float x, float z)
+        {
+            float depth = SnowCover.FullDepth;
+            foreach (var patch in wanted) depth = Mathf.Min(depth, patch.Depth(x, z));
+            return depth;
         }
 
         private void PaintPatch(FirePoint center, float radius)
@@ -104,13 +172,6 @@ namespace Workerborn
                 int endY = Edge(center.z - origin.z + extent + size.z / height, size.z, height);
                 return new RectInt(x, y, endX - x, endY - y);
             }
-            float Depth(float x, float z)
-            {
-                float depth = SnowCover.FullDepth;
-                foreach (var patch in wanted) depth = Mathf.Min(depth, patch.Depth(x, z));
-                return depth;
-            }
-
             // Rebuild from bare soil, never accumulate offsets on an earlier patch.
             int intervals = source.heightmapResolution - 1;
             var h = Region(intervals, intervals);
@@ -121,32 +182,51 @@ namespace Workerborn
                 for (int x = 0; x <= h.width; x++)
                 {
                     float depth = Depth(origin.x + (h.x + x) * size.x / intervals, origin.z + (h.y + y) * size.z / intervals);
-                    heights[y, x] = SnowCover.SurfaceHeight(heights[y, x], size.y, depth);
+                    heights[y, x] = SnowCover.SurfaceHeight(heights[y, x], size.y, depth * slopes.AtVertex(h.x + x, h.y + y));
                 }
                 display.SetHeightsDelayLOD(h.x, h.y, heights);
             }
 
-            // An alphamap texel spans about a metre. Only the uncovered
-            // part of that area contributes the original soil and grass.
-            float Exposed(float x, float z, float dx, float dz)
+            if (layers.Length > 0) PaintLayer(Region(source.alphamapWidth, source.alphamapHeight), false, true);
+            if (detail.Length > 0) PaintLayer(Region(source.detailWidth, source.detailHeight), true, true);
+        }
+
+        private void PaintLayer(RectInt rect, bool grass, bool winter)
+        {
+            if (rect.width == 0 || rect.height == 0) return;
+            var origin = terrain.transform.position;
+            var size = source.size;
+            float dx = size.x / (grass ? source.detailWidth : source.alphamapWidth);
+            float dz = size.z / (grass ? source.detailHeight : source.alphamapHeight);
+
+            float Exposed(int column, int row)
             {
-                int bare = 0;
+                float x = origin.x + (rect.x + column + .5f) * dx;
+                float z = origin.z + (rect.y + row + .5f) * dz;
+                float retained = slopes.At(x, z);
+                if (retained <= 0f || wanted.Count == 0) return 1f - retained;
+                // A texel spans about a metre. Integrate the exposed fraction
+                // across the retreating edge of the heat patch.
+                int covered = 0;
                 for (int j = 0; j < 4; j++)
                 for (int i = 0; i < 4; i++)
-                    if (Depth(x + (i - 1.5f) * dx * .25f, z + (j - 1.5f) * dz * .25f) <= 0f) bare++;
-                return bare / 16f;
+                    if (Depth(x + (i - 1.5f) * dx * .25f, z + (j - 1.5f) * dz * .25f) > 0f) covered++;
+                return 1f - retained * (covered / 16f);
             }
 
-            var a = Region(source.alphamapWidth, source.alphamapHeight);
-            if (a.width > 0 && a.height > 0 && layers.Length > 0)
+            if (!grass)
             {
-                var paint = source.GetAlphamaps(a.x, a.y, a.width, a.height);
-                var result = new float[a.height, a.width, layers.Length * 2];
-                float dx = size.x / source.alphamapWidth, dz = size.z / source.alphamapHeight;
-                for (int y = 0; y < a.height; y++)
-                for (int x = 0; x < a.width; x++)
+                var paint = source.GetAlphamaps(rect.x, rect.y, rect.width, rect.height);
+                if (!winter)
                 {
-                    float mix = Exposed(origin.x + (a.x + x + .5f) * dx, origin.z + (a.y + y + .5f) * dz, dx, dz);
+                    display.SetAlphamaps(rect.x, rect.y, paint);
+                    return;
+                }
+                var result = new float[rect.height, rect.width, layers.Length * 2];
+                for (int y = 0; y < rect.height; y++)
+                for (int x = 0; x < rect.width; x++)
+                {
+                    float mix = Exposed(x, y);
                     for (int k = 0; k < layers.Length; k++)
                     {
                         float weight = paint[y, x, k];
@@ -154,30 +234,30 @@ namespace Workerborn
                         result[y, x, k + layers.Length] = weight * mix;
                     }
                 }
-                display.SetAlphamaps(a.x, a.y, result);
+                display.SetAlphamaps(rect.x, rect.y, result);
+                return;
             }
 
-            if (detail.Length == 0 || source.detailWidth == 0 || source.detailHeight == 0) return;
-            var d = Region(source.detailWidth, source.detailHeight);
-            if (d.width == 0 || d.height == 0) return;
-            var exposed = new float[d.height, d.width];
-            float cellX = size.x / source.detailWidth, cellZ = size.z / source.detailHeight;
-            for (int y = 0; y < d.height; y++)
-            for (int x = 0; x < d.width; x++)
-                exposed[y, x] = Exposed(origin.x + (d.x + x + .5f) * cellX,
-                    origin.z + (d.y + y + .5f) * cellZ, cellX, cellZ);
-            foreach (int k in source.GetSupportedLayers(d.x, d.y, d.width, d.height))
+            var exposed = new float[rect.height, rect.width];
+            if (winter)
+                for (int y = 0; y < rect.height; y++)
+                for (int x = 0; x < rect.width; x++)
+                    exposed[y, x] = Exposed(x, y);
+            var bare = new int[rect.height, rect.width];
+            foreach (int k in source.GetSupportedLayers(rect.x, rect.y, rect.width, rect.height))
             {
-                var snow = source.GetDetailLayer(d.x, d.y, d.width, d.height, k);
-                var grass = new int[d.height, d.width];
-                for (int y = 0; y < d.height; y++)
-                for (int x = 0; x < d.width; x++)
+                var snow = source.GetDetailLayer(rect.x, rect.y, rect.width, rect.height, k);
+                if (winter)
                 {
-                    grass[y, x] = Mathf.RoundToInt(snow[y, x] * exposed[y, x]);
-                    snow[y, x] -= grass[y, x];
+                    for (int y = 0; y < rect.height; y++)
+                    for (int x = 0; x < rect.width; x++)
+                    {
+                        bare[y, x] = Mathf.RoundToInt(snow[y, x] * exposed[y, x]);
+                        snow[y, x] -= bare[y, x];
+                    }
+                    display.SetDetailLayer(rect.x, rect.y, k + detail.Length, bare);
                 }
-                display.SetDetailLayer(d.x, d.y, k, snow);
-                display.SetDetailLayer(d.x, d.y, k + detail.Length, grass);
+                display.SetDetailLayer(rect.x, rect.y, k, snow);
             }
         }
     }

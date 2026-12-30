@@ -98,10 +98,13 @@ namespace Workerborn
             // lying character across a cliff, wall or uneven floor.
             if (radius >= GroundSleepRadius && village != null)
             {
+                // The NavMesh is baked on bare soil. Measure the slope entirely
+                // on the current surface, including the centre of the bed.
+                float center = village.SurfacePosition(footing.x, footing.z).y;
                 for (int i = 0; i < 4; i++)
                 {
                     Vector3 around = footing + Quaternion.Euler(0f, i * 90f, 0f) * Vector3.forward * radius * .8f;
-                    if (Mathf.Abs(village.SurfacePosition(around.x, around.z).y - footing.y) > .28f)
+                    if (Mathf.Abs(village.SurfacePosition(around.x, around.z).y - center) > .28f)
                         return false;
                 }
             }

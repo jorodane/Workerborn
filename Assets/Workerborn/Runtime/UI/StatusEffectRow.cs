@@ -16,11 +16,13 @@ namespace Workerborn
         }
 
         private readonly RectTransform row;
-        private readonly Slot warmth, rest, burn;
+        private readonly VillagePrototype game;
+        private readonly Slot warmth, rest, burn, sinking;
         private readonly TMP_Text heading;
 
         internal StatusEffectRow(VillagePrototype game, VillageUiLibrary library, RectTransform parent, TMP_Text style, bool detailed = false)
         {
+            this.game = game;
             row = parent;
             if (detailed)
                 heading = Label("Active effects", row, style, 0, 0, 200, 44, 18, style.color, TextAlignmentOptions.Left);
@@ -33,6 +35,10 @@ namespace Workerborn
             burn = Create("불이 붙음", WorkshopIcons.Get("Burning"), new Color32(166, 47, 37, 245),
                 $"생명력 -{VillageState.BurnDamage}/s\n따뜻함으로 인한 회복 중단\n" +
                 $"불길을 벗어나면 {VillageState.BurnDuration}초 뒤에 꺼진다.");
+
+            sinking = Create("발 빠짐", game.Settings.FindItem("field_boots")?.Icon, new Color32(40, 84, 111, 245),
+                $"달리기 불가  ·  이동 속도 최대 {SoftGround.WalkLimit:0.0}m/s\n" +
+                "발이 무릎까지 빠져 한 걸음씩 높이 들어야 한다. 얕은 곳으로 나오면 풀린다.");
 
             Slot Create(string name, Sprite sprite, Color color, string description)
             {
@@ -70,6 +76,7 @@ namespace Workerborn
             Show(warmth, state.Warm ? float.PositiveInfinity : 0, 0);
             Show(rest, state.RestedSeconds, VillageState.RestDuration);
             Show(burn, state.BurningSeconds, VillageState.BurnDuration);
+            Show(sinking, game.Worker.FeetSinking ? float.PositiveInfinity : 0, 0);
             if (heading != null) heading.text = count == 0 ? "현재 효과 없음" : "현재 효과";
             else row.gameObject.SetActive(count > 0);
             return count > 0;

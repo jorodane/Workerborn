@@ -22,7 +22,7 @@ namespace Workerborn
         private readonly List<(HarvestWorker carrier, Vector3 site)> dropOffs = new();
         private float dropOffDeadline, nextDropCheck, nextClearSpaceHint;
         internal bool HoldingWalk(HarvestWorker member) =>
-            (pausedFor != null || dropOffs.Count > 0) && walkParty.Contains(member) ||
+            (pausedFor != null || ClearingCampSnow || dropOffs.Count > 0) && walkParty.Contains(member) ||
             member != worker && State.Opening != WalkOpening.None &&
             State.IsRefugeePartyBeforeCamp(SubjectId(member.GetComponent<VillageInteractable>()));
 
@@ -61,8 +61,13 @@ namespace Workerborn
             if (!string.IsNullOrWhiteSpace(reply)) hud.SayNearbyCharacter(person, reply);
         }
 
-        internal enum WalkTask { None, Follow, Return, Lift, PrepareSite, Lower, MovingPassenger }
-        internal WalkTask CurrentWalkTask => returningToParty ? WalkTask.Return :
+        internal enum WalkTask { None, Follow, Return, Lift, ClearSnow, PrepareSite, Lower, MovingPassenger }
+        // If the patient is with the guide, returning is still the best
+        // direction. Otherwise point to the patient until the lift succeeds.
+        private bool PassengerAwayFromParty => WaitingForPassenger &&
+            !pausedFor.InReach(activeQuestWalk.Partner.StandingPosition, WalkSpeechRange);
+        internal WalkTask CurrentWalkTask => returningToParty && !PassengerAwayFromParty ? WalkTask.Return :
+            ClearingCampSnow ? WalkTask.ClearSnow :
             PreparingRestMat ? WalkTask.PrepareSite :
             WaitingForPassenger ? WalkTask.Lift :
             (waitingForPlayer || WaitingForDrop) && worker.ChangingCarry ? WalkTask.MovingPassenger :
@@ -76,10 +81,15 @@ namespace Workerborn
             task = null;
             subject = null;
             var action = CurrentWalkTask;
-            if (action is WalkTask.Return or WalkTask.PrepareSite)
+            if (action is WalkTask.Return or WalkTask.ClearSnow or WalkTask.PrepareSite)
             {
                 subject = activeQuestWalk.Target;
-                task = action == WalkTask.Return ? "일행에게 돌아가기" : "모이라가 천을 펼칠 때까지 기다리기";
+                task = action switch
+                {
+                    WalkTask.Return => "일행에게 돌아가기",
+                    WalkTask.ClearSnow => "모이라가 횃불로 눈을 녹이는 모습 보기",
+                    _ => "모이라가 천을 펼칠 때까지 기다리기"
+                };
                 return true;
             }
             if (action is not (WalkTask.Lift or WalkTask.Lower or WalkTask.MovingPassenger)) return false;
@@ -102,7 +112,7 @@ namespace Workerborn
 
         // The saved line index and the actual carriers also reconstruct these
         // gates on re-entry. A fall and the decision to help are separate cues.
-        private WalkGate UpdateWalkRescue(ConversationInteraction interaction, QuestWalkCheckpoint checkpoint, int line)
+        private WalkGate UpdateWalkRescue(ConversationInteraction interaction, QuestWalkCheckpoint checkpoint, int line, bool outOfRange)
         {
             bool inDialogue = hud.IsCurrentDialogue(interaction);
             foreach (var rescue in checkpoint.Rescues)
@@ -113,6 +123,9 @@ namespace Workerborn
                 var person = QuestResident(rescue.passenger);
                 var helper = string.IsNullOrEmpty(rescue.carrier) ? worker : QuestResident(rescue.carrier);
                 if (person == null || helper == null || helper == person) continue;
+                // Outside earshot only recover an existing patient. Never
+                // trigger a new fall, a speech cue, or an NPC pickup remotely.
+                if (outOfRange && (fallCue || helper != worker || !person.IsCollapsed)) continue;
                 if (helper.Passenger == person)
                 {
                     if (helper.ChangingCarry) return WalkGate.Action;
@@ -133,7 +146,7 @@ namespace Workerborn
                 if (fallCue) return inDialogue ? WalkGate.Next : WalkGate.Continue;
                 if (helper == worker)
                 {
-                    waitingForPlayer = !inDialogue || hud.WalkLineVisible;
+                    waitingForPlayer |= outOfRange || !inDialogue || hud.WalkLineVisible;
                     return WalkGate.Action;
                 }
                 if (helper.InReach(person.StandingPosition, HarvestWorker.LiftReach))
@@ -145,11 +158,18 @@ namespace Workerborn
                     helper.CommandApproachCharacter(person, HarvestWorker.LiftReach, () => helper.Lift(person));
                 return WalkGate.Action;
             }
+            if (outOfRange) return WalkGate.Action;
             // A passenger is assigned at the start of the lift. Only announce
             // the next objective once the animation has finished successfully.
             pausedFor = null;
             waitingForPlayer = false;
             return WalkGate.Continue;
+        }
+
+        private void BeginRestSites(ConversationInteraction interaction, QuestWalkCheckpoint checkpoint)
+        {
+            if (ApproachRestSites(checkpoint)) interaction.ShowWalkArrival(checkpoint.ArrivalLine);
+            else FinishQuestWalk(interaction);
         }
 
         // Only NPCs follow their assignment. Human carriers choose their own
@@ -162,7 +182,11 @@ namespace Workerborn
             {
                 if (member == null || member.Passenger == null || !walkParty.Contains(member.Passenger)) continue;
                 var routine = member.Passenger.GetComponent<NpcRoutine>();
-                var point = routine?.AssignedRestSite(member.StandingPosition);
+                // The player can be on the far side of the clearing after
+                // the torch demonstration. Look up the beds from the facility.
+                var origin = State.Rules.CampJoinPoint is { } camp && checkpoint.ClearingTorch != null
+                    ? SurfacePosition(camp.X, camp.Z) : member.StandingPosition;
+                var point = routine?.AssignedRestSite(origin);
                 if (member == worker)
                 {
                     member.StopDialogueFollow();
@@ -292,7 +316,7 @@ namespace Workerborn
 
         private bool positioningPassenger;
 
-        internal bool CanPlacePassenger => worker.Passenger != null && !worker.ChangingCarry &&
+        internal bool CanPlacePassenger => !ClearingCampSnow && worker.Passenger != null && !worker.ChangingCarry &&
             !ControlsBlocked && !DialogueBlocksInput && !WorldToolInput;
 
         internal void BeginPassengerPlacement(Vector3 ground)
@@ -327,6 +351,7 @@ namespace Workerborn
 
         private void ReleaseWalkPassengers()
         {
+            EndCampTorch();
             if (PreparingRestMat && activeQuestWalk?.Partner is { } guide && guide.Passenger == null)
             {
                 guide.GetComponent<WorkerAnimation>()?.StopSeatedReach();

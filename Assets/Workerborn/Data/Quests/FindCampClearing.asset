@@ -67,7 +67,7 @@ MonoBehaviour:
     blockPlayerInput: 1
     autoAdvance: 1
     walkPace: 0.9
-    hideHud: 1
+    hideHud: 0
     cameraPitchOffset: -9
     revealSeconds: 3.8
     followUpStages: 8
@@ -80,8 +80,10 @@ MonoBehaviour:
     - destination: {fileID: 11400000, guid: e7a20cd1983155069b27239aedc4a531, type: 2}
       requirements: []
       requireDialogueCompletion: 1
-      arrivalLine: 여기라면 바람을 피할 수 있겠어. 키어런부터 눕히고 니브가 누울 자리도 마련할게.
-      restMatLine: 눈 위에 천을 깔았어. 이리 와서 여기 니브를 눕혀 줘.
+      clearingTorch: {fileID: 1250922595661228, guid: 04116d893f2546248ac274d84a40eae9, type: 3}
+      clearSnowLine: 여기라면 바람을 피할 수 있겠어. 봐, 횃불을 가까이 대면 눈이 녹아. 둘이 누울 자리부터 치우자.
+      arrivalLine: 횃불은 다 탔지만 땅이 드러났어. 키어런부터 눕히고 니브 자리에도 천을 깔게.
+      restMatLine: 눈을 치운 자리에 천을 깔았어. 이리 와서 여기 니브를 눕혀 줘.
       approach:
       - {x: 260, y: -253.7}
       - {x: 255, y: -255}

@@ -14,6 +14,21 @@ namespace Workerborn
         // Measure support from the actual surface, including interpolation across
         // a partially melted cell. The fire simulation can be a tick ahead of it.
         internal static float BootSink(float depth) => Math.Clamp(depth, 0f, FullDepth);
+
+        // A falling body meets the snow before the end of the clip. Limit
+        // the offset by the remaining hip clearance above the resting pose.
+        internal static float RestSink(float depth, float hipHeight, float scale) =>
+            Math.Clamp(hipHeight - .22f * scale, 0f, BootSink(depth));
+
+        // Grade is rise / horizontal run. Full cover up to 25 degrees,
+        // a smooth transition to exposed ground at 40 degrees.
+        internal static float Retention(float gradeSquared)
+        {
+            const float full = .21744f, bare = .70409f; // tan(angle)^2
+            float t = Math.Clamp((gradeSquared - full) / (bare - full), 0f, 1f);
+            return 1f - t * t * (3f - 2f * t);
+        }
+
         internal readonly FirePoint Center;
         internal readonly float Radius, Remaining;
 
@@ -53,13 +68,28 @@ namespace Workerborn
         internal SnowCover FireCover(HeatSource fire) => IsLit(fire) && string.IsNullOrEmpty(fire.facility)
             ? new SnowCover(fire.point, Rules.Recipe(fire.recipe)?.radius ?? 0f, fire.snowRemaining) : default;
 
+        // Only the live demonstration needs a cursor. On a restored camp
+        // the completed arrival already establishes both cleared beds.
+        internal float? CampTorchProgress { get; set; }
+        internal SnowCover RestSiteCover(int index)
+        {
+            // Lighting the first fire advances the camp stage before it
+            // warms the beds. Keep the cleared soil until the patients wake.
+            bool occupied = CampClearingFound && (CampStage == CampPhase.Establish || PreparingSupper);
+            float cleared = CampTorchProgress ?? (occupied ? Rules.CampRestSites.Count : 0);
+            float fraction = Math.Clamp(cleared - index, 0f, 1f);
+            return fraction > 0f ? new SnowCover(Rules.CampRestSites[index], 2.1f, 1f - fraction) : default;
+        }
+
         internal float SnowDepthAt(FirePoint point)
         {
             if (!SnowOnGround) return 0f;
             float depth = CampCover.Depth(point.x, point.z);
             foreach (var fire in fires)
                 depth = Math.Min(depth, FireCover(fire).Depth(point.x, point.z));
-            return depth;
+            for (int i = 0; i < Rules.CampRestSites.Count; i++)
+                depth = Math.Min(depth, RestSiteCover(i).Depth(point.x, point.z));
+            return depth * (Rules.SnowRetention?.Invoke(point.x, point.z) ?? 1f);
         }
 
         internal bool SnowAt(FirePoint point) => SnowDepthAt(point) > 0f;

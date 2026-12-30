@@ -76,9 +76,12 @@ namespace Workerborn
         {
             calendar = rules.Calendar;
             weather?.SetCalendar(calendar, rules.InitialDay);
-            if (terrain != null && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null &&
+            if (terrain == null) return;
+            var slopes = new SnowSlopes(terrain);
+            rules.SnowRetention = slopes.At;
+            if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null &&
                 Resources.Load<Shader>("VillageSeasonPalette") is { isSupported: true } shader)
-                landscape = new VillageSeasonLandscape(terrain, shader, crops);
+                landscape = new VillageSeasonLandscape(terrain, shader, crops, slopes);
         }
 
         internal bool UpdateThaw(VillageState state) => landscape?.UpdateThaw(state) == true;

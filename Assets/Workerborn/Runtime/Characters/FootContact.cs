@@ -4,6 +4,16 @@ namespace Workerborn
 {
     internal enum FootingSurface { Firm, Mud, Snow, Water }
 
+    // Any surface can supply a penetration depth in metres. Hysteresis
+    // keeps the gait stable across triangles along a partly thawed edge.
+    internal static class SoftGround
+    {
+        internal const float WalkLimit = 1.1f;
+        internal const float StrideLength = 1.14f;
+        internal static bool Sinks(float depth, bool wasSinking, bool immune) =>
+            !immune && depth >= (wasSinking ? .37f : .40f);
+    }
+
     // One landing impulse per foot, even as the load rolls from heel to toe.
     internal struct FootContact
     {

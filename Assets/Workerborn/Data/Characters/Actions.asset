@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7b07afc61bbd5ffe864ee932c53b42f6, type: 3}
   m_Name: Actions
   m_EditorClassIdentifier: ''
+  highStep: {fileID: 3094330708855449807, guid: c9a51310f2bb4e0bac7c3c216f4ef0a1, type: 3}
   liftCarrier: {fileID: 3094330708855449807, guid: 4f12b9aa1bda5fd5add7028c517f0b79, type: 3}
   liftPassenger: {fileID: 3094330708855449807, guid: 4262c8785b0751b19ddb336300c5ed4f, type: 3}
   liftCarrierLimp: {fileID: 3094330708855449807, guid: 21d6f11ef51e5e5f8c476395bc45ea71, type: 3}

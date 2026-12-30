@@ -120,6 +120,8 @@ def read_take(path):
     if path.stem.startswith("Lift"):
         names += ["Arm_L", "forearm_R", "forearm_L", "finger_middle_proximal_L", "Lower_Leg_L",
                   "Upper_Leg_L", "UpperChest", "Neck", "Toes_L", "Toes_R"]
+    if path.stem == "HighStep":
+        names += ["Toes_L", "Toes_R"]
     if path.stem == "DaggerThrust":
         socket = "Weapon_Target_Hand_R"
         assert rig.pose.bones[socket].parent.name == "hand_R"
@@ -479,6 +481,19 @@ check_chop("TreeChopping", "02", (-1, 0, 0))
 check_chop("FirewoodChopping", "01", (0, 0, -1))
 for suffix in ("", "Limp"):
     check_pair(takes, suffix)
+fps, steps = takes["HighStep"]
+assert len(steps) == 41 and fps == 30
+for side, start in (("R", 0), ("L", 20)):
+    cycle = [steps[(start + i) % 40] for i in range(40)]
+    ankle = [f["Foot_" + side].translation for f in cycle]
+    toe = [f["Toes_" + side].translation for f in cycle]
+    assert min(p.y for p in ankle) > .09
+    assert max(p.y for p in toe) > .42, (side, "toe did not clear snow")
+    for i in range(23):
+        assert abs(ankle[i].y - ankle[0].y) < .003, (side, i, "plant height")
+        assert abs(ankle[i].z - ankle[0].z + 1.14 * i / 40) < .004, (side, i, "plant slides")
+    print(f"High step {side}: toe clearance {max(p.y for p in toe):.3f}m")
+assert all(min(f["Foot_L"].translation.y, f["Foot_R"].translation.y) < .099 for f in steps)
 fps, fan = takes["FanEmbers"]
 assert abs((len(fan) - 1) / fps - .33) < .01
 assert max((f["Hips"].translation - fan[0]["Hips"].translation).length for f in fan) < .002

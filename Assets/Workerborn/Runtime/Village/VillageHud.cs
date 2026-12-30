@@ -421,7 +421,7 @@ namespace Workerborn
             UpdateTracking();
             UpdateToast();
             UpdateAreaAnnouncement();
-            DisplayFireEffects(game.State);
+            DisplayStatusEffects(game.State);
             itemActivity?.UpdateCards(state);
 
             UpdateShortcutRows();

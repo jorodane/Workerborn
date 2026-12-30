@@ -33,6 +33,46 @@ namespace Workerborn.Tests
         private static int Ladle(VillageState s) => s.Inventory.Entries.Single(e => e.ItemId == ItemIds.Ladle).Id;
 
         [Test]
+        public void OneTorchClearsBothBedsInOrderWithoutStartingACampfire()
+        {
+            var rules = CampaignStoryTests.FireRules();
+            rules.Calendar = new SeasonalCalendarRules { startingSeason = VillageSeason.Samhain };
+            var first = new FirePoint(-3, 0);
+            var second = new FirePoint(3, 0);
+            rules.CampRestSites.Add(first);
+            rules.CampRestSites.Add(second);
+            var state = VillageState.CreatePlayer(rules, default);
+            Assert.That(state.SnowDepthAt(first), Is.EqualTo(SnowCover.FullDepth));
+            state.CampTorchProgress = .1f;
+            Assert.That(state.SnowDepthAt(first), Is.GreaterThan(0f).And.LessThan(state.SnowDepthAt(new FirePoint(-2, 0))));
+            state.CampTorchProgress = 1f;
+            Assert.That(state.SnowDepthAt(first), Is.Zero);
+            Assert.That(state.SnowDepthAt(second), Is.EqualTo(SnowCover.FullDepth));
+            state.CampTorchProgress = 2f;
+            Assert.That(state.SnowDepthAt(second), Is.Zero);
+            Assert.That(state.SnowDepthAt(default), Is.EqualTo(SnowCover.FullDepth));
+            rules.SnowRetention = (x, z) => .5f;
+            Assert.That(state.SnowDepthAt(default), Is.EqualTo(SnowCover.FullDepth / 2));
+            Assert.That(state.SnowDepthAt(first), Is.Zero);
+            Assert.That(state.Fires, Is.Empty);
+        }
+
+        [Test]
+        public void LightingTheHearthDoesNotRestoreSnowUnderOccupiedMats()
+        {
+            var rules = CampaignStoryTests.FireRules();
+            CookingTests.Configure(rules);
+            rules.Calendar = new SeasonalCalendarRules { startingSeason = VillageSeason.Samhain };
+            var mat = new FirePoint(13, 10);
+            rules.CampRestSites.Add(mat);
+            var state = CampaignStoryTests.PrepareFire(rules, Point);
+            Assert.That(state.AwaitingFireReport, Is.True);
+            Assert.That(state.SnowDepthAt(Point), Is.EqualTo(SnowCover.FullDepth));
+            Assert.That(state.SnowAt(mat), Is.False);
+            Assert.That(VillageState.Restore(state.Export(), rules).SnowAt(mat), Is.False);
+        }
+
+        [Test]
         public void SnowRetreatsToTheActualHeatBoundaryAndReturnsWhenTheFireExpires()
         {
             var rules = CampaignStoryTests.FireRules();

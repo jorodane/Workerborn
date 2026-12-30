@@ -16,6 +16,7 @@ namespace Workerborn
         private const int RideInput = 11;
         private const int RestInput = 12;
         private const int TurnInput = 13;
+        private const int HighStepInput = 14;
         private const int CarryLayer = 1;
         private const int MealLayer = 2;
         private const int ConversationLayer = 3;
@@ -48,9 +49,9 @@ namespace Workerborn
         private GameObject foodInHand;
         private bool humanoid, carrying;
         private bool showingConversationGesture;
-        private readonly AnimationClipPlayable[] clips = new AnimationClipPlayable[TurnInput + 1];
-        private readonly float[] lengths = new float[TurnInput + 1];
-        private readonly float[] weights = new float[TurnInput + 1];
+        private readonly AnimationClipPlayable[] clips = new AnimationClipPlayable[HighStepInput + 1];
+        private readonly float[] lengths = new float[HighStepInput + 1];
+        private readonly float[] weights = new float[HighStepInput + 1];
         internal float StandingTurnAngle { get; private set; }
         internal float StandingTurnProgress { get; private set; }
         internal WorkerRestPose RestPose { get; private set; }
@@ -77,8 +78,10 @@ namespace Workerborn
         private bool timedWork;
         private int target;
         private float stride = 1f;
-        internal float WalkWeight => weights[(int)WorkerMotion.Walk];
-        internal double WalkRate => clips[(int)WorkerMotion.Walk].GetSpeed();
+        internal bool HighStepping { get; private set; }
+        private int WalkInput => HighStepping ? HighStepInput : (int)WorkerMotion.Walk;
+        internal float WalkWeight => weights[(int)WorkerMotion.Walk] + weights[HighStepInput];
+        internal double WalkRate => clips[WalkInput].GetSpeed();
 
         internal void UseDefaultGestures(VillageSettings settings)
         {
@@ -126,6 +129,7 @@ namespace Workerborn
             sitInput = -1;
             target = 0;
             stride = 1f;
+            HighStepping = false;
             StopStandingTurn();
             Gesture = WorkerGesture.None;
             RestPose = WorkerRestPose.None;
@@ -161,7 +165,8 @@ namespace Workerborn
                 idle,
                 idle,
                 idle,
-                idle
+                idle,
+                actions != null && actions.highStep != null ? actions.highStep : walk
             };
             for (int i = 0; i < source.Length; i++)
             {
@@ -173,8 +178,23 @@ namespace Workerborn
             graph.Play();
         }
 
-        internal void SetWalkPace(float pace)
+        internal void SetWalkPace(float pace, float highStepSpeed = 0f)
         {
+            bool deep = highStepSpeed > 0f && actions != null && actions.highStep != null;
+            if (graph.IsValid() && deep != HighStepping)
+            {
+                int previous = WalkInput;
+                HighStepping = deep;
+                SyncStride(previous, WalkInput);
+            }
+            if (HighStepping && graph.IsValid())
+            {
+                // Preserve the full knee lift. Match the baked distance between
+                // plants to navigation by adjusting the clip's cadence only.
+                stride = 1f;
+                clips[HighStepInput].SetSpeed(highStepSpeed * lengths[HighStepInput] / SoftGround.StrideLength);
+                return;
+            }
             // Below normal travel speed, shorten the step by blending the
             // standing pose with the walk. Both clips retain their cadence.
             stride = Mathf.Clamp01(pace);
@@ -182,18 +202,21 @@ namespace Workerborn
                 clips[(int)WorkerMotion.Walk].SetSpeed(Mathf.Max(1f, pace));
         }
 
-        private float StrideWeight(int input) => input == (int)WorkerMotion.Walk ? stride :
+        private void SyncStride(int from, int to) =>
+            clips[to].SetTime(clips[from].GetTime() % lengths[from] / lengths[from] * lengths[to]);
+
+        private float StrideWeight(int input) => input == WalkInput ? stride :
             input == (int)WorkerMotion.Idle ? 1f - stride : 0f;
 
         // Use only when binding someone already walking at scene load.
         // Ordinary changes of pace continue to blend from the previous pose.
-        internal void RestoreWalkCycle(float phase, float pace)
+        internal void RestoreWalkCycle(float phase, float pace, float highStepSpeed = 0f)
         {
             if (!graph.IsValid())
                 return;
             SetAction((int)WorkerMotion.Walk);
-            SetWalkPace(pace);
-            clips[target].SetTime(Mathf.Repeat(phase, 1f) * lengths[target]);
+            SetWalkPace(pace, highStepSpeed);
+            clips[WalkInput].SetTime(Mathf.Repeat(phase, 1f) * lengths[WalkInput]);
             for (int i = 0; i < weights.Length; i++)
             {
                 weights[i] = StrideWeight(i);
@@ -420,7 +443,8 @@ namespace Workerborn
                 if ((next == Work && !timedWork) || next >= (int)WorkerMotion.GroundSit)
                     clips[next].SetTime(0d);
                 else if ((next == 1 || next == 3) && (target == 1 || target == 3))
-                    clips[next].SetTime(clips[target].GetTime() % lengths[target] / lengths[target] * lengths[next]);
+                    SyncStride(target == (int)WorkerMotion.Walk ? WalkInput : target,
+                        next == (int)WorkerMotion.Walk ? WalkInput : next);
             }
             target = next;
         }
@@ -644,8 +668,9 @@ namespace Workerborn
                 // on the legs as they straighten. The boots stay on soil.
                 if (footingWorker.Passenger != null && footingWorker.Passenger.CarriedUnconscious)
                     return MotionKeys.RescueSnowLoad(footingWorker.CarryPhase);
-                if (RestPose != WorkerRestPose.None)
-                    return RestPose == WorkerRestPose.Wake ? RestProgress : 1f - RestProgress;
+                // Contact with the snow is determined by the sampled pose.
+                // The tail of a fall clip can hold a flat pose for seconds.
+                if (RestPose != WorkerRestPose.None) return 1f;
                 if (IsStandingUp || IsSittingDown) return 1f - SeatLiftWeight;
                 return target >= (int)WorkerMotion.GroundSit ? 0f : 1f;
             }
@@ -670,8 +695,9 @@ namespace Workerborn
                 if (tool.Definition.Grip == ToolGrip.Rod)
                     tool.Flex(show && target == Work ? FishingTackle.Flex(CastPhase, ReelIn) : 0f);
             }
+            int travel = target == (int)WorkerMotion.Walk ? WalkInput : target;
             float trailSeconds = (target == (int)WorkerMotion.Walk || target == (int)WorkerMotion.Run) && graph.IsValid()
-                ? FootContact.TrailSeconds(lengths[target], (float)clips[target].GetSpeed()) : 0f;
+                ? FootContact.TrailSeconds(lengths[travel], (float)clips[travel].GetSpeed()) : 0f;
             deformation?.SetMotionContext(!riding && !IsStandingUp &&
                 target < (int)WorkerMotion.GroundSit && RestPose == WorkerRestPose.None && Gesture != WorkerGesture.Jump,
                 (WorkerMotion)target, footingWorker, RestPose, trailSeconds, SnowLoad);
@@ -805,7 +831,7 @@ namespace Workerborn
             float turnWeight = activeInput == TurnInput ? Mathf.Clamp01(Mathf.Abs(StandingTurnAngle) / 65f) : 0f;
             for (int i = 0; i < clips.Length; i++)
             {
-                if ((i != Work || !timedWork) && i < WorkBegin && clips[i].GetTime() >= lengths[i])
+                if ((i != Work || !timedWork) && (i < WorkBegin || i == HighStepInput) && clips[i].GetTime() >= lengths[i])
                     clips[i].SetTime(clips[i].GetTime() % lengths[i]);
                 float weight = activeInput == TurnInput ? (i == TurnInput ? turnWeight : i == 0 ? 1f - turnWeight : 0f)
                     : activeInput == (int)WorkerMotion.Walk ? StrideWeight(i)

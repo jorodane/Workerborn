@@ -486,19 +486,15 @@ namespace Workerborn.Tests
             Assert.That(game.BuildPlots.Any(plot => plot.Id == "refugee-shelter" || plot.Id == "camp-kitchen"), Is.False);
             var travelers = party.Append(game.Worker).ToArray();
             // Joining on foot blends from the idle pose over several frames.
-            yield return Until(() => travelers.All(actor => actor.GetComponent<WorkerAnimation>().WalkWeight >= .2f) &&
-                party.All(actor => actor.GetComponent<WorkerAnimation>().WalkWeight >= game.PresentedWalk.Pace - .02f), 2f);
+            yield return Until(() => travelers.All(actor => actor.GetComponent<WorkerAnimation>().WalkWeight >= .98f), 2f);
             Assert.That(travelers.All(actor => actor.GetComponent<WorkerAnimation>().CurrentAction == (int)WorkerMotion.Walk), Is.True);
             foreach (var traveler in travelers)
             {
                 var motion = traveler.GetComponent<WorkerAnimation>();
-                if (traveler == game.Worker)
-                    Assert.That(motion.WalkWeight, Is.InRange(.2f, 1f)); // Follows at the leader's pace plus catch-up.
-                else
-                {
-                    Assert.That(motion.WalkRate, Is.EqualTo(1d));
-                    Assert.That(motion.WalkWeight, Is.EqualTo(game.PresentedWalk.Pace).Within(.02f));
-                }
+                Assert.That(traveler.FeetSinking && motion.HighStepping, Is.True);
+                var speed = traveler.GetComponent<UnityEngine.AI.NavMeshAgent>().speed;
+                Assert.That(speed, Is.InRange(.01f, SoftGround.WalkLimit));
+                Assert.That(motion.WalkRate, Is.EqualTo(speed * (40f / 30f) / SoftGround.StrideLength).Within(.01d));
             }
             var starts = travelers.Select(actor => actor.StandingPosition).ToArray();
             yield return Until(() => !game.IsWorldTransitioning &&
@@ -546,6 +542,14 @@ namespace Workerborn.Tests
             var miniMap = game.Hud.transform.Find("Normal HUD/Mini map/Map image");
             Assert.That(miniMap.GetComponent<VillageMapView>().isActiveAndEnabled, Is.True);
             Assert.That(miniMap.GetComponentsInParent<CanvasGroup>().All(group => group.alpha > 0f), Is.True);
+            var status = game.Hud.transform.Find("Normal HUD/Character status");
+            Assert.That(status.gameObject.activeInHierarchy, Is.True);
+            Assert.That(status.GetComponentsInParent<CanvasGroup>().All(group => group.alpha > 0f), Is.True);
+            var sinking = status.Find("Status effects/발 빠짐");
+            Assert.That(sinking.gameObject.activeInHierarchy, Is.True);
+            Assert.That(sinking.GetComponent<UiHoverHint>().Text, Does.Contain("달리기 불가"));
+            Assert.That(sinking.Find("Icon").GetComponent<Image>().sprite, Is.Not.Null);
+            Assert.That(sinking.Find("Seconds").GetComponent<TMP_Text>().enabled, Is.False);
             Assert.That(game.State.Minute, Is.EqualTo(780f));
 
             VillageSession.Instance.ReturnToMenu();
@@ -828,7 +832,8 @@ namespace Workerborn.Tests
                 if (walkRoad)
                 {
                     game.Worker.CommandMove(pathPoint);
-                    yield return Until(() => game.Worker.InReach(point, .45f), 9f);
+                    float travel = Vector3.Distance(game.Worker.StandingPosition, point) / SoftGround.WalkLimit;
+                    yield return Until(() => game.Worker.InReach(point, .45f), travel + 4f);
                 }
                 else Assert.That(game.Worker.WarpTo(pathPoint), Is.True);
             }
@@ -867,7 +872,7 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
-        public IEnumerator RefugeesRunAlongTheRouteWhenThePlayerRunsAhead()
+        public IEnumerator DeepSnowPreventsRunningEvenWhenSteeringAheadOfTheParty()
         {
             yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);
             scene = SceneManager.GetActiveScene();
@@ -876,10 +881,12 @@ namespace Workerborn.Tests
             var leader = game.CampLeader.GetComponent<HarvestWorker>();
             yield return Until(() => leader.IsWalking, 2f);
             var agent = leader.GetComponent<UnityEngine.AI.NavMeshAgent>();
-            float pace = agent.speed;
             Vector3 destination = agent.destination;
             game.Worker.CommandMove(Vector3.MoveTowards(leader.StandingPosition, destination, 6f));
-            yield return Until(() => game.RunningWithParty(leader) && agent.speed > pace && !leader.IsWalking, 3f);
+            yield return Until(() => game.Worker.IsWalking && game.Worker.GetComponent<WorkerAnimation>().HighStepping, 3f);
+            Assert.That(game.Worker.FeetSinking && leader.FeetSinking, Is.True);
+            Assert.That(agent.speed, Is.LessThanOrEqualTo(SoftGround.WalkLimit));
+            Assert.That(game.Worker.GetComponent<UnityEngine.AI.NavMeshAgent>().speed, Is.LessThanOrEqualTo(SoftGround.WalkLimit));
             Assert.That(agent.destination, Is.EqualTo(destination));
             Assert.That(game.Hud.CurrentDialogue.PlayerSteering, Is.True);
             Assert.That(game.RunningWithParty(game.Worker), Is.False);
@@ -939,7 +946,8 @@ namespace Workerborn.Tests
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor, buttons = 1 });
                 yield return null;
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor });
-                yield return Until(() => worker.InReach(destination, .3f) && worker.Action == WorkerAction.Idle, 4f);
+                float travel = Vector3.Distance(worker.StandingPosition, destination) / SoftGround.WalkLimit;
+                yield return Until(() => worker.InReach(destination, .3f) && worker.Action == WorkerAction.Idle, travel + 3f);
                 Assert.That(game.Hud.CurrentDialogue, Is.SameAs(dialogue));
                 Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
 
@@ -1164,7 +1172,41 @@ namespace Workerborn.Tests
             liftBubble.OnPointerExit(null);
             Assert.That(mark.gameObject.activeSelf, Is.False);
 
-            yield return Until(() => game.PreparingRestMat, 100f);
+            // A patient dropped outside speech range must still be reachable
+            // through the restricted interaction path, even after regrouping.
+            var rejoin = game.Worker.StandingPosition;
+            Assert.That(game.Worker.WarpTo(detour), Is.True);
+            yield return Until(() => game.CurrentWalkTask == VillagePrototype.WalkTask.Return, 2f);
+            game.Worker.LeavePiggyback();
+            yield return Until(() => game.Worker.Passenger == null && game.IsCarryTarget(patient), 8f);
+            var dropped = game.Worker.StandingPosition;
+            Assert.That(game.CurrentWalkTask, Is.EqualTo(VillagePrototype.WalkTask.Lift));
+            Assert.That(game.Worker.WarpTo(rejoin), Is.True);
+            yield return null;
+            Assert.That(game.IsCarryTarget(patient), Is.True);
+            Assert.That(game.Worker.WarpTo(dropped), Is.True);
+            yield return Until(() => game.IsCarryTarget(patient) && game.Targeting.CanPointAt(patient), 3f);
+            patient.RequestInteraction(game.Worker);
+            yield return Until(() => game.Worker.Passenger == fallen && !game.Worker.ChangingCarry, 8f);
+            Assert.That(game.Worker.WarpTo(rejoin), Is.True);
+            yield return null;
+            if (game.Worker.DialogueFollowTarget != null) game.CampLeader.RequestInteraction(game.Worker);
+
+            yield return Until(() => game.ClearingCampSnow, 100f);
+            Assert.That(game.CurrentWalkTask, Is.EqualTo(VillagePrototype.WalkTask.ClearSnow));
+            Assert.That(game.PreparingRestMat || game.CanPlacePassenger, Is.False);
+            game.Worker.LeavePiggyback();
+            Assert.That(game.Worker.ChangingCarry, Is.False);
+            yield return Until(() => game.State.CampTorchProgress >= 1f, 20f);
+            var sites = game.State.Rules.CampRestSites;
+            Assert.That(sites.Count, Is.EqualTo(2));
+            Assert.That(game.State.SnowDepthAt(sites[0]), Is.Zero);
+            Assert.That(game.State.SnowAt(sites[1]), Is.True);
+            yield return Until(() => game.PreparingRestMat, 25f);
+            Assert.That(game.ClearingCampSnow, Is.False);
+            Assert.That(game.State.Fires, Is.Empty);
+            foreach (var site in sites)
+                Assert.That(game.SoftGroundDepth(game.SurfacePosition(site.x, site.z)), Is.LessThan(.01f));
             Assert.That(game.Worker.AcceptsDirectMovement, Is.True);
             Assert.That(game.WaitingForDrop, Is.False);
             Assert.That(game.CurrentWalkTask, Is.EqualTo(VillagePrototype.WalkTask.PrepareSite));
@@ -1221,7 +1263,10 @@ namespace Workerborn.Tests
             Assert.That(game.Worker.PlacePassenger(onCloth), Is.True);
             Assert.That(game.Worker.Action, Is.EqualTo(WorkerAction.Moving));
             game.Worker.CommandMove(bed.Position);
+            yield return Until(() => !game.Worker.FeetSinking && game.Worker.Action == WorkerAction.Moving, 3f);
+            Assert.That(game.Worker.IsWalking, Is.False, "The same move command can run again on cleared soil.");
             yield return Until(() => game.Worker.InReach(bed.Position, .2f) && game.Worker.Action == WorkerAction.Idle, 5f);
+            Assert.That(game.Worker.FeetSinking, Is.False);
             Assert.That(game.Worker.Passenger, Is.SameAs(fallen));
             Assert.That(game.Worker.TryLanding(bed.Position, bed.Yaw, out _), Is.False);
             Assert.That(game.Worker.ResolveLanding(bed.Position, bed.Yaw, out var adjusted), Is.True);
@@ -1516,7 +1561,7 @@ namespace Workerborn.Tests
             Assert.That(choice.interactable, Is.True);
             Assert.That(choice.GetComponent<UiHoverHint>().Text, Is.Null);
             var ground = game.GroundTerrain;
-            int snowyLayers = ground.terrainData.alphamapLayers;
+            int snowyLayers = game.SnowReferenceGround?.alphamapLayers ?? ground.terrainData.alphamapLayers;
             var target = game.State.CampFireSites().First();
             float initialSurface = game.SurfacePosition(target.x, target.z).y;
             float soil = initialSurface;

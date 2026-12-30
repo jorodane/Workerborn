@@ -6,6 +6,8 @@ namespace Workerborn
     [CreateAssetMenu(menuName = "Workerborn/Characters/Action Clips", fileName = "Actions")]
     public sealed class CharacterActionClips : ScriptableObject
     {
+        [Header("Deep footing")]
+        [SerializeField] internal AnimationClip highStep;
         [Header("Piggyback (sample both roles at the same phase)")]
         [SerializeField] internal AnimationClip liftCarrier, liftPassenger, liftCarrierLimp, liftPassengerLimp;
         [Header("At camp")]

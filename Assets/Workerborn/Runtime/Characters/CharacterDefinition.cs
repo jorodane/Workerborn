@@ -10,6 +10,9 @@ namespace Workerborn
         private GameObject basePrefab;
         [SerializeField, Min(0.1f)]
         private float height = 1.7f;
+        [SerializeField, Tooltip("Keep normal movement in knee-deep snow and other soft ground.")]
+        private bool ignoresSinking;
+        internal bool IgnoresSinking => ignoresSinking;
         [Header("A missing part preserves the corresponding part of the base prefab.")]
         [SerializeField]
         private CharacterPartDefinition hair;

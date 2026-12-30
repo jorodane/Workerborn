@@ -261,7 +261,8 @@ def write_take(name, poses):
     print("Wrote", name, len(poses))
 
 
-if __name__ == "__main__":
+def prepare_rig():
+    global rig, rest, parent, output
     assets = Path(__file__).resolve().parents[1] / "Assets"
     output = assets / "Workerborn/Models/Actions"
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -271,6 +272,10 @@ if __name__ == "__main__":
     (rig,) = [o for o in bpy.context.scene.objects if o.type == "ARMATURE"]
     rest = {b.name: WORLD @ rig.matrix_world @ b.matrix_local @ LOCAL for b in rig.data.bones}
     parent = {b.name: b.parent.name if b.parent else None for b in rig.data.bones}
+
+
+if __name__ == "__main__":
+    prepare_rig()
     lift, ride = zip(*(transfer(i) for i in range(LAST + 1)))
     write_take("LiftCarrierLimp", lift)
     write_take("LiftPassengerLimp", ride)

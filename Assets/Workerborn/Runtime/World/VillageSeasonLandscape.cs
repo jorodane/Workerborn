@@ -50,8 +50,10 @@ namespace Workerborn
         private Transform detailRoot;
         private VillageSeason? applied;
 
-        internal VillageSeasonLandscape(Terrain terrain, Shader shader, IReadOnlyList<HarvestableCrop> crops)
+        private readonly SnowSlopes slopes;
+        internal VillageSeasonLandscape(Terrain terrain, Shader shader, IReadOnlyList<HarvestableCrop> crops, SnowSlopes slopes)
         {
+            this.slopes = slopes;
             this.terrain = terrain;
             collider = terrain.GetComponent<TerrainCollider>();
             blit = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
@@ -72,8 +74,14 @@ namespace Workerborn
             }
             if (applied == season)
                 return;
-            if (applied == VillageSeason.Samhain) RestoreWinterPatches();
-            if (season == VillageSeason.Samhain) SetSnowpack(SnowCover.FullDepth);
+            bool winter = season == VillageSeason.Samhain;
+            bool changeSnow = winter || applied == VillageSeason.Samhain;
+            if (changeSnow)
+            {
+                heated.Clear();
+                wanted.Clear();
+                SetSnowpack(winter ? SnowCover.FullDepth : 0f);
+            }
             applied = season;
 
             var originalLayers = source.terrainLayers;
@@ -117,15 +125,19 @@ namespace Workerborn
                 Paint(entry.Key.Source, entry.Value, strength, palette, includesBark,
                     season == VillageSeason.Samhain && entry.Key.Surface is Surface.Ground or Surface.GrassyGround);
             }
-            display.terrainLayers = layers;
-            display.detailPrototypes = detail;
+            // Winter needs both surfaces from the first frame. Steep faces
+            // keep the original layers even before the first fire is lit.
+            display.terrainLayers = winter ? Pair(layers, source.terrainLayers) : layers;
+            display.detailPrototypes = winter ? Pair(detail, source.detailPrototypes) : detail;
             display.RefreshPrototypes();
+            if (changeSnow) PaintSeason(winter);
             terrain.Flush();
         }
 
         private void PrepareTerrain(TerrainData data)
         {
             source = data;
+            slopes.Use(data);
             display = Object.Instantiate(source);
             display.hideFlags = HideFlags.DontSave;
             applied = null;
@@ -275,7 +287,6 @@ namespace Workerborn
             restoredHeights |= applied == VillageSeason.Samhain;
             nextHeatCheck = 0f;
             heated.Clear();
-            paired = false;
             Object.Destroy(display);
             foreach (var layer in layers)
                 if (layer != null) Object.Destroy(layer);

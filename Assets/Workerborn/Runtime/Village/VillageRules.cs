@@ -76,6 +76,8 @@ namespace Workerborn
             return null;
         }
         internal (float X, float Z)? CampJoinPoint;
+        internal readonly List<FirePoint> CampRestSites = new();
+        internal Func<float, float, float> SnowRetention;
         internal string FirstWalkId;
         internal readonly Dictionary<string, QuestWalkRule> Walks = new(StringComparer.Ordinal);
         internal readonly List<Func<VillageState, bool>> ClockPauseConditions = new();

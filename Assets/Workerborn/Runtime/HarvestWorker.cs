@@ -133,8 +133,17 @@ namespace Workerborn
         internal SeatSlot OccupiedSeat => occupiedSeat;
         internal float SeatLift { get; private set; }
         internal bool IsStandingUp => animationDriver?.IsStandingUp == true;
+        private bool deepFooting;
+        internal bool FeetSinking => deepFooting && !RidingPerson && CurrentMount == null && !IsResting;
+        private void ReadFooting()
+        {
+            var appearance = IsReplica ? village?.Settings.Player : actor?.Appearance;
+            deepFooting = village != null && HasGroundedTravel &&
+                SoftGround.Sinks(village.SoftGroundDepth(StandingPosition), deepFooting, appearance?.IgnoresSinking == true);
+        }
+
         public bool IsWalking => Action == WorkerAction.Moving &&
-            (manualMoving ? manualWalking : walkPath && village?.RunningWithParty(this) != true);
+            (FeetSinking || (manualMoving ? manualWalking : walkPath && village?.RunningWithParty(this) != true));
         public bool HasPendingDrop => pendingDrop != null;
         internal bool IsApproachingInteraction => Action == WorkerAction.Moving &&
             (pendingDrop != null || pickupTarget.IsAssigned || interactionTarget != null);
@@ -195,6 +204,7 @@ namespace Workerborn
             CharacterId = id;
             PlayerId = playerId;
             SetCharacterState(state);
+            ReadFooting();
         }
 
         internal void BindReplica(VillagePrototype game, string playerId, WorkerAnimation presentation)
@@ -206,6 +216,7 @@ namespace Workerborn
 
         internal void ApplyReplicaMotion(WorkerMotion motion)
         {
+            ReadFooting();
             Action = motion switch
             {
                 WorkerMotion.Walk or WorkerMotion.Run => WorkerAction.Moving,
@@ -214,6 +225,7 @@ namespace Workerborn
                 _ => WorkerAction.Idle
             };
             walkPath = motion == WorkerMotion.Walk;
+            if (walkPath) animationDriver?.SetWalkPace(1f, FeetSinking ? SoftGround.WalkLimit : 0f);
         }
 
         internal void SetCharacterState(VillageState state)
@@ -298,6 +310,7 @@ namespace Workerborn
         {
             if (UpdatePiggyback() || IsReplica) return;
             ReadNavigationPosition();
+            ReadFooting();
             if (IsResting)
                 return;
             if (WaitForPeerHandoff())
@@ -367,7 +380,7 @@ namespace Workerborn
             };
             animationDriver?.SetAction((int)motion);
             if (motion == WorkerMotion.Walk)
-                animationDriver?.SetWalkPace(agent.speed / Mathf.Max(.1f, walkSpeed));
+                animationDriver?.SetWalkPace(agent.speed / Mathf.Max(.1f, walkSpeed), FeetSinking ? agent.speed : 0f);
             animationDriver?.SetOvereating(characterState?.Overeating ?? 0f);
             UpdateGazeTarget();
         }
@@ -1252,7 +1265,8 @@ namespace Workerborn
 
             ClearInteractionTargets();
             walkPath = walk;
-            agent.speed = TravelSpeed(walk);
+            ReadFooting();
+            agent.speed = TravelSpeed(walk || FeetSinking);
             agent.isStopped = false;
             Action = WorkerAction.Moving;
             return true;
