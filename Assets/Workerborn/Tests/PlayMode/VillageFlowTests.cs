@@ -2990,30 +2990,40 @@ namespace Workerborn.Tests
             }
         }
 
+        private static readonly bool[] PassengerConditions = { false, true };
+
         [UnityTest]
-        public IEnumerator CarryingAPassengerKeepsTheAnimatedPelvisAndFootContactsAfterLift()
+        public IEnumerator CarryingAPassengerKeepsTheOriginalStrideAndFourContacts(
+            [ValueSource(nameof(PassengerConditions))] bool collapsed)
         {
             var player = game.Worker;
             var passenger = game.FindInteraction(VillageRole.Farmer).GetComponent<HarvestWorker>();
             Assert.That(passenger.WarpTo(NearbyDestination(.55f, direct: true)), Is.True);
+            if (collapsed)
+                yield return new WaitForSecondsRealtime(passenger.BeginCollapse());
+            var visual = passenger.Actor.VisualRoot;
+            var original = new Pose(visual.localPosition, visual.localRotation);
             Assert.That(player.Lift(passenger), Is.True);
-            yield return Until(() => player.CarryPhase >= 1f, 3f);
+            yield return Until(() => player.CarryPhase >= 1f, 7f);
             Assert.That(passenger.Carrier, Is.SameAs(player));
+            Assert.That(passenger.CarriedUnconscious, Is.EqualTo(collapsed));
             AssertWalkPose(player);
-            yield return null;
-            CheckPiggybackPose(player);
-            var carrierHip = player.Actor.Animator.GetBoneTransform(HumanBodyBones.Hips);
-            var riderHip = passenger.Actor.Animator.GetBoneTransform(HumanBodyBones.Hips);
-            var riderElbow = passenger.Actor.Animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
-            player.CommandMove(NearbyDestination(5f, direct: true), walk: true);
-            yield return Until(() => player.IsWalking, 2f);
             yield return new WaitForSeconds(.25f);
-            // Read the post-deformation pose. The following Update removes
-            // the previous frame's IK before evaluating the next stride.
+
+            // Sample both actors after the Animator, proportions and contact solve.
             var frame = new WaitForEndOfFrame();
             yield return frame;
+            CheckPiggybackPose(player);
             var rig = player.Actor.Animator;
             var carried = passenger.Actor.Animator;
+            var carrierHip = rig.GetBoneTransform(HumanBodyBones.Hips);
+            var riderHip = carried.GetBoneTransform(HumanBodyBones.Hips);
+            var animation = player.GetComponent<WorkerAnimation>();
+            var layers = (AnimationLayerMixerPlayable)typeof(WorkerAnimation)
+                .GetField("upperBodyLayers", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(animation);
+
+            // The shoulder pad is relative to the collarbone origin in the
+            // torso frame. Only the thigh pads should turn with their limb.
             var contacts = new[]
             {
                 (rig.GetBoneTransform(HumanBodyBones.LeftShoulder), carried.GetBoneTransform(HumanBodyBones.LeftLowerArm)),
@@ -3021,33 +3031,52 @@ namespace Workerborn.Tests
                 (carried.GetBoneTransform(HumanBodyBones.LeftUpperLeg), rig.GetBoneTransform(HumanBodyBones.LeftMiddleProximal)),
                 (carried.GetBoneTransform(HumanBodyBones.RightUpperLeg), rig.GetBoneTransform(HumanBodyBones.RightMiddleProximal))
             };
-            var locked = contacts.Select(pair => pair.Item1.InverseTransformPoint(pair.Item2.position)).ToArray();
-            var initial = player.transform.InverseTransformPoint(riderHip.position);
-            var forearm = riderElbow.localRotation;
-            float swing = 0f, travel = 0f;
-            float min = float.PositiveInfinity, max = float.NegativeInfinity;
-            for (float end = Time.time + 1.1f; Time.time < end; )
+            var bases = contacts.Select((pair, i) => i < 2 ? pair.Item1.parent : pair.Item1).ToArray();
+            var locked = contacts.Select((pair, i) =>
+                bases[i].InverseTransformVector(pair.Item2.position - pair.Item1.position)).ToArray();
+            var clipBones = new[] { HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Head,
+                HumanBodyBones.LeftLowerLeg, HumanBodyBones.RightLowerLeg }.Select(carried.GetBoneTransform).ToArray();
+            var rotations = clipBones.Select(bone => bone.localRotation).ToArray();
+
+            foreach (var motion in new[] { WorkerMotion.Walk, WorkerMotion.Run })
             {
+                player.CommandMove(NearbyDestination(8f, direct: true), walk: motion == WorkerMotion.Walk);
+                yield return Until(() => animation.CurrentAction == (int)motion, 2f);
+                yield return new WaitForSeconds(.2f);
                 yield return frame;
-                for (int i = 0; i < contacts.Length; i++)
+                var initial = player.transform.InverseTransformPoint(riderHip.position);
+                float travel = 0f, min = float.PositiveInfinity, max = float.NegativeInfinity;
+                for (float end = Time.time + 1.15f; Time.time < end; )
                 {
-                    var (support, contact) = contacts[i];
-                    float slip = Vector3.Distance(support.TransformPoint(locked[i]), contact.position);
-                    Assert.That(slip, Is.LessThan(.025f), $"{contact.name} slipped on {support.name}");
+                    yield return frame;
+                    Assert.That(animation.CurrentAction, Is.EqualTo((int)motion));
+                    for (int i = 1; i < layers.GetInputCount(); i++)
+                        Assert.That(layers.GetInputWeight(i), Is.Zero, $"Layer {i} overrides {motion}");
+                    for (int i = 0; i < contacts.Length; i++)
+                    {
+                        var (support, contact) = contacts[i];
+                        var expected = support.position + bases[i].TransformVector(locked[i]);
+                        Assert.That(Vector3.Distance(expected, contact.position), Is.LessThan(.025f),
+                            $"{contact.name} slipped on {support.name} during {motion}");
+                    }
+                    for (int i = 0; i < clipBones.Length; i++)
+                        Assert.That(Quaternion.Angle(rotations[i], clipBones[i].localRotation), Is.LessThan(.1f),
+                            $"{clipBones[i].name} moved independently of the passenger clip during {motion}");
+                    var seat = player.transform.InverseTransformPoint(riderHip.position);
+                    Assert.That(Vector3.Dot(carrierHip.position - riderHip.position, player.transform.forward),
+                        Is.InRange(.13f, .32f));
+                    float gap = riderHip.position.y - carrierHip.position.y;
+                    min = Mathf.Min(min, gap);
+                    max = Mathf.Max(max, gap);
+                    travel = Mathf.Max(travel, Vector3.Distance(initial, seat));
                 }
-                var seat = player.transform.InverseTransformPoint(riderHip.position);
-                Assert.That(Vector3.Dot(carrierHip.position - riderHip.position, player.transform.forward), Is.InRange(.13f, .32f));
-                float gap = riderHip.position.y - carrierHip.position.y;
-                min = Mathf.Min(min, gap);
-                max = Mathf.Max(max, gap);
-                swing = Mathf.Max(swing, Quaternion.Angle(forearm, riderElbow.localRotation));
-                travel = Mathf.Max(travel, Vector3.Distance(initial, seat));
+                Assert.That(travel, Is.GreaterThan(.005f), "The passenger should ride the stride.");
+                Assert.That(max - min, Is.LessThan(.09f), "The seat must stay on the carrier.");
             }
-            Assert.That(travel, Is.GreaterThan(.005f), "The passenger should ride the stride.");
-            Assert.That(swing, Is.GreaterThan(.15f), "The forearm should settle after the shoulder.");
-            Assert.That(max - min, Is.LessThan(.09f), "The seat must stay on the carrier.");
             player.LeavePiggyback();
-            yield return Until(() => !passenger.RidingPerson, 3f);
+            yield return Until(() => !passenger.RidingPerson, 7f);
+            Assert.That(Vector3.Distance(visual.localPosition, original.position), Is.LessThan(.0001f));
+            Assert.That(Quaternion.Angle(visual.localRotation, original.rotation), Is.LessThan(.1f));
         }
 
         private static void AssertWalkPose(HarvestWorker worker)
@@ -3058,9 +3087,10 @@ namespace Workerborn.Tests
             var graph = (PlayableGraph)typeof(WorkerAnimation).GetField("graph", flags).GetValue(animation);
             var lateUpdate = typeof(WorkerAnimation).GetMethod("LateUpdate", flags);
             var align = typeof(HarvestWorker).GetMethod("LateUpdate", flags);
-            var joints = new List<HumanBodyBones> { HumanBodyBones.Hips, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot };
+            var joints = new List<HumanBodyBones> { HumanBodyBones.Hips, HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot,
+                HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.Head };
             if (worker.Passenger == null)
-                joints.AddRange(new[] { HumanBodyBones.Spine, HumanBodyBones.RightHand });
+                joints.Add(HumanBodyBones.RightHand);
             var bones = joints.Select(actor.Animator.GetBoneTransform).ToArray();
             var pose = new Pose[bones.Length];
             // Use the default proportions and cover both support legs and the loop boundary.

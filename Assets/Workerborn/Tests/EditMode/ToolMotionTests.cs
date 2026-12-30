@@ -29,6 +29,22 @@ namespace Workerborn.Tests
             Assert.That(MotionKeys.NextPunch(2, 2, random), Is.EqualTo(1));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void BothGripsAreLoadedBeforeTheCarrierClipFadesCompletelyOut(bool limp)
+        {
+            float start = MotionKeys.CarryBlendStart(limp);
+            Assert.That(MotionKeys.CarrierClipWeight(0f, limp), Is.Zero);
+            Assert.That(MotionKeys.CarrierClipWeight(start, limp), Is.EqualTo(1f));
+            Assert.That(MotionKeys.CarrierClipWeight(1f, limp), Is.Zero);
+            foreach (bool left in new[] { true, false })
+            {
+                Assert.That(MotionKeys.ForearmGrip(start, left), Is.Zero);
+                Assert.That(MotionKeys.ShoulderContact(start, limp, left), Is.EqualTo(1f));
+                Assert.That(MotionKeys.ThighContact(start, limp, left), Is.EqualTo(1f));
+            }
+        }
+
         [Test]
         public void SideEntryLoadsTheRightShoulderBeforeTheLeftAndReleasesInReverse()
         {

@@ -84,8 +84,9 @@ namespace Workerborn
         internal void BeginPiggyback(WorkerAnimation carrier)
         {
             ResetInteractionWeights();
-            ResetPassengerMotion();
+            ResetRideVisual();
             back = carrier;
+            back?.ResetInteractionWeights();
             // The landing preview and the final pose must agree even for a forward fall.
             restingClip = RestPose == WorkerRestPose.Collapse && graph.IsValid() && clips[RestInput].IsValid()
                 ? clips[RestInput].GetAnimationClip() : null;
@@ -103,7 +104,7 @@ namespace Workerborn
         {
             back?.ResetInteractionWeights();
             ResetInteractionWeights();
-            ResetPassengerMotion();
+            ResetRideVisual();
 #if !UNITY_SERVER
             deformation?.PairCarry(null);
 #endif
@@ -127,20 +128,10 @@ namespace Workerborn
         internal void SamplePiggyback(float phase, bool limp)
         {
             if (back == null || actions == null || back.actions == null) return;
-            float settle = limp ? MotionKeys.BothFeetDown : .82f;
-            seatedWeight = MotionKeys.Ramp(settle, 1f, phase);
             limpPassenger = limp;
             var carry = limp ? back.actions.liftCarrierLimp : back.actions.liftCarrier;
             var ride = limp ? actions.liftPassengerLimp : actions.liftPassenger;
-            float transfer = 1f - seatedWeight;
-            // Finish blending out of idle before the right foot steps
-            // between the patient's legs, and keep it planted on release.
-            float enter = limp ? MotionKeys.Sling(0, 8, phase) : MotionKeys.Ramp(0, .105f, phase);
-            back.SampleInteraction(carry, phase, enter * transfer);
-            // On the road the carrier's original walk owns the pelvis and both legs.
-            // Both layers contain the same arm keys. Keep them at full weight as
-            // the lower body blends out, so idle cannot briefly pull down the hands.
-            back.SampleInteraction(carry, phase, phase >= settle ? 1f : 0f, upperOnly: true);
+            back.SampleInteraction(carry, phase, MotionKeys.CarrierClipWeight(phase, limp));
             SampleInteraction(ride, phase, limp ? MotionKeys.GroundPoseBlend(phase) : MotionKeys.Ramp(0, .08f, phase));
         }
     }

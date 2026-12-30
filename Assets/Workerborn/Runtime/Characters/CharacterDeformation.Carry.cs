@@ -125,6 +125,7 @@ namespace Workerborn
             private bool onShoulder, underLeg;
             private Vector3 shoulderPoint, thighPoint;
             private Quaternion handRotation;
+            private (Vector3 elbow, Quaternion arm, Quaternion forearm)? loadedGrip;
 
             internal Support(CharacterDeformation helper, CharacterDeformation rider, bool left)
             {
@@ -144,6 +145,21 @@ namespace Workerborn
 
             internal void Hold(CharacterDeformation helper, CharacterDeformation rider, float phase, bool limp)
             {
+                var elbowMode = limp ? ReachMode.RestElbow : ReachMode.FixedEnd;
+                if (phase > MotionKeys.CarryBlendStart(limp) && loadedGrip is { } hold)
+                {
+                    // Follow the shoulder socket, not the arm swing about it.
+                    var pad = shoulder.position + shoulder.parent.TransformVector(hold.elbow);
+                    rider.Reach(collar, upper, elbow, pad, elbow.rotation, 1f, elbowMode);
+
+                    // Solve to the palm so the wrist and fingers keep their
+                    // animated local rotations. Use the loaded elbow bend as
+                    // a pole, even when the stride clip straightens the arm.
+                    helper.Reach(arm, forearm, palm, thigh.TransformPoint(thighPoint), palm.rotation,
+                        1f, ReachMode.Palm, (thigh.rotation * hold.arm, thigh.rotation * hold.forearm));
+                    return;
+                }
+
                 float shoulderWeight = MotionKeys.ShoulderContact(phase, limp, left);
                 float palmWeight = MotionKeys.ThighContact(phase, limp, left);
                 float grip = limp ? MotionKeys.ForearmGrip(phase, left) : 0f;
@@ -177,8 +193,7 @@ namespace Workerborn
                         }
                         padPosition -= facing * (roll * helper.HeightFactor);
                     }
-                    rider.Reach(collar, upper, elbow, padPosition, elbow.rotation, shoulderWeight,
-                        limp ? ReachMode.RestElbow : ReachMode.FixedEnd);
+                    rider.Reach(collar, upper, elbow, padPosition, elbow.rotation, shoulderWeight, elbowMode);
                 }
 
                 if (grip > 0f && arm != null && hand != null && palm != null && elbow != null && riderHand != null)
@@ -231,6 +246,15 @@ namespace Workerborn
                     var offset = orientation * Quaternion.Inverse(hand.rotation) * (palm.position - hand.position);
                     helper.Reach(arm, forearm, hand, thigh.TransformPoint(thighPoint) - offset, orientation,
                         palmWeight, limp ? ReachMode.BentArm : ReachMode.FixedEnd);
+
+                    // Keep the last fully supported pose in the two contact
+                    // frames. No gait phase or previous stride enters the solve.
+                    if (palmWeight >= 1f && shoulder != null && elbow != null && arm != null && forearm != null)
+                    {
+                        var local = Quaternion.Inverse(thigh.rotation);
+                        loadedGrip = (shoulder.parent.InverseTransformVector(elbow.position - shoulder.position),
+                            local * arm.rotation, local * forearm.rotation);
+                    }
                 }
             }
         }
@@ -238,15 +262,18 @@ namespace Workerborn
         private void OffsetPelvis(Vector3 displacement) =>
             Change(hips, hips.parent.InverseTransformVector(displacement), Vector3.one);
 
-        private enum ReachMode { FixedEnd, BentArm, RestElbow, RescueLeg }
+        private enum ReachMode { FixedEnd, BentArm, RestElbow, RescueLeg, Palm }
 
         // Solve in metres using the posed bend plane. Only rotations are
         // changed, so different limb lengths cannot stretch a joint.
         private void Reach(Transform root, Transform middle, Transform end, Vector3 target,
-            Quaternion orientation, float weight, ReachMode mode = ReachMode.FixedEnd)
+            Quaternion orientation, float weight, ReachMode mode = ReachMode.FixedEnd,
+            (Quaternion root, Quaternion middle)? hint = null)
         {
             if (root == null || middle == null || end == null || weight <= 0f) return;
             var first = middle.position - root.position;
+            if (hint.HasValue)
+                first = hint.Value.root * Quaternion.Inverse(root.rotation) * first;
             float a = first.magnitude, b = Vector3.Distance(middle.position, end.position);
             var delta = Vector3.Lerp(end.position, target, weight) - root.position;
             if (a < .001f || b < .001f || delta.sqrMagnitude < 1e-8f) return;
@@ -264,7 +291,7 @@ namespace Workerborn
             // Swing the whole arm to aim at the wrist first. Projecting
             // the old elbow directly onto a new target plane can flip the
             // bend when the hand passes over the shoulder.
-            var swing = mode != ReachMode.FixedEnd
+            var swing = mode != ReachMode.FixedEnd && mode != ReachMode.Palm
                 ? Quaternion.FromToRotation(end.position - root.position, axis)
                 : Quaternion.identity;
             var swung = swing * first;
@@ -273,15 +300,18 @@ namespace Workerborn
                 bend = Vector3.Cross(axis, Mathf.Abs(axis.y) < .95f ? Vector3.up : Vector3.forward);
             var joint = axis * along + bend.normalized * Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
             var finish = Quaternion.Slerp(end.rotation, orientation, weight);
-            var rootGoal = Quaternion.FromToRotation(swung, joint) * swing * root.rotation;
+            var rootGoal = Quaternion.FromToRotation(swung, joint) * swing * (hint?.root ?? root.rotation);
             if (mode == ReachMode.RestElbow)
                 rootGoal = Quaternion.RotateTowards(root.rotation, rootGoal, 12f);
             RotateJoint(root, rootGoal);
-            RotateJoint(middle, Quaternion.FromToRotation(end.position - middle.position,
-                root.position + axis * d - middle.position) * middle.rotation);
-            // When the chain ends at the rider's elbow, let the forearm
-            // follow the upper arm. A world-space lock would twist the joint.
-            if (mode == ReachMode.RestElbow) return;
+            var second = end.position - middle.position;
+            if (hint.HasValue)
+                second = hint.Value.middle * Quaternion.Inverse(middle.rotation) * second;
+            RotateJoint(middle, Quaternion.FromToRotation(second,
+                root.position + axis * d - middle.position) * (hint?.middle ?? middle.rotation));
+            // These anchors constrain position only. Leave the local angle
+            // of the passenger's forearm or carrier's fingers to the clip.
+            if (mode == ReachMode.RestElbow || mode == ReachMode.Palm) return;
             // end.rotation now includes both parent corrections. Limit the
             // extra counter-rotation at the wrist or ankle in this new frame.
             if (mode != ReachMode.FixedEnd)

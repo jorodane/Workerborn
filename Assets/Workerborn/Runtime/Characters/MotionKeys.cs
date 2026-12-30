@@ -31,6 +31,15 @@ namespace Workerborn
         internal static float Sling(float start, float end, float phase) =>
             Ramp(start / RescueFrames, end / RescueFrames, phase);
 
+        // Only the two-person transfer owns the carrier. After both
+        // footfalls, release every channel back to the base Animator clip.
+        internal static float CarryBlendStart(bool limp) => limp ? BothFeetDown : .82f;
+        internal static float CarrierClipWeight(float phase, bool limp)
+        {
+            float enter = limp ? Sling(0, 8, phase) : Ramp(0, .105f, phase);
+            return enter * (1f - Ramp(CarryBlendStart(limp), 1f, phase));
+        }
+
         // +X is the supine patient's right. Face across from their left until
         // the far wrist is supported, then pivot the entire stance under it.
         internal static float RescueYaw(float phase) => 103f * (1f - Sling(56, 79, phase));

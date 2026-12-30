@@ -58,12 +58,7 @@ namespace Workerborn
         {
             if (!humanoid || actions == null) return;
             ClearHandContact();
-            if (back != null)
-            {
-                UpdatePassengerMotion();
-                return;
-            }
-            if (footingWorker != null && footingWorker.Passenger != null) return;
+            if (back != null || footingWorker != null && footingWorker.Passenger != null) return;
             ResetInteractionWeights();
             bool tending = Time.time < reachUntil;
             if (target != (int)WorkerMotion.GroundSit || tending) fan = default;

@@ -144,7 +144,8 @@ namespace Workerborn
             // Connect the base pose through the humanoid layers before giving it an output.
             Playable pose = humanoid ? (Playable)CreateUpperBodyLayers() : mixer;
             BindGaze();
-            ConnectPoseOutput(BindPassenger(BindHandContact(BindBedRest(pose))));
+            BindRideBones();
+            ConnectPoseOutput(BindHandContact(BindBedRest(pose)));
             AnimationClip[] source =
             {
                 idle,
