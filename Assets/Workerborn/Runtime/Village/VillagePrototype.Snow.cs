@@ -37,26 +37,21 @@ namespace Workerborn
             (position - worker.StandingPosition).sqrMagnitude <= 13f * 13f &&
             SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
 
-        // The terrain is the undisturbed top surface. At a thaw boundary its
-        // metre-spaced samples interpolate between snow and exposed ground.
-        internal float BootSinkAt(Vector3 point)
+        // Navigation has already sampled the display terrain. Use the height
+        // that this actor actually received, even if thaw ran later in the frame.
+        internal float BootSinkAt(Vector3 standing)
         {
-            if (!HasSnowCover || !IsOutdoorGround(point.x, point.z)) return 0f;
-            if (WaterHeight(point, out _)) return 0f;
-            return SnowSink(point);
+            if (!HasSnowCover || !IsOutdoorGround(standing.x, standing.z) || WaterHeight(standing, out _))
+                return 0f;
+            return SnowSink(standing);
         }
 
-        private float SnowSink(Vector3 point)
+        private float SnowSink(Vector3 surface)
         {
-            float depth = State.SnowDepthAt(new FirePoint(point.x, point.z));
-            if (depth <= 0f) return 0f;
-            if (SnowReferenceGround is { } original)
-            {
-                Vector3 local = point - GroundTerrain.transform.position;
-                float before = original.GetInterpolatedHeight(local.x / original.size.x, local.z / original.size.z);
-                depth = SnowCover.FullDepth + GroundTerrain.SampleHeight(point) - before;
-            }
-            return SnowCover.BootSink(depth);
+            if (SnowReferenceGround is not { } soil) return 0f;
+            Vector3 local = surface - GroundTerrain.transform.position;
+            float bare = soil.GetInterpolatedHeight(local.x / soil.size.x, local.z / soil.size.z);
+            return SnowCover.BootSink(local.y - bare);
         }
 
         internal bool TrySoleContact(Vector3 pad, out SolePad sample)
@@ -84,8 +79,11 @@ namespace Workerborn
         // material under the foot, independent of the terrain's seasonal tint.
         internal FootingSurface FootingAt(Vector3 point)
         {
-            if (HasSnowCover && State.SnowAt(new FirePoint(point.x,point.z)))
-                return FootingSurface.Snow;
+            if (HasSnowCover && IsOutdoorGround(point.x, point.z))
+            {
+                point.y = GroundTerrain.SampleHeight(point) + GroundTerrain.transform.position.y;
+                if (SnowSink(point) > .001f) return FootingSurface.Snow;
+            }
             var terrain = GroundTerrain;
             if (terrain == null || terrain.terrainData == null)
                 return FootingSurface.Firm;

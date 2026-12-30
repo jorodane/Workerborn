@@ -104,7 +104,7 @@ namespace Workerborn
             if (originalHeights == null) return 1f;
             int i = Mathf.Clamp(((x - x0) >> 1) - 1, 0, Grid - 1);
             int j = Mathf.Clamp(((z - z0) >> 1) - 1, 0, Grid - 1);
-            return Mathf.Clamp01(1f + (heights[j, i] - originalHeights[j, i]) / SnowCover.FullDepth);
+            return SnowCover.BootSink(heights[j, i] - originalHeights[j, i]) / SnowCover.FullDepth;
         }
 
         // One continuous subdivided surface. The metre-scale Terrain mesh

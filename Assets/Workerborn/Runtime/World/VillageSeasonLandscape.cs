@@ -71,7 +71,8 @@ namespace Workerborn
             }
             if (applied == season)
                 return;
-            RestoreWinterPatches();
+            if (applied == VillageSeason.Samhain) RestoreWinterPatches();
+            if (season == VillageSeason.Samhain) SetSnowpack(SnowCover.FullDepth);
             applied = season;
 
             var originalLayers = source.terrainLayers;
@@ -268,7 +269,8 @@ namespace Workerborn
                 terrain.terrainData = source;
             if (collider != null && collider.terrainData == display)
                 collider.terrainData = source;
-            restoredHeights |= heated.Count > 0;
+            restoredHeights |= applied == VillageSeason.Samhain;
+            nextHeatCheck = 0f;
             heated.Clear();
             paired = false;
             Object.Destroy(display);

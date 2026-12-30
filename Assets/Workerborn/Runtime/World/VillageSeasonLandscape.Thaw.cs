@@ -59,15 +59,34 @@ namespace Workerborn
             return result;
         }
 
+        // Only season changes touch the whole terrain. Bound temporary allocations
+        // on high-resolution maps and sync the runtime collider once per change.
+        private void SetSnowpack(float depth)
+        {
+            int n = source.heightmapResolution;
+            float metres = source.size.y;
+            for (int row = 0; row < n; row += 128)
+            {
+                int rows = System.Math.Min(128, n - row);
+                var heights = source.GetHeights(0, row, n, rows);
+                if (depth > 0f)
+                    for (int y = 0; y < rows; y++)
+                    for (int x = 0; x < n; x++)
+                        heights[y, x] = SnowCover.SurfaceHeight(heights[y, x], metres, depth);
+                display.SetHeightsDelayLOD(0, row, heights);
+            }
+            display.SyncHeightmap();
+            restoredHeights = true;
+            nextHeatCheck = 0f;
+        }
+
         private void RestoreWinterPatches()
         {
-            if (!paired) return;
-            restoredHeights |= heated.Count > 0;
             wanted.Clear();
             foreach (var old in heated) PaintPatch(old.Center, old.Radius);
-            display.SyncHeightmap();
             heated.Clear();
             paired = false;
+            SetSnowpack(0f);
         }
 
         private void PaintPatch(FirePoint center, float radius)
@@ -92,8 +111,7 @@ namespace Workerborn
                 return depth;
             }
 
-            // The authored winter surface is the undisturbed top. Lower only
-            // the display copy, always from source, never from the last frame.
+            // Rebuild from bare soil, never accumulate offsets on an earlier patch.
             int intervals = source.heightmapResolution - 1;
             var h = Region(intervals, intervals);
             if (h.width > 0 && h.height > 0)
@@ -103,7 +121,7 @@ namespace Workerborn
                 for (int x = 0; x <= h.width; x++)
                 {
                     float depth = Depth(origin.x + (h.x + x) * size.x / intervals, origin.z + (h.y + y) * size.z / intervals);
-                    heights[y, x] = Mathf.Max(0f, heights[y, x] - (SnowCover.FullDepth - depth) / size.y);
+                    heights[y, x] = SnowCover.SurfaceHeight(heights[y, x], size.y, depth);
                 }
                 display.SetHeightsDelayLOD(h.x, h.y, heights);
             }

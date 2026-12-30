@@ -7,9 +7,13 @@ namespace Workerborn
     internal readonly struct SnowCover : IEquatable<SnowCover>
     {
         internal const float FullDepth = .42f;
-        // Under a boot about one seventh remains as packed snow. Keep this
-        // support plane independent of the animated foot and old tracks.
-        internal static float BootSink(float depth) => Math.Clamp(depth, 0f, FullDepth) * (6f / 7f);
+        // The saved heightmap is bare soil. Heights are normalized, snow is in metres.
+        internal static float SurfaceHeight(float soil, float metres, float depth) =>
+            Math.Min(1f, soil + Math.Clamp(depth, 0f, FullDepth) / metres);
+
+        // Measure support from the actual surface, including interpolation across
+        // a partially melted cell. The fire simulation can be a tick ahead of it.
+        internal static float BootSink(float depth) => Math.Clamp(depth, 0f, FullDepth);
         internal readonly FirePoint Center;
         internal readonly float Radius, Remaining;
 

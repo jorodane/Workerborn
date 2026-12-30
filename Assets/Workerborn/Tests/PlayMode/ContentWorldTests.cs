@@ -1519,6 +1519,14 @@ namespace Workerborn.Tests
             int snowyLayers = ground.terrainData.alphamapLayers;
             var target = game.State.CampFireSites().First();
             float initialSurface = game.SurfacePosition(target.x, target.z).y;
+            float soil = initialSurface;
+            if (game.SnowReferenceGround is { } authored)
+            {
+                var local = game.SurfacePosition(target.x, target.z) - ground.transform.position;
+                soil = ground.transform.position.y + authored.GetInterpolatedHeight(local.x / authored.size.x, local.z / authored.size.z);
+                Assert.That(initialSurface - soil, Is.EqualTo(SnowCover.FullDepth).Within(.01f));
+                Assert.That(ground.GetComponent<TerrainCollider>().terrainData, Is.SameAs(ground.terrainData));
+            }
             Vector2 screen = game.WorldCamera.WorldToScreenPoint(game.SurfacePosition(target.x, target.z));
             var mouse = InputSystem.AddDevice<Mouse>();
             var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -1581,7 +1589,9 @@ namespace Workerborn.Tests
             if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
             {
                 yield return Until(() => game.SurfacePosition(target.x, target.z).y < initialSurface - .025f, 2f);
-                Assert.That(initialSurface - game.SurfacePosition(target.x, target.z).y, Is.LessThan(SnowCover.FullDepth));
+                var melting = game.SurfacePosition(target.x, target.z);
+                Assert.That(initialSurface - melting.y, Is.LessThan(SnowCover.FullDepth));
+                Assert.That(melting.y - game.BootSinkAt(melting), Is.EqualTo(soil).Within(.01f));
             }
             yield return Until(() => game.State.Fires.Single().snowRemaining == 0f, 20f);
             foreach (var friend in companions)
@@ -1594,7 +1604,7 @@ namespace Workerborn.Tests
                 var thawedTerrain = ground.terrainData;
                 yield return Until(() => thawedTerrain.alphamapLayers == 2 * snowyLayers, 3f);
                 var local = game.SurfacePosition(target.x, target.z) - ground.transform.position;
-                Assert.That(initialSurface - (local.y + ground.transform.position.y), Is.EqualTo(SnowCover.FullDepth).Within(.025f));
+                Assert.That(local.y + ground.transform.position.y, Is.EqualTo(soil).Within(.025f));
                 var settledFire = game.GroundGuideRoot.GetComponentsInChildren<CampfireView>().Single(view => view.Represents(game.State.Fires.Single()));
                 Assert.That(settledFire.transform.position.y, Is.EqualTo(game.SurfacePosition(fire.x, fire.z).y).Within(.02f));
                 foreach (var companion in companions)

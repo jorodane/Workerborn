@@ -56,7 +56,9 @@ namespace Workerborn.Tests
             int heel = (16 * GroundPressure.Size + 12) * 2;
             Assert.That(data[heel], Is.Zero);
             Assert.That(data[toe], Is.EqualTo(255));
-            Assert.That(data[toe + 1], Is.EqualTo(6));
+            // Check the decoded mud depth to half of one pressure-map step.
+            Assert.That(data[toe + 1] * SnowCover.FullDepth / 255f,
+                Is.EqualTo(.009f).Within(SnowCover.FullDepth / 510f));
             Assert.That(ground.Compression(.0625f, 0, FootingSurface.Snow, .1f), Is.Zero);
         }
 
@@ -114,17 +116,37 @@ namespace Workerborn.Tests
             float snow = FootContact.Depth(FootingSurface.Snow);
             float mud = FootContact.Depth(FootingSurface.Mud);
             Assert.That(FootContact.Compression(snow, snow + .01f), Is.Zero);
-            Assert.That(FootContact.Compression(snow, .18f), Is.EqualTo(.5f).Within(.001f));
+            Assert.That(FootContact.Compression(snow, .21f), Is.EqualTo(.5f).Within(.001f));
             Assert.That(FootContact.Compression(mud, .0225f), Is.Zero);
             Assert.That(FootContact.Compression(mud, -.001f), Is.EqualTo(1f));
             Assert.That(FootContact.Compression(0f, .0001f), Is.Zero);
         }
 
-        [Test]
-        public void DeepPowderCompressesToSixCentimetresAndThawedGroundHasNoSink()
+        [TestCase(.2f, .25f)]
+        [TestCase(.999f, .9995f)]
+        [TestCase(0f, 0f)]
+        public void FeetStayOnTheAuthoredSlopeAcrossTheLastMeltingCell(float left, float right)
         {
-            Assert.That(SnowCover.BootSink(.42f), Is.EqualTo(.36f).Within(.0001f));
-            Assert.That(SnowCover.BootSink(.21f), Is.EqualTo(.18f).Within(.0001f));
+            const float metres = 100f, t = .4f;
+            float soil = (left + (right - left) * t) * metres;
+            // The right grid sample is outside the fire. Even when the point
+            // itself is logically dry, its interpolated surface retains snow.
+            for (int i = 42; i >= 0; i--)
+            {
+                float a = SnowCover.SurfaceHeight(left, metres, i * .01f);
+                float b = SnowCover.SurfaceHeight(right, metres, SnowCover.FullDepth);
+                float surface = (a + (b - a) * t) * metres;
+                Assert.That(surface, Is.GreaterThanOrEqualTo(soil - .0001f));
+                Assert.That(surface - SnowCover.BootSink(surface - soil), Is.EqualTo(soil).Within(.0001f));
+            }
+            Assert.That(SnowCover.SurfaceHeight(left, metres, 0f), Is.EqualTo(left));
+        }
+
+        [Test]
+        public void PowderCompressesToSoilAndThawedGroundHasNoSink()
+        {
+            Assert.That(SnowCover.BootSink(.42f), Is.EqualTo(.42f).Within(.0001f));
+            Assert.That(SnowCover.BootSink(.21f), Is.EqualTo(.21f).Within(.0001f));
             Assert.That(SnowCover.BootSink(0f), Is.Zero);
             Assert.That(SnowCover.BootSink(-.01f), Is.Zero);
             var tracks = new GroundPressure();
@@ -216,7 +238,7 @@ namespace Workerborn.Tests
 
         [TestCase("Mud01", .009f)]
         [TestCase("Mud02", .009f)]
-        [TestCase("snow", .36f)]
+        [TestCase("snow", .42f)]
         [TestCase("Grass01", 0f)]
         [TestCase("stone", 0f)]
         public void OnlySoftGroundCompresses(string layer, float expected)
