@@ -40,6 +40,40 @@ def check_avatar(path, importer, rig):
             bone = bone.parent
 
 
+def check_joint_ranges(take, i, frame, bind):
+    # Measure relative to the moving pelvis and rib cage. An elbow or a
+    # contact can look fine in world space even with a half-twisted limb.
+    def delta(bone):
+        return frame[bone].to_quaternion() @ bind[bone].to_quaternion().inverted()
+
+    def check_angles(bone, rotation, limits):
+        m = rotation.to_matrix()
+        # Flexion, abduction and axial rotation in the P09 hanging pose.
+        angles = (-math.atan2(m[2][1], m[1][1]),
+                  sign * math.asin(max(-1, min(1, -m[0][1]))),
+                  sign * math.atan2(m[0][2], m[0][0]))
+        for angle, (lo, hi) in zip(angles, limits):
+            assert lo <= math.degrees(angle) <= hi, (take, i, bone, math.degrees(angle), lo, hi)
+
+    for side, sign in (("L", -1), ("R", 1)):
+        arm = "Arm_" + side
+        neutral = Matrix.Rotation(sign * math.pi / 2, 3, "Z").to_quaternion()
+        check_angles(arm, delta("UpperChest").inverted() @ delta(arm) @ neutral,
+                     ((-48, 147), (-18, 78), (-100, 70)))
+        thigh, shin, foot = (k + side for k in ("Upper_Leg_", "Lower_Leg_", "Foot_"))
+        rest = bind[shin].translation - bind[thigh].translation
+        neutral = Vector((0, -1, 0)).rotation_difference(rest)
+        check_angles(thigh, delta("Hips").inverted() @ delta(thigh) @ neutral,
+                     ((-14, 122), (-12, 49), (-30, 41)))
+        upper = frame[shin].translation - frame[thigh].translation
+        lower = frame[foot].translation - frame[shin].translation
+        assert 3 < math.degrees(upper.angle(lower)) < 141, (take, i, side, "knee flexion")
+        axis = frame[thigh].to_quaternion() @ Vector((1, 0, 0))
+        assert axis.dot(upper.cross(lower).normalized()) > .99, (take, i, side, "knee direction")
+        shin_axis = frame[shin].to_quaternion() @ Vector((1, 0, 0))
+        assert math.degrees(axis.angle(shin_axis)) < 2, (take, i, side, "shin twist")
+
+
 def read_take(path):
     meta = yaml.safe_load(Path(str(path) + ".meta").read_text())
     importer = meta["ModelImporter"]
@@ -64,11 +98,16 @@ def read_take(path):
         socket = "Weapon_Target_Hand_R"
         assert rig.pose.bones[socket].parent.name == "hand_R"
         names.append(socket)
+    rescue = path.stem in ("LiftCarrierLimp", "LiftPassengerLimp")
+    if rescue:
+        bind = {name: WORLD @ rig.matrix_world @ rig.data.bones[name].matrix_local @ LOCAL for name in names}
     frames = []
     for index in range(count + 1):
         scene.frame_set(index)
         frame = {name: WORLD @ rig.matrix_world @ rig.pose.bones[name].matrix @ LOCAL for name in names}
         assert all(math.isfinite(v) for m in frame.values() for row in m for v in row)
+        if rescue:
+            check_joint_ranges(path.stem, index, frame, bind)
         if frames:
             for name in JOINTS:
                 assert (frame[name].translation - frames[-1][name].translation).length < .25, (path.name, name, index)
@@ -160,7 +199,7 @@ def check_rescue_frame(i, carrier, passenger):
             upper = (pose[fore] - pose[arm]).normalized()
             lower = (pose[wrist] - pose[fore]).normalized()
             assert math.degrees(lower.angle(pose[finger] - pose[wrist])) < 35, (i, side, "wrist")
-            assert math.degrees(lower.angle(upper)) < 150, (i, side, "elbow")
+            assert math.degrees(lower.angle(upper)) < 135, (i, side, "elbow")
             # A plausible flexion magnitude can still be a backwards or
             # sideways elbow. P09's biceps face local +Z on both sides.
             bend = lower - upper * upper.dot(lower)
@@ -169,7 +208,7 @@ def check_rescue_frame(i, carrier, passenger):
                 assert math.degrees(bend.angle(biceps)) < 5, (i, side, "elbow direction")
             axis = Vector((1, 0, 0))
             twist = (rig[arm].to_quaternion() @ axis).angle(rig[fore].to_quaternion() @ axis)
-            assert math.degrees(twist) < 82, (i, side, "forearm twist")
+            assert math.degrees(twist) < 60, (i, side, "forearm twist")
             # The shin and boot share a lateral axis at rest. A boot can
             # land on its marker while rotating 90 degrees against the calf.
             shin_axis = rig["Lower_Leg_" + side].to_quaternion() @ axis
@@ -180,6 +219,8 @@ def check_rescue_frame(i, carrier, passenger):
         palm = yaw @ (carrier[wrist].to_quaternion() @ Vector((sign, 0, 0)))
         assert gap(a[fore], a[wrist], a["Upper_Leg_" + side], a["Lower_Leg_" + side]) > .075, (
             i, side, "own knee")
+        assert gap(a[fore], a[wrist], b["Upper_Leg_" + side], b["Lower_Leg_" + side]) > .095, (
+            i, side, "forearm through patient's thigh")
         start, release, shoulder, support = (81, 97, 94, 121) if side == "L" else (47, 82, 77, 106)
         if start <= i <= release:
             assert gap(a[wrist], a[finger], b["Upper_Leg_" + side], b["Lower_Leg_" + side]) > .12, (
@@ -192,9 +233,11 @@ def check_rescue_frame(i, carrier, passenger):
             assert .025 < pad.y < .145 and .02 < sign * pad.x < .085 and abs(pad.z) < .075, (
                 i, side, "shoulder")
         if i >= support:
-            assert palm.y > .65, (i, side, "thigh support")
             thigh = b["Upper_Leg_" + side].lerp(b["Lower_Leg_" + side], .57)
-            assert (a[finger] - thigh).length < .13 and a[finger].y < thigh.y, (i, side, "palm")
+            contact = thigh - a[finger]
+            assert .085 < contact.length < .14 and contact.y > .05 and -sign * contact.x > .05, (
+                i, side, "cup outside of thigh")
+            assert palm.y > .22 and palm.dot(contact.normalized()) > .82, (i, side, "thigh support")
 
 
 def check_sling(a, b):
@@ -215,25 +258,31 @@ def check_sling(a, b):
         assert helper(i, "Arm_R").z < helper(i, "Arm_L").z - .1
     for i in range(26, 127):
         assert (helper(i, "Foot_R") - helper(26, "Foot_R")).length < .005, (i, "right pivot")
-    assert helper(70, "Lower_Leg_L").y > .2 and helper(91, "Lower_Leg_L").y < .1
+    # The outside leg steps over the patient's shin and lands on the
+    # foot. A second kneel here would twist the planted hip.
+    assert helper(68, "Foot_L").y > .25 and helper(68, "Lower_Leg_L").y > .2
+    assert helper(91, "Foot_L").y < .11 and helper(91, "Lower_Leg_L").y > .35
     assert helper(83, "Arm_R").x > helper(83, "Arm_L").x + .16
 
     # The right leg rises first, then the far shoulder rolls off the mat.
     assert rider(0, "Head").y < .18 and rider(0, "Hips").y < .16
     assert rider(40, "Head").y < .18 and rider(40, "Lower_Leg_R").y > .4
     assert rider(40, "Lower_Leg_L").y < .2
-    for i in range(40, 61):
+    for i in range(40, 57):
         over = rider(i, "Lower_Leg_R") - helper(i, "Lower_Leg_R")
-        assert .10 < over.y < .21 and over.length < .24, (i, "knee roll")
+        assert .065 < over.y < .14 and .145 < over.length < .19, (i, "knee roll")
     assert rider(56, "Arm_R").y > rider(56, "Arm_L").y + .09
-    assert all((rider(i, "Hips") - rider(0, "Hips")).length < .01 for i in range(63))
+    for i in range(63):
+        drift = rider(i, "Hips") - rider(0, "Hips")
+        assert math.hypot(drift.x, drift.z) < .01 and rider(i, "Upper_Leg_L").y < .14, (i, "hip roll")
 
     # 3.5 ducks under a rising arm with the pelvis still down. At 4.5
     # BOTH chests descend while the right elbow stays on the shoulder.
-    assert rider(62, "Hips").y < .14 and rider(62, "Head").y > .45
-    assert helper(62, "Neck").y < min(helper(i, "Neck").y for i in (56, 70)) - .12
-    assert helper(83, "Hips").y < helper(78, "Hips").y - .07
-    assert helper(83, "Neck").y < min(helper(i, "Neck").y for i in (78, 95)) - .05
+    assert rider(62, "Hips").y < .16 and rider(62, "Head").y > .45
+    assert helper(62, "Neck").y < min(helper(i, "Neck").y for i in (55, 70)) - .10
+    assert helper(83, "Hips").y < helper(77, "Hips").y - .07
+    assert helper(83, "Neck").y < helper(78, "Neck").y - .075
+    assert helper(83, "Neck").y < helper(104, "Neck").y - .035
     assert rider(83, "Neck").y < rider(78, "Neck").y - .025
     assert rider(83, "forearm_L").x < helper(83, "Arm_L").x - .12
     assert rider(106, "Foot_R").y > rider(106, "Foot_L").y + .08
@@ -255,7 +304,7 @@ def check_sling(a, b):
                 for actor in (a, b):
                     prev = actor[i-1][joint].to_quaternion()
                     rotation = actor[i][joint].to_quaternion()
-                    assert abs(prev.dot(rotation)) > math.cos(math.radians(35) / 2), (i, side, part)
+                    assert abs(prev.dot(rotation)) > math.cos(math.radians(22) / 2), (i, side, part)
 
 
 def check_pair(takes, variant):
@@ -290,7 +339,15 @@ def check_pair(takes, variant):
             reach = wrist - center
             inward = 1 if side == "L" else -1
             assert upper.z > .15 and fore.x * inward > .095, (variant, side, upper, fore)
-            assert abs(reach.x) < .05 and -.085 < reach.y < .03 and .09 < reach.z < .155, (variant, side, reach)
+            if variant == "Limp":
+                # The palms cross, with the left forearm resting above
+                # the right. Forcing both wrists down turns the shoulder.
+                height = .075 if side == "L" else .02
+                assert abs(reach.x) < .04 and abs(reach.y - height) < .025 and .13 < reach.z < .19, (
+                    variant, side, reach)
+                assert .005 < (finger.x - center.x) * inward < .05, (variant, side, finger)
+            else:
+                assert abs(reach.x) < .05 and -.085 < reach.y < .03 and .09 < reach.z < .155, (variant, side, reach)
             assert 35 < math.degrees(upper.angle(fore)) < 95, (variant, side, upper, fore)
             assert math.degrees(fore.angle(finger - wrist)) < 32, (variant, side, finger - wrist)
 

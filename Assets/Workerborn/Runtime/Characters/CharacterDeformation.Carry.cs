@@ -92,7 +92,7 @@ namespace Workerborn
                 var lateral = entering ? worker.transform.right : rightAxis;
                 if (Vector3.Dot(split, lateral) > 0f)
                     split = Vector3.Reflect(split, lateral);
-                var leftStep = reach + split;
+                var leftStep = reach * MotionKeys.OutsideBootLoad(phase) + split;
                 var rightStep = reach - split;
                 if (entering)
                 {
@@ -157,7 +157,7 @@ namespace Workerborn
                     {
                         // Cache the pad in the carrier's clavicle frame. The
                         // supported forearm and wrist retain the clip's sway.
-                        var pad = limp ? new Vector3(side * .054f, left ? .122f : .111f, .018f) :
+                        var pad = limp ? new Vector3(side * .054f, left ? .114f : .098f, .016f) :
                             new Vector3(side * .044f, left ? .093f : .062f, .014f);
                         var offset = facing * (pad * helper.HeightFactor);
                         shoulderPoint = shoulder.InverseTransformPoint(arm.position + offset);
@@ -169,7 +169,7 @@ namespace Workerborn
                         // The right shoulder takes the dip first. Do not cache
                         // the twisted clavicle until both actors are seated.
                         float roll = 1f - MotionKeys.Sling(103, 121, phase);
-                        padPosition -= facing * new Vector3(side * .012f, left ? .006f : .02f, .043f)
+                        padPosition -= facing * new Vector3(side * .008f, left ? .014f : .017f, .035f)
                             * (roll * helper.HeightFactor);
                     }
                     rider.Reach(collar, upper, elbow, padPosition, elbow.rotation, shoulderWeight,
@@ -180,13 +180,18 @@ namespace Workerborn
                 {
                     // Wrist pads are authored in the patient's frame. Using
                     // the turning helper here would wind up the forearm.
-                    var pad = new Vector3(-.032f, -.052f, .049f);
-                    if (!left)
+                    Vector3 pad;
+                    if (left)
                     {
-                        pad = Vector3.Lerp(new Vector3(-.065f, -.012f, -.043f),
-                            new Vector3(-.049f, -.062f, -.016f), MotionKeys.Sling(44, 54, phase));
-                        pad = Vector3.Lerp(pad, new Vector3(.047f, -.062f, .011f), MotionKeys.Sling(54, 63, phase));
-                        pad = Vector3.Lerp(pad, new Vector3(.059f, -.033f, .024f), MotionKeys.Sling(63, 78, phase));
+                        pad = Vector3.Lerp(new Vector3(-.032f, -.056f, .019f),
+                            new Vector3(-.038f, -.04f, .048f), MotionKeys.Sling(81, 91, phase));
+                    }
+                    else
+                    {
+                        pad = Vector3.Lerp(new Vector3(-.056f, -.022f, -.042f),
+                            new Vector3(-.042f, -.055f, -.022f), MotionKeys.Sling(44, 53, phase));
+                        pad = Vector3.Lerp(pad, new Vector3(.039f, -.062f, .008f), MotionKeys.Sling(53, 64, phase));
+                        pad = Vector3.Lerp(pad, new Vector3(.057f, -.032f, .027f), MotionKeys.Sling(64, 80, phase));
                     }
                     var contact = riderHand.position + Quaternion.LookRotation(helper.footingWorker.RescueForward)
                         * pad * rider.HeightFactor;
@@ -201,7 +206,9 @@ namespace Workerborn
                     {
                         // Lock the palm surface to the thigh, not the wrist
                         // pivot. The hand turns with the leg after contact.
-                        var pad = limp ? new Vector3(side * .008f, -.098f, 0f) : Vector3.down * .055f;
+                        // Cup the lower outside of the thigh. Reaching all the
+                        // way under its centre would turn the upper arm over.
+                        var pad = limp ? new Vector3(side * .084f, -.071f, -.036f) : Vector3.down * .055f;
                         var support = Vector3.Lerp(thigh.position, knee.position, limp ? .57f : .53f) +
                             facing * pad * rider.HeightFactor;
                         thighPoint = thigh.InverseTransformPoint(support);
@@ -219,7 +226,7 @@ namespace Workerborn
         private void OffsetPelvis(Vector3 displacement) =>
             Change(hips, hips.parent.InverseTransformVector(displacement), Vector3.one);
 
-        private enum ReachMode { FixedEnd, BentArm, RestElbow }
+        private enum ReachMode { FixedEnd, BentArm, RestElbow, RescueLeg }
 
         // Solve in metres using the posed bend plane. Only rotations are
         // changed, so different limb lengths cannot stretch a joint.
@@ -233,11 +240,19 @@ namespace Workerborn
             if (a < .001f || b < .001f || delta.sqrMagnitude < 1e-8f) return;
             var axis = delta.normalized;
             float d = Mathf.Clamp(delta.magnitude, Mathf.Abs(a - b) + .0001f, a + b - .0001f);
+            if (mode == ReachMode.BentArm || mode == ReachMode.RescueLeg)
+            {
+                // Leave enough flexion to retain the authored bend direction,
+                // even on a much shorter limb or at an uneven landing.
+                float ReachAt(float degrees) =>
+                    Mathf.Sqrt(a * a + b * b + 2f * a * b * Mathf.Cos(degrees * Mathf.Deg2Rad));
+                d = Mathf.Clamp(d, ReachAt(mode == ReachMode.RescueLeg ? 140f : 135f), ReachAt(5f));
+            }
             float along = (a * a + d * d - b * b) / (2f * d);
             // Swing the whole arm to aim at the wrist first. Projecting
             // the old elbow directly onto a new target plane can flip the
             // bend when the hand passes over the shoulder.
-            var swing = mode == ReachMode.BentArm
+            var swing = mode != ReachMode.FixedEnd
                 ? Quaternion.FromToRotation(end.position - root.position, axis)
                 : Quaternion.identity;
             var swung = swing * first;
@@ -246,12 +261,20 @@ namespace Workerborn
                 bend = Vector3.Cross(axis, Mathf.Abs(axis.y) < .95f ? Vector3.up : Vector3.forward);
             var joint = axis * along + bend.normalized * Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
             var finish = Quaternion.Slerp(end.rotation, orientation, weight);
-            RotateJoint(root, Quaternion.FromToRotation(swung, joint) * swing * root.rotation);
+            var rootGoal = Quaternion.FromToRotation(swung, joint) * swing * root.rotation;
+            if (mode == ReachMode.RestElbow)
+                rootGoal = Quaternion.RotateTowards(root.rotation, rootGoal, 12f);
+            RotateJoint(root, rootGoal);
             RotateJoint(middle, Quaternion.FromToRotation(end.position - middle.position,
                 root.position + axis * d - middle.position) * middle.rotation);
             // When the chain ends at the rider's elbow, let the forearm
             // follow the upper arm. A world-space lock would twist the joint.
-            if (mode != ReachMode.RestElbow) RotateJoint(end, finish);
+            if (mode == ReachMode.RestElbow) return;
+            // end.rotation now includes both parent corrections. Limit the
+            // extra counter-rotation at the wrist or ankle in this new frame.
+            if (mode != ReachMode.FixedEnd)
+                finish = Quaternion.RotateTowards(end.rotation, finish, mode == ReachMode.BentArm ? 6f : 12f);
+            RotateJoint(end, finish);
         }
 
         private void RotateJoint(Transform bone, Quaternion worldRotation) =>

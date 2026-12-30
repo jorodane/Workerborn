@@ -70,8 +70,15 @@ namespace Workerborn.Tests
         [TestCase(0f, .42f)]
         [TestCase(.42f, 0f)]
         [TestCase(.42f, .42f)]
-        public void RescueFootfallsStayOnSoilAcrossTheSnowLine(float here, float there)
+        public void RescuePivotStaysOnSoilWhileTheOutsideBootClearsTheMat(float here, float there)
         {
+            float At(int frame) => MotionKeys.OutsideBootLoad(frame / MotionKeys.RescueFrames);
+            Assert.That(At(54), Is.EqualTo(1f));
+            Assert.That(At(60), Is.InRange(.01f, .99f));
+            Assert.That(At(65), Is.Zero);
+            Assert.That(At(70), Is.Zero);
+            Assert.That(At(78), Is.InRange(.01f, .99f));
+            Assert.That(At(85), Is.EqualTo(1f));
             for (int i = 0; i <= 1000; ++i)
             {
                 float t = i / 1000f;

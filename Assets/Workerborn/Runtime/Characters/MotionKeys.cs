@@ -36,6 +36,11 @@ namespace Workerborn
         internal static float RescueSnowLoad(float phase) =>
             1f - Sling(12, 29, phase) + Sling(106, 135, phase);
 
+        // The outside boot crosses above the patient's leg before planting.
+        // Pulling it down to the soil here would twist the kneeling hip.
+        internal static float OutsideBootLoad(float phase) =>
+            1f - Sling(54, 65, phase) + Sling(72, 85, phase);
+
         internal readonly struct RescueStance
         {
             internal readonly float Shift, Split, Seat, SharedStep;
