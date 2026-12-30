@@ -37,7 +37,9 @@ namespace Workerborn.Tests
             Assert.That(MotionKeys.RescueYaw(At(56)), Is.EqualTo(103f));
             Assert.That(MotionKeys.RescueYaw(At(68)), Is.InRange(35f, 65f));
             Assert.That(MotionKeys.RescueYaw(At(79)), Is.Zero);
-            Assert.That(MotionKeys.ForearmGrip(At(50), false), Is.EqualTo(1f));
+            Assert.That(MotionKeys.ForearmGrip(At(30), false), Is.Zero);
+            Assert.That(MotionKeys.ForearmGrip(At(32), false), Is.InRange(.01f, .99f));
+            Assert.That(MotionKeys.ForearmGrip(At(34), false), Is.EqualTo(1f));
             Assert.That(MotionKeys.ForearmGrip(At(62), true), Is.Zero);
             Assert.That(MotionKeys.ShoulderContact(At(83), true, false), Is.EqualTo(1f));
             Assert.That(MotionKeys.ShoulderContact(At(83), true, true), Is.Zero);
@@ -60,7 +62,7 @@ namespace Workerborn.Tests
                 {
                     float phase = i / 1000f;
                     float elbow = MotionKeys.ShoulderContact(phase, true, left);
-                    if (phase >= At(left ? 88 : 47))
+                    if (phase >= At(left ? 88 : 34))
                         Assert.That(Math.Max(MotionKeys.ForearmGrip(phase, left), elbow), Is.EqualTo(1f),
                             $"Lost support at {phase} (left={left})");
                     if (phase < .55f) Assert.That(MotionKeys.ShoulderContact(phase, false, left), Is.Zero);

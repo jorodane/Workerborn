@@ -166,14 +166,15 @@ def body_at(actor, i):
         lower = upper @ rot(X, -at("elbow"))
         if actor == "carrier":
             right = side == "R"
-            # Keep the receiving hand open through the dip. Start to
-            # close only as the passenger's free wrist swings forward.
-            lift = ramp(35, 46, i) if right else ramp(83, 88, i)
+            # The right hand goes straight to the wrist. The left palm
+            # braces on the helper's own knee, then opens for the swing.
+            if right:
+                curl = 0.20 + 0.61 * ramp(30, 34, i)
+            else:
+                curl = 0.20 + 0.06 * ramp(16, 26, i) - 0.10 * ramp(44, 58, i) + 0.65 * ramp(83, 88, i)
             loose = ramp(82, 95, i) if right else ramp(99, 109, i)
             under = ramp(95, 106, i) if right else ramp(109, 121, i)
-            curl = 0.20 + 0.35 * ramp(8, 27, i) + 0.26 * lift - 0.66 * loose + 0.48 * under
-            if not right:
-                curl -= 0.39 * (ramp(48, 65, i) - lift)
+            curl += 0.48 * under - 0.66 * loose
         else:
             curl = 0.34 - 0.11 * (ramp(83, 99, i) if side == "R" else ramp(95, 108, i))
         pose.arm_pose(side, sign, upper, lower, -at("supination"), curl, at("cup"))

@@ -198,8 +198,10 @@ namespace Workerborn
                     }
                     else
                     {
-                        pad = Vector3.Lerp(new Vector3(-.063f, -.015f, -.034f),
-                            new Vector3(-.042f, -.052f, -.024f), MotionKeys.Sling(44, 53, phase));
+                        // Meet the resting wrist from the side before turning the palm under it.
+                        pad = Vector3.Lerp(new Vector3(-.071f, .003f, -.018f),
+                            new Vector3(-.061f, -.016f, -.032f), MotionKeys.Sling(34, 41, phase));
+                        pad = Vector3.Lerp(pad, new Vector3(-.042f, -.052f, -.024f), MotionKeys.Sling(41, 53, phase));
                         pad = Vector3.Lerp(pad, new Vector3(.04f, -.063f, .011f), MotionKeys.Sling(53, 63, phase));
                         pad = Vector3.Lerp(pad, new Vector3(.058f, -.031f, .026f), MotionKeys.Sling(65, 80, phase));
                     }

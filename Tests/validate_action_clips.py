@@ -249,7 +249,7 @@ def check_rescue_frame(i, carrier, passenger):
             i, side, "own knee")
         assert gap(a[fore], a[wrist], b["Upper_Leg_" + side], b["Lower_Leg_" + side]) > .095, (
             i, side, "forearm through patient's thigh")
-        start, release, shoulder, support = (88, 99, 98, 121) if side == "L" else (47, 82, 77, 106)
+        start, release, shoulder, support = (88, 99, 98, 121) if side == "L" else (34, 82, 77, 106)
         if start <= i <= release:
             assert gap(a[wrist], a[finger], b["Upper_Leg_" + side], b["Lower_Leg_" + side]) > .12, (
                 i, side, "hand inside patient's thigh")
@@ -332,13 +332,20 @@ def check_sling(a, b):
     assert helper(91, "Foot_L").y < .11 and helper(91, "Lower_Leg_L").y > .35
     assert helper(83, "Arm_R").x > helper(83, "Arm_L").x + .16
 
-    # The right leg rises first, then the far shoulder rolls off the mat.
+    # Step over the near leg and reach directly for the far wrist. The
+    # passenger's heels stay put until the shoulder starts rolling up.
     assert rider(0, "Head").y < .18 and rider(0, "Hips").y < .16
-    assert rider(40, "Head").y < .18 and rider(40, "Lower_Leg_R").y > .4
-    assert rider(40, "Lower_Leg_L").y < .2
-    for i in range(40, 57):
-        over = rider(i, "Lower_Leg_R") - helper(i, "Lower_Leg_R")
-        assert .065 < over.y < .14 and .145 < over.length < .19, (i, "knee roll")
+    assert rider(40, "Head").y < .18
+    for i in range(15, 19):
+        assert helper(i, "Heel_R").y > rider(i, "Lower_Leg_L").y + .09, (i, "entry boot clearance")
+    for side in "LR":
+        heel = "Heel_" + side
+        for i in range(45):
+            assert (rider(i, heel) - rider(0, heel)).length < .015, (i, side, "early heel slide")
+        for i in range(63):
+            assert rider(i, "Lower_Leg_" + side).y < .20, (i, side, "early knee lift")
+            palm = helper(i, "finger_middle_proximal_" + side)
+            assert (palm - rider(i, "Lower_Leg_R")).length > .25, (i, side, "reaching for knee")
     assert rider(56, "Arm_R").y > rider(56, "Arm_L").y + .09
     for i in range(63):
         drift = rider(i, "Hips") - rider(0, "Hips")
@@ -382,13 +389,11 @@ def check_sling(a, b):
         assert helper(i, "Neck").z - helper(i, "Hips").z > .20, (i, "lean into load")
         assert free_wrist(i) > .145, (i, "wrist not through")
 
-    # The initial knee roll briefly props up the right leg. After that
-    # both heels slide along the mat until their respective thigh grips.
+    # Each heel stays on the mat until its thigh is supported. Reversing
+    # the take must also leave both feet down through the final release.
     for side, support in (("R", 106), ("L", 121)):
         heel = "Heel_" + side
         for i in range(support + 1):
-            if side == "R" and 29 <= i < 62:
-                continue
             assert -.005 < rider(i, heel).y < .03, (i, side, "loose heel off mat")
         travel = rider(support, heel) - rider(90, heel)
         assert math.hypot(travel.x, travel.z) > .10, (side, "heel stuck in place")

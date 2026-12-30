@@ -69,7 +69,7 @@ namespace Workerborn
         // past the shoulder before the helper cups the left wrist.
         internal static float ForearmGrip(float phase, bool left) => left
             ? Sling(83, 88, phase) - Sling(99, 104, phase)
-            : Sling(44, 47, phase) - Sling(82, 87, phase);
+            : Sling(30, 34, phase) - Sling(82, 87, phase);
 
         // Measured forward of the receiving shoulder in P09 metres. Body
         // proportions can delay the crossing even at the same clip time.
