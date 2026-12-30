@@ -117,14 +117,15 @@ namespace Workerborn
             var speech = bubble.Body;
             string text = string.Join("\n", spoken);
             const float padding = SpeechBubbleView.HorizontalPadding * 2f;
-            float maxWidth = Mathf.Max(1f, Mathf.Min(screenWidth - 24f, detachedName ? 300f : 504f) - padding);
-            float width = Mathf.Min(maxWidth, Mathf.Max(174f, speech.GetPreferredValues(text).x + 1f));
+            float frame = SpeechBubbleView.FrameWidth(speech.GetPreferredValues(text).x,
+                detachedName ? Mathf.Min(screenWidth, 324f) : screenWidth, detachedName ? 108f : 178f);
+            float width = Mathf.Max(1f, frame - padding);
             float height = Mathf.Max(24f, speech.GetPreferredValues(text, width, Mathf.Infinity).y);
             speech.text = text;
             speech.maxVisibleLines = int.MaxValue;
             if (detachedName)
             {
-                bubble.Rect.sizeDelta = new Vector2(width + padding, height + 2f * SpeechBubbleView.VerticalPadding);
+                bubble.Rect.sizeDelta = new Vector2(width + padding, height + SpeechBubbleView.VerticalPadding);
                 speech.ForceMeshUpdate();
                 var layout = speech.textInfo;
                 if (layout.lineCount > VisibleLines)
@@ -137,7 +138,7 @@ namespace Workerborn
                 }
                 speech.maxVisibleLines = VisibleLines;
             }
-            bubble.Rect.sizeDelta = new Vector2(width + padding, height + 2f * SpeechBubbleView.VerticalPadding);
+            bubble.Rect.sizeDelta = new Vector2(width + padding, height + SpeechBubbleView.VerticalPadding);
         }
 
         private void TrimEarlierText(int offset)
@@ -174,11 +175,13 @@ namespace Workerborn
                 // The caption follows the growing rim all the way to rest.
                 if (bubble.gameObject.activeSelf)
                 {
+                    var head = local;
                     Vector2 scale = bubble.Rect.localScale;
                     float margin = Mathf.Min(canvas.width * .5f, bubble.Rect.rect.width * .5f * scale.x + 8f);
                     local.x = Mathf.Clamp(local.x, canvas.xMin + margin, canvas.xMax - margin);
                     local.y = Mathf.Min(local.y + 16f * scale.y,
                         canvas.yMax - (bubble.Rect.rect.height + bubble.SpaceAbove) * scale.y);
+                    bubble.PointToSpeaker(head.x - local.x, local.y > head.y);
                 }
             }
             Rect.localPosition = new Vector3(local.x, local.y, 0f);

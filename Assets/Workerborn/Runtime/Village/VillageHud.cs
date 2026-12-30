@@ -409,10 +409,7 @@ namespace Workerborn
                         WindowDragHandle.KeepOnScreen(view.Rect);
             }
             else if (dockHasSchedule != ShowSchedule) LayoutTopDock();
-            UpdatePlayerOverhead();
-            UpdateWalkOverhead();
-            UpdateNeedRemark();
-            UpdateConversationThoughts();
+            if (pickupNames == null) PositionOverheads();
             characterStatus?.Refresh(game.LegendPlayerName, state, library);
             if (state.NoticeSerial != seenNotice)
             {
@@ -590,6 +587,17 @@ namespace Workerborn
             else activeSpeech.Remove(view);
         }
 
+        // PickupNames runs after snow loading and the paired carry IK. Sample
+        // the head once the pose is final, just before sorting the name layer.
+        internal void PositionOverheads()
+        {
+            if (game?.Worker == null || AppearanceUiConcealed || handworkPanel != null) return;
+            UpdatePlayerOverhead();
+            UpdateWalkOverhead();
+            UpdateNeedRemark();
+            UpdateConversationThoughts();
+        }
+
         private void PositionSkillBubble(HarvestWorker worker)
         {
             // A fixed height in metres separates the bubble from the head at
@@ -603,12 +611,17 @@ namespace Workerborn
             if (worker.Passenger is { } rider && PickupNames.TryProject(game, CanvasRect, worker.StandingPosition,
                     rider.ConversationNamePosition, out var other, out _))
                 anchor.y = Mathf.Max(anchor.y, other.y);
-            // Reserve the same space when the hover-only health bar disappears.
-            float clearance = localOverhead != null
-                ? localOverhead.Nameplate.Rect.rect.height * .5f + localOverhead.Nameplate.HealthHeight : 0f;
             var canvas = CanvasRect.rect;
             var size = skillBubble.rect.size;
             speechBounds.Clear();
+            // The local name has a bottom pivot. Use its rendered bounds in
+            // canvas units, including the hover bar, at every camera distance.
+            if (localOverhead?.Nameplate is { isActiveAndEnabled: true } label)
+            {
+                var plate = BoundsOnCanvas(label.Rect, label.HealthHeight);
+                speechBounds.Add(new SpeechBubbleLayout.Area(plate.xMin, plate.xMax, plate.yMin, plate.yMax));
+                anchor.y = Mathf.Max(anchor.y, plate.yMax);
+            }
             foreach (var bubble in activeSpeech)
             {
                 // Only the local speaker owns space at this anchor. Keep passing
@@ -624,7 +637,7 @@ namespace Workerborn
             if (conversationPreview != null && conversationPreview.isActiveAndEnabled)
                 KeepSkillAbove(conversationPreview.transform);
             var screen = new SpeechBubbleLayout.Area(canvas.xMin + 4f, canvas.xMax - 4f, canvas.yMin + 4f, canvas.yMax - 4f);
-            var spot = SpeechBubbleLayout.PlaceSkill(anchor.x, anchor.y + clearance + 6f, size.x, size.y, screen, speechBounds);
+            var spot = SpeechBubbleLayout.PlaceSkill(anchor.x, anchor.y + 8f, size.x, size.y, screen, speechBounds);
             skillBubble.anchoredPosition = new Vector2(spot.X, spot.Y) - canvas.min;
         }
 

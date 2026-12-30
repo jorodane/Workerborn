@@ -29,8 +29,15 @@ namespace Workerborn
         internal Button Sharing => sharing;
 
         internal RectTransform Rect => (RectTransform)transform;
-        internal const float HorizontalPadding = 21f, VerticalPadding = 32f;
-        internal float SpaceBelow { get; set; }
+        internal const float HorizontalPadding = 16f, TopPadding = 22f, BottomPadding = 10f;
+        internal const float VerticalPadding = TopPadding + BottomPadding;
+        private SpeechTail tail;
+        private float choicesBelow;
+        internal float SpaceBelow
+        {
+            get => Mathf.Max(choicesBelow, tail != null && tail.enabled ? 12f : 0f);
+            set => choicesBelow = value;
+        }
         internal float SpaceAbove => jobInfo.activeSelf ? ((RectTransform)jobInfo.transform).rect.height + 26f : 22f;
         private VillageHud hud;
         private Image namePlate, bondIcon;
@@ -67,8 +74,15 @@ namespace Workerborn
             speaker.rectTransform.pivot = new Vector2(0, .5f);
             bondIcon = VillageUiElements.Panel("Relationship", speaker.transform.parent, 0, 0, 24, 24, Color.white);
             bondHint = bondIcon.gameObject.AddComponent<UiHoverHint>();
-            textArea.offsetMin = new Vector2(HorizontalPadding, VerticalPadding);
-            textArea.offsetMax = -textArea.offsetMin;
+            textArea.offsetMin = new Vector2(HorizontalPadding, BottomPadding);
+            textArea.offsetMax = new Vector2(-HorizontalPadding, -TopPadding);
+            var pointer = VillageUiElements.Rect("Speech tail", Rect, 0, 0, 28f, 18f);
+            pointer.anchorMin = pointer.anchorMax = new Vector2(.5f, 0f);
+            pointer.pivot = new Vector2(.5f, 1f);
+            pointer.SetSiblingIndex(backdrop.transform.GetSiblingIndex() + 1);
+            tail = VillageUiElements.AddGraphic<SpeechTail>(pointer);
+            tail.raycastTarget = false;
+            tail.PointAt(0f, Rect.rect.width);
             if (!overhead) return;
             Rect.anchorMin = Rect.anchorMax = Rect.pivot = new Vector2(.5f, 0);
             Rect.anchoredPosition = Vector2.zero;
@@ -96,6 +110,18 @@ namespace Workerborn
         }
 
         internal void BeginLine() => newLine = true;
+
+        internal void PointToSpeaker(float dx, bool below)
+        {
+            tail.enabled = below;
+            if (below) tail.PointAt(dx, Rect.rect.width);
+        }
+
+        // Reserve the controls before typing begins so the frame never
+        // changes width when Next or the replies become available.
+        internal static float FrameWidth(float text, float available, float controls) =>
+            Mathf.Min(Mathf.Max(1f, available - 24f), Mathf.Clamp(Mathf.Ceil(text) + 1f +
+                HorizontalPadding * 2f, controls, 540f));
 
         // Keep TMP, page boundaries and button positions at the final layout
         // throughout a transition. Reflowing text every frame restarts typing.

@@ -7,6 +7,7 @@ using UnityEngine.UI;
 
 namespace Workerborn
 {
+    [DefaultExecutionOrder(105)] // after the final character pose, before skill placement
     public sealed partial class ConversationWindowView : VillageWindowView, IPointerClickHandler
     {
         [SerializeField] private SpeechBubbleView bubble;
@@ -78,7 +79,6 @@ namespace Workerborn
         private const float ChoiceOffset = 14f;
         private const float BubbleHeadGap = 16f;
         private const float JobCardGap = 26f;
-        private const float MaximumWidth = 504f;
         internal bool WalkLineVisible => IsOpen && seenSequenceLine == interaction?.SequenceLineRevision &&
             !HasMorePages && body.maxVisibleCharacters >= pageEnd;
         internal bool CanLeave => IsOpen && !Hud.DialogueExitBlocked && !waitingForWorldReply && (interaction?.WalkQuest != null ||
@@ -384,8 +384,8 @@ namespace Workerborn
                 preferredTextWidth = body.GetPreferredValues(pageText).x;
                 textWidth = 0f;
             }
-            float bubbleWidth = Mathf.Clamp(preferredTextWidth + SpeechBubbleView.HorizontalPadding * 2f, 358f, MaximumWidth);
-            float width = Mathf.Clamp(space.width - 24f, 1f, Hud.Recommending ? 490f : bubbleWidth);
+            float width = Hud.Recommending ? Mathf.Clamp(space.width - 24f, 1f, 490f) :
+                SpeechBubbleView.FrameWidth(preferredTextWidth, space.width, jobInfo.activeSelf ? 358f : TrailSpeech ? 178f : 276f);
             float availableTextWidth = Mathf.Max(1f, width - SpeechBubbleView.HorizontalPadding * 2f);
             if (textWidth != availableTextWidth)
             {
@@ -397,7 +397,7 @@ namespace Workerborn
             int slots = ShowingCustomerChoice ? 1 : Mathf.Min(AnswersPerPage, replyCount);
             float below = Hud.Recommending ? Hud.RecommendationHeight : ChoiceSpace(width, slots);
             float jobHeight = jobInfo.activeSelf ? ((RectTransform)jobInfo.transform).rect.height + JobCardGap : 0f;
-            float proseHeight = SpeechBubbleView.VerticalPadding * 2f + textHeight;
+            float proseHeight = SpeechBubbleView.VerticalPadding + textHeight;
             float height = Mathf.Min(proseHeight, Mathf.Max(1f, space.height - jobHeight - 32f));
             Rect.sizeDelta = new Vector2(width, height);
             bubble.Animate(Rect.sizeDelta);
@@ -423,6 +423,8 @@ namespace Workerborn
                 point = new Vector2(edge.X, edge.Y);
             }
             Rect.anchoredPosition = point - canvas.center;
+            bubble.PointToSpeaker(speakerPoint.x - point.x,
+                tracked && !systemNotice && speakerPoint.y < point.y - height * .5f);
             SetMotionOrigin(tracked, speakerPoint);
         }
 

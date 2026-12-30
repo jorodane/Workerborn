@@ -34,6 +34,7 @@ namespace Workerborn
         {
             if (game == null)
                 return;
+            game.Hud.PositionOverheads();
             bool alt = WorkerbornInput.Held("Gameplay/Names");
             var canvas = (RectTransform)transform;
             var tracked = game.Hud.DisplayedTrackingTarget;

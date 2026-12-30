@@ -4850,7 +4850,9 @@ namespace Workerborn.Tests
             var speech = game.Hud.Library.SpeechBubble.Backdrop;
             Assert.That(bubble.sprite, Is.SameAs(speech.sprite));
             Assert.That(bubble.type, Is.EqualTo(Image.Type.Sliced));
-            Assert.That(openingContent.Find("Speech tail"), Is.Null);
+            var tail = openingContent.Find("Speech tail").GetComponent<SpeechTail>();
+            Assert.That(tail.raycastTarget, Is.False);
+            Assert.That(tail.rectTransform.anchorMin, Is.EqualTo(new Vector2(.5f, 0f)));
             var speaker = (RectTransform)openingContent.Find("Speaker");
             Assert.That(speaker.anchoredPosition.y, Is.InRange(-3.1f, -.1f));
             Assert.That(speaker.anchorMin, Is.EqualTo(Vector2.up));
@@ -4868,7 +4870,8 @@ namespace Workerborn.Tests
                 Assert.That(spokenLine.color, Is.EqualTo(chatLine.color));
             }
             var prose = (RectTransform)line.transform.parent;
-            Assert.That(prose.offsetMin.y, Is.EqualTo(-prose.offsetMax.y).Within(.01f));
+            Assert.That(prose.offsetMin.y, Is.EqualTo(SpeechBubbleView.BottomPadding).Within(.01f));
+            Assert.That(-prose.offsetMax.y, Is.EqualTo(SpeechBubbleView.TopPadding).Within(.01f));
             Assert.That(line.maxVisibleCharacters, Is.Zero);
             yield return Until(() => line.maxVisibleCharacters > 0, 1f);
             int revealed = line.maxVisibleCharacters;
@@ -6287,6 +6290,32 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator ActionBubbleClearsTheHeadLabelAtDifferentZoomLevels()
+        {
+            var overhead = game.Hud.GetComponentsInChildren<PlayerOverheadView>(true).Single(view => view.HasDetachedName);
+            var name = overhead.Nameplate.Rect;
+            game.Hud.ShowActionBubble(this, game.Hud.Library.PutDownIcon, () => { });
+            try
+            {
+                foreach (float scroll in new[] { 0f, -5f, 8f })
+                {
+                    game.CameraRig.ZoomBy(scroll);
+                    yield return null;
+                    yield return null;
+                    var skill = game.Hud.GetComponentInChildren<SkillBalloonView>().Rect;
+                    Assert.That(name.gameObject.activeInHierarchy, Is.True);
+                    Assert.That(name.localPosition.y, Is.EqualTo(overhead.transform.localPosition.y).Within(.1f));
+                    var bottom = name.InverseTransformPoint(skill.TransformPoint(skill.rect.min));
+                    Assert.That(bottom.y, Is.GreaterThan(name.rect.yMax));
+                }
+            }
+            finally
+            {
+                game.Hud.HideActionBubble(this);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ACancelableSkillClearsTheSpeakersTextAndControls()
         {
             game.Hud.SayNearbyCharacter(game.Worker, "여기서 조금만 더 기다려 줘.");
@@ -6438,7 +6467,7 @@ namespace Workerborn.Tests
                 float maskBottom = speechFrame.InverseTransformPoint(viewport.TransformPoint(viewport.rect.min)).y;
                 float bottom = speechFrame.InverseTransformPoint(
                     bubble.rectTransform.TransformPoint(new Vector3(0f, bubble.textBounds.min.y))).y;
-                Assert.That(maskBottom - speechFrame.rect.yMin, Is.GreaterThanOrEqualTo(27f));
+                Assert.That(maskBottom - speechFrame.rect.yMin, Is.EqualTo(SpeechBubbleView.BottomPadding).Within(.1f));
                 Assert.That(bottom, Is.GreaterThanOrEqualTo(maskBottom - .1f));
             }
 
