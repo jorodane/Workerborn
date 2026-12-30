@@ -126,7 +126,11 @@ Windows에서 명령줄로 실행할 때는 `Build/WorkerbornServer-Windows/Work
 
 표의 짧은 경로는 모두 `Assets/Workerborn/` 아래에 있습니다. UI 창에는 제목 표시줄뿐 아니라 실제 내부 TextMeshProUGUI·Image·Button·RawImage·ScrollRect와 참조가 들어 있습니다. 실행 중에는 값과 이벤트를 연결하고, 목록 행·격자 아이콘처럼 수량이 바뀌는 요소만 지정된 위젯 프리팹으로 복제합니다. 프리팹에서 정한 위치·색·폰트·투명도·버튼 구성을 창을 열 때 지우고 다시 만들지 않습니다. 소지품 셀 크기는 `InventoryWindow` 안의 GridLayoutGroup에서 조정합니다.
 
-창 테두리, 버튼, 소지품 슬롯과 HUD는 Layer Lab **GUI Pro – CasualGame** 스프라이트를 사용합니다. `Prefabs/UI`의 각 Image에서 스프라이트와 틴트를 편집합니다.
+창 테두리, 버튼, 소지품 슬롯과 HUD의 배경은 `UI/Solbaram`에 있습니다. `Prefabs/UI`에서 각 Image의 스프라이트와 색을 편집합니다. 크기가 달라지는 패널에는 테두리가 늘어나지 않도록 Sliced를 사용합니다. 일지의 선택 탭과 스킬 칸은 `Data/VillageUI.asset`에서 변경합니다.
+
+상태창과 메뉴 버튼은 `Resources/Equipment.png`와 `Resources/Provisions.png`의 아이콘을 원본 비율로 표시합니다. 레벨 별과 일부 조작 아이콘은 Layer Lab **GUI Pro – CasualGame**을 사용합니다. 경험치 막대에 마우스를 올리면 다음 레벨까지 남은 경험치가 표시됩니다. 예정된 일거리가 없으면 HUD의 시간표가 접히며 전체 일정은 지도에서 확인할 수 있습니다.
+
+피난민 천막의 지붕 문양, 깃발과 등롱은 `Prefabs/Camp/RefugeeTent.prefab` 안의 `CampTrim` 메시 하나에 들어 있습니다. `Models/Camp/CampDyes.png`의 16가지 색을 사용합니다. 이 장식은 출입구나 이동 판정에 관여하지 않습니다.
 
 Scene 뷰의 Gizmos를 켜면 건설 부지의 5×5유닛 격자와 정면 방향이 표시됩니다. 시설물은 Prefab Mode에서 같은 격자로 크기를 확인할 수 있습니다. 새 시설을 배치할 때는 `PlotFacilityPreview`를 추가하고 시설 정의를 참조하거나 임시 폭과 깊이를 입력합니다. 밭 타일은 반복되는 한 칸을 표시합니다.
 

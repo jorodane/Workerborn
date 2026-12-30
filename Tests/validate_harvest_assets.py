@@ -465,12 +465,26 @@ assert not any(d.get('MonoBehaviour',{}).get('m_RaycastTarget') for d in hint)
 for p in (CONTENT/'Runtime').rglob('*.cs'):
     assert not re.search(r'UnityEngine\.Input(?!System)\b|Keyboard\.current|Mouse\.current|Pointer\.current',p.read_text()),p
 print(f'Validated {texts} TMP labels, Korean outlined SDF assets, authored input actions/UI references, camera visibility and interaction capsules.')
-for p in ('VillageHUD','InventoryWindow','InventoryCell','ActionButton','ConversationWindow','ShopWindow','QuestScrollWindow'):
+# The shared panels and controls are authored assets. Keep the supplied icon
+# libraries alongside the new skin, including the original level star.
+skin = CONTENT / 'UI/Solbaram'
+for p, required in {
+    'VillageHUD': {'Highlands','FieldPanel','Gauge','Track'},
+    'InventoryWindow': {'Journal','Pocket','Leather'},
+    'InventoryCell': {'Pocket'}, 'ActionButton': {'Button'}, 'ItemShortcutSlot': {'Key'},
+    'ConversationWindow': {'Speech'}, 'ConversationPreview': {'Speech'}, 'ShopWindow': {'Speech'},
+    'DialogueChoice': {'Choice'}, 'QuestScrollWindow': {'Journal','Section'},
+    'WorldTooltip': {'FieldPanel'}
+}.items():
     images=[
         d['MonoBehaviour'] for d in docs(CONTENT/'Prefabs/UI'/(p+'.prefab'))
         if d.get('MonoBehaviour',{}).get('m_Script',{}).get('guid')=='fe87c0e1cc204ed48ad3b37840f39efc']
-    assert any(img['m_Sprite']['fileID'] and resolve(img['m_Sprite']).is_relative_to(ROOT/'Assets/Layer Lab') for img in images),p
-print('Validated the authored COZY package, daily forecast, Kevin Iglesias work clips and Layer Lab UI art.')
+    sprites={resolve(img['m_Sprite']) for img in images if img['m_Sprite']['fileID']}
+    assert {skin/(key+'.png') for key in required} <= sprites,p
+assert resolve(library['levelStar']).is_relative_to(ROOT/'Assets/Layer Lab')
+assert resolve(library['activeTab']) == skin/'Brass.png'
+assert resolve(library['slot']) == skin/'Pocket.png'
+print('Validated the authored COZY package, daily forecast, Kevin Iglesias work clips and Solbaram UI artwork.')
 
 # The starter world is an editable Unity Terrain with supplied materials/layers and authored forest instances.
 terrains=[d['Terrain']for d in scene if 'Terrain'in d]

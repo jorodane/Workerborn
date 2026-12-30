@@ -61,14 +61,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.98}
+  m_Color: {r: 0.87843, g: 0.92549, b: 0.90196, a: 0.98039}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 6a1f2ec1b291243919959448562d19aa, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 7367f60277e7649fa7c051f33fc5b716, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -77,7 +77,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 4
+  m_PixelsPerUnitMultiplier: 1
 --- !u!114 &100005
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -91,12 +91,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   frame: {fileID: 100004}
-  alternateFrame: {fileID: 21300000, guid: a4771f2cf68494470ab5d3d0bb83abad, type: 3}
+  alternateFrame: {fileID: 21300000, guid: 93d4d71e8018eb5ed894f640090a4548, type: 3}
   keyLabel: {fileID: 100018}
   content: {fileID: 100012}
   item: {fileID: 281474976810679}
-  hoverColor: {r: 0.37, g: 0.5, b: 0.62, a: 1}
-  equippedColor: {r: 0.38, g: 0.63, b: 0.77, a: 1}
+  hoverColor: {r: 1.0, g: 1.0, b: 1.0, a: 1.0}
+  equippedColor: {r: 1.0, g: 0.96471, b: 0.67843, a: 1.0}
 --- !u!1 &100010
 GameObject:
   m_ObjectHideFlags: 0
@@ -178,10 +178,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 100002}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 1}
-  m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 50, y: 16}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 9, y: -8}
+  m_SizeDelta: {x: 18, y: 18}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &100017
 CanvasRenderer:
@@ -204,7 +204,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.94, g: 0.92, b: 0.87, a: 1}
+  m_Color: {r: 1.0, g: 0.92157, b: 0.70588, a: 1.0}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -220,8 +220,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4292799472
-  m_fontColor: {r: 0.94, g: 0.92, b: 0.87, a: 1}
+    rgba: 4290046975
+  m_fontColor: {r: 1.0, g: 0.92157, b: 0.70588, a: 1.0}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -238,12 +238,12 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 16
-  m_fontSizeBase: 16
+  m_fontSize: 13
+  m_fontSizeBase: 13
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 10
-  m_fontSizeMax: 40
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 8
+  m_fontSizeMax: 13
   m_fontStyle: 1
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
@@ -255,7 +255,7 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 1
+  m_TextWrappingMode: 0
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
@@ -321,19 +321,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 100002, guid: b25d2df002c55a0082970f072fcd1039, type: 3}
       propertyPath: m_SizeDelta.x
-      value: -10
+      value: -13
       objectReference: {fileID: 0}
     - target: {fileID: 100002, guid: b25d2df002c55a0082970f072fcd1039, type: 3}
       propertyPath: m_SizeDelta.y
-      value: -15
+      value: -11
       objectReference: {fileID: 0}
     - target: {fileID: 100002, guid: b25d2df002c55a0082970f072fcd1039, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 0
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 100002, guid: b25d2df002c55a0082970f072fcd1039, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: 2.5
+      value: -1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -18,11 +18,8 @@ namespace Workerborn
         private float lastWidth;
         private bool lastEffect;
 
-        internal void Bind(VillageUiLibrary library)
+        internal void Bind()
         {
-            var background = GetComponent<Image>();
-            background.sprite = library.replyPlate;
-            background.type = Image.Type.Sliced;
             label.color = Color.white;
             label.margin = Vector4.zero;
             label.alignment = TextAlignmentOptions.Center;

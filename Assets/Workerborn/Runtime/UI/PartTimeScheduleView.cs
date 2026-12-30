@@ -13,6 +13,9 @@ namespace Workerborn
         [SerializeField] private VillageMapView map;
         [SerializeField, Min(0), Tooltip("Upcoming rows on the HUD. Zero shows all jobs for the selected day.")]
         private int upcomingRows;
+        [SerializeField] private GameObject compactHeading;
+        [SerializeField] private Image compactPanel;
+        internal bool HasUpcomingRows => compact.Count > 0 || sliding;
         [SerializeField] private Button previousDay;
         [SerializeField] private Button nextDay;
         [SerializeField] private TMP_Text dateLabel;
@@ -204,7 +207,7 @@ namespace Workerborn
                 rowViewport.preferredHeight = Mathf.Max(rowViewport.preferredHeight, CompactHeight);
                 slideAt = Time.unscaledTime;
                 sliding = true;
-                ShowEmpty(false);
+                UpdateCompactPanel();
             }
             else
             {
@@ -244,14 +247,25 @@ namespace Workerborn
         {
             rowViewport.preferredHeight = CompactHeight;
             rows.gameObject.SetActive(compact.Count != 0);
-            ShowEmpty(compact.Count == 0);
+            UpdateCompactPanel();
+        }
+
+        // Keep polling for new jobs even when the HUD has nothing to show.
+        // The full timetable still explains an empty day.
+        private void UpdateCompactPanel()
+        {
+            if (emptyLabel != null) emptyLabel.gameObject.SetActive(false);
+            if (compactHeading != null) compactHeading.SetActive(HasUpcomingRows);
+            if (compactPanel != null) compactPanel.enabled = HasUpcomingRows;
         }
 
         private void ShowEmpty(bool empty)
         {
             if (emptyLabel == null)
                 return;
-            emptyLabel.text = schedule.Jobs.Count == 0 ? "등록된 일정 없음" : "오늘 일정 종료";
+            emptyLabel.text = schedule.Jobs.Count == 0
+                ? (Locale.English ? "No jobs scheduled" : "등록된 일정 없음")
+                : (Locale.English ? "No more jobs today" : "오늘 일정 종료");
             emptyLabel.gameObject.SetActive(empty);
         }
 

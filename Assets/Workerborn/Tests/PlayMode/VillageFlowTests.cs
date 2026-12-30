@@ -1376,6 +1376,10 @@ namespace Workerborn.Tests
             Assert.That(game.Hud.OpenWindow("inventory"), Is.Not.Null);
             var skills = (JournalWindowView)game.Hud.OpenWindow("skills");
             Assert.That(skills.Selected, Is.EqualTo(JournalWindowView.Tab.Character));
+            var artwork = skills.transform.Find("Journal artwork");
+            var selectedTab = artwork.GetComponentsInChildren<Button>()
+                .Single(b => b.transform.parent == artwork && !b.interactable);
+            Assert.That(selectedTab.image.overrideSprite, Is.SameAs(game.Hud.Library.activeTab));
             Assert.That(skills.GetComponentsInChildren<CharacterWindowView>(), Has.Length.EqualTo(1));
             var advance = skills.GetComponentsInChildren<Button>().Single(button => button.name == "Advance");
             Assert.That(advance.interactable, Is.True);
@@ -2771,6 +2775,8 @@ namespace Workerborn.Tests
             Assert.That(labels["Character name"].text, Is.EqualTo(game.LegendPlayerName));
             Assert.That(labels["Level"].text, Is.EqualTo("Lv.7"));
             Assert.That(labels["Experience value"].text, Is.EqualTo("23%"));
+            Assert.That(labels["Experience value"].raycastTarget, Is.True);
+            Assert.That(labels["Experience value"].GetComponent<UiHoverHint>().Text, Does.Contain("21 / "));
             foreach (string label in new[] { "Experience value", "Health value", "Stamina value", "Fullness value" })
                 Assert.That(labels[label].alignment, Is.EqualTo(TextAlignmentOptions.Center));
             foreach (var label in labels.Values)
@@ -2819,14 +2825,17 @@ namespace Workerborn.Tests
             Assert.That(inventory.GetComponentsInChildren<EquipmentSlotPointer>(), Has.Length.EqualTo(11));
             Assert.That(inventory.GetComponentsInChildren<Button>(true).Any(button => button.name == "Minimize"), Is.False);
             Assert.That(inventory.GetComponentsInChildren<ItemShortcutSlotView>(true), Is.Empty);
-            var speechBackdrop = game.Hud.Library.SpeechBubble.Backdrop;
+            var journal = inventory.GetComponentInParent<JournalWindowView>();
+            var paper = journal.transform.Find("Journal artwork").GetComponent<Image>();
+            Assert.That(paper.sprite, Is.Not.Null);
+            Assert.That(paper.type, Is.EqualTo(Image.Type.Sliced));
             var backdrops = inventory.GetComponentsInChildren<Image>(true).Where(image => image.name == "Bubble background").ToArray();
             Assert.That(backdrops, Has.Length.EqualTo(2));
             foreach (var backdrop in backdrops)
             {
-                Assert.That(backdrop.sprite, Is.SameAs(speechBackdrop.sprite));
-                Assert.That(backdrop.type, Is.EqualTo(speechBackdrop.type));
-                Assert.That(backdrop.color, Is.EqualTo(speechBackdrop.color));
+                Assert.That(backdrop.sprite, Is.SameAs(paper.sprite));
+                Assert.That(backdrop.type, Is.EqualTo(paper.type));
+                Assert.That(backdrop.color, Is.EqualTo(paper.color));
             }
             var shiftRow = GameObject.Find("Shift shortcuts");
             Assert.That(shiftRow, Is.Not.Null);
@@ -5621,6 +5630,8 @@ namespace Workerborn.Tests
             var normalHud = game.Hud.transform.Find("Normal HUD");
             Assert.That(normalHud.GetSiblingIndex(), Is.GreaterThan(names.transform.GetSiblingIndex()));
             Assert.That(miniSchedule.transform.IsChildOf(normalHud), Is.True);
+            Assert.That(miniSchedule.HasUpcomingRows, Is.True);
+            Assert.That(miniSchedule.GetComponent<Image>().enabled, Is.True);
             Assert.That(miniMap.transform.IsChildOf(normalHud), Is.True);
 
             var pointer = new PointerEventData(EventSystem.current);

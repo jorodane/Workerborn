@@ -576,7 +576,6 @@ namespace Workerborn
                 caption.enableAutoSizing = true;
                 caption.fontSizeMin = 10f;
                 caption.fontSizeMax = 18f;
-                Bevel(view.GetComponent<Image>());
                 view.gameObject.AddComponent<DialogueChoiceFeedback>();
                 replies.Add(view);
             }

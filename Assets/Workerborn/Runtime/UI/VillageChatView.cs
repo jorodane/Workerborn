@@ -45,6 +45,7 @@ namespace Workerborn
         internal bool IsTyping => EventSystem.current != null && EventSystem.current.currentSelectedGameObject == input.gameObject;
 
         private float normalSize, recentSize;
+        private Color inputTint;
 
         internal static void RefreshSize()
         {
@@ -62,6 +63,7 @@ namespace Workerborn
 
         internal void Bind(Func<string, bool> post, RectTransform chatLayer)
         {
+            inputTint = inputBackground.color;
             normalSize = messages.fontSize;
             recentSize = recentMessages.fontSize;
             ApplySize();
@@ -185,7 +187,7 @@ namespace Workerborn
             inputChrome.alpha = focused || overInput ? 1f : 0f;
             historyFrame.enabled = showHistory;
             // The focused gradient already fills the input strip with its darkest color.
-            inputBackground.color = showHistory ? Color.clear : historyFrame.color;
+            inputBackground.color = showHistory ? Color.clear : inputTint;
         }
 
         internal void Append(string speaker, string message, string speakerId = null)

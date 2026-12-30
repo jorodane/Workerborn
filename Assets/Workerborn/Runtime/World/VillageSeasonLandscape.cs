@@ -26,13 +26,14 @@ namespace Workerborn
     // Temporary copies change the rendering layers without editing the landscape assets.
     internal sealed partial class VillageSeasonLandscape : IDisposable
     {
-        private enum Surface { Ground, Grass, Leaves, Needles }
+        private enum Surface { Ground, GrassyGround, Grass, Leaves, Needles }
         private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
         private static readonly int MainTex = Shader.PropertyToID("_MainTex");
         private static readonly int ForestMainTexture = Shader.PropertyToID("_Main_Texture");
         private static readonly int Palette = Shader.PropertyToID("_Palette");
         private static readonly int Blend = Shader.PropertyToID("_Blend");
         private static readonly int BrightnessFloor = Shader.PropertyToID("_BrightnessFloor");
+        private static readonly int SnowGround = Shader.PropertyToID("_SnowGround");
         private static readonly int GreenOnly = Shader.PropertyToID("_GreenOnly");
         private static readonly int[] GrassColors = { Shader.PropertyToID("_Color"), Shader.PropertyToID("_Color01"), Shader.PropertyToID("_Color02") };
 
@@ -84,7 +85,7 @@ namespace Workerborn
                 bool vegetation = originalLayers[i].name.Contains("grass", StringComparison.OrdinalIgnoreCase);
                 float strength = vegetation ? palette.vegetation : palette.bareGround;
                 var texture = originalLayers[i].diffuseTexture;
-                layers[i].diffuseTexture = strength > 0f ? Variant(texture, vegetation ? Surface.Grass : Surface.Ground) : texture;
+                layers[i].diffuseTexture = strength > 0f ? Variant(texture, vegetation ? Surface.GrassyGround : Surface.Ground) : texture;
             }
             for (int i = 0; i < detail.Length; i++)
             {
@@ -113,7 +114,8 @@ namespace Workerborn
                 };
                 bool includesBark = entry.Key.Surface is Surface.Leaves or Surface.Needles &&
                     !IsLeafTexture(entry.Key.Source);
-                Paint(entry.Key.Source, entry.Value, strength, palette, includesBark);
+                Paint(entry.Key.Source, entry.Value, strength, palette, includesBark,
+                    season == VillageSeason.Samhain && entry.Key.Surface is Surface.Ground or Surface.GrassyGround);
             }
             display.terrainLayers = layers;
             display.detailPrototypes = detail;
@@ -236,7 +238,7 @@ namespace Workerborn
             return texture;
         }
 
-        private void Paint(Texture2D original, Texture2D target, float strength, LandscapeSeasonColor palette, bool greenOnly)
+        private void Paint(Texture2D original, Texture2D target, float strength, LandscapeSeasonColor palette, bool greenOnly, bool snowGround)
         {
             var previous = RenderTexture.active;
             bool previousSRgb = GL.sRGBWrite;
@@ -247,6 +249,7 @@ namespace Workerborn
                 blit.SetFloat(Blend, strength);
                 blit.SetFloat(BrightnessFloor, palette.brightnessFloor);
                 blit.SetFloat(GreenOnly, greenOnly ? 1f : 0f);
+                blit.SetFloat(SnowGround, snowGround ? 1f : 0f);
                 GL.sRGBWrite = scratch.sRGB && QualitySettings.activeColorSpace == ColorSpace.Linear;
                 Graphics.Blit(original, scratch, blit);
                 RenderTexture.active = scratch;

@@ -54,7 +54,7 @@ namespace Workerborn
             navigation.anchoredPosition = Vector2.zero;
             Round(leave, hud.Library.closeGlyph, overhead ? "말풍선 닫기" : "대화 끝내기", new Color32(204, 84, 66, 255));
             namePlate = VillageUiElements.Panel("Name plate", speaker.transform.parent, 12, -15, 110, 36,
-                new Color32(46, 70, 87, 255), false);
+                new Color32(22, 62, 63, 255), false);
             namePlate.transform.SetSiblingIndex(speaker.transform.GetSiblingIndex());
             Bevel(namePlate);
             speaker.alignment = TextAlignmentOptions.Left;
@@ -173,7 +173,7 @@ namespace Workerborn
             float extra = who >= 0 ? 57 : 30;
             float width = Mathf.Clamp(speaker.preferredWidth + extra + 2, 80, Mathf.Max(80, free - 22));
             namePlate.color = invited ? new Color32(34, 102, 95, 255) :
-                guide ? new Color32(58, 91, 109, 255) : new Color32(46, 70, 87, 255);
+                guide ? new Color32(58, 91, 109, 255) : new Color32(22, 62, 63, 255);
             namePlate.rectTransform.sizeDelta = new Vector2(width, 36);
             speaker.rectTransform.anchoredPosition = new Vector2(27, -1);
             speaker.rectTransform.sizeDelta = new Vector2(width - extra, 28);

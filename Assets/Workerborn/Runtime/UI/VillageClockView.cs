@@ -39,14 +39,14 @@ namespace Workerborn
                 else
                 {
                     root.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 128f);
-                    VillageUiElements.Place(timeText.rectTransform, 5f, 4f, 138f, 34f);
-                    VillageUiElements.Place(dateText.rectTransform, 5f, 42f, 138f, 30f);
-                    VillageUiElements.Place(weatherText.rectTransform, 5f, 76f, 138f, 24f);
+                    VillageUiElements.Place(timeText.rectTransform, 9f, 7f, 130f, 34f);
+                    VillageUiElements.Place(dateText.rectTransform, 9f, 42f, 130f, 30f);
+                    VillageUiElements.Place(weatherText.rectTransform, 9f, 76f, 130f, 24f);
                 }
                 moon = AddGlyph(dateText, CalendarGlyph.Kind.Moon, 24f);
                 clockFace = AddGlyph(timeText, CalendarGlyph.Kind.Clock, 32f);
                 weatherIcon = AddGlyph(weatherText, CalendarGlyph.Kind.Weather, 22f);
-                var gauge = VillageUiElements.Rect("Temperature", root, wide ? 106f : 9f, wide ? 44f : 105f,
+                var gauge = VillageUiElements.Rect("Temperature", root, wide ? 106f : 9f, wide ? 44f : 102f,
                     wide ? 108f : root.rect.width - 18f, 17f);
                 temperatureGauge = VillageUiElements.AddGraphic<CalendarGlyph>(gauge);
                 temperatureGauge.Configure(CalendarGlyph.Kind.Temperature);

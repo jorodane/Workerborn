@@ -12,6 +12,7 @@ namespace Workerborn
         internal const string Key = "Workerborn.Settings.Bindings";
         private static bool listening;
         private static int consumedFrame = -1;
+        internal static int Revision { get; private set; }
         internal static bool Capturing => listening || consumedFrame == Time.frameCount;
 
         internal static void Listen(bool active)
@@ -75,6 +76,7 @@ namespace Workerborn
             PlayerPrefs.SetString(Key, map.SaveBindingOverridesAsJson());
             if (WorkerbornInput.Current != null)
                 Restore(WorkerbornInput.Current.Actions);
+            Revision++;
         }
 
         internal static string Label(InputAction action, int index)

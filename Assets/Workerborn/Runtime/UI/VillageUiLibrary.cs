@@ -20,6 +20,8 @@ namespace Workerborn
         [SerializeField]
         private SkillBalloonView skillBalloon;
         [SerializeField] internal Sprite levelStar;
+        [Header("Journal")]
+        [SerializeField] internal Sprite activeTab, slot;
         [Header("Conversations")]
         [SerializeField] internal Sprite replyPlate, roundButton, closeGlyph, backGlyph;
         [SerializeField] private Sprite[] bondIcons;

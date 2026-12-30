@@ -189,8 +189,13 @@ namespace Workerborn
 
         private void LateUpdate()
         {
-            if (strength > 0)
-                glow.intensity = strength * (2.6f + .55f * Mathf.PerlinNoise(transform.position.x, Time.unscaledTime * 9));
+            if (strength <= 0) return;
+            float t = Time.unscaledTime;
+            Vector3 p = transform.position;
+            float flare = Mathf.PerlinNoise(p.x, t * 1.8f);
+            float flutter = Mathf.PerlinNoise(p.z, t * 8f);
+            glow.color = Color.Lerp(new Color(1f, .40f, .13f), new Color(1f, .65f, .26f), flare);
+            glow.intensity = strength * (2.25f + .95f * flare + .30f * flutter);
         }
 
         private void Inspect()

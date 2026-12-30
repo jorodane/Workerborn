@@ -1,0 +1,42 @@
+fileFormatVersion: 2
+guid: a0275099ebe3d1f12dfe2ce9a7c75ee6
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+  isReadable: 0
+  nPOTScale: 0
+  textureCompression: 0
+  textureType: 8
+  spriteMode: 1
+  spritePixelsToUnits: 200
+  spriteMeshType: 0
+  spriteBorder: {x: 20, y: 20, z: 20, w: 20}
+  alphaIsTransparency: 1
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  spriteSheet:
+    serializedVersion: 2
+    sprites: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: 17d602fb0456cdc7d9d3b4b2b1e714b2
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable: {}
+  userData:
+  assetBundleName:
+  assetBundleVariant:

@@ -21,6 +21,8 @@ namespace Workerborn
         [SerializeField] private TMP_Text ap;
         [SerializeField] private TMP_Text attributes;
         private Color normalStamina;
+        private UiHoverHint experienceHint, healthHint, staminaHint, fullnessHint;
+
         private int vision = -1;
         private bool english;
         private VillageState shownState;
@@ -33,6 +35,12 @@ namespace Workerborn
         private int shownInventoryVersion = -1;
 
         internal RectTransform Rect => (RectTransform)transform;
+
+        private static UiHoverHint Hint(TMP_Text row)
+        {
+            row.raycastTarget = true;
+            return row.gameObject.AddComponent<UiHoverHint>();
+        }
 
         internal void Refresh(string name, VillageState state, VillageUiLibrary library = null)
         {
@@ -58,6 +66,19 @@ namespace Workerborn
 
             if (english == Locale.English && shownState == state && shownVersion == state.Version && shownInventoryVersion == state.Inventory.Version)
                 return;
+            if (experienceHint == null)
+            {
+                experienceHint = Hint(experience);
+                healthHint = Hint(health);
+                staminaHint = Hint(stamina);
+                fullnessHint = Hint(fullness);
+            }
+            if (shownState == null || english != Locale.English)
+            {
+                healthHint.Text = Locale.English ? "Health" : "생명력";
+                staminaHint.Text = Locale.English ? "Stamina" : "스태미나";
+                fullnessHint.Text = Locale.English ? "Fullness" : "포만도";
+            }
             english = Locale.English;
             shownState = state;
             shownVersion = state.Version;
@@ -65,6 +86,10 @@ namespace Workerborn
             level.SetText("Lv.{0:0}", state.Level);
             int goal = state.NextLevelExperience;
             long progress = state.Level >= VillageState.LevelLimit ? goal : state.Experience;
+            experienceHint.Text = state.Level >= VillageState.LevelLimit
+                ? (english ? "Maximum level" : "최고 레벨")
+                : (english ? $"XP   {progress:N0} / {goal:N0}\n{goal - progress:N0} to next level"
+                           : $"경험치   {progress:N0} / {goal:N0}\n다음 레벨까지 {goal - progress:N0}");
             experienceFill.fillAmount = (float)progress / goal;
             experience.SetText("{0:0}%", progress * 100 / goal);
             gold.text = $"{state.Money} Gold";

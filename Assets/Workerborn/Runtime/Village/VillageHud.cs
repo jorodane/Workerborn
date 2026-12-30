@@ -192,7 +192,7 @@ namespace Workerborn
             cancel.onClick.AddListener(() => CancelSkill());
             skillBubble.gameObject.SetActive(false);
             var tooltip = Instantiate(library.WorldTooltip, transform);
-            tooltip.Bind(library);
+            tooltip.Bind();
             hoverTip = tooltip.Rect;
             hoverTip.gameObject.SetActive(false);
         }
@@ -408,6 +408,7 @@ namespace Workerborn
                     if (view.IsFloating && view.IsOpen)
                         WindowDragHandle.KeepOnScreen(view.Rect);
             }
+            else if (dockHasSchedule != ShowSchedule) LayoutTopDock();
             UpdatePlayerOverhead();
             UpdateWalkOverhead();
             UpdateNeedRemark();

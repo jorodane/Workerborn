@@ -17,6 +17,10 @@ namespace Workerborn
 
         private VillageHud hud;
         private Color idleColor;
+        private UiHoverHint emptyHint;
+        private int shownBindings = -1;
+        private bool hintEnglish;
+        private string keyName, emptyText, alternateText;
         private Sprite defaultFrame;
         private bool hovered, equipped, occupied;
         private Vector2 hoverPosition;
@@ -29,16 +33,30 @@ namespace Workerborn
             Index = index;
             idleColor = frame.color;
             defaultFrame = frame.sprite;
-            keyLabel.text = ((index + 1) % VillageState.ItemShortcutCount).ToString();
+            emptyHint = GetComponent<UiHoverHint>() ?? gameObject.AddComponent<UiHoverHint>();
             item.ShowIconOnly(showQuantity: true);
         }
 
         internal void ShowBinding(int binding)
         {
+            if (shownBindings != GameplayBindings.Revision || hintEnglish != Locale.English || keyName == null)
+            {
+                shownBindings = GameplayBindings.Revision;
+                hintEnglish = Locale.English;
+                keyName = VillageHud.ShortcutKey(Index);
+                // Keep the full binding in the hint for keys longer than the corner tab.
+                keyLabel.text = keyName.Length <= 3 ? keyName : keyName.Substring(0, 3);
+                string action = hintEnglish
+                    ? "Place an item here or drag a skill from the journal."
+                    : "아이템을 올려놓거나 일지에서 스킬을 끌어다 놓으세요.";
+                emptyText = (hintEnglish ? "Shortcut" : "단축키") + $"  {keyName}\n{action}";
+                alternateText = (hintEnglish ? "Second row" : "보조 단축키") + $"  {keyName}\n{action}";
+            }
+            bool shifted = binding >= VillageState.ItemShortcutCount;
+            emptyHint.Text = occupied || hud.IsHoldingItem ? null : (shifted ? alternateText : emptyText);
             if (Binding == binding)
                 return;
             Binding = binding;
-            bool shifted = binding >= VillageState.ItemShortcutCount;
             frame.sprite = shifted ? alternateFrame : defaultFrame;
             if (hovered && occupied)
                 hud.ShowShortcutTooltip(Binding, hoverPosition);

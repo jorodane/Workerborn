@@ -119,7 +119,8 @@ def validate(path):
                              or name=='InventoryWindowView' and field=='minimizeButton'
                              or name in {'ConversationWindowView','ShopWindowView'} and field in {'closeButton','dragHandle','minimizeButton'}
                              or name=='ItemTooltipView' and mono.get('windowId')=='tooltip' and field in {'closeButton','dragHandle','minimizeButton'}
-                             or name=='PartTimeScheduleView' and mono.get('upcomingRows',0)>0 and field in {'dateLabel','previousDay','nextDay'})
+                             or name=='PartTimeScheduleView' and mono.get('upcomingRows',0)>0 and field in {'dateLabel','previousDay','nextDay'}
+                             or name=='PartTimeScheduleView' and mono.get('upcomingRows',0)==0 and field in {'compactHeading','compactPanel'})
             if (name.endswith('View') or name=='FrontEndMenu') and not optional_chrome and type in {'TMP_Text','TMP_InputField','Image','Button','Slider','RawImage','RectTransform','CanvasGroup','ScrollRect','GameObject','WindowDragHandle','GridLayoutGroup','UiListRow','UiItemView','VillageMapView','ShopSellTarget','UiActionView'}:
                 assert value and value.get('fileID'),f'{path.name}: missing {name}.{field}'
             if not isinstance(value,dict) or not value.get('fileID'):continue
@@ -209,9 +210,19 @@ forest,=[body(row) for row in documents(CONTENT/'Scenes/MainMenu.unity')
 assert all(forest[key]['fileID'] for key in fields_for('TitleForest'))
 assert len({forest[key]['fileID'] for key in ('hearth','workshop','camp')})==3
 hud_rows={row['_id']:body(row) for row in documents(hud)}
-# The transparent clock opens the calendar. The schedule backing is decorative.
+# Calendar and compact schedule have a legible backing over snow. Only the clock
+# opens the calendar, and hiding the empty schedule must not hide its controller.
 for image_id,clickable in ((801040004,1),(801040009,0)):
-    assert hud_rows[image_id]['m_Color']['a']==0 and hud_rows[image_id]['m_RaycastTarget']==clickable
+    panel=hud_rows[image_id]
+    assert panel['m_Color']['a']>=.9 and panel['m_RaycastTarget']==clickable
+    assert panel['m_Type']==1 and GUIDS[panel['m_Sprite']['guid']]==CONTENT/'UI/Solbaram/FieldPanel.png'
+compact,=[row for row in hud_rows.values() if row.get('upcomingRows',0)>0]
+assert compact['compactPanel']['fileID']==801040009
+assert hud_rows[compact['compactHeading']['fileID']]['m_Name']=='Schedule heading'
+for owner in ('Health icon','Stamina icon','Fullness icon','Gold icon','Bag'):
+    image,=[row for row in hud_rows.values() if 'm_Sprite' in row and
+            hud_rows[row['m_GameObject']['fileID']]['m_Name']==owner]
+    assert image['m_PreserveAspect'] and GUIDS[image['m_Sprite']['guid']].stem in ('Equipment','Provisions')
 job_rows={row['_id']:body(row) for row in documents(ui/'PartTimeScheduleRow.prefab')}
 job_view=next(row for row in job_rows.values() if GUIDS.get(row.get('m_Script',{}).get('guid'))==
               CONTENT/'Runtime/UI/PartTimeScheduleRowView.cs')

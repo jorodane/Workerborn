@@ -11,15 +11,29 @@ namespace Workerborn
             "Gameplay/Shortcut1", "Gameplay/Shortcut2", "Gameplay/Shortcut3", "Gameplay/Shortcut4", "Gameplay/Shortcut5",
             "Gameplay/Shortcut6", "Gameplay/Shortcut7", "Gameplay/Shortcut8", "Gameplay/Shortcut9", "Gameplay/Shortcut0"
         };
+        internal static string ShortcutKey(int index)
+        {
+            var action = WorkerbornInput.Current?.Actions?.FindAction(ShortcutActions[index], false);
+            if (action != null)
+                for (int i = 0; i < action.bindings.Count; i++)
+                    if (action.bindings[i].effectivePath?.StartsWith("<Keyboard>/", System.StringComparison.OrdinalIgnoreCase) == true)
+                        return GameplayBindings.Display(action, i);
+
+            return ((index + 1) % VillageState.ItemShortcutCount).ToString();
+        }
+
+        private int shownBindings = -1;
         private int shownShortcutOffset = -1;
         private ItemShortcutBarView shiftShortcuts;
         private RectTransform skillShortcutGhost;
         private SkillId draggedSkill;
         private Vector2 shortcutHome;
         private float shortcutScale = 1f;
+        private bool dockHasSchedule;
+        private bool ShowSchedule => mapSchedule != null && mapSchedule.HasUpcomingRows;
         private bool shiftLatched;
-        private Color idleShortcutControlColor;
-        private static readonly Color ActiveShortcutControlColor = new Color(.43f, .73f, .91f);
+        private TMP_Text bankLabel;
+        private Color bankLabelColor;
         private const float DockMargin = 14f;
         private const float RowGap = 6f;
         private const float TradeGap = 10f;
@@ -56,7 +70,8 @@ namespace Workerborn
             shiftShortcuts.Rect.anchoredPosition = primary.anchoredPosition - Vector2.up * (primary.rect.height + RowGap);
             shiftShortcuts.Bind(this);
             shiftShortcuts.gameObject.SetActive(false);
-            idleShortcutControlColor = shiftButton.targetGraphic.color;
+            bankLabel = shiftButton.GetComponentInChildren<TMP_Text>(true);
+            bankLabelColor = bankLabel.color;
             inventoryButton.onClick.AddListener(() =>
             {
                 if (!HasQuantityPrompt && !game.AwaitingWorldCommand)
@@ -84,7 +99,8 @@ namespace Workerborn
             float barWidth = itemShortcuts.Rect.rect.width;
             float width = barWidth + controlsWidth;
             float left = status.xMax + RowGap;
-            float right = (mapSchedule != null ? Mathf.Min(time.xMin, BoundsOnCanvas((RectTransform)mapSchedule.transform).xMin) : time.xMin) - RowGap;
+            dockHasSchedule = ShowSchedule;
+            float right = (dockHasSchedule ? Mathf.Min(time.xMin, BoundsOnCanvas((RectTransform)mapSchedule.transform).xMin) : time.xMin) - RowGap;
             float space = right - left;
             float top = -DockMargin;
             if (space < width * .6f)
@@ -97,7 +113,8 @@ namespace Workerborn
             }
             shortcutScale = Mathf.Clamp(space / width, .1f, 1f);
             float halfBarWidth = barWidth * shortcutScale * .5f;
-            float center = Mathf.Clamp(canvas.center.x, left + halfBarWidth + controlsWidth * shortcutScale, right - halfBarWidth);
+            float center = Mathf.Clamp(canvas.center.x + controlsWidth * shortcutScale * .5f,
+                left + halfBarWidth + controlsWidth * shortcutScale, right - halfBarWidth);
             shortcutHome = new Vector2(center - canvas.center.x, top);
             itemShortcuts.Rect.localScale = shiftShortcuts.Rect.localScale = Vector3.one * shortcutScale;
             shortcutControls.localScale = Vector3.one * shortcutScale;
@@ -126,8 +143,10 @@ namespace Workerborn
             bar.anchoredPosition = shortcutHome;
             shiftShortcuts.Rect.anchoredPosition = shortcutHome - Vector2.up * (ShortcutRowHeight + RowGap);
             shortcutControls.anchoredPosition = shortcutHome - Vector2.right * ((bar.rect.width * .5f + RowGap) * shortcutScale);
-            inventoryButton.targetGraphic.color = InventoryOpen ? ActiveShortcutControlColor : idleShortcutControlColor;
-            shiftButton.targetGraphic.color = ShiftBankActive ? ActiveShortcutControlColor : idleShortcutControlColor;
+            inventoryButton.image.overrideSprite = InventoryOpen ? library.activeTab : null;
+            bool shifted = ShiftBankActive;
+            shiftButton.image.overrideSprite = shifted ? library.activeTab : null;
+            bankLabel.color = shifted ? new Color32(37, 41, 34, 255) : bankLabelColor;
             var inventory = InventoryOpen ? (InventoryWindowView)views["inventory"] : null;
             if (areaAnnouncement != null)
             {
@@ -153,6 +172,7 @@ namespace Workerborn
         {
             bool both = itemShortcuts != null && itemShortcuts.gameObject.activeSelf && ShowBothShortcutRows;
             shownShortcutOffset = ShortcutOffset;
+            shownBindings = GameplayBindings.Revision;
             itemShortcuts?.Refresh(game.State, game.Settings, shownShortcutOffset);
             if (shiftShortcuts != null)
             {
@@ -166,7 +186,8 @@ namespace Workerborn
         private void UpdateShortcutRows()
         {
             bool both = itemShortcuts != null && itemShortcuts.gameObject.activeSelf && ShowBothShortcutRows;
-            if (shownShortcutOffset != ShortcutOffset || shiftShortcuts != null && shiftShortcuts.gameObject.activeSelf != both)
+            if (shownBindings != GameplayBindings.Revision || shownShortcutOffset != ShortcutOffset ||
+                shiftShortcuts != null && shiftShortcuts.gameObject.activeSelf != both)
                 RefreshItemShortcutBar();
         }
 

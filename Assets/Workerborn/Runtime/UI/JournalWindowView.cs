@@ -12,8 +12,8 @@ namespace Workerborn
     {
         internal enum Tab { Character, Inventory, Map, Progress, Recipes, Neighbours, System }
         private const float Width = 1200f, Height = 650f;
-        private static readonly Color Ink = new Color(.10f,.18f,.23f);
-        private static readonly Color Slate = new Color(.22f,.34f,.42f);
+        private static readonly Color Ink = new Color(.08f,.19f,.19f);
+        private static readonly Color Slate = new Color(.17f,.32f,.32f);
         private readonly RectTransform[] panels = new RectTransform[7];
         private readonly UiActionView[] tabs = new UiActionView[7];
         private RectTransform art;
@@ -132,7 +132,7 @@ namespace Workerborn
             for(int i=0;i<panels.Length;i++)
             {
                 panels[i].gameObject.SetActive(i==index);
-                tabs[i].GetComponent<Button>().interactable=i!=index;
+                tabs[i].ShowTab(i == index, Hud.Library.activeTab);
             }
             Refresh();
         }
@@ -332,7 +332,7 @@ namespace Workerborn
             internal SkillGrid(VillagePrototype game,VillageHud hud,TMP_Text style,Transform parent,float x)
             {
                 this.game=game;this.hud=hud;template=style;
-                var list=VillageUiElements.Panel("Skill library",parent,x,0f,432f,574f,new Color(.92f,.86f,.72f));
+                var list=VillageUiElements.Panel("Skill library",parent,x,0f,432f,574f,new Color32(237, 222, 189, 255));
                 VillageUiElements.Label("Skill header",list.transform,style,12f,8f,410f,28f,22f,Ink).text="스킬";
                 ap=VillageUiElements.Label("AP",list.transform,style,12f,10f,410f,28f,17f,Ink,TextAlignmentOptions.TopRight);
                 string[] labels={"전체","생활","전투","성장"};
@@ -347,14 +347,14 @@ namespace Workerborn
                 viewport.gameObject.AddComponent<RectMask2D>();
                 grid=VillageUiElements.Rect("Learned skills",viewport.transform,0,0,412,474);
                 var scroll=list.gameObject.AddComponent<ScrollRect>();scroll.viewport=viewport.rectTransform;scroll.content=grid;scroll.horizontal=false;scroll.vertical=true;scroll.movementType=ScrollRect.MovementType.Clamped;
-                var detail=VillageUiElements.Panel("Skill description",parent,x+444f,0f,372f,574f,new Color(.92f,.86f,.72f));
+                var detail=VillageUiElements.Panel("Skill description",parent,x+444f,0f,372f,574f,new Color32(237, 222, 189, 255));
                 detailIcon=VillageUiElements.Panel("Selected skill icon",detail.transform,16f,16f,62f,62f,Color.white,false);
                 detailIcon.preserveAspect=true;
                 name=VillageUiElements.Label("Skill name",detail.transform,style,90f,17f,267f,34f,22f,Ink);
                 rankLabel=VillageUiElements.Label("Rank",detail.transform,style,16f,91f,340f,22f,17f,Ink,TextAlignmentOptions.Center);
                 var bar=VillageUiElements.Panel("Rank bar",detail.transform,16f,119f,340f,25f,new Color(.12f,.19f,.26f));
-                fill=Fill("Rank fill",bar.transform,new Color(.23f,.58f,.87f));
-                preview=Fill("Rank preview",bar.transform,new Color(.42f,.85f,.47f,.75f));
+                fill=Fill("Rank fill",bar.transform,new Color(.16f,.54f,.48f));
+                preview=Fill("Rank preview",bar.transform,new Color(.91f,.69f,.31f,.85f));
                 VillageUiElements.Label("Rank minimum",detail.transform,style,16f,147f,80f,20f,13f,Ink).text="0";
                 VillageUiElements.Label("Rank maximum",detail.transform,style,276f,147f,80f,20f,13f,Ink,TextAlignmentOptions.TopRight).text="100";
                 step=Make("Advance",177f,()=>game.UpgradeSkill(selected.Value),()=>game.State.RankOf(selected.Value)+1);
@@ -393,7 +393,7 @@ namespace Workerborn
             {
                 var state=game.State;
                 ap.text=$"AP {state.AP:N0}";
-                for(int i=0;i<filters.Length;i++)filters[i].GetComponent<Button>().interactable=i!=category;
+                for (int i = 0; i < filters.Length; i++) filters[i].ShowTab(i == category, hud.Library.activeTab);
                 int index=0;
                 bool selectionVisible=false;
                 foreach(var skill in SkillProgression.All)
@@ -416,7 +416,13 @@ namespace Workerborn
                 for(int i=index;i<cells.Count;i++)cells[i].Back.gameObject.SetActive(false);
                 grid.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,Mathf.Max(474f,Mathf.CeilToInt(index/3f)*104f+8f));
                 if(!selectionVisible){selected=index>0?cells[0].Skill:(SkillId?)null;previewRank=0;}
-                for(int i=0;i<index;i++)cells[i].Back.color=cells[i].Skill==selected?new Color(.26f,.53f,.57f):Slate;
+                for (int i = 0; i < index; i++)
+                {
+                    var cell = cells[i];
+                    bool active = cell.Skill == selected;
+                    cell.Back.overrideSprite = active ? hud.Library.activeTab : null;
+                    cell.Name.color = cell.Rank.color = active ? Ink : Color.white;
+                }
                 if(!selected.HasValue)
                 {
                     name.text="습득한 스킬 없음";detailIcon.enabled=false;
@@ -456,7 +462,9 @@ namespace Workerborn
             }
             private Cell CreateCell()
             {
-                var bg=VillageUiElements.Panel("Skill cell",grid,0,0,130,98,Slate);
+                var bg=VillageUiElements.Panel("Skill cell",grid,0,0,130,98,Color.white);
+                bg.sprite = hud.Library.slot;
+                bg.type = Image.Type.Sliced;
                 var button=bg.gameObject.AddComponent<Button>();button.targetGraphic=bg;
                 var icon=VillageUiElements.Panel("Icon",bg.transform,43,5,44,44,Color.white);
                 icon.preserveAspect=true;
@@ -479,7 +487,7 @@ namespace Workerborn
             internal QuestList(VillagePrototype game,VillageHud hud,TMP_Text style,Transform parent)
             {
                 this.game=game;this.hud=hud;
-                var root=VillageUiElements.Panel("Quest list",parent,0,0,402,574,new Color(.92f,.86f,.72f));
+                var root=VillageUiElements.Panel("Quest list",parent,0,0,402,574,new Color32(237, 222, 189, 255));
                 VillageUiElements.Label("Quest header",root.transform,style,10,6,380,30,22,Ink).text="퀘스트";
                 var viewport=VillageUiElements.Panel("Quest viewport",root.transform,10,42,382,520,new Color(.12f,.19f,.23f,.12f));
                 viewport.gameObject.AddComponent<RectMask2D>();content=VillageUiElements.Rect("Quests",viewport.transform,0,0,382,520);
