@@ -410,13 +410,16 @@ for actor in actors:
 texts=0
 for p in (CONTENT/'Prefabs/UI').glob('*.prefab'):
     assert '5f7201a12d95ffc409449d95f23cf332'not in p.read_text(),p
-    for d in docs(p):
+    # A nested header exposes its TMP label through a stripped reference. Validate
+    # the resolved font, material and raycast flag after applying instance overrides.
+    rows=expand(p)
+    arrows={view['arrow']['fileID'] for view in behaviours(rows,'UI/QuestMapMarkerView.cs')}
+    for d in rows:
         v=d.get('MonoBehaviour',{})
         if v.get('m_Script',{}).get('guid')!='f4688fdb7df04437aeb418b961361dc5':continue
         assert v['m_fontAsset']['guid']==guid_for(CONTENT/'Fonts/WorkerbornKorean-SDF.asset')
         # The off-map navigation arrow doubles as an interactive map pin.
-        marker = behaviours(docs(p),'UI/QuestMapMarkerView.cs') if p.stem=='QuestMapMarker' else []
-        is_arrow = bool(marker and marker[0]['arrow']['fileID'] == d['_id'])
+        is_arrow = d['_id'] in arrows
         assert v['m_sharedMaterial']['fileID'] and bool(v['m_RaycastTarget'])==is_arrow,p
         texts+=1
 

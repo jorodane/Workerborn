@@ -36,18 +36,12 @@ namespace Workerborn
                     VillageUiElements.Place(dateText.rectTransform, 121f, 2f, 97f, 33f);
                     VillageUiElements.Place(weatherText.rectTransform, 4f, 37f, 93f, 24f);
                 }
-                else
-                {
-                    root.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 128f);
-                    VillageUiElements.Place(timeText.rectTransform, 9f, 7f, 130f, 34f);
-                    VillageUiElements.Place(dateText.rectTransform, 9f, 42f, 130f, 30f);
-                    VillageUiElements.Place(weatherText.rectTransform, 9f, 76f, 130f, 24f);
-                }
                 moon = AddGlyph(dateText, CalendarGlyph.Kind.Moon, 24f);
-                clockFace = AddGlyph(timeText, CalendarGlyph.Kind.Clock, 32f);
+                clockFace = AddGlyph(timeText, CalendarGlyph.Kind.Clock, wide ? 32f : timeText.rectTransform.rect.height,
+                    keepTitleSizing: !wide);
                 weatherIcon = AddGlyph(weatherText, CalendarGlyph.Kind.Weather, 22f);
-                var gauge = VillageUiElements.Rect("Temperature", root, wide ? 106f : 9f, wide ? 44f : 102f,
-                    wide ? 108f : root.rect.width - 18f, 17f);
+                var gauge = VillageUiElements.Rect("Temperature", root, wide ? 106f : weatherText.rectTransform.anchoredPosition.x,
+                    wide ? 44f : 102f, wide ? 108f : weatherText.rectTransform.rect.width, 17f);
                 temperatureGauge = VillageUiElements.AddGraphic<CalendarGlyph>(gauge);
                 temperatureGauge.Configure(CalendarGlyph.Kind.Temperature);
                 gauge.gameObject.AddComponent<UiHoverHint>();
@@ -55,7 +49,7 @@ namespace Workerborn
             LateUpdate();
         }
 
-        private static CalendarGlyph AddGlyph(TMP_Text label, CalendarGlyph.Kind kind, float size)
+        private static CalendarGlyph AddGlyph(TMP_Text label, CalendarGlyph.Kind kind, float size, bool keepTitleSizing = false)
         {
             var rect = VillageUiElements.Rect(kind.ToString(), label.rectTransform, 0f, 0f, size, size);
             rect.anchorMin = rect.anchorMax = new Vector2(0f, .5f);
@@ -65,9 +59,12 @@ namespace Workerborn
             icon.Configure(kind);
             rect.gameObject.AddComponent<UiHoverHint>();
             label.margin = new Vector4(size + 4f, label.margin.y, label.margin.z, label.margin.w);
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 9f;
-            label.fontSizeMax = Mathf.Max(13f, label.fontSize);
+            if (!keepTitleSizing)
+            {
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 9f;
+                label.fontSizeMax = Mathf.Max(13f, label.fontSize);
+            }
             return icon;
         }
 

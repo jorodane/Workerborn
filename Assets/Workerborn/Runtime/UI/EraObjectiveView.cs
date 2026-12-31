@@ -10,10 +10,9 @@ namespace Workerborn
     {
         [SerializeField] private TMP_Text title;
         [SerializeField] private TMP_Text objectives;
-        [SerializeField] private RectTransform questHeader;
         [SerializeField] private RectTransform questProgress;
         private VillagePrototype game;
-        private Vector2 headerHome, progressHome;
+        private Vector2 progressHome;
         private string previous;
         private VillageState previousState;
         private int previousVersion = -1, previousInventory = -1;
@@ -22,7 +21,6 @@ namespace Workerborn
         internal void Bind(VillagePrototype owner)
         {
             game = owner;
-            headerHome = questHeader.anchoredPosition;
             progressHome = questProgress.anchoredPosition;
             Refresh();
         }
@@ -39,7 +37,6 @@ namespace Workerborn
             previousInventory = s.Inventory.Version;
             if (!s.HasJourneyStory)
             {
-                questHeader.anchoredPosition = headerHome;
                 questProgress.anchoredPosition = progressHome;
                 gameObject.SetActive(false);
                 return;
@@ -134,7 +131,6 @@ namespace Workerborn
             objectives.rectTransform.sizeDelta = new Vector2(-22f, height);
             float total = 25f + titleHeight + height;
             Rect.sizeDelta = new Vector2(Rect.sizeDelta.x, total);
-            questHeader.anchoredPosition = headerHome - Vector2.up * (total + 7f);
             questProgress.anchoredPosition = progressHome - Vector2.up * (total + 7f);
         }
     }

@@ -106,7 +106,7 @@ namespace Workerborn
         {
             if (levelRibbon == null)
             {
-                var panel = VillageUiElements.Panel("Level up", Rect, 7, 36, 242, 35, new Color32(76, 46, 25, 255), false);
+                var panel = VillageUiElements.Panel("Level up", Rect, 7, 0, Rect.rect.width - 14, 35, new Color32(76, 46, 25, 255), false);
                 panel.sprite = library.replyPlate;
                 panel.type = Image.Type.Sliced;
                 levelRibbon = panel.gameObject.AddComponent<CanvasGroup>();
@@ -132,7 +132,10 @@ namespace Workerborn
             float rise = Mathf.SmoothStep(0f, 1f, age / .24f);
             float fade = Mathf.SmoothStep(0f, 1f, (2.6f - age) / .3f);
             levelRibbon.alpha = rise * fade;
-            ((RectTransform)levelRibbon.transform).anchoredPosition = new Vector2(7, -36 - 12 * (1 - rise) + 8 * (1 - fade));
+            var ribbon = (RectTransform)levelRibbon.transform;
+            var row = level.rectTransform;
+            float top = row.anchoredPosition.y + (ribbon.rect.height - row.rect.height) * .5f;
+            ribbon.anchoredPosition = new Vector2(7, top - 12 * (1 - rise) + 8 * (1 - fade));
             star.rectTransform.localEulerAngles = Vector3.forward * (t - 1f) * 144f;
             star.rectTransform.localScale = Vector3.one * (rise + .32f * Mathf.Sin(t * Mathf.PI));
         }

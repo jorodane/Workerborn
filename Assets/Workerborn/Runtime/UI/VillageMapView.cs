@@ -22,10 +22,10 @@ namespace Workerborn
         [SerializeField] private Sprite npcIcon;
         [SerializeField] private Sprite plotIcon;
         [SerializeField] private bool showPlaceNames = true;
-        [SerializeField] private bool allowZoom;
+        [SerializeField] private Button zoomIn, zoomOut;
         private const float LocalSpanMetres = 56f;
         private int zoomLevel;
-        private Button zoomIn, zoomOut;
+        private bool CanZoom => zoomIn != null && zoomOut != null;
         private Rect visibleUv = new Rect(0f, 0f, 1f, 1f);
         internal int ZoomLevel => zoomLevel;
         private VillagePrototype game;
@@ -81,48 +81,21 @@ namespace Workerborn
             interiorExit = AddMarker("출구", npcIcon);
             if (showPlaceNames && game.FarmMapAnchor != null)
                 farm = AddMarker("농장", null);
-            if (allowZoom)
-                CreateZoomControls();
+            if (CanZoom)
+            {
+                zoomOut.onClick.AddListener(() => ChangeZoom(-1));
+                zoomIn.onClick.AddListener(() => ChangeZoom(1));
+                zoomOut.gameObject.AddComponent<UiHoverHint>().Text = "미니맵 축소";
+                zoomIn.gameObject.AddComponent<UiHoverHint>().Text = "미니맵 확대";
+            }
             if (game.MapRegion != null)
                 FitImage();
             jobMarker.SetAsLastSibling();
         }
 
-        private void CreateZoomControls()
-        {
-            var panel = (RectTransform)transform.parent;
-            // Reserve the right-hand end of the existing map header for
-            // two controls beside the full-map button. Do not obscure pins.
-            zoomOut = AddZoomButton("Minimap zoom out", "-", 64f, -1, "미니맵 축소");
-            zoomIn = AddZoomButton("Minimap zoom in", "+", 38f, 1, "미니맵 확대");
-            areaName.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 94f);
-            areaName.textWrappingMode = TextWrappingModes.NoWrap;
-            areaName.overflowMode = TextOverflowModes.Ellipsis;
-            areaName.enableAutoSizing = true;
-            areaName.fontSizeMin = 10f;
-            areaName.fontSizeMax = areaName.fontSize;
-
-            Button AddZoomButton(string name, string text, float right, int step, string hint)
-            {
-                var control = VillageUiElements.Button(game.Hud, panel, name, 0f, 0f, 24f, 24f);
-                var rect = (RectTransform)control.transform;
-                rect.anchorMin = rect.anchorMax = Vector2.one;
-                rect.pivot = Vector2.one;
-                rect.anchoredPosition = new Vector2(-right, -3f);
-                rect.sizeDelta = Vector2.one * 24f;
-                var label = control.GetComponentInChildren<TMP_Text>(true);
-                label.fontSize = 17f;
-                label.alignment = TextAlignmentOptions.Center;
-                label.textWrappingMode = TextWrappingModes.NoWrap;
-                control.Bind(text, () => ChangeZoom(step));
-                control.gameObject.AddComponent<UiHoverHint>().Text = hint;
-                return control.GetComponent<Button>();
-            }
-        }
-
         private void ChangeZoom(int direction)
         {
-            if (!allowZoom || game == null)
+            if (!CanZoom || game == null)
                 return;
             int next = Mathf.Clamp(zoomLevel + direction, -1, 1);
             if (next == zoomLevel)
@@ -174,7 +147,7 @@ namespace Workerborn
             Vector2 size = area.size;
             if (size.x <= 0f || size.y <= 0f || available.x <= 0f || available.y <= 0f)
                 return;
-            visibleUv = allowZoom
+            visibleUv = CanZoom
                 ? ViewportAt(zoomLevel, VillageMapRegion.WorldToMap(area, game.Worker.StandingPosition), size, available)
                 : new Rect(0f, 0f, 1f, 1f);
             var visible = Vector2.Scale(size, visibleUv.size);
@@ -210,7 +183,7 @@ namespace Workerborn
             map.texture = interior != null ? interior.MapImage() :
                 game.InRebirthZone || game.MapRegion == null ? null : game.MapRegion.TerrainImage(game.GroundTerrain, game);
             map.enabled = map.texture != null;
-            if (zoomIn != null)
+            if (CanZoom)
             {
                 zoomIn.interactable = map.enabled && zoomLevel < 1;
                 zoomOut.interactable = map.enabled && zoomLevel > -1;

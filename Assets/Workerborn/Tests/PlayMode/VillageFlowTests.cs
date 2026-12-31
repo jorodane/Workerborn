@@ -2721,7 +2721,7 @@ namespace Workerborn.Tests
 
             var status = GameObject.Find("Character status").transform;
             Assert.That(((RectTransform)status).anchorMin, Is.EqualTo(Vector2.up));
-            Assert.That(status.Find("Character name").GetComponent<TMP_Text>().text, Is.EqualTo(game.LegendPlayerName));
+            Assert.That(status.Find("Header/Character name").GetComponent<TMP_Text>().text, Is.EqualTo(game.LegendPlayerName));
             Assert.That(status.Find("Experience icon").GetComponent<Image>().sprite, Is.Not.Null);
             Assert.That(status.Find("Health icon").GetComponent<Image>().sprite, Is.Not.Null);
             Assert.That(status.Find("Stamina icon").GetComponent<Image>().sprite, Is.Not.Null);
@@ -5512,9 +5512,9 @@ namespace Workerborn.Tests
         public IEnumerator TheMinimapHasExactlyThreeZoomLevelsAndKeepsCuesAndMapClicksAligned()
         {
             var mini = game.Hud.GetComponentInChildren<VillageMapView>();
-            var panel = mini.transform.parent;
-            var plus = panel.Find("Minimap zoom in").GetComponent<Button>();
-            var minus = panel.Find("Minimap zoom out").GetComponent<Button>();
+            var header = mini.transform.parent.Find("Header");
+            var plus = header.Find("Minimap zoom in").GetComponent<Button>();
+            var minus = header.Find("Minimap zoom out").GetComponent<Button>();
             var image = mini.GetComponentInChildren<RawImage>();
             var full = game.Hud.OpenWindow("map").GetComponentInChildren<VillageMapView>();
             yield return null;
@@ -5757,33 +5757,67 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator HudHeadersReserveOneLineForTitlesAndKeepActionsAtTheRightEdge()
+        {
+            var normal = game.Hud.transform.Find("Normal HUD");
+            var mini = normal.Find("Mini map");
+            var tracker = (RectTransform)mini.Find("Quest progress");
+            var clock = normal.Find("Clock and date");
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            foreach (Transform panel in new[] { normal.Find("Character status"), mini, tracker, clock })
+            {
+                var header = (RectTransform)panel.Find("Header");
+                var title = header.GetChild(0).GetComponent<TMP_Text>();
+                Assert.That(header.rect.height, Is.EqualTo(40f).Within(.01f), panel.name);
+                Assert.That(title.horizontalAlignment, Is.EqualTo(HorizontalAlignmentOptions.Left), panel.name);
+                Assert.That(title.textWrappingMode, Is.EqualTo(TextWrappingModes.NoWrap), panel.name);
+                var overflow = panel == clock ? TextOverflowModes.Overflow : TextOverflowModes.Ellipsis;
+                Assert.That(title.overflowMode, Is.EqualTo(overflow), panel.name);
+                Assert.That(title.rectTransform.rect.width, Is.GreaterThan(100f), panel.name);
+
+                float edge = header.rect.xMin + 12f;
+                foreach (RectTransform child in header)
+                {
+                    var center = header.InverseTransformPoint(child.TransformPoint(child.rect.center));
+                    Assert.That(center.x - child.rect.width * .5f, Is.EqualTo(edge).Within(.01f), child.name);
+                    Assert.That(center.y, Is.EqualTo(header.rect.yMax - 21f).Within(.01f), child.name);
+                    if (child != title.rectTransform)
+                    {
+                        Assert.That(child.GetComponent<Button>(), Is.Not.Null, child.name);
+                        Assert.That(child.rect.size, Is.EqualTo(new Vector2(28, 28)), child.name);
+                    }
+                    edge = center.x + child.rect.width * .5f + 6f;
+                }
+                Assert.That(edge - 6f, Is.EqualTo(header.rect.xMax - 12f).Within(.01f), panel.name);
+            }
+            Assert.That(tracker.rect.width, Is.EqualTo(((RectTransform)mini).rect.width));
+            var cells = tracker.GetComponentsInChildren<QuestProgressCellView>();
+            Assert.That(cells, Is.Not.Empty);
+            float bodyHeight = cells.Sum(cell => ((RectTransform)cell.transform).rect.height);
+            Assert.That(tracker.rect.height, Is.EqualTo(40f + bodyHeight + 4f).Within(.01f));
+        }
+
+        [UnityTest]
         public IEnumerator TheMapQuestsSkillsAndCharacterOpenFromTheirOwnHudPanels()
         {
             var normal = game.Hud.transform.Find("Normal HUD");
             var mini = normal.Find("Mini map");
-            var trackerHeader = (RectTransform)mini.Find("Quest progress header");
-            var status = normal.Find("Character status");
+            var trackerHeader = mini.Find("Quest progress/Header");
+            var mapHeader = mini.Find("Header");
+            var statusHeader = normal.Find("Character status/Header");
             Assert.That(normal.Find("System bar"), Is.Null);
             var questTitle = trackerHeader.Find("Quest progress title").GetComponent<TMP_Text>();
-            var mapButton = mini.Find("Map button").GetComponent<Button>();
+            var mapButton = mapHeader.Find("Map button").GetComponent<Button>();
             var questButton = trackerHeader.Find("Quest button").GetComponent<Button>();
             Canvas.ForceUpdateCanvases();
             Assert.That(questTitle.text, Is.EqualTo("진행 중인 퀘스트"));
-            Assert.That(questTitle.horizontalAlignment, Is.EqualTo(HorizontalAlignmentOptions.Right));
-            var titleRect = questTitle.rectTransform;
-            var questRect = (RectTransform)questButton.transform;
-            float titleRight = trackerHeader.InverseTransformPoint(titleRect.TransformPoint(new Vector2(titleRect.rect.xMax, 0))).x;
-            float titleLeft = trackerHeader.InverseTransformPoint(titleRect.TransformPoint(new Vector2(titleRect.rect.xMin, 0))).x;
-            float buttonRight = trackerHeader.InverseTransformPoint(questRect.TransformPoint(new Vector2(questRect.rect.xMax, 0))).x;
-            Assert.That(titleRight, Is.EqualTo(trackerHeader.rect.xMax - 8f).Within(.01f));
-            Assert.That(titleLeft - buttonRight, Is.EqualTo(8f).Within(.01f));
-            Assert.That(mapButton.transform.position.x, Is.GreaterThan(mini.Find("Village name").position.x));
             var controls = new (Button Button, string Window)[]
             {
                 (mapButton, "map"),
                 (questButton, "quests"),
-                (status.Find("Skills button").GetComponent<Button>(), "skills"),
-                (status.Find("Character button").GetComponent<Button>(), "character")
+                (statusHeader.Find("Skills button").GetComponent<Button>(), "skills"),
+                (statusHeader.Find("Character button").GetComponent<Button>(), "character")
             };
             var mouse = InputSystem.AddDevice<Mouse>();
             try

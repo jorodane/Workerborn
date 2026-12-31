@@ -116,6 +116,7 @@ def validate(path):
             value=mono.get(field)
             # All UI view object references must be authored; runtime only binds data/listeners.
             optional_chrome=(name=='WorldContextView' and field in {'closeButton','dragHandle','minimizeButton','windowBody'}
+                             or name=='VillageMapView' and path==ui/'MapWindow.prefab' and field in {'zoomIn','zoomOut'}
                              or name=='InventoryWindowView' and field=='minimizeButton'
                              or name in {'ConversationWindowView','ShopWindowView'} and field in {'closeButton','dragHandle','minimizeButton'}
                              or name=='ItemTooltipView' and mono.get('windowId')=='tooltip' and field in {'closeButton','dragHandle','minimizeButton'}
@@ -160,15 +161,15 @@ shared_color = color(.2, .3, .4, 1)
 assert not re.search(r':\s*[&*][A-Za-z][\w]*', dump({'m_Color': shared_color, 'm_fontColor': shared_color}))
 
 hud_guid = next(guid for guid, path in GUIDS.items() if path == hud)
-scene = CONTENT / 'Scenes/VillagePrototype.unity'
-hud_instances = [row['PrefabInstance'] for row in documents(scene)
-                 if row.get('PrefabInstance', {}).get('m_SourcePrefab', {}).get('guid') == hud_guid]
-assert hud_instances, f'{scene.name}: missing VillageHUD prefab instance'
-for instance in hud_instances:
-    for modification in instance['m_Modification']['m_Modifications']:
-        target = modification['target']
-        if target.get('guid') == hud_guid:
-            assert target['fileID'] in hud_ids, f'{scene.name}: HUD override targets missing fileID {target["fileID"]}'
+for scene in (CONTENT/'Scenes/VillagePrototype.unity',CONTENT/'Scenes/RefugeeCamp.unity'):
+    hud_instances = [row['PrefabInstance'] for row in documents(scene)
+                     if row.get('PrefabInstance', {}).get('m_SourcePrefab', {}).get('guid') == hud_guid]
+    assert hud_instances, f'{scene.name}: missing VillageHUD prefab instance'
+    for instance in hud_instances:
+        for modification in instance['m_Modification']['m_Modifications']:
+            target = modification['target']
+            if target.get('guid') == hud_guid:
+                assert target['fileID'] in hud_ids, f'{scene.name}: HUD override targets missing fileID {target["fileID"]}'
 
 count=0
 for path in [*(CONTENT/'Prefabs').rglob('*.prefab'),*(CONTENT/'Data').rglob('*.asset')]:count+=validate(path)
@@ -209,16 +210,35 @@ forest,=[body(row) for row in documents(CONTENT/'Scenes/MainMenu.unity')
          if GUIDS.get(body(row).get('m_Script',{}).get('guid'))==CONTENT/'Runtime/UI/TitleForest.cs']
 assert all(forest[key]['fileID'] for key in fields_for('TitleForest'))
 assert len({forest[key]['fileID'] for key in ('hearth','workshop','camp')})==3
-hud_rows={row['_id']:body(row) for row in documents(hud)}
-# Calendar and compact schedule have a legible backing over snow. Only the clock
-# opens the calendar, and hiding the empty schedule must not hide its controller.
-for image_id,clickable in ((801040004,1),(801040009,0)):
-    panel=hud_rows[image_id]
-    assert panel['m_Color']['a']>=.9 and panel['m_RaycastTarget']==clickable
-    assert panel['m_Type']==1 and GUIDS[panel['m_Sprite']['guid']]==CONTENT/'UI/Solbaram/FieldPanel.png'
+hud_rows={row['_id']:body(row) for row in expand(hud)}
+# A title takes the flexible column. Every action belongs to the same row, including zoom.
+header_path=ui/'HudPanelHeader.prefab'
+headers=[row['PrefabInstance'] for row in documents(hud) if 'PrefabInstance' in row
+         and GUIDS[row['PrefabInstance']['m_SourcePrefab']['guid']]==header_path]
+expected_rows={
+    'Character status':['Character name','Skills button','Character button'],
+    'Mini map':['Village name','Minimap zoom out','Minimap zoom in','Map button'],
+    'Quest progress':['Quest progress title','Quest button'],
+    'Clock and date':['Clock'],
+    'Upcoming jobs':['Schedule heading'],
+}
+def hud_ref(link):return hud_rows[link['fileID']]
+for instance in headers:
+    parent=hud_ref(instance['m_Modification']['m_TransformParent'])
+    owner=hud_ref(parent['m_GameObject'])
+    name=owner['m_Name']
+    header=hud_ref(parent['m_Children'][0])
+    assert hud_ref(header['m_GameObject'])['m_Name']=='Header'
+    assert [hud_ref(hud_ref(child)['m_GameObject'])['m_Name'] for child in header['m_Children']]==expected_rows.pop(name),name
+    panel,=[hud_ref(c['component']) for c in owner['m_Component'] if 'm_Sprite' in hud_ref(c['component'])]
+    assert panel['m_Color']['a']>=.9 and panel['m_RaycastTarget']==(name not in ('Upcoming jobs','Quest progress')),name
+    assert panel['m_Type']==1 and GUIDS[panel['m_Sprite']['guid']]==CONTENT/'UI/Solbaram/Highlands.png',name
+assert not expected_rows,expected_rows
+# Hiding the empty schedule must not hide its controller.
 compact,=[row for row in hud_rows.values() if row.get('upcomingRows',0)>0]
 assert compact['compactPanel']['fileID']==801040009
-assert hud_rows[compact['compactHeading']['fileID']]['m_Name']=='Schedule heading'
+assert hud_ref(compact['compactHeading'])['m_Name']=='Header'
+assert compact['compactHeading']!=compact['m_GameObject']
 for owner in ('Health icon','Stamina icon','Fullness icon','Gold icon','Bag'):
     image,=[row for row in hud_rows.values() if 'm_Sprite' in row and
             hud_rows[row['m_GameObject']['fileID']]['m_Name']==owner]

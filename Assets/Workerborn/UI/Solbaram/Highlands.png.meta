@@ -13,7 +13,7 @@ TextureImporter:
   spriteMode: 1
   spritePixelsToUnits: 200
   spriteMeshType: 0
-  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteBorder: {x: 26, y: 26, z: 26, w: 82}
   alphaIsTransparency: 1
   textureSettings:
     serializedVersion: 2
