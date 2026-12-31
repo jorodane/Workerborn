@@ -1,3 +1,4 @@
+using UnityEngine.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -72,6 +73,44 @@ namespace Workerborn
             shiftShortcuts.gameObject.SetActive(false);
             bankLabel = shiftButton.GetComponentInChildren<TMP_Text>(true);
             bankLabelColor = bankLabel.color;
+            var rail = characterStatus.BuildMenuRail();
+            int row = 0;
+            foreach (var hint in navigationButtonHints)
+            {
+                var button = hint.button;
+                if (button == null) continue;
+                var binding = button.name switch
+                {
+                    "Character button" => ("Character", "Diary"),
+                    "Skills button" => ("Skills", "Skills"),
+                    "Quest button" => ("Quests", "Quest"),
+                    _ => ("Map", "Map")
+                };
+                AddMenuButton(button, hint.label, binding.Item1, binding.Item2);
+                if (button == skillsButton) AddMenuButton(inventoryButton, "소지품", "Inventory", "Bag");
+            }
+            void AddMenuButton(Button button, string label, string action, string sprite)
+            {
+                var rect = (RectTransform)button.transform;
+                rect.SetParent(rail, false);
+                VillageUiElements.Place(rect, 0, row++ * 40, 34, 34);
+                var icon = (RectTransform)rect.GetChild(0);
+                icon.anchorMin = icon.anchorMax = icon.pivot = Vector2.one * .5f;
+                icon.anchoredPosition = Vector2.zero;
+                icon.sizeDelta = Vector2.one * 25;
+                var image = icon.GetComponent<UnityEngine.UI.Image>();
+                image.sprite = TrailArt.Get(sprite);
+                image.preserveAspect = true;
+                image.raycastTarget = false;
+                TrailArt.Hint(button, label, action);
+            }
+            var heading = questProgress.transform.Find("Header/Quest progress title");
+            if (heading != null) heading.GetComponent<TMP_Text>().alignment = TextAlignmentOptions.Center;
+            shortcutControls.sizeDelta = new Vector2(30, 44);
+            VillageUiElements.Place((RectTransform)shiftButton.transform, 0, 7, 29, 30);
+            VillageUiElements.Place(bankLabel.rectTransform, 0, 0, 29, 30);
+            bankLabel.fontSize = 19;
+            TrailArt.Hint(shiftButton, "보조 단축키", "ShortcutBank");
             inventoryButton.onClick.AddListener(() =>
             {
                 if (!HasQuantityPrompt && !game.AwaitingWorldCommand)
@@ -98,7 +137,7 @@ namespace Workerborn
             float controlsWidth = shortcutControls.rect.width + RowGap;
             float barWidth = itemShortcuts.Rect.rect.width;
             float width = barWidth + controlsWidth;
-            float left = status.xMax + RowGap;
+            float left = status.xMax + 39 + RowGap;
             dockHasSchedule = ShowSchedule;
             float right = (dockHasSchedule ? Mathf.Min(time.xMin, BoundsOnCanvas((RectTransform)mapSchedule.transform).xMin) : time.xMin) - RowGap;
             float space = right - left;

@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: hearth_cuffs
   m_EditorClassIdentifier: ''
   id: hearth_cuffs
+  rarity: 1
   displayName: 주방 손목싸개
   description: 그릇을 씻을 때 소매가 내려오지 않게 잡아 준다.
   icon: {fileID: 21300012, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

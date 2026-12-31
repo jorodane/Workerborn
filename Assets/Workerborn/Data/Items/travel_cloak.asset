@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: travel_cloak
   m_EditorClassIdentifier: ''
   id: travel_cloak
+  rarity: 1
   displayName: 여행용 망토
   description: 두 어깨를 감싸고 등에서 한 폭으로 길게 흐르는 여행용 망토.
   icon: {fileID: 21300068, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

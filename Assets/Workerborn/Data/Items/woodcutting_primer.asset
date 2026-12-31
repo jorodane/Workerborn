@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: woodcutting_primer
   m_EditorClassIdentifier: ''
   id: woodcutting_primer
+  rarity: 1
   displayName: 나무 약탈 입문서
   description: 읽으면 나무 약탈 스킬을 배웁니다.
   icon: {fileID: 21300028, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}

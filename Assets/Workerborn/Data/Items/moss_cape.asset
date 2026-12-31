@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: moss_cape
   m_EditorClassIdentifier: ''
   id: moss_cape
+  rarity: 1
   displayName: 두 겹 어깨망토
   description: 가장자리를 두 줄로 두른 짧은 어깨망토.
   icon: {fileID: 21300062, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

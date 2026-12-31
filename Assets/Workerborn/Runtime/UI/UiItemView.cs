@@ -39,9 +39,9 @@ namespace Workerborn
             tooltipItem = itemId;
             tooltipQuantity = quantity;
             tooltipCondition = condition;
-            icon.sprite = definition != null ? definition.IconFor(femaleCut, grid) : null;
-            icon.enabled = icon.sprite != null;
-            fallback.text = icon.enabled ? "" : ItemCatalog.Get(itemId).Name;
+            ItemArt.Frame(background, definition);
+            ItemArt.Show(icon, definition, condition, femaleCut, grid);
+            fallback.text = icon.sprite != null ? "" : ItemCatalog.Get(itemId).Name;
             count.text = !condition.contents.Empty ? $"{condition.contents.ml}mL" : quantity > 1 ? quantity.ToString("N0") : "";
             ShowDyeSwatches(condition.dyes is { Length: > 0 } && ItemCatalog.Contains(itemId) ? ItemCatalog.Get(itemId) : null, condition);
         }
@@ -100,9 +100,10 @@ namespace Workerborn
         {
             tooltipItem = null;
             ShowDyeSwatches(null, default);
+            icon.GetComponent<ItemArt>()?.Clear();
             icon.sprite = sprite;
             icon.enabled = sprite != null;
-            fallback.text = icon.enabled ? "" : name;
+            fallback.text = icon.sprite != null ? "" : name;
             count.text = "";
         }
 
@@ -111,6 +112,7 @@ namespace Workerborn
             var tint = icon.color;
             tint.a = alpha;
             icon.color = tint;
+            icon.GetComponent<ItemArt>()?.SetOpacity(tint);
             fallback.alpha = alpha;
         }
 

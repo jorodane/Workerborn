@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: lucky_bonus_primer
   m_EditorClassIdentifier: ''
   id: lucky_bonus_primer
+  rarity: 2
   displayName: 구 럭키 보너스 입문서
   description: 럭키 보너스가 작업 스킬에 통합되기 전에 발행된 책입니다.
   icon: {fileID: 21300028, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}

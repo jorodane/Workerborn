@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: field_coat
   m_EditorClassIdentifier: ''
   id: field_coat
+  rarity: 1
   displayName: 숲길 작업복
   description: 상의에 장착하는 긴소매 작업복.
   icon: {fileID: 21300014, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}

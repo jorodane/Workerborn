@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: village_waist
   m_EditorClassIdentifier: ''
   id: village_waist
+  rarity: 1
   displayName: 겹주름 허리치마
   description: 앞단을 둥글게 올리고 금빛 마름모를 수놓은 장밋빛 겉치마.
   icon: {fileID: 21300018, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
@@ -24,7 +25,7 @@ MonoBehaviour:
   height: 2
   maxStack: 1
   price: 1700
-  equipmentSlot: 10
+  equipmentSlot: 8
   maxDurability: 100
   equipmentPart: {fileID: 11400000, guid: 67d24a6c64f75f3eb69083caacad487d, type: 2}
   groundPrefab: {fileID: 100008, guid: 8c1304d042b75c22a3b92926501bdcc9, type: 3}

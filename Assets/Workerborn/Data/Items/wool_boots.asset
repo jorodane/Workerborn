@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: wool_boots
   m_EditorClassIdentifier: ''
   id: wool_boots
+  rarity: 1
   displayName: 무릎바지와 접은 장화
   description: 무릎 아래로 긴 양말을 받쳐 신고 장화의 윗단을 접었다.
   icon: {fileID: 21300054, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

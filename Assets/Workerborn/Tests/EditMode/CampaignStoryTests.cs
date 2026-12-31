@@ -1194,20 +1194,23 @@ namespace Workerborn.Tests
         [Test]
         public void ResidentsWearCompleteMixesAndOnlyClothingChangesAtFestivals()
         {
+            static string Lower(System.Collections.Generic.IReadOnlyDictionary<EquipmentSlot, string> clothes) =>
+                clothes.TryGetValue(EquipmentSlot.Legs, out var skirt) ? skirt : clothes[EquipmentSlot.Waist];
             var calendar = new SeasonalCalendarRules();
             var festival = Enumerable.Range(1, 400).First(day => calendar.DateAt(day).Festival == FestivalPhase.Celebration);
             int workday = festival + 2;
             for (int who = 0; who < NeighbourNote.Count; who++)
             {
                 var before = TownWardrobe.Outfit(who, workday, calendar.DateAt(workday));
-                Assert.That(before.Keys, Is.SupersetOf(new[] { EquipmentSlot.Body, EquipmentSlot.Waist,
+                Assert.That(before.Keys, Is.SupersetOf(new[] { EquipmentSlot.Body,
                     EquipmentSlot.Hands, EquipmentSlot.Feet }));
+                Assert.That(before.ContainsKey(EquipmentSlot.Legs) ^ before.ContainsKey(EquipmentSlot.Waist), Is.True);
                 Assert.That(before.Count, Is.InRange(4, 6));
                 foreach (var pair in before)
                     Assert.That(ItemCatalog.Get(pair.Value).EquipmentSlot, Is.EqualTo(pair.Key));
                 var after = TownWardrobe.Outfit(who, festival, calendar.DateAt(festival));
                 Assert.That(before[EquipmentSlot.Body] != after[EquipmentSlot.Body] ||
-                    before[EquipmentSlot.Waist] != after[EquipmentSlot.Waist], Is.True, NeighbourNote.Name(who));
+                    Lower(before) != Lower(after), Is.True, NeighbourNote.Name(who));
                 Assert.That(TownWardrobe.Outfit(who, workday, calendar.DateAt(workday)), Is.EquivalentTo(before));
             }
         }

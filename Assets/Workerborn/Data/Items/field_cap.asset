@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: field_cap
   m_EditorClassIdentifier: ''
   id: field_cap
+  rarity: 1
   displayName: 작업용 모자
   description: 머리에 장착하는 숲빛 작업 모자.
   icon: {fileID: 21300032, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}

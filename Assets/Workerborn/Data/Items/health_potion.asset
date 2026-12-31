@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: health_potion
   m_EditorClassIdentifier: ''
   id: health_potion
+  rarity: 1
   displayName: 생명력 포션
   description: 마시면 생명력을 회복합니다.
   icon: {fileID: 21300040, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}

@@ -1,3 +1,4 @@
+using UnityEngine.InputSystem;
 using TMPro;
 using System;
 using System.Collections.Generic;
@@ -344,7 +345,7 @@ namespace Workerborn
                 if (hit != null)
                     FocusWindow(hit.GetComponentInParent<VillageWindowView>());
             }
-            if (HandleDialoguePageInput() || HandleChatInput() || game.AwaitingWorldCommand)
+            if (HandleDialoguePageInput() || HandleChatInput() || game.AwaitingWorldCommand || MenuPadInput())
                 return;
             if (WorkerbornInput.Pressed("Gameplay/Cancel"))
             {
@@ -436,6 +437,7 @@ namespace Workerborn
 
             UpdateWorldFeedback();
             UpdateTutorial();
+            UpdateControls();
         }
 
         internal void SetCommandPending(bool pending)
@@ -513,7 +515,7 @@ namespace Workerborn
             bool disabledHint = hover != null && !string.IsNullOrEmpty(hover.Text) &&
                 hover.TryGetComponent<Button>(out var button) && !button.IsInteractable();
             if (WorkerbornInput.TryGetPointerPosition(out var pointer) &&
-                (questList ?? hover?.Text ?? questTrackingButton?.Hint ?? NavigationHintAt(pointer) ?? ConversationSharingHint(pointer)) is { } hint)
+                (questList ?? hover?.Caption ?? questTrackingButton?.Hint ?? ConversationSharingHint(pointer)) is { } hint)
                 verb = hint;
             bool overWork = !contextual && skill.HasValue && hoveredUi != null &&
                 hoveredUi.GetComponentInParent<SkillBalloonView>() == skillBalloon;
@@ -566,16 +568,6 @@ namespace Workerborn
                 entry.Text.color = color;
                 PlaceWorld(entry.Text.rectTransform, entry.Position + Vector3.up * age * 0.6f);
             }
-        }
-
-        private string NavigationHintAt(Vector2 pointer)
-        {
-            foreach (var hint in navigationButtonHints)
-                if (hint.button != null && hint.button.isActiveAndEnabled &&
-                    RectTransformUtility.RectangleContainsScreenPoint((RectTransform)hint.button.transform, pointer) &&
-                    game.Targeting?.UiAt(pointer) == hint.button.gameObject)
-                    return Locale.Text(hint.label);
-            return null;
         }
 
         private readonly HashSet<SpeechBubbleView> activeSpeech = new();
@@ -1100,7 +1092,13 @@ namespace Workerborn
             view.Rect.anchoredPosition = local;
         }
 
-        private void OnDisable() { CloseHandwork(); CancelMeasure(); }
+        private void OnDisable()
+        {
+            InputSystem.onAfterUpdate -= UpdateMenuPointer;
+            ReleaseMenuPointer();
+            CloseHandwork();
+            CancelMeasure();
+        }
 
         private void OnDestroy()
         {

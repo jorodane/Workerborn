@@ -5,6 +5,8 @@ using UnityEngine;
 
 namespace Workerborn
 {
+    public enum ItemRarity { Common, Fine, Rare, Epic, Legendary }
+
     [CreateAssetMenu(menuName = "Workerborn/Content/Item", fileName = "Item")]
     public sealed class ItemDefinition : ScriptableObject
     {
@@ -12,6 +14,8 @@ namespace Workerborn
         private string id;
         [SerializeField]
         private string displayName;
+        [SerializeField] private ItemRarity rarity = ItemRarity.Common;
+        public ItemRarity Rarity => rarity;
         [SerializeField, TextArea(2, 6)]
         private string description;
         [SerializeField]

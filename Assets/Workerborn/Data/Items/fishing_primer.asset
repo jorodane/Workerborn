@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: fishing_primer
   m_EditorClassIdentifier: ''
   id: fishing_primer
+  rarity: 1
   displayName: 낚시 입문서
   description: 읽으면 낚시 스킬을 배웁니다.
   icon: {fileID: 21300028, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}

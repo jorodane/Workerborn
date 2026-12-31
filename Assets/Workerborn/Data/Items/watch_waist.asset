@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: watch_waist
   m_EditorClassIdentifier: ''
   id: watch_waist
+  rarity: 2
   displayName: 경비대 드림
   description: 움직임을 따라 벌어지는 다섯 폭의 허리 갑주.
   icon: {fileID: 21300034, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

@@ -24,7 +24,12 @@ namespace Workerborn
                 if (state.SkillShortcutAt(binding) is SkillId skill)
                     slots[index].ShowSkill(settings.FindSkill(skill)?.Icon, state.Rules.Skill(skill).Name, skill);
                 else if (id != null)
-                    slots[index].ShowItem(settings.FindItem(id), id, state.Inventory.Count(id), state.IsEquipped(ItemCatalog.Get(id)));
+                {
+                    var spec = ItemCatalog.Get(id);
+                    bool equipped = state.IsEquipped(spec);
+                    var finish = equipped ? state.EquippedCondition(spec.EquipmentSlot) : state.FindShortcutEntry(binding)?.Condition ?? default;
+                    slots[index].ShowItem(settings.FindItem(id), id, state.Inventory.Count(id), equipped, finish);
+                }
                 else
                     slots[index].Clear();
                 slots[index].ShowBinding(binding);

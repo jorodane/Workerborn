@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: orchard_cuffs
   m_EditorClassIdentifier: ''
   id: orchard_cuffs
+  rarity: 1
   displayName: 밭일 토시
   description: 흙이 묻어도 털어 내기 쉬운 가죽 토시.
   icon: {fileID: 21300004, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: summer_hat
   m_EditorClassIdentifier: ''
   id: summer_hat
+  rarity: 1
   displayName: 보리짚 챙모자
   description: 햇볕을 가릴 만큼 넓게 짠 챙에 띠를 둘렀다.
   icon: {fileID: 21300058, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

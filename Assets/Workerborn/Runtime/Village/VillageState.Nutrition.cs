@@ -241,7 +241,7 @@ namespace Workerborn
             return Result(true, ate + effect + overeating);
         }
 
-        private (int Fullness, float Nourishment) Serving(ItemSpec food) => food.FoodFullness > 0
+        internal (int Fullness, float Nourishment) Serving(ItemSpec food) => food.FoodFullness > 0
             ? (food.FoodFullness, food.FoodNourishment)
             : (Math.Max(1, Rules.Nutrition.breadFullness), Math.Max(0f, Rules.Nutrition.breadNourishment));
     }

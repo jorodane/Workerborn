@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: orchard_shirt
   m_EditorClassIdentifier: ''
   id: orchard_shirt
+  rarity: 1
   displayName: 밭일 끈 조끼
   description: 등판을 넉넉하게 재단하고 가슴에 가죽 끈을 엮었다.
   icon: {fileID: 21300000, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

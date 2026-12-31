@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: unarmed_combat_primer
   m_EditorClassIdentifier: ''
   id: unarmed_combat_primer
+  rarity: 1
   displayName: 맨손전투 입문서
   description: 읽으면 맨손전투 스킬을 배웁니다.
   icon: {fileID: 21300028, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}

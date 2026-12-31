@@ -98,6 +98,10 @@ namespace Workerborn
     public sealed class EquipmentEntrySave
     {
         public EquipmentSlot slot;
+
+        // Preserve old outfits and dyes without accepting arbitrary slot mismatches.
+        internal EquipmentSlot WornSlot => slot == EquipmentSlot.Waist && itemId is "traveler_belt" or "village_waist"
+            ? EquipmentSlot.Legs : slot;
         public string itemId;
         public EquipmentCondition condition;
     }

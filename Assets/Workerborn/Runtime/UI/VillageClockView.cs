@@ -10,6 +10,7 @@ namespace Workerborn
         [SerializeField] private TMP_Text dateText;
         [SerializeField] private TMP_Text weatherText;
         private VillagePrototype game;
+        private string shownWeather;
         private float shownTemperature = float.NaN;
         private int shownDay, shownMinute = -1;
         private bool shown24Hour, shownFahrenheit;
@@ -26,6 +27,7 @@ namespace Workerborn
         internal void Bind(VillagePrototype owner)
         {
             game = owner;
+            TrailArt.Hint(this, "달력");
             if (moon == null)
             {
                 var root = (RectTransform)transform;
@@ -110,7 +112,8 @@ namespace Workerborn
             bool use24Hour = SettingsWindowView.Use24HourClock;
             clockFace.Clock(state.Minute);
             float temperature = game.TemperatureAt(game.Worker.StandingPosition);
-            if (shownTemperature != temperature || shownMinute != minute || shownDay != state.Day || shown24Hour != use24Hour ||
+            string weather = game.WeatherName;
+            if (shownWeather != weather || shownTemperature != temperature || shownMinute != minute || shownDay != state.Day || shown24Hour != use24Hour ||
                 shownFahrenheit != TitleSettingsView.UseFahrenheit)
             {
                 shownTemperature = temperature;
@@ -119,8 +122,9 @@ namespace Workerborn
                 shownFahrenheit = TitleSettingsView.UseFahrenheit;
                 timeText.text = TimeLabel(minute);
                 weatherText.text = TitleSettingsView.Temperature(temperature);
-                weatherIcon.Weather(game.WeatherName);
-                weatherIcon.GetComponent<UiHoverHint>().Text = $"{game.WeatherName} · {TitleSettingsView.Temperature(temperature)}";
+                shownWeather = weather;
+                weatherIcon.Weather(weather, minute < 360 || minute >= 1080);
+                weatherIcon.GetComponent<UiHoverHint>().Text = $"{weather} · {TitleSettingsView.Temperature(temperature)}";
                 var needs = state.Rules.Needs;
                 temperatureGauge.Temperature(temperature, needs.comfortLow, needs.comfortHigh);
                 temperatureGauge.GetComponent<UiHoverHint>().Text = $"추움 ↔ 더움 · {TitleSettingsView.Temperature(temperature)}";

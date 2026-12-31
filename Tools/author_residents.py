@@ -447,7 +447,9 @@ for j,(title,description,price) in enumerate(garments):
         name=EXTRAS[j-len(SETS)*4]
         slot=11 if name.endswith(('cape','cloak')) else 1
         height=3 if name in ('wayfarer_cape','travel_cloak') else 2
-    equipment={1:'Head',2:'Body',3:'Hands',4:'Feet',10:'Waist',11:'Outerwear'}[slot]
+    if name == 'village_waist':
+        slot = 8
+    equipment={8:'Legs',1:'Head',2:'Body',3:'Hands',4:'Feet',10:'Waist',11:'Outerwear'}[slot]
     dye='  dyeRegions:\n'
     threads=majungbul.THREADS.get(name,())
     for channel in channels[name]:
@@ -487,10 +489,13 @@ for j,(title,description,price) in enumerate(garments):
         return ref(inventory/(sheet+'.png'),21300000+2*j,3)
     alternate=f"  femaleIcon: {sprite('TailorBadges',True)}\n  femaleInventoryIcon: {sprite('TailorInventory',True)}\n"
     template = (item.parent/'field_coat.asset').read_text().split('  m_Name:')[0]
+    # Preserve the designer's tier when re-baking a garment.
+    rarity = re.search(r'^  rarity: .+$', item.read_text(), re.M) if item.exists() else None
+    tier = rarity[0]+'\n' if rarity else ""
     native(item,template+f"""  m_Name: {name}
   m_EditorClassIdentifier: ''
   id: {name}
-  displayName: {title}
+{tier}  displayName: {title}
   description: {description}
   icon: {sprite('TailorBadges')}
   inventoryIcon: {sprite('TailorInventory')}

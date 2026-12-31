@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ridge_waist
   m_EditorClassIdentifier: ''
   id: ridge_waist
+  rarity: 2
   displayName: 길잡이 지도집
   description: 접은 지도와 말아 둔 종이를 따로 넣는 허리 주머니.
   icon: {fileID: 21300026, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

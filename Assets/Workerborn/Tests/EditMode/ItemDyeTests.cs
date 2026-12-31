@@ -17,6 +17,7 @@ namespace Workerborn.Tests
             {
                 new ItemSpec(Coat, "Coat", "", 1, 2, 1, 10, EquipmentSlot.Body,
                     dyeRegions: new[] { Region("fabric", DyeMaterial.Cloth), Region("leather", DyeMaterial.Leather) }),
+                new ItemSpec("traveler_belt", "Travel clothes", "", 2, 1, 1, 10, EquipmentSlot.Legs),
                 new ItemSpec(Trousers, "Trousers", "", 1, 2, 1, 10, EquipmentSlot.Legs, dyeRegions: new[] { Region("fabric", DyeMaterial.Cloth) }),
                 new ItemSpec(Belt, "Belt", "", 2, 1, 1, 10, EquipmentSlot.Waist, dyeRegions: new[] { Region("leather", DyeMaterial.Leather) }),
                 new ItemSpec(Cloak, "Cloak", "", 2, 3, 1, 10, EquipmentSlot.Outerwear, dyeRegions: new[] { Region("fabric", DyeMaterial.Cloth) }),
@@ -73,6 +74,25 @@ namespace Workerborn.Tests
             Assert.That(state.TryListPersonalShopItem(axe), Is.True);
             Assert.That(state.TryDyeItem(axe, "handle", "wood_stain", "walnut"), Is.False);
             Assert.That(state.Inventory.Find(axe).Condition.DyeFor("handle")?.color, Is.EqualTo("blue"));
+        }
+
+        [Test]
+        public void LegacyStarterGarmentKeepsWearAndLeavesRoomForAnActualBelt()
+        {
+            var save = new VillageState().Export();
+            save.equipment = new[] { new EquipmentEntrySave
+            {
+                itemId = "traveler_belt", slot = EquipmentSlot.Waist, condition = new EquipmentCondition(63, 4)
+            } };
+            var state = VillageState.Restore(save);
+            Assert.That(state.Equipment[EquipmentSlot.Legs], Is.EqualTo("traveler_belt"));
+            Assert.That(state.EquippedCondition(EquipmentSlot.Legs).durability, Is.EqualTo(63));
+            Assert.That(state.TryEquip(Add(state, Belt).Id), Is.True);
+            var restored = VillageState.Restore(state.Export());
+            Assert.That(restored.Equipment[EquipmentSlot.Waist], Is.EqualTo(Belt));
+            Assert.That(restored.EquippedCondition(EquipmentSlot.Legs).contamination, Is.EqualTo(4));
+            save.equipment[0].slot = EquipmentSlot.Body;
+            Assert.Throws<ArgumentException>(() => VillageState.Restore(save));
         }
 
         [Test]

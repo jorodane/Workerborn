@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: field_boots
   m_EditorClassIdentifier: ''
   id: field_boots
+  rarity: 1
   displayName: 가죽 작업화
   description: 신발 칸에 장착하는 짧은 가죽 작업화.
   icon: {fileID: 21300020, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}

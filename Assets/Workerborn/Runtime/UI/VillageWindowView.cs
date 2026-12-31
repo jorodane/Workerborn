@@ -56,7 +56,10 @@ namespace Workerborn
             if (IsFloating)
                 dragHandle.Bind(Rect, Id == "inventory" ? "inventory-top" : Id);
             if (closeButton != null)
+            {
+                if (!embedded) TrailArt.Close(closeButton, hud.Library);
                 closeButton.onClick.AddListener(() => hud.CloseWindow(Id));
+            }
         }
 
         public virtual void Refresh()

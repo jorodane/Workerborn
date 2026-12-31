@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: hearth_shirt
   m_EditorClassIdentifier: ''
   id: hearth_shirt
+  rarity: 1
   displayName: 화덕 단추 셔츠
   description: 옆으로 단추를 달고 목수건을 맨 미색 조리복.
   icon: {fileID: 21300008, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

@@ -485,10 +485,10 @@ namespace Workerborn.Tests
             Assert.That(game.WalkPace(game.Worker), Is.EqualTo(game.PresentedWalk.Pace));
             Assert.That(game.ClockPauses.IsPaused, Is.True);
             Assert.That(game.State.Equipment[EquipmentSlot.Body], Is.EqualTo("traveler_coat"));
-            Assert.That(game.State.Equipment.ContainsKey(EquipmentSlot.Legs), Is.False);
+            Assert.That(game.State.Equipment.ContainsKey(EquipmentSlot.Waist), Is.False);
             Assert.That(game.State.Equipment[EquipmentSlot.Feet], Is.EqualTo("traveler_boots"));
             Assert.That(game.State.Equipment[EquipmentSlot.Hands], Is.EqualTo("traveler_gloves"));
-            Assert.That(game.State.Equipment[EquipmentSlot.Waist], Is.EqualTo("traveler_belt"));
+            Assert.That(game.State.Equipment[EquipmentSlot.Legs], Is.EqualTo("traveler_belt"));
             Assert.That(game.PlayerActor.GetComponentsInChildren<SkinnedMeshRenderer>()
                 .Any(r => r.enabled && r.name.EndsWith(chosen.Male ? "_Armor_003_Leg" : "_Armor_002_Leg")), Is.True);
             Assert.That(party.All(n => game.WalkPace(n) == game.WalkPace(game.Worker)), Is.True);
@@ -827,7 +827,7 @@ namespace Workerborn.Tests
             Assert.That(game.QuestTrackingTarget(VillageQuestPage.CampWork), Is.SameAs(game.CampLeader));
             Assert.That(game.Hud.transform.Find("Quest update/Next objective").GetComponent<TMP_Text>().text,
                 Is.EqualTo("모이라에게 돌아가기"));
-            Assert.That(game.Hud.GetComponentInChildren<TutorialFocus>().Caption.text, Does.Contain("모이라"));
+            Assert.That(game.Hud.GetComponentInChildren<TutorialFocus>().Caption.text, Does.Contain("이동").And.Not.Contain("모이라"));
             Assert.That(leader.Action, Is.EqualTo(WorkerAction.Idle));
             var opening = game.Settings.CampArrivalQuest.WalkAndTalk.CheckpointAt(0);
             var start = game.Worker.StandingPosition;
@@ -1048,7 +1048,7 @@ namespace Workerborn.Tests
             Assert.That(game.State.Date.DayOfSeason, Is.EqualTo(8));
             Assert.That(game.State.Date.IsFestival, Is.False);
             Assert.That(game.State.Minute, Is.EqualTo(780f).Within(1f));
-            Assert.That(game.WeatherName, Is.EqualTo("눈"));
+            Assert.That(game.WeatherName, Is.EqualTo("눈보라"));
             Assert.That(game.State.Rules.FindFacility("potato_field"), Is.Not.Null);
             Assert.That(game.RebirthArea.Guide.GetComponent<CharacterActor>().Animator, Is.Not.Null);
             Assert.That(game.State.IsSkillLearned(SkillId.SoulGrowth), Is.False);
@@ -1426,7 +1426,9 @@ namespace Workerborn.Tests
             Assert.That(game.State.WorldMinute, Is.EqualTo(startMinute));
             Assert.That(UpdateLine("Quest phase"), Is.EqualTo("퀘스트 수락"));
             Assert.That(UpdateLine("Quest update heading"), Is.EqualTo("공용 캠프 마련"));
-            Assert.That(UpdateLine("Next objective"), Does.Contain("나뭇가지"));
+            Assert.That(update.transform.Find("Next objective").gameObject.activeSelf, Is.False);
+            Assert.That(update.transform.Find("Ceremony ribbon").GetComponent<Image>().enabled, Is.True);
+            Assert.That(update.transform.Find("Quest emblem").GetComponent<Image>().sprite.name, Is.EqualTo("Accepted"));
             Assert.That(game.WeatherVisibility, Is.EqualTo(weather));
             var companions = game.Interactables.Where(n => n.Routine != null && n != game.CampLeader)
                 .Select(n => n.GetComponent<HarvestWorker>()).ToArray();
@@ -1538,6 +1540,8 @@ namespace Workerborn.Tests
             game.Hud.RefreshWindows();
             string UpdateLine(string id) => game.Hud.GetComponentsInChildren<TMP_Text>().Single(t => t.name == id).text;
             Assert.That(UpdateLine("Quest phase"), Is.EqualTo("목표 갱신"));
+            Assert.That(update.transform.Find("Ceremony ribbon").GetComponent<Image>().enabled, Is.False);
+            Assert.That(update.transform.Find("Next objective").gameObject.activeSelf, Is.True);
             Assert.That(UpdateLine("Quest update heading"), Is.EqualTo("공용 캠프 마련에 필요한 아이템을 모두 모았다."));
             Assert.That(UpdateLine("Next objective"), Is.EqualTo("모이라에게 돌아가 점화 배우기"));
             game.Hud.OpenDialogue(game.CampLeader);

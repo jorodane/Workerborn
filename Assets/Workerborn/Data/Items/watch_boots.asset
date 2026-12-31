@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: watch_boots
   m_EditorClassIdentifier: ''
   id: watch_boots
+  rarity: 2
   displayName: 경비대 경갑과 군화
   description: 무릎과 정강이에 보호판을 댄 바지와 두꺼운 군화.
   icon: {fileID: 21300038, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

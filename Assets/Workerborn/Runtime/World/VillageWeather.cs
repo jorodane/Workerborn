@@ -190,10 +190,16 @@ namespace Workerborn
 
         public string NameForDay(int day)
         {
-            string profile = ProfileForDay(day)?.name;
+            // Use the same effective profile as the fog and snow renderer.
+            var effective = day == appliedDay && visibilityProfile != null ? visibilityProfile : ProfileForDay(day);
+            if (VisibilityFor(effective).Snow) return "눈보라";
+            string profile = effective?.name;
             return profile switch
             {
                 "Clear" => "맑음",
+                "Mist" or "Foggy" or "Fog" => "안개",
+                "Thunderstorm" or "Storm" => "뇌우",
+                "Blizzard" or "Heavy Snow" => "눈보라",
                 "Partly Cloudy" => "구름 조금",
                 "Light Rain" => "약한 비",
                 "Cloudy" => "흐림",

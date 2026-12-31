@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: outing_shirt
   m_EditorClassIdentifier: ''
   id: outing_shirt
+  rarity: 2
   displayName: 긴 겨울의 나들이옷
   description: 쪽빛 몸판에 금빛 선을 두르고 소매 끝에 노란 꽃을 놓았다.
   icon: {fileID: 21300008, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}

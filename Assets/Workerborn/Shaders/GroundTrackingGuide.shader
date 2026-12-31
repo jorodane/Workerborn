@@ -62,10 +62,12 @@ Shader "Workerborn/Ground Tracking Guide"
                 float ring = abs(length(p) - _GuideRadius) - _GuideHalfWidth;
                 float pointer = max(0.76 - p.y, 0.86 * abs(p.x) + 0.48 * (p.y - 1.06));
                 float edge = min(ring, lerp(2.0, pointer, _HasDirection));
-                float coverage = saturate(0.5 - edge / max(fwidth(edge), 0.0001));
+                float pixel = max(fwidth(edge), 0.0001);
+                float fill = saturate(0.5 - edge / pixel);
+                float coverage = saturate(1.85 - edge / pixel);
                 clip(input.ground - _FloorBounds.xy);
                 clip(_FloorBounds.zw - input.ground);
-                return half4(_Color.rgb, _Color.a * coverage);
+                return half4(lerp(half3(0.08, 0.14, 0.17), _Color.rgb, fill), _Color.a * coverage);
             }
             ENDHLSL
         }

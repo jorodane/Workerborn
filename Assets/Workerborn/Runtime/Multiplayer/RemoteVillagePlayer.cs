@@ -162,10 +162,10 @@ namespace Workerborn
                 return;
             foreach (var entry in entries)
                 if (entry != null && ItemCatalog.Contains(entry.itemId) &&
-                    ItemCatalog.Get(entry.itemId).EquipmentSlot == entry.slot && entry.slot != EquipmentSlot.None)
+                    ItemCatalog.Get(entry.itemId).EquipmentSlot == entry.WornSlot && entry.WornSlot != EquipmentSlot.None)
                 {
-                    equipment[entry.slot] = entry.itemId;
-                    conditions[entry.slot] = entry.condition;
+                    equipment[entry.WornSlot] = entry.itemId;
+                    conditions[entry.WornSlot] = entry.condition;
                 }
         }
 

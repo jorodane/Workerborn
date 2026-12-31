@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: frost_shirt
   m_EditorClassIdentifier: ''
   id: frost_shirt
+  rarity: 2
   displayName: 첫서리 덧옷
   description: 새벽마다 등잔을 손보러 가는 이들의 누비옷. 바람이 새는 어깨를 한 겹 더 누볐다.
   icon: {fileID: 21300000, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}

@@ -4,16 +4,17 @@ using UnityEngine.UI;
 
 namespace Workerborn
 {
-    // Small resolution-independent icons, with no texture import or render
-    // pipeline dependency. These populate an ordinary uGUI Canvas mesh.
+    // Illustrated badges retain live hands, lunar phases and temperature.
     [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class CalendarGlyph : MaskableGraphic, IPointerEnterHandler, IPointerExitHandler
     {
-        internal enum Kind { Moon, Clock, Weather, Festival, Temperature }
+        internal enum Kind { Moon, Clock, Weather, Festival, Temperature, Dial }
         private Kind kind;
         private float value, minuteHand, comfortLow, comfortHigh;
-        private bool dark, hovered;
+        private bool dark, hovered, night;
         private string weather;
+        private Image illustration;
+        private CalendarGlyph dial;
         private FestivalPhase festival;
         private static readonly Color Gold = new Color(.98f, .77f, .32f);
         private static readonly Color Purple = new Color(.68f, .43f, .96f);
@@ -22,6 +23,20 @@ namespace Workerborn
         internal void Configure(Kind icon)
         {
             kind = icon;
+            if (icon is Kind.Clock or Kind.Weather)
+            {
+                illustration = TrailArt.Icon(transform, icon == Kind.Clock ? "Clock" : "Sun", 0, 0, 22);
+                TrailArt.Stretch(illustration.rectTransform);
+                illustration.raycastTarget = true;
+                if (icon == Kind.Clock)
+                {
+                    var face = VillageUiElements.Rect("Hands", transform, 0, 0, 1, 1);
+                    TrailArt.Stretch(face);
+                    dial = VillageUiElements.AddGraphic<CalendarGlyph>(face);
+                    dial.raycastTarget = false;
+                    dial.Configure(Kind.Dial);
+                }
+            }
             SetVerticesDirty();
         }
 
@@ -33,6 +48,7 @@ namespace Workerborn
         }
         internal void Clock(float civilMinute)
         {
+            if (dial != null) { dial.Clock(civilMinute); return; }
             float hour = Mathf.Repeat(civilMinute, 720f) / 720f;
             float minute = Mathf.Repeat(civilMinute, 60f) / 60f;
             if (Mathf.Approximately(value, hour) && Mathf.Approximately(minuteHand, minute))
@@ -50,11 +66,22 @@ namespace Workerborn
             comfortHigh = Mathf.InverseLerp(left, right, Mathf.Max(low, high));
             SetVerticesDirty();
         }
-        internal void Weather(string name)
+        internal void Weather(string name, bool afterSunset = false)
         {
-            if (weather == name)
+            if (weather == name && night == afterSunset)
                 return;
             weather = name;
+            night = afterSunset;
+            illustration.sprite = TrailArt.Get(name switch
+            {
+                "맑음" or "Clear" => night ? "Moon" : "Sun",
+                "눈보라" or "Blizzard" => "Blizzard",
+                "눈" or "Snow" or "Light Snow" => "Snow",
+                "안개" or "Fog" => "Fog",
+                "비바람" or "뇌우" or "Heavy Rain" => "Storm",
+                "비" or "약한 비" or "Rain" or "Light Rain" => "Rain",
+                _ => "Cloud"
+            });
             SetVerticesDirty();
         }
         internal void Festival(FestivalPhase phase)
@@ -77,7 +104,7 @@ namespace Workerborn
             switch (kind)
             {
                 case Kind.Moon:
-                    Disk(center, radius, Slate);
+                    Disk(center, radius, new Color32(32, 47, 81, 255));
                     for (int i = 0; i < 32; i++)
                     {
                         float y0 = -1f + 2f * i / 32, y1 = -1f + 2f * (i + 1) / 32;
@@ -89,22 +116,20 @@ namespace Workerborn
                             center + new Vector2(dark ? -b : -f * b, y1) * radius, new Color(.96f, .91f, .73f));
                     }
                     Ring(center, radius * 1.08f, radius * .12f, 0f, 1f,
-                        hovered ? (dark ? Purple : Gold) : new Color(.57f, .58f, .66f, .75f));
+                        hovered ? Color.white : Gold);
+                    break;
+                case Kind.Dial:
+                    var hub = center + Vector2.down * (.109f * r.height);
+                    float face = r.width * .226f;
+                    var ink = new Color32(68, 38, 22, 255);
+                    Disk(hub, face, new Color32(255, 238, 197, 255));
+                    Line(hub, hub + Direction(value) * face * .68f, 1.9f, ink);
+                    Line(hub, hub + Direction(minuteHand) * face, 1.25f, ink);
+                    Disk(hub, 1.35f, ink);
                     break;
                 case Kind.Clock:
-                    Disk(center, radius, Slate);
-                    Ring(center, radius * 1.06f, radius * .10f, 0f, 1f, new Color(.79f,.77f,.71f));
-                    for (int i = 0; i < 12; i++)
-                    {
-                        Vector2 direction = Direction(i / 12f);
-                        bool boundary = i == VillageCalendar.DayStartMinute / 60 % 12;
-                        float inner = boundary ? .60f : i % 3 == 0 ? .73f : .84f;
-                        Line(center + direction * radius * inner, center + direction * radius * .94f,
-                            radius * (boundary ? .16f : i % 3 == 0 ? .09f : .055f), boundary ? Gold : Color.white);
-                    }
-                    Line(center, center + Direction(value) * radius * .60f, radius * .13f, Gold);
-                    Line(center, center + Direction(minuteHand) * radius * .83f, radius * .075f, Color.white);
-                    Disk(center, radius * .085f, Color.white);
+                case Kind.Weather:
+                    if (hovered) Ring(center, radius * 1.14f, radius * .10f, 0f, 1f, Gold);
                     break;
                 case Kind.Temperature:
                     // A cold-to-hot thermometer scale with the authored
@@ -147,45 +172,6 @@ namespace Workerborn
                         {
                             Vector2 d = Direction(i / 8f);
                             Line(center + d * radius * .38f, center + d * radius * .94f, radius * .13f, Gold);
-                        }
-                    }
-                    break;
-                case Kind.Weather:
-                    bool rain = weather != null && (weather.Contains("비") || weather.Contains("Rain"));
-                    bool cloud = rain || weather != null && (weather.Contains("구름") || weather.Contains("흐림") || weather.Contains("Cloud"));
-                    bool snow = weather != null && (weather.Contains("눈") || weather.Contains("Snow"));
-                    if (snow)
-                    {
-                        for (int i = 0; i < 6; i++)
-                        {
-                            Vector2 d = Direction(i / 6f);
-                            Line(center, center + d * radius, radius * .09f, Color.white);
-                            Vector2 tip = center + d * radius * .72f;
-                            Line(tip, tip - (d + new Vector2(-d.y,d.x)) * radius * .24f, radius*.07f, Color.white);
-                            Line(tip, tip - (d - new Vector2(-d.y,d.x)) * radius * .24f, radius*.07f, Color.white);
-                        }
-                    }
-                    else if (cloud)
-                    {
-                        Color white = new Color(.81f, .88f, .95f);
-                        Vector2 c = center + Vector2.up * radius * .2f;
-                        Disk(c + Vector2.left * radius * .46f, radius * .42f, white);
-                        Disk(c + Vector2.up * radius * .26f, radius * .55f, white);
-                        Disk(c + Vector2.right * radius * .46f, radius * .45f, white);
-                        if (rain)
-                            for (int i = -1; i <= 1; i++)
-                            {
-                                Vector2 start = center + new Vector2(i * .42f, -.43f) * radius;
-                                Line(start, start + new Vector2(-.15f,-.43f)*radius, radius*.11f, new Color(.37f,.72f,1f));
-                            }
-                    }
-                    else
-                    {
-                        Disk(center, radius * .49f, Gold);
-                        for (int i = 0; i < 8; i++)
-                        {
-                            Vector2 d = Direction(i / 8f);
-                            Line(center + d * radius * .66f, center + d * radius, radius * .09f, Gold);
                         }
                     }
                     break;

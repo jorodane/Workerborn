@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: keeper_cap
   m_EditorClassIdentifier: ''
   id: keeper_cap
+  rarity: 3
   displayName: 불씨지기 두건
   description: 이마에 양털을 두르고 자락을 등 뒤로 흘린다. 멀리서 부르는 소리도 놓치지 않도록.
   icon: {fileID: 21300016, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}

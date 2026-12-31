@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: camp_rabbit_stew
   m_EditorClassIdentifier: ''
   id: camp_rabbit_stew
+  rarity: 1
   displayName: 토끼고기 스튜
   description: 야외 조리시설에서 고기와 장작을 써서 만든 따뜻한 식사입니다.
   icon: {fileID: 21300018, guid: 10647fa9715d5c8383f906825d28d9b9, type: 3}

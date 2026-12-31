@@ -16,7 +16,7 @@ namespace Workerborn
             if (effects == null)
             {
                 if (!state.Warm && state.BurningSeconds <= 0 && state.RestedSeconds <= 0 && !game.Worker.FeetSinking) return;
-                var row = VillageUiElements.Rect("Status effects", characterStatus.Rect, 0, characterStatus.Rect.rect.height + 6, 160, 44);
+                var row = VillageUiElements.Rect("Status effects", characterStatus.Rect, 0, characterStatus.Rect.rect.height + 6, 204, 64);
                 effects = new StatusEffectRow(game, library, row, toastText);
             }
             bool visible = effects.Refresh(state);
@@ -24,7 +24,7 @@ namespace Workerborn
             {
                 var feed = (RectTransform)itemActivity.transform;
                 float top = characterStatus.Rect.offsetMax.y - characterStatus.Rect.rect.height - 12;
-                if (visible) top -= 50;
+                if (visible) top -= 68;
                 feed.offsetMax = new Vector2(feed.offsetMax.x, top);
             }
         }

@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: frost_waist
   m_EditorClassIdentifier: ''
   id: frost_waist
+  rarity: 2
   displayName: 심지 주머니 허리띠
   description: 마른 심지를 챙길 작은 가죽 주머니가 달렸다. 걸음을 내디디면 앞자락이 벌어진다.
   icon: {fileID: 21300002, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}

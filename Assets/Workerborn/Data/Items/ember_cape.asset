@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ember_cape
   m_EditorClassIdentifier: ''
   id: ember_cape
+  rarity: 1
   displayName: 다홍 한쪽 망토
   description: 한쪽 어깨로 길게 늘어뜨려 금속 장식으로 여민다.
   icon: {fileID: 21300066, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

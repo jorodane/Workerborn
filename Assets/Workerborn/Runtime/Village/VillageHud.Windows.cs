@@ -146,6 +146,13 @@ namespace Workerborn
             CloseItemContext();
         }
 
+        internal InventoryEntry HeldEntry => IsHoldingItem ? game.State.CarriedItem(draggedEntry) : null;
+
+        private static bool FitsSlot(EquipmentSlot item, EquipmentSlot target) =>
+            item != EquipmentSlot.None && (item == target ||
+                item is EquipmentSlot.MainHand or EquipmentSlot.OffHand &&
+                target is EquipmentSlot.MainHand or EquipmentSlot.OffHand);
+
         public void ClickEquipment(EquipmentSlot slot, Vector2 screen)
         {
             if (HasQuantityPrompt || WorldActionsLocked && !IsShopOpen)
@@ -153,7 +160,7 @@ namespace Workerborn
             if (IsHoldingItem)
             {
                 var item = game.State.CarriedItem(draggedEntry);
-                if (item == null || item.Spec.EquipmentSlot != slot)
+                if (item == null || !FitsSlot(item.Spec.EquipmentSlot, slot))
                 {
                     ShowToast("해당 위치에 장착할 수 없다.");
                     return;
@@ -462,6 +469,17 @@ namespace Workerborn
         {
             var held = game.State.CarriedItem(draggedEntry);
             if (held == null) return null;
+            var hoveredSlot = game.Targeting.HoveredUi?.GetComponentInParent<EquipmentSlotPointer>();
+            if (hoveredSlot != null && FitsSlot(held.Spec.EquipmentSlot, hoveredSlot.Slot))
+            {
+                string hand = held.Spec.EquipmentSlot switch
+                {
+                    EquipmentSlot.MainHand => "오른손에 ",
+                    EquipmentSlot.OffHand => "왼손에 ",
+                    _ => ""
+                };
+                return hand + (game.State.Equipment.ContainsKey(held.Spec.EquipmentSlot) ? "교체 장착" : "장착");
+            }
             if (target is CampWorkSpot { MaterialPile: true })
                 return game.State.AcceptsSiteDrop(held.ItemId, game.State.WorkPoint(game.State.EraGoal.Site)) ?
                     "공사 자재 내려놓기" : "여기에 놓을 자재가 아니다.";

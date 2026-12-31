@@ -17,7 +17,7 @@ namespace Workerborn.Tests
         [Test]
         public void WorkshopSheetsAndAuthoredIconsAreResolvedByTheImporter()
         {
-            foreach (string sheet in new[] { "Equipment", "Workshop", "Talents", "Provisions" })
+            foreach (string sheet in new[] { "Equipment", "Workshop", "Talents", "Provisions", "TrailIcons" })
             {
                 var sprites = Resources.LoadAll<Sprite>(sheet);
                 Assert.That(sprites.Length, Is.EqualTo(25), sheet);
@@ -49,6 +49,24 @@ namespace Workerborn.Tests
             foreach (var order in Enumerable.Range(1, 6).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs)
                 .Append(SettlementStory.WeaveStrap).Append(SettlementStory.MendStrap))
                 Assert.That(WorkshopIcons.Get(order.Icon), Is.Not.Null, order.Title);
+        }
+
+        [Test]
+        public void EveryItemTierHasASlicedFrameAndTheNoticesHaveTheirOwnArtwork()
+        {
+            var emblems = Resources.LoadAll<Sprite>("TrailEmblems").ToDictionary(s => s.name);
+            foreach (ItemRarity tier in System.Enum.GetValues(typeof(ItemRarity)))
+            {
+                var sprite = emblems[tier.ToString()];
+                Assert.That(sprite.border.x, Is.GreaterThan(0), tier.ToString());
+                Assert.That(sprite.border.x + sprite.border.z, Is.LessThan(sprite.rect.width));
+                Assert.That(sprite.border.y + sprite.border.w, Is.LessThan(sprite.rect.height));
+            }
+            Assert.That(emblems.Keys, Is.SupersetOf(new[] { "Accepted", "Completed", "Level", "Cooking" }));
+            Assert.That(Resources.Load<Texture2D>("DressingStudio"), Is.Not.Null);
+            Assert.That(Resources.Load<Shader>("GarmentIcon"), Is.Not.Null);
+            Assert.That(AssetDatabase.LoadAssetAtPath<ItemDefinition>("Assets/Workerborn/Data/Items/legend_axe.asset").Rarity,
+                Is.EqualTo(ItemRarity.Legendary));
         }
 
         [TestCase("field_coat", "traveler_coat")]

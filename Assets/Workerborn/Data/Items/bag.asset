@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: bag
   m_EditorClassIdentifier: ''
   id: small_bag
+  rarity: 2
   displayName: 작은 가방
   description: 장착하면 소지품 공간이 두 줄 늘어난다.
   icon: {fileID: 21300038, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}

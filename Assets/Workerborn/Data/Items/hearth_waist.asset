@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: hearth_waist
   m_EditorClassIdentifier: ''
   id: hearth_waist
+  rarity: 1
   displayName: 쪽빛 주방 앞치마
   description: 넓은 주머니 옆에 줄무늬 행주를 끼웠다.
   icon: {fileID: 21300010, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

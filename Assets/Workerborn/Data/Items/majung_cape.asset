@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: majung_cape
   m_EditorClassIdentifier: ''
   id: majung_cape
+  rarity: 3
   displayName: 마중망토
   description: 눈 위에 깔던 담요의 무늬를 물려받았다. 고개 너머 마중 나가는 날에는 등잔을 가슴에 단다.
   icon: {fileID: 21300018, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}

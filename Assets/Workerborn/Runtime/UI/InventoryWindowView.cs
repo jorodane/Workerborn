@@ -25,6 +25,11 @@ namespace Workerborn
         [SerializeField]
         private RectTransform[] equipmentIcons;
         private UiItemView[] equippedItems;
+        private UiItemView fitting;
+        private RectTransform focus, destination;
+        private int proposed = -1;
+        private InventoryEntry previous;
+
         public RectTransform ItemLayer => itemLayer;
         public RectTransform ItemViewport => itemViewport;
         public Vector2 CellSize => gridLayout.cellSize + gridLayout.spacing;
@@ -47,7 +52,17 @@ namespace Workerborn
             base.Bind(game, hud);
             equippedItems = new UiItemView[equipment.Length];
             foreach (var slot in equipment)
-                slot.Bind(hud);
+                slot.Bind(hud, Hud.Library.InventoryCell.GetComponent<Image>().sprite);
+            focus = TrailArt.Border(transform, TrailArt.Gold, 2);
+            focus.name = "Slot focus";
+            focus.gameObject.SetActive(false);
+            destination = TrailArt.Border(transform, new Color32(91, 252, 197, 255), 3);
+            destination.name = "Equip here";
+            destination.gameObject.SetActive(false);
+            fitting = Instantiate(Hud.Library.Item, transform);
+            fitting.ShowIconOnly();
+            fitting.SetIconOpacity(.72f);
+            fitting.gameObject.SetActive(false);
             itemLayer.GetComponent<InventoryGridPointer>().Hud = hud;
         }
 
@@ -74,7 +89,7 @@ namespace Workerborn
                 var visual = equippedItems[i];
                 var slot = equipment[i].Slot;
                 bool occupied = Game.State.Equipment.TryGetValue(slot, out var id);
-                equipment[i].ShowOccupied(occupied);
+                equipment[i].ShowOccupied(occupied ? Game.Settings.FindItem(id) : null);
                 if (!occupied)
                 {
                     if (visual != null)
@@ -93,10 +108,72 @@ namespace Workerborn
                     equippedItems[i] = visual;
                 }
                 visual.Display(Game.Settings.FindItem(id), id, 1, Game.State.EquippedCondition(slot), Hud.FemaleCut);
+                visual.SetIconOpacity(i == proposed ? .22f : 1f);
                 visual.gameObject.SetActive(true);
             }
 
             Hud.RenderInventoryItems(this);
+        }
+
+        private void LateUpdate()
+        {
+            if (equippedItems == null) return;
+            Preview(Hud.HeldEntry);
+            var target = FocusTarget();
+            if (target == null)
+            {
+                if (focus.gameObject.activeSelf) focus.gameObject.SetActive(false);
+            }
+            else Follow(focus, target);
+        }
+
+        private RectTransform FocusTarget()
+        {
+            if (!WorkerbornInput.TryGetPointerPosition(out var point)) return null;
+            var hit = Game.Targeting?.UiAt(point);
+            if (hit == null || !hit.transform.IsChildOf(transform)) return null;
+            var slot = hit.GetComponentInParent<EquipmentSlotPointer>();
+            if (slot != null)
+                return proposed < 0 || slot != equipment[proposed] ? (RectTransform)slot.transform : null;
+            var item = hit.GetComponentInParent<UiItemView>();
+            if (item != null) return item.Rect;
+            if (RectTransformUtility.RectangleContainsScreenPoint(itemViewport, point) &&
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(itemLayer, point, null, out var local) &&
+                itemLayer.rect.Contains(local))
+            {
+                int column = Mathf.FloorToInt((local.x - itemLayer.rect.xMin) / CellSize.x);
+                int row = Mathf.FloorToInt((itemLayer.rect.yMax - local.y) / CellSize.y);
+                int index = row * gridLayout.constraintCount + column;
+                if (index < cellLayer.childCount) return (RectTransform)cellLayer.GetChild(index);
+            }
+            return null;
+        }
+
+        private void Preview(InventoryEntry entry)
+        {
+            if (previous == entry) return;
+            previous = entry;
+            if (proposed >= 0 && equippedItems[proposed] != null) equippedItems[proposed].SetIconOpacity(1);
+            destination.gameObject.SetActive(false);
+            fitting.gameObject.SetActive(false);
+            proposed = -1;
+            if (entry == null || entry.Spec.EquipmentSlot == EquipmentSlot.None) return;
+            proposed = System.Array.FindIndex(equipment, e => e.Slot == entry.Spec.EquipmentSlot);
+            if (proposed < 0) return;
+            if (equippedItems[proposed] != null) equippedItems[proposed].SetIconOpacity(.22f);
+            fitting.Display(Game.Settings.FindItem(entry.ItemId), entry.ItemId, 1, entry.Condition, Hud.FemaleCut);
+            Follow(fitting.Rect, equipmentIcons[proposed]);
+            Follow(destination, (RectTransform)equipment[proposed].transform);
+        }
+
+        // Both outlines live outside the regenerated grid and never receive raycasts.
+        private void Follow(RectTransform overlay, RectTransform target)
+        {
+            overlay.gameObject.SetActive(true);
+            overlay.anchorMin = overlay.anchorMax = overlay.pivot = Vector2.one * .5f;
+            overlay.position = target.TransformPoint(target.rect.center);
+            overlay.sizeDelta = target.rect.size;
+            if (overlay.GetSiblingIndex() != transform.childCount - 1) overlay.SetAsLastSibling();
         }
 
         public static void Clear(Transform parent)

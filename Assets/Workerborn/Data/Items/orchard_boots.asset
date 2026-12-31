@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: orchard_boots
   m_EditorClassIdentifier: ''
   id: orchard_boots
+  rarity: 1
   displayName: 밭일 바지와 장화
   description: 무릎에 여유를 둔 갈색 바지에 흙길용 장화를 맞췄다.
   icon: {fileID: 21300006, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: critical_hit_primer
   m_EditorClassIdentifier: ''
   id: critical_hit_primer
+  rarity: 1
   displayName: 치명타 입문서
   description: 읽으면 전투에서 치명타를 낼 수 있습니다.
   icon: {fileID: 21300028, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}

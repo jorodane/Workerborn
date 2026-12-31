@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ridge_boots
   m_EditorClassIdentifier: ''
   id: ridge_boots
+  rarity: 2
   displayName: 오솔길 바지와 등산화
   description: 덧가죽을 접어 내린 등산화와 모래색 바지.
   icon: {fileID: 21300030, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

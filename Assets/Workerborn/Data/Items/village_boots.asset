@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: village_boots
   m_EditorClassIdentifier: ''
   id: village_boots
+  rarity: 1
   displayName: 마실 바지와 가죽신
   description: 마을을 거닐 때 입는 먹빛 바지와 부드러운 가죽신.
   icon: {fileID: 21300022, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

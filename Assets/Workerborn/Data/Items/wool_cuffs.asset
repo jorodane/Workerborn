@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: wool_cuffs
   m_EditorClassIdentifier: ''
   id: wool_cuffs
+  rarity: 1
   displayName: 줄무늬 손목 덮개
   description: 두 줄의 배색이 들어간 두툼한 손목 덮개.
   icon: {fileID: 21300052, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

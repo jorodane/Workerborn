@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: outing_cuffs
   m_EditorClassIdentifier: ''
   id: outing_cuffs
+  rarity: 2
   displayName: 나들이 손목띠
   description: 가느다란 잎과 마중불 매듭을 한 쌍으로 수놓은 쪽빛 손목띠.
   icon: {fileID: 21300012, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}

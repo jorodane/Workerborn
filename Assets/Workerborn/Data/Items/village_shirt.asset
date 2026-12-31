@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: village_shirt
   m_EditorClassIdentifier: ''
   id: village_shirt
+  rarity: 1
   displayName: 산딸기 깃옷
   description: 흰 테를 두른 깃에 작은 푸른 단추를 달았다.
   icon: {fileID: 21300016, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

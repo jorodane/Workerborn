@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ember_cap
   m_EditorClassIdentifier: ''
   id: ember_cap
+  rarity: 1
   displayName: 술 달린 겨울모자
   description: 가느다란 술이 옆으로 늘어지는 털모자.
   icon: {fileID: 21300060, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

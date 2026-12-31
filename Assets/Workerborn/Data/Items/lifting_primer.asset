@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: lifting_primer
   m_EditorClassIdentifier: ''
   id: lifting_primer
+  rarity: 1
   displayName: 들어 올리기 입문서
   description: 통나무를 들어 옮기는 방법을 배웁니다.
   icon: {fileID: 21300028, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}

@@ -20,8 +20,14 @@ namespace Workerborn
         private TMP_Text style;
         private CharacterWindowView stats;
         internal InventoryWindowView Inventory { get; private set; }
-        private RenderTexture preview;
-        private TMP_Text equipmentHint;
+        private RectTransform sections;
+        private UiActionView journalTab;
+        private Tab lastPage = Tab.Map;
+        private static readonly Tab[] Main = { Tab.Character, Tab.Inventory, Tab.Map, Tab.System };
+        private static bool InJournal(Tab tab) => tab >= Tab.Map && tab <= Tab.Neighbours;
+        private bool trading;
+        private TMP_Text padGuide;
+        private bool showingPad;
         private MapWindowView map;
         private SystemWindowView system;
         private SettingsWindowView settings;
@@ -67,7 +73,7 @@ namespace Workerborn
             view.art.anchoredPosition = Vector2.zero;
             var background = VillageUiElements.AddGraphic<Image>(view.art);
             VillageUiElements.Bubble(background,hud.Library);
-            var close = VillageUiElements.Button(hud,view.art,"Close journal",Width-92f,12f,76f,34f);
+            var close = VillageUiElements.Button(hud,view.art,"Close journal",Width-49f,13f,34f,34f);
             close.Bind("닫기", () => { });
             view.ConfigureWindow("journal",close.GetComponent<Button>());
             var transition = root.AddComponent<WindowTransition>();
@@ -79,17 +85,76 @@ namespace Workerborn
         {
             base.Bind(game,hud);
             style=hud.Library.ActionButton.GetComponentInChildren<TMP_Text>(true);
-            string[] titles={"스텟 · 스킬","소지품","퀘스트 · 지도","세계 일지","조리법","마을 수첩","시스템"};
-            for(int i=0;i<tabs.Length;i++)
+            string[] titles = { "스탯 · 스킬", "소지품", "퀘스트 · 지도", "세계 일지", "조리법", "마을 수첩", "시스템" };
+            string[] symbols = { "Skills", "Bag", "Map", "Diary", "Cooking", "Quest", "Gear" };
+            var row = Bar("Main tabs", 9, "LB", "RB");
+            sections = Bar("Journal sections", 54, "LT", "RT");
+            journalTab = Segment(row, 2, "저널", "Diary", () => Select(lastPage));
+            for (int i = 0; i < tabs.Length; i++)
             {
-                Tab tab=(Tab)i;
-                tabs[i]=VillageUiElements.Button(hud,art,titles[i],28f+i*152f,12f,143f,34f);
-                panels[i]=VillageUiElements.Rect(titles[i]+" panel", art,16f,60f,Width-32f,Height-76f);
+                var tab = (Tab)i;
+                bool sub = InJournal(tab);
+                int column = sub ? i - (int)Tab.Map : Array.IndexOf(Main, tab);
+                tabs[i] = Segment(sub ? sections : row, column, titles[i], symbols[i], () => Select(tab));
+                panels[i] = VillageUiElements.Rect(titles[i] + " panel", art, 16, sub ? 105 : 60, Width - 32, Height - 76);
                 panels[i].gameObject.SetActive(false);
-                tabs[i].Bind(titles[i],()=>Select(tab));
             }
+            sections.gameObject.SetActive(false);
+            padGuide = VillageUiElements.Label("Controller help", art, style, 16, 0, Width - 32, 28, 16, Ink, TextAlignmentOptions.Center);
+            padGuide.gameObject.SetActive(false);
             Locale.BindLabels(art.gameObject);
             Fit();
+        }
+
+        private RectTransform Bar(string name, int y, string left, string right)
+        {
+            var bar = VillageUiElements.Panel(name, art, 14, y, 1128, 42, TrailArt.Ink).rectTransform;
+            VillageUiElements.Panel("Rule", bar, 0, 41, 1128, 1, TrailArt.Gold, false);
+            VillageUiElements.Label("Previous", bar, style, 0, 0, 44, 40, 14, TrailArt.Gold, TextAlignmentOptions.Center).text = left;
+            VillageUiElements.Label("Next", bar, style, 1084, 0, 44, 40, 14, TrailArt.Gold, TextAlignmentOptions.Center).text = right;
+            return bar;
+        }
+
+        private UiActionView Segment(Transform bar, int column, string title, string icon, Action action)
+        {
+            var segment = VillageUiElements.Button(Hud, bar, title, 44 + column * 260, 0, 260, 41);
+            segment.Bind(title, action);
+            var button = segment.GetComponent<Button>();
+            button.image.sprite = null;
+            button.image.type = Image.Type.Simple;
+            var label = segment.GetComponentInChildren<TMP_Text>(true);
+            TrailArt.Stretch(label.rectTransform);
+            label.rectTransform.offsetMin = new Vector2(28, 0);
+            label.fontSize = 18;
+            TrailArt.Icon(segment.transform, icon, 47, 6, 28);
+            VillageUiElements.Panel("Divider", segment.transform, 0, 5, 1, 31, new Color(.81f, .73f, .50f, .55f), false);
+            var line = VillageUiElements.Panel("Selection", segment.transform, 4, 38, 252, 3, TrailArt.Gold, false);
+            var point = VillageUiElements.Panel("Diamond", line.transform, 121, -3, 9, 9, TrailArt.Gold, false);
+            point.rectTransform.pivot = Vector2.one * .5f;
+            point.rectTransform.anchoredPosition = new Vector2(126, -1);
+            point.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
+            return segment;
+        }
+
+        private static void Mark(UiActionView segment, bool selected)
+        {
+            var button = segment.GetComponent<Button>();
+            button.image.color = selected ? new Color32(42, 90, 84, 255) : new Color32(26, 56, 59, 255);
+            segment.GetComponentInChildren<TMP_Text>(true).color = selected ? TrailArt.Gold : Color.white;
+            segment.transform.Find("Selection").gameObject.SetActive(selected);
+        }
+
+        internal void Cycle(int delta, bool secondary)
+        {
+            if (Hud.IsShopOpen || (secondary && !InJournal(Selected))) return;
+            if (secondary)
+            {
+                Select(Tab.Map + ((Selected - Tab.Map + delta + 4) % 4));
+                return;
+            }
+            int index = Array.IndexOf(Main, InJournal(Selected) ? Tab.Map : Selected);
+            var next = Main[(index + delta + Main.Length) % Main.Length];
+            Select(next == Tab.Map ? lastPage : next);
         }
 
         internal void Select(Tab tab)
@@ -97,6 +162,9 @@ namespace Workerborn
             if (Hud.IsShopOpen && tab != Tab.Inventory) return;
             if (Selected == Tab.Inventory && tab != Tab.Inventory) Hud.LeaveInventory();
             Selected=tab;
+            if (InJournal(tab)) lastPage = tab;
+            sections.gameObject.SetActive(InJournal(tab));
+            Mark(journalTab, InJournal(tab));
             int index=(int)tab;
             if(tab==Tab.Character && stats==null)BuildCharacter();
             else if(tab==Tab.Inventory && Inventory==null)BuildInventory();
@@ -132,50 +200,28 @@ namespace Workerborn
             for(int i=0;i<panels.Length;i++)
             {
                 panels[i].gameObject.SetActive(i==index);
-                tabs[i].ShowTab(i == index, Hud.Library.activeTab);
+                Mark(tabs[i], i == index);
             }
+            Fit();
             Refresh();
         }
 
         private void BuildInventory()
         {
             var root = panels[(int)Tab.Inventory];
-            Inventory = Embedded<InventoryWindowView>("inventory", root, 0, 70, 860, 350);
+            Inventory = Embedded<InventoryWindowView>("inventory", root, 4, 4, 860, 350);
             Hud.RegisterInventory(Inventory);
-            equipmentHint = VillageUiElements.Label("Item controls", root, style, 12, 452, 846, 64, 17, Slate,
-                TextAlignmentOptions.Center, wrap: true);
-            equipmentHint.text = "장비를 선택하면 착용한 모습을 확인할 수 있습니다.\n아이템을 든 채로 모닥불이나 동료를 클릭하면 건넬 수 있습니다.";
-            var frame = VillageUiElements.Panel("Dressing mirror", root, 866, 0, 302, 570, new Color(.28f,.38f,.41f));
-            var portrait = VillageUiElements.AddGraphic<RawImage>(VillageUiElements.Rect("Equipped character",
-                frame.transform, 2, 2, 298, 566));
-            portrait.raycastTarget = false;
-            preview = new RenderTexture(448, 850, 24) { name = "Equipment preview" };
-            portrait.texture = preview;
-            var cameraObject = new GameObject("Equipment portrait");
-            cameraObject.transform.SetParent(frame.transform, false);
-            var camera = cameraObject.AddComponent<Camera>();
-            camera.cullingMask = 1 << 10;
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(.38f,.49f,.51f);
-            camera.orthographic = true;
-            camera.orthographicSize = 1.16f;
-            camera.nearClipPlane = .1f;
-            camera.farClipPlane = 7f;
-            camera.targetTexture = preview;
-            cameraObject.AddComponent<NpcPortrait>().Initialize(camera, Game.PlayerActor);
-        }
-
-        private void OnDestroy()
-        {
-            if (preview != null) Destroy(preview);
+            var frame = VillageUiElements.Panel("Dressing mirror", root, 870, 4, 295, 328, TrailArt.Ink);
+            frame.gameObject.AddComponent<EquipmentMirror>().Bind(Game, Hud);
         }
 
         internal void SetTradeLayout(bool trading)
         {
             if (Inventory == null) return;
+            this.trading = trading;
             Inventory.Rect.localScale = Vector3.one * (trading ? .82f : .92f);
-            Inventory.Rect.anchoredPosition = new Vector2(trading ? 48 : 4, trading ? -4 : -70);
-            equipmentHint.gameObject.SetActive(!trading);
+            Inventory.Rect.anchoredPosition = new Vector2(trading ? 48 : 4, -4);
+            Fit();
         }
 
         private void BuildCharacter()
@@ -255,8 +301,24 @@ namespace Workerborn
 
         private void Fit()
         {
+            float height = Selected == Tab.Inventory && !trading ? 410 : InJournal(Selected) ? Height + 45 : Height;
+            bool help = Hud.PadActive && Inventory != null && Selected == Tab.Inventory && !trading;
+            if (showingPad != help)
+            {
+                showingPad = help;
+                padGuide.gameObject.SetActive(help);
+                if (help)
+                {
+                    padGuide.rectTransform.anchoredPosition = new Vector2(16, -height + 4);
+                    padGuide.text = Locale.English
+                        ? "D-pad  Slot      LS  Cursor      A  Pick up / Place      X  Menu      Y  Use      RS  Rotate      B  Back"
+                        : "방향키  칸 이동      L 스틱  커서      A  들기 / 놓기      X  메뉴      Y  사용      R 스틱  회전      B  뒤로";
+                }
+            }
+            if (help) height += 32;
+            if (Rect.sizeDelta.y != height) Rect.sizeDelta = art.sizeDelta = new Vector2(Width, height);
             Vector2 size=Hud.CanvasRect.rect.size;
-            Rect.localScale=Vector3.one*Mathf.Clamp(Mathf.Min((size.x-32f)/Width,(size.y-32f)/Height),.25f,1f);
+            Rect.localScale=Vector3.one*Mathf.Clamp(Mathf.Min((size.x-32f)/Width,(size.y-32f)/height),.25f,1f);
         }
         private float nextInfoRefresh;
         private void LateUpdate()

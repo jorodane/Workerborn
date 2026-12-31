@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: frost_cuffs
   m_EditorClassIdentifier: ''
   id: frost_cuffs
+  rarity: 2
   displayName: 첫서리 손목싸개
   description: 안쪽의 양털을 바깥으로 조금 접어 손목에 가죽이 닿지 않는다.
   icon: {fileID: 21300004, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}

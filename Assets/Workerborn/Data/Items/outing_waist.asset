@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: outing_waist
   m_EditorClassIdentifier: ''
   id: outing_waist
+  rarity: 2
   displayName: 나들이 매듭띠
   description: 장날 아침 두 빛깔의 띠를 한쪽에 매면 걸음마다 꽃이 흔들린다.
   icon: {fileID: 21300010, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}

@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: outing_boots
   m_EditorClassIdentifier: ''
   id: outing_boots
+  rarity: 2
   displayName: 나들이 바지와 가죽신
   description: 고운 바지와 붉은 가죽신 한 켤레. 발등에는 작은 매듭 장식이 있다.
   icon: {fileID: 21300014, guid: af7daad09ac35e7fad2886ffe2740674, type: 3}

@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: egg_gathering_primer
   m_EditorClassIdentifier: ''
   id: egg_gathering_primer
+  rarity: 1
   displayName: 달걀 채집 입문서
   description: 읽으면 달걀 채집 스킬을 배웁니다.
   icon: {fileID: 21300028, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}

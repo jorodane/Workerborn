@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: watch_cuffs
   m_EditorClassIdentifier: ''
   id: watch_cuffs
+  rarity: 2
   displayName: 경비대 완갑
   description: 금속 띠를 두른 팔 보호구.
   icon: {fileID: 21300036, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

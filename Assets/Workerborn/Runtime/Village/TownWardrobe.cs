@@ -34,7 +34,7 @@ namespace Workerborn
             new("hearth_cuffs", "주방 손목싸개", "그릇을 씻을 때 소매가 내려오지 않게 잡아 준다.", 2, 1, 1, 900, EquipmentSlot.Hands, dyeRegions: Regions("손목싸개", "끝단", null, null)),
             new("hearth_boots", "조리 바지와 단화", "통이 넉넉한 바지와 오래 서 있기 편한 단화.", 2, 3, 1, 1800, EquipmentSlot.Feet, dyeRegions: Regions("바지", "양말", "단화", "신발 장식")),
             new("village_shirt", "산딸기 깃옷", "흰 테를 두른 깃에 작은 푸른 단추를 달았다.", 2, 2, 1, 2600, EquipmentSlot.Body, dyeRegions: Regions("깃옷", "목깃과 테두리", null, "여밈 장식")),
-            new("village_waist", "겹주름 허리치마", "앞단을 둥글게 올리고 금빛 마름모를 수놓은 장밋빛 겉치마.", 2, 2, 1, 1700, EquipmentSlot.Waist, dyeRegions: Regions("겹치마", null, "허리띠와 주머니", "버클과 테두리")),
+            new("village_waist", "겹주름 허리치마", "앞단을 둥글게 올리고 금빛 마름모를 수놓은 장밋빛 겉치마.", 2, 2, 1, 1700, EquipmentSlot.Legs, dyeRegions: Regions("겹치마", null, "허리띠와 주머니", "버클과 테두리")),
             new("village_cuffs", "자수 손목띠", "가느다란 실로 테두리를 두 번 수놓았다.", 2, 1, 1, 900, EquipmentSlot.Hands, dyeRegions: Regions("손목띠", null, null, "금속 테두리")),
             new("village_boots", "마실 바지와 가죽신", "마을을 거닐 때 입는 먹빛 바지와 부드러운 가죽신.", 2, 3, 1, 2100, EquipmentSlot.Feet, dyeRegions: Regions("바지", null, "가죽신", "신발 장식")),
             new("ridge_shirt", "고갯길 덧상의", "어깨에 가죽을 덧대고 가슴을 비스듬히 가로질러 띠를 둘렀다.", 2, 2, 1, 3200, EquipmentSlot.Body, dyeRegions: Regions("덧상의", "목도리와 깃", "어깨 덧댐과 띠", "버클과 징")),

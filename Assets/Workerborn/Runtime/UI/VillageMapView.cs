@@ -63,6 +63,7 @@ namespace Workerborn
             marker.anchoredPosition = Vector2.zero;
             heading = VillageUiElements.AddGraphic<MapHeading>(marker);
             heading.raycastTarget = false;
+            TrailArt.Frame(map.transform);
             var mapClick = GetComponent<VillageMapClick>();
             mapClick.Game = game;
             mapClick.Map = this;
@@ -83,6 +84,19 @@ namespace Workerborn
                 farm = AddMarker("농장", null);
             if (CanZoom)
             {
+                PlaceZoom(zoomOut, -31);
+                PlaceZoom(zoomIn, -5);
+                void PlaceZoom(Button zoom, float x)
+                {
+                    var rect = (RectTransform)zoom.transform;
+                    rect.SetParent(transform, false);
+                    rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, 0);
+                    rect.sizeDelta = new Vector2(24, 24);
+                    rect.anchoredPosition = new Vector2(x, 5);
+                    var label = zoom.GetComponentInChildren<TMP_Text>(true);
+                    TrailArt.Stretch(label.rectTransform);
+                    label.alignment = TextAlignmentOptions.Center;
+                }
                 zoomOut.onClick.AddListener(() => ChangeZoom(-1));
                 zoomIn.onClick.AddListener(() => ChangeZoom(1));
                 zoomOut.gameObject.AddComponent<UiHoverHint>().Text = "미니맵 축소";
@@ -153,6 +167,12 @@ namespace Workerborn
             var visible = Vector2.Scale(size, visibleUv.size);
             imageSize = visible * Mathf.Min(available.x / visible.x, available.y / visible.y);
             imagePadding = (available - imageSize) * .5f;
+            if (CanZoom)
+            {
+                var corner = new Vector2(-imagePadding.x, imagePadding.y);
+                ((RectTransform)zoomOut.transform).anchoredPosition = corner + new Vector2(-31, 5);
+                ((RectTransform)zoomIn.transform).anchoredPosition = corner + new Vector2(-5, 5);
+            }
             if (map.rectTransform.sizeDelta != imageSize)
                 map.rectTransform.sizeDelta = imageSize;
             if (map.uvRect != visibleUv)
@@ -195,7 +215,17 @@ namespace Workerborn
             float halfAngle = Mathf.Atan(Mathf.Tan(.5f * camera.fieldOfView * Mathf.Deg2Rad) * camera.aspect);
             heading.Orient(MapDirection(game.Worker.transform.forward), MapDirection(camera.transform.forward),
                 Mathf.Clamp(Mathf.Min(imageSize.x, imageSize.y) * .35f, 40, 86), halfAngle);
-            if (player.GetSiblingIndex() != player.parent.childCount - 1) player.SetAsLastSibling();
+            int controls = CanZoom && player.parent == transform ? 2 : 0;
+            if (player.GetSiblingIndex() != player.parent.childCount - 1 - controls ||
+                CanZoom && zoomIn.transform.GetSiblingIndex() != transform.childCount - 1)
+            {
+                player.SetAsLastSibling();
+                if (CanZoom)
+                {
+                    zoomOut.transform.SetAsLastSibling();
+                    zoomIn.transform.SetAsLastSibling();
+                }
+            }
             if (interior != null)
                 Place(interiorExit.Icon.rectTransform, interior.Exit.transform.position);
             else

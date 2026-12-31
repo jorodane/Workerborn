@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: wool_waist
   m_EditorClassIdentifier: ''
   id: wool_waist
+  rarity: 1
   displayName: 꼭두서니 허리끈
   description: 옆구리에 매듭을 지어 묶는 넓은 띠.
   icon: {fileID: 21300050, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

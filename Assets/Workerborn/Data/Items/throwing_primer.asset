@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: throwing_primer
   m_EditorClassIdentifier: ''
   id: throwing_primer
+  rarity: 1
   displayName: 집어 던지기 입문서
   description: 들고 있는 통나무를 던지는 방법을 배웁니다.
   icon: {fileID: 21300028, guid: 6f36adb5eee15dbfbcb33b273e93a76e, type: 3}

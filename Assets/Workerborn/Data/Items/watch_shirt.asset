@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: watch_shirt
   m_EditorClassIdentifier: ''
   id: watch_shirt
+  rarity: 2
   displayName: 경비대 찰갑
   description: 짙은 누비옷에 굽힌 쇳조각을 여러 단으로 이어 달았다.
   icon: {fileID: 21300032, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

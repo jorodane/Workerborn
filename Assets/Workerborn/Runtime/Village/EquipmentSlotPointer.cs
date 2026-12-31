@@ -12,21 +12,29 @@ namespace Workerborn
         private EquipmentSlot slot;
         public EquipmentSlot Slot { get => slot; set => slot = value; }
         private Image background;
-        private Color emptyColor;
+        private Sprite emptySprite;
 
-        internal void Bind(VillageHud owner)
+        internal void Bind(VillageHud owner, Sprite empty)
         {
             hud = owner;
             background = GetComponent<Image>();
-            emptyColor = background.color;
+            emptySprite = empty;
+            var caption = GetComponentInChildren<TMPro.TMP_Text>(true);
+            caption.color = TrailArt.Ink;
+            caption.fontSize = 12;
+            caption.enabled = true;
         }
 
-        internal void ShowOccupied(bool occupied)
+        internal void ShowOccupied(ItemDefinition definition)
         {
-            const float shade = .68f;
-            background.color = occupied
-                ? new Color(emptyColor.r * shade, emptyColor.g * shade, emptyColor.b * shade, emptyColor.a)
-                : emptyColor;
+            background.color = Color.white;
+            if (definition != null)
+                ItemArt.Frame(background, definition);
+            else
+            {
+                background.sprite = emptySprite;
+                background.type = Image.Type.Sliced;
+            }
         }
 
         public void OnPointerEnter(PointerEventData data) => hud?.ShowEquipmentTooltip(Slot, data.position);

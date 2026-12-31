@@ -103,6 +103,39 @@ namespace Workerborn
             InputControlPath.ToHumanReadableString(action.bindings[index].effectivePath,
                 InputControlPath.HumanReadableStringOptions.OmitDevice);
 
+        internal static string PrimaryKey(string name)
+        {
+            var action = WorkerbornInput.Current?.Actions?.FindAction("Gameplay/" + name, false);
+            if (action == null) return "";
+            int first = -1;
+            for (int i = 0; i < action.bindings.Count; ++i)
+            {
+                var binding = action.bindings[i];
+                string path = binding.effectivePath;
+                if (path?.StartsWith("<Keyboard>/", StringComparison.OrdinalIgnoreCase) != true) continue;
+                if (!string.IsNullOrEmpty(binding.overridePath)) { first = i; break; }
+                if (first < 0 || name == "Skills" && path.Equals("<Keyboard>/k", StringComparison.OrdinalIgnoreCase)) first = i;
+            }
+            if (first >= 0)
+                return Display(action, first).Replace("Left ", "").Replace("Right ", "").Replace("Escape", "Esc");
+            return "";
+        }
+
+        internal static string MovementKeys()
+        {
+            var move = WorkerbornInput.Current?.Actions?.FindAction("Gameplay/Move", false);
+            if (move == null) return "";
+            var keys = new List<string>(4);
+            foreach (string direction in new[] { "up", "left", "down", "right" })
+                for (int i = 0; i < move.bindings.Count; i++)
+                {
+                    var binding = move.bindings[i];
+                    if (string.Equals(direction, binding.name, StringComparison.OrdinalIgnoreCase) &&
+                        !string.IsNullOrEmpty(binding.effectivePath)) keys.Add(Display(move, i));
+                }
+            return keys.Count == 0 ? Guide("Move") : string.Join(" / ", keys);
+        }
+
         internal static string RotationGuide => $"{Guide("PlacementLeft")} / {Guide("PlacementRight")}";
 
         internal static string Guide(string name)

@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: wayfarer_cape
   m_EditorClassIdentifier: ''
   id: wayfarer_cape
+  rarity: 2
   displayName: 고갯길 긴 망토
   description: 밀랍을 먹인 아마포로 지은 비옷. 넓은 후드를 등으로 넘기고 앞주머니에 두 손을 넣는다.
   icon: {fileID: 21300064, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

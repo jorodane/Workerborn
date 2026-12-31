@@ -17,10 +17,9 @@ namespace Workerborn
 
         private VillageHud hud;
         private Color idleColor;
-        private UiHoverHint emptyHint;
         private int shownBindings = -1;
         private bool hintEnglish;
-        private string keyName, emptyText, alternateText;
+        private string keyName;
         private Sprite defaultFrame;
         private bool hovered, equipped, occupied;
         private Vector2 hoverPosition;
@@ -33,7 +32,6 @@ namespace Workerborn
             Index = index;
             idleColor = frame.color;
             defaultFrame = frame.sprite;
-            emptyHint = GetComponent<UiHoverHint>() ?? gameObject.AddComponent<UiHoverHint>();
             item.ShowIconOnly(showQuantity: true);
         }
 
@@ -46,14 +44,8 @@ namespace Workerborn
                 keyName = VillageHud.ShortcutKey(Index);
                 // Keep the full binding in the hint for keys longer than the corner tab.
                 keyLabel.text = keyName.Length <= 3 ? keyName : keyName.Substring(0, 3);
-                string action = hintEnglish
-                    ? "Place an item here or drag a skill from the journal."
-                    : "아이템을 올려놓거나 일지에서 스킬을 끌어다 놓으세요.";
-                emptyText = (hintEnglish ? "Shortcut" : "단축키") + $"  {keyName}\n{action}";
-                alternateText = (hintEnglish ? "Second row" : "보조 단축키") + $"  {keyName}\n{action}";
             }
             bool shifted = binding >= VillageState.ItemShortcutCount;
-            emptyHint.Text = occupied || hud.IsHoldingItem ? null : (shifted ? alternateText : emptyText);
             if (Binding == binding)
                 return;
             Binding = binding;
@@ -62,11 +54,11 @@ namespace Workerborn
                 hud.ShowShortcutTooltip(Binding, hoverPosition);
         }
 
-        internal void ShowItem(ItemDefinition definition, string id, int quantity, bool worn)
+        internal void ShowItem(ItemDefinition definition, string id, int quantity, bool worn, EquipmentCondition condition)
         {
             occupied = true;
             equipped = worn;
-            item.Display(definition, id, quantity, femaleCut: hud.FemaleCut);
+            item.Display(definition, id, quantity, condition, femaleCut: hud.FemaleCut);
             item.gameObject.SetActive(true);
             content.alpha = quantity > 0 || worn ? 1f : .38f;
             RefreshFrame();

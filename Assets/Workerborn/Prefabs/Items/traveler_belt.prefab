@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 100007}
   - component: {fileID: 100008}
   m_Layer: 0
-  m_Name: 피난길의 허리띠
+  m_Name: 피난길의 하의
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

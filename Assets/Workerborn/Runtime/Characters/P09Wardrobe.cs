@@ -25,11 +25,13 @@ namespace Workerborn
             int arms = Armor(EquipmentSlot.Hands, fallback, gear, settings, look);
             // A kit's Leg piece owns the boots. The separate Waist piece includes the skirt.
             int legs = Armor(EquipmentSlot.Feet, fallback, gear, settings, look);
-            int waist = Armor(EquipmentSlot.Waist, fallback, gear, settings, look);
+            int skirt = Armor(EquipmentSlot.Legs, 0, gear, settings, look);
+            int waist = Armor(EquipmentSlot.Waist, gear?.ContainsKey(EquipmentSlot.Legs) == true ? 0 : fallback, gear, settings, look);
             int outer = Armor(EquipmentSlot.Outerwear, omitMantle || tailored.Shirt ? 0 : fallback, gear, settings, look);
             string chestMesh = ResolvePart(parts, body, torso, "Chest");
             string armMesh = ResolvePart(parts, body, arms, "Arm");
             string legMesh = ResolvePart(parts, body, legs, "Leg");
+            string skirtMesh = ResolvePart(parts, body, skirt, "Waist");
             string waistMesh = ResolvePart(parts, body, waist, "Waist");
             string headMesh = cap == 0 ? null : ResolvePart(parts, body, cap, "Head");
             // Open headwear only covers the brow. A closed helm replaces the scalp.
@@ -70,10 +72,10 @@ namespace Workerborn
                 else if (Numbered(name, "Male_FacialHair_", 2, out int beard))
                     Set(part, male && look.beard == beard);
                 else if (Numbered(name, "Armor_", 3, out int set))
-                    Set(part, set == torso || set == arms || set == legs || set == waist || set == cap || set == outer);
+                    Set(part, set == torso || set == arms || set == legs || set == waist || set == skirt || set == cap || set == outer);
                 else if (name.Contains("_Armor_") && part.TryGetComponent<SkinnedMeshRenderer>(out var renderer))
                 {
-                    bool visible = name == chestMesh || name == armMesh || name == legMesh || name == waistMesh ||
+                    bool visible = name == chestMesh || name == armMesh || name == legMesh || name == waistMesh || name == skirtMesh ||
                         name == headMesh || name == cloakMesh || name == clothMesh;
                     // The vendor cape/loose cloth is parented to its own
                     // set's chest. Keep that parent alive without drawing
@@ -106,7 +108,7 @@ namespace Workerborn
                     EquipmentSlot.Body => piece == "Chest",
                     EquipmentSlot.Hands => piece == "Arm",
                     EquipmentSlot.Feet => piece == "Leg",
-                    EquipmentSlot.Waist => piece == "Waist",
+                    EquipmentSlot.Waist or EquipmentSlot.Legs => piece == "Waist",
                     EquipmentSlot.Outerwear => piece is "Chest_Cloak" or "Chest_Cloth",
                     _ => false
                 };

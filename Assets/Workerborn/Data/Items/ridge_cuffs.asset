@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ridge_cuffs
   m_EditorClassIdentifier: ''
   id: ridge_cuffs
+  rarity: 2
   displayName: 산길 가죽 팔토시
   description: 가시덤불에 긁히는 팔뚝을 넓게 감싼다.
   icon: {fileID: 21300028, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

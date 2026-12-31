@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: orchard_waist
   m_EditorClassIdentifier: ''
   id: orchard_waist
+  rarity: 1
   displayName: 씨주머니 허리띠
   description: 비탈진 밭에서도 손이 닿도록 짧은 앞자락에 주머니를 달았다.
   icon: {fileID: 21300002, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

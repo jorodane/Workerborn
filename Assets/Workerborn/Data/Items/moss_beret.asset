@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: moss_beret
   m_EditorClassIdentifier: ''
   id: moss_beret
+  rarity: 1
   displayName: 이끼빛 베레모
   description: 옆으로 살짝 기운 모직 모자에 가죽 띠를 둘렀다.
   icon: {fileID: 21300056, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

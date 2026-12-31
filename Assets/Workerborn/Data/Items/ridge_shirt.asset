@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: ridge_shirt
   m_EditorClassIdentifier: ''
   id: ridge_shirt
+  rarity: 2
   displayName: 고갯길 덧상의
   description: 어깨에 가죽을 덧대고 가슴을 비스듬히 가로질러 띠를 둘렀다.
   icon: {fileID: 21300024, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

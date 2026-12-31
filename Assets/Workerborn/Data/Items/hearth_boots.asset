@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: hearth_boots
   m_EditorClassIdentifier: ''
   id: hearth_boots
+  rarity: 1
   displayName: 조리 바지와 단화
   description: 통이 넉넉한 바지와 오래 서 있기 편한 단화.
   icon: {fileID: 21300014, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

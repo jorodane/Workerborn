@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: wool_shirt
   m_EditorClassIdentifier: ''
   id: wool_shirt
+  rarity: 1
   displayName: 나무단추 모직 저고리
   description: 잔잔한 누빔 위에 고리단추를 건 겉옷.
   icon: {fileID: 21300048, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}

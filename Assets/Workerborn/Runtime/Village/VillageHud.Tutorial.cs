@@ -5,9 +5,11 @@ namespace Workerborn
     public sealed partial class VillageHud
     {
         private TutorialFocus tutorial;
-        private enum Lesson { Look, Move, Join, Skills, Character, Life, Drag, Drop, Replace, Bank, Use, Place }
+        private enum Lesson { Look, Move, Skills, Character, Life, Drag, Drop, Replace, Bank, Use, Place }
         private Lesson? shownLesson;
         private int shownSlot;
+        private Vector3? firstStep;
+        private bool moved;
 
         private void UpdateTutorial()
         {
@@ -26,11 +28,15 @@ namespace Workerborn
             var journal = views.TryGetValue("journal", out var view) && view.IsOpen ? view as JournalWindowView : null;
             if (windowFocus.Count > 0 && (journal == null || windowFocus[windowFocus.Count - 1] != journal) ||
                 journal != null && journal.Selected == JournalWindowView.Tab.System) return false;
-            if (state.Opening != WalkOpening.None)
-                return journal == null && !game.WorldToolInput &&
-                    Teach(state.Opening == WalkOpening.LookAround ? Lesson.Look :
-                        game.CampLeader is { } leader && game.Worker.InReach(leader.transform.position, 10f) &&
-                        game.Targeting.CanPointAt(leader) ? Lesson.Join : Lesson.Move);
+            if (state.Opening == WalkOpening.LookAround)
+                return journal == null && !game.WorldToolInput && Teach(Lesson.Look);
+            if (state.Opening == WalkOpening.Rejoin)
+            {
+                var point = game.Worker.StandingPosition;
+                firstStep ??= point;
+                if ((point - firstStep.Value).sqrMagnitude > .25f) moved = true;
+                return !moved && journal == null && !game.WorldToolInput && Teach(Lesson.Move);
+            }
 
             if (!state.NeedsCampFire || state.CampFireLit || !state.HasCampFuel || state.CanReclaimFire || !state.IsSkillLearned(SkillId.Ignition)) return false;
             if (game.IgnitionInput && choicesView != null && choicesView.activeInHierarchy)
@@ -80,10 +86,9 @@ namespace Workerborn
                 tutorial.Caption.text = lesson switch
                 {
                     Lesson.Look => "마우스 오른쪽 버튼이나 휠을 누른 채 드래그해 둘러보기",
-                    Lesson.Move => $"바닥 좌클릭 또는 {GameplayBindings.Guide("Move")}로 이동  ·  고갯길을 따라 모이라에게 돌아가기",
-                    Lesson.Join => "모이라 일행에게 다가가거나 한 명을 클릭해 합류하기",
+                    Lesson.Move => $"바닥 좌클릭 또는 {GameplayBindings.Guide("Move")}로 이동",
                     Lesson.Skills => $"스킬 창 열기  ·  {GameplayBindings.Guide("Skills")}",
-                    Lesson.Character => "스텟 · 스킬 탭 열기",
+                    Lesson.Character => "스탯 · 스킬 탭 열기",
                     Lesson.Life => "생활 탭에서 점화 찾기",
                     Lesson.Drag => "점화 아이콘을 화면 위 퀵슬롯으로 드래그하기",
                     Lesson.Drop => "원하는 빈 칸에 놓아 점화 등록하기",

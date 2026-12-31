@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: field_gloves
   m_EditorClassIdentifier: ''
   id: field_gloves
+  rarity: 1
   displayName: 작업용 장갑
   description: 손을 보호하는 가죽 장갑.
   icon: {fileID: 21300024, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}

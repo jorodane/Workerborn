@@ -15,6 +15,10 @@ namespace Workerborn
         private TMP_Text updateHeading, nextObjective, phaseLabel;
         private Image seal, rule, background;
         private QuestChange currentChange;
+        private bool levelNotice;
+        private int lastLevel, pendingFrom, pendingTo;
+        private Image ribbon;
+        private VillageState levelOwner;
         private float bannerStart;
         private float bannerUntil;
         private bool Announcing => updateBanner != null && updateBanner.gameObject.activeSelf;
@@ -36,6 +40,8 @@ namespace Workerborn
         {
             game = village;
             progress.Clear();
+            levelOwner = village.State;
+            lastLevel = levelOwner?.Level ?? 0;
             initialized = false;
             bannerUntil = 0f;
             pending.Clear();
@@ -54,8 +60,25 @@ namespace Workerborn
                 if (Time.unscaledTime >= bannerUntil) updateBanner.gameObject.SetActive(false);
                 else AnimateNotice();
             }
-            if (pending.Count > 0 && !Announcing)
-                PresentNext();
+            if (game?.State is { } state)
+            {
+                if (levelOwner == state && state.Level > lastLevel)
+                {
+                    if (pendingTo == 0) pendingFrom = lastLevel;
+                    pendingTo = state.Level;
+                }
+                levelOwner = state;
+                lastLevel = state.Level;
+            }
+            if (!Announcing)
+            {
+                if (pending.Count > 0) PresentNext();
+                else if (pendingTo != 0)
+                {
+                    ShowUpdate(QuestChange.None, $"Lv.{pendingFrom}  →  Lv.{pendingTo}", "");
+                    pendingTo = 0;
+                }
+            }
             if (game != null && (game.WalkTaskPage != focusedTask || game.CurrentWalkTask != walkTask ||
                 Time.unscaledTime >= nextExpiry || legendPlaces != game.State.LegendPlacesAvailable))
                 Refresh();
@@ -126,7 +149,7 @@ namespace Workerborn
             {
                 if (quest.Page == focusedTask && walkTask == VillagePrototype.WalkTask.MovingPassenger)
                 {
-                    if (displayedPage == quest.Page && updateBanner != null) updateBanner.gameObject.SetActive(false);
+                    if (!levelNotice && displayedPage == quest.Page && updateBanner != null) updateBanner.gameObject.SetActive(false);
                     pending.RemoveAll(entry => entry.page == quest.Page);
                     continue;
                 }
@@ -140,7 +163,8 @@ namespace Workerborn
                 string collected = quest.NextAfterGathering(old);
                 var notice = (page: quest.Page, change, heading: collected == null ? quest.Title : $"{quest.Title}에 필요한 아이템을 모두 모았다.",
                     next: collected ?? quest.NextInstruction());
-                int index = pending.FindIndex(entry => entry.page == quest.Page);
+                int index = pending.FindIndex(entry => entry.page == quest.Page && entry.change != QuestChange.Completed &&
+                    (change == QuestChange.Advanced || entry.change == QuestChange.Advanced));
                 if (index >= 0)
                 {
                     // Keep the acceptance cue when its first objective is updated before display.
@@ -148,7 +172,7 @@ namespace Workerborn
                         notice.change = QuestChange.Accepted;
                     pending[index] = notice;
                 }
-                else if (Announcing && displayedPage == quest.Page && currentChange != QuestChange.Completed)
+                else if (Announcing && displayedPage == quest.Page && currentChange == QuestChange.Advanced && change == QuestChange.Advanced)
                     ShowUpdate(notice.change, notice.heading, notice.next);
                 else pending.Add(notice);
             }
@@ -174,12 +198,18 @@ namespace Workerborn
             updateBanner = background.gameObject.AddComponent<CanvasGroup>();
             updateBanner.blocksRaycasts = updateBanner.interactable = false;
             var style = library.ActionButton.GetComponentInChildren<TMP_Text>(true);
+            ribbon = Panel("Ceremony ribbon", rect, 0, 160, 636, 62, TrailArt.Ink, false);
+            ribbon.rectTransform.pivot = new Vector2(.5f, 1);
+            ribbon.rectTransform.anchoredPosition = new Vector2(318, -160);
+            ribbon.sprite = library.replyPlate;
+            ribbon.type = Image.Type.Sliced;
             seal = Panel("Quest emblem", rect, 32, 9, 36, 36, Color.white, false);
             seal.preserveAspect = true;
             seal.rectTransform.pivot = new Vector2(.5f, .5f);
             seal.rectTransform.anchoredPosition = new Vector2(50, -27);
             phaseLabel = Label("Quest phase", rect, style, 4, 46, 92, 23, 15, Color.white, TextAlignmentOptions.Center);
             updateHeading = Label("Quest update heading", rect, style, 104, 7, 420, 28, 18, Color.white, TextAlignmentOptions.Center);
+            TrailArt.Outline(phaseLabel);
             nextObjective = Label("Next objective", rect, style, 104, 34, 420, 34, 21, Color.white, TextAlignmentOptions.Center);
             rule = Panel("Quest accent", rect, 16, 71, 508, 2, Color.white, false);
             foreach (var label in new[] { updateHeading, nextObjective })
@@ -194,26 +224,38 @@ namespace Workerborn
         {
             if (updateBanner == null) BuildBanner();
             currentChange = change;
+            levelNotice = change == QuestChange.None;
             bool accepted = change == QuestChange.Accepted;
             bool complete = change == QuestChange.Completed;
-            var accent = complete ? new Color32(255, 215, 115, 255) :
-                accepted ? new Color32(120, 241, 211, 255) : new Color32(161, 212, 255, 255);
-            background.color = complete ? new Color32(63, 44, 30, 244) :
-                accepted ? new Color32(18, 57, 57, 243) : new Color32(26, 44, 66, 237);
-            seal.sprite = complete ? game.Hud.Library.levelStar : WorkshopIcons.Get(accepted ? "journal" : "compass");
-            phaseLabel.text = complete ? "퀘스트 완료" : accepted ? "퀘스트 수락" : "목표 갱신";
+            bool major = change != QuestChange.Advanced;
+            var accent = complete ? new Color32(255, 214, 105, 255) : levelNotice ? new Color32(255, 239, 152, 255) :
+                accepted ? new Color32(125, 246, 214, 255) : new Color32(161, 212, 255, 255);
+            background.rectTransform.sizeDelta = major ? new Vector2(636, 230) : new Vector2(480, 65);
+            background.color = major ? Color.clear : new Color32(26, 44, 66, 237);
+            ribbon.enabled = major;
+            ribbon.color = complete ? new Color32(68, 44, 25, 239) : levelNotice ? new Color32(44, 38, 80, 239) : new Color32(12, 50, 52, 239);
+            seal.sprite = TrailArt.Get(complete ? "Completed" : levelNotice ? "Level" : accepted ? "Accepted" : "Quest");
+            seal.rectTransform.sizeDelta = Vector2.one * (major ? 112 : 31);
+            seal.rectTransform.anchoredPosition = major ? new Vector2(318, -56) : new Vector2(37, -22);
+            phaseLabel.text = complete ? "퀘스트 완료" : levelNotice ? "레벨 업" : accepted ? "퀘스트 수락" : "목표 갱신";
             phaseLabel.color = rule.color = accent;
-            updateHeading.color = complete ? Color.white : accent;
+            phaseLabel.fontSize = major ? 32 : 13;
+            Place(phaseLabel.rectTransform, 0, major ? 112 : 38, major ? 636 : 76, major ? 45 : 21);
+            updateHeading.color = major ? Color.white : accent;
             updateHeading.text = heading;
-            updateHeading.fontSizeMax = complete ? 26 : 18;
-            nextObjective.fontSizeMax = 21;
+            updateHeading.fontSizeMax = levelNotice ? 32 : major ? 26 : 16;
+            updateHeading.fontSize = updateHeading.fontSizeMax;
+            Place(updateHeading.rectTransform, major ? 18 : 77, major ? 164 : 3, major ? 600 : 395, major ? 52 : 26);
+            Place(nextObjective.rectTransform, 77, 28, 395, 30);
+            nextObjective.fontSizeMax = 18;
             nextObjective.text = next;
-            nextObjective.gameObject.SetActive(!complete);
-            updateHeading.rectTransform.sizeDelta = new Vector2(420, complete ? 60 : 28);
+            nextObjective.gameObject.SetActive(!major);
+            rule.rectTransform.pivot = new Vector2(.5f, 0);
+            rule.rectTransform.anchoredPosition = major ? new Vector2(318, -222) : new Vector2(240, -64);
             updateBanner.transform.SetAsLastSibling();
             updateBanner.gameObject.SetActive(true);
             bannerStart = Time.unscaledTime;
-            bannerUntil = bannerStart + (complete ? CompletionSeconds : accepted ? 3.6f : 2.8f);
+            bannerUntil = bannerStart + (complete ? CompletionSeconds : accepted || levelNotice ? 3.2f : 2.2f);
             AnimateNotice();
         }
 
@@ -226,17 +268,19 @@ namespace Workerborn
             float pulse = Mathf.Sin(Mathf.PI * t);
             updateBanner.alpha = Mathf.Clamp01(t * 3f) * exit;
             var rect = background.rectTransform;
-            float scale = Mathf.Min(1, (game.Hud.CanvasRect.rect.width - 24f) / rect.rect.width);
+            Rect canvas = game.Hud.CanvasRect.rect;
+            float scale = Mathf.Min(1, (canvas.width - 24) / rect.rect.width, (canvas.height * .47f - 65) / rect.rect.height);
             bool complete = currentChange == QuestChange.Completed;
             bool accepted = currentChange == QuestChange.Accepted;
-            // An invitation unfolds downwards, a new direction slides into
-            // place and a completion lands with a single gold seal.
-            rect.anchoredPosition = new Vector2(accepted || complete ? 0 : -32 * (1 - enter),
-                -110 + (accepted ? 20 * (1 - enter) : 0) + 8 * (1 - exit));
-            rect.localScale = Vector3.one * scale * (complete ? .89f + .11f * enter + .12f * pulse : 1f);
-            seal.rectTransform.localEulerAngles = Vector3.forward * (accepted ? -22 : complete ? 35 : -65) * (1 - enter);
-            seal.rectTransform.localScale = Vector3.one * (1 + (complete ? .4f : .12f) * pulse);
-            rule.rectTransform.sizeDelta = new Vector2(508 * enter, 2);
+            float drift = levelNotice ? 36 * (1 - enter) : complete ? -14 * (1 - enter) : 0;
+            rect.anchoredPosition = new Vector2(currentChange == QuestChange.Advanced ? -32 * (1 - enter) : 0,
+                -Mathf.Clamp(canvas.height * .1f, 68, 110) - drift + 8 * (1 - exit));
+            rect.localScale = Vector3.one * Mathf.Max(.25f, scale) * (complete ? .82f + .18f * enter + .12f * pulse : 1f);
+            seal.rectTransform.localEulerAngles = Vector3.forward * (levelNotice ? -45 : accepted ? -12 : complete ? 35 : -65) * (1 - enter);
+            seal.rectTransform.localScale = Vector3.one * (1 + (complete ? .4f : levelNotice ? .28f : .12f) * pulse);
+            ribbon.rectTransform.localScale = new Vector3(accepted ? enter : 1, 1, 1);
+            updateHeading.alpha = accepted ? enter : 1;
+            rule.rectTransform.sizeDelta = new Vector2((ribbon.enabled ? 596 : 446) * enter, 2);
         }
     }
 }

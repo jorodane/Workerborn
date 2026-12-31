@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: traveler_belt
   m_EditorClassIdentifier: ''
   id: traveler_belt
-  displayName: 피난길의 허리띠
-  description: 눈길을 떠나기 전 챙긴 허리띠.
+  displayName: 피난길의 하의
+  description: 허리띠로 여며 입는 피난길의 하의.
   icon: {fileID: 21300030, guid: eb46660a4d2d55ea9d1445398bc441df, type: 3}
   inventoryIcon: {fileID: 21300030, guid: 9d8ef61ec0ca56219a9ce29b163717de, type: 3}
   worldPrefab: {fileID: 100001, guid: d99fb3ce1ac95e13adfc768a7ecafdae, type: 3}
@@ -22,7 +22,7 @@ MonoBehaviour:
   height: 1
   maxStack: 1
   price: 1200
-  equipmentSlot: 10
+  equipmentSlot: 8
   maxDurability: 100
   equipmentPart: {fileID: 11400000, guid: dd5d3d8c59c8461e9eede49a9e2655a9, type: 2}
   groundPrefab: {fileID: 100008, guid: d99fb3ce1ac95e13adfc768a7ecafdae, type: 3}

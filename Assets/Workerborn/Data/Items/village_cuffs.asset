@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: village_cuffs
   m_EditorClassIdentifier: ''
   id: village_cuffs
+  rarity: 1
   displayName: 자수 손목띠
   description: 가느다란 실로 테두리를 두 번 수놓았다.
   icon: {fileID: 21300020, guid: d7490cc251955ecb85189b2b45bdbe5c, type: 3}
