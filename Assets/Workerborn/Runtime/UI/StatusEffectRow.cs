@@ -37,7 +37,7 @@ namespace Workerborn
                 $"불길을 벗어나면 {VillageState.BurnDuration}초 뒤에 꺼진다.");
 
             sinking = Create("발 빠짐", game.Settings.FindItem("field_boots")?.Icon, new Color32(40, 84, 111, 245),
-                $"달리기 불가  ·  이동 속도 최대 {SoftGround.WalkLimit:0.0}m/s\n" +
+                $"달리기 불가  ·  최대 평균 속도 {SoftGround.MaxMeanSpeed:0.0}m/s\n" +
                 "발이 무릎까지 빠져 한 걸음씩 높이 들어야 한다. 얕은 곳으로 나오면 풀린다.");
 
             Slot Create(string name, Sprite sprite, Color color, string description)

@@ -16,12 +16,23 @@ STRIDE = 1.14
 CONTACT = 22 / FRAMES
 
 
+def transfer(t):
+    return t**3 * (10 - 15 * t + 6 * t**2)
+
+
+def travel(phase):
+    # Same distance profile as SoftGround.Travel. Transfer weight on both
+    # feet for two frames, then move the body with the advancing knee.
+    whole, step = divmod(2 * phase, 1)
+    swing = max(0, (step - 0.1) / 0.9)
+    return (whole + 0.18 * step + 0.82 * transfer(swing)) / 2
+
+
 def leg(pose, side, sign, phase):
     swing = clamp((phase - CONTACT) / (1 - CONTACT))
     lift = math.sin(math.pi * swing) ** 2
     # Quintic horizontal transfer, with most of the travel above the snow.
-    through = swing**3 * (10 - 15 * swing + 6 * swing**2)
-    z = STRIDE * (CONTACT * 0.5 - phase + through)
+    z = STRIDE * (travel(CONTACT) * 0.5 - travel(phase) + transfer(swing))
     ankle = Vector((sign * (0.084 + 0.021 * lift), 0.095 + 0.448 * lift, z))
     thigh, shin, foot = (base + side for base in ("Upper_Leg_", "Lower_Leg_", "Foot_"))
     femur = before(shin) - before(thigh)

@@ -58,7 +58,7 @@ namespace Workerborn
                 return;
             if (agent.hasPath)
                 Face(agent.steeringTarget);
-            animationDriver?.RestoreWalkCycle(phase, village?.WalkPace(this) ?? 1f, FeetSinking ? agent.speed : 0f);
+            animationDriver?.RestoreWalkCycle(phase, village?.WalkPace(this) ?? 1f, FeetSinking ? MeanTravelSpeed : 0f);
         }
 
         internal void UpdateDialogueFollow(bool rejoin = false)
@@ -149,7 +149,7 @@ namespace Workerborn
             float leadDistance = 0f;
             if (moving)
             {
-                float pace = hasLeaderPath ? partner.agent.speed : partner.TravelSpeed(partner.IsWalking);
+                float pace = hasLeaderPath ? partner.MeanTravelSpeed : partner.TravelSpeed(partner.IsWalking);
                 leadDistance = Mathf.Max(.9f, pace * DialogueLookAheadSeconds);
                 if (hasLeaderPath)
                 {
@@ -260,7 +260,7 @@ namespace Workerborn
             dialogueHeading = heading;
             dialogueFollowGap = followGap;
             walkPath = dialoguePartner.Action != WorkerAction.Moving || dialoguePartner.IsWalking;
-            agent.speed = DialogueTravelSpeed();
+            SetTravelPace(DialogueTravelSpeed());
             agent.isStopped = false;
             Action = WorkerAction.Moving;
             SteerAroundDialogueFire();
@@ -352,7 +352,8 @@ namespace Workerborn
             if (dialoguePartner == null || dialoguePartner.Action != WorkerAction.Moving)
                 return TravelSpeed(IsWalking);
 
-            float pace = dialoguePartner.agent != null ? dialoguePartner.agent.speed : dialoguePartner.TravelSpeed(dialoguePartner.IsWalking);
+            // Follow the guide's pace, not the alternating push of their feet.
+            float pace = dialoguePartner.agent != null ? dialoguePartner.MeanTravelSpeed : dialoguePartner.TravelSpeed(dialoguePartner.IsWalking);
             float lag = Vector3.Dot(dialoguePartner.StandingPosition - StandingPosition, dialogueHeading) - dialogueFollowGap;
             float correction = Mathf.Sign(lag) * Mathf.Max(0f, Mathf.Abs(lag) - DialoguePaceTolerance);
             return Mathf.Min(TravelSpeed(false), Mathf.Max(pace * .55f, pace + Mathf.Clamp(correction, -.55f, .75f)));

@@ -37,9 +37,9 @@ namespace Workerborn
         {
             if (CurrentMount != null) return CurrentMount.Speed(walking);
             float pace = walking ? village?.WalkPace(this) ?? 1f : 1f;
-            float speed = FeetSinking ? Mathf.Min(walkSpeed, SoftGround.WalkLimit) : walking ? walkSpeed : runSpeed;
+            float speed = FeetSinking ? Mathf.Min(walkSpeed, SoftGround.MaxMeanSpeed) : walking ? walkSpeed : runSpeed;
             speed *= pace * CarrySpeed * (CharacterState?.ActionSpeed ?? 1f);
-            return FeetSinking ? Mathf.Min(speed, SoftGround.WalkLimit) : speed;
+            return FeetSinking ? Mathf.Min(speed, SoftGround.MaxMeanSpeed) : speed;
         }
 
         internal void InteractWithMount(VillageMount mount)
@@ -178,7 +178,7 @@ namespace Workerborn
             CurrentMount = mount;
             footRadius = agent.radius;
             agent.radius = Mathf.Max(footRadius, mount.NavigationRadius);
-            agent.speed = TravelSpeed(false);
+            SetTravelPace(TravelSpeed(false));
             ridingVisual = actor?.VisualRoot;
             if (ridingVisual != null)
             {
@@ -221,7 +221,7 @@ namespace Workerborn
             if (agent == null)
                 return;
             agent.radius = footRadius;
-            agent.speed = TravelSpeed(false);
+            SetTravelPace(TravelSpeed(false));
             if (stepAside && mount != null && agent.isOnNavMesh)
                 StepOffMount(mount.DismountDistance);
             workAfterDismount = queuedWork;

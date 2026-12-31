@@ -489,10 +489,19 @@ for side, start in (("R", 0), ("L", 20)):
     toe = [f["Toes_" + side].translation for f in cycle]
     assert min(p.y for p in ankle) > .09
     assert max(p.y for p in toe) > .42, (side, "toe did not clear snow")
+    # Translate the exported rig by the distance used by SoftGround.StepSpeed.
+    # Each plant must stay in world space through the next foot's landing.
+    drift = 0.0
     for i in range(23):
         assert abs(ankle[i].y - ankle[0].y) < .003, (side, i, "plant height")
-        assert abs(ankle[i].z - ankle[0].z + 1.14 * i / 40) < .004, (side, i, "plant slides")
-    print(f"High step {side}: toe clearance {max(p.y for p in toe):.3f}m")
+        n, frame = divmod(i, 20)
+        u = max(0, frame - 2) / 18
+        distance = .57 * (n + .18 * frame / 20 + .82 * (10*u**3 - 15*u**4 + 6*u**5))
+        drift = max(drift, abs(ankle[i].z - ankle[0].z + distance))
+    assert drift < .004, (side, "plant slides", drift)
+    assert abs(ankle[0].z - ankle[2].z - .01026) < .002
+    assert abs(ankle[0].z - ankle[20].z - .57) < .002
+    print(f"High step {side}: toe clearance {max(p.y for p in toe):.3f}m, planted drift {drift*1000:.2f}mm")
 assert all(min(f["Foot_L"].translation.y, f["Foot_R"].translation.y) < .099 for f in steps)
 fps, fan = takes["FanEmbers"]
 assert abs((len(fan) - 1) / fps - .33) < .01

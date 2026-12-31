@@ -134,6 +134,7 @@ namespace Workerborn
         internal float SeatLift { get; private set; }
         internal bool IsStandingUp => animationDriver?.IsStandingUp == true;
         private bool deepFooting;
+        internal float MeanTravelSpeed { get; private set; }
         internal bool FeetSinking => deepFooting && !RidingPerson && CurrentMount == null && !IsResting;
         private void ReadFooting()
         {
@@ -144,6 +145,7 @@ namespace Workerborn
 
         public bool IsWalking => Action == WorkerAction.Moving &&
             (FeetSinking || (manualMoving ? manualWalking : walkPath && village?.RunningWithParty(this) != true));
+
         public bool HasPendingDrop => pendingDrop != null;
         internal bool IsApproachingInteraction => Action == WorkerAction.Moving &&
             (pendingDrop != null || pickupTarget.IsAssigned || interactionTarget != null);
@@ -225,7 +227,7 @@ namespace Workerborn
                 _ => WorkerAction.Idle
             };
             walkPath = motion == WorkerMotion.Walk;
-            if (walkPath) animationDriver?.SetWalkPace(1f, FeetSinking ? SoftGround.WalkLimit : 0f);
+            if (walkPath) animationDriver?.SetWalkPace(1f, FeetSinking ? SoftGround.MaxMeanSpeed : 0f);
         }
 
         internal void SetCharacterState(VillageState state)
@@ -288,7 +290,7 @@ namespace Workerborn
             // Steering always starts from the visible pose. A stopped agent
             // must never restore its last travel heading after a scripted turn.
             agent.updateRotation = false;
-            agent.speed = runSpeed;
+            agent.speed = MeanTravelSpeed = runSpeed;
             agent.angularSpeed = 540f;
             agent.acceleration = 1000f;
             agent.radius = 0.32f;
@@ -296,6 +298,30 @@ namespace Workerborn
             agent.stoppingDistance = TravelStopDistance;
             agent.autoBraking = false;
             agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
+        }
+
+        // A path advances before Update, while keyboard movement calls Move
+        // immediately. Both sample the clip just before taking their step.
+        private void OnEnable() => NavMesh.onPreUpdate += BeforeNavigation;
+
+        private void BeforeNavigation()
+        {
+            if (Action == WorkerAction.Moving && !manualMoving && !IsReplica && FeetSinking)
+                ApplyTravelSpeed();
+        }
+
+        private void SetTravelPace(float pace)
+        {
+            MeanTravelSpeed = pace;
+            if (manualMoving || !FeetSinking || Action != WorkerAction.Moving)
+                ApplyTravelSpeed();
+        }
+
+        private void ApplyTravelSpeed()
+        {
+            float speed = FeetSinking && animationDriver != null
+                ? animationDriver.HighStepSpeed(MeanTravelSpeed, Time.deltaTime) : MeanTravelSpeed;
+            if (!Mathf.Approximately(agent.speed, speed)) agent.speed = speed;
         }
 
         // One simulation root for walking, sitting, resting and transitions.
@@ -347,9 +373,7 @@ namespace Workerborn
                 UpdateLuckyHarvest();
             else if (!manualMoving && Action == WorkerAction.Moving)
             {
-                float speed = followingDialogue ? DialogueTravelSpeed() : TravelSpeed(IsWalking);
-                if (!Mathf.Approximately(agent.speed, speed))
-                    agent.speed = speed;
+                SetTravelPace(followingDialogue ? DialogueTravelSpeed() : TravelSpeed(IsWalking));
                 if (agent.hasPath && !agent.pathPending && !agent.isStopped)
                     TurnWhileMoving(agent.desiredVelocity);
                 UpdateMovement();
@@ -378,9 +402,9 @@ namespace Workerborn
                 WorkerAction.Sitting => onSeat ? WorkerMotion.SeatSit : WorkerMotion.GroundSit,
                 _ => WorkerMotion.Idle
             };
-            animationDriver?.SetAction((int)motion);
             if (motion == WorkerMotion.Walk)
-                animationDriver?.SetWalkPace(agent.speed / Mathf.Max(.1f, walkSpeed), FeetSinking ? agent.speed : 0f);
+                animationDriver?.SetWalkPace(MeanTravelSpeed / Mathf.Max(.1f, walkSpeed), FeetSinking ? MeanTravelSpeed : 0f);
+            animationDriver?.SetAction((int)motion);
             animationDriver?.SetOvereating(characterState?.Overeating ?? 0f);
             UpdateGazeTarget();
         }
@@ -564,7 +588,7 @@ namespace Workerborn
             right.Normalize();
             Vector3 forward = Vector3.Cross(right, Vector3.up);
             Vector3 direction = Vector3.ClampMagnitude(right * input.x + forward * input.y, 1f);
-            agent.speed = TravelSpeed(IsWalking);
+            SetTravelPace(TravelSpeed(IsWalking));
             MoveWithWorldCollision(direction * (agent.speed * Time.deltaTime));
             TurnWhileMoving(direction);
             return true;
@@ -1266,7 +1290,7 @@ namespace Workerborn
             ClearInteractionTargets();
             walkPath = walk;
             ReadFooting();
-            agent.speed = TravelSpeed(walk || FeetSinking);
+            SetTravelPace(TravelSpeed(walk || FeetSinking));
             agent.isStopped = false;
             Action = WorkerAction.Moving;
             return true;
@@ -1897,6 +1921,7 @@ namespace Workerborn
 
         private void OnDisable()
         {
+            NavMesh.onPreUpdate -= BeforeNavigation;
             if (Carrier != null) Carrier.PutDown();
             PutDown();
             ClearGazeFocus();

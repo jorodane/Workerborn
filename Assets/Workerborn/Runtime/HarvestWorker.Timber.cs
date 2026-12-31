@@ -274,7 +274,7 @@ namespace Workerborn
             if (village != null)
                 animationDriver?.SetCarrying(village.Settings.Timber?.Carry, CarriedLogs > 0);
             if (agent != null && Action == WorkerAction.Moving)
-                agent.speed = TravelSpeed(IsWalking);
+                SetTravelPace(TravelSpeed(IsWalking));
         }
 
         private bool UpdateTimberCarry()

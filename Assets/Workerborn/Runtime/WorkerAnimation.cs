@@ -178,21 +178,32 @@ namespace Workerborn
             graph.Play();
         }
 
-        internal void SetWalkPace(float pace, float highStepSpeed = 0f)
+        internal float HighStepSpeed(float meanSpeed, float seconds)
         {
-            bool deep = highStepSpeed > 0f && actions != null && actions.highStep != null;
+            if (!graph.IsValid() || actions == null || actions.highStep == null) return meanSpeed;
+            // On entering snow mid-stride, SyncStride carries this same phase
+            // into the high step. From a standstill start with both feet down.
+            int input = target == (int)WorkerMotion.Walk ? WalkInput : target;
+            double phase = target == (int)WorkerMotion.Walk || target == (int)WorkerMotion.Run
+                ? clips[input].GetTime() / lengths[input] : 0d;
+            return SoftGround.StepSpeed(meanSpeed, phase, seconds);
+        }
+
+        internal void SetWalkPace(float pace, float highStepPace = 0f)
+        {
+            bool deep = highStepPace > 0f && actions != null && actions.highStep != null;
             if (graph.IsValid() && deep != HighStepping)
             {
                 int previous = WalkInput;
                 HighStepping = deep;
-                SyncStride(previous, WalkInput);
+                if (target == (int)WorkerMotion.Walk) SyncStride(previous, WalkInput);
             }
             if (HighStepping && graph.IsValid())
             {
-                // Preserve the full knee lift. Match the baked distance between
-                // plants to navigation by adjusting the clip's cadence only.
+                // Keep the knee lift at full weight. Only the mean pace drives
+                // cadence, or the planting slowdown would be applied twice.
                 stride = 1f;
-                clips[HighStepInput].SetSpeed(highStepSpeed * lengths[HighStepInput] / SoftGround.StrideLength);
+                clips[HighStepInput].SetSpeed(highStepPace * lengths[HighStepInput] / SoftGround.StrideLength);
                 return;
             }
             // Below normal travel speed, shorten the step by blending the
@@ -210,12 +221,12 @@ namespace Workerborn
 
         // Use only when binding someone already walking at scene load.
         // Ordinary changes of pace continue to blend from the previous pose.
-        internal void RestoreWalkCycle(float phase, float pace, float highStepSpeed = 0f)
+        internal void RestoreWalkCycle(float phase, float pace, float highStepPace = 0f)
         {
             if (!graph.IsValid())
                 return;
+            SetWalkPace(pace, highStepPace);
             SetAction((int)WorkerMotion.Walk);
-            SetWalkPace(pace, highStepSpeed);
             clips[WalkInput].SetTime(Mathf.Repeat(phase, 1f) * lengths[WalkInput]);
             for (int i = 0; i < weights.Length; i++)
             {
@@ -445,7 +456,10 @@ namespace Workerborn
                 else if ((next == 1 || next == 3) && (target == 1 || target == 3))
                     SyncStride(target == (int)WorkerMotion.Walk ? WalkInput : target,
                         next == (int)WorkerMotion.Walk ? WalkInput : next);
+                else if (next == (int)WorkerMotion.Walk && HighStepping)
+                    clips[HighStepInput].SetTime(0d);
             }
+            if (next != (int)WorkerMotion.Walk) HighStepping = false;
             target = next;
         }
 

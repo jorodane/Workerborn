@@ -492,8 +492,8 @@ namespace Workerborn.Tests
             {
                 var motion = traveler.GetComponent<WorkerAnimation>();
                 Assert.That(traveler.FeetSinking && motion.HighStepping, Is.True);
-                var speed = traveler.GetComponent<UnityEngine.AI.NavMeshAgent>().speed;
-                Assert.That(speed, Is.InRange(.01f, SoftGround.WalkLimit));
+                var speed = traveler.MeanTravelSpeed;
+                Assert.That(speed, Is.InRange(.01f, SoftGround.MaxMeanSpeed));
                 Assert.That(motion.WalkRate, Is.EqualTo(speed * (40f / 30f) / SoftGround.StrideLength).Within(.01d));
             }
             var starts = travelers.Select(actor => actor.StandingPosition).ToArray();
@@ -832,7 +832,7 @@ namespace Workerborn.Tests
                 if (walkRoad)
                 {
                     game.Worker.CommandMove(pathPoint);
-                    float travel = Vector3.Distance(game.Worker.StandingPosition, point) / SoftGround.WalkLimit;
+                    float travel = Vector3.Distance(game.Worker.StandingPosition, point) / SoftGround.MaxMeanSpeed;
                     yield return Until(() => game.Worker.InReach(point, .45f), travel + 4f);
                 }
                 else Assert.That(game.Worker.WarpTo(pathPoint), Is.True);
@@ -871,6 +871,32 @@ namespace Workerborn.Tests
             Assert.That(VillagePrototype.DistanceAhead(corners, Vector3.forward * 9), Is.Zero);
         }
 
+        private static IEnumerator CheckSnowSteps(HarvestWorker traveler)
+        {
+            var motion = traveler.GetComponent<WorkerAnimation>();
+            bool planted = false;
+            int pushes = 0;
+            float deadline = Time.time + 2f;
+            while (pushes < 2 && Time.time < deadline)
+            {
+                var from = traveler.StandingPosition;
+                yield return null;
+                if (Time.deltaTime <= 0f || !traveler.FeetSinking || !traveler.IsWalking || !motion.HighStepping) continue;
+                float pace = traveler.MeanTravelSpeed;
+                Assert.That(pace, Is.InRange(.01f, SoftGround.MaxMeanSpeed));
+                Assert.That(motion.WalkRate, Is.EqualTo(pace * (40f / 30f) / SoftGround.StrideLength).Within(.01d));
+                // Check actual horizontal progress, not just the agent's speed setting.
+                float speed = Vector3.ProjectOnPlane(traveler.StandingPosition - from, Vector3.up).magnitude / Time.deltaTime;
+                if (speed < pace * .6f) planted = true;
+                if (planted && speed > pace * 1.35f)
+                {
+                    planted = false;
+                    pushes++;
+                }
+            }
+            Assert.That(pushes, Is.EqualTo(2), "Both feet must alternate between planting and advancing.");
+        }
+
         [UnityTest]
         public IEnumerator DeepSnowPreventsRunningEvenWhenSteeringAheadOfTheParty()
         {
@@ -885,11 +911,11 @@ namespace Workerborn.Tests
             game.Worker.CommandMove(Vector3.MoveTowards(leader.StandingPosition, destination, 6f));
             yield return Until(() => game.Worker.IsWalking && game.Worker.GetComponent<WorkerAnimation>().HighStepping, 3f);
             Assert.That(game.Worker.FeetSinking && leader.FeetSinking, Is.True);
-            Assert.That(agent.speed, Is.LessThanOrEqualTo(SoftGround.WalkLimit));
-            Assert.That(game.Worker.GetComponent<UnityEngine.AI.NavMeshAgent>().speed, Is.LessThanOrEqualTo(SoftGround.WalkLimit));
+            Assert.That(leader.MeanTravelSpeed, Is.LessThanOrEqualTo(SoftGround.MaxMeanSpeed));
             Assert.That(agent.destination, Is.EqualTo(destination));
             Assert.That(game.Hud.CurrentDialogue.PlayerSteering, Is.True);
             Assert.That(game.RunningWithParty(game.Worker), Is.False);
+            yield return CheckSnowSteps(game.Worker);
             yield return Until(() => leader.IsWalking && !game.RunningWithParty(leader), 4f);
             Assert.That(game.Hud.CurrentDialogue.WalkQuest, Is.Not.Null);
         }
@@ -922,6 +948,7 @@ namespace Workerborn.Tests
             {
                 var start = worker.StandingPosition;
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
+                yield return CheckSnowSteps(worker);
                 yield return Until(() => Vector3.Dot(worker.StandingPosition - start, camera.transform.right) > .25f, 2f);
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return Until(() => worker.Action == WorkerAction.Idle, 2f);
@@ -946,7 +973,7 @@ namespace Workerborn.Tests
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor, buttons = 1 });
                 yield return null;
                 InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor });
-                float travel = Vector3.Distance(worker.StandingPosition, destination) / SoftGround.WalkLimit;
+                float travel = Vector3.Distance(worker.StandingPosition, destination) / SoftGround.MaxMeanSpeed;
                 yield return Until(() => worker.InReach(destination, .3f) && worker.Action == WorkerAction.Idle, travel + 3f);
                 Assert.That(game.Hud.CurrentDialogue, Is.SameAs(dialogue));
                 Assert.That(game.Worker.AcceptsDirectMovement, Is.True);

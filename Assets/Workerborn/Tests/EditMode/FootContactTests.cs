@@ -16,6 +16,47 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void DeepStepsSettleOnBothFeetAndAdvanceWithTheRaisedKnee()
+        {
+            const float pace = SoftGround.MaxMeanSpeed;
+            const float frame = SoftGround.StrideLength / (40f * pace);
+            foreach (double plant in new[] { 0d, .5d })
+            {
+                float Speed(int at, int frames = 1) =>
+                    SoftGround.StepSpeed(pace, plant + at / 40d, frame * frames);
+                Assert.That(Speed(0, 2) * frame * 2f, Is.EqualTo(.01026f).Within(.0001f));
+                Assert.That(Speed(0), Is.GreaterThan(0f).And.LessThan(.25f * pace));
+                Assert.That(Speed(5), Is.GreaterThan(Speed(1)));
+                Assert.That(Speed(10), Is.GreaterThan(1.8f * pace));
+                Assert.That(Speed(16), Is.LessThan(Speed(11)));
+                Assert.That(Speed(19), Is.LessThan(.25f * pace));
+                Assert.That(Speed(0, 20) * frame * 20f, Is.EqualTo(.57f).Within(.0001f));
+            }
+        }
+
+        [TestCase(1.1f, 30)]
+        [TestCase(.99f, 60)]
+        [TestCase(.5f, 144)]
+        public void DeepStepsCoverTheSameDistanceAcrossFramesAndLoopSeams(float pace, int fps)
+        {
+            double phase = .437;
+            double total = 0;
+            float duration = SoftGround.StrideLength / pace;
+            int frames = (int)System.Math.Ceiling(fps * duration);
+            float dt = duration / frames;
+            for (int i = 0; i < frames; ++i)
+            {
+                float speed = SoftGround.StepSpeed(pace, phase, dt);
+                Assert.That(speed, Is.GreaterThan(0f).And.LessThan(1.9f * pace));
+                total += speed * dt;
+                phase = (phase + 1d / frames) % 1d;
+            }
+            Assert.That(total, Is.EqualTo(SoftGround.StrideLength).Within(.0001));
+            Assert.That(SoftGround.StepSpeed(pace, phase, 0f), Is.Zero);
+            Assert.That(SoftGround.StepSpeed(0f, phase, dt), Is.Zero);
+        }
+
+        [Test]
         public void ACollapsingBodyStopsAtTheSnowWithoutRisingAgain()
         {
             const float depth = SnowCover.FullDepth;

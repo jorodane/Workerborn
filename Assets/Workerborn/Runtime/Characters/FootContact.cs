@@ -8,10 +8,32 @@ namespace Workerborn
     // keeps the gait stable across triangles along a partly thawed edge.
     internal static class SoftGround
     {
-        internal const float WalkLimit = 1.1f;
+        internal const float MaxMeanSpeed = 1.1f;
         internal const float StrideLength = 1.14f;
         internal static bool Sinks(float depth, bool wasSinking, bool immune) =>
             !immune && depth >= (wasSinking ? .37f : .40f);
+
+        // HighStep has two 20-frame steps. Both soles are down for the
+        // first two frames of each. Carry a little momentum through the
+        // plant, then transfer the rest with the free leg (author_high_step.py).
+        private static double Travel(double steps)
+        {
+            double whole = Math.Floor(steps);
+            double phase = steps - whole;
+            double swing = Math.Max(0d, (phase - .1d) / .9d);
+            double through = swing * swing * swing * (10d + swing * (6d * swing - 15d));
+            return whole + .18d * phase + .82d * through;
+        }
+
+        // Integrate across the whole frame, including a landing or loop seam.
+        // The clip advances at the mean pace, independent of this frame's speed.
+        internal static float StepSpeed(float meanSpeed, double stridePhase, float seconds)
+        {
+            if (meanSpeed <= 0f || seconds <= 0f) return 0f;
+            double start = stridePhase * 2d;
+            double span = 2d * meanSpeed * seconds / StrideLength;
+            return (float)((Travel(start + span) - Travel(start)) * meanSpeed / span);
+        }
     }
 
     // One landing impulse per foot, even as the load rolls from heel to toe.
