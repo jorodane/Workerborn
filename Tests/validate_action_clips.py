@@ -120,8 +120,9 @@ def read_take(path):
     if path.stem.startswith("Lift"):
         names += ["Arm_L", "forearm_R", "forearm_L", "finger_middle_proximal_L", "Lower_Leg_L",
                   "Upper_Leg_L", "UpperChest", "Neck", "Toes_L", "Toes_R"]
-    if path.stem == "HighStep":
-        names += ["Toes_L", "Toes_R"]
+    high_step = path.stem == "HighStep"
+    if high_step:
+        names += ["Upper_Leg_L", "Lower_Leg_L", "Toes_L", "Toes_R"]
     if path.stem == "DaggerThrust":
         socket = "Weapon_Target_Hand_R"
         assert rig.pose.bones[socket].parent.name == "hand_R"
@@ -129,6 +130,7 @@ def read_take(path):
     rescue = path.stem in ("LiftCarrierLimp", "LiftPassengerLimp")
     if rescue:
         names.append("Chest")
+    if rescue or high_step:
         bind = {name: WORLD @ rig.matrix_world @ rig.data.bones[name].matrix_local @ LOCAL for name in names}
     frames = []
     for index in range(count + 1):
@@ -138,6 +140,14 @@ def read_take(path):
         if rescue:
             check_joint_ranges(path.stem, index, frame, bind)
             add_rescue_markers(frame, bind)
+        if high_step:
+            # The P09 toe joint ends well inside the boot. Test the front
+            # edge of the outsole and heel, including the pitch of the foot.
+            for side in ("L", "R"):
+                foot = "Foot_" + side
+                turn = frame[foot].to_quaternion() @ bind[foot].to_quaternion().inverted()
+                for mark, z in (("Tip_", .164), ("Heel_", -.043)):
+                    frame[mark + side] = frame[foot].translation + turn @ Vector((0, -.092, z))
         if frames:
             for name in JOINTS:
                 assert (frame[name].translation - frames[-1][name].translation).length < .25, (path.name, name, index)
@@ -476,33 +486,58 @@ def check_pair(takes, variant):
             assert math.degrees(fore.angle(finger - wrist)) < 32, (variant, side, finger - wrist)
 
 
+def check_high_step(fps, steps):
+    assert len(steps) == 49 and fps == 30
+
+    def speed(frame):
+        edge = min(frame - 8, 24 - frame)
+        u = max(0, min(1, edge / 6))
+        return 1.71 * u * u * (3 - 2 * u)
+
+    # Integrate one push at a time. Simpson's rule is exact on each
+    # cubic ramp, so this checks the export independently of the baker.
+    distance = [0]
+    for i in range(24):
+        distance.append(distance[-1] + (speed(i) + 4 * speed(i + .5) + speed(i + 1)) / (6 * fps))
+    assert abs(distance[-1] - .57) < .00001
+    distance += [distance[-1]] * 8
+
+    for side, sign, start in (("R", 1, 0), ("L", -1, 24)):
+        cycle = [steps[(start + i) % 48] for i in range(48)]
+        tip = [f["Tip_" + side] for f in cycle]
+        heel = [f["Heel_" + side] for f in cycle]
+        hips = [f["Hips"].translation for f in cycle]
+        # Yield on landing and shift over the loaded foot before lifting.
+        assert hips[0].y - hips[3].y > .02 and sign * (hips[8].x - hips[0].x) > .05
+        assert (hips[7] - hips[4]).length < .015
+        drift = 0
+        for i, z in enumerate(distance):
+            for marker in (tip, heel) if i <= 16 else (tip,):
+                assert abs(marker[i].y) < .005, (side, i, "lost contact")
+                drift = max(drift, (marker[i] - marker[0] + Vector((0, 0, z))).length)
+        assert drift < .004, (side, "sliding support", drift)
+        for i, f in enumerate(cycle):
+            knee = f["Lower_Leg_" + side].translation
+            upper = knee - f["Upper_Leg_" + side].translation
+            shin = f["Foot_" + side].translation - knee
+            assert 3 < math.degrees(upper.angle(shin)) < 141, (side, i, "knee")
+            sole = tip[i] - heel[i]
+            assert 64 < math.degrees((-shin).angle(sole)) < 115, (side, i, "ankle")
+            if i > 32:
+                pitch = math.degrees(sole.angle(Vector((0, -1, 0))))
+                assert pitch < 80, (side, i, "flat sole in flight")
+                if 35 <= i <= 38:
+                    assert pitch < 16, (side, i, "lifting snow on the instep")
+        assert min(min(tip[i].y, heel[i].y) for i in range(38, 43)) > .42, (side, "boot caught in snow")
+        print(f"High step {side}: boot clears {max(p.y for p in tip):.3f}m, support drift {drift*1000:.2f}mm")
+
+
 takes = {p.stem: read_take(p) for p in sorted(FOLDER.glob("*.fbx"))}
 check_chop("TreeChopping", "02", (-1, 0, 0))
 check_chop("FirewoodChopping", "01", (0, 0, -1))
 for suffix in ("", "Limp"):
     check_pair(takes, suffix)
-fps, steps = takes["HighStep"]
-assert len(steps) == 41 and fps == 30
-for side, start in (("R", 0), ("L", 20)):
-    cycle = [steps[(start + i) % 40] for i in range(40)]
-    ankle = [f["Foot_" + side].translation for f in cycle]
-    toe = [f["Toes_" + side].translation for f in cycle]
-    assert min(p.y for p in ankle) > .09
-    assert max(p.y for p in toe) > .42, (side, "toe did not clear snow")
-    # Translate the exported rig by the distance used by SoftGround.StepSpeed.
-    # Each plant must stay in world space through the next foot's landing.
-    drift = 0.0
-    for i in range(23):
-        assert abs(ankle[i].y - ankle[0].y) < .003, (side, i, "plant height")
-        n, frame = divmod(i, 20)
-        u = max(0, frame - 2) / 18
-        distance = .57 * (n + .18 * frame / 20 + .82 * (10*u**3 - 15*u**4 + 6*u**5))
-        drift = max(drift, abs(ankle[i].z - ankle[0].z + distance))
-    assert drift < .004, (side, "plant slides", drift)
-    assert abs(ankle[0].z - ankle[2].z - .01026) < .002
-    assert abs(ankle[0].z - ankle[20].z - .57) < .002
-    print(f"High step {side}: toe clearance {max(p.y for p in toe):.3f}m, planted drift {drift*1000:.2f}mm")
-assert all(min(f["Foot_L"].translation.y, f["Foot_R"].translation.y) < .099 for f in steps)
+check_high_step(*takes["HighStep"])
 fps, fan = takes["FanEmbers"]
 assert abs((len(fan) - 1) / fps - .33) < .01
 assert max((f["Hips"].translation - fan[0]["Hips"].translation).length for f in fan) < .002

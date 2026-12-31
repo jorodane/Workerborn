@@ -8,21 +8,32 @@ namespace Workerborn
     // keeps the gait stable across triangles along a partly thawed edge.
     internal static class SoftGround
     {
-        internal const float MaxMeanSpeed = 1.1f;
+        // Native HighStep take (Tools/author_high_step.py). Allow the full
+        // weight transfer to take time instead of speeding up the swing.
+        private const int StepFrames = 24;
+        private const int BraceFrames = 8;
+        private const int RampFrames = 6;
+        internal const float StrideSeconds = 2 * StepFrames / 30f;
         internal const float StrideLength = 1.14f;
+        internal const float MaxMeanSpeed = StrideLength / StrideSeconds;
+        internal const double PushOffPhase = (double)BraceFrames / (2 * StepFrames);
         internal static bool Sinks(float depth, bool wasSinking, bool immune) =>
             !immune && depth >= (wasSinking ? .37f : .40f);
 
-        // HighStep has two 20-frame steps. Both soles are down for the
-        // first two frames of each. Carry a little momentum through the
-        // plant, then transfer the rest with the free leg (author_high_step.py).
+        // Eight frames at rest, six accelerating, four at full push and
+        // six braking. Integrate the smooth ramps from the nearer end.
         private static double Travel(double steps)
         {
             double whole = Math.Floor(steps);
-            double phase = steps - whole;
-            double swing = Math.Max(0d, (phase - .1d) / .9d);
-            double through = swing * swing * swing * (10d + swing * (6d * swing - 15d));
-            return whole + .18d * phase + .82d * through;
+            double frame = (steps - whole) * StepFrames - BraceFrames;
+            if (frame <= 0d) return whole;
+
+            const int moving = StepFrames - BraceFrames;
+            double edge = Math.Min(frame, moving - frame);
+            double u = edge / RampFrames;
+            double distance = edge < RampFrames ? edge * u * u * (1d - .5d * u) : edge - RampFrames * .5d;
+            double progress = distance / (moving - RampFrames);
+            return whole + (frame <= moving * .5d ? progress : 1d - progress);
         }
 
         // Integrate across the whole frame, including a landing or loop seam.

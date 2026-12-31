@@ -494,7 +494,7 @@ namespace Workerborn.Tests
                 Assert.That(traveler.FeetSinking && motion.HighStepping, Is.True);
                 var speed = traveler.MeanTravelSpeed;
                 Assert.That(speed, Is.InRange(.01f, SoftGround.MaxMeanSpeed));
-                Assert.That(motion.WalkRate, Is.EqualTo(speed * (40f / 30f) / SoftGround.StrideLength).Within(.01d));
+                Assert.That(motion.WalkRate, Is.EqualTo(speed / SoftGround.MaxMeanSpeed).Within(.01d));
             }
             var starts = travelers.Select(actor => actor.StandingPosition).ToArray();
             yield return Until(() => !game.IsWorldTransitioning &&
@@ -874,24 +874,30 @@ namespace Workerborn.Tests
         private static IEnumerator CheckSnowSteps(HarvestWorker traveler)
         {
             var motion = traveler.GetComponent<WorkerAnimation>();
-            bool planted = false;
+            float stationary = 0f;
             int pushes = 0;
-            float deadline = Time.time + 2f;
+            float deadline = Time.time + 4f;
             while (pushes < 2 && Time.time < deadline)
             {
                 var from = traveler.StandingPosition;
                 yield return null;
-                if (Time.deltaTime <= 0f || !traveler.FeetSinking || !traveler.IsWalking || !motion.HighStepping) continue;
+                if (Time.deltaTime <= 0f) continue;
+                if (!traveler.FeetSinking || !traveler.IsWalking || !motion.HighStepping)
+                {
+                    stationary = 0f;
+                    continue;
+                }
                 float pace = traveler.MeanTravelSpeed;
                 Assert.That(pace, Is.InRange(.01f, SoftGround.MaxMeanSpeed));
-                Assert.That(motion.WalkRate, Is.EqualTo(pace * (40f / 30f) / SoftGround.StrideLength).Within(.01d));
+                Assert.That(motion.WalkRate, Is.EqualTo(pace / SoftGround.MaxMeanSpeed).Within(.01d));
                 // Check actual horizontal progress, not just the agent's speed setting.
                 float speed = Vector3.ProjectOnPlane(traveler.StandingPosition - from, Vector3.up).magnitude / Time.deltaTime;
-                if (speed < pace * .6f) planted = true;
-                if (planted && speed > pace * 1.35f)
+                if (speed < .01f)
+                    stationary += Time.deltaTime;
+                else if (speed > pace * 1.35f)
                 {
-                    planted = false;
-                    pushes++;
+                    if (stationary >= .15f) pushes++;
+                    stationary = 0f;
                 }
             }
             Assert.That(pushes, Is.EqualTo(2), "Both feet must alternate between planting and advancing.");

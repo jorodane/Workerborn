@@ -181,11 +181,11 @@ namespace Workerborn
         internal float HighStepSpeed(float meanSpeed, float seconds)
         {
             if (!graph.IsValid() || actions == null || actions.highStep == null) return meanSpeed;
-            // On entering snow mid-stride, SyncStride carries this same phase
-            // into the high step. From a standstill start with both feet down.
+            // Retain the current foot when entering snow. From idle the
+            // character is already supported, so the first input can push off.
             int input = target == (int)WorkerMotion.Walk ? WalkInput : target;
             double phase = target == (int)WorkerMotion.Walk || target == (int)WorkerMotion.Run
-                ? clips[input].GetTime() / lengths[input] : 0d;
+                ? clips[input].GetTime() / lengths[input] : SoftGround.PushOffPhase;
             return SoftGround.StepSpeed(meanSpeed, phase, seconds);
         }
 
@@ -457,7 +457,7 @@ namespace Workerborn
                     SyncStride(target == (int)WorkerMotion.Walk ? WalkInput : target,
                         next == (int)WorkerMotion.Walk ? WalkInput : next);
                 else if (next == (int)WorkerMotion.Walk && HighStepping)
-                    clips[HighStepInput].SetTime(0d);
+                    clips[HighStepInput].SetTime(SoftGround.PushOffPhase * lengths[HighStepInput]);
             }
             if (next != (int)WorkerMotion.Walk) HighStepping = false;
             target = next;
