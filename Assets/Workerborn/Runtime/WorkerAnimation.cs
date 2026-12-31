@@ -35,6 +35,7 @@ namespace Workerborn
         [SerializeField] private AnimationClip turnLeft;
         [SerializeField] private AnimationClip turnRight;
         private Animator rig;
+        internal Animator BoundAnimator => graph.IsValid() ? animationOutput.GetTarget() : null;
         private CharacterDeformation deformation;
         private HarvestWorker footingWorker;
         private PlayableGraph graph;

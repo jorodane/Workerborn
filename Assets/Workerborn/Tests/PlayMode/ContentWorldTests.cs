@@ -203,6 +203,17 @@ namespace Workerborn.Tests
             Assert.That(Object.FindFirstObjectByType<VillagePrototype>(), Is.Null);
         }
 
+        private static void AssertSinglePlayerModel(CharacterActor actor)
+        {
+            var animator = actor.Animator;
+            Assert.That(animator, Is.Not.Null);
+            Assert.That(actor.GetComponent<WorkerAnimation>().BoundAnimator, Is.SameAs(animator));
+            Assert.That(actor.GetComponentsInChildren<Animator>().Where(a => a.isHuman), Is.EquivalentTo(new[] { animator }));
+            Assert.That(actor.GetComponentsInChildren<SkinnedMeshRenderer>().Where(r => r.enabled)
+                .All(r => r.transform.IsChildOf(actor.VisualRoot)), Is.True,
+                "All visible player meshes must belong to the animated appearance.");
+        }
+
         [UnityTest]
         public IEnumerator SoloOnlyWritesOnSaveAndCanRecreateAMissingWorld()
         {
@@ -224,6 +235,7 @@ namespace Workerborn.Tests
                 Assert.That(scene.path, Is.EqualTo(AssetRoot + "Scenes/RefugeeCamp.unity"));
                 Assert.That(CharacterCreationFlow.IsOpen, Is.False);
                 Assert.That(game.State.LifeLook, Is.EqualTo(session.SelectedCharacter.look));
+                AssertSinglePlayerModel(game.PlayerActor);
                 Assert.That(game.State.Equipment[EquipmentSlot.Body], Is.EqualTo("traveler_coat"));
                 Assert.That(game.State.Opening, Is.EqualTo(WalkOpening.LookAround));
                 Assert.That(game.Hud.CurrentDialogue, Is.Null);
@@ -909,6 +921,7 @@ namespace Workerborn.Tests
             yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/RefugeeCamp.unity", LoadSceneMode.Single);
             scene = SceneManager.GetActiveScene();
             var game = Object.FindFirstObjectByType<VillagePrototype>();
+            AssertSinglePlayerModel(game.PlayerActor);
             yield return RejoinRefugees(game, onFoot: true);
             var leader = game.CampLeader.GetComponent<HarvestWorker>();
             yield return Until(() => leader.IsWalking, 2f);

@@ -1265,6 +1265,41 @@ namespace Workerborn.Tests
         }
 
         [UnityTest]
+        public IEnumerator PlayerBindingKeepsOnlyTheSelectedAppearanceAndRebuildRetargetsAnimation()
+        {
+            var actor = game.PlayerActor;
+            var driver = actor.GetComponent<WorkerAnimation>();
+            var selected = actor.VisualRoot;
+            var animator = actor.Animator;
+            var attachment = new GameObject("Equipment preview", typeof(Animator));
+            attachment.transform.SetParent(actor.transform, false);
+            // Simulate a stale prefab branch preceding the scene's configured appearance.
+            var stale = CharacterAssembler.Build(actor.Appearance, actor.transform);
+            stale.transform.SetAsFirstSibling();
+            Assert.That(stale.activeInHierarchy, Is.True);
+            actor.enabled = false;
+            actor.enabled = true;
+            Assert.That(stale.activeSelf, Is.False);
+            Assert.That(actor.VisualRoot, Is.SameAs(selected));
+            Assert.That(driver.BoundAnimator, Is.SameAs(animator));
+
+            // Unity defers destruction. A lost reference in this frame must
+            // not accidentally select the retired model again.
+            typeof(CharacterActor).GetField("visualRoot", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(actor, null);
+            Assert.That(actor.EnsureAnimator(), Is.SameAs(animator));
+            actor.RebuildAppearance();
+            Assert.That(selected.gameObject.activeSelf, Is.False);
+            Assert.That(actor.Animator, Is.Not.Null.And.Not.SameAs(animator));
+            Assert.That(driver.BoundAnimator, Is.SameAs(actor.Animator));
+            Assert.That(actor.Deformation.transform, Is.SameAs(actor.VisualRoot));
+            yield return null;
+            Assert.That(stale == null && selected == null, Is.True);
+            Assert.That(attachment.activeInHierarchy, Is.True);
+            Assert.That(actor.GetComponentsInChildren<CharacterDeformation>(true), Is.EquivalentTo(new[] { actor.Deformation }));
+        }
+
+        [UnityTest]
         public IEnumerator IrisUsesTheActualAnimatedCharacterCoverageAndReleasesItAtBothEnds()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)

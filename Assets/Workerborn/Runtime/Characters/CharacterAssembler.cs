@@ -13,6 +13,31 @@ namespace Workerborn
             if (definition == null || definition.BasePrefab == null)
                 throw new ArgumentException("Choose a character base prefab.");
             var root = new GameObject("Appearance");
+            try
+            {
+                Assemble(root, definition, parent, look);
+                return root;
+            }
+            catch
+            {
+                // The caller never receives a failed build, so it cannot retire it.
+                Discard(root);
+                throw;
+            }
+        }
+
+        internal static void Discard(GameObject root)
+        {
+            // Destroy is deferred. Never render the old bind pose during a swap.
+            root.SetActive(false);
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(root);
+            else
+                UnityEngine.Object.DestroyImmediate(root);
+        }
+
+        private static void Assemble(GameObject root, CharacterDefinition definition, Transform parent, CharacterLook? look)
+        {
             // The creator is loaded additively while the village/menu remains
             // active. Own the new visual in its parent's scene explicitly.
             if (Application.isPlaying && parent != null && root.scene != parent.gameObject.scene &&
@@ -98,7 +123,6 @@ namespace Workerborn
 
             if (Application.isPlaying)
                 CharacterDeformation.Attach(root.transform, definition, look ?? definition.DefaultLook);
-            return root;
         }
 
         private static void ApplyMaterialPart(CharacterPartDefinition part, Renderer[] renderers)

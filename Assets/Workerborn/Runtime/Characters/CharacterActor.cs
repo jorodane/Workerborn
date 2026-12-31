@@ -62,6 +62,8 @@ namespace Workerborn
 
         internal void BindPlayerSettings(VillageSettings settings)
         {
+            // The village can apply a profile before this actor's OnEnable.
+            ResolveAppearance();
             var previous = Appearance;
             playerSettings = settings;
             if (Appearance != previous)
@@ -108,13 +110,81 @@ namespace Workerborn
 
         public Animator Animator => visualRoot != null ? visualRoot.GetComponentInChildren<Animator>(true) : null;
 
+        // CharacterAssembler owns only direct Appearance/Rig branches. Other
+        // children (including attachments with their own animators) are unrelated.
+        private static bool IsAppearance(Transform child) =>
+            child.name == "Appearance" && child.Find("Rig") != null && !child.TryGetComponent<CharacterActor>(out _);
+
+        private Animator ResolveAppearance()
+        {
+            if (visualRoot != null && visualRoot.parent != transform)
+            {
+                visualRoot = null;
+                headBone = null;
+            }
+            var current = Animator;
+            if (current != null && visualRoot.gameObject.activeSelf)
+                return current;
+            // A lost prefab override can leave both the inherited rig and the
+            // scene rig here. Prefer the one already driving the character.
+            var bound = TryGetComponent<WorkerAnimation>(out var driver) ? driver.BoundAnimator : null;
+            Transform selected = null;
+            foreach (Transform child in transform)
+            {
+                if (!child.gameObject.activeSelf || !IsAppearance(child))
+                    continue;
+                var candidate = child.GetComponentInChildren<Animator>(true);
+                if (candidate == null)
+                    continue;
+                if (selected == null || candidate == bound)
+                {
+                    selected = child;
+                    current = candidate;
+                }
+                if (bound == null || bound == candidate)
+                    break;
+            }
+            if (selected != null)
+            {
+                headBone = null;
+                visualRoot = selected;
+            }
+            return current;
+        }
+
+        private void RetireOtherAppearances(Transform previous = null)
+        {
+            for (int i = transform.childCount - 1; i >= 0; --i)
+            {
+                var child = transform.GetChild(i);
+                if (child == visualRoot || (child != previous && !IsAppearance(child)))
+                    continue;
+#if UNITY_EDITOR
+                if (!Application.isPlaying)
+                {
+                    UnityEditor.Undo.DestroyObjectImmediate(child.gameObject);
+                    continue;
+                }
+#endif
+                if (child != previous && !child.gameObject.activeSelf)
+                    continue;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (child != previous)
+                    Debug.Log($"Workerborn: removed an extra Appearance/Rig from {name} before animation binding.", this);
+#endif
+                CharacterAssembler.Discard(child.gameObject);
+            }
+        }
+
         internal Animator EnsureAnimator()
         {
-            if (visualRoot == null)
-                visualRoot = transform.Find("Appearance");
-            var animator = Animator;
+            var animator = ResolveAppearance();
             if (animator != null)
+            {
+                if (Application.isPlaying)
+                    RetireOtherAppearances();
                 return animator;
+            }
             RebuildAppearance();
             return Animator;
         }
@@ -186,6 +256,13 @@ namespace Workerborn
 
         private void OnEnable()
         {
+            if (Application.isPlaying && ResolveAppearance() != null)
+                RetireOtherAppearances();
+            ApplyAppearance();
+        }
+
+        private void ApplyAppearance()
+        {
             equipmentVisuals?.ClearDyes();
             if (Application.isPlaying)
                 SuppressBodyCollision(gameObject);
@@ -238,23 +315,42 @@ namespace Workerborn
         {
             if (Appearance == null || Appearance.BasePrefab == null)
                 return;
-            var previous = visualRoot;
-            equipmentVisuals?.Dispose();
-            equipmentVisuals = null;
             var next = CharacterAssembler.Build(Appearance, transform, customLook);
-#if UNITY_EDITOR
-            if (!Application.isPlaying)
+            var previous = visualRoot;
+            var oldEquipment = equipmentVisuals;
+            var oldDeformation = deformation;
+            try
             {
-                UnityEditor.Undo.RegisterCreatedObjectUndo(next, "Build character appearance");
-                UnityEditor.Undo.RecordObject(this, "Assign character appearance");
-            }
-
+#if UNITY_EDITOR
+                if (!Application.isPlaying)
+                {
+                    UnityEditor.Undo.RegisterCreatedObjectUndo(next, "Build character appearance");
+                    UnityEditor.Undo.RecordObject(this, "Assign character appearance");
+                }
 #endif
-            visualRoot = next.transform;
-            headBone = null;
-            OnEnable();
-            if (Application.isPlaying && equipmentSettings != null)
-                RefreshEquipmentVisuals();
+                visualRoot = next.transform;
+                headBone = null;
+                equipmentVisuals = null;
+                ApplyAppearance();
+                if (Application.isPlaying && equipmentSettings != null)
+                    RefreshEquipmentVisuals();
+            }
+            catch
+            {
+                if (equipmentVisuals != oldEquipment)
+                    equipmentVisuals?.Dispose();
+                equipmentVisuals = oldEquipment;
+                deformation = oldDeformation;
+                visualRoot = previous;
+                CharacterAssembler.Discard(next);
+                throw;
+            }
+            bool rebind = Application.isPlaying && TryGetComponent<WorkerAnimation>(out var driver) &&
+                driver.BoundAnimator != null;
+            RetireOtherAppearances(previous);
+            oldEquipment?.Dispose();
+            if (rebind)
+                VillagePrototype.BindCharacter(this);
 #if UNITY_EDITOR
             if (!Application.isPlaying)
             {
@@ -262,23 +358,7 @@ namespace Workerborn
                 if (UnityEditor.PrefabUtility.IsPartOfPrefabInstance(this))
                     UnityEditor.PrefabUtility.RecordPrefabInstancePropertyModifications(this);
             }
-
 #endif
-            if (previous == null)
-                return;
-            if (Application.isPlaying)
-            {
-                previous.gameObject.SetActive(false);
-                Destroy(previous.gameObject);
-            }
-            else
-            {
-#if UNITY_EDITOR
-                UnityEditor.Undo.DestroyObjectImmediate(previous.gameObject);
-#else
-                DestroyImmediate(previous.gameObject);
-#endif
-            }
         }
     }
 }
