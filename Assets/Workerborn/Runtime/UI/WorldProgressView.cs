@@ -44,11 +44,17 @@ namespace Workerborn
             TrailArt.Icon(dayInfo, "Journal", 24, 23, 50);
             dateTitle = Text(dayInfo, "Journal date", 90, 23, 564, 50, 26);
             Panel("Divider", dayInfo, 26, 94, 630, 2, new Color(0, 0, 0, .12f), false);
-            dayText = Text(dayInfo, "Day schedule", 26, 118, 630, 414, 20);
+            JournalIllustration.Place(dayInfo, JournalScene.Moon, 26, 343, 630, 204);
+            var schedule = ScrollArea(dayInfo, "Daily events", 26, 112, 630, 213);
+            dayText = Text(schedule, "Day schedule", 0, 0, 630, 213, 20);
             dayText.alignment = TextAlignmentOptions.TopLeft;
             info = Panel("Milestone details", parent, 486, 0, 682, 574, Paper).transform;
-            status = Text(info, "Category and state", 26, 18, 628, 28, 17);
-            title = Text(info, "Milestone title", 26, 49, 628, 66, 26);
+            JournalIllustration.Place(info, JournalScene.Moon, 428, 20, 228, 78);
+            status = Text(info, "Category and state", 26, 18, 388, 28, 17);
+            title = Text(info, "Milestone title", 26, 49, 388, 61, 26);
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 17;
+            title.fontSizeMax = 26;
             Panel("Divider", info, 26, 119, 630, 2, new Color(0, 0, 0, .12f), false);
             Text(info, "Condition heading", 26, 135, 628, 26, 17).text = "그날의 기록";
             condition = Text(info, "Condition", 26, 163, 628, 68, 19);
@@ -173,10 +179,19 @@ namespace Workerborn
             if (selected == null)
             {
                 dateTitle.text = calendar.Visible ? calendar.DateTitle : "세계 일지";
-                dayText.text = !calendar.Visible ? "아직 기록된 이야기가 없습니다." :
+                string schedule = !calendar.Visible ? "아직 기록된 이야기가 없습니다." :
                     !string.IsNullOrEmpty(calendar.Schedule) ? calendar.Schedule :
                     calendar.SelectedDay < 1 ? "이 세계의 첫 기록 이전입니다." :
                     calendar.SelectedDay > player.Day ? "알려진 일정이 없습니다." : "이날의 기록과 일정이 없습니다.";
+                if (dayText.text != schedule)
+                {
+                    dayText.text = schedule;
+                    var scroll = dayText.GetComponentInParent<ScrollRect>(true);
+                    scroll.StopMovement();
+                    scroll.content.anchoredPosition = Vector2.zero;
+                    float height = Mathf.Max(213, dayText.GetPreferredValues(schedule, 630, 10000).y + 6);
+                    scroll.content.sizeDelta = dayText.rectTransform.sizeDelta = new Vector2(630, height);
+                }
                 return;
             }
             foreach (var row in rows)

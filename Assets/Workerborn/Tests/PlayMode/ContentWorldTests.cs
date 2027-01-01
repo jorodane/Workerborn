@@ -114,9 +114,18 @@ namespace Workerborn.Tests
             var camera = Camera.main;
             Assert.That(camera.orthographic, Is.False);
             Quaternion initial = camera.transform.rotation;
+            Find("게임 종료").Select();
             Click("게임 종료");
             Assert.That(menu.GetComponentsInChildren<TMP_Text>().Any(label => label.text == "게임을 종료하시겠습니까?"), Is.True);
+            Assert.That(soloButton.gameObject.activeInHierarchy, Is.True);
+            Assert.That(soloButton.IsInteractable(), Is.False);
+            Assert.That(Find("취소").IsInteractable(), Is.True);
+            Assert.That(Find("취소").FindSelectableOnRight(), Is.EqualTo(Find("종료")));
+            Assert.That(Find("종료").FindSelectableOnLeft(), Is.EqualTo(Find("취소")));
+            Assert.That(UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject, Is.EqualTo(Find("취소").gameObject));
             Click("취소");
+            Assert.That(soloButton.IsInteractable(), Is.True);
+            Assert.That(UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject, Is.EqualTo(Find("게임 종료").gameObject));
             Click("환경설정");
             var settings = menu.GetComponentInChildren<TitleSettingsView>();
             bool HasSetting(string label) => settings.GetComponentsInChildren<TMP_Text>().Any(text => text.text == label);

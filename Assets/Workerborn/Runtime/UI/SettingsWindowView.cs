@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 
 namespace Workerborn
@@ -23,7 +24,11 @@ namespace Workerborn
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
-            Instantiate(preferences, holder);
+            var panel = Instantiate(preferences, holder);
+            JournalIllustration.Place(Rect, JournalScene.Tools, 421, 14, 248, 74);
+            panel.Section = VillageUiElements.Label("Current category", Rect,
+                hud.Library.ActionButton.GetComponentInChildren<TMP_Text>(true), 18, 52, 378, 31,
+                17, UiActionView.Ink(false), TextAlignmentOptions.Left);
         }
     }
 }

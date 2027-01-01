@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
@@ -27,6 +28,8 @@ namespace Workerborn
         [SerializeField] private GameObject roomsPanel;
         [SerializeField] private GameObject serverPanel;
         [SerializeField] private GameObject quitPanel;
+        [SerializeField] private TMP_Text quitQuestion;
+        private MenuConfirmation confirmation;
         [SerializeField] private TitleListView roomList;
         [SerializeField] private TMP_InputField address;
         [SerializeField] private TMP_Text status;
@@ -71,9 +74,9 @@ namespace Workerborn
             });
             multiplayer.onClick.AddListener(() => Show(multiplayerPanel, "다 함께 플레이"));
             options.onClick.AddListener(() => Show(settings.gameObject, "환경설정"));
-            quit.onClick.AddListener(() => Show(quitPanel, "게임 종료"));
-            confirmQuit.onClick.AddListener(Quit);
-            cancelQuit.onClick.AddListener(Back);
+            var root = (RectTransform)transform;
+            confirmation = new MenuConfirmation(root, root, startPanel, quitPanel, quitQuestion, confirmQuit, cancelQuit);
+            quit.onClick.AddListener(() => confirmation.Open("게임을 종료하시겠습니까?", "종료", MenuConfirmation.QuitGame));
             host.onClick.AddListener(() =>
             {
                 previous = multiplayerPanel;
@@ -129,15 +132,6 @@ namespace Workerborn
             session.SinglePlayer(world, character);
         }
 #endif
-
-        private static void Quit()
-        {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
-        }
 
         private void RefreshHeading()
         {
@@ -202,9 +196,8 @@ namespace Workerborn
             roomsPanel.SetActive(panel == roomsPanel);
             serverPanel.SetActive(panel == serverPanel);
             settings.gameObject.SetActive(panel == settings.gameObject);
-            quitPanel.SetActive(panel == quitPanel);
             setup.gameObject.SetActive(panel == setup.gameObject);
-            back.gameObject.SetActive(panel != startPanel && panel != quitPanel);
+            back.gameObject.SetActive(panel != startPanel);
             heading.gameObject.SetActive(panel != startPanel);
             if (panel != startPanel)
                 heading.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, ((RectTransform)panel.transform).rect.width);
@@ -212,7 +205,7 @@ namespace Workerborn
             message = "";
             invitation = 0;
             forest?.ShowGuest(null);
-            var shot = panel == startPanel || panel == settings.gameObject || panel == quitPanel
+            var shot = panel == startPanel || panel == settings.gameObject
                 ? TitleForest.Shot.Hearth
                 : panel == setup.gameObject && previous == startPanel ? TitleForest.Shot.Workshop : TitleForest.Shot.Camp;
             forest?.LookAt(shot);
@@ -225,6 +218,11 @@ namespace Workerborn
             var events = EventSystem.current;
             if (events == null || current == null || CharacterCreationFlow.BlocksGameplay || GameplayBindings.Capturing)
                 return;
+            if (confirmation.Visible)
+            {
+                confirmation.Fit();
+                return;
+            }
             var focus = events.currentSelectedGameObject;
             if (focus != null && focus.activeInHierarchy &&
                 (!focus.TryGetComponent<Selectable>(out var control) || control.IsInteractable()))
@@ -233,8 +231,6 @@ namespace Workerborn
                 (homeFocus != null ? homeFocus : singlePlayer).Select();
             else if (current == multiplayerPanel)
                 (multiplayerFocus != null ? multiplayerFocus : host).Select();
-            else if (current == quitPanel)
-                cancelQuit.Select();
             else if (!session.Busy)
             {
                 foreach (var button in current.GetComponentsInChildren<Button>())
@@ -312,9 +308,14 @@ namespace Workerborn
                 return;
             if (GameplayBindings.Capturing)
                 return;
-            if (current != startPanel && EventSystem.current?.currentInputModule is InputSystemUIInputModule ui &&
-                ui.cancel?.action?.WasPressedThisFrame() == true)
-                Back();
+            bool cancel = EventSystem.current?.currentInputModule is InputSystemUIInputModule ui &&
+                ui.cancel?.action?.WasPressedThisFrame() == true;
+            if (confirmation.Visible)
+            {
+                if (cancel || Gamepad.current?.buttonEast.wasPressedThisFrame == true) confirmation.Close();
+                return;
+            }
+            if (current != startPanel && cancel) Back();
             if (session.TryTakeInvite(out ulong lobby))
                 Browse(lobby);
             if (invitation != 0 && Time.unscaledTime > inviteUntil)

@@ -40,6 +40,19 @@ namespace Workerborn
         private KeyControl captured;
         private string notice;
         private GameObject focused;
+        private readonly Dictionary<int, TMP_Text> samples = new();
+        private TMP_Text section;
+        internal TMP_Text Section
+        {
+            set { section = value; UpdateSection(); }
+        }
+
+        private void UpdateSection()
+        {
+            if (section != null)
+                section.text = Locale.Text(Titles[tab]) + "   ·   " +
+                    (Locale.English ? $"{count} settings" : $"{count}개 항목");
+        }
         private Vector2Int[] resolutions;
         internal static bool ReducedMotion => Enabled(Motion);
         internal static bool LargeChat => Enabled(Chat);
@@ -243,6 +256,37 @@ namespace Workerborn
                 _ => "변경한 설정은 바로 적용됩니다."
             };
             hint.text = notice ?? Locale.Text(help);
+            UpdateSection();
+            RefreshSample();
+        }
+
+        // Short settings lists have room for a live sample. Keep it out of the
+        // scroll content so switching to controls never changes its scroll range.
+        private void RefreshSample()
+        {
+            foreach (var entry in samples)
+                entry.Value.transform.parent.gameObject.SetActive(entry.Key == tab);
+            if (tab != 0 && tab != 4 && tab != 5) return;
+
+            if (!samples.TryGetValue(tab, out var sample))
+            {
+                var scene = tab == 0 ? JournalScene.Moon : tab == 4 ? JournalScene.Trail : JournalScene.Village;
+                float top = count * 58 + 12;
+                float height = 400 - top;
+                var frame = JournalIllustration.Place(scroll.viewport, scene, 3, top, 473, height - 3);
+                VillageUiElements.Panel("Caption", frame, 5, height - 52, 463, 44, new Color32(7, 27, 34, 215), false);
+                sample = VillageUiElements.Label("Settings example", frame, hint, 12, height - 52, 449, 44,
+                    18, UiActionView.Ink(false), TextAlignmentOptions.Center);
+                samples.Add(tab, sample);
+            }
+            sample.fontSize = tab == 4 && LargeChat ? 22.5f : 18;
+            sample.text = tab switch
+            {
+                0 => (Locale.English ? "Preview" : "표시 예시") + "    " +
+                    VillageClockView.TimeLabel(21 * 60 + 30) + "    ·    " + Temperature(12),
+                4 => Locale.English ? "Chat preview    See you at the campfire!" : "채팅 예시    모닥불 앞에서 만나요!",
+                _ => Locale.English ? "Welcome to the village!" : "마을에 오신 것을 환영합니다!"
+            };
         }
 
         private PreferenceRowView Next()

@@ -159,14 +159,19 @@ namespace Workerborn
         internal int RecipeAmount(IngredientRatio ingredient) =>
             (int)Math.Round((double)(batchMl > 0 ? batchMl : minimumMl) * ingredient.parts / ratios.Sum(r => r.parts));
 
-        internal string Ingredients(KitchenRules rules) => string.Join("  ·  ", ratios.Select(r =>
+        internal string Ingredients(KitchenRules rules) =>
+            string.Join("  ·  ", ratios.Select(r => IngredientLabel(rules, r)));
+
+        internal string IngredientLabel(KitchenRules rules, IngredientRatio r)
         {
             int ml = RecipeAmount(r);
             int unit = ItemCatalog.Contains(r.id) ? ItemCatalog.Get(r.id).IngredientMl : 0;
             return rules.Name(r.id) + (unit > 0 && ml % unit == 0 ? $" {ml / unit}개" : $" {ml} mL");
-        }));
+        }
 
-        internal string Directions(KitchenRules rules)
+        internal string Directions(KitchenRules rules) => Ingredients(rules) + "\n\n" + NumberedSteps();
+
+        internal string NumberedSteps()
         {
             var lines = instructions is { Length: > 0 } ? instructions :
                 steps.Select(step => step.motion switch
@@ -175,7 +180,7 @@ namespace Workerborn
                     CookingMotion.Flip => "양면이 고르게 익도록 뒤집습니다.",
                     _ => "재료를 넣고 천천히 저어 줍니다."
                 }).ToArray();
-            return Ingredients(rules) + "\n\n" + string.Join("\n", lines.Select((line, i) => $"{i + 1}. {line}"));
+            return string.Join("\n", lines.Select((line, i) => $"{i + 1}. {line}"));
         }
 
         internal VesselContents Finish(KitchenState pot)

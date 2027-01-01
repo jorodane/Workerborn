@@ -23,6 +23,8 @@ namespace Workerborn
             text.color = Ink(selected);
         }
 
+        internal void ShowChoice(bool selected, Sprite active) => ShowChoice(button, label, active, selected);
+
         // Only tabs use the disabled state for the current page. Ordinary
         // unavailable actions keep their muted tint and explanatory hint.
         internal void ShowTab(bool selected, Sprite active)
@@ -32,7 +34,7 @@ namespace Workerborn
             var colors = button.colors;
             colors.disabledColor = Color.white;
             button.colors = colors;
-            ShowChoice(button, label, active, selected);
+            ShowChoice(selected, active);
             button.interactable = !selected;
         }
 

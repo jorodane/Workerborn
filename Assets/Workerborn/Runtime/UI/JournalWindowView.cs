@@ -17,6 +17,8 @@ namespace Workerborn
         private readonly RectTransform[] panels = new RectTransform[7];
         private readonly UiActionView[] tabs = new UiActionView[7];
         private RectTransform art;
+        internal RectTransform Artwork => art;
+        internal MenuConfirmation Confirmation => system?.Confirmation;
         private TMP_Text style;
         private CharacterWindowView stats;
         internal InventoryWindowView Inventory { get; private set; }
@@ -42,7 +44,10 @@ namespace Workerborn
         private QuestList quests;
         private WorldProgressView progressView;
         private RecipeBookView recipes;
-        private TMP_Text information;
+        private RectTransform playerSummary;
+        private TMP_Text information, playerName, playerLife, placeName, areaTitle, rosterTitle;
+        private ScrollRect informationScroll;
+        private readonly UiActionView[] infoTabs = new UiActionView[3];
         private int infoPage;
         private MarkSurface notebook;
         private readonly HandworkLayout pages = new();
@@ -225,7 +230,7 @@ namespace Workerborn
 
         internal void Select(Tab tab)
         {
-            if (Hud.IsShopOpen && tab != Tab.Inventory) return;
+            if (Confirmation?.Visible == true || Hud.IsShopOpen && tab != Tab.Inventory) return;
             if (Selected == Tab.Inventory && tab != Tab.Inventory) Hud.LeaveInventory();
             Selected=tab;
             if (InJournal(tab)) lastPage = tab;
@@ -238,15 +243,12 @@ namespace Workerborn
             else if(tab==Tab.Progress && progressView==null)
                 progressView=new WorldProgressView(Game,style,panels[index]);
             else if(tab==Tab.Recipes && recipes==null)
-            {
-                recipes = new RecipeBookView(Game,Hud,panels[index],style);
-                recipes.Root.anchoredPosition = new Vector2(275,-52);
-                recipes.Root.localScale = Vector3.one * 1.2f;
-            }
+                recipes = new RecipeBookView(Game, Hud, panels[index], style);
             else if(tab==Tab.Neighbours && notebook==null)
             {
                 var panel = panels[index];
                 notebook = new MarkSurface(VillageUiElements.Rect("Notebook", panel, 0, 0, 1168, 574), Hud, Game.Settings);
+                JournalIllustration.Place(panel, JournalScene.Village, 17, 17, 292, 96);
                 previousNotes = VillageUiElements.Button(Hud, panel, "Previous neighbours", 200, 518, 54, 35);
                 nextNotes = VillageUiElements.Button(Hud, panel, "Next neighbours", 359, 518, 54, 35);
                 previousNotes.Bind("‹", () => { notePage--; Refresh(); });
@@ -255,7 +257,7 @@ namespace Workerborn
                 for (int row = 0; row < storyButtons.Length; row++)
                 {
                     int storyRow = row;
-                    var button = VillageUiElements.Button(Hud, panel, "Resident story", 504, 78 + 74 * row, 81, 36);
+                    var button = VillageUiElements.Button(Hud, panel, "Resident story", 504, 142 + 63 * row, 81, 36);
                     button.Bind("이야기", () => { selectedNeighbour = pages.StoryRows[storyRow]; Refresh(); });
                     storyButtons[row] = button;
                 }
@@ -306,24 +308,58 @@ namespace Workerborn
 
         private void BuildSystem()
         {
-            var root=panels[(int)Tab.System];
-            system=Embedded<SystemWindowView>("system",root,6f,0f,270f,560f);
-            settings=Embedded<SettingsWindowView>("settings",root,280f,0f,574f,530f);
-            var quit=VillageUiElements.Button(Hud,root,"Quit application",280f,492f,574f,42f);
-            quit.Bind("게임 종료", () => quit.Bind(Locale.Text("저장하고 게임 종료"), () =>
+            var root = panels[(int)Tab.System];
+            system = Embedded<SystemWindowView>("system", root, 0, 0, 216, 574);
+            settings = Embedded<SettingsWindowView>("settings", root, 228, 0, 686, 574);
+            var box = VillageUiElements.Panel("System information", root, 926, 0, 242, 574, Color.white);
+            VillageUiElements.Bubble(box, Hud.Library);
+            string[] labels = { "참가자", "가이드", "크레딧" };
+            for (int i = 0; i < labels.Length; i++)
             {
-                if (Game.SaveGame(true)) Application.Quit();
-            }));
-            var box=VillageUiElements.Panel("System information",root,862f,0f,304f,570f,new Color(.90f,.84f,.68f));
-            string[] labels={"참가자","가이드","크레딧"};
-            for(int i=0;i<labels.Length;i++)
-            {
-                int index=i;
-                var button=VillageUiElements.Button(Hud,box.transform,labels[i],6f+i*98f,12f,94f,34f);
-                button.Bind(labels[i],()=>{infoPage=index;RefreshInformation();});
+                int index = i;
+                var button = infoTabs[i] = VillageUiElements.Button(Hud, box.transform, labels[i], 10 + i * 75, 12, 72, 35);
+                var caption = button.GetComponentInChildren<TMP_Text>(true);
+                caption.fontSizeMax = 16;
+                button.Bind(labels[i], () =>
+                {
+                    infoPage = index;
+                    informationScroll.StopMovement();
+                    information.rectTransform.anchoredPosition = Vector2.zero;
+                    RefreshInformation();
+                });
             }
-            information=VillageUiElements.Label("Information",box.transform,style,14f,60f,276f,496f,16f,Ink,wrap:true);
-            information.richText=false;
+            playerSummary = VillageUiElements.Rect("Player summary", box.transform, 13, 59, 216, 218);
+            TrailArt.Icon(playerSummary, "Star", 0, 6, 26);
+            playerName = Field("Current player", 33, 4, 32, 19);
+            playerLife = Field("Current life", 0, 38, 32, 16);
+            RuleAt(79);
+            TrailArt.Icon(playerSummary, "Map", 0, 96, 26);
+            areaTitle = Field("Location", 33, 93, 32, 18);
+            placeName = Field("Area name", 0, 128, 37, 16);
+            RuleAt(174);
+            rosterTitle = Field("Player count", 0, 184, 32, 18);
+
+            TMP_Text Field(string name, int x, int y, int height, int size)
+            {
+                var field = VillageUiElements.Label(name, playerSummary, style, x, y, 216 - x, height, size, Ink, TextAlignmentOptions.Left);
+                field.richText = false;
+                field.enableAutoSizing = true;
+                field.fontSizeMin = 13;
+                field.fontSizeMax = size;
+                field.overflowMode = TextOverflowModes.Ellipsis;
+                return field;
+            }
+            void RuleAt(int y) => VillageUiElements.Panel("Rule", playerSummary, 0, y, 216, 1, Rule, false);
+
+            var viewport = VillageUiElements.Panel("Information viewport", box.transform, 13, 59, 216, 500, Color.clear);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var scroll = informationScroll = viewport.gameObject.AddComponent<ScrollRect>();
+            information = VillageUiElements.Label("Information", viewport.transform, style, 0, 0, 216, 500, 16, Ink, wrap:true);
+            information.richText = false;
+            scroll.content = information.rectTransform;
+            scroll.viewport = viewport.rectTransform;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
             Locale.BindLabels(root.gameObject);
         }
 
@@ -342,13 +378,34 @@ namespace Workerborn
 
         private void RefreshInformation()
         {
-            if(information==null)return;
+            if (information == null) return;
+            system.RefreshSession();
+            for (int i = 0; i < infoTabs.Length; i++)
+                infoTabs[i].ShowTab(i == infoPage, Hud.Library.activeTab);
+            bool players = infoPage == 0;
+            playerSummary.gameObject.SetActive(players);
+            float offset = players ? playerSummary.sizeDelta.y : 0;
+            if (informationScroll.viewport.sizeDelta.y != 500 - offset)
+                VillageUiElements.Place(informationScroll.viewport, 13, 59 + offset, 216, 500 - offset);
+            var names = players ? Game.PresentPlayerNames() : null;
+            if (players)
+            {
+                var state = Game.State;
+                playerName.text = $"Lv.{state.Level}   {Game.LegendPlayerName}";
+                playerLife.text = Locale.English ? $"Life {state.Life}   ·   Day {state.LifeDay}"
+                    : $"{state.Era}시대  ·  {state.Life}번째 생  ·  {state.LifeDay}일째";
+                areaTitle.text = Locale.English ? "Location" : "현재 위치";
+                placeName.text = Game.CurrentArea.Name;
+                rosterTitle.text = Locale.English ? $"Players online   {names.Length}" : $"현재 입장 인원   {names.Length}명";
+            }
             information.text=infoPage switch
             {
-                0=>Locale.Text(Game.SessionName)+(Locale.English ? "\n\nPlayers online " : "\n\n현재 입장 인원 ")+Game.PresentPlayerNames().Length+(Locale.English ? "\n\n" : "명\n\n")+string.Join("\n",Game.PresentPlayerNames()),
+                0=>string.Join("\n", names),
                 1=>ControlGuide(),
                 _=>"Workerborn\n\n게임 디자인 및 제작: Workerborn 프로젝트\n\n사용 에셋\nP09 Modular Humanoid\nSynty Polygon Nature\nPureNature Meadows\nMagica Cloth 2\nlilToon\nCOZY Weather\nFlat Kit\n\nPowered by Unity"
             };
+            float height = information.GetPreferredValues(information.text, 216, 10000).y;
+            information.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(500 - offset, height + 6));
         }
         private static string ControlGuide()
         {
@@ -398,7 +455,8 @@ namespace Workerborn
             if (Game == null || !IsOpen)
                 return;
             Fit();
-            if (Selected == Tab.System && infoPage != 2 && Time.unscaledTime >= nextInfoRefresh)
+            Confirmation?.Fit();
+            if (Selected == Tab.System && Time.unscaledTime >= nextInfoRefresh)
             {
                 nextInfoRefresh = Time.unscaledTime + 1f;
                 RefreshInformation();
@@ -441,7 +499,8 @@ namespace Workerborn
             }
             private readonly VillagePrototype game;
             private readonly VillageHud hud;
-            private readonly TMP_Text template, ap, name, rankLabel, description;
+            private readonly TMP_Text template, ap, name, rankLabel, description, skillCount, emptySkills;
+            private readonly GameObject rankDetails;
             private readonly RectTransform grid, fill, preview;
             private readonly Image detailIcon;
             private readonly UiActionView step, grade, maximum, use;
@@ -467,7 +526,7 @@ namespace Workerborn
             {
                 this.game=game;this.hud=hud;template=style;
                 var list=VillageUiElements.Panel("Skill library",parent,x,0f,432f,574f,new Color32(237, 222, 189, 255));
-                VillageUiElements.Label("Skill header",list.transform,style,12f,8f,410f,28f,22f,Ink).text="스킬";
+                skillCount = VillageUiElements.Label("Skill header",list.transform,style,12f,8f,290f,28f,22f,Ink);
                 var crystal = TrailArt.Icon(list.transform, "Ability", 322, 10, 24);
                 crystal.raycastTarget = true;
                 TrailArt.Hint(crystal, TrailArt.AbilityHint);
@@ -483,22 +542,25 @@ namespace Workerborn
                 {
                     int value=i;
                     filters[i]=VillageUiElements.Button(hud,list.transform,labels[i],10f+i*104f,44f,100f,34f);
-                    filters[i].Bind(labels[i],()=>{category=value;selected=null;previewRank=0;Refresh();});
+                    filters[i].Bind(labels[i],()=>{category=value;selected=null;previewRank=0;grid.anchoredPosition=Vector2.zero;Refresh();});
                 }
                 var viewport=VillageUiElements.Panel("Skill viewport",list.transform,10f,90f,412f,474f,new Color(.12f,.19f,.23f,.15f));
                 viewport.gameObject.AddComponent<RectMask2D>();
                 grid=VillageUiElements.Rect("Learned skills",viewport.transform,0,0,412,474);
+                JournalIllustration.Place(grid, JournalScene.Training, 6, 6, 400, 116);
+                emptySkills = VillageUiElements.Label("No skills", grid, style, 20, 163, 372, 110, 18, Slate, TextAlignmentOptions.Center, true);
                 var scroll=list.gameObject.AddComponent<ScrollRect>();scroll.viewport=viewport.rectTransform;scroll.content=grid;scroll.horizontal=false;scroll.vertical=true;scroll.movementType=ScrollRect.MovementType.Clamped;
                 var detail=VillageUiElements.Panel("Skill description",parent,x+444f,0f,372f,574f,new Color32(237, 222, 189, 255));
                 detailIcon=VillageUiElements.Panel("Selected skill icon",detail.transform,16f,16f,62f,62f,Color.white,false);
                 detailIcon.preserveAspect=true;
                 name=VillageUiElements.Label("Skill name",detail.transform,style,90f,17f,267f,34f,22f,Ink);
-                rankLabel=VillageUiElements.Label("Rank",detail.transform,style,16f,91f,340f,22f,17f,Ink,TextAlignmentOptions.Center);
-                var bar=VillageUiElements.Panel("Rank bar",detail.transform,16f,119f,340f,25f,new Color(.12f,.19f,.26f));
+                rankDetails = VillageUiElements.Rect("Rank details", detail.transform, 0, 0, 372, 170).gameObject;
+                rankLabel=VillageUiElements.Label("Rank",rankDetails.transform,style,16f,91f,340f,22f,17f,Ink,TextAlignmentOptions.Center);
+                var bar=VillageUiElements.Panel("Rank bar",rankDetails.transform,16f,119f,340f,25f,new Color(.12f,.19f,.26f));
                 fill=Fill("Rank fill",bar.transform,new Color(.16f,.54f,.48f));
                 preview=Fill("Rank preview",bar.transform,new Color(.91f,.69f,.31f,.85f));
-                VillageUiElements.Label("Rank minimum",detail.transform,style,16f,147f,80f,20f,13f,Ink).text="0";
-                VillageUiElements.Label("Rank maximum",detail.transform,style,276f,147f,80f,20f,13f,Ink,TextAlignmentOptions.TopRight).text="100";
+                VillageUiElements.Label("Rank minimum",rankDetails.transform,style,16f,147f,80f,20f,13f,Ink).text="0";
+                VillageUiElements.Label("Rank maximum",rankDetails.transform,style,276f,147f,80f,20f,13f,Ink,TextAlignmentOptions.TopRight).text="100";
                 step=Make("Advance",177f,()=>game.UpgradeSkill(selected.Value),()=>game.State.RankOf(selected.Value)+1);
                 grade=Make("Advance grade",221f,()=>game.UpgradeSkillToNextGrade(selected.Value),()=>game.State.NextSkillGradeRankFor(selected.Value));
                 maximum=Make("Advance maximum",265f,()=>game.UpgradeSkillToMaximum(selected.Value),()=>game.State.AffordableSkillRankFor(selected.Value));
@@ -547,7 +609,7 @@ namespace Workerborn
                     cell.Drag.Skill=skill;
                     cell.Drag.enabled=SkillProgression.CanActivate(skill)&&!state.AwaitingIncarnation;
                     cell.Back.gameObject.SetActive(true);
-                    VillageUiElements.Place(cell.Back.rectTransform,4f+(index%3)*136f,4f+(index/3)*104f,130f,98f);
+                    VillageUiElements.Place(cell.Back.rectTransform,4f+(index%3)*136f,133f+(index/3)*104f,130f,98f);
                     cell.Name.text=state.Rules.Skill(skill).Name;
                     cell.Rank.text=SkillProgression.RankLabel(state.RankOf(skill));
                     cell.Icon.sprite=game.Settings.FindSkill(skill)?.Icon;
@@ -556,7 +618,10 @@ namespace Workerborn
                     index++;
                 }
                 for(int i=index;i<cells.Count;i++)cells[i].Back.gameObject.SetActive(false);
-                grid.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,Mathf.Max(474f,Mathf.CeilToInt(index/3f)*104f+8f));
+                grid.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,Mathf.Max(474f,Mathf.CeilToInt(index/3f)*104f+137f));
+                skillCount.text = Locale.English ? $"Skills   {index}" : $"스킬   {index}";
+                emptySkills.gameObject.SetActive(index == 0);
+                emptySkills.text = Locale.English ? "No skills learned in this category." : "이 분류에서 아직 배운 스킬이 없습니다.";
                 if(!selectionVisible){selected=index>0?cells[0].Skill:(SkillId?)null;previewRank=0;}
                 for (int i = 0; i < index; i++)
                 {
@@ -565,10 +630,16 @@ namespace Workerborn
                     cell.Back.overrideSprite = active ? hud.Library.activeTab : null;
                     cell.Name.color = cell.Rank.color = active ? Ink : Color.white;
                 }
+                rankDetails.SetActive(selected.HasValue);
+                VillageUiElements.Place(name.rectTransform, selected.HasValue ? 90 : 18, 17, selected.HasValue ? 267 : 336, 34);
+                VillageUiElements.Place(description.rectTransform, 16, selected.HasValue ? 360 : 72, 340, selected.HasValue ? 200 : 462);
                 if(!selected.HasValue)
                 {
-                    name.text="습득한 스킬 없음";detailIcon.enabled=false;
-                    rankLabel.text="";description.text="스킬을 배우면 이곳에 표시됩니다.";
+                    name.text = Locale.English ? "Learning skills" : "스킬 배우기";
+                    detailIcon.enabled = false;
+                    description.text = Locale.English
+                        ? "Read a skill book from your inventory to learn a new skill.\n\nSpend AP to increase its rank. Drag an active skill to your shortcut bar to use it."
+                        : "소지품에서 스킬 교본을 사용하면 새 스킬을 배울 수 있습니다.\n\n배운 스킬은 AP를 사용해 승급할 수 있습니다. 사용 가능한 스킬은 아이콘을 단축키 칸에 끌어 놓으세요.";
                     step.gameObject.SetActive(false);grade.gameObject.SetActive(false);maximum.gameObject.SetActive(false);
                     use.gameObject.SetActive(false);RefreshBar();return;
                 }
@@ -624,20 +695,33 @@ namespace Workerborn
             private readonly VillagePrototype game;
             private readonly VillageHud hud;
             private readonly RectTransform content;
+            private readonly TMP_Text activeCount, emptyQuests;
+            private const float ViewHeight = 396;
             private readonly List<QuestProgress> progress=new List<QuestProgress>();
             private readonly List<Row> rows=new List<Row>();
             internal QuestList(VillagePrototype game,VillageHud hud,TMP_Text style,Transform parent)
             {
                 this.game=game;this.hud=hud;
                 var root=VillageUiElements.Panel("Quest list",parent,0,0,402,574,new Color32(237, 222, 189, 255));
-                VillageUiElements.Label("Quest header",root.transform,style,10,6,380,30,22,Ink).text="퀘스트";
-                var viewport=VillageUiElements.Panel("Quest viewport",root.transform,10,42,382,520,new Color(.12f,.19f,.23f,.12f));
-                viewport.gameObject.AddComponent<RectMask2D>();content=VillageUiElements.Rect("Quests",viewport.transform,0,0,382,520);
+                JournalIllustration.Place(root.transform, JournalScene.Trail, 13, 13, 376, 104);
+                VillageUiElements.Label("Quest header", root.transform, style, 13, 126, 174, 32, 22, Ink, TextAlignmentOptions.Left).text = Locale.Text("퀘스트");
+                activeCount = VillageUiElements.Label("Quest count", root.transform, style, 183, 126, 204, 32, 16, Slate, TextAlignmentOptions.Right);
+                var viewport = VillageUiElements.Panel("Quest viewport", root.transform, 10, 166, 382, ViewHeight, new Color(.12f,.19f,.23f,.12f));
+                viewport.gameObject.AddComponent<RectMask2D>();
+                content = VillageUiElements.Rect("Quests", viewport.transform, 0, 0, 382, ViewHeight);
+                emptyQuests = VillageUiElements.Label("Empty quests", content, style, 16, 64, 350, 108, 17, Slate, TextAlignmentOptions.Center, true);
                 var scroll=root.gameObject.AddComponent<ScrollRect>();scroll.content=content;scroll.viewport=viewport.rectTransform;scroll.horizontal=false;scroll.movementType=ScrollRect.MovementType.Clamped;
             }
             internal void Refresh()
             {
                 game.ReadQuestProgress(progress);
+                int active = 0;
+                foreach (var quest in progress)
+                    if (quest.Status == QuestProgressStatus.Active) active++;
+                activeCount.text = Locale.English ? $"{active} active" : $"진행 중  {active}건";
+                emptyQuests.gameObject.SetActive(progress.Count == 0);
+                emptyQuests.text = Locale.English ? "No quests recorded yet. Talk to the villagers to find work."
+                    : "아직 기록된 퀘스트가 없습니다.\n마을 사람들과 이야기를 나눠 보세요.";
                 progress.Sort((a,b)=>a.Status==b.Status?b.Importance.CompareTo(a.Importance):a.Status.CompareTo(b.Status));
                 float y=0;
                 for(int i=0;i<progress.Count;i++)
@@ -662,7 +746,7 @@ namespace Workerborn
                     VillageUiElements.Place(row.Root,0,y,382,height);y+=height+6;
                 }
                 for(int i=progress.Count;i<rows.Count;i++)rows[i].Root.gameObject.SetActive(false);
-                content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,Mathf.Max(520f,y));
+                content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,Mathf.Max(ViewHeight,y));
             }
         }
 

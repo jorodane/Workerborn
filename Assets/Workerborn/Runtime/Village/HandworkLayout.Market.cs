@@ -30,8 +30,8 @@ namespace Workerborn
             page = Math.Clamp(page, 0, count - 1);
             Bar(0, 0, 610, 574, 0xf7f1dfff);
             Bar(0, 0, 610, 4, Teal);
-            Text("만난 사람들", 24, 14, 292, 38, 23, InkBlue, -1);
-            Text($"{known}명", 420, 14, 162, 38, 18, Teal, 1);
+            Text("만난 사람들", 332, 24, 254, 38, 23, InkBlue, -1);
+            Text($"{known}명", 332, 65, 254, 34, 18, Teal, -1);
             if (known == 0)
                 Text("이웃과 이야기를 나누며 알게 된 것들을 적어 두자.", 38, 221, 532, 83, 19, Quiet);
             int index = 0;
@@ -41,14 +41,14 @@ namespace Workerborn
                 if (!note.Known) continue;
                 int row = index++ - page * perPage;
                 if (row < 0 || row >= perPage) continue;
-                int y = 60 + 74 * row;
+                int y = 130 + 63 * row;
                 if (note.HasOrigin)
                 {
                     StoryRows[row] = i;
                     if (selected == i) OpenStory = i;
                 }
-                if (OpenStory == i) Bar(12, y, 586, 71, 0xffe6abff);
-                else if (note.Familiar) Bar(12, y, 586, 71, Leaf);
+                if (OpenStory == i) Bar(12, y, 586, 62, 0xffe6abff);
+                else if (note.Familiar) Bar(12, y, 586, 62, Leaf);
                 Bar(22, y, 564, 1, 0x84918d68);
                 Text(NeighbourNote.Name(i), 26, y + 6, 93, 29, 20, InkBlue, -1);
                 Art.Add(new Mark(Ink.Bond, 118, y + 8, 24, 24, White, note.Bond.ToString()));
@@ -61,7 +61,7 @@ namespace Workerborn
                     details = ItemCatalog.Get(favourite).Name;
                     Icon(favourite, 382, y + 3, 29);
                 }
-                Text(details, 26, y + 34, note.HasOrigin ? 467 : 558, 32, 17, Quiet, -1);
+                Text(details, 26, y + 32, note.HasOrigin ? 467 : 558, 28, 16, Quiet, -1);
                 if (i >= MarketState.People.Length) continue;
                 var person = MarketState.People[i];
                 if ((note.facts & 1) != 0) Icon(MarketState.Items[person.food], 382, y + 3, 29);

@@ -15043,6 +15043,7 @@ MonoBehaviour:
   roomsPanel: {fileID: 100127}
   serverPanel: {fileID: 100195}
   quitPanel: {fileID: 100219}
+  quitQuestion: {fileID: 100224}
   roomList: {fileID: 100176}
   address: {fileID: 100209}
   status: {fileID: 100562}

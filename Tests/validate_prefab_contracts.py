@@ -4,6 +4,7 @@ from functools import cache
 import json
 import re
 import sys
+import yaml
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'Tools'))
 from unity_asset_geometry import documents,GUIDS
@@ -197,6 +198,21 @@ for key in ('singlePlayer', 'multiplayer', 'options', 'quit', 'host', 'join'):
     assert GUIDS[states['m_SelectedSprite']['guid']] == skin / 'Brass.png'
     assert GUIDS[states['m_PressedSprite']['guid']] == skin / 'Choice.png'
 assert all(menu_ref(menu[key])['m_IsActive']==0 for key in ('multiplayerPanel','roomsPanel','serverPanel','quitPanel'))
+assert '게임을 종료' in menu_ref(menu['quitQuestion'])['m_text']
+for key in ('confirmQuit', 'cancelQuit'):
+    assert 'm_OnClick' in menu_ref(menu[key])
+# All journal illustrations share one padded, named sprite atlas.
+atlas=CONTENT/'Resources/JournalScenes.png'
+sheet=yaml.safe_load(Path(str(atlas)+'.meta').read_text())['TextureImporter']
+names=['Training','Supplies','Trail','Moon','Kitchen','Village','Camp','Tools']
+assert atlas.read_bytes()[16:24] == bytes.fromhex('00000600 00000400')  # 1536 x 1024
+assert sheet['spriteMode']==2 and sheet['nPOTScale']==0
+sprites=sheet['spriteSheet']['sprites']
+assert [sprite['name'] for sprite in sprites] == names
+assert len({sprite['internalID'] for sprite in sprites}) == len(names)
+for i,sprite in enumerate(sprites):
+    assert sheet['spriteSheet']['nameFileIdTable'][sprite['name']] == sprite['internalID']
+    assert [sprite['rect'][key] for key in ('x','y','width','height')] == [4+i%2*768,772-i//2*256,760,248]
 prefs_path = ui/'Preferences.prefab'
 assert GUIDS[menu['preferences']['guid']] == prefs_path
 preferences = {row['_id']:body(row) for row in documents(prefs_path)}
@@ -208,7 +224,20 @@ for category in panel['categories']:
     menu_plate(preferences[button['m_TargetGraphic']['fileID']], 'Button')
 assert GUIDS[panel['actions']['guid']]==CONTENT/'Input/Workerborn.inputactions'
 assert all(preferences[panel['template']['fileID']][name]['fileID'] for name in ('first','second','decrease','increase','value'))
-assert any(body(row).get('preferences')==menu['preferences'] for row in documents(ui/'SettingsWindow.prefab'))
+for window,width in [('SystemWindow',216),('SettingsWindow',686)]:
+    parts={row['_id']:body(row) for row in documents(ui/(window+'.prefab'))}
+    root,=[part for part in parts.values() if part.get('m_Father',{}).get('fileID')==0]
+    assert root['m_SizeDelta']=={'x':width,'y':574}
+    view,=[part for part in parts.values() if 'windowId' in part]
+    if window == 'SystemWindow':
+        for key in ('save','load','quit','title','confirmLoad','cancelLoad'):
+            assert 'm_OnClick' in parts[view[key]['fileID']]
+        assert not parts[view['loadConfirmation']['fileID']]['m_IsActive']
+        assert '불러오시겠습니까' in parts[view['loadQuestion']['fileID']]['m_text']
+    else:
+        assert view['preferences']==menu['preferences']
+        holder=parts[view['holder']['fileID']]
+        assert holder['m_SizeDelta']=={'x':668,'y':460}
 setup,=menu_views('LaunchSetupView')
 assert setup['activeChoice'] == panel['activeChoice']
 for key in ('worldPanel', 'characterPanel', 'hostOptions', 'destinationPanel'):

@@ -26,7 +26,8 @@ namespace Workerborn
         private RectTransform[] equipmentIcons;
         private UiItemView[] equippedItems;
         private UiItemView fitting;
-        private RectTransform focus, destination;
+        private RectTransform focus, destination, capacityBar;
+        private TMP_Text capacity;
         private int proposed = -1;
         private InventoryEntry previous;
 
@@ -50,6 +51,12 @@ namespace Workerborn
         public override void Bind(VillagePrototype game, VillageHud hud)
         {
             base.Bind(game, hud);
+            JournalIllustration.Place(bag, JournalScene.Supplies, 17, 270, 204, 68);
+            VillageUiElements.Place(funds.rectTransform, 240, 264, 294, 25);
+            capacity = VillageUiElements.Label("Available slots", bag, funds, 240, 294, 294, 24, 16,
+                TrailArt.Ink, TextAlignmentOptions.Right);
+            var track = VillageUiElements.Panel("Bag capacity", bag, 240, 326, 294, 9, new Color32(206, 187, 146, 255), false);
+            capacityBar = VillageUiElements.Panel("Occupied slots", track.transform, 0, 0, 0, 9, TrailArt.Ink, false).rectTransform;
             equippedItems = new UiItemView[equipment.Length];
             foreach (var slot in equipment)
                 slot.Bind(hud, Hud.Library.InventoryCell.GetComponent<Image>().sprite);
@@ -69,8 +76,13 @@ namespace Workerborn
         public override void Refresh()
         {
             var inventory = Game.State.Inventory;
-            funds.text = $"소지금  {Game.State.Money} Gold";
+            funds.text = (Locale.English ? "Funds  " : "소지금  ") + $"{Game.State.Money:N0} Gold";
             int cells = inventory.Columns * inventory.Rows;
+            int used = 0;
+            foreach (var item in inventory.Entries)
+                used += item.Spec.Width * item.Spec.Height;
+            capacity.text = (Locale.English ? "Free slots   " : "남은 칸   ") + $"{cells - used} / {cells}";
+            capacityBar.sizeDelta = new Vector2(294f * used / cells, 9);
             while (cellLayer.childCount < cells)
                 Instantiate(Hud.Library.InventoryCell, cellLayer);
             for (int i = cellLayer.childCount - 1; i >= cells; i--)

@@ -42,6 +42,20 @@ namespace Workerborn.Tests
             Assert.That(rules.Kitchen.Valid, Is.True);
         }
 
+        [Test]
+        public void JournalAndKitchenPickerShareAmountsAndStepOrder()
+        {
+            var kitchen = Start().Rules.Kitchen;
+            var dish = kitchen.recipes[0];
+            string first = dish.IngredientLabel(kitchen, dish.ratios[0]);
+            string second = dish.IngredientLabel(kitchen, dish.ratios[1]);
+            Assert.That(first, Does.EndWith(" 1개"));
+            Assert.That(second, Is.EqualTo("물 300 mL"));
+            Assert.That(dish.NumberedSteps(), Is.EqualTo("1. 재료를 손질합니다.\n2. 재료를 넣고 천천히 저어 줍니다."));
+            dish.instructions = new[] { "물을 붓습니다.", "천천히 저어 줍니다." };
+            Assert.That(dish.Directions(kitchen), Is.EqualTo(first + "  ·  " + second + "\n\n1. 물을 붓습니다.\n2. 천천히 저어 줍니다."));
+        }
+
         private static VillageState Start()
         {
             var rules = CampaignStoryTests.FireRules();

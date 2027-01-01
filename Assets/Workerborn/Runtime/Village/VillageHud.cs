@@ -327,6 +327,12 @@ namespace Workerborn
             if (AppearanceUiConcealed || CharacterCreationFlow.BlocksGameplay || WorkerbornInput.Current == null || game == null ||
                 game.State.HasDepartedForIncarnation || game.IsWorldTransitioning)
                 return;
+            if (JournalConfirmation is { Visible: true } popup)
+            {
+                if (WorkerbornInput.Pressed("Gameplay/Cancel") || Gamepad.current?.buttonEast.wasPressedThisFrame == true)
+                    popup.Close();
+                return;
+            }
             if (CookingOpen)
             {
                 if (WorkerbornInput.Pressed("Gameplay/Cancel"))
@@ -763,8 +769,16 @@ namespace Workerborn
                 dragGhost.SetAsLastSibling();
         }
 
+        private MenuConfirmation JournalConfirmation => views.TryGetValue("journal", out var menu)
+            ? (menu as JournalWindowView)?.Confirmation : null;
+
         private bool CloseFocusedWindow()
         {
+            if (JournalConfirmation is { Visible: true } popup)
+            {
+                popup.Close();
+                return true;
+            }
             if (views.TryGetValue("worldcontext", out var menu) && menu.IsOpen)
             {
                 CloseWorldContext();

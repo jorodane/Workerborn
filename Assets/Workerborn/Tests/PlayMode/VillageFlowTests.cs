@@ -5495,10 +5495,14 @@ namespace Workerborn.Tests
                 Assert.That(clock.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "PM 04:40"), Is.True);
                 var menu = game.Hud.OpenWindow("settings");
                 var settings = menu.GetComponentInChildren<SettingsWindowView>();
+                Assert.That(settings.transform.localScale, Is.EqualTo(Vector3.one));
+                var sample = settings.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Settings example");
+                Assert.That(sample.text, Does.Contain("PM 09:30"));
                 Assert.That(FindButton(settings, "12시간제").interactable, Is.True);
                 FindButton(settings, "24시간제").onClick.Invoke();
                 yield return null;
                 Assert.That(PlayerPrefs.GetInt(key), Is.EqualTo(1));
+                Assert.That(sample.text, Does.Contain("21:30"));
                 Assert.That(clock.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "16:40"), Is.True);
                 Assert.That(game.State.Minute, Is.EqualTo(1000f).Within(5f));
             }
@@ -5532,6 +5536,35 @@ namespace Workerborn.Tests
             yield return Until(() => !settings.gameObject.activeSelf, 1f);
             Assert.That(controls.alpha, Is.EqualTo(1f));
             Assert.That(controls.blocksRaycasts, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator JournalArtAndQuitConfirmationKeepTheCurrentPage()
+        {
+            var journal = (JournalWindowView)game.Hud.OpenWindow("character");
+            yield return null;
+            var tabs = new[] { JournalWindowView.Tab.Character, JournalWindowView.Tab.Inventory, JournalWindowView.Tab.Map,
+                JournalWindowView.Tab.Progress, JournalWindowView.Tab.Recipes, JournalWindowView.Tab.Neighbours, JournalWindowView.Tab.System };
+            var pictures = new[] { "Training", "Supplies", "Trail", "Moon", "Kitchen", "Village", "Camp" };
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                journal.Select(tabs[i]);
+                Assert.That(journal.GetComponentsInChildren<Image>().Any(image => image.sprite != null &&
+                    image.sprite.name == pictures[i] && !image.raycastTarget), Is.True, pictures[i]);
+            }
+            var settings = journal.GetComponentInChildren<SettingsWindowView>();
+            FindButton(settings, "오디오").onClick.Invoke();
+            var quit = FindButton(journal, "게임 종료");
+            quit.onClick.Invoke();
+            Assert.That(journal.Confirmation.Visible, Is.True);
+            Assert.That(quit.IsInteractable(), Is.False);
+            Assert.That(FindButton(journal, "저장하고 게임 종료").IsInteractable(), Is.True);
+            journal.Cycle(1, false);
+            Assert.That(journal.Selected, Is.EqualTo(JournalWindowView.Tab.System));
+            FindButton(journal, "취소").onClick.Invoke();
+            Assert.That(journal.Confirmation.Visible, Is.False);
+            Assert.That(quit.IsInteractable(), Is.True);
+            Assert.That(settings.GetComponentsInChildren<PreferenceRowView>().Length, Is.EqualTo(7));
         }
 
         [UnityTest]

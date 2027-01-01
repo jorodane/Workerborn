@@ -156,7 +156,8 @@ namespace Workerborn
                         if (RectTransformUtility.RectangleContainsScreenPoint(inventory.ItemViewport, point)) Consider(point);
                     }
             }
-            foreach (var button in root.GetComponentsInChildren<Selectable>()) Consider(Center(button.transform));
+            foreach (var button in root.GetComponentsInChildren<Selectable>())
+                if (button.IsInteractable()) Consider(Center(button.transform));
             foreach (var slot in root.GetComponentsInChildren<EquipmentSlotPointer>()) Consider(Center(slot.transform));
             return next;
 
