@@ -99,6 +99,9 @@ assert len(view['equipmentIcons'])==len(ptrs)==11
 rects=[]
 for p, icon in zip(ptrs,view['equipmentIcons']):
     go=docs[p['m_GameObject']['fileID']]['GameObject']
+    # All equipment buttons share the same sliced frame, regardless of slot size.
+    images = [docs[c['component']['fileID']].get('MonoBehaviour', {}) for c in go['m_Component']]
+    assert [i['m_PixelsPerUnitMultiplier'] for i in images if 'm_PixelsPerUnitMultiplier' in i] == [1], go['m_Name']
     rect_id=go['m_Component'][0]['component']['fileID']
     rect=docs[rect_id]['RectTransform']
     assert docs[icon['fileID']]['RectTransform']['m_Father']['fileID']==rect_id

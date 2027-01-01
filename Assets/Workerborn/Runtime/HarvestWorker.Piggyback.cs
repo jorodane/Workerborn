@@ -420,7 +420,7 @@ namespace Workerborn
                 else LeavePiggyback();
                 return true;
             }
-            if (RidingPerson && IsLocallyControlled && !village.MovementBlocked &&
+            if (RidingPerson && IsLocallyControlled && !village.MovementBlocked && village.Hud?.JournalOpen != true &&
                 (WorkerbornInput.Move.sqrMagnitude > .001f ||
                  WorkerbornInput.Pressed("Gameplay/Sit") && !VillageHud.IsTextInputFocused))
                 LeavePiggyback();

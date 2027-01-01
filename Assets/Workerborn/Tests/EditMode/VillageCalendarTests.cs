@@ -177,6 +177,27 @@ namespace Workerborn.Tests
             Assert.That(calendar.DateAt(calendar.MonthStart(2, 1)).Title, Is.EqualTo("2년 사윈 1일"));
         }
 
+        [TestCase(VillageSeason.Samhain, 8)]
+        [TestCase(VillageSeason.Imbolc, 1)]
+        [TestCase(VillageSeason.Beltane, 10)]
+        [TestCase(VillageSeason.Lughnasadh, 15)]
+        public void JournalFortnightsRoundTripWorldDaysAcrossYearBoundaries(VillageSeason start, int firstDay)
+        {
+            var calendar = new SeasonalCalendarRules { startingSeason = start, startingDayOfSeason = firstDay };
+            var today = calendar.DateAt(1);
+            Assert.That(calendar.SeasonStart(today.Year, today.Season), Is.EqualTo(2 - firstDay));
+            Assert.That(VillageDate.InFortnight(-1, 1).Title, Is.EqualTo("1년 사윈 1일"));
+            for (int day = 1; day <= calendar.DaysPerYear * 2; ++day)
+            {
+                var date = calendar.DateAt(day);
+                var selected = VillageDate.InFortnight(date.FortnightIndex, date.DayOfFortnight);
+                Assert.That(selected.Title, Is.EqualTo(date.Title));
+                Assert.That(calendar.SeasonStart(selected.Year, selected.Season) + selected.DayOfFortnight - 1, Is.EqualTo(day));
+                var next = VillageDate.InFortnight(date.FortnightIndex + 1, date.DayOfFortnight);
+                Assert.That(next.Title, Is.EqualTo(calendar.DateAt(day + SeasonalCalendarRules.BrightDays).Title));
+            }
+        }
+
         [Test]
         public void FortnightWorkAndRestMasksRestartInBothHalvesOfEveryMonth()
         {

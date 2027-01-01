@@ -436,7 +436,7 @@ namespace Workerborn
             if (village != null && !village.IsAppearanceEditing && village.Hud.WorldActionsLocked && !followingDialogue && dialogueDoor == null &&
                 (Action is not (WorkerAction.Idle or WorkerAction.Sitting) || IsEating && !village.Hud.CookingOpen))
                 Cancel();
-            if (WorkerbornInput.Pressed("Gameplay/Sit") && village?.Hud?.ConsumesSitInput != true)
+            if (WorkerbornInput.Pressed("Gameplay/Sit") && village?.Hud?.JournalOpen != true && village?.Hud?.ConsumesSitInput != true)
                 ToggleSitOrRide();
             UpdateManualMovement();
             UpdateNearbyCollection();
@@ -558,7 +558,8 @@ namespace Workerborn
 
         private bool UpdateManualMovement()
         {
-            Vector2 input = village?.MovementBlocked == true && !CanWalkAwayFromTrade ? Vector2.zero : WorkerbornInput.Move;
+            Vector2 input = village?.Hud?.JournalOpen == true || village?.MovementBlocked == true && !CanWalkAwayFromTrade
+                ? Vector2.zero : WorkerbornInput.Move;
             if (input.sqrMagnitude < .001f)
             {
                 if (manualMoving)
@@ -682,7 +683,7 @@ namespace Workerborn
         private void UpdateNearbyCollection()
         {
             const string action = "Gameplay/CollectNearby";
-            if (!AcceptsGroundItemCommands || !WorkerbornInput.Held(action))
+            if (village?.Hud?.JournalOpen == true || !AcceptsGroundItemCommands || !WorkerbornInput.Held(action))
             {
                 ResetCollectHold();
                 return;

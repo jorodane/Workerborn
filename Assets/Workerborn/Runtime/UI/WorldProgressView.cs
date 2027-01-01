@@ -17,7 +17,12 @@ namespace Workerborn
         private readonly VillagePrototype game;
         private readonly TMP_Text style, empty, status, title, condition, unlocks, rewardHint;
         private readonly RectTransform events, rewards;
-        private readonly Transform info;
+        private readonly Transform info, dayInfo;
+        private readonly TMP_Text dateTitle, dayText, calendarMode;
+        private readonly JournalCalendar calendar;
+        private readonly HashSet<int> recordedDays = new();
+        private int shownDay = -1;
+        private bool rebuild = true;
         private readonly List<(WorldMilestone milestone, Image background, TMP_Text state)> rows = new();
         private readonly List<(Image icon, TMP_Text label, TMP_Text method, TMP_Text state)> rewardRows = new();
         private WorldMilestone selected;
@@ -28,9 +33,19 @@ namespace Workerborn
             this.style = style;
             var list = Panel("Milestones", parent, 0, 0, 472, 574, new Color(.9f, .85f, .73f)).transform;
             Text(list, "Overview", 18, 13, 290, 32, 22).text = "세계 일지";
-            events = ScrollArea(list, "Events", 12, 64, 448, 484);
+            var toggle = VillageUiElements.Button(game.Hud, list, "Change journal view", 325, 10, 135, 36);
+            toggle.Bind("목록 보기", ToggleMode);
+            calendarMode = toggle.GetComponentInChildren<TMP_Text>(true);
+            calendar = new JournalCalendar(game, style, list, ChangeDate);
+            events = ScrollArea(list, "Events", 12, 346, 448, 216);
             empty = Text(events, "No events", 16, 22, 410, 56, 17);
             empty.text = "아직 기록된 이야기가 없다.";
+            dayInfo = Panel("Day overview", parent, 486, 0, 682, 574, Paper).transform;
+            TrailArt.Icon(dayInfo, "Journal", 24, 23, 50);
+            dateTitle = Text(dayInfo, "Journal date", 90, 23, 564, 50, 26);
+            Panel("Divider", dayInfo, 26, 94, 630, 2, new Color(0, 0, 0, .12f), false);
+            dayText = Text(dayInfo, "Day schedule", 26, 118, 630, 414, 20);
+            dayText.alignment = TextAlignmentOptions.TopLeft;
             info = Panel("Milestone details", parent, 486, 0, 682, 574, Paper).transform;
             status = Text(info, "Category and state", 26, 18, 628, 28, 17);
             title = Text(info, "Milestone title", 26, 49, 628, 66, 26);
@@ -62,6 +77,25 @@ namespace Workerborn
             return scroll.content;
         }
 
+        private void ToggleMode()
+        {
+            calendar.SetVisible(!calendar.Visible);
+            calendarMode.text = calendar.Visible ? "목록 보기" : "달력 보기";
+            var viewport = (RectTransform)events.parent;
+            Place(viewport, 12, calendar.Visible ? 346 : 60, 448, calendar.Visible ? 216 : 502);
+            ChangeDate();
+        }
+
+        private void ChangeDate()
+        {
+            selected = null;
+            events.GetComponentInParent<ScrollRect>(true).StopMovement();
+            rewards.GetComponentInParent<ScrollRect>(true).StopMovement();
+            events.anchoredPosition = rewards.anchoredPosition = Vector2.zero;
+            rebuild = true;
+            Refresh();
+        }
+
         private void Rebuild(WorldMilestone[] recorded)
         {
             foreach (Transform child in events)
@@ -74,6 +108,17 @@ namespace Workerborn
             if (!recorded.Contains(selected))
                 selected = null;
             float y = 0f;
+            if (calendar.Visible && recorded.Length > 0 && !string.IsNullOrEmpty(calendar.Schedule))
+            {
+                var schedule = Text(events, "Calendar events", 6, 0, 432, 40, 16);
+                schedule.text = calendar.Schedule;
+                schedule.color = Teal;
+                float h = schedule.GetPreferredValues(schedule.text, 432, 1000).y + 10;
+                schedule.rectTransform.sizeDelta = new Vector2(432, h);
+                y += h;
+            }
+            empty.rectTransform.anchoredPosition = new Vector2(6, -y);
+            empty.text = calendar.Visible ? "책 아이콘이 있는 날을 선택하면 그날의 기록을 볼 수 있습니다." : "아직 기록된 이야기가 없습니다.";
             foreach (var category in recorded.GroupBy(m => m.category))
             {
                 Text(events, "Category", 6, y, 432, 32, 16).text = category.Key;
@@ -97,19 +142,43 @@ namespace Workerborn
                 }
                 y += 8;
             }
-            events.sizeDelta = new Vector2(448, Mathf.Max(484, y));
+            events.sizeDelta = new Vector2(448, Mathf.Max(((RectTransform)events.parent).rect.height, y + (selected == null ? 56 : 0)));
         }
 
         internal void Refresh()
         {
             var player = game.State;
             var recorded = player.Rules.WorldProgress.Where(m => m.Recorded(player)).ToArray();
-            if (rows.Count != recorded.Length || rows.Any(r => !recorded.Contains(r.milestone)))
+            var days = new HashSet<int>(recorded.Select(m => player.RecordedDay(m.id)).Where(d => d > 0));
+            if (rebuild || shownDay != player.Day || !days.SetEquals(recordedDays))
+            {
+                recordedDays.Clear();
+                recordedDays.UnionWith(days);
+                shownDay = player.Day;
+                calendar.Refresh(recordedDays);
+                rebuild = true;
+            }
+            // Older saves may have reached a milestone without recording a date.
+            // Retain it in the list without assigning it to a fictional day.
+            if (calendar.Visible)
+                recorded = recorded.Where(m => calendar.SelectedDay > 0 && player.RecordedDay(m.id) == calendar.SelectedDay).ToArray();
+            if (rebuild || rows.Count != recorded.Length || rows.Any(r => !recorded.Contains(r.milestone)))
+            {
                 Rebuild(recorded);
-            empty.gameObject.SetActive(selected == null);
+                rebuild = false;
+            }
+            empty.gameObject.SetActive(selected == null && calendar.Visible && recordedDays.Count != 0);
             info.gameObject.SetActive(selected != null);
+            dayInfo.gameObject.SetActive(selected == null);
             if (selected == null)
+            {
+                dateTitle.text = calendar.Visible ? calendar.DateTitle : "세계 일지";
+                dayText.text = !calendar.Visible ? "아직 기록된 이야기가 없습니다." :
+                    !string.IsNullOrEmpty(calendar.Schedule) ? calendar.Schedule :
+                    calendar.SelectedDay < 1 ? "이 세계의 첫 기록 이전입니다." :
+                    calendar.SelectedDay > player.Day ? "알려진 일정이 없습니다." : "이날의 기록과 일정이 없습니다.";
                 return;
+            }
             foreach (var row in rows)
             {
                 row.background.color = row.milestone == selected ? Selected : Paper;
@@ -117,7 +186,7 @@ namespace Workerborn
                 row.state.color = Teal;
             }
             int day = player.RecordedDay(selected.id);
-            status.text = selected.category + "   ·   " + player.Rules.Calendar.DateAt(day == 0 ? player.Day : day).Title;
+            status.text = selected.category + "   ·   " + (day > 0 ? player.Rules.Calendar.DateAt(day).Title : "날짜 미상");
             status.color = Teal;
             title.text = selected.title;
             condition.text = selected.condition;

@@ -1473,6 +1473,8 @@ namespace Workerborn.Tests
                 journal.GetComponentsInChildren<Button>().Single(button => button.name == filter).onClick.Invoke();
             journal.Select(JournalWindowView.Tab.Progress);
             TMP_Text TextNamed(string id) => journal.GetComponentsInChildren<TMP_Text>().Single(text => text.name == id);
+            Assert.That(TextNamed("Selected date").text, Does.StartWith(game.State.Date.Title));
+            journal.GetComponentsInChildren<Button>().Single(b => b.name == "Change journal view").onClick.Invoke();
             Assert.That(TextNamed("Milestone title").text, Does.Contain("적합한 장소"));
             Assert.That(TextNamed("Acquisition").text, Does.Contain("접속"));
             Assert.That(TextNamed("Reward").text, Does.Contain("점화"));

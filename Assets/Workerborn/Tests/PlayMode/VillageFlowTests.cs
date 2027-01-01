@@ -2242,13 +2242,27 @@ namespace Workerborn.Tests
             Assert.That(state.Day, Is.EqualTo(oldDay + 1));
             Assert.That(game.IsWorldTransitioning, Is.False);
 
-            var calendar = game.Hud.OpenWindow("calendar");
+            var journal = (JournalWindowView)game.Hud.OpenWindow("progress");
             yield return null;
-            var labels = calendar.GetComponentsInChildren<TMP_Text>();
-            Assert.That(labels.Any(label => label.text.Contains("밝은 보름")), Is.True);
-            Assert.That(labels.Any(label => label.text.Contains("어두운 보름")), Is.True);
-            Assert.That(calendar.GetComponentsInChildren<CalendarGlyph>(true).Length, Is.EqualTo(30));
-            Assert.That(FindButton(calendar, "다음 달"), Is.Not.Null);
+            var date = journal.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Selected date");
+            var heading = journal.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Fortnight heading");
+            Assert.That(date.text, Does.StartWith(state.Date.Title));
+            Assert.That(heading.text, Does.Contain(state.Date.FortnightName).And.Contain(state.Date.SeasonName));
+            Assert.That(journal.GetComponentsInChildren<CalendarGlyph>(true), Has.Length.EqualTo(15));
+            Assert.That(journal.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "현재 욕구"), Is.False);
+            var next = journal.GetComponentsInChildren<Button>().Single(b => b.name == "Next cycle");
+            string current = heading.text;
+            next.onClick.Invoke();
+            Assert.That(heading.text, Is.Not.EqualTo(current));
+            var future = state.Rules.Calendar.DateAt(state.Day + 15);
+            Assert.That(heading.text, Does.Contain(future.FortnightName).And.Contain(future.SeasonName));
+            Assert.That(journal.GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Milestone title"), Is.False);
+            FindButton(journal, "오늘").onClick.Invoke();
+            Assert.That(date.text, Does.StartWith(state.Date.Title));
+            FindButton(journal, "목록 보기").onClick.Invoke();
+            Assert.That(heading.gameObject.activeInHierarchy, Is.False);
+            FindButton(journal, "달력 보기").onClick.Invoke();
+            Assert.That(heading.gameObject.activeInHierarchy, Is.True);
         }
 
         [UnityTest]
@@ -2256,7 +2270,10 @@ namespace Workerborn.Tests
         {
             var clock = game.Hud.GetComponentInChildren<VillageClockView>();
             var clockGlyphs = clock.GetComponentsInChildren<CalendarGlyph>(true);
-            Assert.That(clockGlyphs.Length, Is.EqualTo(4));
+            Assert.That(clock.GetComponent<IPointerClickHandler>(), Is.Null);
+            Assert.That(clockGlyphs.Length, Is.EqualTo(6));
+            Assert.That(clockGlyphs.Any(glyph => glyph.name == "Hands"), Is.True);
+            Assert.That(clockGlyphs.Any(glyph => glyph.name == "Lunar shadow"), Is.True);
             var moon = clockGlyphs.Single(glyph => glyph.name == "Moon");
             Assert.That(clockGlyphs.Any(glyph => glyph.name == "Temperature"), Is.True);
 
@@ -2264,7 +2281,8 @@ namespace Workerborn.Tests
             RaycastMoon();
 
             var calendar = game.Hud.OpenWindow("calendar");
-            Assert.That(calendar.GetComponentsInChildren<CalendarGlyph>(true).Length, Is.EqualTo(30));
+            Assert.That(calendar, Is.TypeOf<JournalWindowView>());
+            Assert.That(calendar.GetComponentsInChildren<CalendarGlyph>(true).Length, Is.EqualTo(15));
             CheckGraphics(calendar.gameObject);
             yield return null;
             RaycastMoon();
@@ -2797,7 +2815,15 @@ namespace Workerborn.Tests
         public IEnumerator PlayerStatusCentersProgressAndLayersExcessFullness()
         {
             var status = UnityEngine.Object.FindFirstObjectByType<PlayerStatusView>();
-            var labels = status.GetComponentsInChildren<TMP_Text>().ToDictionary(label => label.name);
+            var labels = status.GetComponentsInChildren<TMP_Text>().Where(t => !t.transform.IsChildOf(status.transform.Find("Menu rail")))
+                .ToDictionary(label => label.name);
+            var gauge = status.transform.Find("Experience bar background");
+            foreach (string row in new[] { "Health bar", "Stamina bar background", "Fullness bar background" })
+            {
+                var meter = (RectTransform)status.transform.Find(row);
+                Assert.That(meter.position.x, Is.EqualTo(gauge.position.x).Within(.01f));
+                Assert.That(meter.rect.width, Is.EqualTo(((RectTransform)gauge).rect.width));
+            }
             var bars = status.GetComponentsInChildren<Image>().Where(i => !i.transform.IsChildOf(status.transform.Find("Menu rail")))
                 .ToDictionary(image => image.name);
             var state = game.State;
@@ -2927,7 +2953,10 @@ namespace Workerborn.Tests
                 game.Hud.CloseWindow("inventory");
                 yield return Until(() => !inventory.gameObject.activeInHierarchy, 1f);
                 var shiftButton = GameObject.Find("Toggle Shift shortcuts").GetComponent<Button>();
+                Assert.That(shiftButton.GetComponent<UiHoverHint>().Caption, Is.EqualTo("보조 단축키 고정"));
+                Assert.That(shiftButton.transform.Find("BankLock icon").GetComponent<Image>().sprite, Is.Not.Null);
                 shiftButton.onClick.Invoke();
+                Assert.That(shiftButton.GetComponent<UiHoverHint>().Caption, Is.EqualTo("보조 단축키 고정 해제"));
                 yield return Until(() => first.Binding == VillageState.ItemShortcutCount, 1f);
                 Assert.That(shiftRow.activeInHierarchy, Is.False);
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.LeftShift));
@@ -5587,6 +5616,8 @@ namespace Workerborn.Tests
             Assert.That(inventory.IsFloating, Is.False);
             var portrait = journal.GetComponentInChildren<EquipmentMirror>();
             Assert.That(portrait, Is.Not.Null);
+            Assert.That(portrait.GetComponent<UiHoverHint>(), Is.Null);
+            Assert.That(portrait.transform.Find("Rotation hint"), Is.Not.Null);
             Assert.That(journal.GetComponentInChildren<NpcPortrait>(), Is.Null);
             Assert.That(journal.Rect.rect.height, Is.LessThan(450));
             yield return null;
@@ -5621,6 +5652,97 @@ namespace Workerborn.Tests
             game.Hud.CloseWindow("inventory");
             Assert.That(game.Hud.InventoryOpen, Is.False);
             yield return Until(() => !portrait.isActiveAndEnabled, 1f);
+        }
+
+        [UnityTest]
+        public IEnumerator ControlGuideShowsPhysicalDirectionsAndIndependentKeyPresses()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                yield return null;
+                var guide = game.Hud.transform.Find("Normal HUD/Available controls");
+                Assert.That(guide, Is.Not.Null);
+                RectTransform KeyFace(string direction) => (RectTransform)guide.GetComponentsInChildren<TMP_Text>()
+                    .Single(t => t.name == "Binding" && t.text == GameplayBindings.MovementKey(direction)).transform.parent;
+                var up = KeyFace("up");
+                var down = KeyFace("down");
+                var left = KeyFace("left");
+                var right = KeyFace("right");
+                Assert.That(up.anchoredPosition.x, Is.EqualTo(down.anchoredPosition.x));
+                Assert.That(up.anchoredPosition.y, Is.GreaterThan(down.anchoredPosition.y));
+                Assert.That(left.anchoredPosition.x, Is.LessThan(down.anchoredPosition.x));
+                Assert.That(down.anchoredPosition.x, Is.LessThan(right.anchoredPosition.x));
+                Assert.That(up.GetComponent<Image>().type, Is.EqualTo(Image.Type.Sliced));
+                float height = up.rect.height;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.D));
+                yield return null;
+                yield return null;
+                Assert.That(KeyFace("up").rect.height, Is.LessThan(height));
+                Assert.That(KeyFace("right").rect.height, Is.LessThan(height));
+                Assert.That(KeyFace("left").rect.height, Is.EqualTo(height));
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.D));
+                yield return null;
+                yield return null;
+                Assert.That(KeyFace("up").rect.height, Is.EqualTo(height));
+                Assert.That(KeyFace("right").rect.height, Is.LessThan(height));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator JournalNavigationKeepsTabsStillAndConsumesMovementKeys()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                var menu = (JournalWindowView)game.Hud.OpenWindow("character");
+                yield return new WaitForSecondsRealtime(.35f);
+                var tabs = menu.transform.Find("Journal artwork/Main tabs");
+                var close = menu.transform.Find("Journal artwork/Close journal");
+                Vector2 home = Center(tabs), closeHome = Center(close);
+                Assert.That(tabs.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "Q"), Is.True);
+                var sheet = menu.GetComponentInChildren<CharacterWindowView>();
+                float prior = float.PositiveInfinity;
+                foreach (string name in new[] { "Strength", "Dexterity", "Knowledge", "Grit", "Digestion" })
+                {
+                    var plus = sheet.transform.Find("Body/" + name).GetComponent<Button>();
+                    Assert.That(plus.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("+1"));
+                    Assert.That(plus.interactable, Is.EqualTo(game.State.AttributePoints > 0));
+                    Assert.That(plus.transform.position.y, Is.LessThan(prior));
+                    prior = plus.transform.position.y;
+                }
+                Assert.That(menu.GetComponentsInChildren<Image>().Single(i => i.name == "Ability icon").sprite, Is.Not.Null);
+                var start = game.Worker.StandingPosition;
+                yield return Press(Key.E, JournalWindowView.Tab.Inventory);
+                yield return Press(Key.E, JournalWindowView.Tab.Map);
+                yield return Press(Key.D, JournalWindowView.Tab.Progress);
+                yield return Press(Key.A, JournalWindowView.Tab.Map);
+                yield return Press(Key.Q, JournalWindowView.Tab.Inventory);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W, Key.D));
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(Vector3.Distance(game.Worker.StandingPosition, start), Is.LessThan(.05f));
+                game.Hud.CloseWindow("inventory");
+                yield return Until(() => game.Worker.Action == WorkerAction.Moving, 1f);
+
+                IEnumerator Press(Key key, JournalWindowView.Tab target)
+                {
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+                    yield return null;
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    yield return null;
+                    Assert.That(menu.Selected, Is.EqualTo(target));
+                    Assert.That(Vector2.Distance(home, Center(tabs)), Is.LessThan(.1f));
+                    Assert.That(Vector2.Distance(closeHome, Center(close)), Is.LessThan(.1f));
+                }
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+            }
         }
 
         [UnityTest]
@@ -5923,22 +6045,38 @@ namespace Workerborn.Tests
             Assert.That(rail.childCount, Is.EqualTo(5));
             Assert.That(normal.Find("System bar"), Is.Null);
             var questTitle = trackerHeader.Find("Quest progress title").GetComponent<TMP_Text>();
-            var mapButton = rail.Find("Map button").GetComponent<Button>();
-            var questButton = rail.Find("Quest button").GetComponent<Button>();
+            var journalButton = rail.Find("Journal button").GetComponent<Button>();
+            var flyout = journalButton.transform.Find("Journal pages");
             Canvas.ForceUpdateCanvases();
             Assert.That(questTitle.text, Is.EqualTo("진행 중인 퀘스트"));
             var controls = new (Button Button, string Window)[]
             {
-                (mapButton, "map"),
-                (questButton, "quests"),
+                (journalButton, "journal"),
+                (rail.Find("System button").GetComponent<Button>(), "system"),
                 (rail.Find("Skills button").GetComponent<Button>(), "skills"),
                 (rail.Find("Character button").GetComponent<Button>(), "character")
             };
             var mouse = InputSystem.AddDevice<Mouse>();
             try
             {
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = Center(mapButton.transform) });
-                yield return Until(() => game.Hud.GetComponentInChildren<WorldTooltipView>()?.Label.text == $"지도({GameplayBindings.PrimaryKey("Map")})", 1f);
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = Center(journalButton.transform) });
+                yield return Until(() => flyout.gameObject.activeInHierarchy, 1f);
+                Assert.That(flyout.GetComponentsInChildren<Button>(), Has.Length.EqualTo(4));
+                var submenu = flyout.GetComponentsInChildren<Button>().Single(b => b.name == "세계 일지 · 달력");
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = Center(submenu.transform) });
+                yield return null;
+                Assert.That(flyout.gameObject.activeInHierarchy, Is.True);
+                submenu.onClick.Invoke();
+                var open = game.Hud.GetComponentInChildren<JournalWindowView>();
+                Assert.That(open.Selected, Is.EqualTo(JournalWindowView.Tab.Progress));
+                Assert.That(flyout.gameObject.activeSelf, Is.False);
+                open.Select(JournalWindowView.Tab.Inventory);
+                journalButton.onClick.Invoke();
+                Assert.That(open.Selected, Is.EqualTo(JournalWindowView.Tab.Progress));
+                open.Select(JournalWindowView.Tab.Map);
+                game.Hud.CloseWindow("journal");
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = Center(rail.Find("Skills button")) });
+                yield return Until(() => game.Hud.GetComponentInChildren<WorldTooltipView>()?.Label.text == $"스킬({GameplayBindings.PrimaryKey("Skills")})", 1f);
             }
             finally
             {
@@ -5948,8 +6086,9 @@ namespace Workerborn.Tests
             {
                 var icon = button.transform.Find("Icon").GetComponent<Image>();
                 Assert.That(icon.sprite, Is.Not.Null);
-                Assert.That(icon.rectTransform.anchoredPosition, Is.EqualTo(Vector2.zero));
-                Assert.That(button.GetComponentInChildren<TMP_Text>(), Is.Null);
+                var hint = button.GetComponent<UiHoverHint>();
+                Assert.That(button.transform.Find("Key/Binding").GetComponent<TMP_Text>().text,
+                    Is.EqualTo(GameplayBindings.PrimaryKey(hint.Action)));
                 button.onClick.Invoke();
                 Assert.That(JournalWindowView.TryTab(window, out var page), Is.True);
                 var panel = game.Hud.GetComponentInChildren<JournalWindowView>();
@@ -6018,9 +6157,14 @@ namespace Workerborn.Tests
             var quests = game.Hud.OpenWindow("quests");
             quests.Refresh();
             var introRow = quests.GetComponentsInChildren<QuestProgressCellView>().Single(row => row.Page == VillageQuestPage.FirstWork);
-            FindButton(introRow.transform.parent, "진행 숨기기").onClick.Invoke();
+            var visibility = FindButton(introRow.transform.parent, "미니맵 아래에 이 퀘스트 표시");
+            var check = visibility.transform.Find("Visibility checkbox/Check icon");
+            Assert.That(check.gameObject.activeSelf, Is.True);
+            visibility.onClick.Invoke();
+            Assert.That(check.gameObject.activeSelf, Is.False);
             Assert.That(VisibleTitles(), Is.EqualTo(new[] { state.Rules.ExpansionTitle, state.Rules.JobTitle, "전설의 나무꾼 이야기" }));
-            FindButton(introRow.transform.parent, "진행 표시").onClick.Invoke();
+            visibility.onClick.Invoke();
+            Assert.That(check.gameObject.activeSelf, Is.True);
             Assert.That(VisibleTitles()[0], Is.EqualTo(state.Rules.IntroTitle));
 
             Assert.That(state.Inventory.TryAdd(state.Rules.JobItemId, state.JobRequirement), Is.True);

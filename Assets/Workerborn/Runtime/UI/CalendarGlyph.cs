@@ -8,7 +8,7 @@ namespace Workerborn
     [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class CalendarGlyph : MaskableGraphic, IPointerEnterHandler, IPointerExitHandler
     {
-        internal enum Kind { Moon, Clock, Weather, Festival, Temperature, Dial }
+        internal enum Kind { Moon, Clock, Weather, Festival, Temperature, Dial, Phase }
         private Kind kind;
         private float value, minuteHand, comfortLow, comfortHigh;
         private bool dark, hovered, night;
@@ -17,24 +17,24 @@ namespace Workerborn
         private CalendarGlyph dial;
         private FestivalPhase festival;
         private static readonly Color Gold = new Color(.98f, .77f, .32f);
-        private static readonly Color Purple = new Color(.68f, .43f, .96f);
         private static readonly Color Slate = new Color(.15f, .21f, .30f);
 
         internal void Configure(Kind icon)
         {
             kind = icon;
-            if (icon is Kind.Clock or Kind.Weather)
+            if (icon is Kind.Clock or Kind.Weather or Kind.Moon)
             {
-                illustration = TrailArt.Icon(transform, icon == Kind.Clock ? "Clock" : "Sun", 0, 0, 22);
+                string sprite = icon switch { Kind.Clock => "Timepiece", Kind.Moon => "LunarDisc", _ => "Sun" };
+                illustration = TrailArt.Icon(transform, sprite, 0, 0, 22);
                 TrailArt.Stretch(illustration.rectTransform);
                 illustration.raycastTarget = true;
-                if (icon == Kind.Clock)
+                if (icon is Kind.Clock or Kind.Moon)
                 {
-                    var face = VillageUiElements.Rect("Hands", transform, 0, 0, 1, 1);
+                    var face = VillageUiElements.Rect(icon == Kind.Clock ? "Hands" : "Lunar shadow", transform, 0, 0, 1, 1);
                     TrailArt.Stretch(face);
                     dial = VillageUiElements.AddGraphic<CalendarGlyph>(face);
                     dial.raycastTarget = false;
-                    dial.Configure(Kind.Dial);
+                    dial.Configure(icon == Kind.Clock ? Kind.Dial : Kind.Phase);
                 }
             }
             SetVerticesDirty();
@@ -42,6 +42,7 @@ namespace Workerborn
 
         internal void Moon(VillageDate date)
         {
+            if (dial != null) { dial.Moon(date); return; }
             dark = date.Fortnight == VillageFortnight.Dark;
             value = dark ? 1f - date.DayOfFortnight / 15f : date.DayOfFortnight / 15f;
             SetVerticesDirty();
@@ -103,30 +104,28 @@ namespace Workerborn
 
             switch (kind)
             {
-                case Kind.Moon:
-                    Disk(center, radius, new Color32(32, 47, 81, 255));
+                case Kind.Phase:
+                    radius = Mathf.Min(r.width, r.height) * .48f;
                     for (int i = 0; i < 32; i++)
                     {
                         float y0 = -1f + 2f * i / 32, y1 = -1f + 2f * (i + 1) / 32;
                         float a = Mathf.Sqrt(Mathf.Max(0f, 1f - y0 * y0)), b = Mathf.Sqrt(Mathf.Max(0f, 1f - y1 * y1));
                         float f = 2f * value - 1f;
-                        Quad(center + new Vector2(dark ? -a : -f * a, y0) * radius,
-                            center + new Vector2(dark ? f * a : a, y0) * radius,
-                            center + new Vector2(dark ? f * b : b, y1) * radius,
-                            center + new Vector2(dark ? -b : -f * b, y1) * radius, new Color(.96f, .91f, .73f));
+                        // Shade the unlit side while keeping crater detail visible.
+                        Quad(center + new Vector2(dark ? f * a : -a, y0) * radius,
+                            center + new Vector2(dark ? a : -f * a, y0) * radius,
+                            center + new Vector2(dark ? b : -f * b, y1) * radius,
+                            center + new Vector2(dark ? f * b : -b, y1) * radius, new Color32(15, 26, 60, 210));
                     }
-                    Ring(center, radius * 1.08f, radius * .12f, 0f, 1f,
-                        hovered ? Color.white : Gold);
                     break;
                 case Kind.Dial:
-                    var hub = center + Vector2.down * (.109f * r.height);
-                    float face = r.width * .226f;
-                    var ink = new Color32(68, 38, 22, 255);
-                    Disk(hub, face, new Color32(255, 238, 197, 255));
-                    Line(hub, hub + Direction(value) * face * .68f, 1.9f, ink);
-                    Line(hub, hub + Direction(minuteHand) * face, 1.25f, ink);
-                    Disk(hub, 1.35f, ink);
+                    float hand = Mathf.Min(r.width, r.height) * .34f;
+                    var ink = new Color32(49, 29, 20, 255);
+                    Line(center, center + Direction(value) * hand * .65f, 2.2f, ink);
+                    Line(center, center + Direction(minuteHand) * hand, 1.45f, ink);
+                    Disk(center, 1.7f, ink);
                     break;
+                case Kind.Moon:
                 case Kind.Clock:
                 case Kind.Weather:
                     if (hovered) Ring(center, radius * 1.14f, radius * .10f, 0f, 1f, Gold);

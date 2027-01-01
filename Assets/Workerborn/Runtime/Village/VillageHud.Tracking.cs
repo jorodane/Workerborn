@@ -40,7 +40,34 @@ namespace Workerborn
         {
             bool visible = game.State.ShowsQuestProgress(page);
             bool active = game.QuestStatus(page) == QuestProgressStatus.Active;
-            button.Bind(visible ? "진행 숨기기" : "진행 표시", () =>
+            var rect = (UnityEngine.RectTransform)button.transform;
+            bool compact = rect.rect.width < 200;
+            var box = rect.Find("Visibility checkbox");
+            if (box == null)
+            {
+                box = VillageUiElements.Panel("Visibility checkbox", rect, 7, (rect.rect.height - 18) / 2, 18, 18,
+                    TrailArt.Ink, false).transform;
+                TrailArt.Border(box, TrailArt.Gold, 1);
+                TrailArt.Icon(box, "Check", 1, 1, 16);
+                var caption = button.GetComponentInChildren<TMPro.TMP_Text>(true);
+                TrailArt.Stretch(caption.rectTransform);
+                caption.rectTransform.offsetMin = new UnityEngine.Vector2(31, 0);
+                caption.rectTransform.offsetMax = new UnityEngine.Vector2(-4, 0);
+                caption.alignment = TMPro.TextAlignmentOptions.Left;
+                caption.enableAutoSizing = true;
+                caption.fontSizeMin = 10;
+                caption.fontSizeMax = compact ? 13 : 15;
+                if (!compact)
+                {
+                    caption.color = TrailArt.Ink;
+                    var back = button.GetComponent<UnityEngine.UI.Button>().image;
+                    back.sprite = null;
+                    back.color = new UnityEngine.Color(1, 1, 1, .24f);
+                }
+            }
+            box.Find("Check icon").gameObject.SetActive(visible);
+            const string description = "미니맵 아래에 이 퀘스트 표시";
+            button.Bind(Locale.Text(compact ? "미니맵 아래 표시" : description), () =>
             {
                 if (game.QuestStatus(page) != QuestProgressStatus.Active)
                     return;
@@ -48,6 +75,7 @@ namespace Workerborn
                 game.SaveGame(false);
                 RefreshWindows();
             }, active, page);
+            if (compact) TrailArt.Hint(button, description);
         }
 
         internal bool IsTrackingQuest(VillageQuestPage page) => trackedQuest.HasValue &&

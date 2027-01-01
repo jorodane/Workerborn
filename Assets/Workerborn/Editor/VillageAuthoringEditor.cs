@@ -49,11 +49,21 @@ namespace Workerborn.Editor
         {
             EditorApplication.hierarchyChanged += Queue;
             EditorApplication.delayCall += Queue;
+            EditorApplication.playModeStateChanged += OnPlayModeChanged;
+        }
+
+        private static void OnPlayModeChanged(PlayModeStateChange state)
+        {
+            EditorApplication.delayCall -= Assign;
+            EditorApplication.delayCall -= Queue;
+            pending = false;
+            if (state == PlayModeStateChange.EnteredEditMode)
+                EditorApplication.delayCall += Queue;
         }
 
         private static void Queue()
         {
-            if (pending || EditorApplication.isPlayingOrWillChangePlaymode)
+            if (pending || !CharacterAppearanceSynchronizer.CanEditScene)
                 return;
             pending = true;
             EditorApplication.delayCall += Assign;
@@ -62,7 +72,7 @@ namespace Workerborn.Editor
         private static void Assign()
         {
             pending = false;
-            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            if (!CharacterAppearanceSynchronizer.CanEditScene)
                 return;
             var ids = new Dictionary<int, HashSet<string>>();
             var crops = Resources.FindObjectsOfTypeAll<WorldInteractable>();
@@ -86,7 +96,6 @@ namespace Workerborn.Editor
                 serialized.FindProperty("persistentId").stringValue = id;
                 serialized.ApplyModifiedProperties();
                 seen.Add(id);
-                known[crop.GetInstanceID()] = id;
                 known[crop.GetInstanceID()] = id;
                 EditorSceneManager.MarkSceneDirty(crop.gameObject.scene);
             }

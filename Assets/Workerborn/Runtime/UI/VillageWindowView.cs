@@ -57,7 +57,7 @@ namespace Workerborn
                 dragHandle.Bind(Rect, Id == "inventory" ? "inventory-top" : Id);
             if (closeButton != null)
             {
-                if (!embedded) TrailArt.Close(closeButton, hud.Library);
+                if (!embedded) TrailArt.Close(closeButton, hud.Library, Id == "journal");
                 closeButton.onClick.AddListener(() => hud.CloseWindow(Id));
             }
         }

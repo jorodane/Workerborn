@@ -1,0 +1,460 @@
+fileFormatVersion: 2
+guid: 068e1e2e726d4ad49e0bc9d2c6daa21e
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 21300000
+    second: Timepiece
+  - first:
+      213: 21300002
+    second: LunarDisc
+  - first:
+      213: 21300004
+    second: BankLock
+  - first:
+      213: 21300006
+    second: Keycap
+  - first:
+      213: 21300008
+    second: Boon
+  - first:
+      213: 21300010
+    second: Bane
+  - first:
+      213: 21300012
+    second: LastingBoon
+  - first:
+      213: 21300014
+    second: LastingBane
+  - first:
+      213: 21300016
+    second: Strength
+  - first:
+      213: 21300018
+    second: Dexterity
+  - first:
+      213: 21300020
+    second: Knowledge
+  - first:
+      213: 21300022
+    second: Grit
+  - first:
+      213: 21300024
+    second: Digestion
+  - first:
+      213: 21300026
+    second: Worker
+  - first:
+      213: 21300028
+    second: Check
+  - first:
+      213: 21300030
+    second: Journal
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+  isReadable: 0
+  textureType: 8
+  maxTextureSize: 2048
+  textureCompression: 0
+  nPOTScale: 0
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteGenerateFallbackPhysicsShape: 0
+  spritePixelsToUnits: 1000
+  spriteMeshType: 0
+  alphaIsTransparency: 1
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Timepiece
+      rect:
+        serializedVersion: 2
+        x: 19
+        y: 939
+        width: 288
+        height: 288
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a2a0b200bba647d88f0da2f86ba966bf
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: LunarDisc
+      rect:
+        serializedVersion: 2
+        x: 330
+        y: 942
+        width: 287
+        height: 287
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 753b29777cf84199994119fb1eb5086c
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: BankLock
+      rect:
+        serializedVersion: 2
+        x: 643
+        y: 939
+        width: 271
+        height: 285
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f457e65054944a0d87889f51e5fb4a1d
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Keycap
+      rect:
+        serializedVersion: 2
+        x: 955
+        y: 948
+        width: 270
+        height: 275
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 55, y: 62, z: 55, w: 52}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 216df1ff352946918408a684ce97ddf8
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Boon
+      rect:
+        serializedVersion: 2
+        x: 16
+        y: 638
+        width: 290
+        height: 285
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8a7e828314124f51894cb3299d636cd7
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Bane
+      rect:
+        serializedVersion: 2
+        x: 323
+        y: 638
+        width: 292
+        height: 285
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 66333a9734b24912b08d2def27da7348
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: LastingBoon
+      rect:
+        serializedVersion: 2
+        x: 624
+        y: 635
+        width: 303
+        height: 294
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b62968cf6e534bbe95ef40d18bc8b760
+      internalID: 21300012
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: LastingBane
+      rect:
+        serializedVersion: 2
+        x: 940
+        y: 637
+        width: 299
+        height: 289
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2664ca48246a4320949d2c0f649cf9a9
+      internalID: 21300014
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Strength
+      rect:
+        serializedVersion: 2
+        x: 17
+        y: 339
+        width: 280
+        height: 284
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5252d8946c784eb291138b7674215b85
+      internalID: 21300016
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Dexterity
+      rect:
+        serializedVersion: 2
+        x: 335
+        y: 339
+        width: 275
+        height: 274
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f520753a82a84a198883075fd172c1e0
+      internalID: 21300018
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Knowledge
+      rect:
+        serializedVersion: 2
+        x: 612
+        y: 349
+        width: 338
+        height: 235
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e8cff59b51584305b65131dd68e21a88
+      internalID: 21300020
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Grit
+      rect:
+        serializedVersion: 2
+        x: 959
+        y: 334
+        width: 272
+        height: 296
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 873ad47ab27740ba920a03e2ab0b8d21
+      internalID: 21300022
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Digestion
+      rect:
+        serializedVersion: 2
+        x: 15
+        y: 36
+        width: 280
+        height: 287
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4fddd989eab94ba5b01deb6e5c745ac1
+      internalID: 21300024
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Worker
+      rect:
+        serializedVersion: 2
+        x: 318
+        y: 37
+        width: 307
+        height: 294
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d437b6a5d56e47deb6c9c59b7e65629a
+      internalID: 21300026
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Check
+      rect:
+        serializedVersion: 2
+        x: 639
+        y: 45
+        width: 290
+        height: 254
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 612aa1d62b1c45dcb6da07d22e66a23c
+      internalID: 21300028
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Journal
+      rect:
+        serializedVersion: 2
+        x: 935
+        y: 20
+        width: 291
+        height: 296
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f9c039e41a50495db675625a26afecdf
+      internalID: 21300030
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: 79946a9fe4cc4435a09ac66ca6e2df37
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      Timepiece: 21300000
+      LunarDisc: 21300002
+      BankLock: 21300004
+      Keycap: 21300006
+      Boon: 21300008
+      Bane: 21300010
+      LastingBoon: 21300012
+      LastingBane: 21300014
+      Strength: 21300016
+      Dexterity: 21300018
+      Knowledge: 21300020
+      Grit: 21300022
+      Digestion: 21300024
+      Worker: 21300026
+      Check: 21300028
+      Journal: 21300030
+  userData:
+  assetBundleName:
+  assetBundleVariant:

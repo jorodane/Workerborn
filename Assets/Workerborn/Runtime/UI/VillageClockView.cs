@@ -1,10 +1,9 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 namespace Workerborn
 {
-    public sealed class VillageClockView : MonoBehaviour, IPointerClickHandler
+    public sealed class VillageClockView : MonoBehaviour
     {
         [SerializeField] private TMP_Text timeText;
         [SerializeField] private TMP_Text dateText;
@@ -27,7 +26,6 @@ namespace Workerborn
         internal void Bind(VillagePrototype owner)
         {
             game = owner;
-            TrailArt.Hint(this, "달력");
             if (moon == null)
             {
                 var root = (RectTransform)transform;
@@ -38,6 +36,7 @@ namespace Workerborn
                     VillageUiElements.Place(dateText.rectTransform, 121f, 2f, 97f, 33f);
                     VillageUiElements.Place(weatherText.rectTransform, 4f, 37f, 93f, 24f);
                 }
+                timeText.raycastTarget = dateText.raycastTarget = weatherText.raycastTarget = true;
                 moon = AddGlyph(dateText, CalendarGlyph.Kind.Moon, 24f);
                 clockFace = AddGlyph(timeText, CalendarGlyph.Kind.Clock, wide ? 32f : timeText.rectTransform.rect.height,
                     keepTitleSizing: !wide);
@@ -72,12 +71,6 @@ namespace Workerborn
 
         private void OnEnable() => LateUpdate();
 
-        public void OnPointerClick(PointerEventData eventData)
-        {
-            if (game != null && !game.InRebirthZone && eventData.button == PointerEventData.InputButton.Left)
-                game.Hud.ToggleWindow("calendar");
-        }
-
         private void LateUpdate()
         {
             if (game == null)
@@ -90,6 +83,9 @@ namespace Workerborn
                     timeText.text = "00:00";
                     dateText.text = "알 수 없음";
                     weatherText.text = "";
+                    TrailArt.Hint(timeText, null);
+                    TrailArt.Hint(dateText, null);
+                    TrailArt.Hint(weatherText, null);
                     moon.gameObject.SetActive(false);
                     clockFace.gameObject.SetActive(false);
                     weatherIcon.gameObject.SetActive(false);
@@ -124,11 +120,15 @@ namespace Workerborn
                 weatherText.text = TitleSettingsView.Temperature(temperature);
                 shownWeather = weather;
                 weatherIcon.Weather(weather, minute < 360 || minute >= 1080);
-                weatherIcon.GetComponent<UiHoverHint>().Text = $"{weather} · {TitleSettingsView.Temperature(temperature)}";
+                string conditions = $"{weather} · {TitleSettingsView.Temperature(temperature)}";
+                TrailArt.Hint(weatherIcon, conditions);
+                TrailArt.Hint(weatherText, conditions);
                 var needs = state.Rules.Needs;
                 temperatureGauge.Temperature(temperature, needs.comfortLow, needs.comfortHigh);
                 temperatureGauge.GetComponent<UiHoverHint>().Text = $"추움 ↔ 더움 · {TitleSettingsView.Temperature(temperature)}";
-                clockFace.GetComponent<UiHoverHint>().Text = $"{timeText.text} · 하루는 {TimeLabel(VillageCalendar.DayStartMinute)}에 시작한다.";
+                string time = $"{timeText.text} · 하루는 {TimeLabel(VillageCalendar.DayStartMinute)}에 시작한다.";
+                TrailArt.Hint(clockFace, time);
+                TrailArt.Hint(timeText, time);
             }
             if (shownDay != state.Day)
             {
@@ -136,8 +136,9 @@ namespace Workerborn
                 var date = state.Date;
                 dateText.text = $"{date.SeasonName} {date.DayOfSeason}일";
                 moon.Moon(date);
-                moon.GetComponent<UiHoverHint>().Text = $"{date.Title} · {date.FortnightName}" +
-                    (date.IsFestival ? "\n" + date.FestivalName : "");
+                string day = $"{date.Title} · {date.FortnightName}" + (date.IsFestival ? "\n" + date.FestivalName : "");
+                TrailArt.Hint(moon, day);
+                TrailArt.Hint(dateText, day);
             }
         }
     }

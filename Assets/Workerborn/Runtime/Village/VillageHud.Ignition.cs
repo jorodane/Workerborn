@@ -17,7 +17,7 @@ namespace Workerborn
             {
                 if (!state.Warm && state.BurningSeconds <= 0 && state.RestedSeconds <= 0 && !game.Worker.FeetSinking) return;
                 var row = VillageUiElements.Rect("Status effects", characterStatus.Rect, 0, characterStatus.Rect.rect.height + 6, 204, 64);
-                effects = new StatusEffectRow(game, library, row, toastText);
+                effects = new StatusEffectRow(game, row, toastText);
             }
             bool visible = effects.Refresh(state);
             if (itemActivity != null)

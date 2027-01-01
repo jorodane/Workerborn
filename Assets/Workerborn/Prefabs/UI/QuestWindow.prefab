@@ -1544,7 +1544,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 100009, guid: 2abb2ece670a5059814be47a4b64cb1e, type: 3}
       propertyPath: m_text
-      value: 진행 숨기기
+      value: 미니맵 아래 표시
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1664,7 +1664,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 100009, guid: 2abb2ece670a5059814be47a4b64cb1e, type: 3}
       propertyPath: m_text
-      value: 진행 숨기기
+      value: 미니맵 아래 표시
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1784,7 +1784,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 100009, guid: 2abb2ece670a5059814be47a4b64cb1e, type: 3}
       propertyPath: m_text
-      value: 진행 숨기기
+      value: 미니맵 아래 표시
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1904,7 +1904,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 100009, guid: 2abb2ece670a5059814be47a4b64cb1e, type: 3}
       propertyPath: m_text
-      value: 진행 숨기기
+      value: 미니맵 아래 표시
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -2024,7 +2024,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 100009, guid: 2abb2ece670a5059814be47a4b64cb1e, type: 3}
       propertyPath: m_text
-      value: 진행 숨기기
+      value: 미니맵 아래 표시
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

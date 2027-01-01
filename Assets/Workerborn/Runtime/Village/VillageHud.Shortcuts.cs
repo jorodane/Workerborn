@@ -33,8 +33,12 @@ namespace Workerborn
         private bool dockHasSchedule;
         private bool ShowSchedule => mapSchedule != null && mapSchedule.HasUpcomingRows;
         private bool shiftLatched;
-        private TMP_Text bankLabel;
-        private Color bankLabelColor;
+        private RectTransform bankIcon;
+        private Button journalButton, systemButton;
+        private readonly System.Collections.Generic.List<(Keycap cap, string action, string pad)> railBadges = new();
+        private int badgeRevision = -1;
+        private bool padBadges;
+        internal float MenuTop => -shortcutHome.y + 2f * (ShortcutRowHeight + RowGap);
         private const float DockMargin = 14f;
         private const float RowGap = 6f;
         private const float TradeGap = 10f;
@@ -44,7 +48,6 @@ namespace Workerborn
         private int ShortcutOffset => ShiftBankActive ? VillageState.ItemShortcutCount : 0;
         private bool ShowBothShortcutRows => InventoryOpen || IsHoldingItem || skillShortcutGhost != null;
         private float ShortcutRowHeight => itemShortcuts.Rect.rect.height * shortcutScale;
-        private float InventoryDockTop => shortcutHome.y - 2f * (ShortcutRowHeight + RowGap);
         internal static bool IsTextInputFocused => EventSystem.current?.currentSelectedGameObject != null &&
             EventSystem.current.currentSelectedGameObject.GetComponent<TMP_InputField>() is { isFocused: true };
 
@@ -71,8 +74,8 @@ namespace Workerborn
             shiftShortcuts.Rect.anchoredPosition = primary.anchoredPosition - Vector2.up * (primary.rect.height + RowGap);
             shiftShortcuts.Bind(this);
             shiftShortcuts.gameObject.SetActive(false);
-            bankLabel = shiftButton.GetComponentInChildren<TMP_Text>(true);
-            bankLabelColor = bankLabel.color;
+            shiftButton.GetComponentInChildren<TMP_Text>(true).gameObject.SetActive(false);
+            bankIcon = TrailArt.Icon(shiftButton.transform, "BankLock", 4, 3, 22).rectTransform;
             var rail = characterStatus.BuildMenuRail();
             int row = 0;
             foreach (var hint in navigationButtonHints)
@@ -81,14 +84,27 @@ namespace Workerborn
                 if (button == null) continue;
                 var binding = button.name switch
                 {
-                    "Character button" => ("Character", "Diary"),
+                    "Character button" => ("Character", "Worker"),
                     "Skills button" => ("Skills", "Skills"),
-                    "Quest button" => ("Quests", "Quest"),
-                    _ => ("Map", "Map")
+                    "Quest button" => ("Journal", "Journal"),
+                    _ => ("System", "Gear")
                 };
+                if (binding.Item1 == "Journal")
+                {
+                    journalButton = button;
+                    button.name = "Journal button";
+                }
+                if (binding.Item1 == "System")
+                {
+                    systemButton = button;
+                    button.name = "System button";
+                }
                 AddMenuButton(button, hint.label, binding.Item1, binding.Item2);
                 if (button == skillsButton) AddMenuButton(inventoryButton, "소지품", "Inventory", "Bag");
             }
+            BuildJournalFlyout();
+            RefreshRailBadges();
+
             void AddMenuButton(Button button, string label, string action, string sprite)
             {
                 var rect = (RectTransform)button.transform;
@@ -96,27 +112,73 @@ namespace Workerborn
                 VillageUiElements.Place(rect, 0, row++ * 40, 34, 34);
                 var icon = (RectTransform)rect.GetChild(0);
                 icon.anchorMin = icon.anchorMax = icon.pivot = Vector2.one * .5f;
-                icon.anchoredPosition = Vector2.zero;
-                icon.sizeDelta = Vector2.one * 25;
-                var image = icon.GetComponent<UnityEngine.UI.Image>();
+                icon.anchoredPosition = new Vector2(-2, -2);
+                icon.sizeDelta = Vector2.one * 24;
+                var image = icon.GetComponent<Image>();
                 image.sprite = TrailArt.Get(sprite);
                 image.preserveAspect = true;
                 image.raycastTarget = false;
                 TrailArt.Hint(button, label, action);
+                string pad = action switch { "Inventory" => "View", "System" => "Menu", _ => null };
+                railBadges.Add((new Keycap(rect, toastText, 40, -4, 17, 17, 12), action, pad));
             }
             var heading = questProgress.transform.Find("Header/Quest progress title");
             if (heading != null) heading.GetComponent<TMP_Text>().alignment = TextAlignmentOptions.Center;
             shortcutControls.sizeDelta = new Vector2(30, 44);
-            VillageUiElements.Place((RectTransform)shiftButton.transform, 0, 7, 29, 30);
-            VillageUiElements.Place(bankLabel.rectTransform, 0, 0, 29, 30);
-            bankLabel.fontSize = 19;
-            TrailArt.Hint(shiftButton, "보조 단축키", "ShortcutBank");
+            VillageUiElements.Place((RectTransform)shiftButton.transform, 0, 0, 30, 30);
+            TrailArt.Hint(shiftButton, "보조 단축키 고정");
             inventoryButton.onClick.AddListener(() =>
             {
                 if (!HasQuantityPrompt && !game.AwaitingWorldCommand)
                     ToggleWindow("inventory");
             });
-            shiftButton.onClick.AddListener(() => shiftLatched = !shiftLatched);
+            shiftButton.onClick.AddListener(() =>
+            {
+                shiftLatched = !shiftLatched;
+                TrailArt.Hint(shiftButton, shiftLatched ? "보조 단축키 고정 해제" : "보조 단축키 고정");
+                UpdateShortcutRows();
+            });
+        }
+
+        private void RefreshRailBadges()
+        {
+            if (WorkerbornInput.Current == null || badgeRevision == GameplayBindings.Revision && padBadges == PadActive) return;
+            badgeRevision = GameplayBindings.Revision;
+            padBadges = PadActive;
+            foreach (var badge in railBadges)
+                badge.cap.Show(PadActive ? badge.pad : GameplayBindings.PrimaryKey(badge.action), true);
+        }
+
+        private void BuildJournalFlyout()
+        {
+            var flyout = journalButton.gameObject.AddComponent<JournalFlyout>();
+            var area = VillageUiElements.Panel("Journal pages", journalButton.transform, 34, 0, 238, 156, Color.clear);
+            flyout.Panel = area.gameObject;
+            area.gameObject.AddComponent<UiHoverHint>();
+            var panel = VillageUiElements.Panel("Sections", area.transform, 8, 0, 230, 156, TrailArt.Ink);
+            TrailArt.Border(panel.transform, TrailArt.Gold, 1);
+            Section(0, "quests", "퀘스트 · 지도", "Map", "Quests");
+            Section(1, "progress", "세계 일지 · 달력", "Diary");
+            Section(2, "recipes", "조리법", "Cooking");
+            Section(3, "neighbours", "마을 수첩", "Quest");
+            Locale.BindLabels(panel.gameObject);
+            journalButton.onClick.AddListener(flyout.Close);
+            flyout.Close();
+
+            void Section(int index, string id, string title, string icon, string action = null)
+            {
+                var entry = VillageUiElements.Button(this, panel.transform, title, 5, 5 + 37 * index, 220, 35);
+                entry.Bind(title, () => { flyout.Close(); OpenWindow(id); });
+                TrailArt.Hint(entry, title, action);
+                var label = entry.GetComponentInChildren<TMP_Text>(true);
+                VillageUiElements.Place(label.rectTransform, 37, 0, 141, 34);
+                label.alignment = TextAlignmentOptions.Left;
+                label.enableAutoSizing = true;
+                label.fontSizeMax = 16;
+                label.fontSizeMin = 12;
+                TrailArt.Icon(entry.transform, icon, 6, 5, 24);
+                if (action != null) railBadges.Add((new Keycap(entry.transform, toastText, 212, 6, 22, 22, 13), action, null));
+            }
         }
 
         private Rect BoundsOnCanvas(RectTransform content, float above = 0f, float below = 0f)
@@ -137,7 +199,7 @@ namespace Workerborn
             float controlsWidth = shortcutControls.rect.width + RowGap;
             float barWidth = itemShortcuts.Rect.rect.width;
             float width = barWidth + controlsWidth;
-            float left = status.xMax + 39 + RowGap;
+            float left = status.xMax + 46 + RowGap;
             dockHasSchedule = ShowSchedule;
             float right = (dockHasSchedule ? Mathf.Min(time.xMin, BoundsOnCanvas((RectTransform)mapSchedule.transform).xMin) : time.xMin) - RowGap;
             float space = right - left;
@@ -183,9 +245,14 @@ namespace Workerborn
             shiftShortcuts.Rect.anchoredPosition = shortcutHome - Vector2.up * (ShortcutRowHeight + RowGap);
             shortcutControls.anchoredPosition = shortcutHome - Vector2.right * ((bar.rect.width * .5f + RowGap) * shortcutScale);
             inventoryButton.image.overrideSprite = InventoryOpen ? library.activeTab : null;
-            bool shifted = ShiftBankActive;
-            shiftButton.image.overrideSprite = shifted ? library.activeTab : null;
-            bankLabel.color = shifted ? new Color32(37, 41, 34, 255) : bankLabelColor;
+            // The lock reflects the latched preference. Holding Shift only
+            // changes the displayed bank for as long as the key is held.
+            shiftButton.image.overrideSprite = shiftLatched ? library.activeTab : null;
+            bankIcon.anchoredPosition = new Vector2(4, shiftLatched ? -5 : -3);
+            RefreshRailBadges();
+            var page = JournalOpen ? (JournalWindowView)views["journal"] : null;
+            journalButton.image.overrideSprite = page != null && page.ShowingJournal ? library.activeTab : null;
+            systemButton.image.overrideSprite = page != null && page.Selected == JournalWindowView.Tab.System ? library.activeTab : null;
             var inventory = InventoryOpen ? (InventoryWindowView)views["inventory"] : null;
             if (areaAnnouncement != null)
             {

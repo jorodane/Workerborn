@@ -24,6 +24,19 @@ namespace Workerborn
             if (padCursor != null) padCursor.gameObject.SetActive(false);
         }
 
+        private bool MenuTabInput()
+        {
+            if (!Application.isFocused || GameplayBindings.Capturing || IsChatTyping || IsTextInputFocused ||
+                windowFocus.Count == 0 || windowFocus[^1] is not JournalWindowView menu || !menu.IsOpen ||
+                game.DialogueBlocksInput || game.WorldToolInput || WorldActionsLocked) return false;
+            int main = WorkerbornInput.Pressed("UI/PreviousTab") ? -1 : WorkerbornInput.Pressed("UI/NextTab") ? 1 : 0;
+            int sub = WorkerbornInput.Pressed("UI/PreviousSection") ? -1 : WorkerbornInput.Pressed("UI/NextSection") ? 1 : 0;
+            if (main == 0 && sub == 0) return false;
+            PadActive = false;
+            if (!IsHoldingItem && skillShortcutGhost == null) menu.Cycle(main != 0 ? main : sub, main == 0);
+            return true;
+        }
+
         private bool MenuPadInput()
         {
             var pad = Gamepad.current;
@@ -87,7 +100,7 @@ namespace Workerborn
             if (menuMouse == null)
             {
                 menuMouse = InputSystem.AddDevice<Mouse>("Journal pointer");
-                padPoint = view.Rect.position;
+                padPoint = view.Rect.TransformPoint(view.Rect.rect.center);
                 if (InventoryOpen && ((JournalWindowView)view).Inventory is { } bag)
                     padPoint = bag.ItemLayer.TransformPoint(new Vector2(bag.CellSize.x, -bag.CellSize.y) * .5f);
                 if (padCursor == null)

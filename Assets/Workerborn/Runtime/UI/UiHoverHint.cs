@@ -9,7 +9,8 @@ namespace Workerborn
         {
             get
             {
-                if (string.IsNullOrEmpty(Action) || string.IsNullOrEmpty(Text)) return Text;
+                if (string.IsNullOrEmpty(Text)) return Text;
+                if (string.IsNullOrEmpty(Action)) return Locale.Text(Text);
                 string key = GameplayBindings.PrimaryKey(Action);
                 return string.IsNullOrEmpty(key) ? Locale.Text(Text) : $"{Locale.Text(Text)}({key})";
             }

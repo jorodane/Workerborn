@@ -23,6 +23,13 @@ namespace Workerborn
         private RectTransform sections;
         private UiActionView journalTab;
         private Tab lastPage = Tab.Map;
+        internal Tab LastPage => lastPage;
+        internal bool ShowingJournal => InJournal(Selected);
+        private static readonly Color Rule = new Color32(156, 105, 40, 255);
+        private readonly List<(Keycap cap, string action, string pad)> directKeys = new();
+        private readonly List<(Keycap cap, string key, string pad, string action)> cycleKeys = new();
+        private bool padLabels;
+        private int keyRevision = -1;
         private static readonly Tab[] Main = { Tab.Character, Tab.Inventory, Tab.Map, Tab.System };
         private static bool InJournal(Tab tab) => tab >= Tab.Map && tab <= Tab.Neighbours;
         private bool trading;
@@ -53,9 +60,10 @@ namespace Workerborn
                 case "quests": case "map": tab = Tab.Map; return true;
                 case "neighbours": tab = Tab.Neighbours; return true;
                 case "recipes": tab = Tab.Recipes; return true;
-                case "progress": tab = Tab.Progress; return true;
+                case "calendar": case "progress": tab = Tab.Progress; return true;
                 case "system": case "settings": tab = Tab.System; return true;
-                default: tab = Tab.Character; return id == "journal";
+                case "journal": tab = Tab.Map; return true;
+                default: tab = Tab.Character; return false;
             }
         }
 
@@ -64,16 +72,16 @@ namespace Workerborn
             var root = new GameObject("Journal", typeof(RectTransform));
             var rect = (RectTransform)root.transform;
             rect.SetParent(hud.transform, false);
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f,.5f);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f,1);
             rect.sizeDelta = new Vector2(Width,Height);
             rect.anchoredPosition = Vector2.zero;
             var view = root.AddComponent<JournalWindowView>();
             view.art = VillageUiElements.Rect("Journal artwork",rect,0,0,Width,Height);
-            view.art.anchorMin = view.art.anchorMax = view.art.pivot = new Vector2(.5f, .5f);
+            view.art.anchorMin = view.art.anchorMax = view.art.pivot = new Vector2(.5f, 1);
             view.art.anchoredPosition = Vector2.zero;
             var background = VillageUiElements.AddGraphic<Image>(view.art);
             VillageUiElements.Bubble(background,hud.Library);
-            var close = VillageUiElements.Button(hud,view.art,"Close journal",Width-49f,13f,34f,34f);
+            var close = VillageUiElements.Button(hud,view.art,"Close journal",Width-50f,10f,40f,40f);
             close.Bind("닫기", () => { });
             view.ConfigureWindow("journal",close.GetComponent<Button>());
             var transition = root.AddComponent<WindowTransition>();
@@ -87,15 +95,23 @@ namespace Workerborn
             style=hud.Library.ActionButton.GetComponentInChildren<TMP_Text>(true);
             string[] titles = { "스탯 · 스킬", "소지품", "퀘스트 · 지도", "세계 일지", "조리법", "마을 수첩", "시스템" };
             string[] symbols = { "Skills", "Bag", "Map", "Diary", "Cooking", "Quest", "Gear" };
-            var row = Bar("Main tabs", 9, "LB", "RB");
-            sections = Bar("Journal sections", 54, "LT", "RT");
-            journalTab = Segment(row, 2, "저널", "Diary", () => Select(lastPage));
+            var row = Bar("Main tabs", 9, false);
+            sections = Bar("Journal sections", 54, true);
+            journalTab = Segment(row, 2, "저널", "Journal", () => Select(lastPage));
+            AddDirectKey(journalTab, "Journal");
             for (int i = 0; i < tabs.Length; i++)
             {
                 var tab = (Tab)i;
                 bool sub = InJournal(tab);
                 int column = sub ? i - (int)Tab.Map : Array.IndexOf(Main, tab);
                 tabs[i] = Segment(sub ? sections : row, column, titles[i], symbols[i], () => Select(tab));
+                switch (tab)
+                {
+                    case Tab.Character: AddDirectKey(tabs[i], "Skills"); break;
+                    case Tab.Inventory: AddDirectKey(tabs[i], "Inventory", "View"); break;
+                    case Tab.Map: AddDirectKey(tabs[i], "Map"); break;
+                    case Tab.System: AddDirectKey(tabs[i], "System", "Menu"); break;
+                }
                 panels[i] = VillageUiElements.Rect(titles[i] + " panel", art, 16, sub ? 105 : 60, Width - 32, Height - 76);
                 panels[i].gameObject.SetActive(false);
             }
@@ -106,13 +122,53 @@ namespace Workerborn
             Fit();
         }
 
-        private RectTransform Bar(string name, int y, string left, string right)
+        private RectTransform Bar(string name, int y, bool secondary)
         {
-            var bar = VillageUiElements.Panel(name, art, 14, y, 1128, 42, TrailArt.Ink).rectTransform;
-            VillageUiElements.Panel("Rule", bar, 0, 41, 1128, 1, TrailArt.Gold, false);
-            VillageUiElements.Label("Previous", bar, style, 0, 0, 44, 40, 14, TrailArt.Gold, TextAlignmentOptions.Center).text = left;
-            VillageUiElements.Label("Next", bar, style, 1084, 0, 44, 40, 14, TrailArt.Gold, TextAlignmentOptions.Center).text = right;
+            var bar = VillageUiElements.Rect(name, art, 14, y, 1128, 42);
+            VillageUiElements.Panel("Rule", bar, 0, 41, 1128, 1, Rule, false);
+            VillageUiElements.Panel("Divider", bar, 1083, 5, 1, 31, Rule, false);
+            cycleKeys.Add((new Keycap(bar, style, 5, 6, 34, 29, 15), secondary ? "A" : "Q",
+                secondary ? "LT" : "LB", secondary ? "UI/PreviousSection" : "UI/PreviousTab"));
+            cycleKeys.Add((new Keycap(bar, style, 1089, 6, 34, 29, 15), secondary ? "D" : "E",
+                secondary ? "RT" : "RB", secondary ? "UI/NextSection" : "UI/NextTab"));
             return bar;
+        }
+
+        private void AddDirectKey(UiActionView tab, string action, string pad = null)
+        {
+            directKeys.Add((new Keycap(tab.transform, style, 249, 9, 23, 23, 13), action, pad));
+        }
+
+        private void UpdateKeys()
+        {
+            if (padLabels != Hud.PadActive || keyRevision != GameplayBindings.Revision)
+            {
+                padLabels = Hud.PadActive;
+                keyRevision = GameplayBindings.Revision;
+                foreach (var key in directKeys)
+                {
+                    string caption = padLabels ? key.pad : GameplayBindings.PrimaryKey(key.action);
+                    if (!padLabels && caption is "Q" or "E" or "A" or "D") caption = "";
+                    if (!padLabels && key.action == "Skills")
+                    {
+                        string character = GameplayBindings.PrimaryKey("Character");
+                        if (character is not ("" or "Q" or "E" or "A" or "D"))
+                            caption = caption.Length == 0 ? character : character + "/" + caption;
+                    }
+                    key.cap.Show(caption, true);
+                }
+                foreach (var key in cycleKeys) key.cap.Show(padLabels ? key.pad : key.key);
+            }
+            var pad = UnityEngine.InputSystem.Gamepad.current;
+            foreach (var key in cycleKeys)
+            {
+                bool down = padLabels && pad != null ? key.pad switch
+                {
+                    "LB" => pad.leftShoulder.isPressed, "RB" => pad.rightShoulder.isPressed,
+                    "LT" => pad.leftTrigger.isPressed, _ => pad.rightTrigger.isPressed
+                } : WorkerbornInput.Held(key.action);
+                key.cap.Press(down && !GameplayBindings.Capturing && !VillageHud.IsTextInputFocused);
+            }
         }
 
         private UiActionView Segment(Transform bar, int column, string title, string icon, Action action)
@@ -124,12 +180,22 @@ namespace Workerborn
             button.image.type = Image.Type.Simple;
             var label = segment.GetComponentInChildren<TMP_Text>(true);
             TrailArt.Stretch(label.rectTransform);
-            label.rectTransform.offsetMin = new Vector2(28, 0);
+            label.rectTransform.offsetMin = new Vector2(51, 0);
+            label.rectTransform.offsetMax = new Vector2(-51, 0);
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 13;
+            label.fontSizeMax = 18;
+            label.fontStyle |= FontStyles.Bold;
+            var palette = button.colors;
+            palette.normalColor = Color.white;
+            palette.highlightedColor = new Color(.96f, .93f, .86f);
+            palette.pressedColor = new Color(.9f, .85f, .76f);
+            button.colors = palette;
             label.fontSize = 18;
-            TrailArt.Icon(segment.transform, icon, 47, 6, 28);
-            VillageUiElements.Panel("Divider", segment.transform, 0, 5, 1, 31, new Color(.81f, .73f, .50f, .55f), false);
-            var line = VillageUiElements.Panel("Selection", segment.transform, 4, 38, 252, 3, TrailArt.Gold, false);
-            var point = VillageUiElements.Panel("Diamond", line.transform, 121, -3, 9, 9, TrailArt.Gold, false);
+            TrailArt.Icon(segment.transform, icon, 17, 6, 28);
+            VillageUiElements.Panel("Divider", segment.transform, 0, 5, 1, 31, new Color(.55f, .4f, .23f, .55f), false);
+            var line = VillageUiElements.Panel("Selection", segment.transform, 4, 38, 252, 3, Rule, false);
+            var point = VillageUiElements.Panel("Diamond", line.transform, 121, -3, 9, 9, Rule, false);
             point.rectTransform.pivot = Vector2.one * .5f;
             point.rectTransform.anchoredPosition = new Vector2(126, -1);
             point.rectTransform.localRotation = Quaternion.Euler(0, 0, 45);
@@ -139,8 +205,8 @@ namespace Workerborn
         private static void Mark(UiActionView segment, bool selected)
         {
             var button = segment.GetComponent<Button>();
-            button.image.color = selected ? new Color32(42, 90, 84, 255) : new Color32(26, 56, 59, 255);
-            segment.GetComponentInChildren<TMP_Text>(true).color = selected ? TrailArt.Gold : Color.white;
+            button.image.color = selected ? new Color32(223, 201, 157, 255) : new Color32(253, 242, 219, 255);
+            segment.GetComponentInChildren<TMP_Text>(true).color = selected ? new Color32(106, 61, 19, 255) : Ink;
             segment.transform.Find("Selection").gameObject.SetActive(selected);
         }
 
@@ -317,8 +383,14 @@ namespace Workerborn
             }
             if (help) height += 32;
             if (Rect.sizeDelta.y != height) Rect.sizeDelta = art.sizeDelta = new Vector2(Width, height);
-            Vector2 size=Hud.CanvasRect.rect.size;
-            Rect.localScale=Vector3.one*Mathf.Clamp(Mathf.Min((size.x-32f)/Width,(size.y-32f)/height),.25f,1f);
+            // Reserve both shortcut rows and the tallest page on every tab.
+            // Only the bottom edge follows the content height.
+            Vector2 size = Hud.CanvasRect.rect.size;
+            float top = Hud.MenuTop;
+            float scale = Mathf.Clamp(Mathf.Min((size.x - 32) / Width, (size.y - top - 16) / (Height + 45)), .1f, 1f);
+            Rect.localScale = Vector3.one * scale;
+            Rect.anchoredPosition = new Vector2(0, -Mathf.Max(top, (size.y - (Height + 45) * scale) * .5f));
+            UpdateKeys();
         }
         private float nextInfoRefresh;
         private void LateUpdate()
@@ -396,7 +468,15 @@ namespace Workerborn
                 this.game=game;this.hud=hud;template=style;
                 var list=VillageUiElements.Panel("Skill library",parent,x,0f,432f,574f,new Color32(237, 222, 189, 255));
                 VillageUiElements.Label("Skill header",list.transform,style,12f,8f,410f,28f,22f,Ink).text="스킬";
-                ap=VillageUiElements.Label("AP",list.transform,style,12f,10f,410f,28f,17f,Ink,TextAlignmentOptions.TopRight);
+                var crystal = TrailArt.Icon(list.transform, "Ability", 322, 10, 24);
+                crystal.raycastTarget = true;
+                TrailArt.Hint(crystal, TrailArt.AbilityHint);
+                ap = VillageUiElements.Label("AP", list.transform, style, 349, 8, 76, 28, 17, Ink, TextAlignmentOptions.Left);
+                ap.enableAutoSizing = true;
+                ap.fontSizeMin = 12;
+                ap.fontSizeMax = 17;
+                ap.raycastTarget = true;
+                TrailArt.Hint(ap, TrailArt.AbilityHint);
                 string[] labels={"전체","생활","전투","성장"};
                 filters = new UiActionView[labels.Length];
                 for (int i = 0; i < labels.Length; i++)
@@ -454,7 +534,7 @@ namespace Workerborn
             internal void Refresh()
             {
                 var state=game.State;
-                ap.text=$"AP {state.AP:N0}";
+                ap.text=$"{state.AP:N0} AP";
                 for (int i = 0; i < filters.Length; i++) filters[i].ShowTab(i == category, hud.Library.activeTab);
                 int index=0;
                 bool selectionVisible=false;

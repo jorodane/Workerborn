@@ -1,6 +1,7 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using static Workerborn.VillageUiElements;
 
 namespace Workerborn
@@ -10,6 +11,18 @@ namespace Workerborn
         private RectTransform controlGuide;
         private int guideRevision = -1, guideFlags = -1;
         private bool guideEnglish;
+        private readonly List<(Keycap cap, string action, string direction)> guideKeys = new();
+
+        private void PressGuideKeys()
+        {
+            var move = WorkerbornInput.Current?.Actions?.FindAction("Gameplay/Move", false);
+            foreach (var key in guideKeys)
+                key.cap.Press(key.direction != null ? Keycap.DirectionHeld(move, key.direction) :
+                    key.action == "View" ? Gamepad.current?.selectButton.isPressed == true :
+                    key.action == "Menu" ? Gamepad.current?.startButton.isPressed == true :
+                    WorkerbornInput.Held(key.action));
+        }
+
         private void UpdateControls()
         {
             var worker = game.Worker;
@@ -37,10 +50,15 @@ namespace Workerborn
                 game.FindNearbyMount(game.Targeting?.CurrentTarget as VillageMount) != null;
             int flags = (canMount ? 64 : 0) | (seated ? 1 : 0) | (mounted ? 2 : 0) | (canSit ? 4 : 0) |
                 (worker.FeetSinking ? 8 : 0) | (worker.AcceptsInteractionCommands ? 16 : 0) | (PadActive ? 32 : 0);
-            if (guideFlags == flags && guideRevision == GameplayBindings.Revision && guideEnglish == Locale.English) return;
+            if (guideFlags == flags && guideRevision == GameplayBindings.Revision && guideEnglish == Locale.English)
+            {
+                PressGuideKeys();
+                return;
+            }
             guideFlags = flags;
             guideRevision = GameplayBindings.Revision;
             guideEnglish = Locale.English;
+            guideKeys.Clear();
             InventoryWindowView.Clear(controlGuide);
             float y = 0;
             if (PadActive)
@@ -50,30 +68,48 @@ namespace Workerborn
             }
             else
             {
-                if (worker.AcceptsInteractionCommands && !seated) Row(GameplayBindings.PrimaryKey("Target"), "대상 고정");
-                if (!worker.FeetSinking && !seated && !mounted) Row(GameplayBindings.PrimaryKey("Walk"), "걷기");
-                if (canSit || mounted) Row(GameplayBindings.PrimaryKey("Sit"), mounted ? "내리기" : canMount ? "타기" : seated ? "일어서기" : "앉기");
-                if (!seated) Row(GameplayBindings.MovementKeys(), "이동");
+                if (worker.AcceptsInteractionCommands && !seated) Row("Target", "대상 고정");
+                if (!worker.FeetSinking && !seated && !mounted) Row("Walk", "걷기");
+                if (canSit || mounted) Row("Sit", mounted ? "내리기" : canMount ? "타기" : seated ? "일어서기" : "앉기");
+                if (!seated)
+                {
+                    string[] directions = { "up", "left", "down", "right" };
+                    float width = 30;
+                    foreach (string direction in directions)
+                        width = Mathf.Max(width, KeyWidth(GameplayBindings.MovementKey(direction)));
+                    for (int i = 0; i < directions.Length; i++)
+                    {
+                        string binding = GameplayBindings.MovementKey(directions[i]);
+                        if (binding.Length == 0) continue;
+                        float x = i == 0 ? width + 3 : (i - 1) * (width + 3);
+                        var cap = new Keycap(controlGuide, toastText, x, i == 0 ? y : y + 32, width, 29, 15);
+                        cap.Show(binding);
+                        guideKeys.Add((cap, null, directions[i]));
+                    }
+                    Caption("이동", 3 * (width + 3) + 6, y + 32);
+                    y += 61;
+                }
             }
             controlGuide.sizeDelta = new Vector2(256, y);
-            void Row(string keys, string label)
+            PressGuideKeys();
+
+            float KeyWidth(string key) => Mathf.Clamp(15 + key.Length * 9, 30, 82);
+            void Row(string action, string label)
             {
-                if (string.IsNullOrWhiteSpace(keys)) return;
-                float x = 0;
-                foreach (string raw in keys.Split('/'))
-                {
-                    string key = raw.Trim();
-                    float width = Mathf.Max(26, key.Length * 9 + 14);
-                    var plate = Panel("Key", controlGuide, x, y, width, 25, TrailArt.Ink, false);
-                    plate.sprite = library.replyPlate;
-                    plate.type = Image.Type.Sliced;
-                    Label("Binding", plate.transform, toastText, 0, 0, width, 25, 14, Color.white, TextAlignmentOptions.Center).text = key;
-                    x += width + 3;
-                }
-                var action = Label("Control", controlGuide, toastText, x + 5, y, 142, 25, 16, Color.white, TextAlignmentOptions.Left);
+                string key = PadActive ? action : GameplayBindings.PrimaryKey(action);
+                if (string.IsNullOrWhiteSpace(key)) return;
+                float width = KeyWidth(key);
+                var cap = new Keycap(controlGuide, toastText, 0, y, width, 29, 15);
+                cap.Show(key);
+                guideKeys.Add((cap, PadActive ? action : "Gameplay/" + action, null));
+                Caption(label, width + 9, y);
+                y += 35;
+            }
+            void Caption(string label, float x, float top)
+            {
+                var action = Label("Control", controlGuide, toastText, x, top, 142, 29, 16, Color.white, TextAlignmentOptions.Left);
                 action.text = Locale.Text(label);
                 TrailArt.Outline(action);
-                y += 30;
             }
         }
     }

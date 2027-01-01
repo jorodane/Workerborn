@@ -1718,7 +1718,7 @@ GameObject:
   - component: {fileID: 100068}
   - component: {fileID: 100069}
   m_Layer: 5
-  m_Name: AP
+  m_Name: Gold
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1771,7 +1771,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 어빌리티 포인트 0
+  m_text: 0 Gold
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 983a7b11a9c95d02b17b50fcf036fa03, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 983a7b11a9c95d02b17b50fcf036fa03, type: 2}
@@ -2907,7 +2907,7 @@ MonoBehaviour:
   identity: {fileID: 100041}
   level: {fileID: 100045}
   stamina: {fileID: 100061}
-  ap: {fileID: 100069}
+  gold: {fileID: 100069}
   health: {fileID: 100053}
   staminaBar: {fileID: 100065}
   experienceBar: {fileID: 100049}

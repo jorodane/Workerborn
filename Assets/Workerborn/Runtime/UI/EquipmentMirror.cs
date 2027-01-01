@@ -22,6 +22,7 @@ namespace Workerborn
         private readonly Dictionary<EquipmentSlot, string> outfit = new();
         private InventoryEntry held;
         private float yaw;
+        private TMPro.TMP_Text rotationHint;
 
         internal void Bind(VillagePrototype village, VillageHud owner)
         {
@@ -37,7 +38,8 @@ namespace Workerborn
             output = new RenderTexture(590, 656, 24, RenderTextureFormat.ARGB32) { name = "Equipment preview" };
             portrait.texture = output;
             TrailArt.Frame(transform);
-            TrailArt.Hint(this, "드래그로 회전");
+            rotationHint = Label("Rotation hint", transform, owner.Library.ActionButton.GetComponentInChildren<TMPro.TMP_Text>(true),
+                60, 6, 226, 20, 13, new Color(.9f, .96f, 1f, .86f), TMPro.TextAlignmentOptions.MidlineRight);
         }
 
         public void OnDrag(PointerEventData data) => Rotate(-data.delta.x * .65f);
@@ -107,6 +109,9 @@ namespace Workerborn
 
         private void LateUpdate()
         {
+            rotationHint.text = hud.PadActive
+                ? (Locale.English ? "R stick to rotate" : "R 스틱으로 회전")
+                : (Locale.English ? "↔ Drag to rotate" : "↔ 드래그로 회전");
             var actor = game?.PlayerActor;
             if (actor == null || actor.Appearance == null) return;
             if (studio == null) MakeStudio();

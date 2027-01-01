@@ -88,7 +88,7 @@ namespace Workerborn
                     "up" => "앞으로", "down" => "뒤로", "left" => "왼쪽으로", _ => "오른쪽으로"
                 },
                 "ShortcutBank" => "보조 단축키", "Inventory" => "소지품", "Character" => "캐릭터",
-                "Quests" => "퀘스트", "Skills" => "스킬", "Emotes" => "감정 표현", "Sit" => "앉기 · 탑승",
+                "System" => "시스템", "Journal" => "저널", "Quests" => "퀘스트", "Skills" => "스킬", "Emotes" => "감정 표현", "Sit" => "앉기 · 탑승",
                 "Map" => "지도", "Walk" => "걷기", "Target" => "대상 고정", "Names" => "이름 표시",
                 "PlacementLeft" => "배치 왼쪽 회전", "PlacementRight" => "배치 오른쪽 회전",
                 "ResetFarm" => "농장 초기화", "CollectNearby" => "주변 줍기", "Chat" => "채팅", "Cancel" => "취소",
@@ -117,23 +117,22 @@ namespace Workerborn
                 if (first < 0 || name == "Skills" && path.Equals("<Keyboard>/k", StringComparison.OrdinalIgnoreCase)) first = i;
             }
             if (first >= 0)
-                return Display(action, first).Replace("Left ", "").Replace("Right ", "").Replace("Escape", "Esc");
+                return Display(action, first).Replace("Left ", "").Replace("Right ", "").Replace("Escape", "Esc").Replace("Control", "Ctrl");
             return "";
         }
 
-        internal static string MovementKeys()
+        internal static string MovementKey(string direction)
         {
             var move = WorkerbornInput.Current?.Actions?.FindAction("Gameplay/Move", false);
             if (move == null) return "";
-            var keys = new List<string>(4);
-            foreach (string direction in new[] { "up", "left", "down", "right" })
-                for (int i = 0; i < move.bindings.Count; i++)
-                {
-                    var binding = move.bindings[i];
-                    if (string.Equals(direction, binding.name, StringComparison.OrdinalIgnoreCase) &&
-                        !string.IsNullOrEmpty(binding.effectivePath)) keys.Add(Display(move, i));
-                }
-            return keys.Count == 0 ? Guide("Move") : string.Join(" / ", keys);
+            for (int i = 0; i < move.bindings.Count; i++)
+            {
+                var binding = move.bindings[i];
+                if (string.Equals(direction, binding.name, StringComparison.OrdinalIgnoreCase) &&
+                    binding.effectivePath?.StartsWith("<Keyboard>/", StringComparison.OrdinalIgnoreCase) == true)
+                    return Display(move, i);
+            }
+            return "";
         }
 
         internal static string RotationGuide => $"{Guide("PlacementLeft")} / {Guide("PlacementRight")}";

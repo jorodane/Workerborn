@@ -10,6 +10,7 @@ namespace Workerborn
     {
         private static readonly Dictionary<string, Sprite> art = new();
         private static readonly Dictionary<Material, Material> outlines = new();
+        internal const string AbilityHint = "어빌리티 포인트 · 스킬 승급에 사용합니다.";
         internal static readonly Color Gold = new Color32(234, 195, 115, 255);
         internal static readonly Color Ink = new Color32(17, 39, 43, 255);
 
@@ -25,7 +26,7 @@ namespace Workerborn
         internal static Sprite Get(string key)
         {
             if (art.Count == 0)
-                foreach (var pack in new[] { "TrailIcons", "TrailEmblems" })
+                foreach (var pack in new[] { "TrailIcons", "TrailEmblems", "TrailDetails" })
                     foreach (var sprite in Resources.LoadAll<Sprite>(pack))
                         art[sprite.name] = sprite;
             return art.TryGetValue(key, out var result) ? result : null;
@@ -95,15 +96,15 @@ namespace Workerborn
             hint.Action = action;
         }
 
-        internal static void Close(Button button, VillageUiLibrary library)
+        internal static void Close(Button button, VillageUiLibrary library, bool square = false)
         {
             if (button.image == null) return;
-            button.image.sprite = library.roundButton;
-            button.image.type = Image.Type.Simple;
-            button.image.color = new Color32(194, 66, 47, 255);
+            button.image.sprite = square ? library.activeTab : library.roundButton;
+            button.image.type = square ? Image.Type.Sliced : Image.Type.Simple;
+            button.image.color = square ? new Color32(207, 96, 95, 255) : new Color32(194, 66, 47, 255);
             var rect = (RectTransform)button.transform;
             var centre = rect.anchoredPosition + Vector2.Scale(Vector2.one * .5f - rect.pivot, rect.rect.size);
-            float size = Mathf.Clamp(rect.rect.height, 23, 34);
+            float size = Mathf.Clamp(rect.rect.height, 23, square ? 40 : 34);
             rect.pivot = Vector2.one * .5f;
             rect.anchoredPosition = centre;
             rect.sizeDelta = Vector2.one * size;

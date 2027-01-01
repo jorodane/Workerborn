@@ -87,6 +87,25 @@ namespace Workerborn
             ap.text = $"{state.AP:N0} AP";
         }
 
+        // Use the same authored meter art on the larger stat sheet, including
+        // the accessibility tint and the second layer for overeating.
+        internal void StyleMeter(Image fill, string kind)
+        {
+            var source = kind switch
+            {
+                "SP" => staminaFill, "FOOD" => fullnessFill, "Overflow" => overeatingFill, _ => experienceFill
+            };
+            fill.sprite = source.sprite;
+            fill.type = Image.Type.Filled;
+            fill.fillMethod = Image.FillMethod.Horizontal;
+            fill.fillOrigin = 0;
+            fill.color = source.color;
+            fill.raycastTarget = false;
+        }
+
+        internal Image MeterBackground => experienceFill.transform.parent.GetComponent<Image>();
+        internal Sprite LevelStar => Rect.Find("Experience icon").GetComponent<Image>().sprite;
+
         internal RectTransform BuildMenuRail()
         {
             attributes.gameObject.SetActive(false);
@@ -99,6 +118,21 @@ namespace Workerborn
                 icon.raycastTarget = true;
                 TrailArt.Hint(icon, id switch { "Heart" => "생명력", "Energy" => "스태미나", "Bread" => "포만도", _ => "소지금" });
             }
+            // Use the experience row as the gauge column for the whole card.
+            var gauge = (RectTransform)experienceFill.transform.parent;
+            void Align(TMP_Text value, Transform background, string label, string hint)
+            {
+                float y = -value.rectTransform.anchoredPosition.y;
+                VillageUiElements.Place((RectTransform)background, gauge.anchoredPosition.x, y, gauge.rect.width, gauge.rect.height);
+                VillageUiElements.Place(value.rectTransform, gauge.anchoredPosition.x, y, gauge.rect.width, gauge.rect.height);
+                var caption = VillageUiElements.Label(label, Rect, level, 36, y, 58, 22, level.fontSize, level.color, TextAlignmentOptions.Left);
+                caption.text = label;
+                caption.raycastTarget = true;
+                TrailArt.Hint(caption, hint);
+            }
+            Align(health, healthBar.transform, "HP", "생명력");
+            Align(stamina, staminaFill.transform.parent, "SP", "스태미나");
+            Align(fullness, fullnessFill.transform.parent, "FOOD", "포만도");
             Replace("Health icon", "Heart");
             Replace("Stamina icon", "Energy");
             Replace("Fullness icon", "Bread");
@@ -112,7 +146,7 @@ namespace Workerborn
             gold.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 109);
             var crystal = TrailArt.Icon(Rect, "Ability", 145, 164, 22);
             crystal.raycastTarget = true;
-            TrailArt.Hint(crystal, "어빌리티 포인트");
+            TrailArt.Hint(crystal, TrailArt.AbilityHint);
             ap.alignment = TextAlignmentOptions.Left;
             ap.enableAutoSizing = true;
             ap.fontSizeMin = 11;

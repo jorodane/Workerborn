@@ -37,6 +37,19 @@ namespace Workerborn
         public VillageFortnight Fortnight => DayOfMonth <= SeasonalCalendarRules.BrightDays ? VillageFortnight.Bright : VillageFortnight.Dark;
         public int DayOfFortnight => Fortnight == VillageFortnight.Bright ? DayOfMonth : DayOfMonth - SeasonalCalendarRules.BrightDays;
         public int FortnightLength => Fortnight == VillageFortnight.Bright ? SeasonalCalendarRules.BrightDays : SeasonalCalendarRules.DaysInMonth(Month) - SeasonalCalendarRules.BrightDays;
+        // Journal pages follow the displayed calendar, including dates before
+        // the first playable day of a world that started mid-season.
+        internal int FortnightIndex => (Year - 1) * SeasonalCalendarRules.MonthsPerYear * 2 +
+            (DayOfYear - 1) / SeasonalCalendarRules.BrightDays;
+
+        internal static VillageDate InFortnight(int index, int day)
+        {
+            int month = Math.Max(0, index) / 2;
+            int offset = index > 0 && index % 2 == 1 ? SeasonalCalendarRules.BrightDays : 0;
+            return new VillageDate(month / SeasonalCalendarRules.MonthsPerYear + 1,
+                month % SeasonalCalendarRules.MonthsPerYear + 1, offset + Math.Clamp(day, 1, SeasonalCalendarRules.BrightDays));
+        }
+
         public bool IsFestival => Festival != FestivalPhase.None;
         public FestivalPhase Festival => DayOfSeason <= 3 ? (FestivalPhase)DayOfSeason : FestivalPhase.None;
         public string FestivalName => Festival switch

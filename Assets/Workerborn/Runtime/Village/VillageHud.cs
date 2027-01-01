@@ -33,6 +33,7 @@ namespace Workerborn
         [SerializeField] private GroundTrackingGuide trackingGuide;
         [SerializeField] private RectTransform chatLayer;
         [SerializeField] private PlayerStatusView characterStatus;
+        internal PlayerStatusView StatusCard => characterStatus;
         [SerializeField] private ItemActivityFeedView itemActivity;
         [SerializeField] private VillageClockView clock;
         [SerializeField] private VillageMapView minimap;
@@ -87,6 +88,7 @@ namespace Workerborn
         internal bool TradeQuantityOpen => views.TryGetValue("quantity", out var quantity) &&
             quantity is QuantityWindowView { IsOpen: true, IsTrade: true };
         public bool IsHoldingItem => draggedEntry != 0 || game?.State.CursorItem != null;
+        internal bool JournalOpen => views.TryGetValue("journal", out var menu) && menu.IsOpen;
         public bool InventoryOpen => views.TryGetValue("journal", out var journal) &&
             journal is JournalWindowView { Selected: JournalWindowView.Tab.Inventory, IsOpen: true } &&
             views.TryGetValue("inventory", out var inventory) && inventory.IsOpen;
@@ -345,7 +347,7 @@ namespace Workerborn
                 if (hit != null)
                     FocusWindow(hit.GetComponentInParent<VillageWindowView>());
             }
-            if (HandleDialoguePageInput() || HandleChatInput() || game.AwaitingWorldCommand || MenuPadInput())
+            if (HandleDialoguePageInput() || HandleChatInput() || game.AwaitingWorldCommand || MenuTabInput() || MenuPadInput())
                 return;
             if (WorkerbornInput.Pressed("Gameplay/Cancel"))
             {
@@ -356,6 +358,11 @@ namespace Workerborn
 
             if (game.DialogueBlocksInput || game.WorldToolInput)
                 return;
+            if (IsTextInputFocused || IsChatTyping) return;
+            if (WorkerbornInput.Pressed("Gameplay/System"))
+                ToggleWindow("system");
+            if (WorkerbornInput.Pressed("Gameplay/Journal"))
+                ToggleWindow("journal");
             if (WorkerbornInput.Pressed("Gameplay/Inventory"))
                 ToggleWindow("inventory");
             if (WorkerbornInput.Pressed("Gameplay/Quests"))
@@ -682,6 +689,7 @@ namespace Workerborn
         public VillageWindowView OpenWindow(string id)
         {
             if (id == "shop" && dialogueInteraction?.HasShop != true && !Recommending) return null;
+            bool resumeJournal = id == "journal";
             bool journal = JournalWindowView.TryTab(id, out var tab);
             if (journal)
                 id = "journal";
@@ -709,7 +717,7 @@ namespace Workerborn
 
             view.gameObject.SetActive(true);
             if (view is JournalWindowView menu)
-                menu.Select(tab);
+                menu.Select(resumeJournal ? menu.LastPage : tab);
             if (view.IsFloating)
                 WindowDragHandle.KeepOnScreen(view.Rect);
             if (opening)
@@ -830,7 +838,7 @@ namespace Workerborn
         {
             if (JournalWindowView.TryTab(id, out var tab))
             {
-                if (views.TryGetValue("journal", out var existing) && existing is JournalWindowView menu && menu.IsOpen && menu.Selected == tab)
+                if (views.TryGetValue("journal", out var existing) && existing is JournalWindowView menu && menu.IsOpen && menu.Selected == (id == "journal" ? menu.LastPage : tab))
                     CloseWindow("journal");
                 else
                     OpenWindow(id)?.Refresh();

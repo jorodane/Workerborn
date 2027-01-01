@@ -20,7 +20,7 @@ namespace Workerborn
         private readonly Slot warmth, rest, burn, sinking;
         private readonly TMP_Text heading;
 
-        internal StatusEffectRow(VillagePrototype game, VillageUiLibrary library, RectTransform parent, TMP_Text style, bool detailed = false)
+        internal StatusEffectRow(VillagePrototype game, RectTransform parent, TMP_Text style, bool detailed = false)
         {
             this.game = game;
             row = parent;
@@ -42,33 +42,20 @@ namespace Workerborn
 
             Slot Create(string name, Sprite sprite, bool beneficial, string description, bool timed = false)
             {
-                var color = beneficial ? new Color32(69, 221, 183, 255) : new Color32(250, 96, 82, 255);
-                var disc = Panel(name, row, 0, 0, 44, 44, beneficial ? new Color32(16, 62, 58, 244) : new Color32(74, 31, 37, 244));
-                disc.sprite = library.SkillBalloon.GetComponent<Image>().sprite;
-                var icon = Panel("Icon", disc.transform, 7, 7, 30, 30, Color.white, false);
-                icon.sprite = sprite;
-                icon.preserveAspect = true;
-                if (timed)
-                {
-                    var track = Panel("Time track", disc.transform, 0, 0, 44, 44, new Color32(23, 35, 45, 224), false);
-                    track.sprite = library.SkillBalloon.Progress.sprite;
-                }
-                var ring = Panel("Time remaining", disc.transform, 0, 0, 44, 44, color, false);
-                ring.sprite = library.SkillBalloon.Progress.sprite;
+                var disc = Panel(name, row, 0, 0, 44, 44, timed ? new Color(.42f, .42f, .50f) : Color.white);
+                disc.sprite = TrailArt.Get(beneficial
+                    ? (timed ? "Boon" : "LastingBoon")
+                    : (timed ? "Bane" : "LastingBane"));
+                var ring = Panel("Time remaining", disc.transform, 0, 0, 44, 44, Color.white, false);
+                ring.sprite = disc.sprite;
+                ring.enabled = timed;
                 ring.type = Image.Type.Filled;
                 ring.fillMethod = Image.FillMethod.Radial360;
                 ring.fillOrigin = (int)Image.Origin360.Top;
                 ring.fillClockwise = true;
-                if (!timed)
-                {
-                    // Fixed effects have an unbroken rim with a pair of studs.
-                    foreach (float x in new[] { 2f, 42f })
-                    {
-                        var pin = Panel("Permanent", disc.transform, x, 22, 6, 6, color, false).rectTransform;
-                        pin.pivot = Vector2.one * .5f;
-                        pin.localRotation = Quaternion.Euler(0, 0, 45);
-                    }
-                }
+                var icon = Panel("Icon", disc.transform, 9, 9, 26, 26, Color.white, false);
+                icon.sprite = sprite;
+                icon.preserveAspect = true;
                 var seconds = Label("Seconds", disc.transform, style, -1, 41, 46, 22, 18.75f, Color.white, TextAlignmentOptions.Center);
                 TrailArt.Outline(seconds);
                 var hint = disc.gameObject.AddComponent<UiHoverHint>();
