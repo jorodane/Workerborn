@@ -18437,6 +18437,7 @@ MonoBehaviour:
   cookPose: {fileID: 4801283}
   broth: {fileID: 4801287}
   ladle: {fileID: 4801296}
+  spoon: {fileID: 4801302}
   flame: {fileID: 4801294}
   workshopMark: {fileID: 4801315}
   campMark: {fileID: 4801351}

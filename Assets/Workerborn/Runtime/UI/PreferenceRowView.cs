@@ -26,14 +26,6 @@ namespace Workerborn
             second.onClick.AddListener(() => change(1));
         }
 
-        internal static void Highlight(Button button, bool selected)
-        {
-            button.image.color = selected ? new Color(.27f, .49f, .39f) : new Color(.14f, .22f, .23f, .91f);
-            var text = button.GetComponentInChildren<TMP_Text>(true);
-            text.color = selected ? new Color(1f, .87f, .56f) : new Color(.85f, .89f, .85f);
-            text.fontStyle = selected ? FontStyles.Underline : FontStyles.Normal;
-        }
-
         private void Bind(string title, bool pair, Action<int> apply)
         {
             label.text = Locale.Text(title);
@@ -54,13 +46,13 @@ namespace Workerborn
             increase.interactable = higher;
         }
 
-        internal void Pair(string title, string left, string right, int chosen, Action<int> apply)
+        internal void Pair(string title, string left, string right, int chosen, Sprite active, Action<int> apply)
         {
             Bind(title, true, apply);
             firstText.text = Locale.Text(left);
             secondText.text = Locale.Text(right);
-            Highlight(first, chosen == 0);
-            Highlight(second, chosen == 1);
+            UiActionView.ShowChoice(first, firstText, active, chosen == 0);
+            UiActionView.ShowChoice(second, secondText, active, chosen == 1);
             Description = label.text + ", " + (chosen == 1 ? secondText.text : firstText.text);
         }
     }

@@ -2487,6 +2487,11 @@ namespace Workerborn.Tests
                 row.OnPointerDown(data);
                 yield return new WaitForSecondsRealtime(.85f);
                 Assert.That(bag.Find(id).Condition.contents.Empty, Is.True);
+                var held = game.Worker.GetComponent<WorkerAnimation>().HeldVesselRoot;
+                Assert.That(held, Is.Not.Null);
+                // The handle is raised above the base of the scoop in SM_PROP_spoon_02.
+                var shaft = held.TransformPoint(new Vector3(0, .047f, -.15f));
+                Assert.That(Vector3.Distance(shaft, held.parent.TransformPoint(WorkerAnimation.LadlePalm)), Is.LessThan(.004f));
                 row.OnPointerUp(data);
                 var portion = bag.Find(id).Condition.contents;
                 Assert.That(portion.id, Is.EqualTo(VesselContents.Snow));

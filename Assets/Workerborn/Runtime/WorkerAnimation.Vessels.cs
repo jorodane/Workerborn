@@ -26,6 +26,10 @@ namespace Workerborn
         private float drops;
         private bool powder;
         private Quaternion vesselRotation;
+        private bool usingLadle;
+        // P09 right-hand space, at the centre of a 21 mm shaft across the fingers.
+        internal static readonly Vector3 LadlePalm = new Vector3(.0345f, .057f, .002f);
+        private Vector3 palmOffset, wristToVessel;
 
         private bool EquipVessel(ItemDefinition item)
         {
@@ -38,9 +42,15 @@ namespace Workerborn
             foreach (var part in vesselProp.GetComponentsInChildren<Transform>(true))
                 part.gameObject.layer = rig.gameObject.layer;
             vesselGrip = item.VesselGrip;
-            vesselRotation = transform.rotation;
-            vesselProp.transform.localPosition = vesselGrip;
+            usingLadle = item.Id == ItemIds.Ladle;
+            if (usingLadle)
+            {
+                palmOffset = Vector3.Scale(LadlePalm, hand.lossyScale);
+                vesselGrip = Vector3.Scale(vesselGrip, hand.lossyScale);
+            }
             vesselProp.transform.localScale *= item.HeldScale;
+            PoseVessel(transform.rotation);
+            vesselProp.transform.SetPositionAndRotation(hand.position + wristToVessel, vesselRotation);
             vesselFill = VesselFill.Attach(vesselProp, item, footingWorker?.Village?.Settings?.VesselLiquid);
             return true;
         }
@@ -81,6 +91,11 @@ namespace Workerborn
 
         private void ClearVessel()
         {
+            if (usingLadle)
+            {
+                SetLadleGrip(false);
+                usingLadle = false;
+            }
             if (vesselProp != null)
             {
                 vesselProp.SetActive(false);
@@ -93,6 +108,17 @@ namespace Workerborn
             vesselFill = null;
             vesselProp = null;
             reachingVessel = false;
+        }
+
+        private void PoseVessel(Quaternion rotation)
+        {
+            vesselRotation = rotation;
+            wristToVessel = rotation * vesselGrip;
+            if (!usingLadle) return;
+            // The thumb points along the shaft, the fingers wrap beneath it.
+            var wrist = vesselRotation * Quaternion.AngleAxis(180f, Vector3.forward);
+            SetLadleGrip(true, wrist);
+            wristToVessel += wrist * palmOffset;
         }
 
         private void SampleVessel()
@@ -126,15 +152,15 @@ namespace Workerborn
             }
             var hearth = footingWorker != null && footingWorker.IsLocallyControlled ?
                 footingWorker.Village?.CameraRig?.KitchenFocus : null;
-            vesselRotation = transform.rotation;
             if (resting)
             {
                 var hold = actions.vesselHold;
                 if (hold != null)
                     SampleInteraction(hold, Mathf.Repeat(Time.unscaledTime / hold.length, 1), 1, upperOnly: true);
+                PoseVessel(transform.rotation);
                 if (hearth != null)
                     SetHandContact(false, hearth.Rim + transform.right * .30f - transform.forward * .18f +
-                        Vector3.up * .11f - vesselRotation * vesselGrip, 1f);
+                        Vector3.up * .11f - wristToVessel, 1f);
                 return;
             }
 
@@ -145,21 +171,24 @@ namespace Workerborn
                 // The source take includes lowering the cup. Hold its sipping pose during the transfer.
                 float sip = reachingVessel ? phase * .5f : returnWeight >= 1f ? 1f - phase * .5f : phase * .5f;
                 SampleInteraction(actions.drink, sip, weight, upperOnly: true);
-                vesselRotation *= Quaternion.Euler(-68f * tilt, 0, 0);
+                PoseVessel(transform.rotation * Quaternion.Euler(-68f * tilt, 0, 0));
                 return;
             }
 
             var clip = pouringVessel ? actions.vesselPour :
                 overVessel || hearth != null ? actions.vesselDip : actions.scoopSnow;
             SampleInteraction(clip, phase, weight);
-            vesselRotation *= Quaternion.Euler((pouringVessel ? 102 : overVessel ? 0 : -17) * tilt, 0, 0);
+            var rotation = usingLadle && pouringVessel
+                ? Quaternion.AngleAxis(102f * tilt, Vector3.forward)
+                : Quaternion.Euler((pouringVessel ? 102 : overVessel ? 0 : -17) * tilt, 0, 0);
+            PoseVessel(transform.rotation * rotation);
             // A ground click selects a patch of snow. Only the rim of a container
             // is a hand target, since the click itself may be well outside arm's reach.
             if (!overVessel && hearth == null) return;
             var contact = vesselTarget + (pouringVessel
                 ? transform.right * .17f - transform.forward * .19f + Vector3.up * .26f
                 : Vector3.down * .022f);
-            SetHandContact(false, contact - vesselRotation * vesselGrip, Mathf.InverseLerp(.53f, 1f, phase));
+            SetHandContact(false, contact - wristToVessel, Mathf.InverseLerp(.53f, 1f, phase));
         }
 
         // The stream starts at the actual rim after graph evaluation. Never move the skeleton here.
@@ -173,7 +202,8 @@ namespace Workerborn
                 return;
             }
             var prop = vesselProp.transform;
-            prop.SetPositionAndRotation(prop.parent.position + vesselRotation * vesselGrip, vesselRotation);
+            Vector3 grip = usingLadle ? prop.parent.TransformPoint(LadlePalm) : prop.parent.position;
+            prop.SetPositionAndRotation(grip + vesselRotation * vesselGrip, vesselRotation);
             if (reachingVessel && vesselFill != null)
             {
                 int moved = vesselMeasure.Amount(Time.unscaledTimeAsDouble - reachTime);

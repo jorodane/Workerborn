@@ -184,16 +184,36 @@ def menu_views(script):
             CONTENT/f'Runtime/UI/{script}.cs']
 menu,=menu_views('FrontEndMenu')
 assert menu_ref(menu['startPanel'])['m_IsActive']==1
+skin = CONTENT / 'UI/Solbaram'
+def menu_plate(graphic, sprite):
+    assert GUIDS[graphic['m_Sprite']['guid']] == skin / (sprite + '.png')
+    assert graphic['m_Type'] == 1 and graphic['m_PixelsPerUnitMultiplier'] == 1
+for key in ('singlePlayer', 'multiplayer', 'options', 'quit', 'host', 'join'):
+    action = menu_ref(menu[key])
+    menu_plate(menu_ref(action['m_TargetGraphic']), 'Button')
+    assert action['m_Transition'] == 2
+    states = action['m_SpriteState']
+    assert states['m_HighlightedSprite'] == states['m_SelectedSprite']
+    assert GUIDS[states['m_SelectedSprite']['guid']] == skin / 'Brass.png'
+    assert GUIDS[states['m_PressedSprite']['guid']] == skin / 'Choice.png'
 assert all(menu_ref(menu[key])['m_IsActive']==0 for key in ('multiplayerPanel','roomsPanel','serverPanel','quitPanel'))
 prefs_path = ui/'Preferences.prefab'
 assert GUIDS[menu['preferences']['guid']] == prefs_path
 preferences = {row['_id']:body(row) for row in documents(prefs_path)}
 panel = preferences[menu['preferences']['fileID']]
 assert len(panel['categories'])==6
+assert GUIDS[panel['activeChoice']['guid']] == skin / 'Brass.png'
+for category in panel['categories']:
+    button = preferences[category['fileID']]
+    menu_plate(preferences[button['m_TargetGraphic']['fileID']], 'Button')
 assert GUIDS[panel['actions']['guid']]==CONTENT/'Input/Workerborn.inputactions'
 assert all(preferences[panel['template']['fileID']][name]['fileID'] for name in ('first','second','decrease','increase','value'))
 assert any(body(row).get('preferences')==menu['preferences'] for row in documents(ui/'SettingsWindow.prefab'))
 setup,=menu_views('LaunchSetupView')
+assert setup['activeChoice'] == panel['activeChoice']
+for key in ('worldPanel', 'characterPanel', 'hostOptions', 'destinationPanel'):
+    panel_images = [menu_ref(c['component']) for c in menu_ref(setup[key])['m_Component']]
+    menu_plate(next(c for c in panel_images if 'm_Sprite' in c), 'Highlands')
 assert all(setup[name]['fileID'] for name in ('deleteWorld','deleteCharacter','cancelRemoval','confirmRemoval'))
 assert not menu_ref(setup['removalPanel'])['m_IsActive']
 assert any(menu_ref(graphic['m_GameObject'])['m_Name']=='Portrait' and graphic['m_Texture']['fileID']

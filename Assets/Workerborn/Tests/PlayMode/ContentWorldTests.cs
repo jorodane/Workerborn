@@ -92,6 +92,25 @@ namespace Workerborn.Tests
             }
             Assert.That(menu.GetComponentsInChildren<Button>().Length, Is.EqualTo(5));
             Assert.That(Find("빠른 시작 (테스트)").interactable, Is.True);
+            var wordmark = menu.GetComponentsInChildren<TMP_Text>().Single(t => t.text == "WORKERBORN");
+            Assert.That(wordmark.font.name, Is.EqualTo("Tenada-Title-SDF"));
+            wordmark.ForceMeshUpdate();
+            Assert.That(wordmark.isTextOverflowing, Is.False);
+            var soloButton = Find("혼자서 플레이");
+            Assert.That(soloButton.GetComponentInChildren<TMP_Text>().font, Is.Not.EqualTo(wordmark.font));
+            Assert.That(soloButton.image.type, Is.EqualTo(Image.Type.Sliced));
+            soloButton.Select();
+            Assert.That(soloButton.image.overrideSprite, Is.EqualTo(soloButton.spriteState.highlightedSprite));
+            var rightHand = GameObject.Find("Cook").GetComponentInChildren<Animator>().GetBoneTransform(HumanBodyBones.RightHand);
+            var ladle = GameObject.Find("Ladle").transform;
+            var spoon = ladle.Find("Spoon");
+            var broth = GameObject.Find("Stew surface").transform;
+            for (int i = 0; i < 4; ++i)
+            {
+                yield return null;
+                Assert.That(Vector3.Distance(ladle.position, rightHand.TransformPoint(WorkerAnimation.LadlePalm)), Is.LessThan(.003f));
+                Assert.That(Vector3.Distance(spoon.position, broth.position), Is.LessThan(.16f));
+            }
             var camera = Camera.main;
             Assert.That(camera.orthographic, Is.False);
             Quaternion initial = camera.transform.rotation;

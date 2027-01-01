@@ -9,14 +9,14 @@ namespace Workerborn
 {
     public sealed class FrontEndMenu : MonoBehaviour
     {
-        [SerializeField] private Button singlePlayer;
-        [SerializeField] private Button multiplayer;
-        [SerializeField] private Button options;
-        [SerializeField] private Button quit;
+        [SerializeField] private TitleAction singlePlayer;
+        [SerializeField] private TitleAction multiplayer;
+        [SerializeField] private TitleAction options;
+        [SerializeField] private TitleAction quit;
         [SerializeField] private Button confirmQuit;
         [SerializeField] private Button cancelQuit;
-        [SerializeField] private Button host;
-        [SerializeField] private Button join;
+        [SerializeField] private TitleAction host;
+        [SerializeField] private TitleAction join;
         [SerializeField] private Button joinServer;
         [SerializeField] private Button back;
         [SerializeField] private Button refresh;
@@ -39,6 +39,7 @@ namespace Workerborn
         private VillageSession session;
         private TitleForest forest;
         private GameObject current, previous;
+        private TitleAction homeFocus, multiplayerFocus;
         private LaunchDirectory directory;
         private List<SteamVillageRooms.Room> rooms;
         private SteamVillageRooms.Room? selectedRoom;
@@ -97,18 +98,21 @@ namespace Workerborn
         private void AddQuickStart()
         {
             // Reuse the solo row before binding its click and localization handlers.
-            var quick = Instantiate(singlePlayer, startPanel.transform);
+            var frame = (RectTransform)singlePlayer.transform.parent;
+            var quick = Instantiate(singlePlayer, frame);
             quick.name = "Quick start";
             quick.transform.SetSiblingIndex(singlePlayer.transform.GetSiblingIndex() + 1);
             quick.GetComponentInChildren<TMP_Text>().text = "빠른 시작 (테스트)";
+            quick.GetComponentInChildren<TitleArtwork>().ShowQuickStart();
             quick.onClick.AddListener(QuickStart);
 
             var first = ((RectTransform)singlePlayer.transform).anchoredPosition;
             var step = ((RectTransform)multiplayer.transform).anchoredPosition - first;
-            // The title leaves a quarter row above Play Solo and the rest below Quit.
+            frame.sizeDelta -= step;
+            frame.anchoredPosition -= step * .5f;
             var rows = new[] { singlePlayer, quick, multiplayer, options, quit };
             for (int i = 0; i < rows.Length; i++)
-                ((RectTransform)rows[i].transform).anchoredPosition = first + step * (i - .25f);
+                ((RectTransform)rows[i].transform).anchoredPosition = first + step * i;
         }
 
         private void QuickStart()
@@ -180,6 +184,14 @@ namespace Workerborn
 
         private void Show(GameObject panel, string title = "")
         {
+            var focus = EventSystem.current?.currentSelectedGameObject;
+            if (focus != null && focus.TryGetComponent<TitleAction>(out var action))
+            {
+                if (current == startPanel) homeFocus = action;
+                if (current == multiplayerPanel) multiplayerFocus = action;
+            }
+            if (focus != null && focus.transform.IsChildOf(transform) && current != panel)
+                EventSystem.current.SetSelectedGameObject(null);
             if (current != null)
                 session.ClearMenuMessage();
             if (current == roomsPanel)
@@ -193,6 +205,9 @@ namespace Workerborn
             quitPanel.SetActive(panel == quitPanel);
             setup.gameObject.SetActive(panel == setup.gameObject);
             back.gameObject.SetActive(panel != startPanel && panel != quitPanel);
+            heading.gameObject.SetActive(panel != startPanel);
+            if (panel != startPanel)
+                heading.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, ((RectTransform)panel.transform).rect.width);
             heading.text = Locale.Text(title);
             message = "";
             invitation = 0;
@@ -201,6 +216,36 @@ namespace Workerborn
                 ? TitleForest.Shot.Hearth
                 : panel == setup.gameObject && previous == startPanel ? TitleForest.Shot.Workshop : TitleForest.Shot.Camp;
             forest?.LookAt(shot);
+        }
+
+        // Wait for panels to populate their lists and for the EventSystem to start.
+        // Restore focus after returning, including when a selected row was removed.
+        private void LateUpdate()
+        {
+            var events = EventSystem.current;
+            if (events == null || current == null || CharacterCreationFlow.BlocksGameplay || GameplayBindings.Capturing)
+                return;
+            var focus = events.currentSelectedGameObject;
+            if (focus != null && focus.activeInHierarchy &&
+                (!focus.TryGetComponent<Selectable>(out var control) || control.IsInteractable()))
+                return;
+            if (current == startPanel)
+                (homeFocus != null ? homeFocus : singlePlayer).Select();
+            else if (current == multiplayerPanel)
+                (multiplayerFocus != null ? multiplayerFocus : host).Select();
+            else if (current == quitPanel)
+                cancelQuit.Select();
+            else if (!session.Busy)
+            {
+                foreach (var button in current.GetComponentsInChildren<Button>())
+                {
+                    if (!button.IsInteractable()) continue;
+                    // A saved selection can be several screens down the list.
+                    var list = button.GetComponentInParent<TitleListView>();
+                    (list != null && list.CurrentRow != null ? list.CurrentRow : button).Select();
+                    break;
+                }
+            }
         }
 
         private void Browse(ulong invited = 0)

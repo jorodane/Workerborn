@@ -15,6 +15,7 @@ namespace Workerborn
     public sealed class TitleSettingsView : MonoBehaviour
     {
         [SerializeField] private Button[] categories;
+        [SerializeField] private Sprite activeChoice;
         [SerializeField] private ScrollRect scroll;
         [SerializeField] private PreferenceRowView template;
         [SerializeField] private TMP_Text hint;
@@ -142,11 +143,7 @@ namespace Workerborn
             var item = selected.GetComponentInParent<PreferenceRowView>();
             if (item == null)
                 return;
-            var area = scroll.viewport;
-            Bounds bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(area, item.transform);
-            float offset = bounds.max.y > area.rect.yMax ? area.rect.yMax - bounds.max.y :
-                Mathf.Max(0, area.rect.yMin - bounds.min.y);
-            scroll.content.anchoredPosition += Vector2.up * offset;
+            TitleListView.Reveal(scroll, item.transform);
         }
 
         private void StopListening()
@@ -171,8 +168,9 @@ namespace Workerborn
         {
             for (int i = 0; i < categories.Length; i++)
             {
-                categories[i].GetComponentInChildren<TMP_Text>().text = Locale.Text(Titles[i]);
-                PreferenceRowView.Highlight(categories[i], i == tab);
+                var caption = categories[i].GetComponentInChildren<TMP_Text>();
+                caption.text = Locale.Text(Titles[i]);
+                UiActionView.ShowChoice(categories[i], caption, activeChoice, i == tab);
             }
             count = 0;
             switch (tab)
@@ -268,7 +266,7 @@ namespace Workerborn
             Next().Step(name, value, d => Change(action, d), lower, higher);
 
         internal void Pair(string name, string left, string right, int selected, Action<int> action) =>
-            Next().Pair(name, left, right, selected, d => Change(action, d));
+            Next().Pair(name, left, right, selected, activeChoice, d => Change(action, d));
 
         internal void Choice(string name, string key, int fallback, string[] values, Action apply)
         {

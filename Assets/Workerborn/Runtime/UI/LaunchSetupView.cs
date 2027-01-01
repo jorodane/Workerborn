@@ -25,6 +25,7 @@ namespace Workerborn
         [SerializeField] private GameObject worldCapacityRow;
         [SerializeField] private TMP_InputField worldCapacity;
         [SerializeField] private Button friendsOnly;
+        [SerializeField] private Sprite activeChoice;
         [SerializeField] private Button publicRoom;
         [SerializeField] private Button deleteWorld;
         [SerializeField] private Button deleteCharacter;
@@ -63,6 +64,7 @@ namespace Workerborn
                 choices.interactable = false;
                 creationPanel.SetActive(true);
                 worldName.SetTextWithoutNotify("");
+                worldName.Select();
                 worldName.ActivateInputField();
             });
             cancelWorld.onClick.AddListener(CloseCreation);
@@ -100,8 +102,8 @@ namespace Workerborn
         private void SetPublic(bool value)
         {
             PublicRoom = value;
-            PreferenceRowView.Highlight(friendsOnly, !value);
-            PreferenceRowView.Highlight(publicRoom, value);
+            UiActionView.ShowChoice(friendsOnly, friendsOnly.GetComponentInChildren<TMP_Text>(true), activeChoice, !value);
+            UiActionView.ShowChoice(publicRoom, publicRoom.GetComponentInChildren<TMP_Text>(true), activeChoice, value);
         }
 
         private void Show(bool chooseWorld)

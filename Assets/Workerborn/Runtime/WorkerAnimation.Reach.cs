@@ -95,10 +95,12 @@ namespace Workerborn
             if (!humanoid) return source;
             var left = rig.GetBoneTransform(HumanBodyBones.LeftMiddleProximal);
             var right = rig.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+            var wrist = rig.GetBoneTransform(HumanBodyBones.RightHand);
             var job = new HandContact
             {
                 Left = left != null ? rig.BindStreamTransform(left) : default,
-                Right = right != null ? rig.BindStreamTransform(right) : default
+                Right = right != null ? rig.BindStreamTransform(right) : default,
+                Wrist = wrist != null ? rig.BindStreamTransform(wrist) : default
             };
             contactPlayable = AnimationScriptPlayable.Create(graph, job, 1);
             graph.Connect(source, 0, contactPlayable, 0);
@@ -126,18 +128,56 @@ namespace Workerborn
             contactPlayable.SetJobData(job);
         }
 
+        // The title solves the arm against the pot after animation. In the village
+        // the vessel clip supplies the reach and the stream orients the wrist.
+        internal void SetLadleGrip(bool holding, Quaternion? wrist = null)
+        {
+            if (!contactPlayable.IsValid()) return;
+            var job = contactPlayable.GetJobData<HandContact>();
+            job.Grip = !holding ? LadlePose.None : wrist.HasValue ? LadlePose.Hand : LadlePose.Fingers;
+            job.Rotation = wrist.GetValueOrDefault();
+            contactPlayable.SetJobData(job);
+        }
+
+        private enum LadlePose { None, Fingers, Hand }
+
         private struct HandContact : IAnimationJob
         {
-            public TransformStreamHandle Left, Right;
+            public TransformStreamHandle Left, Right, Wrist;
             public AvatarIKGoal Goal;
             public Vector3 Point;
             public float Weight;
             public int Palm;
+            public LadlePose Grip;
+            public Quaternion Rotation;
             public void ProcessRootMotion(AnimationStream stream) { }
             public void ProcessAnimation(AnimationStream stream)
             {
-                if (Weight <= 0 || !stream.isHumanStream) return;
+                if ((Weight <= 0 && Grip == LadlePose.None) || !stream.isHumanStream) return;
                 var human = stream.AsHuman();
+                if (Grip != LadlePose.None)
+                {
+                    Close(human, HumanPartDof.RightThumb, -.13f, -.5f, -.42f);
+                    Close(human, HumanPartDof.RightIndex, -.62f, -.84f, -.62f);
+                    Close(human, HumanPartDof.RightMiddle, -.66f, -.88f, -.67f);
+                    Close(human, HumanPartDof.RightRing, -.68f, -.88f, -.67f);
+                    Close(human, HumanPartDof.RightLittle, -.72f, -.8f, -.65f);
+                }
+                if (Weight > 0) Reach(stream, human);
+                if (Grip == LadlePose.Hand && Wrist.IsValid(stream))
+                    Wrist.SetRotation(stream, Rotation);
+            }
+
+            private static void Close(AnimationHumanStream human, HumanPartDof finger, float baseCurl, float middle, float tip)
+            {
+                human.SetMuscle(new MuscleHandle(finger, FingerDof.ProximalDownUp), baseCurl);
+                human.SetMuscle(new MuscleHandle(finger, FingerDof.ProximalInOut), finger == HumanPartDof.RightThumb ? -.45f : 0f);
+                human.SetMuscle(new MuscleHandle(finger, FingerDof.IntermediateCloseOpen), middle);
+                human.SetMuscle(new MuscleHandle(finger, FingerDof.DistalCloseOpen), tip);
+            }
+
+            private void Reach(AnimationStream stream, AnimationHumanStream human)
+            {
                 var target = Point;
                 var finger = Goal == AvatarIKGoal.LeftHand ? Left : Right;
                 if (Palm != 0 && finger.IsValid(stream))

@@ -406,8 +406,12 @@ assert len(behaviours(scene,'Rendering/CameraVisibility.cs'))==1
 assert 'followSmoothness'not in rig and 'collisionMask'not in rig
 for actor in actors:
     go=actor['m_GameObject']['fileID'];assert any(d.get('CapsuleCollider',{}).get('m_GameObject',{}).get('fileID')==go for d in scene)
-# Every owned in-game text component uses TMP, with a valid Korean font and SDF material.
-texts=0
+# Only the English wordmark has a display face. All localizable text retains the Korean SDF.
+title_asset = CONTENT / 'Fonts/Tenada-Title-SDF.asset'
+title_sdf = next(d['MonoBehaviour'] for d in docs(title_asset) if 'MonoBehaviour' in d)
+assert resolve(title_sdf['m_SourceFontFile']) == CONTENT / 'Fonts/Downloads/TENADA/Tenada.ttf'
+assert title_sdf['m_AtlasPopulationMode'] == 1 and title_sdf['m_Material']['fileID']
+texts = wordmarks = 0
 for p in (CONTENT/'Prefabs/UI').glob('*.prefab'):
     assert '5f7201a12d95ffc409449d95f23cf332'not in p.read_text(),p
     # A nested header exposes its TMP label through a stripped reference. Validate
@@ -417,11 +421,18 @@ for p in (CONTENT/'Prefabs/UI').glob('*.prefab'):
     for d in rows:
         v=d.get('MonoBehaviour',{})
         if v.get('m_Script',{}).get('guid')!='f4688fdb7df04437aeb418b961361dc5':continue
-        assert v['m_fontAsset']['guid']==guid_for(CONTENT/'Fonts/WorkerbornKorean-SDF.asset')
+        if p.name == 'MainMenu.prefab' and v['m_text'] == 'WORKERBORN':
+            wordmarks += 1
+            assert resolve(v['m_fontAsset']) == resolve(v['m_sharedMaterial']) == title_asset
+            assert v['m_sharedMaterial']['fileID'] == title_sdf['m_Material']['fileID']
+            assert v['m_enableAutoSizing'] and not v['m_TextWrappingMode']
+        else:
+            assert v['m_fontAsset']['guid']==guid_for(CONTENT/'Fonts/WorkerbornKorean-SDF.asset')
         # The off-map navigation arrow doubles as an interactive map pin.
         is_arrow = d['_id'] in arrows
         assert v['m_sharedMaterial']['fileID'] and bool(v['m_RaycastTarget'])==is_arrow,p
         texts+=1
+assert wordmarks == 1
 
 library = docs(CONTENT / 'Data/VillageUI.asset')[0]['MonoBehaviour']
 nameplate = library['nameplate']

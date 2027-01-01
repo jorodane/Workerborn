@@ -8,8 +8,14 @@ namespace Workerborn
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class TitleArtwork : MaskableGraphic
     {
-        private enum Motif { Veil, Crest, Traveler, Company, Gear, Door }
+        private enum Motif { Veil, Crest, Traveler, Company, Gear, Door, QuickStart, Divider }
         [SerializeField] private Motif motif;
+
+        internal void ShowQuickStart()
+        {
+            motif = Motif.QuickStart;
+            SetVerticesDirty();
+        }
 
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
@@ -29,6 +35,19 @@ namespace Workerborn
             float scale = rect.height / (motif == Motif.Crest ? 80f : 32f);
             switch (motif)
             {
+                case Motif.Divider:
+                    float end = rect.width / (2 * scale);
+                    Line(-end, 0, -4, 0, 1);
+                    Diamond(0, 0, 4, 4);
+                    Line(4, 0, end, 0, 1);
+                    break;
+                case Motif.QuickStart:
+                    for (int i = -10; i <= 0; i += 10)
+                    {
+                        Line(i, 10, i + 10, 0, 2.4f);
+                        Line(i + 10, 0, i, -10, 2.4f);
+                    }
+                    break;
                 case Motif.Crest:
                     Ring(0, 0, 28, 1.45f);
                     Diamond(0, 0, 37, 37);

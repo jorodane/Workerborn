@@ -14,6 +14,15 @@ namespace Workerborn
         VillageQuestPage? IQuestMapSource.QuestPage => questPage;
         private VillageQuestPage? questPage;
 
+        internal static Color32 Ink(bool onBrass) => onBrass
+            ? new Color32(37, 41, 34, 255) : new Color32(255, 243, 214, 255);
+
+        internal static void ShowChoice(Button target, TMP_Text text, Sprite active, bool selected)
+        {
+            target.image.overrideSprite = selected ? active : null;
+            text.color = Ink(selected);
+        }
+
         // Only tabs use the disabled state for the current page. Ordinary
         // unavailable actions keep their muted tint and explanatory hint.
         internal void ShowTab(bool selected, Sprite active)
@@ -23,8 +32,7 @@ namespace Workerborn
             var colors = button.colors;
             colors.disabledColor = Color.white;
             button.colors = colors;
-            button.image.overrideSprite = selected ? active : null;
-            label.color = selected ? new Color32(37, 41, 34, 255) : new Color32(255, 243, 214, 255);
+            ShowChoice(button, label, active, selected);
             button.interactable = !selected;
         }
 

@@ -18,6 +18,7 @@ namespace Workerborn
         [SerializeField] private WorkerAnimation cookPose;
         [SerializeField] private Transform broth;
         [SerializeField] private Transform ladle;
+        [SerializeField] private Transform spoon;
         [SerializeField] private Light flame;
         [SerializeField] private Transform workshopMark;
         [SerializeField] private Transform campMark;
@@ -55,7 +56,8 @@ namespace Workerborn
             }
             settings = VillageStartup.Load().PlayerSettings;
             var cooking = Bind(cookPose, cook, cook.DefaultLook, settings.SeatSit);
-            cookArm = new Arm(cooking, true);
+            cookArm = new Arm(cooking);
+            cookPose.SetLadleGrip(true);
             firePower = flame.intensity;
             campPower = campFlame.intensity;
             LookAt(Shot.Hearth);
@@ -208,11 +210,13 @@ namespace Workerborn
             flame.intensity = firePower * (1f + .075f * Mathf.Sin(time * 9.1f) + .048f * Mathf.Sin(time * 17f));
             campFlame.intensity = campPower * (1f + .09f * Mathf.Sin(time * 7.3f) + .06f * Mathf.Sin(time * 15f));
             float stir = time * 2.1f;
-            Vector3 bowl = broth.TransformPoint(.114f * Mathf.Cos(stir), -.025f + .017f * Mathf.Sin(stir * 2f), .114f * Mathf.Sin(stir));
-            Vector3 grip = bowl + hearth.TransformDirection(new Vector3(.116f, .333f, .119f));
+            // Stir on the near side of the pot, within reach even at the far edge.
+            Vector3 bowl = broth.TransformPoint(.05f + .075f * Mathf.Cos(stir), -.021f + .011f * Mathf.Sin(stir * 2f),
+                .035f + .075f * Mathf.Sin(stir));
             cookPose.SetGazeTarget(bowl);
-            Vector3 hand = cookArm.Reach(grip, cookPose.transform.right - Vector3.up);
-            ladle.SetPositionAndRotation(hand, Quaternion.LookRotation(bowl - hand));
+            var hand = Quaternion.LookRotation(hearth.TransformDirection(new Vector3(.135f, .325f, .13f)), cookPose.transform.forward);
+            Vector3 grip = cookArm.Stir(bowl, spoon.localPosition.z, hand, cookPose.transform.right - Vector3.up);
+            ladle.SetPositionAndRotation(grip, Quaternion.LookRotation(bowl - grip));
         }
 
         // Pose the animated arms against the authored props without stretching bones.
@@ -220,31 +224,50 @@ namespace Workerborn
         {
             private readonly Transform upper, elbow, wrist;
 
-            internal Arm(Animator pose, bool right)
+            internal Arm(Animator pose)
             {
                 if (pose == null || !pose.isHuman || pose.avatar == null || !pose.avatar.isValid)
                 {
                     upper = elbow = wrist = null;
                     return;
                 }
-                upper = pose.GetBoneTransform(right ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm);
-                elbow = pose.GetBoneTransform(right ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm);
-                wrist = pose.GetBoneTransform(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+                upper = pose.GetBoneTransform(HumanBodyBones.RightUpperArm);
+                elbow = pose.GetBoneTransform(HumanBodyBones.RightLowerArm);
+                wrist = pose.GetBoneTransform(HumanBodyBones.RightHand);
             }
 
-            internal Vector3 Reach(Vector3 target, Vector3 bend)
+            internal Vector3 Stir(Vector3 bowl, float shaft, Quaternion hand, Vector3 bend)
             {
                 if (upper == null || elbow == null || wrist == null)
-                    return target;
-                Vector3 a = upper.position, direction = (target - a).normalized;
+                    return bowl + hand * Vector3.forward * shaft;
+                Vector3 a = upper.position;
                 float u = Vector3.Distance(a, elbow.position), v = Vector3.Distance(elbow.position, wrist.position);
+                Vector3 palm = Vector3.Scale(WorkerAnimation.LadlePalm, wrist.lossyScale);
+                Vector3 offset = hand * (Vector3.forward * shaft - palm);
+                // Tilt the shaft towards the shoulder when the preferred grip is
+                // out of reach. The spoon remains in the stew and keeps its length.
+                Vector3 shoulder = a - bowl;
+                float reach = u + v - .001f;
+                if ((offset - shoulder).sqrMagnitude > reach * reach)
+                {
+                    float alongShaft = (offset.sqrMagnitude + shoulder.sqrMagnitude - reach * reach) /
+                        (2f * shoulder.magnitude);
+                    Vector3 axis = shoulder.normalized;
+                    Vector3 across = Vector3.ProjectOnPlane(offset, axis).normalized;
+                    Vector3 adjusted = axis * alongShaft + across * Mathf.Sqrt(Mathf.Max(0f, offset.sqrMagnitude - alongShaft * alongShaft));
+                    var tilt = Quaternion.FromToRotation(offset, adjusted);
+                    hand = tilt * hand;
+                    offset = tilt * offset;
+                }
+                Vector3 target = bowl + offset, direction = (target - a).normalized;
                 float length = Mathf.Clamp(Vector3.Distance(a, target), Mathf.Abs(u - v) + .001f, u + v - .001f);
                 float along = (u * u - v * v + length * length) / (2f * length);
                 Vector3 away = Vector3.ProjectOnPlane(bend, direction).normalized;
                 Vector3 joint = direction * along + away * Mathf.Sqrt(Mathf.Max(0f, u * u - along * along));
                 upper.rotation = Quaternion.FromToRotation(elbow.position - a, joint) * upper.rotation;
                 elbow.rotation = Quaternion.FromToRotation(wrist.position - elbow.position, a + direction * length - elbow.position) * elbow.rotation;
-                return wrist.position;
+                wrist.rotation = hand;
+                return wrist.TransformPoint(WorkerAnimation.LadlePalm);
             }
         }
     }
