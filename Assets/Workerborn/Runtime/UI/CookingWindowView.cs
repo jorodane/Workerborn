@@ -75,8 +75,7 @@ namespace Workerborn
         private RectTransform Readout(string name, int x)
         {
             var image = Panel(name, controls, x, 0, 414, Height, Color.white, false);
-            Bubble(image, Hud.Library);
-            image.color = new Color32(21, 39, 49, 235);
+            WorkPanel(image, Hud.Library);
             return image.rectTransform;
         }
 
@@ -135,11 +134,11 @@ namespace Workerborn
             confirmation = Panel("Discard confirmation", Rect, 0, 0, 0, 0, new Color(0, 0, 0, .56f), true).rectTransform;
             Stretch(confirmation);
             var dialog = Panel("Confirm", confirmation, 0, 0, 400, 158, Color.white, true);
-            Bubble(dialog, Hud.Library);
+            WorkPanel(dialog, Hud.Library);
             var box = dialog.rectTransform;
             box.anchorMin = box.anchorMax = box.pivot = Vector2.one * .5f;
             box.anchoredPosition = Vector2.zero;
-            Text(box, "Question", 16, 19, 368, 53, 20, new Color(.1f, .18f, .2f), TextAlignmentOptions.Center)
+            Text(box, "Question", 16, 19, 368, 53, 20, Gold, TextAlignmentOptions.Center)
                 .text = "솥의 내용물을 모두 버리시겠습니까?";
             VillageUiElements.Button(hud, box, "Cancel discard", 26, 89, 166, 42).Bind("취소", CancelDiscard);
             VillageUiElements.Button(hud, box, "Confirm discard", 208, 89, 166, 42).Bind("버리기", () =>

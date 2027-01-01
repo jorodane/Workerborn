@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Workerborn
 {
     // All coordinates, including the interaction regions, share one 1280 x 720 safe area.
-    internal enum Ink { Card, Bar, Disc, Rim, Picture, Text, Bond }
+    internal enum Ink { Card, Bar, Disc, Rim, Picture, Text, Bond, Inset, Button, Active, Close, Cross, Key, Count }
 
     internal readonly struct Mark
     {
@@ -23,7 +23,8 @@ namespace Workerborn
     {
         internal const int Close = 100, Finish = 101;
         private const uint Paper = 0xfff6deff, Gold = 0xffda85ff, Sea = 0x79e1ceff, Muted = 0xc2d6daff,
-            Navy = 0x102531f7, Slate = 0x203f4cfa, Shadow = 0x0918217a, White = 0xffffffff;
+            Navy = 0x10252aff, Slate = 0x1c4244ff, Shadow = 0x0918217a, White = 0xffffffff,
+            Brass = 0xd2a967ff;
         internal readonly List<Mark> Art = new(96);
         private readonly List<(int id, float x, float y, float w, float h)> taps = new();
         private int hover = -1;
@@ -63,11 +64,87 @@ namespace Workerborn
             return actions.Contains(id);
         }
 
+        private int pressed = -1;
+        private Craft craft;
+        private bool pad, previousHeld, nextHeld, actionHeld, canPour;
+        private string cancelKey = "Esc";
+
+        internal void Controls(bool gamepad, int down, bool prior, bool next, bool action, string cancel)
+        {
+            pad = gamepad;
+            pressed = down;
+            previousHeld = prior;
+            nextHeld = next;
+            actionHeld = action;
+            cancelKey = cancel;
+        }
+
+        // Keep following a moving needle or hammer when the old hit zone disappears.
+        // Do not choose a story branch, shop or material on the player's behalf.
+        internal int ContinueFocus(int focus)
+        {
+            if (Available(focus)) return focus;
+            if (focus < 0 || focus >= Handwork.Logs || craft is not (Craft.Stitch or Craft.Hammer or Craft.Sow)) return -1;
+            foreach (int id in actions)
+                if (id >= 0 && id < Handwork.Logs) return id;
+            return -1;
+        }
+
+        internal int SingleAction => actions.Count == 1 ? actions[0] : -1;
+
+        private void Key(string caption, float x, float y, float w, bool held)
+        {
+            float depth = held ? 3 : 0;
+            Shape(Ink.Key, x, y + depth, w, 29 - depth, held ? Gold : White);
+            Text(caption, x + 2, y + depth, w - 4, 26 - depth, 15, held ? Gold : Paper);
+        }
+
+        private void CloseButton()
+        {
+            bool hot = hover == Close;
+            Card(1136, 25, 120, 62);
+            Key(pad ? "B" : cancelKey, 1147, 42, 46, false);
+            Shape(Ink.Close, 1201, 35, 42, 42, hot ? White : 0xeeb9aaff);
+            Shape(Ink.Cross, 1211, 44, 22, 22, White);
+            Action(Close, 1136, 25, 120, 62);
+        }
+
         internal void KeyboardGuide(int focus, bool notebook)
         {
-            float x = notebook ? 508 : 28, y = notebook ? 672 : 629;
-            Card(x, y, 264, 36);
-            Text("Tab  선택    ·    Space  조작", x, y, 264, 36, 16, focus < 0 ? Muted : Gold);
+            if (actions.Count == 0) return;
+            bool multiple = notebook || actions.Count > 1;
+            float x = notebook ? 394 : 20, y = notebook ? 672 : multiple ? 602 : 648;
+            Card(x, y, notebook ? 492 : 268, notebook ? 42 : multiple ? 100 : 54);
+            float line = y + (notebook ? 7 : 12);
+            if (multiple)
+            {
+                if (pad) Key("LB", x + 22, line, 48, previousHeld);
+                else
+                {
+                    Key("Shift", x + 12, line, 52, previousHeld);
+                    Key("Tab", x + 67, line, 39, previousHeld);
+                }
+                Text("이전", x + (pad ? 75 : 108), line, 40, 27, 15);
+                Key(pad ? "RB" : "Tab", x + 159, line, 46, nextHeld);
+                Text("다음", x + 208, line, 44, 27, 15);
+                if (notebook) x += 254;
+                else
+                {
+                    Bar(x + 15, line + 36, 238, 1, 0x9c874b96);
+                    line += 46;
+                }
+            }
+            Key(pad ? "A" : "Space", x + 13, line, 68, actionHeld);
+            int target = focus < 0 && !multiple ? SingleAction : focus;
+            bool hold = craft switch
+            {
+                Craft.Heat => true,
+                Craft.Meter => target != Finish,
+                Craft.Smelt or Craft.Temper or Craft.Hammer => target == Handwork.Wind || target == Handwork.Mould && canPour,
+                _ => false
+            };
+            string verb = target < 0 ? "선택 후 누르기" : hold ? "길게 누르기" : "누르기";
+            Text(verb, x + 92, line, 139, 27, 16, actionHeld ? Gold : Paper, -1);
             if (focus < 0) return;
             // Prefer the visible caption over a second hit area on the furnace.
             for (int i = taps.Count - 1; i >= 0; i--)
@@ -90,12 +167,14 @@ namespace Workerborn
             float left = x + (float)(center - radius) * w;
             float width = (float)(radius * 2) * w;
             float cursor = x + (float)value * w;
+            Bar(x - 2, y - 2, w + 4, 16, Navy);
             Bar(x, y, w, 12, 0x3f5761ff);
             Bar(left, y - 2, width, 16, ready ? 0x32ac9aff : 0xb48942ff);
             Bar(left, y - 3, 2, 18, Gold);
             Bar(left + width - 2, y - 3, 2, 18, Gold);
             Bar(cursor - 5, y - 6, 10, 24, Navy);
             Bar(cursor - 3, y - 5, 6, 22, White);
+            if (ready) Shape(Ink.Disc, cursor - 4, y - 10, 8, 8, Sea);
         }
 
         private void Segments(float x, float y, float w, int count, double fraction)
@@ -103,9 +182,14 @@ namespace Workerborn
             float step = (w + 4) / count;
             for (int i = 0; i < count; i++)
             {
-                Bar(x + i * step, y, step - 4, 7, 0x3f5761ff);
+                Bar(x + i * step, y, step - 4, 9, Navy);
+                Bar(x + i * step, y + 1, step - 4, 7, 0x3f5761ff);
                 float part = Math.Clamp((float)fraction * count - i, 0, 1);
-                if (part > 0) Bar(x + i * step, y, (step - 4) * part, 7, Sea);
+                if (part > 0)
+                {
+                    Bar(x + i * step, y + 1, (step - 4) * part, 7, Sea);
+                    Bar(x + i * step, y + 1, (step - 4) * part, 2, 0xdbfff2ce);
+                }
             }
         }
 
@@ -115,16 +199,45 @@ namespace Workerborn
             Art.Add(new Mark(Ink.Text, x, y, w, h, tint, value, size, align));
         private void Icon(string name, float x, float y, float d, uint color = White) =>
             Art.Add(new Mark(Ink.Picture, x, y, d, d, color, name));
-        private void Card(float x, float y, float w, float h, uint tint = Navy)
+        private void Card(float x, float y, float w, float h) => Shape(Ink.Card, x, y, w, h, White);
+
+        private void Button(int id, string label, float x, float y, float w, float h, int size = 16)
         {
-            Shape(Ink.Card, x, y + 4, w, h, Shadow);
-            Shape(Ink.Card, x, y, w, h, tint);
+            bool down = id >= 0 && pressed == id;
+            bool hot = id >= 0 && (hover == id || down);
+            float depth = down ? 3 : 0;
+            Shape(id < 0 ? Ink.Inset : hot ? Ink.Active : Ink.Button, x, y + depth, w, h - depth,
+                down ? 0xf3d492ff : White);
+            Text(label, x + 4, y + depth, w - 8, h - 2 - depth, size, hot ? Navy : id < 0 ? Muted : Paper);
+        }
+
+        private void Heading(Handwork task, Settlement town)
+        {
+            var order = task.Order;
+            float x = task.AtBench ? 191 : 250;
+            float width = task.AtBench ? 898 : 870;
+            float left = x + 105, right = x + width - 20;
+            Card(x, 16, width, 116);
+            Shape(Ink.Inset, x + 15, 35, 76, 76, White);
+            Icon(order.Icon, x + 23, 43, 60);
+            Text(order.Title, left, 24, 460, 34, 24, Gold, -1);
+            Text(Settlement.Name(order.Site) + "   ·   " + order.Speaker, right - 275, 25, 275, 32, 16, Sea, 1);
+            Bar(left, 61, right - left, 1, Brass);
+            Text(order.Line, left, 65, right - left, 57, 17, Paper, -1);
+            if (!task.AtBench)
+            {
+                bool main = !town.Finished && SettlementStory.Chapter(town.era)[town.step].Id == order.Id;
+                Card(28, 16, 204, 42);
+                Text(main ? $"{town.era + 1}세대   ·   이야기 {town.step + 1}/{town.Count}" : $"{town.era + 1}세대   ·   마을 일손",
+                    36, 19, 188, 36, 16, Gold);
+            }
+            CloseButton();
         }
         private void Bar(float x, float y, float w, float h, uint color) => Shape(Ink.Bar, x, y, w, h, color);
         private void Bubble(int id, float x, float y, float d, string icon, string label, bool lit = true, string symbol = null)
         {
-            bool hot = id >= 0 && hover == id;
-            var size = d + (hot ? 5 : 0);
+            bool hot = id >= 0 && (hover == id || pressed == id);
+            var size = d + (id >= 0 && pressed == id ? -5 : hot ? 5 : 0);
             var left = x - size / 2;
             var top = y - size / 2;
             Shape(Ink.Disc, left, top + 4, size, size, Shadow);
@@ -136,48 +249,48 @@ namespace Workerborn
             float w = caption ? Math.Max(d + 30, 24 + 16 * label.Length) : d + 12;
             if (caption)
             {
-                Card(x - w / 2, y + d / 2 + 4, w, 31);
-                Text(label, x - w / 2, y + d / 2 + 4, w, 31, 16, lit ? Gold : Paper);
+                Button(id, label, x - w / 2, y + d / 2 + 4, w, 32);
             }
             if (id >= 0) Action(id, x - w / 2, y - d / 2 - 6, w, d + (caption ? 46 : 12));
         }
 
         private void Stocks(Settlement town, Handwork task)
         {
-            Card(28, 25, 204, 111);
-            Text(town.Working ? "마을 비축량" : "식량 부족  ·  일손 멈춤", 43, 35, 174, 24, 15,
+            Card(28, 66, 204, 111);
+            Text(town.Working ? "마을 비축량" : "식량 부족  ·  일손 멈춤", 43, 76, 174, 24, 15,
                 town.Working ? Muted : 0xffb091ff, -1);
             void Stock(int i, string key, string count)
             {
                 float x = 35 + i * 63;
-                Icon(key, x + 14, 65, 29);
-                Text(count, x, 98, 58, 24, 15);
+                Icon(key, x + 14, 106, 29);
+                Text(count, x, 139, 58, 24, 15);
             }
             Stock(0, "bread", town.food + "인분");
             Stock(1, "water", $"{town.water / 1000f:0.#} L");
             Stock(2, "firewood", town.wood + "개");
             if (town.era == 5)
             {
-                Card(28, 215, 204, 123);
-                Text(town.supply.InTransit ? "운반 중  ·  " + town.supply.name : town.OnPlain ? "물가의 식량" : "평원으로 보낼 짐", 44, 225, 174, 24, 15, Gold, -1);
-                Text("곡식 4줌  ·  장작 4개", 44, 252, 174, 24, 15, Paper, -1);
-                Text($"물 3 L  ·  품삯 {RoadSupply.Pay:N0} G", 44, 278, 174, 24, 15, Paper, -1);
-                Text(town.OnPlain ? $"물가에 {town.supply.Meals}끼 남음" : "평원 짐수레에 내려놓기", 44, 303, 174, 24, 15, Sea, -1);
+                Card(28, 256, 204, 123);
+                Text(town.supply.InTransit ? "운반 중  ·  " + town.supply.name : town.OnPlain ? "물가의 식량" : "평원으로 보낼 짐", 44, 266, 174, 24, 15, Gold, -1);
+                Text("곡식 4줌  ·  장작 4개", 44, 293, 174, 24, 15, Paper, -1);
+                Text($"물 3 L  ·  품삯 {RoadSupply.Pay:N0} G", 44, 319, 174, 24, 15, Paper, -1);
+                Text(town.OnPlain ? $"물가에 {town.supply.Meals}끼 남음" : "평원 짐수레에 내려놓기", 44, 344, 174, 24, 15, Sea, -1);
             }
-            if (town.era > 1 || town.Past(Milestone.Harvest))
+            bool carrying = town.Past(Milestone.Lift) && !town.Past(Milestone.Reserve);
+            if (!carrying && (town.era > 1 || town.Past(Milestone.Harvest)))
             {
-                Card(28, 146, 204, 56);
-                Icon("wheat", 43, 155, 35);
-                Text($"곡식   {town.grain}줌", 92, 156, 127, 34, 16, Paper, -1);
+                Card(28, 187, 204, 56);
+                Icon("wheat", 43, 196, 35);
+                Text($"곡식   {town.grain}줌", 92, 197, 127, 34, 16, Paper, -1);
             }
-            if (town.Past(Milestone.Lift) && !town.Past(Milestone.Reserve))
+            if (carrying)
             {
-                Card(28, 146, 204, 61);
-                Icon("yoke", 43, 152, 49);
+                Card(28, 187, 204, 61);
+                Icon("yoke", 43, 193, 49);
                 int ml = task.WaterOnPole(town.carried);
-                Text($"물지게  {ml / 1000f:0.##} L", 98, 157, 125, 21, 15, Sea, -1);
-                Bar(99, 186, 110, 6, 0x45616aff);
-                Bar(99, 186, 110f * ml / 10000, 6, Sea);
+                Text($"물지게  {ml / 1000f:0.##} L", 98, 198, 125, 21, 15, Sea, -1);
+                Bar(99, 227, 110, 6, 0x45616aff);
+                Bar(99, 227, 110f * ml / 10000, 6, Sea);
             }
         }
 
@@ -187,20 +300,12 @@ namespace Workerborn
             hover = highlighted;
             var o = task.Order;
             var mode = o.Game;
+            craft = mode;
+            canPour = task.Casting && task.CanPour;
             bool choice = mode == Craft.Decide;
             string blocked = disabledReason ?? town.Blocked(o);
-            if (task.AtBench) { Bench(task, town, blocked); return; }
-            Card(274, 26, 732, 132);
-            Shape(Ink.Disc, 294, 49, 84, 84, Slate);
-            Shape(Ink.Rim, 294, 49, 84, 84, Gold);
-            Icon(o.Icon, 304, 59, 64);
-            Text($"{town.era + 1}세대   /   {Settlement.Name(o.Site)}", 401, 40, 310, 22, 15, Sea, -1);
-            Text(o.Title, 400, 62, 440, 33, 24, Gold, -1);
-            Text(o.Speaker, 848, 65, 132, 26, 16, Muted, 1);
-            Text(o.Line, 401, 95, 580, 52, 17, Paper, -1);
-            Bubble(Close, 1214, 62, 54, null, "Esc 닫기", false, "×");
-            bool main = !town.Finished && SettlementStory.Chapter(town.era)[town.step].Id == o.Id;
-            Text(main ? $"이야기    {town.step + 1} / {town.Count}" : "마을 일손", 719, 40, 261, 22, 15, Sea, 1);
+            Heading(task, town);
+            if (task.AtBench) { Bench(task, blocked); return; }
             Stocks(town, task);
             if (choice)
             {

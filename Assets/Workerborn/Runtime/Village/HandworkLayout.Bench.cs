@@ -4,15 +4,9 @@ namespace Workerborn
 {
     internal sealed partial class HandworkLayout
     {
-        private void Bench(Handwork t, Settlement town, string blocked)
+        private void Bench(Handwork t, string blocked)
         {
             var o = t.Order;
-            Card(188, 18, 904, 105);
-            Icon(o.Icon, 206, 36, 68);
-            Text(o.Title, 294, 29, 498, 33, 24, Gold, -1);
-            Text($"{Settlement.Name(o.Site)}   /   {o.Speaker}", 793, 32, 274, 27, 16, Sea, 1);
-            Text(o.Line, 295, 61, 772, 54, 17, Paper, -1);
-            Bubble(Close, 1214, 55, 52, null, "Esc 닫기", false, "×");
             Card(310, 595, 660, 111);
             Text(o.Verb, 332, 602, 232, 28, 19, Gold, -1);
             string state = t.Weaving ? $"{t.Done} / {o.Goal} 줄" : t.Stitching ? $"{t.Done} / {o.Goal} 땀" :
@@ -37,8 +31,7 @@ namespace Workerborn
             void Object(int id, float x, float y, float w, float h, string note)
             {
                 float width = 28 + note.Length * 14;
-                Card(x - width / 2, y + h / 2 - 4, width, 29, hover == id ? Slate : Navy);
-                Text(note, x - width / 2, y + h / 2 - 4, width, 29, 15, hover == id ? Gold : Paper);
+                Button(id, note, x - width / 2, y + h / 2 - 4, width, 29, 15);
                 Action(id, x-w/2, y-h/2, w, h+25);
                 if (width > w) Action(id, x-width/2, y+h/2-4, width, 29);
             }

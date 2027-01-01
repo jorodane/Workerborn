@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Workerborn
 {
@@ -290,22 +291,31 @@ namespace Workerborn
             ignition = IgnitionStep.Seating;
             fanTimes.Clear();
             fanAnimation = worker.GetComponent<WorkerAnimation>();
-            hud.FireHint("자리에 앉으면 클릭해서 바람을 넣자.");
+            hud.FireHint("자리에 앉으면 부채질로 불씨를 키우자.");
         }
 
         private void UpdateFanning()
         {
+            var pad = Gamepad.current;
+            bool accept = Application.isFocused && !GameplayBindings.Capturing && !VillageHud.IsTextInputFocused && !hud.IsChatTyping;
+            if (accept && pad?.buttonEast.wasPressedThisFrame == true)
+            {
+                CancelIgnition();
+                return;
+            }
             float now = (float)(Time.unscaledTimeAsDouble - ignitionStart);
             fanning.AdvanceTo(now);
-            if (fanning.Result == IgnitionResult.Fanning && WorkerbornInput.Pressed("Gameplay/Interact") &&
-                !hud.OverSkillBubble(WorkerbornInput.Point) && fanTimes.Count < 512)
+            bool tap = accept && (WorkerbornInput.Pressed("UI/WorkAction") || pad?.buttonSouth.wasPressedThisFrame == true ||
+                WorkerbornInput.Pressed("Gameplay/Interact") && !hud.OverSkillBubble(WorkerbornInput.Point));
+            if (fanning.Result == IgnitionResult.Fanning && tap && fanTimes.Count < 512)
             {
                 fanTimes.Add(now);
                 fanning.Fan(now);
                 fanAnimation?.FanEmbers();
             }
             previewFire.Burn(fanning.Glowing ? .38f : 0);
-            hud.DisplayFanning(fanning);
+            hud.DisplayFanning(fanning, tap || accept &&
+                (hud.PadActive ? pad?.buttonSouth.isPressed == true : WorkerbornInput.Held("UI/WorkAction")));
             if (fanning.Result == IgnitionResult.Fanning)
                 return;
             fanAnimation?.SetFanningReady(false);

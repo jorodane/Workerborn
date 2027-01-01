@@ -34,7 +34,7 @@ namespace Workerborn
         private Image chargeBar, holdBar;
         private EmberGlyph ember;
         private static readonly Color Amber = new(1f, .72f, .26f);
-        private static readonly Color Smoke = new(.09f, .13f, .16f, .96f);
+        private Keycap fanKey, abandonKey;
 
         internal void UpdateFireGuide(bool pending, Vector3? aim, bool valid)
         {
@@ -53,11 +53,11 @@ namespace Workerborn
             root.anchorMin = Vector2.zero;
             root.anchorMax = Vector2.one;
             root.offsetMin = root.offsetMax = Vector2.zero;
-            var panel = Panel("Fire instructions", root, 0, 0, 440, height, Smoke);
+            var panel = Panel("Fire instructions", root, 0, 0, 440, height, Color.white);
+            WorkPanel(panel, Library);
             var rect = panel.rectTransform;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, 0);
             rect.anchoredPosition = new Vector2(0, 78);
-            Panel("Accent", rect, 0, 0, 440, 3, Amber, false);
             fireTitle = Label("Action", rect, toastText, 18, 9, 404, 30, 21, Amber, TextAlignmentOptions.Center);
             fireTitle.text = title;
             return rect;
@@ -109,7 +109,7 @@ namespace Workerborn
 
         internal void BeginFanning(IgnitionRecipe recipe)
         {
-            var panel = FirePanel("손부채질", 206);
+            var panel = FirePanel("손부채질", 235);
             // Fanning accepts clicks anywhere without also pressing the underlying HUD.
             AddGraphic<Image>((RectTransform)firePanel.transform).color = Color.clear;
             skillBubble.SetAsLastSibling();
@@ -127,10 +127,15 @@ namespace Workerborn
             holdText = Label("Hold reading", panel, toastText, 237, 101, 179, 26, 16, Color.white, TextAlignmentOptions.Right);
             Panel("Hold track", panel, 24, 133, 392, 8, track, false);
             holdBar = Panel("Sustained", panel, 24, 133, 0, 8, Amber, false);
-            fireHint = Label("Fanning", panel, toastText, 8, 154, 424, 34, 16, Color.white, TextAlignmentOptions.Center);
+            fireHint = Label("Fanning", panel, toastText, 20, 147, 400, 29, 16, Color.white, TextAlignmentOptions.Center);
+            Panel("Divider", panel, 24, 179, 392, 1, TrailArt.Gold, false);
+            fanKey = new Keycap(panel, toastText, 24, 190, 67, 29, 15);
+            abandonKey = new Keycap(panel, toastText, 319, 190, 48, 29, 15);
+            Label("Fan", panel, toastText, 99, 190, 212, 28, 16, Color.white, TextAlignmentOptions.MidlineLeft).text = "연타 또는 마우스 클릭";
+            Label("Abandon", panel, toastText, 376, 190, 46, 28, 16, Color.white, TextAlignmentOptions.MidlineLeft).text = "포기";
         }
 
-        internal void DisplayFanning(IgnitionTrial trial)
+        internal void DisplayFanning(IgnitionTrial trial, bool pressing = false)
         {
             chargeBar.rectTransform.sizeDelta = new Vector2(392 * (float)trial.Charge, 16);
             holdBar.rectTransform.sizeDelta = new Vector2(392 * (float)(trial.Held / trial.Recipe.sustain), 8);
@@ -140,8 +145,11 @@ namespace Workerborn
             ember.color = trial.Glowing ? new Color(1f, .35f, .04f) : new Color(.48f, .54f, .59f, .55f);
             float remaining = Mathf.Ceil((float)trial.Remaining * 10) / 10;
             fireTitle.text = (trial.Extended ? "추가 시간" : "손부채질") + $"    {remaining:0.0}초";
-            FireHint(trial.Glowing ? "계속 클릭해 흰 선 위로 유지하자.  ·  Esc 포기" :
-                trial.LostHold ? "유지가 끊겼다. 다시 클릭해 올리자.  ·  Esc 포기" : "여러 번 클릭해 바람을 넣자.  ·  Esc 포기");
+            fanKey.Show(PadActive ? "A" : "Space");
+            fanKey.Press(pressing);
+            abandonKey.Show(PadActive ? "B" : "Esc");
+            FireHint(trial.Glowing ? "불씨가 흰 선 아래로 내려가지 않게 하자." :
+                trial.LostHold ? "불씨가 약해졌다. 다시 바람을 넣자." : "여러 번 부채질해 불씨를 키우자.");
         }
 
         internal void CloseIgnition()
@@ -153,6 +161,7 @@ namespace Workerborn
             }
             firePanel = null;
             fireHint = null;
+            fanKey = abandonKey = null;
         }
     }
 }

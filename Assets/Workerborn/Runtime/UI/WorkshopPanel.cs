@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 
 namespace Workerborn
 {
@@ -14,7 +15,9 @@ namespace Workerborn
         private Vector2 lastCanvas;
         private int? pointer;
         private int lastCell = -1, focus = -1;
-        private bool keyHeld, suspended;
+        private bool keyHeld, usingPad, suspended;
+        private int heldAction = -1;
+        private string cancelKey;
         private Vector2 keyboardOrigin;
         internal bool Suspended => suspended;
         private CanvasGroup fade;
@@ -28,13 +31,20 @@ namespace Workerborn
             hud = owner;
             state = village;
             task = attempt;
+            cancelKey = GameplayBindings.PrimaryKey("Cancel");
+            if (string.IsNullOrEmpty(cancelKey)) cancelKey = "Esc";
             stage = VillageUiElements.Rect("Workspace", transform, 0, 0, 1280, 720);
             stage.anchorMin = stage.anchorMax = stage.pivot = Vector2.one * .5f;
             stage.anchoredPosition = Vector2.zero;
             surface = new MarkSurface(stage, hud, settings);
             fade = stage.gameObject.AddComponent<CanvasGroup>();
             fade.alpha = 0;
-            if (task.AtBench) bench = new WorkshopScene(stage, settings);
+            if (task.AtBench)
+            {
+                bench = new WorkshopScene(stage, settings);
+                TrailArt.Border(stage, TrailArt.Ink, 5);
+                TrailArt.Border(stage, TrailArt.Gold, 1.5f, 3);
+            }
             Draw(state, 0);
         }
 
@@ -51,33 +61,54 @@ namespace Workerborn
             }
             bool notebook = task.Order.Game == Craft.Notebook;
             bool pointed = WorkerbornInput.TryGetPointerPosition(out var p);
+            bool enabledInput = !suspended && !GameplayBindings.Capturing && !VillageHud.IsTextInputFocused &&
+                WorkerbornInput.Current != null && alpha >= .97f;
+            var pad = Gamepad.current;
+            bool space = WorkerbornInput.Held("UI/WorkAction");
+            bool south = pad?.buttonSouth.isPressed == true;
+            if ((keyHeld || pointer.HasValue) && (blocked != null || task.Settling || task.Complete ||
+                !enabledInput || keyHeld && !(usingPad ? south : space))) LetGo();
             if (!keyHeld && pointed && (p - keyboardOrigin).sqrMagnitude > 16) focus = -1;
+
+            bool backwards = WorkerbornInput.Held("UI/WorkBackwards");
+            bool tab = WorkerbornInput.Held("UI/WorkNext");
+            bool prior = pad != null && (pad.leftShoulder.isPressed || pad.dpad.left.isPressed);
+            bool next = pad != null && (pad.rightShoulder.isPressed || pad.dpad.right.isPressed);
+            layout.Controls(hud.PadActive, pointer.HasValue ? lastCell : heldAction,
+                prior || tab && backwards, next || tab && !backwards, hud.PadActive ? south : space, cancelKey);
             int hover = focus >= 0 ? focus : pointed ? Index(p) : -1;
             if (notebook)
                 layout.DrawNotebook(state, hover, hud.Owner.LegendPlayerId, hud.Owner.CanManageServer || !hud.Owner.IsOnline);
             else layout.Draw(task, state.Town, hover, blocked);
-            if (blocked != null) LetGo();
-            if (WorkerbornInput.Current != null && blocked == null && !task.Settling && !task.Complete)
+
+            if (blocked == null && !task.Settling && !task.Complete)
             {
-                if (!layout.Available(focus)) focus = -1;
-                if (keyHeld && !WorkerbornInput.Held("UI/WorkAction")) LetGo();
-                if (!suspended && alpha >= .97f && !keyHeld && pointer == null &&
-                    !GameplayBindings.Capturing && !VillageHud.IsTextInputFocused)
+                focus = layout.ContinueFocus(focus);
+                if (enabledInput && !keyHeld && pointer == null)
                 {
-                    if (WorkerbornInput.Pressed("UI/WorkNext"))
+                    int step = WorkerbornInput.Pressed("UI/WorkNext") ? (backwards ? -1 : 1) :
+                        pad != null && (pad.leftShoulder.wasPressedThisFrame || pad.dpad.left.wasPressedThisFrame) ? -1 :
+                        pad != null && (pad.rightShoulder.wasPressedThisFrame || pad.dpad.right.wasPressedThisFrame) ? 1 : 0;
+                    if (step != 0)
                     {
                         keyboardOrigin = p;
-                        focus = layout.Cycle(focus, WorkerbornInput.Held("UI/WorkBackwards") ? -1 : 1);
+                        focus = layout.Cycle(focus, step);
                     }
-                    else if (focus >= 0 && WorkerbornInput.Pressed("UI/WorkAction"))
+                    else if (WorkerbornInput.Pressed("UI/WorkAction") || pad?.buttonSouth.wasPressedThisFrame == true)
                     {
-                        keyHeld = true;
-                        Activate(focus);
+                        keyboardOrigin = p;
+                        if (focus < 0 && !notebook) focus = layout.SingleAction;
+                        if (focus >= 0)
+                        {
+                            keyHeld = true;
+                            usingPad = pad?.buttonSouth.wasPressedThisFrame == true;
+                            heldAction = focus;
+                            Activate(focus);
+                        }
                     }
                 }
                 layout.KeyboardGuide(focus, notebook);
             }
-            else if (keyHeld) LetGo();
             surface.Draw(layout.Art, bench == null ? 0 : 1);
         }
 
@@ -87,7 +118,8 @@ namespace Workerborn
 
         public void OnPointerDown(PointerEventData e)
         {
-            if (suspended || keyHeld || fade.alpha < .97f || pointer != null || e.button != PointerEventData.InputButton.Left) return;
+            if (suspended || keyHeld || fade.alpha < .97f || pointer != null || e.button != PointerEventData.InputButton.Left ||
+                GameplayBindings.Capturing || VillageHud.IsTextInputFocused) return;
             focus = -1;
             pointer = e.pointerId;
             lastCell = Index(e.position);
@@ -144,6 +176,7 @@ namespace Workerborn
         {
             pointer = null;
             keyHeld = false;
+            heldAction = -1;
             task?.Release();
         }
     }

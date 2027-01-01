@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using static Workerborn.VillageUiElements;
 
 namespace Workerborn
@@ -8,6 +9,7 @@ namespace Workerborn
     {
         private WorkshopPanel handworkPanel;
         private Handwork trial;
+        private int handworkClosedFrame = -1;
         private Transform workShot, targetStation;
         private Vector3 initialPosition;
         private Quaternion initialFacing;
@@ -49,7 +51,8 @@ namespace Workerborn
         {
             if (game == null || game.IsWorldTransitioning || targetStation == null || game.State.WorkAt(trial.Order.Site) is not WorkOrder live ||
                 trial.Order.Id != live.Id ||
-                handworkPanel.Dismiss || WorkerbornInput.Pressed("Gameplay/Cancel"))
+                handworkPanel.Dismiss || WorkerbornInput.Pressed("Gameplay/Cancel") ||
+                !handworkPanel.Suspended && Gamepad.current?.buttonEast.wasPressedThisFrame == true)
             {
                 CloseHandwork();
                 return;
@@ -103,6 +106,8 @@ namespace Workerborn
             if (workShot != null) Destroy(workShot.gameObject);
             workShot = null;
             if (handworkPanel == null) { targetStation = null; return; }
+            // Space can complete a task before the worker reads its sit binding this frame.
+            handworkClosedFrame = Time.frameCount;
             handworkPanel.gameObject.SetActive(false);
             Destroy(handworkPanel.gameObject);
             handworkPanel = null;

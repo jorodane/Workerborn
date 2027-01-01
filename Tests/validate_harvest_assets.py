@@ -498,6 +498,8 @@ for p, required in {
 assert resolve(library['levelStar']).is_relative_to(ROOT/'Assets/Layer Lab')
 assert resolve(library['activeTab']) == skin/'Brass.png'
 assert resolve(library['slot']) == skin/'Pocket.png'
+for binding, key in [('workPanel', 'FieldPanel'), ('workInset', 'PanelInset'), ('workClose', 'Seal')]:
+    assert resolve(library[binding]) == skin/(key + '.png'), binding
 print('Validated the authored COZY package, daily forecast, Kevin Iglesias work clips and Solbaram UI artwork.')
 
 # The starter world is an editable Unity Terrain with supplied materials/layers and authored forest instances.

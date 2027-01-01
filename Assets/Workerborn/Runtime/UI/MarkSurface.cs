@@ -10,8 +10,8 @@ namespace Workerborn
     {
         // Changing a hint or adding one gauge segment must not destroy every
         // differently typed graphic after it. Retain each kind up to its peak.
-        private readonly List<Graphic>[] pool = new List<Graphic>[(int)Ink.Bond + 1];
-        private readonly int[] used = new int[(int)Ink.Bond + 1];
+        private readonly List<Graphic>[] pool = new List<Graphic>[(int)Ink.Count];
+        private readonly int[] used = new int[(int)Ink.Count];
         private readonly RectTransform stage;
         private readonly VillageHud hud;
         private readonly VillageSettings content;
@@ -48,10 +48,23 @@ namespace Workerborn
                     else
                     {
                         var image = Panel(mark.Kind.ToString(), stage, 0, 0, 0, 0, Color.white, false);
-                        if (mark.Kind == Ink.Card) Bubble(image, hud.Library);
-                        if (mark.Kind == Ink.Rim) image.sprite = hud.Library.SkillBalloon.Progress.sprite;
-                        if (mark.Kind == Ink.Disc) image.sprite = hud.Library.SkillBalloon.GetComponent<Image>().sprite;
-                        if (mark.Kind == Ink.Picture) image.preserveAspect = true;
+                        var library = hud.Library;
+                        image.sprite = mark.Kind switch
+                        {
+                            Ink.Card => library.workPanel,
+                            Ink.Inset => library.workInset,
+                            Ink.Button => library.ActionButton.GetComponent<Image>().sprite,
+                            Ink.Active => library.activeTab,
+                            Ink.Close => library.workClose,
+                            Ink.Cross => library.closeGlyph,
+                            Ink.Key => TrailArt.Get("Keycap"),
+                            Ink.Rim => library.SkillBalloon.Progress.sprite,
+                            Ink.Disc => library.SkillBalloon.GetComponent<Image>().sprite,
+                            _ => null
+                        };
+                        if (mark.Kind is Ink.Card or Ink.Inset or Ink.Button or Ink.Active or Ink.Close or Ink.Key)
+                            image.type = Image.Type.Sliced;
+                        image.preserveAspect = mark.Kind is Ink.Picture or Ink.Cross;
                         graphic = image;
                     }
                     list.Add(graphic);

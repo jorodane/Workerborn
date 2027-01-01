@@ -120,7 +120,8 @@ namespace Workerborn
                 (OpenWindow("conversation") as ConversationWindowView)?.OpenTopic(current, topic);
         }
 
-        internal bool ConsumesSitInput => IsDialogueOpen || IsTextInputFocused;
+        internal bool ConsumesSitInput => IsDialogueOpen || IsTextInputFocused ||
+            handworkPanel != null || handworkClosedFrame == Time.frameCount;
 
         private bool HandleDialoguePageInput()
         {

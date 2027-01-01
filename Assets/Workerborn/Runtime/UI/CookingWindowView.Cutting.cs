@@ -24,7 +24,8 @@ namespace Workerborn
         {
             if (cutMenu == null)
             {
-                var bar = Panel("Chopping", Rect, 0, 0, 668, 110, new Color32(23, 39, 48, 241));
+                var bar = Panel("Chopping", Rect, 0, 0, 668, 110, Color.white);
+                WorkPanel(bar, Hud.Library);
                 cutMenu = bar.rectTransform;
                 cutMenu.pivot = cutMenu.anchorMin = cutMenu.anchorMax = new Vector2(.5f, 0);
                 cutMenu.anchoredPosition = new Vector2(0, 24);

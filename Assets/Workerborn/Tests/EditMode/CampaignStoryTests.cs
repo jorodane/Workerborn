@@ -2077,6 +2077,97 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void SingleToolFollowsTheNextHoleOrStrikeUntilTheWorkIsFinished()
+        {
+            var board = new HandworkLayout();
+            var town = Settlement.Start(3, null, 0);
+            foreach (var id in new[] { Milestone.Sew, Milestone.Cast })
+            {
+                var task = BenchOrder(id);
+                int focus = -1;
+                for (int i = 0; i < task.Order.Goal; ++i)
+                {
+                    for (int tick = 0; tick < 5; ++tick) task.Advance(.05);
+                    if (task.Trim) task.Phase = Handwork.HammerTarget;
+                    board.Draw(task, town, focus);
+                    focus = i == 0 ? board.SingleAction : board.ContinueFocus(focus);
+                    Assert.That(focus, Is.EqualTo(i), id.ToString());
+                    task.Press(focus);
+                    task.Release();
+                }
+                Assert.That(task.Settling, Is.True);
+                board.Draw(task, town, focus);
+                Assert.That(board.ContinueFocus(focus), Is.EqualTo(-1));
+                Assert.That(board.SingleAction, Is.EqualTo(-1));
+                Assert.That(board.At(1214, 62), Is.EqualTo(HandworkLayout.Close));
+            }
+        }
+
+        [Test]
+        public void WorkshopGuidesSwitchDevicesWithoutChoosingMaterialsOrStoryBranches()
+        {
+            var town = Settlement.Start(2, null, 0);
+            var board = new HandworkLayout();
+            var task = BenchOrder(Milestone.Bronze);
+            bool Printed(string value) => board.Art.Any(m => m.Kind == Ink.Text && m.Content == value);
+            void Draw(bool pad, int target, bool down)
+            {
+                board.Controls(pad, down ? target : -1, false, false, down, "Esc");
+                board.Draw(task, town, target);
+                board.KeyboardGuide(target, false);
+            }
+
+            Draw(false, -1, false);
+            Assert.That(board.SingleAction, Is.EqualTo(-1));
+            Assert.That(Printed("Shift") && Printed("Tab") && Printed("Space") && Printed("Esc"), Is.True);
+            Assert.That(Printed("LB") || Printed("A"), Is.False);
+            Draw(true, Handwork.Wind, true);
+            Assert.That(Printed("LB") && Printed("RB") && Printed("A") && Printed("B"), Is.True);
+            Assert.That(Printed("Space") || Printed("Esc") || Printed("Tab"), Is.False);
+            Assert.That(Printed("길게 누르기"), Is.True);
+            var downKey = board.Art.Single(m => m.Kind == Ink.Key && m.W == 68);
+            var downButton = board.Art.Single(m => m.Kind == Ink.Active);
+            Draw(true, Handwork.Wind, false);
+            var key = board.Art.Single(m => m.Kind == Ink.Key && m.W == 68);
+            var button = board.Art.Single(m => m.Kind == Ink.Active);
+            Assert.That(downKey.Y, Is.GreaterThan(key.Y));
+            Assert.That(downButton.Y, Is.GreaterThan(button.Y));
+            Assert.That(downKey.Y + downKey.H, Is.EqualTo(key.Y + key.H));
+            Assert.That(downButton.Y + downButton.H, Is.EqualTo(button.Y + button.H));
+            Assert.That(board.At(button.X + button.W / 2, button.Y + 2), Is.EqualTo(Handwork.Wind));
+
+            Draw(false, Handwork.Mould, false);
+            Assert.That(Printed("길게 누르기"), Is.False, "The mould cannot be poured yet.");
+            board.Draw(task, town, Handwork.Wind, "작업 중단");
+            board.KeyboardGuide(Handwork.Wind, false);
+            Assert.That(board.Cycle(-1, 1), Is.EqualTo(-1));
+            Assert.That(Printed("Space") || Printed("Tab"), Is.False);
+            Assert.That(Printed("작업 중단") && Printed("Esc"), Is.True);
+
+            var choice = BenchOrder(Milestone.Share);
+            board.Draw(choice, town, -1);
+            Assert.That(board.Available(0) && board.Available(1), Is.True);
+            Assert.That(board.ContinueFocus(-1), Is.EqualTo(-1));
+            Assert.That(board.SingleAction, Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void CollectingShopWagesDoesNotInheritBellowsHoldGuide()
+        {
+            var state = MarketTown();
+            state.Town.market.posts[1] = new MarketPost { vacant = true, keeper = "p", keeperName = "일꾼", till = 500 };
+            const int collect = HandworkLayout.Collect + 1;
+            var board = new HandworkLayout();
+            board.Controls(true, -1, false, false, false, "Esc");
+            board.DrawNotebook(state, collect, "p");
+            board.KeyboardGuide(collect, true);
+            Assert.That(board.Available(collect), Is.True);
+            Assert.That(board.Art.Any(m => m.Content == "누르기"), Is.True);
+            Assert.That(board.Art.Any(m => m.Content == "길게 누르기"), Is.False);
+            Assert.That(board.Art.All(m => m.X >= 0 && m.Y >= 0 && m.X + m.W <= 1280 && m.Y + m.H <= 720), Is.True);
+        }
+
+        [Test]
         public void EveryWorkshopSurfaceAndGuidedPointIsReachableAtReferenceResolution()
         {
             var town=Settlement.Start(3,null,0);
@@ -2128,6 +2219,7 @@ namespace Workerborn.Tests
                 int held = -1;
                 for (int tick = 0; tick < 1200 && !t.Complete; tick++)
                 {
+                    board.Controls(chapter % 2 == 0, held, false, false, held >= 0, "Esc");
                     board.Draw(t, town, -1);
                     int action = t.Settling ? -1 : order.Game switch
                     {

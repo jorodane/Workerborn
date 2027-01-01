@@ -73,6 +73,13 @@ namespace Workerborn
             return view;
         }
 
+        internal static void WorkPanel(Image image, VillageUiLibrary library)
+        {
+            image.sprite = library.workPanel;
+            image.type = Image.Type.Sliced;
+            image.color = Color.white;
+        }
+
         internal static void Bubble(Image image, VillageUiLibrary library)
         {
             foreach (var source in library.Find("inventory").GetComponentsInChildren<Image>(true))

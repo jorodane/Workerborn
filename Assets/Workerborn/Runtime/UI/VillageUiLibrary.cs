@@ -22,6 +22,8 @@ namespace Workerborn
         [SerializeField] internal Sprite levelStar;
         [Header("Journal")]
         [SerializeField] internal Sprite activeTab, slot;
+        [Header("Workstations")]
+        [SerializeField] internal Sprite workPanel, workInset, workClose;
         [Header("Conversations")]
         [SerializeField] internal Sprite replyPlate, roundButton, closeGlyph, backGlyph;
         [SerializeField] private Sprite[] bondIcons;
