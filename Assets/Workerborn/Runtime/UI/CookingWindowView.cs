@@ -107,8 +107,8 @@ namespace Workerborn
             controls.anchoredPosition = new Vector2(0, 10);
             display = controls.gameObject.AddComponent<CanvasGroup>();
             status = Readout("Hearth", 313);
-            title = Text(status, "Heat", 18, 6, 186, 25, 17, Gold);
-            quantity = Text(status, "Volume", 198, 6, 198, 25, 16, Color.white, TextAlignmentOptions.MidlineRight);
+            title = Text(status, "Heat", 18, 6, 206, 25, 15, Gold);
+            quantity = Text(status, "Volume", 222, 6, 174, 25, 15, Color.white, TextAlignmentOptions.MidlineRight);
             potGauge = new VesselGauge(status, 18, 34, 378, 11);
             contents = Text(status, "Contents", 18, 50, 378, 27, 15, Color.white);
             actualLabel = Text(status, "Actual", 18, 86, 108, 22, 14, Color.white);
@@ -324,7 +324,8 @@ namespace Workerborn
             if (station.kitchen != null && lastPot != station.kitchen)
             {
                 lastPot = station.kitchen;
-                ShowHeat(lastPot, state.IsLit(station));
+                if (lastPot.Count(VesselContents.Snow) > 0 && version == revision) ShowPot(lastPot);
+                else ShowHeat(lastPot, state.IsLit(station));
             }
             if (!dirty && revision == version && inventory == state.Inventory && bagVersion == inventory.Version &&
                 (mode != Page.Vessel || fullness == state.Fullness) &&
@@ -416,11 +417,8 @@ namespace Workerborn
             if (!pot.Mounted) { title.text = "조리대"; return; }
             var dish = pot.Ready ? Rules.Dish(pot.output.id) : Rules.Match(pot,
                 pot.supplied && Game.State.Supper == CampSupper.Cooking ? Game.State.Rules.Story?.supperDish : null);
-            string stage = !burning ? "꺼짐" : pot.heat == -2 ? "가열 멈춤" : pot.Ready ? "완성" :
-                pot.Boiling && dish?.category != CookingCategory.Fry ? "끓는 중" : Strength(pot.heat);
-            string timer = !pot.Ready && dish != null && pot.simmerSeconds > 0 ?
-                $"  {pot.simmerSeconds:0.0}/{dish.secondsAtHeat:0}초" : "";
-            title.text = $"솥  ·  {stage}  {pot.Temperature:0}°C{timer}";
+            string stage = pot.HeatStatus(Rules, dish, burning);
+            title.text = $"{(stage.Length > 0 ? stage : Strength(pot.heat))}  ·  {pot.Temperature:0}°C";
             title.color = burning && pot.heat > -2 ? Gold : Color.gray;
         }
 

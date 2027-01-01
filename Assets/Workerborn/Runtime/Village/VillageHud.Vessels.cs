@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Workerborn
 {
@@ -56,7 +57,13 @@ namespace Workerborn
         private Action<int> applyTransfer;
         private Component pressOwner;
         private WorldContextView measureMenu;
-        private bool MeasureSourceAvailable => !ReferenceEquals(measureMenu, null)
+        private StationWork? stationMeasure;
+        private Transform measureTarget;
+        private bool waitingForHold;
+        private bool MeasureSourceAvailable => stationMeasure is StationWork work
+            ? measureTarget != null && game.State.WorkAt(work.Order.Site)?.Id == work.Order.Id &&
+                game.State.Station(work.Order).Batch.Equals(work.Batch)
+            : !ReferenceEquals(measureMenu, null)
             ? measureMenu != null && measureMenu.IsOpen && measureMenu.MenuValid
             : fromKitchen ? CookingOpen : IsHoldingItem;
         private bool fromKitchen, refreshAfterMeasure;
@@ -66,6 +73,26 @@ namespace Workerborn
         private string measuredMaterial;
         internal bool MeasuringVessel => Measuring;
         private bool Measuring => applyTransfer != null;
+
+        // Approaching may outlast the original click. Once in reach the same
+        // gauge, vessel motion and release-to-commit path work on any vessel.
+        private void BeginStationMeasure(StationWork work, Transform target)
+        {
+            bool metal = work.Order.Game == Craft.Smelt;
+            bool soup = work.Order.Game == Craft.Heat;
+            var material = metal ? "molten" : work.Liquid(game.State.Town);
+            var tool = metal || soup ? ItemIds.Ladle : ItemIds.WaterJug;
+            if (!BeginMeasure(null, work.Measure, tool, material, amount =>
+                game.PerformWorld(CampaignAction.HelpCamp, game.State.StationCommand(work), amount, interruptPlayer: false))) return;
+            stationMeasure = work;
+            measureTarget = target;
+            waitingForHold = true;
+            transferView.Show(CanvasRect.rect.size, work.Step.Verb, material, game.Settings.FindItem(tool)?.Icon);
+            if (metal) transferView.Counterpart(transfer.Pour ? "주형" : "도가니",
+                transfer.Pour ? work.Batch.amount : work.Step.Limit - work.Batch.amount, work.Step.Limit);
+            string hold = PadActive ? "A" : "클릭 / " + GameplayBindings.PrimaryKey("Sit");
+            transferView.Draw(transfer, 0, hold: hold);
+        }
 
         internal bool BeginMeasure(Component owner, TransferMeasure measure, string tool, string material,
             Action<int> commit, Vector3? ground = null, CampfireView station = null, InventoryEntry other = null,
@@ -136,7 +163,27 @@ namespace Workerborn
                 CancelMeasure();
                 return true;
             }
-            if (ReferenceEquals(pressOwner, null) && !WorkerbornInput.Held("Gameplay/Interact"))
+            if (stationMeasure is StationWork job)
+            {
+                if (Gamepad.current?.buttonEast.wasPressedThisFrame == true) { CancelMeasure(); return true; }
+                bool held = WorkerbornInput.Held("Gameplay/Interact") || WorkerbornInput.Held("Gameplay/Sit") ||
+                    WorkerbornInput.Held("UI/Click") || Gamepad.current?.buttonSouth.isPressed == true;
+                if (waitingForHold)
+                {
+                    if (!held) return true;
+                    waitingForHold = false;
+                    pressTime = Time.unscaledTimeAsDouble;
+                    Vector3 point = measureTarget.position + Vector3.up * (job.Step.Tool == StationTool.Site ? .6f : .22f);
+                    game.Worker.FaceVesselTarget(point);
+                    transferActor = game.Worker.GetComponent<WorkerAnimation>();
+                    string tool = job.Order.Game == Craft.Meter ? ItemIds.WaterJug : ItemIds.Ladle;
+                    transferActor?.ReachWithVessel(game.Settings.FindItem(tool), point, transfer, measuredMaterial, true);
+                }
+                int moved = transfer.Amount(Time.unscaledTimeAsDouble - pressTime);
+                if (!held || moved == transfer.Limit) { ReleaseMeasure(null); return true; }
+                game.PreviewStation(job, moved);
+            }
+            else if (ReferenceEquals(pressOwner, null) && !WorkerbornInput.Held("Gameplay/Interact"))
             {
                 if (WorkerbornInput.Released("Gameplay/Interact")) ReleaseMeasure(null);
                 else CancelMeasure();
@@ -173,7 +220,7 @@ namespace Workerborn
             var submit = applyTransfer;
             double elapsed = Time.unscaledTimeAsDouble - pressTime;
             int amount = transfer.Amount(elapsed);
-            if (amount == 0 || game == null || game.IsWorldTransitioning || game.AwaitingWorldCommand ||
+            if (stationMeasure.HasValue && waitingForHold || amount == 0 || game == null || game.IsWorldTransitioning || game.AwaitingWorldCommand ||
                 game.DialogueBlocksInput || game.Worker.IsResting || !MeasureSourceAvailable)
             {
                 CancelMeasure(keepMenu: amount == 0);
@@ -187,6 +234,13 @@ namespace Workerborn
         private void CancelMeasure(bool keepReading = false, bool keepMenu = false)
         {
             applyTransfer = null;
+            if (stationMeasure.HasValue)
+            {
+                stationMeasure = null;
+                measureTarget = null;
+                handworkClosedFrame = Time.frameCount;
+                if (game != null) game.PreviewWork(null);
+            }
             kitchenPreview = null;
             if (!keepMenu && measureMenu != null && measureMenu.IsOpen) CloseWorldContext();
             measureMenu = null;

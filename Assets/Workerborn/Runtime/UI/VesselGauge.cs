@@ -23,6 +23,7 @@ namespace Workerborn
 
         internal static Color Tint(string id) => id switch
         {
+            "molten" => new Color32(255, 147, 49, 255),
             VesselContents.Snow => new Color32(226, 246, 255, 255),
             VesselContents.Water => new Color32(84, 195, 213, 255),
             VesselContents.Mixture => new Color32(139, 208, 172, 255),
@@ -162,7 +163,7 @@ namespace Workerborn
             flow.color = VesselGauge.Tint(material);
         }
 
-        internal void Draw(TransferMeasure measure, double elapsed, bool stopped = false)
+        internal void Draw(TransferMeasure measure, double elapsed, bool stopped = false, string hold = null)
         {
             int moved = measure.Amount(elapsed);
             int ml = measure.Remaining(moved);
@@ -185,7 +186,7 @@ namespace Workerborn
             gauge.Show(material, ml, measure.Capacity, measure.Pour);
             progress.text = $"{ml:N0} / {measure.Capacity:N0} mL  ·  {VesselGauge.Percent(ml, measure.Capacity)}";
             string action = measure.Pour ? "붓기" : "퍼내기";
-            verb.text = stopped ? $"{action}   {moved:N0} mL" : approach < 1 ? $"{action}  ·  누른 채로 기다리자" :
+            verb.text = hold != null ? $"{action}  ·  {hold} 길게 누르기" : stopped ? $"{action}   {moved:N0} mL" : approach < 1 ? $"{action}  ·  누른 채로 기다리자" :
                 $"{action}   {moved:N0} mL   ·   " + (moved == measure.Limit ? "한도에 닿았다" : "손을 놓으면 멈춘다");
         }
 

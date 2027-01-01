@@ -21,7 +21,8 @@ namespace Workerborn
             Stream = new(.23f, .52f, .63f);
 
         internal CampWorkSpot TownSpot(WorkSite site) =>
-            sites.TryGetValue(site, out var spot) && spot != null && spot.CanInteract ? spot : null;
+            currentTools.TryGetValue(site, out var tool) && tool != null && tool.CanInteract ? tool :
+                sites.TryGetValue(site, out var spot) && spot != null && spot.CanInteract ? spot : null;
 
         private Vector3 SitePoint(WorkSite site)
         {
@@ -58,6 +59,9 @@ namespace Workerborn
                     workDistrict.gameObject.SetActive(false);
                     Destroy(workDistrict.gameObject);
                     sites.Clear();
+                    currentTools.Clear();
+                    stagedOrders.Clear();
+                    smithies.Clear();
                     artisans.Clear();
                     lastTown = null;
                 }
@@ -69,6 +73,7 @@ namespace Workerborn
             bool feasting = State.DinnerComplete && State.WorldMinute < town.feastUntil;
             if (workDistrict != null && lastTown == town && atTable == feasting && dressedDay == State.Day)
             {
+                TickStations();
                 if (town.market != null) MoveShoppers(town.market);
                 return;
             }
@@ -84,6 +89,7 @@ namespace Workerborn
                 dressedDay = -1;
                 workDistrict = Node(mapRoot, "공동 작업장", Vector3.zero);
                 sites.Clear();
+                smithies.Clear();
                 artisans.Clear();
                 shopRoutes.Clear();
                 Array.Clear(displays, 0, displays.Length);
@@ -123,6 +129,19 @@ namespace Workerborn
             }
             if (dressedDay != State.Day) DressTown(true);
             lastTown = town;
+            stagedOrders.Clear();
+            currentTools.Clear();
+            foreach (var shop in smithies.Values)
+            {
+                foreach (var part in shop.Parts.Values)
+                {
+                    part.Use = null;
+                    part.GetComponent<BoxCollider>().enabled = false;
+                }
+                shop.Casting.gameObject.SetActive(false);
+                shop.Crucible?.Show(null, 0, 100);
+                shop.Fire.intensity = 0;
+            }
             var current = State.NextWork;
             foreach (var pair in sites)
             {
@@ -132,6 +151,7 @@ namespace Workerborn
                     spot.gameObject.SetActive(town.Past(site == WorkSite.Square ? Milestone.Canopy : Milestone.MarketStands));
                 if (town.era == 3 && site == WorkSite.Survey) spot.gameObject.SetActive(State.DinnerComplete);
                 var order = State.WorkAt(site);
+                if (order?.Steps.Length > 0) stagedOrders[site] = order;
                 spot.Quiet = current?.Site != site;
                 spot.Title = MarketState.IsShop(site) && town.market != null ?
                     town.market.Title(MarketState.Index(site)) : Settlement.Name(site);
@@ -165,6 +185,7 @@ namespace Workerborn
                                 var normal = spot.Use;
                                 spot.Alternate = () => worker.CommandApproach(spot, normal);
                             }
+                            stagedOrders.Remove(site);
                             spot.Use = Finish;
                             spot.Verb = verb;
                         }
@@ -264,7 +285,7 @@ namespace Workerborn
                 else hud.OpenDialogue(person);
                 return;
             }
-            hud.OpenHandwork(order, sites[site].transform);
+            hud.OpenHandwork(order, TownSpot(site).transform);
         }
 
         private void AddArtisan(WorkSite place, string title)
@@ -338,11 +359,8 @@ namespace Workerborn
                 {
                     case WorkSite.Hearth:
                         if (id == Milestone.Fill) ml = Mathf.RoundToInt(1800 * ratio);
-                        else if (t.Past(Milestone.Fill) && !t.Past(Milestone.Serve) || t.Working || id == Milestone.Simmer)
-                        {
-                            ml = 1800;
-                            if (id == Milestone.Cook || t.Working) liquid = t.hunter ? "forest_stew" : "mushroom_soup";
-                        }
+                        else if (t.Past(Milestone.Fill) && !t.Past(Milestone.Cook)) ml = 1800;
+                        pair.Value.Simmer(0);
                         break;
                     case WorkSite.Well:
                         ml = id == Milestone.DrawWell ? Mathf.RoundToInt(2400 * ratio) : t.Past(Milestone.DrawWell) || t.era > 5 ? 2400 : 0;
@@ -378,6 +396,7 @@ namespace Workerborn
             if (wheel != null && id == Milestone.Spin) wheel.Rotate(0, 0, 400 * heat * Time.unscaledDeltaTime, Space.Self);
             if (shuttle != null) shuttle.localPosition = new Vector3(id == Milestone.Weave && task.Done % 2 == 1 ? .48f : -.48f, .85f + ratio * .3f, -.12f);
             if (faucet != null) faucet.gameObject.SetActive(t.era > 2 || t.Past(Milestone.Install));
+            if (task == null && State.Town == lastTown && State.TownActive) RefreshStations();
         }
 
         private void MakeSite(WorkSite site)
@@ -487,15 +506,14 @@ namespace Workerborn
                     break;
                 case WorkSite.Kiln:
                     Prop(settings.benchModels[(int)BenchProp.Furnace], root, Vector3.zero, 1.55f);
-                    Prop(settings.benchModels[(int)BenchProp.Logs], root, new Vector3(-.88f,0,-.4f), .34f);
-                    Prop(settings.benchModels[(int)BenchProp.Bellows], root, new Vector3(.94f,0,-.31f), .24f);
+                    Prop(settings.benchModels[(int)BenchProp.Logs], root, new Vector3(-.88f,0,.3f), .34f);
+                    MakeSmithy(site, root);
                     kilnLight = FurnaceLight(root);
                     break;
                 case WorkSite.Forge:
-                    Prop(settings.benchModels[(int)BenchProp.Bath], root, new Vector3(-.96f,0,.28f), .54f);
                     Prop(settings.benchModels[(int)BenchProp.Fire], root, new Vector3(.91f,0,.13f), .58f);
-                    Prop(settings.benchModels[(int)BenchProp.Anvil], root, Vector3.zero, .58f);
                     Prop(settings.benchModels[(int)BenchProp.Hammer], root, new Vector3(-.12f,.58f,0), .12f);
+                    MakeSmithy(site, root);
                     break;
                 case WorkSite.Line:
                 case WorkSite.Loom:

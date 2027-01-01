@@ -19,7 +19,7 @@ namespace Workerborn.Tests
             rules.Story.supperServings = 3;
             rules.Kitchen = new KitchenRules
             {
-                pot = ItemIds.Pot, bowl = ItemIds.Bowl,
+                pot = ItemIds.Pot, bowl = ItemIds.Bowl, secondsToBoil = 4,
                 recipes = new[]
                 {
                     new DishRecipe
@@ -39,7 +39,31 @@ namespace Workerborn.Tests
                 },
                 mixedDish = new DishRecipe { id = "mixed", title = "Mixed", steps = new[] { new CookingStep { motion = CookingMotion.Stir } } }
             };
+            // Short, deterministic recipes for the inventory and authority tests.
+            foreach (var dish in rules.Kitchen.recipes) dish.secondsAtHeat = 6;
+            rules.Kitchen.mixedDish.secondsAtHeat = 6;
             Assert.That(rules.Kitchen.Valid, Is.True);
+        }
+
+        [Test]
+        public void MediumHeatNeedsBothWarmupAndCookingEvenAcrossAWorldRestore()
+        {
+            var s = Start();
+            s.Rules.Kitchen.secondsToBoil = 24;
+            var soup = s.Rules.Kitchen.recipes[0];
+            soup.secondsAtHeat = 36;
+            Do(s, CookingAction.Add, 1);
+            Do(s, CookingAction.PourWater, 300);
+            s.AdvanceKitchens(12);
+            Assert.That(s.KitchenAt(Point).Temperature, Is.EqualTo(60).Within(.01));
+            Assert.That(s.KitchenAt(Point).simmerSeconds, Is.Zero);
+            s.AdvanceKitchens(30);
+            Assert.That(s.KitchenAt(Point).simmerSeconds, Is.EqualTo(18).Within(.01));
+            s = VillageState.Restore(s.Export(), s.Rules);
+            for (int i = 0; i < 89; i++) s.AdvanceKitchens(.2f);
+            Assert.That(s.KitchenAt(Point).Ready, Is.False);
+            s.AdvanceKitchens(.2f);
+            Assert.That(s.KitchenAt(Point).output.id, Is.EqualTo(soup.id));
         }
 
         [Test]
@@ -121,7 +145,7 @@ namespace Workerborn.Tests
                     new IngredientRatio { id = VesselContents.Water, parts = 3 }
                 };
                 if (mushrooms) ratios.Add(new IngredientRatio { id = ItemIds.Mushroom });
-                return new DishRecipe { id = name, title = name, minimumMl = mushrooms ? 500 : 400,
+                return new DishRecipe { id = name, secondsAtHeat = 6, title = name, minimumMl = mushrooms ? 500 : 400,
                     ratios = ratios.ToArray(), steps = new[] { new CookingStep { motion = CookingMotion.Stir } } };
             }
             s.Rules.Kitchen.recipes = s.Rules.Kitchen.recipes.Concat(new[]
@@ -281,7 +305,10 @@ namespace Workerborn.Tests
             int jug = s.Inventory.Entries.Single(e => e.ItemId == ItemIds.WaterJug).Id;
             Do(s, CookingAction.Pour, 100, jug);
             Assert.That(s.KitchenAt(Point).Ready, Is.False);
+            Assert.That(s.KitchenAt(Point).Temperature, Is.EqualTo(20 + 80 * 800f / 900).Within(.01));
             s.AdvanceKitchens(6);
+            Assert.That(s.KitchenAt(Point).Ready, Is.False);
+            s.AdvanceKitchens(.45f);
             Assert.That(s.KitchenAt(Point).output.diluted, Is.True);
             for (int i = 0; i < 3; i++) Scoop(s);
             Assert.That(s.CanServeSupper, Is.True);
@@ -580,10 +607,10 @@ namespace Workerborn.Tests
             var ladle = default(VesselContents);
             Assert.That(VesselTransfer.Move(ref mixture, ref ladle, 150, 100), Is.True);
             pot.inputs = new[] { ladle, new VesselContents { id = "potato", ml = 150 } };
-            var stew = new DishRecipe { id = "stew", heatPerPass = 15, minimumMl = 250,
+            var stew = new DishRecipe { id = "stew", secondsAtHeat = 6, heatPerPass = 15, minimumMl = 250,
                 ratios = new[] { new IngredientRatio { id = "stock", parts = 2 }, new IngredientRatio { id = ItemIds.Potato, parts = 3 } } };
             var rules = new KitchenRules { pot = ItemIds.Pot, recipes = new[] { stew } };
-            pot.AdvanceHeat(rules, true, 10);
+            pot.AdvanceHeat(rules, true, rules.secondsToBoil + stew.secondsAtHeat);
             var result = pot.output;
             Assert.That(result.preparation.Single(s => s.id == "mushroom").cooked, Is.EqualTo(95));
             Assert.That(result.preparation.Single(s => s.id == "potato").cooked, Is.EqualTo(15));

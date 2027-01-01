@@ -15,7 +15,10 @@ namespace Workerborn
         private float fullHeight;
         private readonly Vector3[] vertices = new Vector3[Sides + 1];
         private MaterialPropertyBlock colors;
-        private string materialId;
+        private Color currentTint, targetTint;
+        private float targetLevel, boiling, nextBubble;
+        private ParticleSystem bubbles;
+        private Material bubbleMaterial;
         private float level = -1;
         private int colorProperty, opacityProperty;
 
@@ -84,18 +87,80 @@ namespace Workerborn
             }
         }
 
-        internal void Show(string id, int amount, int capacity)
+        internal void Show(string id, int amount, int capacity, string becoming = null, float progress = 0)
         {
-            float ratio = capacity > 0 ? Mathf.Clamp01((float)amount / capacity) : 0;
-            if (level == ratio && materialId == id) return;
-            materialId = id;
+            targetLevel = capacity > 0 ? Mathf.Clamp01((float)amount / capacity) : 0;
+            if (targetLevel > 0) targetTint = Color.Lerp(Tint(id), Tint(becoming ?? id), progress);
+            if (level <= 0) currentTint = targetTint;
+            if (level < 0) Draw(targetLevel);
+
+            static Color Tint(string material)
+            {
+                Color color = VesselGauge.Tint(material);
+                color.a = material == VesselContents.Water ? .68f : .96f;
+                return color;
+            }
+        }
+
+        // Use the same liquid shader as the stream. Below a simmer there are
+        // occasional small bubbles near the rim. At a boil the middle stirs too.
+        internal void Simmer(float heat) => boiling = Mathf.InverseLerp(.7f, 1, heat);
+
+        private void Bubble()
+        {
+            if (bubbles == null)
+            {
+                var shader = Resources.Load<Shader>("VesselStream");
+                if (shader == null) return;
+                var node = new GameObject("Simmer") { layer = gameObject.layer };
+                node.transform.SetParent(transform, false);
+                bubbles = node.AddComponent<ParticleSystem>();
+                bubbles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = bubbles.main;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.scalingMode = ParticleSystemScalingMode.Shape;
+                main.maxParticles = 16;
+                var emission = bubbles.emission;
+                emission.enabled = false;
+                var shape = bubbles.shape;
+                shape.enabled = false;
+                bubbleMaterial = new Material(shader);
+                node.GetComponent<ParticleSystemRenderer>().sharedMaterial = bubbleMaterial;
+                bubbles.Play();
+            }
+            nextBubble = Time.time + 1 / (2 + 18 * boiling);
+            float angle = Time.time * 83;
+            float radius = Mathf.Lerp(profile.z, profile.w, level) * (.8f - .6f * boiling * Mathf.PingPong(Time.time * 2.3f, 1));
+            var offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * radius;
+            bubbles.Emit(new ParticleSystem.EmitParams
+            {
+                position = Surface + transform.TransformVector(offset),
+                velocity = Vector3.up * (.025f + .055f * boiling),
+                startColor = new Color(1, .95f, .86f, .48f),
+                startSize = .009f + .014f * boiling, startLifetime = .19f
+            }, 1);
+        }
+
+        private void Update()
+        {
+            if (boiling > 0 && level > 0 && Time.time >= nextBubble && !TitleSettingsView.ReducedMotion) Bubble();
+            if (level < 0 || level == targetLevel && currentTint == targetTint) return;
+            currentTint = Color.Lerp(currentTint, targetTint, 1 - Mathf.Exp(-6 * Time.deltaTime));
+            Draw(Mathf.MoveTowards(level, targetLevel, Time.deltaTime * 1.8f));
+        }
+
+        private void Draw(float ratio)
+        {
+            bool moved = level != ratio;
             level = ratio;
             liquid.enabled = ratio > 0;
             if (!liquid.enabled) return;
-            Color tint = VesselGauge.Tint(id);
+            Color tint = currentTint;
+            tint.a = 1;
             colors.SetColor(colorProperty, tint);
-            colors.SetFloat(opacityProperty, id == VesselContents.Water ? .68f : .96f);
+            colors.SetFloat(opacityProperty, currentTint.a);
             liquid.SetPropertyBlock(colors);
+            if (!moved) return;
             float height = Mathf.Lerp(profile.x, fullHeight, ratio);
             float radius = Mathf.Lerp(profile.z, profile.w, ratio);
             for (int i = 0; i < Sides; i++)
@@ -112,6 +177,7 @@ namespace Workerborn
 
         private void OnDestroy()
         {
+            if (bubbleMaterial != null) Destroy(bubbleMaterial);
             if (surfaceMesh != null) Destroy(surfaceMesh);
             if (hidden != null) Destroy(hidden);
         }

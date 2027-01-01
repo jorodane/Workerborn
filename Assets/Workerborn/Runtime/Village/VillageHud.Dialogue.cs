@@ -121,7 +121,7 @@ namespace Workerborn
         }
 
         internal bool ConsumesSitInput => IsDialogueOpen || IsTextInputFocused ||
-            handworkPanel != null || handworkClosedFrame == Time.frameCount;
+            stationMeasure.HasValue || handworkPanel != null || handworkClosedFrame == Time.frameCount;
 
         private bool HandleDialoguePageInput()
         {

@@ -11,13 +11,13 @@ namespace Workerborn
         internal const double Preparation = .5;
         internal readonly int Capacity, Initial, Limit, Rate;
         internal readonly bool Pour;
-        internal TransferMeasure(int capacity, int initial, int available, bool pour)
+        internal TransferMeasure(int capacity, int initial, int available, bool pour, int maxRate = 450)
         {
             Capacity = capacity;
             Initial = initial;
             Pour = pour;
             Limit = Math.Max(0, Math.Min(available, pour ? initial : capacity - initial));
-            Rate = Math.Clamp(capacity / 2, 60, 450);
+            Rate = Math.Min(Math.Max(1, maxRate), Math.Clamp(capacity / 2, 60, 450));
         }
 
         internal int Amount(double elapsed)

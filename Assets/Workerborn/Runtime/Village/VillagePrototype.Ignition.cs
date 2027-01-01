@@ -138,7 +138,7 @@ namespace Workerborn
                 };
                 if (i < activeFires.Count && activeFires[i].Represents(fire))
                 {
-                    activeFires[i].RefreshContents(fire.kitchen);
+                    activeFires[i].RefreshContents(fire.kitchen, flame > 0);
                     activeFires[i].Burn(flame);
                     continue;
                 }

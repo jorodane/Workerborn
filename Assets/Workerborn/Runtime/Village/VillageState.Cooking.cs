@@ -95,8 +95,13 @@ namespace Workerborn
             var bag = Inventory.Copy();
             if (cmd.action == CookingAction.SelectRecipe && !string.IsNullOrEmpty(cmd.recipeId) &&
                 !KnowsRecipe(rules.Dish(cmd.recipeId))) return Result(false, "아직 모르는 조리법이다.");
+            int before = pot.Volume;
             string error = Cook(rules, cmd, pot, bag);
             if (error != null) return Result(false, error);
+            if (pot.Volume == 0) pot.temperature = 20;
+            else if (pot.Volume > before && cmd.action is CookingAction.PourWater or CookingAction.Pour or CookingAction.Mount)
+                pot.temperature = 20 + (pot.Temperature - 20) * before / pot.Volume;
+            if (pot.Count(VesselContents.Snow) == 0) pot.meltedFraction = 0;
             if (cmd.action == CookingAction.AddSlice && Camp.kitchen && !Camp.relocate && !Camp.CookingDone &&
                 rules.Dish(Camp.Course)?.ratios.Any(r => r.id == cmd.recipeId) == true)
                 pot.preparedCourse = Camp.courses + 1;

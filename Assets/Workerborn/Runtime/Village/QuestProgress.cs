@@ -58,9 +58,10 @@ namespace Workerborn
         internal readonly string ItemId;
         internal readonly int Owned, Required;
 
-        internal QuestObjective(string text, bool complete = false)
+        internal QuestObjective(string text, bool complete = false, string label = null)
         {
-            Label = Text = text;
+            Text = text;
+            Label = label ?? text;
             Complete = complete;
             ItemId = null;
             Owned = Required = 0;
@@ -310,6 +311,17 @@ namespace Workerborn
             _ => QuestProgressStatus.Inactive
         };
 
+        private static QuestObjective WorkObjective(VillageState state, WorkOrder order)
+        {
+            string place = Settlement.Name(order.Site);
+            string hint = state.WorkHint(order);
+            if (order.Steps.Length == 0)
+                return new QuestObjective($"{place}  ·  {hint}" + (order.Alternative == null ? "" : " 또는 " + order.Alternative));
+            var work = state.Station(order);
+            if (work.Step.Action == StationAction.Hand && order.Alternative != null) hint += " 또는 " + order.Alternative;
+            return new QuestObjective($"{place}  ·  {hint}", label: $"{place}  ·  {work.Step.Verb}");
+        }
+
         internal static QuestObjective[] EraObjectives(VillageState state)
         {
             if (state.EraGoal == null)
@@ -327,7 +339,7 @@ namespace Workerborn
                             new QuestObjective($"{Settlement.Name(work.Site)}  ·  {work.Verb}"),
                             new QuestObjective($"{town.supply.name} 운반 중  ·  곡식 4줌, 장작 4개, 물 3 L") };
                     return new[] { new QuestObjective($"{work.Title}  ({town.step + 1}/{town.Count})"),
-                        new QuestObjective($"{Settlement.Name(work.Site)}  ·  {work.Verb}" + (work.Alternative != null ? " 또는 " + work.Alternative : "")) };
+                        WorkObjective(state, work) };
                 }
                 if (state.ProjectReady)
                 {
@@ -374,7 +386,7 @@ namespace Workerborn
                     : village.era == 5 ? new[] {
                     new QuestObjective($"물가에 남은 식량 {village.supply.Meals}끼"),
                     new QuestObjective(village.supply.InTransit ? $"{village.supply.name} 운반 중  ·  물가에 짐 풀기" : "평원 짐수레에서 식재료와 땔감 싣기")
-                } : new[] { new QuestObjective($"{Settlement.Name(favour.Site)}  ·  {favour.Verb}") });
+                } : new[] { WorkObjective(state, favour) });
             }
             if (Begin(VillageQuestPage.CampShelter, TitleFor(state,VillageQuestPage.CampShelter,null), 189, out var shelter))
                 Add(shelter, new[] { new QuestObjective(state.Camp.barracks ? state.Camp.Furnishing : "모이라에게 막사 지을 자리 물어보기") });

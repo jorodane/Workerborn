@@ -33,6 +33,7 @@ namespace Workerborn
         internal readonly Craft Game;
         internal readonly string Title, Icon, Speaker, Line, Verb, Alternative;
         internal readonly int Goal;
+        internal readonly StationStep[] Steps;
 
         internal WorkOrder(Milestone id, WorkSite site, Craft game, string icon, string title, string speaker,
             string line, string verb, int goal = 1, string alternative = null)
@@ -47,6 +48,7 @@ namespace Workerborn
             Verb = verb;
             Goal = goal;
             Alternative = alternative;
+            Steps = StationStep.Plan(this);
         }
     }
 
@@ -92,7 +94,7 @@ namespace Workerborn
             new(Milestone.Clay, WorkSite.Bank, Craft.Scrub, "clay", "갈라지지 않는 벽", M,
                 "이 흙으로 집집마다 굴뚝을 발랐어. 돌 틈에 눌러 넣으면 뜨거운 바람이 새지 않아.", "점토 다지기", 5),
             new(Milestone.Coal, WorkSite.Kiln, Craft.Heat, "coal", "푸른 연기가 걷힐 때", K,
-                "장작을 다 태워 버리면 재밖에 안 남아. 공기구멍을 조금씩 열었다 닫아 봐.", "숯 굽기", 6),
+                "장작을 다 태워 버리면 재밖에 안 남아. 가마에 넣고 기다리자. 풀무로 바람을 보태도 돼.", "숯 굽기", 6),
             new(Milestone.Survey, WorkSite.Survey, Craft.Decide, "Smithing", "불과 망치의 자리", M,
                 "광맥 쪽이면 무거운 돌을 덜 나르고, 물독 쪽이면 브란이 덜 걷겠지. 네가 박은 말뚝을 기준으로 지을게.", "광맥 곁", 1, "물독 곁")
         };
@@ -108,7 +110,7 @@ namespace Workerborn
             new(Milestone.Tin, WorkSite.Tin, Craft.Gather, "tinOre", "잿빛 광맥", D,
                 "주석은 조금만 있어도 돼. 가벼운 돌 사이에 묵직하고 빛이 도는 게 섞여 있을 거야.", "주석 골라내기", 4),
             new(Milestone.MeltCopper, WorkSite.Kiln, Craft.Smelt, "copper", "불빛으로 읽는 때", D,
-                "먼저 구리를 도가니에 담아. 장작으로 불을 살리고 풀무로 바람을 보내야 구리가 녹아.", "구리 주괴 뜨기", 1),
+                "먼저 구리를 도가니에 담아. 불에 올려 두면 서서히 녹아. 아래 풀무로 바람을 보내면 조금 빨라지지.", "구리 주괴 뜨기", 1),
             new(Milestone.MeltTin, WorkSite.Kiln, Craft.Smelt, "tin", "먼저 흐르는 금속", D,
                 "주석은 구리보다 훨씬 일찍 흘러. 이번엔 풀무 없이 잔불로만 해 볼까?", "주석 주괴 뜨기", 1),
             new(Milestone.Bronze, WorkSite.Forge, Craft.Smelt, "bronze", "물에 견디는 청동", D,
@@ -124,7 +126,7 @@ namespace Workerborn
             new(Milestone.Reheat, WorkSite.Kiln, Craft.Temper, "Ignition", "쇠가 물러지는 빛", D,
                 "식은 쇠를 두드리면 갈라져. 불을 살리고 쇠가 속까지 주황빛을 띨 때 꺼내.", "쇠 달구기", 1),
             new(Milestone.Forge, WorkSite.Forge, Craft.Hammer, "Smithing", "망치가 돌아오는 높이", D,
-                "망치 자국이 한쪽으로만 쏠리면 날이 휜다. 집게로 뒤집어 가며 두드려. 식으면 다시 불에 넣고.", "양면 벼리고 담금질하기", 8),
+                "망치 자국이 한쪽으로만 쏠리면 날이 휜다. 집게로 뒤집어 반대쪽도 두드리고 물통에서 식히자.", "양면 벼리고 담금질하기", 8),
             new(Milestone.Sharpen, WorkSite.Forge, Craft.Hone, "blade", "숫돌에 남는 자국", D,
                 "숫돌을 날 위로 밀었다가 당겨. 처음엔 거칠게 걸리다가 어느 순간 소리가 가벼워질 거야.", "날 갈기", 6),
             new(Milestone.Equip, WorkSite.Field, Craft.Decide, "sickle", "남는 반나절", E,

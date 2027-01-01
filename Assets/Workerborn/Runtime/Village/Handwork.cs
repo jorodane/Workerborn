@@ -27,10 +27,19 @@ namespace Workerborn
             Milestone.Fill or Milestone.Water or Milestone.Reserve => Math.Max(0, before - Measured),
             _ => before
         };
-        internal Handwork(WorkOrder order, Settlement town = null)
+        internal readonly bool AnvilOnly;
+        internal int StrikeLimit => AnvilOnly && !Back ? SideCount : Order.Goal;
+
+        internal Handwork(WorkOrder order, Settlement town = null, StationWork? station = null)
         {
             Order = order;
             if (AtBench) SetBench(town);
+            if (station?.Step.Tool == StationTool.Anvil)
+            {
+                AnvilOnly = true;
+                Back = station.Value.Step.Limit == order.Goal;
+                Done = Back ? SideCount : 0;
+            }
         }
         internal double Ratio => Left + Right == 0 ? 0 : (double)Left / (Left + Right);
         internal double Target => Order.Game switch

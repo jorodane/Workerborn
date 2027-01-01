@@ -13,6 +13,9 @@ namespace Workerborn
         private GameObject jug;
         private VesselFill jugContents;
         private int displayedRevision = -1;
+        private KitchenState displayed;
+        private bool wasLit;
+        private string cookingStatus;
         private readonly List<GameObject> pieces = new();
         private string solids;
         internal void Swirl(Vector3 point)
@@ -66,9 +69,13 @@ namespace Workerborn
             Swirl(Surface + transform.forward);
         }
 
-        internal void RefreshContents(KitchenState pot)
+        internal void RefreshContents(KitchenState pot, bool lit)
         {
-            if (pot == null || previewFrame == Time.frameCount || displayedRevision == pot.revision) return;
+            if (pot == null || previewFrame == Time.frameCount) return;
+            if (displayed == pot && wasLit == lit && displayedRevision == pot.revision) return;
+            displayed = pot;
+            wasLit = lit;
+            bool changed = displayedRevision != pot.revision;
             displayedRevision = pot.revision;
             if (jug != null)
             {
@@ -84,16 +91,39 @@ namespace Workerborn
             if (pot.Ready && !rules.Liquid(pot.output.id)) dryVolume = pot.Volume;
             // Solids sit on the bottom until liquid lifts them. Once submerged
             // their displacement contributes to the same level as the gauge.
-            contents?.Show(material, pot.Volume > dryVolume ? pot.Volume : 0, pot.Capacity);
-            ShowIngredients(pot);
+            var dish = pot.Ready ? rules.Dish(pot.output.id) : rules.Match(pot,
+                pot.supplied && game.State.Supper == CampSupper.Cooking ? game.State.Rules.Story?.supperDish : null);
+            cookingStatus = pot.Volume > 0 ? pot.HeatStatus(rules, dish, lit) : "";
+            int snow = pot.Count(VesselContents.Snow);
+            if (snow > 0)
+                contents?.Show(VesselContents.Water, pot.Volume, pot.Capacity, VesselContents.Snow,
+                    (float)snow / (pot.Volume - dryVolume));
+            else
+                contents?.Show(material, pot.Volume > dryVolume ? pot.Volume : 0, pot.Capacity, dish?.id,
+                    dish == null ? 0 : pot.simmerSeconds / dish.secondsAtHeat);
+            contents?.Simmer(lit && pot.heat > -2 && snow == 0 ? (pot.Temperature - 20) / 80 : 0);
+            if (changed) ShowIngredients(pot);
         }
+        private void FloatIngredients()
+        {
+            if (pieces.Count == 0) return;
+            float y = Surface.y;
+            foreach (var piece in pieces)
+            {
+                var p = piece.transform.position;
+                if (p.y != y) piece.transform.position = new Vector3(p.x, y, p.z);
+            }
+        }
+
         private Light glow;
         private float strength = -1;
         private bool interactive;
         internal string Fuel => recipe.Fuel;
         internal FirePoint Point => source.point;
         protected override float DefaultDistance => CanCook ? 1.05f : base.DefaultDistance;
-        public override string DisplayName => source.cooking ? "간이 조리대" : recipe?.title ?? "";
+        public override bool ShowNameByDefault => !string.IsNullOrEmpty(cookingStatus);
+        public override string DisplayName => !source.cooking ? recipe?.title ?? "" :
+            string.IsNullOrEmpty(cookingStatus) ? "간이 조리대" : "솥  ·  " + cookingStatus;
         public override Vector3 NamePosition => transform.position + Vector3.up * 1.22f;
         public override bool CanInteract => interactive && base.CanInteract;
         private bool CanSleep => game.State.CanRestAtHearth && source.kitchen?.supplied == true;
@@ -144,7 +174,7 @@ namespace Workerborn
                     view.jug.transform.localScale *= jug.HeldScale;
                     view.jugContents = VesselFill.Attach(view.jug, jug, game.Settings.VesselLiquid);
                 }
-                view.RefreshContents(fire.kitchen);
+                view.RefreshContents(fire.kitchen, game.State.IsLit(fire));
             }
             foreach (var collider in view.GetComponentsInChildren<Collider>(true))
                 collider.enabled = false;
@@ -189,6 +219,7 @@ namespace Workerborn
 
         private void LateUpdate()
         {
+            FloatIngredients();
             if (strength <= 0) return;
             float t = Time.unscaledTime;
             Vector3 p = transform.position;

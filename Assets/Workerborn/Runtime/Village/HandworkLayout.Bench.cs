@@ -8,9 +8,9 @@ namespace Workerborn
         {
             var o = t.Order;
             Card(310, 595, 660, 111);
-            Text(o.Verb, 332, 602, 232, 28, 19, Gold, -1);
+            Text(t.AnvilOnly ? (t.Back ? "뒷면 두드리기" : "앞면 두드리기") : o.Verb, 332, 602, 232, 28, 19, Gold, -1);
             string state = t.Weaving ? $"{t.Done} / {o.Goal} 줄" : t.Stitching ? $"{t.Done} / {o.Goal} 땀" :
-                t.Trim || t.Honing ? $"{t.Done} / {o.Goal}" :
+                t.Trim || t.Honing || t.AnvilOnly ? $"{t.Done} / {t.StrikeLimit}" :
                 t.Casting ? CastingState(t) :
                 t.Heating ? $"쇠   {Math.Floor(t.Temperature):0} / 960 °C" :
                 $"{(t.Back ? "뒷면" : "앞면")}   {t.Done} / {o.Goal}     {Math.Floor(t.Temperature):0} °C";
@@ -71,7 +71,7 @@ namespace Workerborn
                 for (int i = 0; i < 2; i++) Pin(i, 450+i*345, t.Edge(i), 23, t.Next == i, t.Next == i ? 8 : 0);
                 return;
             }
-            if (!t.Trim)
+            if (!t.AnvilOnly && !t.Trim)
             {
                 Object(Handwork.Logs, 116, 477, 148, 120, $"장작  {Math.Ceiling(t.FuelSeconds):0}초");
                 Object(Handwork.Wind, 319, 514, 220, 96, "풀무");
@@ -92,7 +92,7 @@ namespace Workerborn
                 Text("녹는점     " + melting, 822, 160, 367, 46, 16, Muted);
                 return;
             }
-            if (!t.Trim && !t.Heating)
+            if (!t.AnvilOnly && !t.Trim && !t.Heating)
             {
                 Object(Handwork.Tongs, 1080, 249, 160, 173, "집게");
                 Object(Handwork.Bath, 1083, 477, 217, 162, "담금질통");
@@ -106,7 +106,7 @@ namespace Workerborn
                 Pin(t.Done, p.x, p.y, 23, t.HammerTime, gap);
                 taps.Add((Handwork.Waste, 408, 260, 440, 188));
             }
-            else if (!t.InFire && !t.Trim && t.Steam <= 0) Object(Handwork.Metal, 620, 359, 420, 148, "화로에 올리기");
+            else if (!t.AnvilOnly && !t.InFire && !t.Trim && t.Steam <= 0) Object(Handwork.Metal, 620, 359, 420, 148, "화로에 올리기");
         }
 
         private static string CastingState(Handwork t)

@@ -131,7 +131,7 @@ namespace Workerborn
 
         private void PressBench(int index)
         {
-            if (Settling) return;
+            if (Settling || AnvilOnly && index >= Order.Goal && index != Waste) return;
             if (Weaving)
             {
                 if (index == 0) CarryingShuttle = true;
@@ -240,7 +240,7 @@ namespace Workerborn
             SuccessAt = Elapsed;
             Feedback = null;
             misses = 0;
-            if (Trim && Done == Order.Goal) settleAt = Elapsed + .7;
+            if ((Trim || AnvilOnly) && Done == StrikeLimit) settleAt = Elapsed + .7;
         }
 
         private static double Move(double now, double to, double step) => now + Math.Clamp(to - now, -step, step);
@@ -251,7 +251,7 @@ namespace Workerborn
         {
             if (Elapsed >= settleAt)
             {
-                Done = Order.Goal;
+                Done = StrikeLimit;
                 Complete = true;
                 Release();
                 return;
@@ -260,6 +260,11 @@ namespace Workerborn
             if (Honing)
             {
                 Stone = Move(Stone, Math.Max(0, lastStone), dt * 3.5);
+                return;
+            }
+            if (AnvilOnly)
+            {
+                AdvanceHammer(dt);
                 return;
             }
             bool air = holding == Wind;
@@ -294,7 +299,12 @@ namespace Workerborn
                 Steam = Math.Min(1, Steam + dt * 2);
                 if (Temperature < 110 && double.IsPositiveInfinity(settleAt)) settleAt = Elapsed + .6;
             }
-            else if (!Heating && CanStrike && !NeedFlip && Done < Order.Goal)
+            else if (!Heating) AdvanceHammer(dt);
+        }
+
+        private void AdvanceHammer(double dt)
+        {
+            if (CanStrike && !NeedFlip && Done < StrikeLimit)
             {
                 Phase += dt * (.83 + Done * .032);
                 if (Phase >= 1)
@@ -313,6 +323,7 @@ namespace Workerborn
                 if (Weaving) return Done % 2 == 0 ? "북을 오른쪽으로 끌거나 오른쪽 화살표를 누르자." : "북을 왼쪽으로 끌거나 왼쪽 화살표를 누르자.";
                 if (Stitching) return Done == 0 ? "첫 바늘구멍을 누르자." : "표시된 구멍으로 바늘을 끌거나 한 땀씩 누르자.";
                 if (Honing) return Next == 1 ? "숫돌을 오른쪽 끝까지 밀거나 오른쪽 원을 누르자." : "숫돌을 왼쪽 끝까지 당기거나 왼쪽 원을 누르자.";
+                if (AnvilOnly && Settling) return Back ? "양면을 다 벼렸다." : "앞면을 다 벼렸다.";
                 if (Casting && !Loaded) return "원료를 눌러 도가니에 담자.";
                 if (Casting && Poured >= 1) return "빛이 잦아들고 쇳물이 굳는다.";
                 if (Casting && !InFire) return "도가니를 눌러 화로 안으로 옮기자.";

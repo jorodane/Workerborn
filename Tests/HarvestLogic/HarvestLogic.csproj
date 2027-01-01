@@ -104,6 +104,7 @@
     <Compile Include="../../Assets/Workerborn/Runtime/Village/PublicWorks.cs" Link="PublicWorks.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/GoldMigration.cs" Link="GoldMigration.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/Settlement.cs" Link="Settlement.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/StationWork.cs" Link="StationWork.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/SettlementStory.cs" Link="SettlementStory.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/Handwork.Bench.cs" Link="Handwork.Bench.cs" />
     <Compile Include="../../Assets/Workerborn/Runtime/Village/HandworkLayout.Bench.cs" Link="HandworkLayout.Bench.cs" />

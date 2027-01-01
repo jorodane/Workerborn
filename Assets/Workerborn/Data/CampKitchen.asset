@@ -19,6 +19,8 @@ MonoBehaviour:
     servingMl: 300
     waterCapacityMl: 1800
     bowlCount: 4
+    secondsToBoil: 24
+    snowMlPerSecond: 20
     categories: 00000000
     recipes:
     - id: mushroom_soup
@@ -28,11 +30,11 @@ MonoBehaviour:
       knownByDefault: 1
       category: 0
       heatPerPass: 60
-      secondsAtHeat: 8
+      secondsAtHeat: 36
       allowDilution: 1
       instructions:
       - 숲버섯 한 개와 물 300 mL를 솥에 넣고 끓입니다.
-      - 끓기 시작하면 8초 이상 뭉근하게 익힙니다.
+      - 끓기 시작하면 36초 이상 뭉근하게 익힙니다.
       - 버섯 향이 충분히 우러나면 그릇에 담습니다.
       flavor: 1
       minimumMl: 400
@@ -47,7 +49,7 @@ MonoBehaviour:
       nourishment: 0.36
     - id: mushroom_stock
       title: 버섯 육수
-      secondsAtHeat: 6
+      secondsAtHeat: 30
       instructions:
       - 숲버섯 한 개에 물 500 mL를 붓습니다.
       - 향이 우러나도록 끓이고 국자로 떠냅니다.
@@ -64,12 +66,12 @@ MonoBehaviour:
       nourishment: 0.08
     - id: forest_stew
       title: 버섯 사슴고기 스튜
-      secondsAtHeat: 8
+      secondsAtHeat: 36
       category: 0
       instructions:
       - 숲버섯 한 개와 사슴 고기 한 덩이를 도마에 올리고 썹니다.
       - 썰어 둔 재료를 전부 넣고 물 300 mL를 붓습니다.
-      - 8초간 끓이고 나무 그릇에 담습니다.
+      - 36초간 끓이고 나무 그릇에 담습니다.
       flavor: 2
       minimumMl: 500
       tolerancePercent: 2
@@ -84,12 +86,12 @@ MonoBehaviour:
       nourishment: 0.4
     - id: venison_broth
       title: 사슴고기 맑은탕
-      secondsAtHeat: 8
+      secondsAtHeat: 36
       category: 0
       instructions:
       - 사슴 고기 한 덩이를 도마에 올리고 썹니다.
       - 썰어 둔 재료를 전부 넣고 물 300 mL를 붓습니다.
-      - 8초간 끓이고 나무 그릇에 담습니다.
+      - 36초간 끓이고 나무 그릇에 담습니다.
       flavor: 2
       minimumMl: 400
       tolerancePercent: 2
@@ -103,7 +105,7 @@ MonoBehaviour:
       nourishment: 0.4
     - id: potato_hash
       title: 감자 달걀 볶음
-      secondsAtHeat: 6
+      secondsAtHeat: 30
       category: 1
       instructions:
       - 감자를 한입 크기로 썹니다.
@@ -123,7 +125,7 @@ MonoBehaviour:
     mixedDish:
       id: mixed_soup
       title: 모둠 수프
-      secondsAtHeat: 6
+      secondsAtHeat: 30
       flavor: 2
       minimumMl: 300
       tolerancePercent: 0

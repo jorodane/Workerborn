@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Workerborn
 {
@@ -23,6 +24,18 @@ namespace Workerborn
         public bool mineSide, hunter, firstAxe, indoor, fedCook;
         public double nextMeal, harvestAt, feastUntil;
         public int plot;
+        public StationBatch[] batches = Array.Empty<StationBatch>();
+        internal StationBatch Batch(Milestone id)
+        {
+            if (batches != null)
+                foreach (var b in batches)
+                    if (b.orderId == (int)id) return b;
+            return new StationBatch { orderId = (int)id };
+        }
+
+        internal void PutBatch(StationBatch batch) =>
+            batches = (batches ?? Array.Empty<StationBatch>()).Where(b => b.orderId != batch.orderId).Append(batch).ToArray();
+
         public bool pickingBerries, bakedForField, strapWoven, paddedStrap;
         internal string FavourName => era switch { 1 => "밭으로 보낼 빵", 2 => "한 사람 몫의 연장", 4 => "세 사람의 단골 수첩", 5 => "물가에 저녁거리 나르기", _ => "한쪽 어깨의 짐" };
         internal string FavourReward => era switch
@@ -58,7 +71,7 @@ namespace Workerborn
         internal bool Finished => step == Count;
         internal bool Working => food > 0;
         internal bool Valid => supply.Valid(era) && fabric is >= 0 and <= 12 && sharpened is >= 0 and <= 3 && era is >= 1 and <= 6 && alarms is >= 0 and <= 999 && (era < 4 || market?.Valid == true) &&
-            step >= 0 && step <= Count && tools is >= 0 and <= 3 &&
+            step >= 0 && step <= Count && StationBatch.Valid(batches, era) && tools is >= 0 and <= 3 &&
             colour is >= 0 and <= 2 && food is >= 0 and <= 60 && wood is >= 0 and <= 60 &&
             water is >= 0 and <= 30000 && carried is >= 0 and <= 10000 && grain is >= 0 and <= 60 &&
             mended is >= 0 and <= 9999 && plot is >= 0 and <= 3 && double.IsFinite(harvestAt) && harvestAt >= 0 &&
@@ -221,7 +234,7 @@ namespace Workerborn
             Milestone.Reap when grain >= 60 => "곡식 선반이 가득 찼다. 공동 솥에서 빵을 굽자.",
             Milestone.RestoreMeal when food == 0 => "식량이 없다. 덤불에서 산딸기를 모으자.",
             Milestone.RestoreMeal when cannotEat => "지금은 더 먹을 수 없다.",
-            Milestone.Bake when grain < 2 || water < 1000 || wood < 1 => "곡식 두 줌, 물 1 L와 장작 한 개가 필요하다.",
+            Milestone.Bake when Batch(order.Id).index == 0 && (grain < 2 || water < 1000 || wood < 1) => "곡식 두 줌, 물 1 L와 장작 한 개가 필요하다.",
             Milestone.Forage or Milestone.Bake when food >= 60 => "식량 선반이 가득 찼다.",
             Milestone.Chop when wood >= 60 => "장작 놓을 자리가 없다.",
             Milestone.TopUp when water >= 30000 => "물독이 가득 찼다.",
@@ -303,7 +316,8 @@ namespace Workerborn
                     if (era == 1 && FavourAvailable) bakedForField = true;
                     if (!Working) nextMeal = now + 720;
                     food = Math.Min(60, food + 12);
-                    grain -= 2; water -= 1000; wood--; break;
+                    if (Batch(order.Id).index == 0) { grain -= 2; water -= 1000; wood--; }
+                    break;
                 case Milestone.Mending: mended = Math.Min(9999, mended + 1); return $"수선을 마쳤다. 지금까지 {mended}벌.";
             }
             return order.Title + "  ·  완료";
@@ -512,13 +526,19 @@ namespace Workerborn
         private bool TryWork(string command, int value, FirePoint actor, string player, string name)
         {
             var parts = command.Split('/');
-            if (!TownActive || parts.Length != 5 || !int.TryParse(parts[3], out int index) || index < 0 || index > (int)WorkSite.Pier ||
-                WorkAt((WorkSite)index) is not WorkOrder order || order.Game is Craft.Service or Craft.Notebook || WorkCommand(order) != command || !actor.Valid || !actor.Within(WorkPoint(order.Site), 5))
+            if (!TownActive || parts.Length is not (5 or 6) || !int.TryParse(parts[3], out int index) || index < 0 || index > (int)WorkSite.Pier ||
+                WorkAt((WorkSite)index) is not WorkOrder order || order.Game is Craft.Service or Craft.Notebook || !actor.Valid || !actor.Within(WorkPoint(order.Site), 5))
                 return Result(false, "작업 위치와 지금 할 일을 다시 확인하자.");
+            if (order.Steps.Length > 0) return TryStation(order, command, value, actor, player, name);
+            if (WorkCommand(order) != command) return Result(false, "작업이 바뀌었다.");
             if (WorkBlock(order) is string reason) return Result(false, reason);
             if (order.Game == Craft.Decide ? value != 0 && !(value == 1 && order.Alternative != null) : value != order.Goal)
                 return Result(false, "아직 작업이 끝나지 않았다.");
-            var town = Town.Copy();
+            return FinishWork(Town.Copy(), order, value, player, name);
+        }
+
+        private bool FinishWork(Settlement town, WorkOrder order, int value, string player, string name)
+        {
             if (order.Id is Milestone.Pack or Milestone.PackDock or Milestone.Unload or Milestone.UnpackDock)
                 return Haul(town, order, player, name);
             if (order.Id == Milestone.HewTimber && !Inventory.TryAdd(ItemIds.Timber, 4))
@@ -543,6 +563,8 @@ namespace Workerborn
             if (order.Id is Milestone.Chart or Milestone.Land or Milestone.Trace) LearnSkill(SkillId.Search, 1);
             if (order.Id is Milestone.Mechanism or Milestone.ReleasePin && !town.bypass) LearnSkill(SkillId.Disarm, 1);
             string result = town.Complete(order, value, WorldMinute);
+            if (town.batches is { Length: > 0 })
+                town.batches = town.batches.Where(b => b.orderId != (int)order.Id).ToArray();
             bool main = NextWork?.Id == order.Id;
             if (main)
             {

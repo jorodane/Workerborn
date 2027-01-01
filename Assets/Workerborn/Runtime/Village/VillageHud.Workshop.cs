@@ -16,14 +16,33 @@ namespace Workerborn
         private float approachTime;
         private IDisposable workClock;
         private WorkerAnimation workshopActor;
+        private StationWork? handStation;
 
         internal void OpenHandwork(WorkOrder order, Transform target)
         {
             if (WorldActionsLocked || IsHoldingItem || IsDialogueOpen || Measuring || game.CameraRig == null) return;
             var state = game.State;
             if (order.Game == Craft.Service) return;
+            handStation = null;
+            if (order.Steps.Length > 0)
+            {
+                if (state.WorkBlock(order) is string reason) { ShowToast(reason); return; }
+                var work = state.Station(order);
+                if (work.Step.Transfer)
+                {
+                    BeginStationMeasure(work, target);
+                    return;
+                }
+                if (work.Step.Action != StationAction.Hand)
+                {
+                    if (work.Step.Timed && !work.CanFan) ShowToast(work.Verb + "  ·  자리를 비워도 괜찮다.");
+                    else game.PerformWorld(CampaignAction.HelpCamp, state.StationCommand(work), 1, interruptPlayer: false);
+                    return;
+                }
+                handStation = work;
+            }
             targetStation = target;
-            trial = new Handwork(order, state.Town);
+            trial = new Handwork(order, state.Town, handStation);
             workshopActor = game.Worker.GetComponent<WorkerAnimation>();
             var blocker = Panel("Village workshop", CanvasRect, 0, 0, 0, 0, new Color(0, .04f, .08f, trial.AtBench ? .94f : .14f));
             blocker.rectTransform.anchorMin = Vector2.zero;
@@ -32,7 +51,7 @@ namespace Workerborn
             handworkPanel = blocker.gameObject.AddComponent<WorkshopPanel>();
             handworkPanel.Bind(this, trial, state, game.Settings);
             FocusKitchen(handworkPanel);
-            if (!game.IsOnline && order.Game != Craft.Notebook) workClock = game.ClockPauses.Pause();
+            if (!game.IsOnline && order.Game == Craft.Decide) workClock = game.ClockPauses.Pause();
             StartShot();
         }
 
@@ -51,6 +70,7 @@ namespace Workerborn
         {
             if (game == null || game.IsWorldTransitioning || targetStation == null || game.State.WorkAt(trial.Order.Site) is not WorkOrder live ||
                 trial.Order.Id != live.Id ||
+                handStation.HasValue && game.State.Station(live).Batch.index != handStation.Value.Batch.index ||
                 handworkPanel.Dismiss || WorkerbornInput.Pressed("Gameplay/Cancel") ||
                 !handworkPanel.Suspended && Gamepad.current?.buttonEast.wasPressedThisFrame == true)
             {
@@ -81,7 +101,7 @@ namespace Workerborn
             game.PreviewWork(trial);
             handworkPanel.Draw(game.State, Mathf.SmoothStep(0, 1, (approachTime - .3f) / .21f), blocked);
             if (!trial.Complete || blocked != null) return;
-            var command = game.State.WorkCommand(live);
+            var command = handStation.HasValue ? game.State.StationCommand(handStation.Value) : game.State.WorkCommand(live);
             int value = trial.Value;
             CloseHandwork();
             game.PerformWorld(CampaignAction.HelpCamp, command, value);
@@ -113,6 +133,7 @@ namespace Workerborn
             handworkPanel = null;
             if (game != null) game.PreviewWork(null);
             trial = null;
+            handStation = null;
             targetStation = null;
             LeaveKitchen();
         }

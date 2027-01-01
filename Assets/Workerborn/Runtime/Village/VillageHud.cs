@@ -82,8 +82,8 @@ namespace Workerborn
         public bool IsDialogueOpen => dialogueTarget != null || dialogueInteraction?.Counter >= 0;
         public bool IsShopOpen => dialogueInteraction?.HasShop == true && views.TryGetValue("shop", out var shop) && shop.IsOpen;
         internal bool CookingOpen => views.TryGetValue("kitchen", out var kitchen) && kitchen.IsOpen;
-        public bool WorldActionsLocked => handworkPanel != null || IsShopOpen || Recommending || HasQuantityPrompt || CookingOpen;
-        public bool AllowsGroundItems => game != null && handworkPanel == null && !CookingOpen && !game.DialogueBlocksInput && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
+        public bool WorldActionsLocked => stationMeasure.HasValue || handworkPanel != null || IsShopOpen || Recommending || HasQuantityPrompt || CookingOpen;
+        public bool AllowsGroundItems => game != null && !stationMeasure.HasValue && handworkPanel == null && !CookingOpen && !game.DialogueBlocksInput && !game.IsWorldTransitioning && !game.AwaitingWorldCommand && !IsChatTyping;
         public bool HasQuantityPrompt => views.TryGetValue("quantity", out var quantity) && quantity.IsOpen;
         internal bool TradeQuantityOpen => views.TryGetValue("quantity", out var quantity) &&
             quantity is QuantityWindowView { IsOpen: true, IsTrade: true };

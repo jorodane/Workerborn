@@ -26,6 +26,16 @@ namespace Workerborn
         [SerializeField] private ItemDefinition output;
         [SerializeField, Min(1)] private int outputCount = 1;
         [SerializeField, Min(.2f)] private float workSeconds = 3f;
+        [SerializeField, Min(0), Tooltip("Time after preparation during which the worker can leave. Zero delivers immediately.")]
+        private float waitSeconds;
+        private float minutesPerSecond = VillageState.MinutesPerSecond;
+        internal bool Waiting => Stock.Occupied && !Stock.Ready;
+        internal bool Ready => Stock.Ready;
+        internal void AdvanceSupply(VillageState state)
+        {
+            minutesPerSecond = state.Rules.MinutesPerSecond;
+            Stock.AdvanceTime(state.WorldMinute);
+        }
         [SerializeField, Min(0)] private int workStamina = 3;
         [SerializeField] private string productionVerb = "조리하기";
         [SerializeField] private WorkAnimationDefinition productionAnimation;
@@ -36,23 +46,30 @@ namespace Workerborn
         internal string OutputItem => output != null ? output.Id : null;
         internal int OutputCount => Mathf.Max(1, outputCount);
         internal float WorkSeconds => Mathf.Max(.2f, workSeconds);
-        internal int StaminaCost => Mathf.Max(0, workStamina);
+        internal int StaminaCost => Ready ? 0 : Mathf.Max(0, workStamina);
         internal bool CanProduce(VillageState producer, double now, bool checkStamina = true)
         {
             Stock.AdvanceTime(now);
-            return HasProduction && producer != null && !producer.AwaitingIncarnation &&
-                (!checkStamina || producer.CanAffordWork(StaminaCost)) && Stock.CanUse &&
-                producer.Inventory.CanAdd(OutputItem, OutputCount);
+            if (!HasProduction || producer == null || producer.AwaitingIncarnation) return false;
+            if (Stock.Occupied) return Ready && checkStamina && producer.Inventory.CanAdd(OutputItem, OutputCount);
+            return (!checkStamina || producer.CanAffordWork(StaminaCost)) && Stock.CanUse &&
+                (waitSeconds > 0 || producer.Inventory.CanAdd(OutputItem, OutputCount));
         }
 
         internal bool TryProduce(VillageState producer, double now)
         {
             Stock.AdvanceTime(now);
-            return HasProduction && Stock.TryProduce(producer, OutputItem, OutputCount);
+            if (!HasProduction || producer == null || producer.AwaitingIncarnation) return false;
+            if (waitSeconds <= 0) return Stock.TryProduce(producer, OutputItem, OutputCount);
+            minutesPerSecond = producer.Rules.MinutesPerSecond;
+            return Stock.TryStartBatch(now, waitSeconds * minutesPerSecond);
         }
 
-        public override string DisplayName => displayName;
-        public override string InteractionVerb => HasProduction ? productionVerb : "투입 자원 확인";
+        public override bool ShowNameByDefault => Stock.Occupied;
+        public override string DisplayName => Ready ? $"{displayName}  ·  완성" :
+            Waiting ? $"{displayName}  ·  {Math.Ceiling((Stock.ReadyAt - Stock.ConsumedThrough) / minutesPerSecond)}초" : displayName;
+        public override string InteractionVerb => !HasProduction ? "투입 자원 확인" :
+            Ready ? $"{ItemCatalog.Get(OutputItem).Name} 받기" : Waiting ? "상태 살피기" : productionVerb;
         [SerializeField, Min(0f)] private float warmingRadius;
         [SerializeField] private ItemDefinition warmingFuel;
         internal bool ProvidesWarmth(Vector3 point) => warmingRadius > 0f && warmingFuel != null &&
@@ -63,7 +80,7 @@ namespace Workerborn
         public int Capacity(string itemId) => Stock.Capacity(itemId);
         public int Remaining(string itemId) => Stock.Remaining(itemId);
         public bool TryConsume(string itemId, int quantity) => Stock.TryConsume(itemId, quantity);
-        public bool CanUse => Stock.CanUse;
+        public bool CanUse => Ready || Stock.CanUse;
         public bool TryConsumeForUse() => Stock.TryUse();
 
         private IEnumerable<FacilitySupplyRule> AcceptanceRules()
@@ -82,7 +99,8 @@ namespace Workerborn
             if (HasProduction)
             {
                 if (!worker.CommandUseFacility(this) && worker.IsLocallyControlled)
-                    worker.Village.Hud.ShowToast("투입 자원이나 스태미나, 소지품 공간을 확인하자.");
+                    worker.Village.Hud.ShowToast(Waiting ? DisplayName + "  ·  완성되면 돌아오자." :
+                        Ready ? "음식을 받을 자리를 비워 두자." : "투입 자원이나 스태미나, 소지품 공간을 확인하자.");
             }
             else
                 worker.CommandApproach(this);
@@ -96,7 +114,7 @@ namespace Workerborn
                 return;
             }
             actions.Add(new WorldContextAction(InteractionVerb, () => RequestInteraction(village.Worker),
-                blockedReason: () => village.State.CanAffordWork(StaminaCost) ? null : "스태미나가 부족하다."));
+                blockedReason: () => Stock.Occupied || village.State.CanAffordWork(StaminaCost) ? null : "스태미나가 부족하다."));
             actions.Add(new WorldContextAction("투입 자원 확인", () => village.Worker.CommandApproach(this,
                 () => OnArrived(village, village.Worker))));
         }

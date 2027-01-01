@@ -108,6 +108,33 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void PreparedBatchSurvivesLeavingAndIsCollectedExactlyOnce()
+        {
+            var cook = new VillageState(PrototypeTestContent.Rules());
+            var rules = new[] { new FacilitySupplyRule(ItemIds.Potato, 8, 0, 0, perUse: 2) };
+            var station = new FacilityStock(rules);
+            station.Restore(new[] { new FacilityStockItemSave { itemId = ItemIds.Potato, quantity = 4 } });
+            Assert.That(station.TryStartBatch(40, 100), Is.True);
+            Assert.That(station.Count(ItemIds.Potato), Is.EqualTo(2));
+            Assert.That(station.TryStartBatch(41, 100), Is.False);
+            var restored = new FacilityStock(rules);
+            restored.Restore(station.Capture(), station.ConsumedThrough, station.ReadyAt);
+            restored.AdvanceTime(139);
+            Assert.That(restored.TryCollect(cook, ItemIds.Bread, 2), Is.False);
+            restored.AdvanceTime(140);
+            var small = new GridInventory(VillageState.InventoryColumns, 1);
+            Assert.That(small.TryAdd(ItemIds.Branch, ItemCatalog.Get(ItemIds.Branch).MaxStack * (small.Columns / ItemCatalog.Get(ItemIds.Branch).Width)), Is.True);
+            cook.Inventory.ReplaceWith(small);
+            Assert.That(restored.TryCollect(cook, ItemIds.Bread, 2), Is.False);
+            Assert.That(restored.Ready, Is.True);
+            cook.Inventory.ReplaceWith(new GridInventory(VillageState.InventoryColumns, 1));
+            Assert.That(restored.TryCollect(cook, ItemIds.Bread, 2), Is.True);
+            Assert.That(restored.TryCollect(cook, ItemIds.Bread, 2), Is.False);
+            Assert.That(cook.Inventory.Count(ItemIds.Bread), Is.EqualTo(2));
+            Assert.That(restored.Count(ItemIds.Potato), Is.EqualTo(2));
+        }
+
+        [Test]
         public void AFacilityOperationCannotCreateFoodOrConsumePartialInputsWhenTheBagIsFull()
         {
             var state = new VillageState(PrototypeTestContent.Rules());

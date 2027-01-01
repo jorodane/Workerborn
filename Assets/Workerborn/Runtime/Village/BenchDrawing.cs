@@ -134,7 +134,7 @@ namespace Workerborn
             else if (t.Stitching) Sew(t);
             else
             {
-                if (!t.Trim && !t.Honing) Hearth(t);
+                if (!t.AnvilOnly && !t.Trim && !t.Honing) Hearth(t);
                 if (t.Casting) Smelt(t);
                 else Smith(t);
             }
@@ -181,7 +181,7 @@ namespace Workerborn
         private void Smith(Handwork t)
         {
             Models.Add(new Prop(BenchProp.Anvil,687,413,167,624));
-            if (!t.Trim && !t.Heating && !t.Honing)
+            if (!t.AnvilOnly && !t.Trim && !t.Heating && !t.Honing)
             {
                 float reach=Sin((float)t.Flip*PI/.45f);
                 Models.Add(new Prop(BenchProp.Tongs,1081-205*reach,253+100*reach,33+405*reach,178,20-107*reach));

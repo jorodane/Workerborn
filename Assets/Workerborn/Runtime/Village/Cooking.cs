@@ -149,7 +149,7 @@ namespace Workerborn
         public string[] instructions = Array.Empty<string>();
         public int batchMl;
         public int heatPerPass = 35;
-        public float secondsAtHeat = 6;
+        public float secondsAtHeat = 30;
         public bool allowDilution;
         internal string Method => category switch
         {
@@ -262,6 +262,7 @@ namespace Workerborn
     {
         public const int Limit = 100000;
         public string pot, bowl, ladle = ItemIds.Ladle;
+        public float secondsToBoil = 24, snowMlPerSecond = 20;
         public int servingMl = 300, waterCapacityMl = 1800, bowlCount = 4;
         public CookingCategory[] categories = { CookingCategory.Boil, CookingCategory.Fry, CookingCategory.Cold };
         internal bool Supports(DishRecipe dish, string vessel = null)
@@ -282,7 +283,8 @@ namespace Workerborn
         {
             get
             {
-                if (recipes == null || recipes.Length == 0 || !ItemCatalog.Contains(pot) || !ItemCatalog.Contains(bowl) ||
+                if (!(secondsToBoil is >= 1 and <= 3600 && snowMlPerSecond is >= 1 and <= 1000) ||
+                    recipes == null || recipes.Length == 0 || !ItemCatalog.Contains(pot) || !ItemCatalog.Contains(bowl) ||
                     !ItemCatalog.Contains(ladle) || ItemCatalog.Get(ladle).CapacityMl <= 0 || ItemCatalog.Get(ladle).Cookware ||
                     !ItemCatalog.Get(pot).Cookware || ItemCatalog.Get(bowl).Cookware || ItemCatalog.Get(bowl).CapacityMl < servingMl ||
                     servingMl is < 1 or > Limit || bowlCount is < 1 or > 64 || waterCapacityMl is < 1 or > Limit) return false;
@@ -370,6 +372,7 @@ namespace Workerborn
     {
         public string vessel, recipe, selectedRecipe;
         public float temperature, simmerSeconds;
+        public double meltedFraction;
         public int heat; // -2 off, -1 low, 0 medium (old saves), 1 high
         internal float Temperature => Math.Max(20, temperature);
         internal bool Boiling => Temperature >= 100 && Volume > 0;
@@ -437,34 +440,67 @@ namespace Workerborn
                 .Where(id => id != VesselContents.Water && id != result).Distinct().OrderBy(id => id, StringComparer.Ordinal).ToArray()
         };
 
+        private float Power => heat == 1 ? 1.6f : heat == -1 ? .5f : 1f;
+
+        internal string HeatStatus(KitchenRules rules, DishRecipe dish, bool lit)
+        {
+            if (Ready) return "완성";
+            if (!lit || heat == -2) return lit ? "가열 멈춤" : "불 꺼짐";
+            if (Volume == 0 || Cooking || dish?.category == CookingCategory.Cold) return "";
+            int snow = Count(VesselContents.Snow);
+            if (snow > 0) return $"눈 녹이는 중 {Math.Ceiling((snow - meltedFraction) / (rules.snowMlPerSecond * Power))}초";
+            float remaining = ((dish?.category == CookingCategory.Fry ? 130 : 100) - Temperature) / HeatingRate(rules);
+            if (remaining > 0) return $"예열 {Math.Ceiling(remaining)}초";
+            return dish == null ? "끓는 중" : $"익히는 중 {Math.Max(0, Math.Ceiling(dish.secondsAtHeat - simmerSeconds))}초";
+        }
+
+        private float HeatingRate(KitchenRules rules) => 80 * Power / rules.secondsToBoil;
+
+        // Spend the heat budget on thawing first. Keep sub-mL progress across
+        // frames and saves. Coalesce the meltwater instead of adding a row per tick.
+        private float MeltSnow(KitchenRules rules, int snow, float seconds)
+        {
+            double rate = rules.snowMlPerSecond * Power;
+            double duration = (snow - meltedFraction) / rate;
+            double available = meltedFraction + seconds * rate;
+            int amount = seconds >= duration ? snow : (int)available;
+            meltedFraction = amount == snow ? 0 : available - amount;
+            if (amount == 0) return 0;
+            var frozen = VesselContents.Mix(inputs.Where(x => x.id == VesselContents.Snow));
+            var water = frozen.Take(amount);
+            water.id = VesselContents.Water;
+            var rest = inputs.Where(x => x.id != VesselContents.Snow && x.id != VesselContents.Water).ToList();
+            rest.Add(VesselContents.Mix(inputs.Where(x => x.id == VesselContents.Water).Append(water)));
+            if (!frozen.Empty) rest.Add(frozen);
+            if (amount == snow || Count(VesselContents.Water) == 0) revision++;
+            inputs = rest.ToArray();
+            return (float)Math.Max(0, seconds - duration);
+        }
+
         // Contents, including preparation arrays, may still belong to an older
         // world snapshot. Only write to copies and invalidate commands on phase
         // changes, never for a temperature tick while somebody is pouring.
         internal bool AdvanceHeat(KitchenRules rules, bool lit, float seconds, string preferred = null)
         {
             bool heating = lit && heat > -2 && Volume > 0;
+            bool melting = heating && Count(VesselContents.Snow) > 0;
+            if (melting)
+            {
+                seconds = MeltSnow(rules, Count(VesselContents.Snow), seconds);
+                if (seconds <= 0) return true;
+            }
             var dish = Ready ? rules.Dish(output.id) : rules.Match(this, preferred);
             if (Cooking || dish?.category == CookingCategory.Cold) return false;
             bool dry = dish?.category == CookingCategory.Fry;
             float threshold = dry ? 130 : 100;
             float target = heating ? (dry ? 175 : 100) : 20;
-            float rate = heating ? (heat == 1 ? 32 : heat == 0 ? 20 : 10) : 8;
+            float rate = heating ? HeatingRate(rules) : Math.Min(8, 80 / rules.secondsToBoil);
             float start = Temperature;
             if (!heating && start == target) return false;
             temperature = start + Math.Clamp(target - start, -rate * seconds, rate * seconds);
             if (!heating) return true;
-            if (temperature >= 40 && Count(VesselContents.Snow) > 0)
-            {
-                inputs = inputs.Select(v =>
-                {
-                    if (v.id == VesselContents.Snow) v.id = VesselContents.Water;
-                    return v;
-                }).ToArray();
-                revision++;
-                dish = rules.Match(this, preferred);
-            }
             float exposure = Math.Max(0, seconds - Math.Max(0, threshold - start) / rate);
-            if (exposure <= 0) return start != temperature;
+            if (exposure <= 0) return melting || start != temperature;
             if (Ready)
             {
                 if (output.preparation == null || output.preparation.All(i => i.cooked >= 100)) return start != temperature;
@@ -483,7 +519,7 @@ namespace Workerborn
                     return v;
                 }).ToArray();
             }
-            if (dish == null) return start != temperature || heatInputs;
+            if (dish == null) return melting || start != temperature || heatInputs;
             simmerSeconds = Math.Min(86400, simmerSeconds + exposure);
             if (simmerSeconds + .0001f >= dish.secondsAtHeat)
             {
@@ -498,7 +534,7 @@ namespace Workerborn
             {
                 var ratio = dish == null ? null : Array.Find(dish.ratios, r => r.Accepts(i.id));
                 float intensity = heat == 1 ? 1.3f : heat == -1 ? .7f : 1f;
-                float increase = exposure * intensity * (dish?.heatPerPass ?? 35) * (ratio?.heatRate ?? 1) / (dish?.secondsAtHeat ?? 6);
+                float increase = exposure * intensity * (dish?.heatPerPass ?? 35) * (ratio?.heatRate ?? 1) / (dish?.secondsAtHeat ?? rules.secondsToBoil);
                 float value = Math.Min(100, i.cooked + i.fraction + increase);
                 i.cooked = (int)value;
                 i.fraction = value - i.cooked;
@@ -509,13 +545,15 @@ namespace Workerborn
         internal bool Valid(KitchenRules rules)
         {
             if (rules == null || heat is < -2 or > 1 || !float.IsFinite(temperature) || temperature < 0 || temperature > 250 ||
-                !float.IsFinite(simmerSeconds) || simmerSeconds < 0 || simmerSeconds > 86400 ||
+                !(meltedFraction is >= 0 and < 1) || !float.IsFinite(simmerSeconds) || simmerSeconds < 0 || simmerSeconds > 86400 ||
                 !string.IsNullOrEmpty(selectedRecipe) && (rules.Dish(selectedRecipe) == null || rules.Dish(selectedRecipe) == rules.mixedDish) ||
                 revision < 0 || step < 0 || bowls < 0 || bowls > rules.bowlCount ||
                 waterMl < 0 || waterMl > rules.waterCapacityMl || jugTaken && waterMl > 0 ||
                 Mounted && (!ItemCatalog.Contains(vessel) || !ItemCatalog.Get(vessel).Cookware) ||
                 inputs == null || inputs.Length > 64 || addedSaltMg < 0 || addedSaltMg > KitchenRules.Limit * 100)
                 return false;
+            // Reserve a slot for the first meltwater portion.
+            if (inputs.Length == 64 && Count(VesselContents.Snow) > 0 && Count(VesselContents.Water) == 0) return false;
             if (Cuts.Length > 16 || Cuts.Any(c => c?.Valid != true) || Cuts.Select(c => c.id).Distinct().Count() != Cuts.Length)
                 return false;
             foreach (var input in inputs)

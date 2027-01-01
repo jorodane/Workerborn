@@ -62,10 +62,11 @@ namespace Workerborn
 
         internal void FinishFacilityProduction(HarvestWorker producer, VillageFacilityStock facility)
         {
-            if (SharesMap(facility.transform.position) && SharesMap(producer.StandingPosition))
+            if (!facility.Waiting && SharesMap(facility.transform.position) && SharesMap(producer.StandingPosition))
                 effects?.PlayTrade(facility.transform, producer.transform, 0);
             if (producer.IsLocallyControlled)
-                hud.ShowToast($"{ItemCatalog.Get(facility.OutputItem).Name} {facility.OutputCount:N0}개 완성!");
+                hud.ShowToast(facility.Waiting ? facility.DisplayName + "  ·  완성되면 돌아오자." :
+                    $"{ItemCatalog.Get(facility.OutputItem).Name} {facility.OutputCount:N0}개 완성!");
             hud.RefreshWindows();
             SaveGame(false);
         }
@@ -117,7 +118,8 @@ namespace Workerborn
             if (!string.IsNullOrEmpty(facility.PersistentId))
                 savedFacilityStocks[facility.PersistentId] = new FacilityStockSave
                 {
-                    id = facility.PersistentId, items = facility.Stock.Capture(), consumedThrough = facility.Stock.ConsumedThrough
+                    id = facility.PersistentId, items = facility.Stock.Capture(), consumedThrough = facility.Stock.ConsumedThrough,
+                    readyAt = facility.Stock.ReadyAt
                 };
         }
 
@@ -129,7 +131,7 @@ namespace Workerborn
         {
             foreach (var facility in AuthoredFacilityStocks())
             {
-                facility.Stock.AdvanceTime(State.WorldMinute);
+                facility.AdvanceSupply(State);
                 RememberStock(facility);
             }
             return savedFacilityStocks.Values.OrderBy(stock => stock.id).ToArray();
@@ -137,8 +139,8 @@ namespace Workerborn
 
         private void RestoreSupply(VillageFacilityStock facility, FacilityStockSave saved)
         {
-            facility.Stock.Restore(saved.items, saved.consumedThrough <= State.WorldMinute ? saved.consumedThrough : -1d);
-            facility.Stock.AdvanceTime(State.WorldMinute);
+            facility.Stock.Restore(saved.items, saved.consumedThrough <= State.WorldMinute ? saved.consumedThrough : -1d, saved.readyAt);
+            facility.AdvanceSupply(State);
         }
 
         private double nextSupplyTick = -1d;
@@ -149,7 +151,7 @@ namespace Workerborn
                 return;
             nextSupplyTick = now + 1d;
             foreach (var facility in AuthoredFacilityStocks())
-                facility.Stock.AdvanceTime(now);
+                facility.AdvanceSupply(State);
         }
 
         private void ClearFacilitySupplies()

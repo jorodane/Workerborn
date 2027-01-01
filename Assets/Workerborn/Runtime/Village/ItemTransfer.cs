@@ -59,6 +59,7 @@ namespace Workerborn
         public string id;
         // Absolute in-game minute through which timed inputs have been consumed.
         public double consumedThrough = -1d;
+        public double readyAt;
         public FacilityStockItemSave[] items = Array.Empty<FacilityStockItemSave>();
     }
 
@@ -87,6 +88,26 @@ namespace Workerborn
         private readonly Dictionary<string, FacilitySupplyRule> rules = new Dictionary<string, FacilitySupplyRule>();
         private readonly List<FacilityStockItemSave> items = new List<FacilityStockItemSave>();
         internal double ConsumedThrough { get; private set; } = -1d;
+        internal double ReadyAt { get; private set; }
+        internal bool Occupied => ReadyAt > 0;
+        internal bool Ready => Occupied && ConsumedThrough >= ReadyAt;
+
+        internal bool TryStartBatch(double now, double duration)
+        {
+            if (Occupied || !double.IsFinite(now) || now < 0 || !double.IsFinite(now + duration) || duration <= 0) return false;
+            AdvanceTime(now);
+            if (!TryUse()) return false;
+            ReadyAt = now + duration;
+            return true;
+        }
+
+        internal bool TryCollect(VillageState producer, string output, int quantity)
+        {
+            if (!Ready || producer == null || producer.AwaitingIncarnation || quantity <= 0 ||
+                !producer.Inventory.TryAdd(output, quantity)) return false;
+            ReadyAt = 0;
+            return true;
+        }
 
         internal FacilityStock(IEnumerable<FacilitySupplyRule> accepted)
         {
@@ -144,6 +165,7 @@ namespace Workerborn
         {
             get
             {
+                if (Occupied) return false;
                 bool hasInputs = false;
                 foreach (var rule in rules.Values)
                     if (rule.PerUse > 0)
@@ -199,6 +221,7 @@ namespace Workerborn
         internal void Clear(double now)
         {
             items.Clear();
+            ReadyAt = 0;
             ConsumedThrough = -1d;
             AdvanceTime(now);
         }
@@ -214,9 +237,10 @@ namespace Workerborn
             return result;
         }
 
-        internal void Restore(IEnumerable<FacilityStockItemSave> saved, double consumedThrough = -1d)
+        internal void Restore(IEnumerable<FacilityStockItemSave> saved, double consumedThrough = -1d, double readyAt = 0)
         {
             items.Clear();
+            ReadyAt = double.IsFinite(readyAt) && readyAt > 0 ? readyAt : 0;
             ConsumedThrough = double.IsFinite(consumedThrough) && consumedThrough >= 0 ? consumedThrough : -1d;
             if (saved == null)
                 return;

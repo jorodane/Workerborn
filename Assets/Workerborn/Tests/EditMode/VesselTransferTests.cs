@@ -323,6 +323,10 @@ namespace Workerborn.Tests
             var snowy = s.ExportWorld();
             Assert.That(Cook(s, CookingAction.Begin), Is.False);
             s.AdvanceKitchens(1);
+            Assert.That(s.KitchenAt(Point).Count(VesselContents.Snow), Is.EqualTo(280));
+            Assert.That(s.KitchenAt(Point).Count(VesselContents.Water), Is.EqualTo(20));
+            s = VillageState.Restore(s.Export(), s.Rules);
+            s.AdvanceKitchens(14);
             Assert.That(snowy.fires.Single().kitchen.Count(VesselContents.Snow), Is.EqualTo(300));
             Assert.That(s.KitchenAt(Point).Count(VesselContents.Water), Is.EqualTo(300));
             Assert.That(Cook(s, CookingAction.Draw, 66, tool), Is.True);

@@ -472,6 +472,7 @@ MonoBehaviour:
   output: {fileID: 11400000, guid: c4f8e31f38b352b8a65b30d4a2bf847d, type: 2}
   outputCount: 2
   workSeconds: 3.2
+  waitSeconds: 50
   workStamina: 3
   warmingRadius: 4.5
   warmingFuel: {fileID: 11400000, guid: 2a294e4ad2e957f0ae43c1278aef2493, type: 2}

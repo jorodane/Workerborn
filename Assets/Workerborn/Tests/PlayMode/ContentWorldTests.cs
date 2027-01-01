@@ -2051,7 +2051,8 @@ namespace Workerborn.Tests
             Press("닫기");
             yield return Until(() => !game.Hud.CookingOpen && !game.IsWorldTransitioning, 3f);
             Assert.That(game.CameraRig.KitchenFocus, Is.Null);
-            yield return Until(() => game.State.Fires.Single().kitchen.Ready, 18f);
+            var rules = game.State.Rules.Kitchen;
+            yield return Until(() => game.State.Fires.Single().kitchen.Ready, rules.secondsToBoil + rules.Dish("mushroom_soup").secondsAtHeat + 5);
             game.Hud.OpenKitchen(focus.Point);
             yield return Until(() => kitchen.ReadyForInput, 4f);
             Assert.That(game.State.KitchenAt(focus.Point).selectedRecipe, Is.EqualTo("mushroom_soup"));
@@ -2126,6 +2127,8 @@ namespace Workerborn.Tests
             Do(CookingAction.PourWater, 900);
             Do(CookingAction.Add, 3, state.Inventory.Entries.First(e => e.ItemId == ItemIds.Mushroom).Id);
             state.AdvanceKitchens(15f);
+            Assert.That(state.KitchenAt(point).Ready, Is.False);
+            state.AdvanceKitchens(state.Rules.Kitchen.secondsToBoil + state.Rules.Kitchen.Dish("mushroom_soup").secondsAtHeat - 15f);
             for (int i = 0; i < 4; i++)
             {
                 Do(CookingAction.TakeBowl);
@@ -2388,6 +2391,33 @@ namespace Workerborn.Tests
                         Assert.That(game.Hud.GetComponentInChildren<WorkshopPanel>(), Is.Null);
                         continue;
                     }
+                    if (work.Steps.Length > 0 && s.Station(work).Step.Action != StationAction.Hand)
+                    {
+                        var stage = s.Station(work);
+                        var target = game.TownSpot(work.Site);
+                        var command = s.StationCommand(stage);
+                        if (stage.Step.Timed)
+                        {
+                            s.AdvanceTime(stage.Seconds + .05f);
+                            yield return new WaitForSecondsRealtime(.2f);
+                            Assert.That(s.Station(work).Batch.index, Is.GreaterThan(stage.Batch.index));
+                            continue;
+                        }
+                        if (stage.Step.Transfer)
+                        {
+                            target.Use();
+                            Assert.That(game.Hud.MeasuringVessel, Is.True);
+                            Assert.That(game.Hud.GetComponentInChildren<WorkshopPanel>(), Is.Null);
+                            game.Hud.ReleaseMeasure(null);
+                            Assert.That(game.PerformWorld(CampaignAction.HelpCamp, command, stage.Step.Limit - stage.Batch.amount), Is.True);
+                        }
+                        else
+                        {
+                            target.Use();
+                            Assert.That(s.StationCommand(stage), Is.Not.EqualTo(command), work.Title);
+                        }
+                        continue;
+                    }
                     game.Hud.OpenHandwork(work, station.transform);
                     yield return new WaitForSecondsRealtime(.65f);
                     var panel = game.Hud.GetComponentInChildren<WorkshopPanel>();
@@ -2411,7 +2441,14 @@ namespace Workerborn.Tests
                     finally { Object.Destroy(texture); }
                     game.Hud.CloseHandwork();
                     int result = work.Game == Craft.Decide ? 0 : work.Goal;
-                    Assert.That(game.PerformWorld(CampaignAction.HelpCamp, s.WorkCommand(work), result), Is.True, work.Title);
+                    string stationAction = s.WorkCommand(work);
+                    if (work.Steps.Length > 0)
+                    {
+                        var current = s.Station(work);
+                        stationAction = s.StationCommand(current);
+                        if (work.Game != Craft.Decide) result = current.Step.Limit;
+                    }
+                    Assert.That(game.PerformWorld(CampaignAction.HelpCamp, stationAction, result), Is.True, work.Title);
                 }
                 if (era == 4) break;
                 if (era == 3) Assert.That(s.DinnerComplete && s.CommerceOpen, Is.True);

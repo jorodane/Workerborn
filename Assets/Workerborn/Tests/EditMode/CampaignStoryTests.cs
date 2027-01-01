@@ -838,7 +838,7 @@ namespace Workerborn.Tests
                 Assert.That(s.WorkAt(work.Site)?.Id, Is.EqualTo(work.Id));
                 var cmd = s.WorkCommand(work);
                 var at = s.WorkPoint(work.Site);
-                Assert.That(s.TryCampAction(cmd, work.Game == Craft.Decide ? choice : work.Goal, at), Is.True, work.Title + " " + s.LastMessage);
+                WorkThrough(s, work, work.Game == Craft.Decide ? choice : work.Goal);
                 Assert.That(s.TryCampAction(cmd, 0, at), Is.False);
             }
             void NextEra()
@@ -1852,6 +1852,201 @@ namespace Workerborn.Tests
             Assert.That(MarketState.Preference(0, 0, 4, winter), Is.Not.EqualTo(MarketState.Preference(0, 0, 4, festival)));
         }
 
+        [Test]
+        public void AChargeCanBeLeftToMeltAndResumedMidPourWithoutDuplicatingMetal()
+        {
+            var s = NewTown();
+            s.Town.step = s.Town.Count;
+            Assert.That(s.TryProposeEraGoal("leader") && s.TryAdvanceEra(), Is.True);
+            ReceiveAndIncarnate(s);
+            s.Town.step = Array.FindIndex(SettlementStory.Chapter(2), o => o.Id == Milestone.Bronze);
+            var bronze = s.NextWork;
+            var point = s.WorkPoint(bronze.Site);
+            StationWork Current() => s.Station(bronze);
+            bool Use(int amount = 1) => s.TryCampAction(s.StationCommand(Current()), amount, point);
+
+            Assert.That(s.TryCampAction(s.StationCommand(Current()), 1, default), Is.False);
+            Assert.That(Use(3), Is.False);
+            for (int i = 0; i < 4; i++) Assert.That(Use(), Is.True);
+            var before = s.ExportWorld().campProjects.settlement;
+            Assert.That(Current().Step.Tool, Is.EqualTo(StationTool.Bellows));
+            Assert.That(Current().Batch.vessel.AmountOf("copper"), Is.EqualTo(56));
+            Assert.That(Current().Batch.vessel.AmountOf("tin"), Is.EqualTo(8));
+            Assert.That(Use(), Is.True);
+            Assert.That(Use(), Is.False, "No duplicate stroke on the same frame");
+            for (int n = 1; n < StationBatch.MaxPumps; n++)
+            {
+                s.AdvanceTime(1);
+                Assert.That(Use(), Is.True);
+            }
+            Assert.That(before.Batch(bronze.Id).pumps, Is.Zero);
+            Assert.That(Use(), Is.False);
+            Assert.That(Current().Seconds, Is.EqualTo(28).Within(1));
+            var lastStroke = s.StationCommand(Current());
+            s.AdvanceTime(27);
+            Assert.That(Current().Step.Timed, Is.True);
+            s.AdvanceTime(2);
+            Assert.That(s.TryCampAction(lastStroke, 1, point), Is.False, "Late stroke cannot scoop metal");
+            Assert.That(Current().Step.Tool, Is.EqualTo(StationTool.Crucible));
+            Assert.That(Current().Measure.Amount(.5), Is.Zero);
+            Assert.That(Use(65), Is.False);
+            Assert.That(Use(21), Is.True);
+            s = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(Current().Batch.ladle.ml, Is.EqualTo(21));
+            Assert.That(Current().Measure.Limit, Is.EqualTo(43));
+            Assert.That(Use(43), Is.True);
+            Assert.That(Current().Step.Tool, Is.EqualTo(StationTool.Mould));
+            Assert.That(Use(34), Is.True);
+            var partiallyPoured = s.Export();
+            s = VillageState.Restore(partiallyPoured, s.Rules);
+            Assert.That(Current().Measure.Initial, Is.EqualTo(30));
+            Assert.That(Current().Batch.vessel.ml, Is.EqualTo(34));
+            Assert.That(Use(30), Is.True);
+            Assert.That(Current().Batch.vessel.AmountOf("copper"), Is.EqualTo(56));
+            Assert.That(Current().Batch.vessel.AmountOf("tin"), Is.EqualTo(8));
+            Assert.That(partiallyPoured.campProjects.settlement.Batch(bronze.Id).ladle.ml, Is.EqualTo(30));
+            Assert.That(Use(), Is.False, "Metal must cool first");
+            s.AdvanceTime(26);
+            Assert.That(Use(), Is.True);
+            Assert.That(s.NextWork.Id, Is.EqualTo(Milestone.Cast));
+            Assert.That(s.Town.batches, Is.Empty);
+        }
+
+        [Test]
+        public void BakingReservesSuppliesWhileAnotherJobRunsAndSurvivesAClockPause()
+        {
+            var s = NewTown();
+            s.Town.step = Array.FindIndex(SettlementStory.Chapter(1), o => o.Id == Milestone.Coal);
+            s.Town.food = 6;
+            s.Town.grain = 2;
+            s.Town.water = 1000;
+            s.Town.wood = 1;
+            s.Town.nextMeal = s.WorldMinute + 720;
+            var bread = s.WorkAt(WorkSite.Hearth);
+            var coal = s.NextWork;
+            bool Use(WorkOrder order) => s.TryCampAction(s.StationCommand(s.Station(order)), 1, s.WorkPoint(order.Site));
+            Assert.That(Use(bread), Is.True);
+            Assert.That(s.Town.grain + s.Town.wood + s.Town.water, Is.Zero);
+            Assert.That(Use(coal), Is.True);
+            s.AdvanceTime(80, paused: true);
+            Assert.That(s.Station(bread).Seconds, Is.EqualTo(50));
+            s.AdvanceTime(22);
+            s = VillageState.Restore(s.Export(), s.Rules);
+            Assert.That(s.Town.batches.Length, Is.EqualTo(2));
+            Assert.That(Use(bread), Is.False);
+            s.AdvanceTime(29);
+            Assert.That(s.Station(coal).Step.Timed, Is.True);
+            Assert.That(Use(bread), Is.True);
+            Assert.That(s.Town.food, Is.EqualTo(18));
+            Assert.That(s.Town.grain + s.Town.wood + s.Town.water, Is.Zero);
+            s.AdvanceTime(5);
+            Assert.That(Use(coal), Is.True, "Bellows are optional");
+            Assert.That(s.Town.batches, Is.Empty);
+        }
+
+        [Test]
+        public void AnotherWorkerCanCollectSoupAfterAHostRestartAndCountdownTicksStayQuiet()
+        {
+            var s = NewTown();
+            s.Town.step = Array.FindIndex(SettlementStory.Chapter(1), o => o.Id == Milestone.Cook);
+            var order = s.NextWork;
+            var point = s.WorkPoint(order.Site);
+            var save = s.Export();
+            save.playerX = point.x;
+            save.playerZ = point.z;
+            var record = new CampaignRecord
+            {
+                schema = CampaignRecord.CurrentSchema, worldId = Guid.NewGuid().ToString("N"), world = s.ExportWorld(),
+                profiles = new[] { new CampaignProfile { identity = "one", id = "one", name = "One", enteredEra = 1, character = save },
+                    new CampaignProfile { identity = "two", id = "two", name = "Two", enteredEra = 1, character = s.Export() } }
+            };
+            var sites = new Dictionary<string, string>();
+            var host = new VillageCampaign(s.Rules, sites, 0, 0, record);
+            Assert.That(host.Connect("one", "One", out _), Is.True);
+            Assert.That(host.Checkpoint("one", save), Is.True);
+            Assert.That(host.Perform("one", CampaignAction.HelpCamp, s.StationCommand(s.Station(order)), 1, false, out var reason), Is.True, reason);
+            host.Tick(5);
+            s.ApplyWorld(host.World);
+            QuestProgress Read()
+            {
+                var quests = new List<QuestProgress>();
+                QuestProgress.Read(s, "one", "leader", "well", quests);
+                return quests.Single(q => q.Page == VillageQuestPage.EraGoal);
+            }
+            var first = Read();
+            host.Tick(4);
+            s.ApplyWorld(host.World);
+            var later = Read();
+            Assert.That(later.Objectives.Last().Text, Is.Not.EqualTo(first.Objectives.Last().Text));
+            Assert.That(later.ChangeFrom(first), Is.EqualTo(QuestChange.None));
+            host = new VillageCampaign(s.Rules, sites, 0, 0, host.Export());
+            Assert.That(host.Connect("two", "Two", out var profile), Is.True);
+            var checkpoint = profile.character;
+            checkpoint.playerX = point.x;
+            checkpoint.playerZ = point.z;
+            Assert.That(host.Checkpoint("two", checkpoint), Is.True);
+            host.Tick(50);
+            s.ApplyWorld(host.World);
+            Assert.That(s.Station(order).Seconds, Is.EqualTo(1).Within(1));
+            Assert.That(s.Station(order).Step.Timed, Is.True);
+            host.Tick(2);
+            s.ApplyWorld(host.World);
+            var command = s.StationCommand(s.Station(order));
+            Assert.That(host.Perform("two", CampaignAction.HelpCamp, command, 1800, false, out reason), Is.True, reason);
+            Assert.That(host.Perform("two", CampaignAction.HelpCamp, command, 1800, false, out _), Is.False);
+            Assert.That(host.World.campProjects.settlement.batches, Is.Empty);
+        }
+
+        private static void WorkThrough(VillageState s, WorkOrder order, int result)
+        {
+            var actor = s.WorkPoint(order.Site);
+            string oldCommand = s.WorkCommand(order);
+            if (order.Steps.Length == 0)
+            {
+                Assert.That(s.TryCampAction(oldCommand, result, actor), Is.True, order.Title + " " + s.LastMessage);
+                return;
+            }
+            Assert.That(s.TryCampAction(oldCommand, result, actor), Is.False, "Cannot skip the stations");
+            for (int n = 0; n < 20; n++)
+            {
+                var work = s.Station(order);
+                var step = work.Step;
+                if (step.Timed)
+                {
+                    s.AdvanceTime(work.Seconds + .05f);
+                    Assert.That(s.Station(order).Batch.index, Is.GreaterThan(work.Batch.index), order.Title);
+                    continue;
+                }
+                int amount = step.Action == StationAction.Add ? 1 : step.Limit;
+                if (step.Action == StationAction.Hand)
+                {
+                    if (order.Game == Craft.Decide) amount = result;
+                    if (order.Game == Craft.Hammer)
+                    {
+                        var hammer = new Handwork(order, s.Town, work);
+                        var layout = new HandworkLayout();
+                        layout.Draw(hammer, s.Town, -1);
+                        Assert.That(layout.SingleAction, Is.EqualTo(hammer.Done));
+                        Assert.That(layout.Available(Handwork.Bath) || layout.Available(Handwork.Wind) ||
+                            layout.Available(Handwork.Tongs), Is.False);
+                        for (int frame = 0; frame < 600 && !hammer.Complete; frame++)
+                        {
+                            hammer.Advance(.05);
+                            if (hammer.Aiming && hammer.HammerTime) hammer.Press(hammer.Done);
+                        }
+                        Assert.That(hammer.Complete, Is.True);
+                        Assert.That(hammer.Value, Is.EqualTo(step.Limit));
+                    }
+                }
+                string command = s.StationCommand(work);
+                Assert.That(s.TryCampAction(command, amount, actor), Is.True, order.Title + " " + s.LastMessage);
+                Assert.That(s.TryCampAction(command, amount, actor), Is.False);
+                Assert.That(s.Town.Valid, Is.True, order.Title);
+                if (work.Batch.index == order.Steps.Length - 1) return;
+            }
+            Assert.Fail("Workshop did not finish: " + order.Title);
+        }
+
         [TestCase(0)]
         [TestCase(1)]
         public void EachWorkshopCanBePlayedAndRestoredThroughDinner(int path)
@@ -1905,7 +2100,7 @@ namespace Workerborn.Tests
                     }
                     Assert.That(play.Complete, Is.True, order.Title);
                     var old = s.ExportWorld();
-                    Assert.That(s.TryCampAction(command, play.Value, actor), Is.True, order.Title);
+                    WorkThrough(s, order, play.Value);
                     Assert.That(old.campProjects.settlement.step, Is.EqualTo(i));
                     Assert.That(s.TryCampAction(command, play.Value, actor), Is.False);
                     s = VillageState.Restore(s.Export(), s.Rules);
@@ -1917,9 +2112,9 @@ namespace Workerborn.Tests
                         var quest = new List<QuestProgress>();
                         QuestProgress.Read(s, "player", "leader", "well", quest);
                         var item = quest.Single(q => q.Page == VillageQuestPage.Neighbour);
-                        Assert.That(item.Objectives.Single().Text, Does.Contain(favour.Verb));
+                        Assert.That(item.Objectives.Single().Text, Does.Contain(s.WorkHint(favour)));
                         Assert.That(s.WorkAt(favour.Site), Is.SameAs(favour));
-                        Assert.That(s.TryCampAction(s.WorkCommand(favour), favour.Goal, s.WorkPoint(favour.Site)), Is.True, favour.Title);
+                        WorkThrough(s, favour, favour.Goal);
                         s = VillageState.Restore(s.Export(), s.Rules);
                         Assert.That(s.Town.step, Is.EqualTo(i + 1));
                         Assert.That(s.Town.Favour, Is.Not.SameAs(favour));

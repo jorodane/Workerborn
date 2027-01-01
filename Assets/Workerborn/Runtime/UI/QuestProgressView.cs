@@ -100,6 +100,9 @@ namespace Workerborn
             visible.Clear();
             float now = Time.unscaledTime;
             nextExpiry = float.PositiveInfinity;
+            bool Timed(WorkOrder order) => order?.Steps.Length > 0 && state.Station(order).Step.Timed;
+            if (state.Town?.batches is { Length: > 0 } && (Timed(state.NextWork) || Timed(state.Town.Favour)))
+                nextExpiry = now + .5f;
             foreach (var quest in progress)
             {
                 if (quest.Status == QuestProgressStatus.Active)
