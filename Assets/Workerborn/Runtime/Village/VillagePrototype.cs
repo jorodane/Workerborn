@@ -249,6 +249,12 @@ namespace Workerborn
             if (reloading)
             {
                 State = VillageState.Restore(restoredWorld, rules);
+                Session.PublishRestoredRoom(rebirthZone, ref notice);
+                if (IsOnline)
+                {
+                    usesSelectedWorld = false;
+                    MarkOnline();
+                }
                 firstWorldArrival = Session.FirstWorldArrival;
             }
             else if (IsOnline || usesSelectedWorld)
@@ -340,7 +346,7 @@ namespace Workerborn
             }
             else if (reloading && resumeWalk == null && !State.HasDepartedForIncarnation)
                 TryWorldTransition(null);
-            Session?.Attach(this);
+            Session?.Attach(this, lobbyPublished: reloading && IsOnline);
             if (resumeWalk != null)
                 ResumeQuestWalk(resumeWalk, firstWorldArrival);
             else if (State.Opening == WalkOpening.LookAround)
@@ -1322,6 +1328,25 @@ namespace Workerborn
 
         internal bool NeedsLocalRecord => usesSelectedWorld && Session?.NeedsLocalRecord == true;
         public bool CanReloadSavedGame => initialized && !State.AwaitingIncarnation && usesSelectedWorld && Session.HasLocalSave;
+
+        internal bool CanOpenRoom => initialized && usesSelectedWorld && !IsOnline && !IsWorldTransitioning &&
+            !State.AwaitingIncarnation && !State.HasDepartedForIncarnation && Session?.CanOpenRoom == true;
+
+        internal bool BeginRoomTransition(System.Func<bool> stillOpening)
+        {
+            if (!initialized || !usesSelectedWorld || IsOnline || State.AwaitingIncarnation || State.HasDepartedForIncarnation)
+                return false;
+            return TryWorldTransition(() =>
+            {
+                if (!stillOpening()) return;
+                if (!Session.SaveSolo(State.ExportWorld(), CaptureSave()))
+                    Session.CancelRoomOpening("저장하지 못했습니다. 다시 시도해 주세요.");
+                else if (!Session.TryReloadSolo(State.Rules, AuthoredSites(), spawnPoint.position, openingRoom: true))
+                    Session.CancelRoomOpening("저장한 월드를 불러올 수 없습니다.");
+                else
+                    initialized = false;
+            });
+        }
 
         public void ReloadSavedGame()
         {

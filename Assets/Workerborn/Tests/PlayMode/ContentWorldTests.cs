@@ -242,6 +242,127 @@ namespace Workerborn.Tests
                 "All visible player meshes must belong to the animated appearance.");
         }
 
+        private sealed class TestRoom : ISteamRoomHost
+        {
+            public bool available = true, publish = true, isPublic;
+            public int publications, leaves;
+            public LocalWorld world;
+            public Action<bool> complete;
+
+            public bool Initialize(Action<ulong> invited) => available;
+            public void Host(LocalWorld current, bool visible, Action<bool> completed)
+            {
+                world = current;
+                isPublic = visible;
+                complete = completed;
+            }
+            public bool Publish(int version)
+            {
+                publications++;
+                return publish;
+            }
+            public void Leave() => leaves++;
+        }
+
+        [UnityTest]
+        public IEnumerator OpenCurrentWorldKeepsSoloOnFailureAndPublishesOnlyTheRestoredSave()
+        {
+            yield return SceneManager.LoadSceneAsync(AssetRoot + "Scenes/MainMenu.unity", LoadSceneMode.Single);
+            var session = VillageSession.Instance;
+            Object.FindFirstObjectByType<FrontEndMenu>().GetComponentsInChildren<Button>()
+                .Single(button => button.name == "Quick start").onClick.Invoke();
+            yield return Until(() => Object.FindFirstObjectByType<VillagePrototype>()?.CanOpenRoom == true, 15f);
+            scene = SceneManager.GetActiveScene();
+            var game = Object.FindFirstObjectByType<VillagePrototype>();
+            var character = session.SelectedCharacter.id;
+            var region = scene.path;
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Gold, 37), Is.True);
+            Assert.That(game.Hud.OpenWindow("server-admin"), Is.Null);
+            Assert.That(game.Hud.OpenWindow("era"), Is.Null);
+            var journal = (JournalWindowView)game.Hud.OpenWindow("system");
+            Button ButtonNamed(string name) => journal.GetComponentsInChildren<Button>().Single(b => b.name == name);
+            ButtonNamed("Open multiplayer").onClick.Invoke();
+            Assert.That(journal.Confirmation.Visible, Is.True);
+            Assert.That(ButtonNamed("Cancel load").navigation.selectOnUp, Is.SameAs(ButtonNamed("Friends only")));
+            Assert.That(ButtonNamed("Public room").navigation.selectOnDown, Is.SameAs(ButtonNamed("Confirm load")));
+            ButtonNamed("Public room").onClick.Invoke();
+            journal.Confirmation.Close();
+            ButtonNamed("Open multiplayer").onClick.Invoke();
+            Assert.That(ButtonNamed("Friends only").image.overrideSprite, Is.EqualTo(game.Hud.Library.activeTab));
+            journal.Confirmation.Close();
+
+            var room = new TestRoom { available = false };
+            string failure = null;
+            session.OpenCurrentRoom(false, error => failure = error, room);
+            Assert.That(failure, Is.Not.Empty);
+            Assert.That(game.CanOpenRoom, Is.True);
+            room.available = true;
+            session.OpenCurrentRoom(false, Assert.Fail, room);
+            Assert.That(room.isPublic, Is.False);
+            Assert.That(game.CanOpenRoom, Is.False);
+            var stale = room.complete;
+            session.CancelRoomOpening();
+            Assert.That(room.leaves, Is.EqualTo(1));
+            failure = null;
+            session.OpenCurrentRoom(false, error => failure = error, room);
+            stale(true);
+            Assert.That(game.IsWorldTransitioning, Is.False);
+            room.complete(false);
+            Assert.That(failure, Is.Not.Empty);
+            Assert.That(room.leaves, Is.EqualTo(2));
+            Assert.That(session.Online, Is.False);
+            Assert.That(game.CanOpenRoom, Is.True);
+            Assert.That(LaunchDirectory.Load().worlds, Is.Empty);
+
+            IEnumerator OpenAndRestore(bool publish)
+            {
+                room.publish = publish;
+                var before = game;
+                session.OpenCurrentRoom(true, Assert.Fail, room);
+                Assert.That(room.isPublic, Is.True);
+                Assert.That(session.Online, Is.False);
+                room.complete(true);
+                Assert.That(session.Online, Is.False, "The scene is still fading out.");
+                yield return Until(() => before == null && Object.FindFirstObjectByType<VillagePrototype>()?.State != null, 15f);
+                scene = SceneManager.GetActiveScene();
+                game = Object.FindFirstObjectByType<VillagePrototype>();
+                yield return Until(() => !game.IsWorldTransitioning, 8f);
+                Assert.That(scene.path, Is.EqualTo(region));
+                Assert.That(session.SelectedCharacter.id, Is.EqualTo(character));
+                Assert.That(LaunchDirectory.Load().worlds.Single().id, Is.EqualTo(room.world.id));
+                Assert.That(LaunchDirectory.Load().characters.Single().id, Is.EqualTo(character));
+                Assert.That(game.IsOnline, Is.EqualTo(publish));
+                Assert.That(game.CanManageServer, Is.EqualTo(publish));
+                Assert.That(game.CanOpenRoom, Is.EqualTo(!publish));
+            }
+
+            yield return OpenAndRestore(false);
+            Assert.That(room.leaves, Is.EqualTo(3));
+            Assert.That(game.State.Gold, Is.EqualTo(37));
+            Assert.That(game.State.Inventory.TryAdd(ItemIds.Gold, 5), Is.True);
+            yield return OpenAndRestore(true);
+            Assert.That(room.publications, Is.EqualTo(2));
+            Assert.That(game.State.Gold, Is.EqualTo(42));
+            Assert.That(game.CanReloadSavedGame, Is.False);
+            Assert.That(session.SteamHost, Is.True);
+            journal = (JournalWindowView)game.Hud.OpenWindow("server-admin");
+            Assert.That(journal.SystemPage, Is.EqualTo("server-admin"));
+            Assert.That(journal.GetComponentsInChildren<Button>().Any(b => b.name == "Open multiplayer"), Is.False);
+            ButtonNamed("Save and close server").onClick.Invoke();
+            Assert.That(journal.Confirmation.Visible, Is.True);
+            journal.Confirmation.Close();
+            ButtonNamed("Era window").onClick.Invoke();
+            Assert.That(journal.SystemPage, Is.EqualTo("era"));
+            Assert.That(journal.BackFromSystemPage(), Is.True);
+            Assert.That(journal.SystemPage, Is.EqualTo("server-admin"));
+            Assert.That(journal.BackFromSystemPage(), Is.True);
+            Assert.That(journal.SystemPage, Is.EqualTo("settings"));
+            ButtonNamed("Main menu").onClick.Invoke();
+            Assert.That(journal.Confirmation.Visible, Is.True);
+            journal.Confirmation.Close();
+            Assert.That(session.SteamHost, Is.True);
+        }
+
         [UnityTest]
         public IEnumerator SoloOnlyWritesOnSaveAndCanRecreateAMissingWorld()
         {

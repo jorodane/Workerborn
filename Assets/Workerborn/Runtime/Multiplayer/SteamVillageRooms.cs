@@ -8,7 +8,7 @@ using Steamworks;
 
 namespace Workerborn
 {
-    internal sealed class SteamVillageRooms : IDisposable
+    internal sealed class SteamVillageRooms : IDisposable, ISteamRoomHost
     {
         internal readonly struct Room
         {

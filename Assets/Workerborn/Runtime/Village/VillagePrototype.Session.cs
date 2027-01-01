@@ -19,7 +19,8 @@ namespace Workerborn
         public bool AwaitingWorldCommand => IsOnline && Session?.Submitting == true;
         internal bool AwaitingItemHandoff => IsOnline && Session?.AwaitingItemHandoff == true;
         internal bool AwaitingAutomaticHarvest => IsOnline && Session?.AwaitingAutomaticHarvest == true;
-        public bool CanInviteFriends => Session?.SteamHost == true;
+        internal bool IsSteamHost => Session?.SteamHost == true;
+        public bool CanInviteFriends => IsSteamHost;
         public bool CanManageServer => Session?.CanManage == true;
         internal DedicatedAdminStatus ServerAdministration => Session?.Administration;
         public string SessionName => Session?.SessionLabel ?? "싱글플레이";

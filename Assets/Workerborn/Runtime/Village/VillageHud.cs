@@ -695,6 +695,8 @@ namespace Workerborn
         public VillageWindowView OpenWindow(string id)
         {
             if (id == "shop" && dialogueInteraction?.HasShop != true && !Recommending) return null;
+            if (id == "era" && !game.IsOnline || id == "server-admin" && !game.CanManageServer) return null;
+            string requested = id;
             bool resumeJournal = id == "journal";
             bool journal = JournalWindowView.TryTab(id, out var tab);
             if (journal)
@@ -723,7 +725,7 @@ namespace Workerborn
 
             view.gameObject.SetActive(true);
             if (view is JournalWindowView menu)
-                menu.Select(resumeJournal ? menu.LastPage : tab);
+                menu.Select(resumeJournal ? menu.LastPage : tab, requested);
             if (view.IsFloating)
                 WindowDragHandle.KeepOnScreen(view.Rect);
             if (opening)
@@ -736,8 +738,7 @@ namespace Workerborn
 
         private bool CanShowInCurrentLife(string id) => game == null || !game.State.AwaitingIncarnation ||
             id is "journal" or "system" or "settings" or "character" or "inventory" or "skills" or "quests" or "questdetail" or
-                "map" or "conversation" or "worldcontext" or "serveradmin" ||
-            (id == "era" && game.IsOnline);
+                "map" or "conversation" or "worldcontext";
 
         internal void SetIncarnationPresentation()
         {
@@ -802,6 +803,7 @@ namespace Workerborn
                     windowFocus.RemoveAt(index);
                     continue;
                 }
+                if (view is JournalWindowView journal && journal.BackFromSystemPage()) return true;
                 if (view.Id is "conversation" or "shop")
                 {
                     // Escape can still reach the system menu when dialogue cannot close.
@@ -823,6 +825,12 @@ namespace Workerborn
 
         public void CloseWindow(string id)
         {
+            if (id is "server-admin" or "era")
+            {
+                if (views.TryGetValue("journal", out var current) && current is JournalWindowView journal &&
+                    journal.SystemPage == id) journal.BackFromSystemPage();
+                return;
+            }
             if (JournalWindowView.TryTab(id, out _))
                 id = "journal";
             if (id == "conversation" || (id == "shop" && IsDialogueOpen))
@@ -852,8 +860,9 @@ namespace Workerborn
         {
             if (JournalWindowView.TryTab(id, out var tab))
             {
-                if (views.TryGetValue("journal", out var existing) && existing is JournalWindowView menu && menu.IsOpen && menu.Selected == (id == "journal" ? menu.LastPage : tab))
-                    CloseWindow("journal");
+                if (views.TryGetValue("journal", out var existing) && existing is JournalWindowView menu && menu.IsOpen &&
+                    menu.Selected == (id == "journal" ? menu.LastPage : tab) && (id is not ("server-admin" or "era") || menu.SystemPage == id))
+                    CloseWindow(id);
                 else
                     OpenWindow(id)?.Refresh();
                 return;

@@ -85,7 +85,7 @@ namespace Workerborn
         {
             GameplayBindings.Restore(editable);
             resolutions = VideoPreferences.Resolutions();
-            Select(0);
+            Select(section == null ? 0 : tab);
         }
 
         private void OnDisable()

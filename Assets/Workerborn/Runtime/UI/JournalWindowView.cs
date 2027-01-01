@@ -40,6 +40,12 @@ namespace Workerborn
         private MapWindowView map;
         private SystemWindowView system;
         private SettingsWindowView settings;
+        private GameObject informationPanel;
+        private ServerAdminWindowView administration;
+        private EraWindowView era;
+        private UiActionView systemBack;
+        private bool returnToAdministration;
+        internal string SystemPage { get; private set; } = "settings";
         private SkillGrid skills;
         private QuestList quests;
         private WorldProgressView progressView;
@@ -66,7 +72,7 @@ namespace Workerborn
                 case "neighbours": tab = Tab.Neighbours; return true;
                 case "recipes": tab = Tab.Recipes; return true;
                 case "calendar": case "progress": tab = Tab.Progress; return true;
-                case "system": case "settings": tab = Tab.System; return true;
+                case "system": case "settings": case "server-admin": case "era": tab = Tab.System; return true;
                 case "journal": tab = Tab.Map; return true;
                 default: tab = Tab.Character; return false;
             }
@@ -228,7 +234,7 @@ namespace Workerborn
             Select(next == Tab.Map ? lastPage : next);
         }
 
-        internal void Select(Tab tab)
+        internal void Select(Tab tab, string page = null)
         {
             if (Confirmation?.Visible == true || Hud.IsShopOpen && tab != Tab.Inventory) return;
             if (Selected == Tab.Inventory && tab != Tab.Inventory) Hud.LeaveInventory();
@@ -265,6 +271,7 @@ namespace Workerborn
                 villageNews.Bind("마을 소식", () => { selectedNeighbour = -1; Refresh(); });
             }
             else if(tab==Tab.System && system==null)BuildSystem();
+            if (tab == Tab.System) SetSystemPage(page);
             for(int i=0;i<panels.Length;i++)
             {
                 panels[i].gameObject.SetActive(i==index);
@@ -312,6 +319,7 @@ namespace Workerborn
             system = Embedded<SystemWindowView>("system", root, 0, 0, 216, 574);
             settings = Embedded<SettingsWindowView>("settings", root, 228, 0, 686, 574);
             var box = VillageUiElements.Panel("System information", root, 926, 0, 242, 574, Color.white);
+            informationPanel = box.gameObject;
             VillageUiElements.Bubble(box, Hud.Library);
             string[] labels = { "참가자", "가이드", "크레딧" };
             for (int i = 0; i < labels.Length; i++)
@@ -363,6 +371,46 @@ namespace Workerborn
             Locale.BindLabels(root.gameObject);
         }
 
+        private void SetSystemPage(string requested)
+        {
+            string page = requested switch
+            {
+                "server-admin" when Game.CanManageServer => "server-admin",
+                "era" when Game.IsOnline => "era",
+                _ => "settings"
+            };
+            var root = panels[(int)Tab.System];
+            if (page == "server-admin" && administration == null)
+                administration = Embedded<ServerAdminWindowView>("server-admin", root, 228, 0, 940, 574);
+            if (page == "era" && era == null)
+                era = Embedded<EraWindowView>("era", root, 228, 0, 940, 574);
+            returnToAdministration = page == "era" && SystemPage == "server-admin";
+            SystemPage = page;
+            settings.gameObject.SetActive(page == "settings");
+            informationPanel.SetActive(page == "settings");
+            if (administration != null) administration.gameObject.SetActive(page == "server-admin");
+            if (era != null) era.gameObject.SetActive(page == "era");
+            if (systemBack == null && page != "settings")
+            {
+                systemBack = VillageUiElements.Button(Hud, root, "Back to system", 1030, 15, 122, 37);
+                systemBack.GetComponentInChildren<TMP_Text>(true).fontSizeMax = 16;
+                systemBack.Bind("‹   " + Locale.Text("돌아가기"), () => BackFromSystemPage());
+            }
+            if (systemBack != null)
+            {
+                systemBack.gameObject.SetActive(page != "settings");
+                systemBack.transform.SetAsLastSibling();
+            }
+        }
+
+        internal bool BackFromSystemPage()
+        {
+            if (Selected != Tab.System || SystemPage == "settings" || Confirmation?.Visible == true) return false;
+            SetSystemPage(returnToAdministration ? "server-admin" : "settings");
+            Refresh();
+            return true;
+        }
+
         private T Embedded<T>(string id,Transform parent,float x,float y,float width,float height) where T:VillageWindowView
         {
             var view=Instantiate((T)Hud.Library.Find(id),parent);
@@ -379,7 +427,6 @@ namespace Workerborn
         private void RefreshInformation()
         {
             if (information == null) return;
-            system.RefreshSession();
             for (int i = 0; i < infoTabs.Length; i++)
                 infoTabs[i].ShowTab(i == infoPage, Hud.Library.activeTab);
             bool players = infoPage == 0;
@@ -459,7 +506,13 @@ namespace Workerborn
             if (Selected == Tab.System && Time.unscaledTime >= nextInfoRefresh)
             {
                 nextInfoRefresh = Time.unscaledTime + 1f;
-                RefreshInformation();
+                if (SystemPage == "server-admin" && !Game.CanManageServer || SystemPage == "era" && !Game.IsOnline)
+                {
+                    Confirmation?.Close();
+                    SetSystemPage("settings");
+                }
+                system.RefreshSession();
+                if (SystemPage == "settings") RefreshInformation();
             }
         }
         public override void Refresh()
@@ -484,7 +537,12 @@ namespace Workerborn
                     previousNotes.gameObject.SetActive(notePage > 0);
                     nextNotes.gameObject.SetActive(notePage + 1 < count);
                     break;
-                case Tab.System:system?.Refresh();settings?.Refresh();RefreshInformation();break;
+                case Tab.System:
+                    system?.Refresh();
+                    if (SystemPage == "server-admin") administration.Refresh();
+                    else if (SystemPage == "era") era.Refresh();
+                    else RefreshInformation();
+                    break;
             }
         }
 

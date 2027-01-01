@@ -6,7 +6,7 @@ using static Workerborn.VillageUiElements;
 
 namespace Workerborn
 {
-    internal enum JournalScene { Training, Supplies, Trail, Moon, Kitchen, Village, Camp, Tools }
+    internal enum JournalScene { Training, Supplies, Trail, Moon, Kitchen, Village, Camp, Tools, Council, Dawn }
 
     internal static class JournalIllustration
     {
@@ -17,8 +17,9 @@ namespace Workerborn
 
         internal static RectTransform Place(Transform parent, JournalScene scene, float x, float y, float width, float height)
         {
-            if (pictures.Count == 0)
-                foreach (var sprite in Resources.LoadAll<Sprite>("JournalScenes"))
+            if (!pictures.ContainsKey(scene))
+                foreach (var sprite in Resources.LoadAll<Sprite>(scene is JournalScene.Council or JournalScene.Dawn
+                    ? "MultiplayerScenes" : "JournalScenes"))
                     if (Enum.TryParse(sprite.name, out JournalScene key)) pictures[key] = sprite;
 
             var frame = Rect(scene + " illustration", parent, x, y, width, height);

@@ -13,8 +13,10 @@ namespace Workerborn
         private readonly RectTransform shade, screen;
         private readonly CanvasGroup controls;
         private readonly TMP_Text question, caption, cancelCaption;
-        private readonly Button cancel;
-        private Func<bool> accept;
+        private readonly Button cancel, confirm;
+        private readonly RectTransform card;
+        private CanvasGroup options;
+        private Action accept, onClose;
         private GameObject previous;
         internal bool Visible => shade != null && shade.gameObject.activeSelf;
 
@@ -24,13 +26,14 @@ namespace Workerborn
             this.screen = screen;
             this.question = question;
             this.cancel = cancel;
+            this.confirm = confirm;
             caption = confirm.GetComponentInChildren<TMP_Text>(true);
             cancelCaption = cancel.GetComponentInChildren<TMP_Text>(true);
             controls = page.GetComponent<CanvasGroup>() ?? page.AddComponent<CanvasGroup>();
             shade = Panel("Confirmation shade", owner, 0, 0, 0, 0, new Color32(4, 16, 22, 165)).rectTransform;
             shade.gameObject.SetActive(false);
             shade.anchorMin = shade.anchorMax = shade.pivot = Vector2.one * .5f;
-            var card = (RectTransform)panel.transform;
+            card = (RectTransform)panel.transform;
             card.SetParent(shade, false);
             card.anchorMin = card.anchorMax = card.pivot = Vector2.one * .5f;
             card.sizeDelta = new Vector2(454, 294);
@@ -39,31 +42,34 @@ namespace Workerborn
             JournalIllustration.Place(card, JournalScene.Camp, 20, 20, 414, 128);
             Place(question.rectTransform, 17, 155, 420, 66);
             question.alignment = TextAlignmentOptions.Center;
-            question.textWrappingMode = TextWrappingModes.NoWrap;
+            question.textWrappingMode = TextWrappingModes.Normal;
+            question.richText = false;
             question.enableAutoSizing = true;
             question.fontSizeMin = 15;
             question.fontSizeMax = 22;
             question.color = UiActionView.Ink(false);
-            Layout(cancel, 20, confirm);
-            Layout(confirm, 234, cancel);
             cancel.onClick.AddListener(Close);
             confirm.onClick.AddListener(() =>
             {
-                if (!Visible || accept == null) return;
-                if (accept()) Close();
-                else question.text = Locale.Text("저장하지 못했습니다. 다시 시도해 주세요.");
+                if (Visible && confirm.IsInteractable()) accept?.Invoke();
             });
         }
 
-        private static void Layout(Button button, int x, Button other)
+        private static void Navigate(Button button, Button other, Button up = null, Button down = null)
         {
             button.navigation = new Navigation
             {
                 mode = Navigation.Mode.Explicit,
                 selectOnLeft = other,
-                selectOnRight = other
+                selectOnRight = other,
+                selectOnUp = up,
+                selectOnDown = down
             };
-            Place((RectTransform)button.transform, x, 226, 200, 48);
+        }
+
+        private static void Layout(Button button, int x, int y)
+        {
+            Place((RectTransform)button.transform, x, y, 200, 48);
             var label = button.GetComponentInChildren<TMP_Text>(true);
             Place(label.rectTransform, 5, 0, 190, 44);
             label.enableAutoSizing = true;
@@ -82,18 +88,58 @@ namespace Workerborn
             return true;
         }
 
-        internal void Open(string message, string action, Func<bool> confirm)
+        internal void Open(string message, string action, Func<bool> confirm) =>
+            Begin(message, action, () =>
+            {
+                if (confirm()) Close();
+                else SetPending(false, "저장하지 못했습니다. 다시 시도해 주세요.");
+            });
+
+        internal void Begin(string message, string action, Action start, CanvasGroup choices = null, Action closed = null)
         {
             if (Visible) return;
             previous = EventSystem.current?.currentSelectedGameObject;
-            accept = confirm;
-            question.text = Locale.Text(message);
+            accept = start;
+            onClose = closed;
+            options = choices;
+            int extra = choices != null ? 48 : 0;
+            if (choices != null)
+            {
+                choices.transform.SetParent(card, false);
+                Place((RectTransform)choices.transform, 20, 221, 414, 42);
+                choices.gameObject.SetActive(true);
+            }
+            card.sizeDelta = new Vector2(454, 294 + extra);
+            Layout(cancel, 20, 226 + extra);
+            Layout(confirm, 234, 226 + extra);
+            var row = choices?.GetComponentsInChildren<Button>(true);
+            if (row is { Length: 2 })
+            {
+                Navigate(row[0], row[1], down: cancel);
+                Navigate(row[1], row[0], down: confirm);
+                Navigate(cancel, confirm, up: row[0]);
+                Navigate(confirm, cancel, up: row[1]);
+            }
+            else
+            {
+                Navigate(cancel, confirm);
+                Navigate(confirm, cancel);
+            }
+            SetPending(false, message);
             caption.text = Locale.Text(action);
             cancelCaption.text = Locale.Text("취소");
             controls.interactable = controls.blocksRaycasts = false;
             shade.SetAsLastSibling();
             shade.gameObject.SetActive(true);
             Fit();
+        }
+
+        internal void SetPending(bool pending, string message)
+        {
+            question.text = Locale.Text(message);
+            confirm.interactable = !pending;
+            if (options != null) options.interactable = !pending;
+            if (pending) cancel.Select();
         }
 
         internal void Fit()
@@ -111,6 +157,10 @@ namespace Workerborn
         {
             if (!Visible) return;
             accept = null;
+            onClose?.Invoke();
+            onClose = null;
+            if (options != null) options.gameObject.SetActive(false);
+            options = null;
             shade.gameObject.SetActive(false);
             controls.interactable = controls.blocksRaycasts = true;
             if (previous != null && previous.activeInHierarchy)

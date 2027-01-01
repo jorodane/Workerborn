@@ -213,6 +213,15 @@ assert len({sprite['internalID'] for sprite in sprites}) == len(names)
 for i,sprite in enumerate(sprites):
     assert sheet['spriteSheet']['nameFileIdTable'][sprite['name']] == sprite['internalID']
     assert [sprite['rect'][key] for key in ('x','y','width','height')] == [4+i%2*768,772-i//2*256,760,248]
+atlas=CONTENT/'Resources/MultiplayerScenes.png'
+assert atlas.read_bytes()[16:24] == bytes.fromhex('00000600 00000400')
+sheet=yaml.safe_load(Path(str(atlas)+'.meta').read_text())['TextureImporter']
+assert sheet['spriteMode']==2 and sheet['nPOTScale']==0
+sprites=sheet['spriteSheet']['sprites']
+assert [sprite['name'] for sprite in sprites] == ['Council','Dawn']
+for i,sprite in enumerate(sprites):
+    assert sheet['spriteSheet']['nameFileIdTable'][sprite['name']] == sprite['internalID']
+    assert [sprite['rect'][key] for key in ('x','y','width','height')] == [4,516-512*i,1528,504]
 prefs_path = ui/'Preferences.prefab'
 assert GUIDS[menu['preferences']['guid']] == prefs_path
 preferences = {row['_id']:body(row) for row in documents(prefs_path)}
@@ -224,7 +233,7 @@ for category in panel['categories']:
     menu_plate(preferences[button['m_TargetGraphic']['fileID']], 'Button')
 assert GUIDS[panel['actions']['guid']]==CONTENT/'Input/Workerborn.inputactions'
 assert all(preferences[panel['template']['fileID']][name]['fileID'] for name in ('first','second','decrease','increase','value'))
-for window,width in [('SystemWindow',216),('SettingsWindow',686)]:
+for window,width in [('SystemWindow',216),('SettingsWindow',686),('ServerAdminWindow',940),('EraWindow',940)]:
     parts={row['_id']:body(row) for row in documents(ui/(window+'.prefab'))}
     root,=[part for part in parts.values() if part.get('m_Father',{}).get('fileID')==0]
     assert root['m_SizeDelta']=={'x':width,'y':574}
@@ -234,6 +243,14 @@ for window,width in [('SystemWindow',216),('SettingsWindow',686)]:
             assert 'm_OnClick' in parts[view[key]['fileID']]
         assert not parts[view['loadConfirmation']['fileID']]['m_IsActive']
         assert '불러오시겠습니까' in parts[view['loadQuestion']['fileID']]['m_text']
+    elif window == 'ServerAdminWindow':
+        assert 'confirmation' not in view  # uses the shared journal modal
+        assert GUIDS[view['rosterRow']['guid']] == ui/'ServerAdminRosterRow.prefab'
+        for key in ('save','stop','era','applyLimit','delete'):
+            assert 'm_OnClick' in parts[view[key]['fileID']]
+    elif window == 'EraWindow':
+        for key in ('vote','participate','announce','cancel','applyCharacterLimit'):
+            assert 'm_OnClick' in parts[view[key]['fileID']]
     else:
         assert view['preferences']==menu['preferences']
         holder=parts[view['holder']['fileID']]

@@ -488,14 +488,17 @@ namespace Workerborn
             return SaveWorld(manualSolo: true);
         }
 
-        internal bool TryReloadSolo(VillageRules rules, IReadOnlyDictionary<string, string> sites, Vector3 spawn)
+        internal bool TryReloadSolo(VillageRules rules, IReadOnlyDictionary<string, string> sites, Vector3 spawn,
+            bool openingRoom = false)
         {
+            if (openingRoom != (roomOpening != null)) return false;
             if (Busy || Online || exitRequested || !HasLocalWorld || localIdentity == null || savePath == null || SelectedCharacter == null)
                 return false;
             if (!TryReadSavedMap(savePath, out string mapId) || !TryResolveMap(mapId, out string path, out int index))
                 return false;
             if (path != SceneManager.GetActiveScene().path)
             {
+                if (roomOpening != null) return false;
                 saveLock?.Dispose();
                 saveLock = null;
                 authority = null;
@@ -511,10 +514,17 @@ namespace Workerborn
                 Debug.LogWarning("Workerborn could not reload the world: " + error.Message);
                 return false;
             }
+            // Hosting must use the snapshot just saved, never a previous backup.
+            if (roomOpening != null && loadedBackup) return false;
             if (restored == null || !restored.Connect(localIdentity, joinName, out var profile, SelectedCharacter.look))
                 return false;
             authority = restored;
             CommitInitial(profile, null);
+            if (roomOpening != null)
+            {
+                roomOpening.Reloading = true;
+                roomOpening.Failed = null;
+            }
             pendingSoloReload = profile.character;
             reloadNotice = "저장한 월드를 불러왔습니다.";
             Busy = true;
@@ -539,10 +549,10 @@ namespace Workerborn
             Status = status;
         }
 
-        public void Attach(VillagePrototype game)
+        public void Attach(VillagePrototype game, bool lobbyPublished = false)
         {
             village = game;
-            if (SteamHost && !steam.Publish(ProtocolVersion))
+            if (SteamHost && !lobbyPublished && !steam.Publish(ProtocolVersion))
             {
                 QueueExit("Steam에 방을 열 수 없습니다. 연결 상태를 확인해 주십시오.");
                 return;
@@ -768,6 +778,8 @@ namespace Workerborn
             }
             steam.Poll(ReceiveSteam);
             float now = Time.unscaledTime;
+            if (roomOpening is { Reloading: false } opening && now >= opening.Deadline)
+                CancelRoomOpening("방을 여는 시간이 초과되었습니다. 다시 시도해 주세요.");
             if (leaveBy > 0 && now >= leaveBy)
             {
                 QueueExit("");
@@ -1572,6 +1584,7 @@ namespace Workerborn
             if (dialing != null)
                 _ = dialing.ContinueWith(task => { _ = task.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
             dialing = null;
+            roomOpening = null;
             steam.Leave();
             saveLock?.Dispose();
             saveLock = null;
