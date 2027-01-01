@@ -1,0 +1,197 @@
+fileFormatVersion: 2
+guid: 0fa7da13fe87449697e0a6161677144a
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 21300000
+    second: Ban
+  - first:
+      213: 21300002
+    second: Unban
+  - first:
+      213: 21300004
+    second: GrantOperator
+  - first:
+      213: 21300006
+    second: RevokeOperator
+  - first:
+      213: 21300008
+    second: DeleteCharacter
+  - first:
+      213: 21300010
+    second: StopServer
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+  isReadable: 0
+  textureType: 8
+  maxTextureSize: 2048
+  textureCompression: 0
+  nPOTScale: 0
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteGenerateFallbackPhysicsShape: 0
+  spritePixelsToUnits: 100
+  spriteMeshType: 0
+  alphaIsTransparency: 0
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Ban
+      rect:
+        serializedVersion: 2
+        x: 4
+        y: 594
+        width: 879
+        height: 287
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8b85c63e335d4dbbba936fd4197bd929
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Unban
+      rect:
+        serializedVersion: 2
+        x: 891
+        y: 594
+        width: 879
+        height: 287
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ad8dc5e4c88543a7a9ff88a059683b37
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: GrantOperator
+      rect:
+        serializedVersion: 2
+        x: 4
+        y: 299
+        width: 879
+        height: 287
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9b59fbfba9394e8c9cac82e49690d12b
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: RevokeOperator
+      rect:
+        serializedVersion: 2
+        x: 891
+        y: 299
+        width: 879
+        height: 287
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: daa624c11b8d4c038d94bb9a5025d291
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DeleteCharacter
+      rect:
+        serializedVersion: 2
+        x: 4
+        y: 4
+        width: 879
+        height: 287
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 71b946efafec4b71b1407949ea8cf547
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: StopServer
+      rect:
+        serializedVersion: 2
+        x: 891
+        y: 4
+        width: 879
+        height: 287
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3e8efdc4724a454ab3e9fc3ce1d292f3
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: bbec7ed8613743d5ac8548487d9038aa
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      Ban: 21300000
+      Unban: 21300002
+      GrantOperator: 21300004
+      RevokeOperator: 21300006
+      DeleteCharacter: 21300008
+      StopServer: 21300010

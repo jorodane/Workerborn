@@ -201,27 +201,28 @@ assert all(menu_ref(menu[key])['m_IsActive']==0 for key in ('multiplayerPanel','
 assert '게임을 종료' in menu_ref(menu['quitQuestion'])['m_text']
 for key in ('confirmQuit', 'cancelQuit'):
     assert 'm_OnClick' in menu_ref(menu[key])
-# All journal illustrations share one padded, named sprite atlas.
-atlas=CONTENT/'Resources/JournalScenes.png'
-sheet=yaml.safe_load(Path(str(atlas)+'.meta').read_text())['TextureImporter']
-names=['Training','Supplies','Trail','Moon','Kitchen','Village','Camp','Tools']
-assert atlas.read_bytes()[16:24] == bytes.fromhex('00000600 00000400')  # 1536 x 1024
-assert sheet['spriteMode']==2 and sheet['nPOTScale']==0
-sprites=sheet['spriteSheet']['sprites']
-assert [sprite['name'] for sprite in sprites] == names
-assert len({sprite['internalID'] for sprite in sprites}) == len(names)
-for i,sprite in enumerate(sprites):
-    assert sheet['spriteSheet']['nameFileIdTable'][sprite['name']] == sprite['internalID']
-    assert [sprite['rect'][key] for key in ('x','y','width','height')] == [4+i%2*768,772-i//2*256,760,248]
-atlas=CONTENT/'Resources/MultiplayerScenes.png'
-assert atlas.read_bytes()[16:24] == bytes.fromhex('00000600 00000400')
-sheet=yaml.safe_load(Path(str(atlas)+'.meta').read_text())['TextureImporter']
-assert sheet['spriteMode']==2 and sheet['nPOTScale']==0
-sprites=sheet['spriteSheet']['sprites']
-assert [sprite['name'] for sprite in sprites] == ['Council','Dawn']
-for i,sprite in enumerate(sprites):
-    assert sheet['spriteSheet']['nameFileIdTable'][sprite['name']] == sprite['internalID']
-    assert [sprite['rect'][key] for key in ('x','y','width','height')] == [4,516-512*i,1528,504]
+# Journal and confirmation art is loaded by sprite name. Each function has a distinct cell.
+illustrations=set()
+for resource,width,height,columns,names in [
+    ('JournalScenes',1536,1024,2,['Training','Supplies','Trail','Moon','Kitchen','Village','Camp','Tools']),
+    ('MultiplayerScenes',1536,1024,1,['Council','Dawn']),
+    ('MenuScenes',1536,1024,2,['Gameplay','Accessibility','Language','Milestone','LoadGame','QuitGame','OpenRoom','ReturnToTitle']),
+    ('AdministrationScenes',1774,887,2,['Ban','Unban','GrantOperator','RevokeOperator','DeleteCharacter','StopServer']),
+]:
+    atlas=CONTENT/'Resources'/(resource+'.png')
+    sheet=yaml.safe_load(Path(str(atlas)+'.meta').read_text())['TextureImporter']
+    assert atlas.read_bytes()[16:24] == width.to_bytes(4,'big') + height.to_bytes(4,'big')
+    assert sheet['spriteMode']==2 and sheet['nPOTScale']==0
+    sprites=sheet['spriteSheet']['sprites']
+    assert [sprite['name'] for sprite in sprites] == names
+    assert illustrations.isdisjoint(names)
+    illustrations.update(names)
+    assert len({sprite['internalID'] for sprite in sprites}) == len(names)
+    rows=len(names)//columns
+    w,h=width//columns,height//rows
+    for i,sprite in enumerate(sprites):
+        assert sheet['spriteSheet']['nameFileIdTable'][sprite['name']] == sprite['internalID']
+        assert [sprite['rect'][key] for key in ('x','y','width','height')] == [4+i%columns*w,4+(rows-1-i//columns)*h,w-8,h-8]
 prefs_path = ui/'Preferences.prefab'
 assert GUIDS[menu['preferences']['guid']] == prefs_path
 preferences = {row['_id']:body(row) for row in documents(prefs_path)}

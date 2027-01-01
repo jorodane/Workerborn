@@ -43,7 +43,7 @@ namespace Workerborn
             openRoom.GetComponentInChildren<TMP_Text>(true).text = "멀티플레이로 열기";
             openRoom.onClick.AddListener(ChooseRoom);
             save.onClick.AddListener(() => { if (game.SaveGame(true)) Refresh(); });
-            load.onClick.AddListener(() => Confirmation.Open(
+            load.onClick.AddListener(() => Confirmation.Open(JournalScene.LoadGame,
                 "마지막 저장 기록을 불러오시겠습니까?\n저장하지 않은 진행 상황은 사라집니다.", "불러오기", () =>
                 {
                     game.ReloadSavedGame();
@@ -52,7 +52,7 @@ namespace Workerborn
             quit.onClick.AddListener(() =>
             {
                 if (Game.IsSteamHost) CloseRoom(true);
-                else Confirmation.Open("진행 상황을 저장하고 게임을 종료하시겠습니까?", "저장하고 게임 종료",
+                else Confirmation.Open(JournalScene.QuitGame, "진행 상황을 저장하고 게임을 종료하시겠습니까?", "저장하고 게임 종료",
                     () => game.SaveGame(true) && MenuConfirmation.QuitGame());
             });
             era.onClick.AddListener(() => hud.ToggleWindow("era"));
@@ -68,7 +68,8 @@ namespace Workerborn
 
         private void CloseRoom(bool quitGame)
         {
-            Confirmation.Open(quitGame ? "월드를 저장하고 게임을 종료할까요?\n방이 닫히고 모두의 연결이 끊깁니다."
+            Confirmation.Open(quitGame ? JournalScene.QuitGame : JournalScene.ReturnToTitle,
+                quitGame ? "월드를 저장하고 게임을 종료할까요?\n방이 닫히고 모두의 연결이 끊깁니다."
                 : "월드를 저장하고 시작 화면으로 돌아갈까요?\n방이 닫히고 모두의 연결이 끊깁니다.",
                 quitGame ? "저장하고 게임 종료" : "저장하고 방 닫기",
                 () => VillageSession.Instance.CloseSteamRoom() && (!quitGame || MenuConfirmation.QuitGame()));
@@ -85,7 +86,7 @@ namespace Workerborn
             friends.Bind(Locale.Text("친구만"), () => SelectVisibility(false));
             everyone.Bind(Locale.Text("공개"), () => SelectVisibility(true));
             var world = VillageSession.Instance;
-            Confirmation.Begin("", "저장하고 방 열기", () =>
+            Confirmation.Begin(JournalScene.OpenRoom, "", "저장하고 방 열기", () =>
             {
                 Confirmation.SetPending(true, "Steam 방을 여는 중…");
                 world.OpenCurrentRoom(publicRoom, error => Confirmation.SetPending(false, error));

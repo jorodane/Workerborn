@@ -15,6 +15,7 @@ namespace Workerborn
         private readonly TMP_Text question, caption, cancelCaption;
         private readonly Button cancel, confirm;
         private readonly RectTransform card;
+        private readonly JournalIllustration illustration;
         private CanvasGroup options;
         private Action accept, onClose;
         private GameObject previous;
@@ -39,7 +40,7 @@ namespace Workerborn
             card.sizeDelta = new Vector2(454, 294);
             card.anchoredPosition = Vector2.zero;
             panel.SetActive(true);
-            JournalIllustration.Place(card, JournalScene.Camp, 20, 20, 414, 128);
+            illustration = new JournalIllustration(card, "Confirmation illustration", 20, 20, 414, 128);
             Place(question.rectTransform, 17, 155, 420, 66);
             question.alignment = TextAlignmentOptions.Center;
             question.textWrappingMode = TextWrappingModes.Normal;
@@ -88,16 +89,18 @@ namespace Workerborn
             return true;
         }
 
-        internal void Open(string message, string action, Func<bool> confirm) =>
-            Begin(message, action, () =>
+        internal void Open(JournalScene scene, string message, string action, Func<bool> confirm) =>
+            Begin(scene, message, action, () =>
             {
                 if (confirm()) Close();
                 else SetPending(false, "저장하지 못했습니다. 다시 시도해 주세요.");
             });
 
-        internal void Begin(string message, string action, Action start, CanvasGroup choices = null, Action closed = null)
+        internal void Begin(JournalScene scene, string message, string action, Action start,
+            CanvasGroup choices = null, Action closed = null)
         {
             if (Visible) return;
+            illustration.Show(scene);
             previous = EventSystem.current?.currentSelectedGameObject;
             accept = start;
             onClose = closed;

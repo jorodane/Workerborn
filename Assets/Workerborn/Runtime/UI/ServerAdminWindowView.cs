@@ -46,9 +46,8 @@ namespace Workerborn
             applyLimit.onClick.AddListener(ApplyLimit);
             era.onClick.AddListener(() => Hud.OpenWindow("era"));
             save.onClick.AddListener(() => Send(ServerAdminAction.Save));
-            stop.onClick.AddListener(() => Confirm(Locale.Text("월드를 저장하고 서버를 종료할까요?\n모든 참가자의 연결이 끊깁니다."),
-                "저장 후 서버 종료", () => Send(ServerAdminAction.Stop)));
-            delete.onClick.AddListener(DeleteSelected);
+            stop.onClick.AddListener(() => Confirm(ServerAdminAction.Stop));
+            delete.onClick.AddListener(() => Confirm(ServerAdminAction.DeleteCharacter));
         }
 
         private void Update()
@@ -179,36 +178,11 @@ namespace Workerborn
                 Hud.ShowToast(string.Format(Locale.Text("캐릭터 정원은 1명부터 {0}명까지 설정할 수 있습니다."), WorldCapacity.MaxCharacters));
         }
 
-        private void ToggleBan()
-        {
-            var character = SelectedCharacter;
-            if (!CanChange(character)) return;
-            string question = character.banned ? "‘{0}’의 차단을 해제할까요?" : "‘{0}’의 월드 접속을 차단할까요?";
-            var command = character.banned ? ServerAdminAction.Unban : ServerAdminAction.Ban;
-            Confirm(string.Format(Locale.Text(question), character.name), character.banned ? "차단 해제" : "차단",
-                () => Send(command, character.id));
-        }
+        private void ToggleBan() =>
+            Confirm(SelectedCharacter?.banned == true ? ServerAdminAction.Unban : ServerAdminAction.Ban);
 
-        private void ToggleRole()
-        {
-            var character = SelectedCharacter;
-            if (!CanChange(character))
-                return;
-            if (character.canManage)
-                Confirm(string.Format(Locale.Text("‘{0}’의 운영 권한을 해제할까요?"), character.name), "운영 권한 해제",
-                    () => Send(ServerAdminAction.RevokeOperator, character.id));
-            else
-                Confirm(string.Format(Locale.Text("‘{0}’에게 운영 권한을 줄까요?\n캐릭터·권한 관리와 서버 종료가 가능해집니다."), character.name), "운영 권한 부여",
-                    () => Send(ServerAdminAction.GrantOperator, character.id));
-        }
-
-        private void DeleteSelected()
-        {
-            var character = SelectedCharacter;
-            if (CanChange(character))
-                Confirm(string.Format(Locale.Text("‘{0}’ 캐릭터를 삭제할까요?\n소지품과 성장 기록이 모두 사라집니다."), character.name), "캐릭터 삭제",
-                    () => Send(ServerAdminAction.DeleteCharacter, character.id));
-        }
+        private void ToggleRole() =>
+            Confirm(SelectedCharacter?.canManage == true ? ServerAdminAction.RevokeOperator : ServerAdminAction.GrantOperator);
 
         private void Send(ServerAdminAction action, string target = null, int value = 0)
         {
@@ -217,12 +191,31 @@ namespace Workerborn
             Refresh();
         }
 
-        private void Confirm(string message, string caption, Action action)
+        private void Confirm(ServerAdminAction command)
         {
-            journal.Confirmation.Begin(message, caption, () =>
+            var character = command == ServerAdminAction.Stop ? null : SelectedCharacter;
+            if (command != ServerAdminAction.Stop && !CanChange(character)) return;
+
+            // Keep the picture and the prompt tied to the exact operation, even when the roster refreshes.
+            var (scene, caption, question) = command switch
+            {
+                ServerAdminAction.Ban => (JournalScene.Ban, "차단", "‘{0}’의 월드 접속을 차단할까요?"),
+                ServerAdminAction.Unban => (JournalScene.Unban, "차단 해제", "‘{0}’의 차단을 해제할까요?"),
+                ServerAdminAction.GrantOperator => (JournalScene.GrantOperator, "운영 권한 부여",
+                    "‘{0}’에게 운영 권한을 줄까요?\n캐릭터·권한 관리와 서버 종료가 가능해집니다."),
+                ServerAdminAction.RevokeOperator => (JournalScene.RevokeOperator, "운영 권한 해제", "‘{0}’의 운영 권한을 해제할까요?"),
+                ServerAdminAction.DeleteCharacter => (JournalScene.DeleteCharacter, "캐릭터 삭제",
+                    "‘{0}’ 캐릭터를 삭제할까요?\n소지품과 성장 기록이 모두 사라집니다."),
+                ServerAdminAction.Stop => (JournalScene.StopServer, "저장 후 서버 종료",
+                    "월드를 저장하고 서버를 종료할까요?\n모든 참가자의 연결이 끊깁니다."),
+                _ => throw new ArgumentOutOfRangeException(nameof(command))
+            };
+            string message = character == null ? question : string.Format(Locale.Text(question), character.name);
+            string target = character?.id;
+            journal.Confirmation.Begin(scene, message, caption, () =>
             {
                 journal.Confirmation.Close();
-                if (Game.CanManageServer) action();
+                if (Game.CanManageServer) Send(command, target);
             });
         }
     }

@@ -1,0 +1,249 @@
+fileFormatVersion: 2
+guid: 9d393bcd7908449d982f477bab760709
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 21300000
+    second: Gameplay
+  - first:
+      213: 21300002
+    second: Accessibility
+  - first:
+      213: 21300004
+    second: Language
+  - first:
+      213: 21300006
+    second: Milestone
+  - first:
+      213: 21300008
+    second: LoadGame
+  - first:
+      213: 21300010
+    second: QuitGame
+  - first:
+      213: 21300012
+    second: OpenRoom
+  - first:
+      213: 21300014
+    second: ReturnToTitle
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+  isReadable: 0
+  textureType: 8
+  maxTextureSize: 2048
+  textureCompression: 0
+  nPOTScale: 0
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteGenerateFallbackPhysicsShape: 0
+  spritePixelsToUnits: 100
+  spriteMeshType: 0
+  alphaIsTransparency: 0
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Gameplay
+      rect:
+        serializedVersion: 2
+        x: 4
+        y: 772
+        width: 760
+        height: 248
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 114cebc9f4024b368f0878d596d1daf9
+      internalID: 21300000
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Accessibility
+      rect:
+        serializedVersion: 2
+        x: 772
+        y: 772
+        width: 760
+        height: 248
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 84307e7a4fe74b81aec0047f6501b286
+      internalID: 21300002
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Language
+      rect:
+        serializedVersion: 2
+        x: 4
+        y: 516
+        width: 760
+        height: 248
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 48820be76b8f462ea700504556d17ad6
+      internalID: 21300004
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Milestone
+      rect:
+        serializedVersion: 2
+        x: 772
+        y: 516
+        width: 760
+        height: 248
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ed0d1f350561412296aad17d156dd0c8
+      internalID: 21300006
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: LoadGame
+      rect:
+        serializedVersion: 2
+        x: 4
+        y: 260
+        width: 760
+        height: 248
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 41f46b5270b3444588b8f1c1eea6ca22
+      internalID: 21300008
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: QuitGame
+      rect:
+        serializedVersion: 2
+        x: 772
+        y: 260
+        width: 760
+        height: 248
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: acae359b44634812b8ef6ab2e4a9844e
+      internalID: 21300010
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: OpenRoom
+      rect:
+        serializedVersion: 2
+        x: 4
+        y: 4
+        width: 760
+        height: 248
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a4bf5e75bc3e4e329725a2d585dc97d2
+      internalID: 21300012
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ReturnToTitle
+      rect:
+        serializedVersion: 2
+        x: 772
+        y: 4
+        width: 760
+        height: 248
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData:
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5ef1a8812e4d4aafad9e159cbf666787
+      internalID: 21300014
+      vertices: []
+      indices:
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: 1c1537bd918f4414a5516a77399e3076
+    internalID: 0
+    vertices: []
+    indices:
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      Gameplay: 21300000
+      Accessibility: 21300002
+      Language: 21300004
+      Milestone: 21300006
+      LoadGame: 21300008
+      QuitGame: 21300010
+      OpenRoom: 21300012
+      ReturnToTitle: 21300014

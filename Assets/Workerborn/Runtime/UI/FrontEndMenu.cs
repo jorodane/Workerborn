@@ -76,7 +76,8 @@ namespace Workerborn
             options.onClick.AddListener(() => Show(settings.gameObject, "환경설정"));
             var root = (RectTransform)transform;
             confirmation = new MenuConfirmation(root, root, startPanel, quitPanel, quitQuestion, confirmQuit, cancelQuit);
-            quit.onClick.AddListener(() => confirmation.Open("게임을 종료하시겠습니까?", "종료", MenuConfirmation.QuitGame));
+            quit.onClick.AddListener(() => confirmation.Open(JournalScene.QuitGame,
+                "게임을 종료하시겠습니까?", "종료", MenuConfirmation.QuitGame));
             host.onClick.AddListener(() =>
             {
                 previous = multiplayerPanel;

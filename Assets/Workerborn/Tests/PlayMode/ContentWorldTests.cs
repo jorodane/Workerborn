@@ -65,6 +65,15 @@ namespace Workerborn.Tests
                 Directory.Delete(saveDirectory, recursive: true);
         }
 
+        private static Image AssertPainting(Component root, string expected, bool popup = false)
+        {
+            var painting = root.GetComponentsInChildren<Image>().Single(image => image.name == "Painting" &&
+                (!popup || image.transform.parent.parent.name == "Confirmation illustration"));
+            Assert.That(painting.enabled && !painting.raycastTarget, Is.True);
+            Assert.That(painting.sprite?.name, Is.EqualTo(expected));
+            return painting;
+        }
+
         [UnityTest]
         public IEnumerator TitlePreviewsSelectedTravelerAtWorkbenchAndCampfire()
         {
@@ -116,6 +125,7 @@ namespace Workerborn.Tests
             Quaternion initial = camera.transform.rotation;
             Find("게임 종료").Select();
             Click("게임 종료");
+            AssertPainting(menu, "QuitGame", popup: true);
             Assert.That(menu.GetComponentsInChildren<TMP_Text>().Any(label => label.text == "게임을 종료하시겠습니까?"), Is.True);
             Assert.That(soloButton.gameObject.activeInHierarchy, Is.True);
             Assert.That(soloButton.IsInteractable(), Is.False);
@@ -128,6 +138,7 @@ namespace Workerborn.Tests
             Assert.That(UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject, Is.EqualTo(Find("게임 종료").gameObject));
             Click("환경설정");
             var settings = menu.GetComponentInChildren<TitleSettingsView>();
+            AssertPainting(settings, "Gameplay");
             bool HasSetting(string label) => settings.GetComponentsInChildren<TMP_Text>().Any(text => text.text == label);
             Assert.That(HasSetting("시간 표시") && HasSetting("온도 단위"), Is.True);
             Click("오디오");
@@ -139,8 +150,10 @@ namespace Workerborn.Tests
             Click("조작");
             Assert.That(HasSetting("좌우 회전 반전") && HasSetting("앞으로") && HasSetting("단축키 1"), Is.True);
             Click("접근성");
+            AssertPainting(settings, "Accessibility");
             Assert.That(HasSetting("UI 읽어주기") && HasSetting("색약 보정"), Is.True);
             Click("국가 및 지역");
+            AssertPainting(settings, "Language");
             Assert.That(HasSetting("표시 언어") && !HasSetting("시간 표시"), Is.True);
             Click("‹   뒤로");
             Assert.That(Quaternion.Angle(initial, camera.transform.rotation), Is.LessThan(.1f));
@@ -286,9 +299,14 @@ namespace Workerborn.Tests
             Assert.That(ButtonNamed("Cancel load").navigation.selectOnUp, Is.SameAs(ButtonNamed("Friends only")));
             Assert.That(ButtonNamed("Public room").navigation.selectOnDown, Is.SameAs(ButtonNamed("Confirm load")));
             ButtonNamed("Public room").onClick.Invoke();
+            var banner = AssertPainting(journal, "OpenRoom", popup: true);
+            journal.Confirmation.Close();
+            ButtonNamed("Quit application").onClick.Invoke();
+            Assert.That(AssertPainting(journal, "QuitGame", popup: true), Is.SameAs(banner));
             journal.Confirmation.Close();
             ButtonNamed("Open multiplayer").onClick.Invoke();
             Assert.That(ButtonNamed("Friends only").image.overrideSprite, Is.EqualTo(game.Hud.Library.activeTab));
+            Assert.That(AssertPainting(journal, "OpenRoom", popup: true), Is.SameAs(banner));
             journal.Confirmation.Close();
 
             var room = new TestRoom { available = false };
@@ -349,6 +367,7 @@ namespace Workerborn.Tests
             Assert.That(journal.SystemPage, Is.EqualTo("server-admin"));
             Assert.That(journal.GetComponentsInChildren<Button>().Any(b => b.name == "Open multiplayer"), Is.False);
             ButtonNamed("Save and close server").onClick.Invoke();
+            AssertPainting(journal, "StopServer", popup: true);
             Assert.That(journal.Confirmation.Visible, Is.True);
             journal.Confirmation.Close();
             ButtonNamed("Era window").onClick.Invoke();
@@ -358,6 +377,7 @@ namespace Workerborn.Tests
             Assert.That(journal.BackFromSystemPage(), Is.True);
             Assert.That(journal.SystemPage, Is.EqualTo("settings"));
             ButtonNamed("Main menu").onClick.Invoke();
+            AssertPainting(journal, "ReturnToTitle", popup: true);
             Assert.That(journal.Confirmation.Visible, Is.True);
             journal.Confirmation.Close();
             Assert.That(session.SteamHost, Is.True);
@@ -404,6 +424,9 @@ namespace Workerborn.Tests
                 Assert.That(save.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(Locale.Text("새로 저장")));
                 save.onClick.Invoke();
                 Assert.That(save.GetComponentInChildren<TMP_Text>().text, Is.EqualTo(Locale.Text("저장")));
+                menu.GetComponentsInChildren<Button>().Single(button => button.name == "Load").onClick.Invoke();
+                AssertPainting(menu, "LoadGame", popup: true);
+                ((JournalWindowView)menu).Confirmation.Close();
                 Assert.That(game.CanReloadSavedGame, Is.True);
             }
 

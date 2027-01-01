@@ -270,7 +270,12 @@ namespace Workerborn
 
             if (!samples.TryGetValue(tab, out var sample))
             {
-                var scene = tab == 0 ? JournalScene.Moon : tab == 4 ? JournalScene.Trail : JournalScene.Village;
+                var scene = tab switch
+                {
+                    0 => JournalScene.Gameplay,
+                    4 => JournalScene.Accessibility,
+                    _ => JournalScene.Language
+                };
                 float top = count * 58 + 12;
                 float height = 400 - top;
                 var frame = JournalIllustration.Place(scroll.viewport, scene, 3, top, 473, height - 3);

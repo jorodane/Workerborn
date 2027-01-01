@@ -49,7 +49,7 @@ namespace Workerborn
             dayText = Text(schedule, "Day schedule", 0, 0, 630, 213, 20);
             dayText.alignment = TextAlignmentOptions.TopLeft;
             info = Panel("Milestone details", parent, 486, 0, 682, 574, Paper).transform;
-            JournalIllustration.Place(info, JournalScene.Moon, 428, 20, 228, 78);
+            JournalIllustration.Place(info, JournalScene.Milestone, 428, 20, 228, 78);
             status = Text(info, "Category and state", 26, 18, 388, 28, 17);
             title = Text(info, "Milestone title", 26, 49, 388, 61, 26);
             title.enableAutoSizing = true;
