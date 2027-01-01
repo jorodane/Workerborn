@@ -23,6 +23,7 @@ namespace Workerborn
 
         internal static Color Tint(string id) => id switch
         {
+            "tin" => new Color32(186, 205, 218, 255),
             "molten" => new Color32(255, 147, 49, 255),
             VesselContents.Snow => new Color32(226, 246, 255, 255),
             VesselContents.Water => new Color32(84, 195, 213, 255),

@@ -5,7 +5,7 @@ namespace Workerborn
 {
     // The Regular Potion Liquid graph exposes color, rim and opacity. Fill is
     // geometric. Vessel profiles are specified in the unscaled prefab frame.
-    internal sealed class VesselFill : MonoBehaviour
+    internal sealed partial class VesselFill : MonoBehaviour
     {
         private const int Sides = 32;
         private Mesh surfaceMesh;
@@ -89,10 +89,16 @@ namespace Workerborn
 
         internal void Show(string id, int amount, int capacity, string becoming = null, float progress = 0)
         {
-            targetLevel = capacity > 0 ? Mathf.Clamp01((float)amount / capacity) : 0;
+            ClearSolids();
+            SetLiquid(id, amount, capacity, becoming, progress);
+        }
+
+        private void SetLiquid(string id, float amount, int capacity, string becoming = null, float progress = 0)
+        {
+            targetLevel = capacity > 0 ? Mathf.Clamp01(amount / capacity) : 0;
             if (targetLevel > 0) targetTint = Color.Lerp(Tint(id), Tint(becoming ?? id), progress);
             if (level <= 0) currentTint = targetTint;
-            if (level < 0) Draw(targetLevel);
+            if (level < 0 || !isActiveAndEnabled) Draw(targetLevel);
 
             static Color Tint(string material)
             {
@@ -153,6 +159,8 @@ namespace Workerborn
         {
             bool moved = level != ratio;
             level = ratio;
+            if (moved)
+                for (int i = 0; i < solidCount; i++) FloatSolid(solids[i].transform);
             liquid.enabled = ratio > 0;
             if (!liquid.enabled) return;
             Color tint = currentTint;
@@ -177,6 +185,8 @@ namespace Workerborn
 
         private void OnDestroy()
         {
+            if (solidMaterial != null) Destroy(solidMaterial);
+            if (solidMesh != null) Destroy(solidMesh);
             if (bubbleMaterial != null) Destroy(bubbleMaterial);
             if (surfaceMesh != null) Destroy(surfaceMesh);
             if (hidden != null) Destroy(hidden);

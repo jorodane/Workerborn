@@ -62,7 +62,7 @@ namespace Workerborn
         private bool waitingForHold;
         private bool MeasureSourceAvailable => stationMeasure is StationWork work
             ? measureTarget != null && game.State.WorkAt(work.Order.Site)?.Id == work.Order.Id &&
-                game.State.Station(work.Order).Batch.Equals(work.Batch)
+                work.SameSource(game.State.Station(work.Order))
             : !ReferenceEquals(measureMenu, null)
             ? measureMenu != null && measureMenu.IsOpen && measureMenu.MenuValid
             : fromKitchen ? CookingOpen : IsHoldingItem;
@@ -83,16 +83,18 @@ namespace Workerborn
             var material = metal ? "molten" : work.Liquid(game.State.Town);
             var tool = metal || soup ? ItemIds.Ladle : ItemIds.WaterJug;
             if (!BeginMeasure(null, work.Measure, tool, material, amount =>
-                game.PerformWorld(CampaignAction.HelpCamp, game.State.StationCommand(work), amount, interruptPlayer: false))) return;
+                game.PerformWorld(CampaignAction.HelpCamp, work.Melting ? game.State.ScoopCommand(work) :
+                    game.State.StationCommand(work), amount, interruptPlayer: false))) return;
             stationMeasure = work;
             measureTarget = target;
             waitingForHold = true;
-            transferView.Show(CanvasRect.rect.size, work.Step.Verb, material, game.Settings.FindItem(tool)?.Icon);
+            transferView.Show(CanvasRect.rect.size, work.Melting ? "쇳물 뜨기" : work.Step.Verb, material, game.Settings.FindItem(tool)?.Icon);
             if (metal) transferView.Counterpart(transfer.Pour ? "주형" : "도가니",
-                transfer.Pour ? work.Batch.amount : work.Step.Limit - work.Batch.amount, work.Step.Limit);
-            string hold = PadActive ? "A" : "클릭 / " + GameplayBindings.PrimaryKey("Sit");
-            transferView.Draw(transfer, 0, hold: hold);
+                transfer.Pour ? work.Batch.amount : work.LiquidMl, transfer.Capacity);
+            transferView.Draw(transfer, 0, hold: StationHoldKey);
         }
+
+        private string StationHoldKey => PadActive ? "A" : "클릭 / " + GameplayBindings.PrimaryKey("Sit");
 
         internal bool BeginMeasure(Component owner, TransferMeasure measure, string tool, string material,
             Action<int> commit, Vector3? ground = null, CampfireView station = null, InventoryEntry other = null,
@@ -168,6 +170,13 @@ namespace Workerborn
                 if (Gamepad.current?.buttonEast.wasPressedThisFrame == true) { CancelMeasure(); return true; }
                 bool held = WorkerbornInput.Held("Gameplay/Interact") || WorkerbornInput.Held("Gameplay/Sit") ||
                     WorkerbornInput.Held("UI/Click") || Gamepad.current?.buttonSouth.isPressed == true;
+                if (job.Melting)
+                {
+                    job = game.State.Station(job.Order);
+                    transfer = job.Measure;
+                    transferView.Counterpart("도가니", job.LiquidMl, transfer.Capacity);
+                    if (waitingForHold && !held) transferView.Draw(transfer, 0, hold: StationHoldKey);
+                }
                 if (waitingForHold)
                 {
                     if (!held) return true;
@@ -196,13 +205,17 @@ namespace Workerborn
             }
             if (measuredPot != null)
             {
-                if (measuredFire == null || game.State.KitchenAt(measuredFire.Point)?.revision != measuredPot.revision)
+                var live = measuredFire == null ? null : game.State.KitchenAt(measuredFire.Point);
+                if (live == null || live.revision != measuredPot.revision)
                 {
                     CancelMeasure();
                     return true;
                 }
+                measuredPot = live;
+                if (!transfer.Pour && measuredMaterial == VesselContents.Water && live.Count(VesselContents.Snow) > 0)
+                    transfer = new TransferMeasure(transfer.Capacity, transfer.Initial, live.Count(VesselContents.Water), false);
                 int change = transfer.Amount(Time.unscaledTimeAsDouble - pressTime) * (transfer.Pour ? 1 : -1);
-                measuredFire.PreviewVolume(measuredMaterial, measuredPot.Volume + change, measuredPot.Capacity);
+                measuredFire.PreviewVolume(live, measuredMaterial, change);
                 transferActor?.AimVessel(transfer.Pour ? measuredFire.Rim : measuredFire.Surface);
             }
             double elapsed = Time.unscaledTimeAsDouble - pressTime;

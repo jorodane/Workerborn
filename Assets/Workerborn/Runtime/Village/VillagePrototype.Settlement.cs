@@ -135,7 +135,7 @@ namespace Workerborn
             {
                 foreach (var part in shop.Parts.Values)
                 {
-                    part.Use = null;
+                    part.Use = part.Alternate = null;
                     part.GetComponent<BoxCollider>().enabled = false;
                 }
                 shop.Casting.gameObject.SetActive(false);

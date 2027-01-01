@@ -727,11 +727,20 @@ namespace Workerborn
                     fullBowl ? $"돌아가서 다음 그릇을 고르자.  ({filled}/{needed})" :
                     $"{ItemCatalog.Get(Rules.bowl).Name}에 {Rules.servingMl:N0} mL씩 담자.  ({filled}/{needed})";
             }
+            else if (!pour && pot.Count(VesselContents.Snow) > 0) instruction.text = reason ?? "떠내기  ·  물이 생기면 물부터 뜬다.";
             else if (guide == null || pot.Ready) instruction.text = reason ?? $"{action}   ·   최대 {transfer.Limit:N0} mL";
 
             void Measure(Component owner, CookingAction operation, TransferMeasure measure, string id)
             {
                 bool sip = operation == CookingAction.Drink;
+                // Meltwater can grow without rebuilding the action buttons.
+                if (!sip)
+                {
+                    var current = Game.State.KitchenAt(target);
+                    if (current == null || current.revision != revision ||
+                        current.PlanTransfer(Rules, entry, measure.Pour, out measure, out id) != null) return;
+                    pot = current;
+                }
                 var cmd = new KitchenCommand { action = operation, entry = entry.Id, measured = true,
                     expected = held, point = target, revision = revision };
                 Hud.BeginMeasure(owner, measure, entry.ItemId, id, amount =>
@@ -751,13 +760,14 @@ namespace Workerborn
                     var inHand = held;
                     if (!sip)
                     {
-                        var liquid = pot.Ready ? pot.output : VesselContents.Mix(pot.inputs.Where(v => Rules.CanPour(v.id)));
+                        pot = Game.State.KitchenAt(target) ?? pot;
+                        var liquid = pot.Ready ? pot.output : VesselContents.Mix(pot.inputs.Where(v => pot.Draws(Rules, v.id)));
                         if (amount > 0)
                         {
                             if (current.Pour) VesselTransfer.Move(ref inHand, ref liquid, pot.Capacity, amount);
                             else VesselTransfer.Move(ref liquid, ref inHand, capacity, amount);
                         }
-                        PotLevel(pot, pot.inputs.Where(v => !Rules.CanPour(v.id)).Concat(liquid.Portions()));
+                        PotLevel(pot, pot.inputs.Where(v => !pot.Draws(Rules, v.id)).Concat(liquid.Portions()));
                         if (pot.Volume == 0 && amount > 0) contents.text = Rules.Describe(held);
                         if (held.Empty && amount > 0) heldTitle.text = entry.Spec.Name + "  ·  " + Rules.Name(id);
                     }

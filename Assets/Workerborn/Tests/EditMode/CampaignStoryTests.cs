@@ -1852,14 +1852,142 @@ namespace Workerborn.Tests
             Assert.That(MarketState.Preference(0, 0, 4, winter), Is.Not.EqualTo(MarketState.Preference(0, 0, 4, festival)));
         }
 
-        [Test]
-        public void AChargeCanBeLeftToMeltAndResumedMidPourWithoutDuplicatingMetal()
+        private static VillageState Forge(Milestone metal)
         {
             var s = NewTown();
             s.Town.step = s.Town.Count;
             Assert.That(s.TryProposeEraGoal("leader") && s.TryAdvanceEra(), Is.True);
             ReceiveAndIncarnate(s);
-            s.Town.step = Array.FindIndex(SettlementStory.Chapter(2), o => o.Id == Milestone.Bronze);
+            s.Town.step = Array.FindIndex(SettlementStory.Chapter(2), o => o.Id == metal);
+            return s;
+        }
+
+        [TestCase(false, 55, 48, 56)]
+        [TestCase(true, 25, 23, 21)]
+        public void SmallPiecesMeltEarlierAtTheSameHeat(bool tin, int whole, int broken, int expectedMl)
+        {
+            var s = Forge(tin ? Milestone.MeltTin : Milestone.MeltCopper);
+            var order = s.NextWork;
+            var point = s.WorkPoint(order.Site);
+            StationWork Work() => s.Station(order);
+            var empty = s.Export();
+            for (int i = 0; i < 3; i++) Assert.That(s.TryCampAction(s.StationCommand(Work()), 1, point), Is.True);
+            Assert.That(Work().Seconds, Is.EqualTo(whole));
+            s.AdvanceTime(broken);
+            Assert.That(Work().LiquidMl, Is.InRange(1, expectedMl - 1));
+            var temperature = Work().Metal.Temperature;
+            s = VillageState.Restore(empty, s.Rules);
+            for (int i = 0; i < 3; i++) Assert.That(s.TryCampAction(s.StationCommand(Work(), true), 1, point), Is.True);
+            Assert.That(Work().Seconds, Is.EqualTo(broken));
+            Assert.That(s.TryCampAction(s.StationCommand(Work(), true), 1, point), Is.False);
+            s.AdvanceTime(broken);
+            Assert.That(Work().Metal.Temperature, Is.EqualTo(temperature).Within(.01));
+            Assert.That(Work().Step.Action, Is.EqualTo(StationAction.Draw));
+            Assert.That(Work().Measure.Limit, Is.EqualTo(expectedMl));
+        }
+
+        [Test]
+        public void MixedSizesOnlyMeltAboveTheirMeltingPointAndPumpingNeverCreatesInstantLiquid()
+        {
+            var s = Forge(Milestone.MeltCopper);
+            var order = s.NextWork;
+            var point = s.WorkPoint(order.Site);
+            StationWork Work() => s.Station(order);
+            for (int i = 0; i < 3; i++) Assert.That(s.TryCampAction(s.StationCommand(Work(), i == 1), 1, point), Is.True);
+            s.AdvanceTime(29);
+            Assert.That(Work().Metal.Temperature, Is.LessThan(Handwork.CopperPoint));
+            Assert.That(Work().LiquidMl, Is.Zero);
+            Assert.That(s.TryCampAction(s.ScoopCommand(Work()), 1, point), Is.False);
+            s.AdvanceTime(10);
+            var before = Work();
+            Assert.That(before.Metal.Melt(1), Is.GreaterThan(before.Metal.Melt(0)));
+            Assert.That(s.TryCampAction(s.StationCommand(Work()), 1, point), Is.True);
+            Assert.That(Work().LiquidMl, Is.EqualTo(before.LiquidMl));
+            Assert.That(Work().Seconds, Is.LessThan(before.Seconds));
+            var save = s.Export();
+            s.AdvanceTime(9);
+            var after = Work();
+            Assert.That(after.Metal.Melt(1), Is.EqualTo(1));
+            Assert.That(after.Metal.Melt(0), Is.LessThan(1));
+            s = VillageState.Restore(save, s.Rules);
+            s.AdvanceTime(90, paused: true);
+            Assert.That(Work().LiquidMl, Is.EqualTo(before.LiquidMl));
+            for (int i = 0; i < 36; i++) s.AdvanceTime(.25f);
+            Assert.That(Work().LiquidMl, Is.EqualTo(after.LiquidMl));
+            Assert.That(Work().Metal.Melt(0), Is.EqualTo(after.Metal.Melt(0)).Within(.001));
+        }
+
+        [Test]
+        public void LadleOnlyTakesMoltenComponentsEvenAcrossSaveAndFinalMeltingInstant()
+        {
+            var s = Forge(Milestone.Bronze);
+            var order = s.NextWork;
+            var point = s.WorkPoint(order.Site);
+            StationWork Work() => s.Station(order);
+            for (int i = 0; i < 4; i++) Assert.That(s.TryCampAction(s.StationCommand(Work()), 1, point), Is.True);
+            s.AdvanceTime(19);
+            int liquid = Work().Measure.Limit;
+            Assert.That(liquid, Is.InRange(1, 7));
+            Assert.That(Work().Metal.CopperMl, Is.Zero);
+            var scoop = s.ScoopCommand(Work());
+            Assert.That(s.TryCampAction(scoop, liquid + 1, point), Is.False);
+            Assert.That(s.TryCampAction(scoop, liquid, point), Is.True);
+            Assert.That(Work().CanSkim, Is.False);
+            Assert.That(Work().Batch.ladle.AmountOf("tin"), Is.EqualTo(liquid));
+            Assert.That(Work().Batch.vessel.AmountOf("copper"), Is.EqualTo(56));
+            s = VillageState.Restore(s.Export(), s.Rules);
+            s.AdvanceTime(35);
+            Assert.That(s.TryCampAction(scoop, 1, point), Is.False);
+            Assert.That(Work().Metal.TinMl, Is.EqualTo(8));
+            Assert.That(Work().Metal.CopperMl, Is.InRange(1, 55));
+            var finalScoop = s.ScoopCommand(Work());
+            s.AdvanceTime(2);
+            Assert.That(Work().Measure.Initial, Is.EqualTo(liquid));
+            Assert.That(s.TryCampAction(finalScoop, 64 - liquid, point), Is.True);
+            Assert.That(Work().Step.Action, Is.EqualTo(StationAction.Pour));
+            Assert.That(Work().Batch.vessel.ml, Is.Zero);
+            Assert.That(Work().Batch.ladle.AmountOf("copper"), Is.EqualTo(56));
+            Assert.That(Work().Batch.ladle.AmountOf("tin"), Is.EqualTo(8));
+        }
+
+        [Test]
+        public void EverySplitCombinationPreservesTheAlloyAcrossOneMillilitreDraws()
+        {
+            foreach (var order in SettlementStory.Chapter(2).Where(o => o.Game == Craft.Smelt))
+            {
+                int pieces = order.Steps.Where(step => step.Material != null).Sum(step => step.Limit);
+                for (int mask = 0; mask < (1 << pieces); mask++)
+                {
+                    var batch = new StationBatch { orderId = (int)order.Id, splitMask = mask };
+                    foreach (var load in order.Steps.TakeWhile(step => step.Material != null))
+                    {
+                        for (batch.amount = 0; batch.amount < load.Limit; batch.amount++)
+                            Assert.That(batch.Move(load, 1, null), Is.True);
+                        batch.Next(order, 0, 1);
+                    }
+                    var initial = batch.vessel;
+                    for (int second = 1; second < batch.deadline; second++)
+                    {
+                        var metal = new MetalCharge(order, batch, second, 1);
+                        while (metal.Melted > batch.ladle.ml)
+                            Assert.That(metal.Scoop(ref batch, 1), Is.True);
+                        Assert.That(StationBatch.Valid(new[] { batch }, 2), Is.True);
+                    }
+                    var draw = new StationWork(order, batch, batch.deadline + .01, 1);
+                    Assert.That(draw.Step.Action, Is.EqualTo(StationAction.Draw));
+                    batch = draw.Batch;
+                    Assert.That(batch.Move(draw.Step, draw.Measure.Limit, null), Is.True);
+                    Assert.That(batch.vessel.ml, Is.Zero);
+                    Assert.That(batch.ladle.AmountOf("copper"), Is.EqualTo(initial.AmountOf("copper")));
+                    Assert.That(batch.ladle.AmountOf("tin"), Is.EqualTo(initial.AmountOf("tin")));
+                }
+            }
+        }
+
+        [Test]
+        public void AChargeCanBeLeftToMeltAndResumedMidPourWithoutDuplicatingMetal()
+        {
+            var s = Forge(Milestone.Bronze);
             var bronze = s.NextWork;
             var point = s.WorkPoint(bronze.Site);
             StationWork Current() => s.Station(bronze);

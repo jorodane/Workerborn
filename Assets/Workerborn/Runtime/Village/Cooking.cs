@@ -391,6 +391,11 @@ namespace Workerborn
         internal bool Ready => !output.Empty;
         internal KitchenState Copy() => (KitchenState)MemberwiseClone();
         internal int Count(string id) => inputs.Where(x => x.id == id).Sum(x => x.ml);
+        // Snow can be scooped on its own. Once there is meltwater the ladle
+        // passes under the floating snow, leaving the solid part in the pot.
+        internal bool Draws(KitchenRules rules, string id) =>
+            rules.CanPour(id) && (id != VesselContents.Snow || Count(VesselContents.Water) == 0);
+
         internal string DrawId(KitchenRules rules)
         {
             if (Cooking) return null;
@@ -398,7 +403,7 @@ namespace Workerborn
             string liquid = null;
             foreach (var input in inputs)
             {
-                if (!rules.CanPour(input.id)) continue;
+                if (!Draws(rules, input.id)) continue;
                 if (liquid != null && input.id != liquid) return VesselContents.Mixture;
                 liquid = input.id;
             }
@@ -413,7 +418,7 @@ namespace Workerborn
             var held = hand.Condition.contents;
             material = pour ? held.id : DrawId(rules);
             int available = pour ? Capacity - Volume : Ready ? output.ml :
-                inputs.Where(i => rules.CanPour(i.id)).Sum(i => i.ml);
+                inputs.Where(i => Draws(rules, i.id)).Sum(i => i.ml);
             measure = new TransferMeasure(hand.Spec.CapacityMl, held.ml, available, pour);
             if (!Mounted) return "먼저 솥을 걸어야 한다.";
             if (Cooking) return "아직 조리 중이다.";

@@ -98,7 +98,16 @@ namespace Workerborn
                     foreach (var part in shop.Parts.Values)
                     {
                         if (part == target) continue;
-                        part.Use = null;
+                        if (work.CanSkim && part == shop.Parts[StationTool.Crucible])
+                        {
+                            part.Title = "도가니";
+                            part.Quiet = true;
+                            part.Verb = $"쇳물 뜨기 · {work.LiquidMl} mL";
+                            part.GetComponent<BoxCollider>().enabled = true;
+                            part.Use ??= CrucibleAction(order, part, split: false);
+                            continue;
+                        }
+                        part.Use = part.Alternate = null;
                         part.GetComponent<BoxCollider>().enabled = false;
                     }
                     ShowMetal(shop, work, 0);
@@ -107,6 +116,16 @@ namespace Workerborn
                 {
                     root.Use = null;
                     root.GetComponent<BoxCollider>().enabled = false;
+                }
+                if (step.Material != null)
+                {
+                    var add = CrucibleAction(order, target, split: true);
+                    target.AlternateVerb = step.Material == "tin" ? "주석 25 g씩 둘로 나눠 넣기" : "구리 50 g씩 셋으로 나눠 넣기";
+                    target.Alternate = () =>
+                    {
+                        if (target.Footing is Vector3 foot) worker.CommandApproachAt(target, foot, add);
+                        else worker.CommandApproach(target, add);
+                    };
                 }
                 currentTools[site] = target;
                 target.GetComponent<BoxCollider>().enabled = true;
@@ -118,6 +137,18 @@ namespace Workerborn
                     target.Use = StationActionAt(order, work.Batch.index);
                 ShowStationContents(work, 0);
             }
+        }
+
+        private Action CrucibleAction(WorkOrder order, CampWorkSpot pot, bool split)
+        {
+            var material = State.Station(order).Step.Material;
+            return () =>
+            {
+                if (AwaitingWorldCommand || IsWorldTransitioning || State.WorkAt(order.Site)?.Id != order.Id) return;
+                var work = State.Station(order);
+                if (split ? work.Step.Material != material : !work.CanSkim && work.Step.Action != StationAction.Draw) return;
+                hud.OpenHandwork(order, pot.transform, split ? StationAction.Add : StationAction.Draw);
+            };
         }
 
         // Walking to the bellows must not turn into scooping if the metal
@@ -148,10 +179,10 @@ namespace Workerborn
             if (step.Fan && shop.Pumps < work.Batch.pumps) shop.PumpTime = Time.unscaledTime;
             shop.Pumps = work.Batch.pumps;
             float progress = (work.Batch.amount + moved) / (float)step.Limit;
-            float level = step.Action == StationAction.Add ? (work.Batch.index == 0 ? progress * .8f : .8f) :
-                step.Action == StationAction.Draw ? 1 - progress : step.Fan ? 1 : 0;
-            float hot = step.Fan ? work.Progress : step.Action == StationAction.Add ? 0 : 1;
-            shop.Crucible?.Show(work.Order.Icon, smelt ? Mathf.RoundToInt(level * 100) : 0, 100, "molten", hot);
+            if (smelt && step.Tool != StationTool.Mould)
+                shop.Crucible?.ShowMetal(work.Metal, work.Batch.ladle.ml + moved);
+            else shop.Crucible?.Show(null, 0, 100);
+            float hot = work.Melting ? (float)work.Metal.Temperature / 1200 : work.Progress;
             shop.Fire.intensity = step.Fan ? 1 + 2 * hot + 2 * Mathf.Clamp01(1 - (Time.unscaledTime - shop.PumpTime)) : 0;
             bool filling = smelt && step.Tool == StationTool.Mould;
             shop.Casting.gameObject.SetActive(filling);

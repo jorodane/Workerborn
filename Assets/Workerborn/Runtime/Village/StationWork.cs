@@ -52,7 +52,7 @@ namespace Workerborn
                     var charge = tin ? new StationStep(pot, StationAction.Add, "주석 50 g 넣기", 3, "tin", 21) :
                         new StationStep(pot, StationAction.Add, "구리 150 g 넣기", 3, "copper", 56);
                     var alloy = new StationStep(pot, StationAction.Add, "주석 50 g 넣기", 1, "tin", 8);
-                    var melt = Wait("녹이는 중", tin ? 25 : 55, air);
+                    var melt = Wait("녹이는 중", MetalCharge.WholeSeconds(tin), air);
                     var draw = new StationStep(pot, StationAction.Draw, "쇳물 뜨기", volume);
                     var pourMetal = new StationStep(mould, StationAction.Pour, "쇳물 붓기", volume);
                     var cool = Wait("굳는 중", tin ? 16 : 25, mould);
@@ -87,6 +87,10 @@ namespace Workerborn
     {
         public int orderId, index, amount, choice, pumps;
         public double started, deadline, lastPump;
+        // One bit per original piece, in loading order. Record heat accumulated
+        // before the latest bellows stroke so only future heating speeds up.
+        public int splitMask;
+        public double heatAtPump;
         // The common ladle belongs to the job. A second worker can finish a
         // partial transfer without creating a second copy of the contents.
         public VesselContents vessel, ladle;
@@ -124,15 +128,17 @@ namespace Workerborn
                     b.pumps is < 0 or > MaxPumps || !double.IsFinite(b.started) || !double.IsFinite(b.deadline) ||
                     !double.IsFinite(b.lastPump) || b.started < 0 || b.lastPump < 0) return false;
                 var step = order.Steps[b.index];
+                if (!double.IsFinite(b.heatAtPump) || b.heatAtPump < 0 || b.heatAtPump > 0 && b.pumps == 0) return false;
+                if (b.amount < 0 || b.amount >= step.Limit || (step.Timed || step.Action == StationAction.Hand) && b.amount != 0 ||
+                    !step.Fan && b.pumps != 0 || (step.Timed ? b.deadline <= b.started : b.deadline != 0)) return false;
                 if (b.vessel.ml != 0 && !b.vessel.Valid(KitchenRules.Limit) ||
                     b.ladle.ml != 0 && !b.ladle.Valid(KitchenRules.Limit)) return false;
+                if (order.Game == Craft.Smelt ? !MetalCharge.Valid(order, b) : b.splitMask != 0 || b.heatAtPump != 0) return false;
                 if (step.Transfer && (b.amount > 0 || step.Tool != StationTool.Site))
                 {
                     int held = step.Action == StationAction.Pour ? step.Limit - b.amount : b.amount;
                     if (b.ladle.ml != held || b.vessel.ml != step.Limit - held) return false;
                 }
-                if (b.amount < 0 || b.amount >= step.Limit || (step.Timed || step.Action == StationAction.Hand) && b.amount != 0 ||
-                    !step.Fan && b.pumps != 0 || (step.Timed ? b.deadline <= b.started : b.deadline != 0)) return false;
             }
             return true;
         }
@@ -141,11 +147,15 @@ namespace Workerborn
         {
             index++;
             amount = pumps = 0;
-            started = deadline = lastPump = 0;
-            if (index < order.Steps.Length && order.Steps[index].Timed)
+            started = deadline = lastPump = heatAtPump = 0;
+            if (index >= order.Steps.Length) return;
+            var step = order.Steps[index];
+            if (step.Action == StationAction.Draw) amount = ladle.ml;
+            if (step.Timed)
             {
                 started = now;
-                deadline = now + order.Steps[index].Limit * (double)speed;
+                double seconds = step.Fan && order.Game == Craft.Smelt ? new MetalCharge(order, this, now, speed).Finish : step.Limit;
+                deadline = now + seconds * speed;
             }
         }
     }
@@ -156,9 +166,15 @@ namespace Workerborn
         internal readonly StationBatch Batch;
         internal readonly int Seconds;
         internal readonly float Progress;
+        internal readonly MetalCharge Metal;
+        internal bool Melting => Order.Game == Craft.Smelt && Step.Fan;
+        internal int LiquidMl => Step.Material != null ? 0 : Melting ? Math.Max(0, Metal.Melted - Batch.ladle.ml) : Batch.vessel.ml;
+        internal bool CanSkim => Melting && LiquidMl > 0;
         internal StationStep Step => Order.Steps[Batch.index];
         internal bool CanFan => Step.Fan && Batch.pumps < StationBatch.MaxPumps;
-        internal string Verb => Step.Timed ? $"{Step.Verb} · {Seconds}초" :
+        internal string Verb => Melting ? $"{(int)Metal.Temperature}°C · 쇳물 {LiquidMl} mL · {Seconds}초" :
+            Step.Action == StationAction.Draw && Order.Game == Craft.Smelt ? $"{Step.Verb} · 남은 양 {LiquidMl} mL" :
+            Step.Timed ? $"{Step.Verb} · {Seconds}초" :
             Step.Transfer ? $"{Step.Verb} · {Batch.amount:N0}/{Step.Limit:N0} mL" :
             Step.Action == StationAction.Add && Step.Limit > 1 ? $"{Step.Verb} · {Batch.amount}/{Step.Limit}" : Step.Verb;
 
@@ -167,19 +183,35 @@ namespace Workerborn
             Order = order;
             // Project elapsed stages without modifying the published save. Start
             // the next timer at the actual boundary even if nobody visited.
-            while (order.Steps[batch.index].Timed && now >= batch.deadline)
+            Metal = order.Game == Craft.Smelt ? new MetalCharge(order, batch, now, speed) : default;
+            while (order.Steps[batch.index].Timed)
+            {
+                bool melting = order.Game == Craft.Smelt && order.Steps[batch.index].Fan;
+                if (melting ? !Metal.Complete : now < batch.deadline) break;
                 batch.Next(order, batch.deadline, speed);
+            }
             Batch = batch;
             var step = order.Steps[batch.index];
+            if (step.Fan && order.Game == Craft.Smelt)
+            {
+                Seconds = (int)Math.Ceiling((Metal.Finish - Metal.Age) / MetalCharge.Rate(batch.pumps));
+                Progress = (float)(Metal.LiquidVolume / Metal.Capacity);
+                return;
+            }
             Seconds = step.Timed ? (int)Math.Ceiling((batch.deadline - now) / speed) : 0;
             Progress = step.Timed ? Math.Clamp(1 - (float)((batch.deadline - now) / (step.Limit * speed)), 0, 1)
                 : (float)batch.amount / step.Limit;
         }
 
+        internal bool SameSource(StationWork current) => Batch.Equals(current.Batch) ||
+            Melting && current.Step.Action == StationAction.Draw && Batch.ladle.Equals(current.Batch.ladle) &&
+            Batch.vessel.Equals(current.Batch.vessel);
+
         internal string Liquid(Settlement town) => Order.Game == Craft.Heat ?
             (town.hunter ? "forest_stew" : "mushroom_soup") : VesselContents.Water;
 
-        internal TransferMeasure Measure => new(Step.Limit, Step.Action == StationAction.Pour ? Step.Limit - Batch.amount : Batch.amount,
+        internal TransferMeasure Measure => Melting ? new(Metal.Capacity, Batch.ladle.ml, LiquidMl, false, Metal.Capacity / 3) :
+            new(Step.Limit, Step.Action == StationAction.Pour ? Step.Limit - Batch.amount : Batch.amount,
             Step.Limit - Batch.amount, Step.Action == StationAction.Pour, Order.Game == Craft.Smelt ? Step.Limit / 3 : 450);
     }
 
@@ -188,7 +220,12 @@ namespace Workerborn
         internal StationWork Station(WorkOrder order) =>
             new(order, Town.Batch(order.Id), WorldMinute, Rules.MinutesPerSecond);
 
-        internal string StationCommand(StationWork work) => $"{WorkCommand(work.Order)}/{work.Batch.index}";
+        internal string StationCommand(StationWork work, bool split = false) =>
+            $"{WorkCommand(work.Order)}/{work.Batch.index}" + (split ? "-split" : "");
+
+        // This command may cross the very last melting instant while the
+        // player is holding the ladle. It can never operate the bellows.
+        internal string ScoopCommand(StationWork work) => $"{WorkCommand(work.Order)}/scoop-{work.Batch.ladle.ml}";
 
         internal string WorkHint(WorkOrder order)
         {
@@ -203,21 +240,30 @@ namespace Workerborn
             var work = Station(order);
             var step = work.Step;
             var b = work.Batch;
-            if (command != StationCommand(work) || !actor.Within(WorkPoint(order.Site), 3.75f))
+            bool split = step.Material != null && command == StationCommand(work, split: true);
+            bool scoop = order.Game == Craft.Smelt && (work.CanSkim || step.Action == StationAction.Draw) && command == ScoopCommand(work);
+            if ((!split && !scoop && command != StationCommand(work)) || !actor.Within(WorkPoint(order.Site), 3.75f))
                 return Result(false, "지금 작업할 곳을 다시 확인하자.");
             if (WorkBlock(order) is string reason) return Result(false, reason);
 
             float speed = Rules.MinutesPerSecond;
             var town = Town.Copy();
-            if (step.Timed)
+            if (scoop && work.Melting)
+            {
+                if (!work.Metal.Scoop(ref b, value)) return Result(false, "녹아 있는 쇳물만 뜰 수 있다.");
+            }
+            else if (step.Timed)
             {
                 if (!work.CanFan || value != 1) return Result(false, work.Verb);
                 if (b.pumps > 0 && WorldMinute - b.lastPump < .45 * speed) return Result(false, "풀무가 다시 펴지면 누르자.");
                 b.lastPump = WorldMinute;
                 b.pumps++;
-                // Each stroke saves 1/15 of the original duration. No amount
-                // of clicking can remove the last 60% of the heating time.
-                b.deadline = Math.Max(WorldMinute, b.deadline - step.Limit * (double)speed / 15);
+                if (work.Melting)
+                {
+                    b.heatAtPump = work.Metal.Age;
+                    b.deadline = WorldMinute + (work.Metal.Finish - work.Metal.Age) * speed / MetalCharge.Rate(b.pumps);
+                }
+                else b.deadline = Math.Max(WorldMinute, b.deadline - step.Limit * (double)speed / 15);
             }
             else
             {
@@ -236,6 +282,7 @@ namespace Workerborn
                         return Result(false, "남은 양을 확인하자.");
                     if (!b.Move(step, value, work.Liquid(town)))
                         return Result(false, "용기와 남은 양을 확인하자.");
+                    if (split) b.splitMask |= 1 << work.Metal.Pieces;
                     b.amount += value;
                 }
                 if (order.Id == Milestone.Bake && b.index == 0)

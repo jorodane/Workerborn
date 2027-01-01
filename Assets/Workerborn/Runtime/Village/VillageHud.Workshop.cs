@@ -18,7 +18,7 @@ namespace Workerborn
         private WorkerAnimation workshopActor;
         private StationWork? handStation;
 
-        internal void OpenHandwork(WorkOrder order, Transform target)
+        internal void OpenHandwork(WorkOrder order, Transform target, StationAction? crucible = null)
         {
             if (WorldActionsLocked || IsHoldingItem || IsDialogueOpen || Measuring || game.CameraRig == null) return;
             var state = game.State;
@@ -28,7 +28,7 @@ namespace Workerborn
             {
                 if (state.WorkBlock(order) is string reason) { ShowToast(reason); return; }
                 var work = state.Station(order);
-                if (work.Step.Transfer)
+                if (work.Step.Transfer || work.CanSkim && crucible == StationAction.Draw)
                 {
                     BeginStationMeasure(work, target);
                     return;
@@ -36,7 +36,7 @@ namespace Workerborn
                 if (work.Step.Action != StationAction.Hand)
                 {
                     if (work.Step.Timed && !work.CanFan) ShowToast(work.Verb + "  ·  자리를 비워도 괜찮다.");
-                    else game.PerformWorld(CampaignAction.HelpCamp, state.StationCommand(work), 1, interruptPlayer: false);
+                    else game.PerformWorld(CampaignAction.HelpCamp, state.StationCommand(work, split: crucible == StationAction.Add), 1, interruptPlayer: false);
                     return;
                 }
                 handStation = work;

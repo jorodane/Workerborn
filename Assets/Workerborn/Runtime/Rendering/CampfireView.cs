@@ -61,11 +61,15 @@ namespace Workerborn
         private int dryVolume;
         internal Vector3 Rim => contents != null ? contents.Rim : transform.TransformPoint(Vector3.up * .79f);
         internal Vector3 Surface => contents != null ? contents.Surface : Rim;
-        internal void PreviewVolume(string material, int ml, int capacity)
+        internal void PreviewVolume(KitchenState pot, string material, int change)
         {
             previewFrame = Time.frameCount;
             displayedRevision = -1;
-            contents?.Show(pieces.Count == 0 ? material : null, ml > dryVolume ? ml : 0, capacity);
+            int ml = pot.Volume + change;
+            float snow = pot.Count(VesselContents.Snow) - (float)pot.meltedFraction;
+            if (material == VesselContents.Snow) snow += change;
+            if (snow > 0) contents?.ShowSnow(snow, ml - snow - dryVolume, pot.Capacity);
+            else contents?.Show(pieces.Count == 0 ? material : null, ml > dryVolume ? ml : 0, pot.Capacity);
             Swirl(Surface + transform.forward);
         }
 
@@ -96,8 +100,12 @@ namespace Workerborn
             cookingStatus = pot.Volume > 0 ? pot.HeatStatus(rules, dish, lit) : "";
             int snow = pot.Count(VesselContents.Snow);
             if (snow > 0)
-                contents?.Show(VesselContents.Water, pot.Volume, pot.Capacity, VesselContents.Snow,
-                    (float)snow / (pot.Volume - dryVolume));
+            {
+                int water = pot.Count(VesselContents.Water);
+                cookingStatus = $"눈 {snow:N0} · 물 {water:N0} mL · {cookingStatus}";
+                float remaining = snow - (float)pot.meltedFraction;
+                contents?.ShowSnow(remaining, pot.Volume - remaining - dryVolume, pot.Capacity);
+            }
             else
                 contents?.Show(material, pot.Volume > dryVolume ? pot.Volume : 0, pot.Capacity, dish?.id,
                     dish == null ? 0 : pot.simmerSeconds / dish.secondsAtHeat);

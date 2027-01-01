@@ -190,13 +190,13 @@ namespace Workerborn
             if (cmd.action == CookingAction.Draw && pot.Drawable(rules))
             {
                 // Only the liquid leaves the pot. Whole ingredients stay intact.
-                var mixture = VesselContents.Mix(pot.inputs.Where(i => rules.CanPour(i.id)));
+                var mixture = VesselContents.Mix(pot.inputs.Where(i => pot.Draws(rules, i.id)));
                 if (amount < 1 || amount > mixture.ml) return missing;
                 int seasoning = (int)((long)pot.addedSaltMg * amount / pot.Volume);
                 var portion = mixture.Take(amount);
                 portion.Season(seasoning);
                 if (!Fill(portion)) return noSpace;
-                var solids = pot.inputs.Where(i => !rules.CanPour(i.id));
+                var solids = pot.inputs.Where(i => !pot.Draws(rules, i.id));
                 pot.inputs = solids.Concat(mixture.Portions()).ToArray();
                 pot.addedSaltMg -= seasoning;
                 return null;

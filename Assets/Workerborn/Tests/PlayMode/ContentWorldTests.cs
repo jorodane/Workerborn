@@ -911,14 +911,46 @@ namespace Workerborn.Tests
                     Assert.That(mesh.bounds.size.y, Is.LessThan(.0001f));
                     float full = fill.Surface.y;
                     fill.Show(VesselContents.Water, capacity / 2, capacity);
-                    Assert.That(fill.Surface.y, Is.LessThan(full));
-                    Assert.That(mesh.bounds.extents.x, Is.LessThan(item.VesselProfile.w));
+                    yield return Until(() => fill.Surface.y < full && mesh.bounds.extents.x < item.VesselProfile.w, 2);
                 }
                 else Assert.That(fill.Surface, Is.EqualTo(fill.Rim), id);
                 fill.Show(VesselContents.Water, 0, capacity);
-                Assert.That(renderer.enabled, Is.False, id);
+                yield return Until(() => !renderer.enabled, 2);
             }
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SolidPiecesShrinkAboveRisingLiquidAndDisappearAfterMelting()
+        {
+            var settings = Load<VillageSettings>("Data/RefugeeCampSettings.asset");
+            var item = settings.FindItem(ItemIds.Pot);
+            worldRoot = Object.Instantiate(item.WorldPrefab);
+            var fill = VesselFill.Attach(worldRoot, item, settings.VesselLiquid);
+            var surface = fill.GetComponent<MeshRenderer>();
+            int Chunks() => fill.GetComponentsInChildren<MeshRenderer>().Count(r => r != surface && r.enabled);
+            fill.ShowSnow(300, 0, 2400);
+            var first = fill.transform.GetChild(0);
+            float original = first.localScale.x, bottom = fill.Surface.y;
+            Assert.That(surface.enabled, Is.False);
+            fill.ShowSnow(100, 200, 2400);
+            yield return Until(() => surface.enabled && fill.Surface.y > bottom, 2);
+            Assert.That(first.localScale.x, Is.LessThan(original));
+            Assert.That(Chunks(), Is.GreaterThan(0));
+            fill.Show(VesselContents.Water, 300, 2400);
+            Assert.That(Chunks(), Is.Zero);
+
+            var order = SettlementStory.Chapter(2).Single(o => o.Id == Milestone.MeltCopper);
+            var batch = new StationBatch { index = 1, splitMask = 1 };
+            fill.ShowMetal(new MetalCharge(order, batch, 29, 1), 0);
+            yield return Until(() => !surface.enabled, 2);
+            Assert.That(Chunks(), Is.EqualTo(5));
+            fill.ShowMetal(new MetalCharge(order, batch, 48, 1), 0);
+            yield return Until(() => surface.enabled, 2);
+            Assert.That(Chunks(), Is.EqualTo(2));
+            fill.ShowMetal(new MetalCharge(order, batch, 55, 1), 0);
+            Assert.That(Chunks(), Is.Zero);
+            Assert.That(surface.enabled, Is.True);
         }
 
         private static readonly string[] ReunionResidents = { "campcook", "campwoodcutter", "camphunter" };

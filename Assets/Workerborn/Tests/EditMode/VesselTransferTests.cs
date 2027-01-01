@@ -311,6 +311,27 @@ namespace Workerborn.Tests
         }
 
         [Test]
+        public void LadleSkimsOnlyMeltwaterWhileSnowIsStillThawing()
+        {
+            var s = Station();
+            int tool = Ladle(s);
+            Assert.That(s.TryTransfer(Plan(s, tool, 150), Point), Is.True);
+            Assert.That(Cook(s, CookingAction.Pour, 150, tool), Is.True);
+            s.AdvanceKitchens(2);
+            var pot = s.KitchenAt(Point);
+            Assert.That(pot.PlanTransfer(s.Rules.Kitchen, s.Inventory.Find(tool), false, out var measure, out var id), Is.Null);
+            Assert.That(id, Is.EqualTo(VesselContents.Water));
+            Assert.That(measure.Limit, Is.EqualTo(40));
+            Assert.That(Cook(s, CookingAction.Draw, 41, tool), Is.False);
+            Assert.That(Cook(s, CookingAction.Draw, 40, tool), Is.True);
+            Assert.That(s.Inventory.Find(tool).Condition.contents.id, Is.EqualTo(VesselContents.Water));
+            Assert.That(s.KitchenAt(Point).Count(VesselContents.Snow), Is.EqualTo(110));
+            s.AdvanceKitchens(2);
+            Assert.That(s.KitchenAt(Point).Count(VesselContents.Snow), Is.EqualTo(70));
+            Assert.That(s.KitchenAt(Point).Count(VesselContents.Water), Is.EqualTo(40));
+        }
+
+        [Test]
         public void SnowCanBeMeltedDrawnAndReusedWhilePreviousWorldSnapshotsRemainFrozen()
         {
             var s = Station();
