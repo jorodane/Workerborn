@@ -19,7 +19,10 @@ namespace Workerborn
         internal double SuccessAt { get; private set; } = -5;
         private double phase, heatTime, feedbackUntil, amount;
         private int misses, holding = -1, lastEnd = -1;
-        internal int Value => Order.Game == Craft.Decide ? Pick : Done;
+        internal int LastPart { get; private set; } = -1;
+        internal int Pattern { get; private set; }
+        internal bool Cutting => Order.Id == Milestone.CutCloth;
+        internal int Value => Cutting && Complete ? Order.Goal + Pattern : Order.Game == Craft.Decide ? Pick : Complete ? Done * BatchSize : Done;
 
         internal int WaterOnPole(int before) => Order.Id switch
         {
@@ -27,12 +30,18 @@ namespace Workerborn
             Milestone.Fill or Milestone.Water or Milestone.Reserve => Math.Max(0, before - Measured),
             _ => before
         };
-        internal readonly bool AnvilOnly;
+        internal bool AnvilOnly { get; private set; }
         internal int StrikeLimit => AnvilOnly && !Back ? SideCount : Order.Goal;
 
-        internal Handwork(WorkOrder order, Settlement town = null, StationWork? station = null)
+        internal Handwork(WorkOrder order, Settlement town = null, StationWork? station = null,
+            int rank = 1, bool reducedMotion = false)
         {
             Order = order;
+            Pattern = town?.products.pattern ?? 0;
+            Mastery = new CraftMastery(rank);
+            Trails = Mastery.Trails && !reducedMotion;
+            BatchSize = Math.Max(1, Mastery.Capacity(order, town));
+            BeginTextiles();
             if (AtBench) SetBench(town);
             if (station?.Step.Tool == StationTool.Anvil)
             {
@@ -48,7 +57,7 @@ namespace Workerborn
             Craft.Strike => .28 + .11 * ((Done * 3 + (int)Order.Id) % 5),
             _ => .63
         };
-        internal double Tolerance => Order.Game == Craft.Strike ? .115 + Math.Min(.12, misses * .035) : .15;
+        internal double Tolerance => Order.Game == Craft.Strike ? .115 + Math.Min(.12, misses * .035) + (Mastery.Rank - 1) * .001 : .15;
         internal bool InZone => Math.Abs(Gauge - Target) <= Tolerance;
         internal bool StrikeReady => InZone && Elapsed - SuccessAt >= .24;
         private bool Approaching => (phase % 2 < 1) == (Gauge < Target);
@@ -75,6 +84,8 @@ namespace Workerborn
         internal string Prompt => Order.Game switch
         {
             Craft.Meter => Ready ? "눈금에 맞았다. 마무리하자." : Gauge > 1 ? "조금 넘쳤다. 덜어 내자." : "길게 눌러 채우고 눈금에서 손을 떼자.",
+            Craft.Heat when SpinRunning => "북실이 고르게 감기고 있다.",
+            Craft.Heat when SpinAssist => Mastery.Rank > 50 ? "한 번 누르면 물레가 끝까지 돌아간다." : "길게 누르면 물레의 속도가 일정해진다.",
             Craft.Heat when Order.Id == Milestone.Spin => InZone ? "실이 고르게 뽑힌다. 이 속도를 지키자." : Gauge > Target ? "잠시 손을 떼자." : "물레를 길게 눌러 속도를 높이자.",
             Craft.Heat => InZone ? "적당하다. 이 범위를 지키자." : Gauge > Target ? "손을 떼고 조금 식히자." : "길게 눌러 밝은 구간까지 올리자.",
             Craft.Strike when StrikeReady => "지금 한 번 누르자!",
@@ -104,7 +115,11 @@ namespace Workerborn
             Elapsed += dt;
             HeldTime += holding >= 0 ? dt : 0;
             if (Elapsed >= feedbackUntil) Feedback = null;
-            if (AtBench) { AdvanceBench(dt); return; }
+            if (Changing) { ChangePiece(); return; }
+            ContinueStroke();
+            if (Complete || Changing) return;
+            if (Cutting && Settling) { Complete = Elapsed >= settleAt; return; }
+            if (AtBench && !Cutting) { AdvanceBench(dt); return; }
             switch (Order.Game)
             {
                 case Craft.Meter when holding >= 0:
@@ -121,11 +136,12 @@ namespace Workerborn
                     Gauge = amount;
                     break;
                 case Craft.Heat:
-                    Gauge = Math.Clamp(Gauge + dt * (holding == 0 ? .45 : -.255), 0, 1);
+                    Gauge = SpinRunning ? Move(Gauge, Target, dt * .72) :
+                        Math.Clamp(Gauge + dt * (holding == 0 ? .45 : -.255), 0, 1);
                     if (InZone)
                     {
-                        heatTime += dt;
-                        if ((int)heatTime > Done) Hit();
+                        heatTime += Spinning ? dt / Mastery.Pace : dt;
+                        while (!Complete && (int)heatTime > Done) Hit();
                     }
                     break;
                 case Craft.Strike:
@@ -137,6 +153,10 @@ namespace Workerborn
 
         internal void Release()
         {
+            loomHeld = HoldingReed = false;
+            reedSlide = 0;
+            traceNext = -1;
+            if (Mastery.Rank <= 50) SpinRunning = false;
             holding = -1;
             Pulling = false;
             CarryingShuttle = false;
@@ -145,8 +165,13 @@ namespace Workerborn
 
         internal void Press(int index)
         {
-            if (Complete || index < 0) return;
-            if (AtBench) { PressBench(index); return; }
+            if (Complete || index < 0 || HoldingReed || Settling || Busy && !runningStroke) return;
+            if (Cutting && index is >= 41 and <= 43 && Done == 0)
+            {
+                Pattern = Garment.Cycle(Pattern, index - 40);
+                return;
+            }
+            if (AtBench && !Cutting) { PressBench(index); return; }
             switch (Order.Game)
             {
                 case Craft.Decide:
@@ -157,6 +182,7 @@ namespace Workerborn
                 case Craft.Meter:
                 case Craft.Heat:
                     if (index >= (Order.Game == Craft.Meter ? 2 : 1)) return;
+                    if (SpinAssist) SpinRunning = true;
                     holding = index;
                     break;
                 case Craft.Strike:
@@ -166,18 +192,20 @@ namespace Workerborn
                     break;
                 case Craft.Sow:
                     if (index >= Order.Goal || (Mask & 1 << index) != 0) return;
+                    LastPart = index;
                     Mask |= 1 << index;
                     Hit();
                     break;
                 case Craft.Scrub:
                     if (index > 1) return;
                     if (index == lastEnd) { Hint("반대편 끝을 누르면 한 번으로 센다."); return; }
+                    LastPart = index;
                     if (lastEnd >= 0) Hit();
                     lastEnd = index;
                     break;
                 case Craft.Gather:
                 case Craft.Weave:
-                    if (Next == index) Hit();
+                    if (Next == index) { LastPart = index; Hit(); }
                     else Hint(Order.Game == Craft.Gather ? "두 겹의 테를 찾아보자." : Prompt);
                     break;
             }
@@ -196,7 +224,8 @@ namespace Workerborn
             SuccessAt = Elapsed;
             Feedback = null;
             Done++;
-            Complete = Done >= Order.Goal;
+            if (Done >= Order.Goal) FinishPiece(Cutting ? StrokeTime : 0);
+            else if (Order.Game is Craft.Strike or Craft.Gather or Craft.Sow or Craft.Scrub or Craft.Weave) Chain();
         }
 
         private void Hint(string message)

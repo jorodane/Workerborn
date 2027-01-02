@@ -604,7 +604,7 @@ namespace Workerborn.Tests
             return s;
         }
 
-        private static VillageState MarketTown() => OpenMarkets(4);
+        internal static VillageState MarketTown() => OpenMarkets(4);
 
         [Test]
         public void MajungbulNamesTheClearingFromTheThirdGeneration()
@@ -1859,6 +1859,7 @@ namespace Workerborn.Tests
             Assert.That(s.TryProposeEraGoal("leader") && s.TryAdvanceEra(), Is.True);
             ReceiveAndIncarnate(s);
             s.Town.step = Array.FindIndex(SettlementStory.Chapter(2), o => o.Id == metal);
+            s.Town.products = WorkshopProducts.AtStep(s.Town);
             return s;
         }
 
@@ -2045,6 +2046,7 @@ namespace Workerborn.Tests
         {
             var s = NewTown();
             s.Town.step = Array.FindIndex(SettlementStory.Chapter(1), o => o.Id == Milestone.Coal);
+            s.Town.products = WorkshopProducts.AtStep(s.Town);
             s.Town.food = 6;
             s.Town.grain = 2;
             s.Town.water = 1000;
@@ -2077,6 +2079,7 @@ namespace Workerborn.Tests
         {
             var s = NewTown();
             s.Town.step = Array.FindIndex(SettlementStory.Chapter(1), o => o.Id == Milestone.Cook);
+            s.Town.products = WorkshopProducts.AtStep(s.Town);
             var order = s.NextWork;
             var point = s.WorkPoint(order.Site);
             var save = s.Export();
@@ -2211,8 +2214,11 @@ namespace Workerborn.Tests
                             case Craft.Heat:
                                 if (play.Gauge < play.Target) play.Press(0); else play.Release();
                                 break;
-                            case Craft.Loom: play.Press(0); play.Slide(play.Done%2==0 ? 1200 : 80); break;
-                            case Craft.Stitch: if (play.Done < order.Goal) play.Press(play.Done); break;
+                            case Craft.Loom:
+                            case Craft.Stitch:
+                                play.Press(TextileAction(play));
+                                play.Release();
+                                break;
                             case Craft.Hone: play.Press(timeout / 9 % 2); break;
                             case Craft.Smelt:
                             case Craft.Hammer:
@@ -2342,9 +2348,28 @@ namespace Workerborn.Tests
             else if (play.HammerTime) play.Press(play.Done);
         }
 
-        private static Handwork BenchOrder(Milestone id) => new(Enumerable.Range(1, 3)
+        private static int TextileAction(Handwork work) => work.Step switch
+        {
+            TextileStep.Pedal => Handwork.Treadle,
+            TextileStep.Throw => Handwork.ShuttleGoal,
+            TextileStep.Beat => Handwork.ReedIn,
+            TextileStep.Return => Handwork.ReedOut,
+            TextileStep.Thread => Handwork.Eye,
+            TextileStep.Knot => Handwork.Tie,
+            TextileStep.Pierce => work.Done,
+            TextileStep.Pull => Handwork.DrawThread,
+            _ => -1
+        };
+
+        private static void SettleMotion(Handwork work)
+        {
+            for (int i = 0; i < 30 && work.TextileMoving; i++) work.Advance(.05);
+            Assert.That(work.TextileMoving, Is.False);
+        }
+
+        private static Handwork BenchOrder(Milestone id, int rank = 1) => new(Enumerable.Range(1, 3)
             .SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs)
-                .Append(SettlementStory.WeaveStrap).Append(SettlementStory.MendStrap).Single(o => o.Id == id));
+                .Append(SettlementStory.WeaveStrap).Append(SettlementStory.MendStrap).Single(o => o.Id == id), rank: rank);
 
         [Test]
         public void TinFlowsBeforeCopperAndAStoppedPourCanBeResumed()
@@ -2406,7 +2431,7 @@ namespace Workerborn.Tests
             var town = Settlement.Start(3, null, 0);
             foreach (var id in new[] { Milestone.Sew, Milestone.Cast })
             {
-                var task = BenchOrder(id);
+                var task = BenchOrder(id, id == Milestone.Sew ? 21 : 1);
                 int focus = -1;
                 for (int i = 0; i < task.Order.Goal; ++i)
                 {
@@ -2417,6 +2442,7 @@ namespace Workerborn.Tests
                     Assert.That(focus, Is.EqualTo(i), id.ToString());
                     task.Press(focus);
                     task.Release();
+                    SettleMotion(task);
                 }
                 Assert.That(task.Settling, Is.True);
                 board.Draw(task, town, focus);
@@ -2499,7 +2525,7 @@ namespace Workerborn.Tests
             foreach(var o in Enumerable.Range(1,3).SelectMany(SettlementStory.Chapter).Concat(SettlementStory.Jobs)
                 .Append(SettlementStory.WeaveStrap).Append(SettlementStory.MendStrap))
             {
-                var t=new Handwork(o,town);
+                var t=new Handwork(o,town,rank:21);
                 if (!t.AtBench) continue;
                 mesh.Draw(t);
                 Assert.That(mesh.Points.Count,Is.EqualTo(mesh.Colours.Count*3),o.Title);
@@ -2513,7 +2539,7 @@ namespace Workerborn.Tests
                     var hole=t.Hole(i);
                     Assert.That(board.At(hole.x,hole.y), Is.EqualTo(i));
                     t.Press(i);
-                    t.Advance(.1);
+                    SettleMotion(t);
                 }
                 Assert.That(t.Done,Is.EqualTo(o.Goal));
             }
@@ -2552,8 +2578,8 @@ namespace Workerborn.Tests
                         Craft.Scrub => Math.Max(0, t.Next),
                         Craft.Heat => t.Gauge < t.Target ? 0 : -1,
                         Craft.Strike => t.StrikeReady ? 0 : -1,
-                        Craft.Loom => Handwork.ShuttleGoal,
-                        Craft.Sow or Craft.Stitch => t.Done,
+                        Craft.Loom or Craft.Stitch => TextileAction(t),
+                        Craft.Sow => t.Done,
                         Craft.Smelt when !t.Loaded => t.Left < t.WantedCopper ? Handwork.Copper : Handwork.Tin,
                         Craft.Smelt when t.Poured >= 1 => -1,
                         Craft.Smelt when t.CanPour => Handwork.Mould,
@@ -2651,7 +2677,7 @@ namespace Workerborn.Tests
         {
             var town = Settlement.Start(3, null, 0);
             var board = new HandworkLayout();
-            var t = BenchOrder(Milestone.Weave);
+            var t = BenchOrder(Milestone.Weave, 21);
             board.Draw(t, town, -1);
             t.Press(board.At(t.ShuttleX, t.WeftY));
             t.Slide(t.DestinationX - 50);
@@ -2660,12 +2686,16 @@ namespace Workerborn.Tests
             board.Draw(t, town, -1);
             t.Press(board.At(t.DestinationX, t.WeftY));
             t.Slide(t.DestinationX);
+            Assert.That(t.Done, Is.Zero);
+            SettleMotion(t);
             Assert.That(t.Done, Is.EqualTo(1));
             board.Draw(t, town, -1);
             t.Press(board.At(t.ShuttleX, t.WeftY));
             t.Slide(float.NaN);
             Assert.That(float.IsFinite(t.ShuttleX), Is.True);
             t.Slide(t.DestinationX);
+            Assert.That(t.Done, Is.EqualTo(1));
+            SettleMotion(t);
             Assert.That(t.Done, Is.EqualTo(2));
             board.Draw(t, town, -1, "중단");
             Assert.That(board.Cycle(-1, 1), Is.EqualTo(-1));
@@ -2707,7 +2737,7 @@ namespace Workerborn.Tests
             var drawing = new BenchDrawing();
             foreach (var id in new[] { Milestone.Weave, Milestone.WeaveStrap, Milestone.Sew, Milestone.Cast, Milestone.Sharpen })
             {
-                var t = BenchOrder(id);
+                var t = BenchOrder(id, 21);
                 Assert.That(drawing.Draw(t), Is.True);
                 t.Advance(.05);
                 Assert.That(drawing.Draw(t), Is.False, id.ToString());
@@ -2721,6 +2751,8 @@ namespace Workerborn.Tests
                 Assert.That(drawing.Draw(t), Is.True);
                 if (t.Stitching)
                 {
+                    SettleMotion(t);
+                    Assert.That(drawing.Draw(t), Is.True);
                     t.MoveThread(580, 373);
                     Assert.That(drawing.Draw(t), Is.True);
                     t.Release();
@@ -2729,10 +2761,13 @@ namespace Workerborn.Tests
                 if (t.Weaving)
                 {
                     t.Release();
-                    while (t.Done < t.Order.Goal)
+                    for (int row = 0; row < t.Order.Goal; row++)
                     {
                         t.Press(Handwork.ShuttleGoal);
                         t.Advance(.1);
+                        Assert.That(drawing.Draw(t), Is.True);
+                        SettleMotion(t);
+                        Assert.That(t.Done, Is.EqualTo(row+1));
                         Assert.That(drawing.Draw(t), Is.True);
                     }
                 }

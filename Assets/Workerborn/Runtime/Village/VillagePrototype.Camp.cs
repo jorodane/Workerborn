@@ -399,6 +399,22 @@ namespace Workerborn
             else PerformWorld(CampaignAction.HelpCamp, "dinner");
         }
 
+        internal Transform ServingBoard()
+        {
+            var tray = new GameObject("손질한 재료").transform;
+            Piece(tray, Vector3.down * .022f, new Vector3(.78f, .044f, .49f), Timber);
+            Piece(tray, new Vector3(-.47f,-.022f,0), new Vector3(.19f,.04f,.12f), Leather);
+            foreach (float z in new[] { -.226f, .226f })
+                Piece(tray, new Vector3(0,.002f,z), new Vector3(.78f,.015f,.012f), Leather);
+            return tray;
+        }
+
+        private Transform spareKnife;
+        internal void ShowBoardKnife(bool active)
+        {
+            if (spareKnife != null) spareKnife.gameObject.SetActive(active);
+        }
+
         internal Transform BoardKnife(Transform parent)
         {
             var grip = Node(parent, "Knife edge", parent.position);
@@ -407,13 +423,13 @@ namespace Workerborn
             return grip;
         }
 
-        internal BoardSlices BoardIngredient(Transform parent, string id)
+        internal BoardSlices BoardIngredient(Transform parent, string id, bool boiled = false)
         {
             var root = Node(parent, "Ingredient", parent.TransformPoint(0, .875f, 0));
             bool meat = id == CampProjects.Meat;
             var sample = root.gameObject.AddComponent<BoardSlices>();
-            sample.Begin(meat, Paint(meat ? new Color(.57f, .13f, .10f) : Leather),
-                Paint(meat ? new Color(.98f, .54f, .42f) : new Color(.97f, .86f, .66f)));
+            sample.Begin(meat, Paint(boiled ? new Color(.52f,.3f,.16f) : meat ? new Color(.57f, .13f, .10f) : Leather),
+                Paint(boiled ? new Color(.78f,.58f,.44f) : meat ? new Color(.98f, .54f, .42f) : new Color(.97f, .86f, .66f)));
             return sample;
         }
 
@@ -434,7 +450,7 @@ namespace Workerborn
             var prep = Node(campWorks, "Cutting table", CampPoint(3, -3.7f));
             Prop(settings.campTable, prep, Vector3.zero, .8f);
             Piece(prep, Vector3.up * .83f, new Vector3(.84f, .08f, .54f), CanvasCloth);
-            Prop(settings.campKnife, prep, new Vector3(.25f, .89f, .1f), .12f);
+            spareKnife = Prop(settings.campKnife, prep, new Vector3(.25f, .89f, .1f), .12f);
             chopping = Spot(prep, "도마", "재료 썰기", OpenBoard);
             bool moved = plan.courses >= 3 || plan.courses == 2 && !plan.relocate;
             var table = moved ? Installed(14) : Node(campWorks, "Dinner table", CampPoint(6, 1));

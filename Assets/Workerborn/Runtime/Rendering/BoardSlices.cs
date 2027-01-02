@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Workerborn
 {
-    // Sections share the same left-to-right coordinate as the knife. Only
+    // Sections share the same right-to-left coordinate as the knife. Only
     // the uncut remainder is split again; older pieces keep their own mesh.
     internal sealed class BoardSlices : MonoBehaviour
     {
@@ -26,11 +26,11 @@ namespace Workerborn
         {
             if (percent - boundary < 5 || percent > 95) return;
             Discard(remainder);
-            var piece = Portion(boundary, percent);
+            var piece = Portion(100 - percent, 100 - boundary);
             pieces.Push((boundary, piece));
-            piece.transform.localPosition = new Vector3(-.004f, 0, .008f * Mathf.Sin(percent));
+            piece.transform.localPosition = new Vector3(.004f, 0, .008f * Mathf.Sin(percent));
             boundary = percent;
-            remainder = Portion(percent, 100);
+            remainder = Portion(0, 100 - percent);
         }
 
         internal void Undo()
@@ -40,7 +40,7 @@ namespace Workerborn
             Discard(remainder);
             Discard(last.piece);
             boundary = last.start;
-            remainder = Portion(boundary, 100);
+            remainder = Portion(0, 100 - boundary);
         }
 
         private void Discard(GameObject piece)
@@ -94,6 +94,41 @@ namespace Workerborn
             part.AddComponent<MeshFilter>().sharedMesh = mesh;
             part.AddComponent<MeshRenderer>().sharedMaterials = new[] { outside, inside };
             return part;
+        }
+
+        private Transform[] portions;
+
+        internal void LoadTray(CutIngredient cut)
+        {
+            Discard(remainder);
+            portions = new Transform[cut.percentages.Length];
+            int edge = 100;
+            for (int i = 0; i < portions.Length; i++)
+            {
+                int left = edge - cut.percentages[i];
+                portions[i] = Portion(left, edge).transform;
+                edge = left;
+            }
+        }
+
+        internal void Slide(CutIngredient cut, float percent, float drop, Vector3 surface)
+        {
+            for (int i = 0; i < portions.Length; i++)
+            {
+                var part = portions[i];
+                part.gameObject.SetActive(i >= cut.next);
+                if (i < cut.next) continue;
+                float x = .0072f * percent;
+                var position = Vector3.right * x;
+                if (i == cut.next && drop > 0)
+                {
+                    float centre = (.5f - (cut.Offset + cut.percentages[i] * .5f) * .01f) * .72f;
+                    var end = transform.InverseTransformPoint(surface);
+                    position += new Vector3((end.x - centre - x) * drop,
+                        end.y * drop * drop + .13f * drop * (1 - drop), end.z * drop);
+                }
+                part.localPosition = position;
+            }
         }
 
         private void OnDestroy()

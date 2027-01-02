@@ -28,6 +28,34 @@ namespace Workerborn
         internal readonly List<Mark> Art = new(96);
         private readonly List<(int id, float x, float y, float w, float h)> taps = new();
         private int hover = -1;
+        internal readonly (float x,float y)[] Locations = new (float,float)[16];
+        internal int LocationCount;
+
+        private void WorldActions(Handwork task,bool cue)
+        {
+            var craft = task.Order.Game;
+            for(int i=0; i<LocationCount; i++)
+            {
+                var (x,y) = Locations[i];
+                bool placed = craft==Craft.Sow && (task.Mask & 1<<i)!=0;
+                bool next = craft switch
+                {
+                    Craft.Gather => task.Next==i, Craft.Strike => cue, Craft.Sow => !placed,
+                    Craft.Weave or Craft.Scrub => task.Next<0 || task.Next==i, _ => true
+                };
+                float r = LocationCount>5 ? 21 : LocationCount>2 ? 25 : 34;
+                if (placed) continue;
+                uint color=next ? hover==i || pressed==i ? Sea : Gold : Paper;
+                Shape(Ink.Rim,x-r-2,y-r-2,2*r+4,2*r+4,Navy);
+                Shape(Ink.Rim,x-r,y-r,2*r,2*r,color);
+                if(next && craft is Craft.Gather or Craft.Strike or Craft.Scrub or Craft.Weave)
+                    Shape(Ink.Rim,x-r-6,y-r-6,2*r+12,2*r+12,color);
+                if(craft is Craft.Scrub or Craft.Weave)
+                    Text(i==0?"‹":"›",x-17,y-26,34,48,34,color);
+                if (!task.Busy) Action(i,x-r-4,y-r-4,2*r+8,2*r+8);
+            }
+        }
+
         internal int At(float x, float y)
         {
             foreach (var zone in taps)
@@ -66,7 +94,7 @@ namespace Workerborn
 
         private int pressed = -1;
         private Craft craft;
-        private bool pad, previousHeld, nextHeld, actionHeld, canPour;
+        private bool pad, previousHeld, nextHeld, actionHeld, canPour, holdLoom, autoSpin;
         private string cancelKey = "Esc";
 
         internal void Controls(bool gamepad, int down, bool prior, bool next, bool action, string cancel)
@@ -138,7 +166,8 @@ namespace Workerborn
             int target = focus < 0 && !multiple ? SingleAction : focus;
             bool hold = craft switch
             {
-                Craft.Heat => true,
+                Craft.Heat => !autoSpin,
+                Craft.Loom => holdLoom,
                 Craft.Meter => target != Finish,
                 Craft.Smelt or Craft.Temper or Craft.Hammer => target == Handwork.Wind || target == Handwork.Mould && canPour,
                 _ => false
@@ -221,7 +250,10 @@ namespace Workerborn
             Shape(Ink.Inset, x + 15, 35, 76, 76, White);
             Icon(order.Icon, x + 23, 43, 60);
             Text(order.Title, left, 24, 460, 34, 24, Gold, -1);
-            Text(Settlement.Name(order.Site) + "   ·   " + order.Speaker, right - 275, 25, 275, 32, 16, Sea, 1);
+            string handoff = order.Id is Milestone.Forge or Milestone.Sharpen ?
+                (task.Axe ? "도끼날" : "낫날") + (task.Honing ? " → 연마" : " → 담금질") :
+                WorkshopProducts.Handoff(order.Id);
+            Text(handoff ?? (Settlement.Name(order.Site) + "   ·   " + order.Speaker), right - 275, 25, 275, 32, 16, Sea, 1);
             Bar(left, 61, right - left, 1, Brass);
             Text(order.Line, left, 65, right - left, 57, 17, Paper, -1);
             if (!task.AtBench)
@@ -301,10 +333,13 @@ namespace Workerborn
             var o = task.Order;
             var mode = o.Game;
             craft = mode;
+            holdLoom = task.CanHoldLoom;
+            autoSpin = task.SpinAssist && task.Mastery.Rank > 50;
             canPour = task.Casting && task.CanPour;
             bool choice = mode == Craft.Decide;
             string blocked = disabledReason ?? town.Blocked(o);
             Heading(task, town);
+            WorkshopStatus(task);
             if (task.AtBench) { Bench(task, blocked); return; }
             Stocks(town, task);
             if (choice)
@@ -361,9 +396,18 @@ namespace Workerborn
             }
             else Segments(x, y + 4, w, o.Goal, task.Fraction);
             string feedback = cue ? null : task.Feedback;
-            Text(blocked ?? feedback ?? task.Prompt, x, 655, w, 28, 17,
-                blocked != null || feedback != null ? 0xffaf86ff : task.Ready || cue ? Sea : Muted);
+            string prompt = task.Changing ? "다음 묶음을 준비하고 있다." :
+                task.Busy ? "동작을 이어 가고 있다." : task.Prompt;
+            Text(blocked ?? feedback ?? prompt, x, 655, w, 28, 17,
+                blocked != null || feedback != null ? 0xffaf86ff : task.Busy ? Gold : task.Ready || cue ? Sea : Muted);
             if (blocked != null) return;
+            if (LocationCount>0)
+            {
+                WorldActions(task,cue);
+                return;
+            }
+            // Keep the targets visible during a run, but out of the focus order.
+            int Target(int id) => task.Busy ? -1 : id;
             switch (mode)
             {
                 case Craft.Meter:
@@ -380,7 +424,7 @@ namespace Workerborn
                         bool filled = mode == Craft.Sow && !next;
                         float cx = 640 + (i - (count - 1) * .5f) * 100;
                         float cy = 434 + (Math.Abs(cx - 640) * .13f);
-                        Bubble(filled ? -1 : i, cx, cy, 74, o.Icon, null, next);
+                        Bubble(filled ? -1 : Target(i), cx, cy, 74, o.Icon, null, next);
                         if (next && mode == Craft.Gather)
                             Shape(Ink.Rim, cx - 46, cy - 46, 92, 92, Gold);
                         if (mode == Craft.Sow)
@@ -394,11 +438,13 @@ namespace Workerborn
                 case Craft.Weave:
                     Bar(505, 456, 270, 4, Shadow);
                     for (int i = 0; i < 2; i++)
-                        Bubble(i, 505 + i * 270, 458, 82, null, task.Next == i ? "다음" : null,
+                        Bubble(Target(i), 505 + i * 270, 458, 82, null, task.Next == i ? "다음" : null,
                             task.Next < 0 || task.Next == i, i == 0 ? "‹" : "›");
                     break;
                 default:
-                    Bubble(0, 1008, 458, 98, o.Icon, mode == Craft.Heat ? "길게 누르기" : cue ? "지금!" : "한 번 치기", mode == Craft.Heat || cue);
+                    string label = task.Busy ? "연속 작업" : mode == Craft.Heat ? autoSpin ? "물레 돌리기" : "길게 누르기" :
+                        cue ? "지금!" : "한 번 치기";
+                    Bubble(Target(0), 1008, 458, 98, o.Icon, label, task.Busy || mode == Craft.Heat || cue);
                     break;
             }
         }

@@ -35,7 +35,7 @@ namespace Workerborn
             for(int i=0;i<t.Left/3;i++) Charge(i,t.Left/3,true);
             for(int i=0;i<t.Right;i++) Charge(i,t.Right,false);
             float fill=(float)t.Poured;
-            var gate = Mould(t, fill, Hot(hue,t.IngotTemperature));
+            var gate = Mould(t.Order.Id == Milestone.Bronze, fill, Hot(hue,t.IngotTemperature));
             if(tilt>=.82f && t.CanPour && t.Pressed(Handwork.Mould))
             {
                 var mouth=lip.Add(108,2,3);
@@ -141,7 +141,19 @@ namespace Workerborn
                 Cord(Handle(i*PI/18),Handle((i+1)*PI/18),6,i>=4 && i<14 ? 0x8c5741u : iron,8);
         }
 
-        private V Mould(Handwork t, float fill, uint cast)
+        internal void DrawMould(bool tap, float fill, uint color)
+        {
+            Points.Clear(); Colours.Clear();
+            Mould(tap, fill, color);
+        }
+
+        internal void FinishedTap()
+        {
+            Points.Clear(); Colours.Clear();
+            TapBlank(4);
+        }
+
+        private V Mould(bool tap, float fill, uint cast)
         {
             var box = new V(893,385,36);
             Bar(box,176,65,0x704439);
@@ -159,7 +171,6 @@ namespace Workerborn
                 }
             }
             var gate = new V(747,385,45);
-            bool tap = t.Order.Id == Milestone.Bronze;
             V At(float u,float v,float rise) => Up(gate.Add(292*u, v*(tap ? Handwork.TapRadius(u) : 28)),rise);
             for(int i=0;i<64;i++)
             {
@@ -238,7 +249,7 @@ namespace Workerborn
                 Cord(Up(p,5).Add(-24,side*32),Up(p,5).Add(24,side*32),1,0x59656e,4);
         }
 
-        private void TapBlank(Handwork t)
+        private void TapBlank(int trimmed)
         {
             const uint bronze=0xba6935;
             var start=new V(465,358,376);
@@ -267,11 +278,11 @@ namespace Workerborn
             Band(Up(boss,9),18,16,Up(boss,10),13,11,Brass,24);
             Disk(Up(boss,9),13,11,0x562e25);
             Disk(Up(boss,10),9,8,0x392626);
-            for (int i=0;i<t.Order.Goal;i++)
+            for (int i=0;i<4;i++)
             {
                 var gate=Handwork.TapGate(i);
                 var root=new V(gate.x,gate.root,start.h+3);
-                if (i<t.Done)
+                if (i<trimmed)
                 {
                     Cord(root,root.Add(0,i%2==0?-6:6),4,0xf6be7a,8,.82f);
                     continue;

@@ -91,7 +91,7 @@ namespace Workerborn
                 bool shelter = page == VillageQuestPage.CampShelter;
                 description.text = QuestProgress.TitleFor(s,page,null) + "\n\n" + (shelter ?
                     "천을 펼치고 기둥을 세우자. 침낭과 짐은 바닥에, 등잔은 탁자에, 외투는 벽에 놓자.\n\n자재를 고른 뒤 Q와 E로 돌리고 좌클릭으로 놓는다." :
-                    "상자에서 재료를 꺼내 도마에서 왼쪽부터 썰자. 솥에 한 조각씩 넣고 물 300 mL와 함께 끓이자. 한 그릇을 식탁에 올린 뒤 니브와 동선을 살펴보자.");
+                    "상자에서 재료를 꺼내 도마에서 오른쪽부터 썰자. 솥 쪽으로 밀어 넣고 물 300 mL와 함께 끓이자. 한 그릇을 식탁에 올린 뒤 니브와 동선을 살펴보자.");
                 objectives.text = shelter ? s.Camp.Built ? "완료" : s.Camp.barracks ? s.Camp.Furnishing : "모이라와 이야기하기" : s.KitchenGoal();
                 rewards.text = "";
                 return;

@@ -215,8 +215,11 @@ namespace Workerborn
             RefreshEquipmentVisuals();
         }
 
-        internal void DressResident(IReadOnlyDictionary<EquipmentSlot, string> clothing, VillageSettings settings)
+        private EquipmentCondition residentShirt;
+        internal void DressResident(IReadOnlyDictionary<EquipmentSlot, string> clothing, VillageSettings settings,
+            EquipmentCondition shirt = default)
         {
+            residentShirt = shirt;
             residentClothing = clothing;
             equipmentSettings = settings;
             RefreshEquipmentVisuals();
@@ -244,7 +247,8 @@ namespace Workerborn
                 equipmentVisuals.SetMealInHand(mealInHand);
             }
             equipmentVisuals.Show(VisibleEquipment, slot => previewEquipment == null &&
-                equipmentState?.Equipment.ContainsKey(slot) == true ? equipmentState.EquippedCondition(slot) : default, CurrentLook, deformation);
+                equipmentState?.Equipment.ContainsKey(slot) == true ? equipmentState.EquippedCondition(slot) :
+                slot == EquipmentSlot.Body && residentClothing != null && previewEquipment == null ? residentShirt : default, CurrentLook, deformation);
         }
 
         public void SetPortraitLayer(bool portrait)

@@ -180,6 +180,7 @@ namespace Workerborn
             seatPosition = avatar.hasSeat ? new Vector3(avatar.seatX, avatar.seatY, avatar.seatZ) : destination;
             IsUsingMountAttack = avatar.motion == (int)WorkerMotion.Work;
             PresentWork(avatar);
+            WorkshopMotion(avatar);
             animationDriver?.SetAction(avatar.motion);
             animationDriver?.SampleStandingTurn(avatar.standingTurnAngle, avatar.standingTurnProgress);
             animationDriver?.SetOvereating(avatar.overeating);
@@ -196,6 +197,64 @@ namespace Workerborn
             animationDriver?.PresentEmote(avatar.emote, settings.ConversationClip((ConversationGesture)avatar.emote.gesture));
             jumpOffset = animationDriver?.Gesture != WorkerGesture.Jump && float.IsFinite(avatar.jumpOffset)
                 ? Mathf.Clamp(avatar.jumpOffset, 0f, .6f) : 0f;
+        }
+
+        private Handwork observed;
+        private int observedBatch;
+
+        private void LeaveBench()
+        {
+            if (observed == null) return;
+            var site = observed.Order.Site;
+            observed = null;
+            if (animationDriver != null) animationDriver.SetWorkshopClip(null);
+            if (game != null && game.State?.TownActive == true && game.Hud?.LocalSite != site)
+            {
+                game.RestBenches(site);
+                game.ShowTouch(null,site);
+            }
+        }
+
+        private void WorkshopMotion(SessionAvatar avatar)
+        {
+            var p = avatar.workshop;
+            if (p?.active != true || game == null || animationDriver == null || game.State?.TownActive != true ||
+                !p.Near(game.State.Town,game.State.Rules.CampJoinPoint ?? (155f,-216f),new FirePoint(avatar.x,avatar.z)) ||
+                game.State.WorkAt((WorkSite)p.site) is not WorkOrder order || (int)order.Id != p.job ||
+                order.Game is Craft.Decide or Craft.Service or Craft.Notebook)
+            {
+                LeaveBench();
+                return;
+            }
+            var station = order.Steps.Length > 0 ? game.State.Station(order) : (StationWork?)null;
+            if (station.HasValue && station.Value.Step.Action != StationAction.Hand)
+            {
+                LeaveBench();
+                return;
+            }
+            if (observed?.Order.Id != order.Id || observedBatch != (station?.Batch.index ?? 0))
+            {
+                LeaveBench();
+                observed = new Handwork(order,game.State.Town,station);
+                observedBatch = station?.Batch.index ?? 0;
+            }
+            observed.Present(p);
+            if (settings.Actions != null)
+            {
+                var (clip, phase) = settings.Actions.AtStation(observed,settings.Timber);
+                animationDriver.SetWorkshopClip(clip,phase);
+            }
+            if (!observed.AtBench)
+            {
+                if (game.Hud?.LocalSite != order.Site) game.ShowTouch(observed,order.Site);
+                animationDriver.GuideHand(game.Contact(observed));
+                return;
+            }
+            if (game.Workbench(order.Site) is not WorkshopScene view) return;
+            animationDriver.GuideHand(view.Grip(observed));
+            if (game.Hud?.LocalSite == order.Site) return;
+            view.gameObject.SetActive(true);
+            view.Draw(observed);
         }
 
         private void PresentWork(SessionAvatar avatar)
@@ -306,6 +365,7 @@ namespace Workerborn
 
         private void OnDestroy()
         {
+            LeaveBench();
             equipmentVisuals?.Dispose();
             if (label != null)
                 Destroy(label.gameObject);

@@ -311,6 +311,7 @@ namespace Workerborn
                 standingTurnAngle = animation.StandingTurnAngle, standingTurnProgress = animation.StandingTurnProgress,
                 timberSwing = (int)worker.CurrentTimberSwing, timberProgress = worker.CurrentTimberProgress,
                 punchVariant = worker.PunchVariant,
+                workshop = hud != null ? hud.WorkshopSample : null,
                 workTarget = worker.PresentedWorkTarget, workPhase = worker.HarvestProgress,
                 hasCast = cast.HasValue, castX = aim.x, castY = aim.y, castZ = aim.z,
                 luckyStep = worker.LuckyStepSerial, luckyTarget = worker.LuckyWorkTarget,

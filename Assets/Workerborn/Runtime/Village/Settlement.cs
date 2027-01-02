@@ -6,7 +6,7 @@ namespace Workerborn
     // The workshop stores are shared, including the two buckets on the carrying pole.
     // Copy the market before changing a published world snapshot.
     [Serializable]
-    public sealed class Settlement
+    public sealed partial class Settlement
     {
         // Unity may materialise empty nested records in old saves. Shop state is active from the fifth generation.
         public MarketState shops;
@@ -70,7 +70,7 @@ namespace Workerborn
         internal int Count => SettlementStory.Chapter(era).Length;
         internal bool Finished => step == Count;
         internal bool Working => food > 0;
-        internal bool Valid => supply.Valid(era) && fabric is >= 0 and <= 12 && sharpened is >= 0 and <= 3 && era is >= 1 and <= 6 && alarms is >= 0 and <= 999 && (era < 4 || market?.Valid == true) &&
+        internal bool Valid => products.Valid && supply.Valid(era) && fabric is >= 0 and <= 12 && sharpened is >= 0 and <= 3 && era is >= 1 and <= 6 && alarms is >= 0 and <= 999 && (era < 4 || market?.Valid == true) &&
             step >= 0 && step <= Count && StationBatch.Valid(batches, era) && tools is >= 0 and <= 3 &&
             colour is >= 0 and <= 2 && food is >= 0 and <= 60 && wood is >= 0 and <= 60 &&
             water is >= 0 and <= 30000 && carried is >= 0 and <= 10000 && grain is >= 0 and <= 60 &&
@@ -80,7 +80,10 @@ namespace Workerborn
         internal static Settlement Start(int era, Settlement old, double now) => new()
         {
             // Site choice and personal memories survive. Supplies and tools belong to this era only.
-            era = era, mineSide = old?.mineSide == true, fedCook = old?.fedCook == true,
+            products = old != null && old.products.Has(Product.Delivered)
+                ? new WorkshopProducts { version = 1, pattern = old.products.pattern, dye = old.products.dye,
+                    lots = 1L << ((int)Product.Delivered-1) }
+                : new WorkshopProducts { version = 1 }, era = era, mineSide = old?.mineSide == true, fedCook = old?.fedCook == true,
             shops = era >= 4 ? MarketState.Open(now) : null,
             roadside = old?.roadside == true, fabric = era >= 4 ? 5 : 0,
             food = era is 2 or >= 4 ? 24 : 0, wood = era is 2 or >= 4 ? 16 : 0, grain = era is 2 or >= 4 ? 14 : 0,
@@ -144,7 +147,7 @@ namespace Workerborn
                         "덫에 토끼가 걸렸어. 잘게 찢어 넣었으니 국물이 우러날 때까지 불 좀 봐 줘.", o.Verb, o.Goal);
                 case Milestone.Dry when indoor:
                     return new(o.Id, o.Site, o.Game, o.Icon, "남은 온기", "세라",
-                        "난롯가에 널어 둔 담요 좀 만져 봐. 아직 따뜻하지? 옷도 이걸로 감싸 물기를 빼자.", o.Verb, Math.Max(2, o.Goal - 2));
+                        "난롯가에 널어 둔 담요 좀 만져 봐. 아직 따뜻하지? 원단도 이걸로 감싸 물기를 빼자.", o.Verb, Math.Max(2, o.Goal - 2));
                 case Milestone.Dinner when missed:
                     return new(o.Id, o.Site, o.Game, o.Icon, o.Title, "니브",
                         "이제는 아무도 빈속으로 잠들지 않아도 돼. 자, 뜨거울 때 먹어.", o.Verb);
@@ -215,7 +218,9 @@ namespace Workerborn
                     case Milestone.RestoreMeal when !Finished: continue;
                     case Milestone.ExtraTool when era != 2 || !Past(Milestone.Equip) || tools == 3: continue;
                     case Milestone.DyeAgain when !Past(Milestone.Deliver): continue;
-                    case Milestone.Mending when !Past(Milestone.Sew): continue;
+                    case Milestone.WeaveRoll when era < 3 || era == 3 && !Past(Milestone.Weave): continue;
+                    case Milestone.HoneTools when era < 3: continue;
+                    case Milestone.Mending when era < 3 || era == 3 && !Past(Milestone.Sew): continue;
                     case Milestone.TopUp when era == 1 && !Past(Milestone.Reserve) || era == 3 && !Past(Milestone.Flush): continue;
                 }
                 return job;
@@ -236,6 +241,9 @@ namespace Workerborn
             Milestone.RestoreMeal when cannotEat => "지금은 더 먹을 수 없다.",
             Milestone.Bake when Batch(order.Id).index == 0 && (grain < 2 || water < 1000 || wood < 1) => "곡식 두 줌, 물 1 L와 장작 한 개가 필요하다.",
             Milestone.Forage or Milestone.Bake when food >= 60 => "식량 선반이 가득 찼다.",
+            Milestone.WeaveRoll when fabric >= 12 => "옷감 선반이 가득 찼다.",
+            Milestone.HoneTools when sharpened >= 3 => "연장을 모두 갈았다.",
+            Milestone.Mending when mended >= 9999 => "맡겨 둔 옷을 모두 기웠다.",
             Milestone.Chop when wood >= 60 => "장작 놓을 자리가 없다.",
             Milestone.TopUp when water >= 30000 => "물독이 가득 찼다.",
             _ => null
@@ -318,6 +326,8 @@ namespace Workerborn
                     food = Math.Min(60, food + 12);
                     if (Batch(order.Id).index == 0) { grain -= 2; water -= 1000; wood--; }
                     break;
+                case Milestone.WeaveRoll: fabric = Math.Min(12, fabric + 1); return $"옷감 선반에 {fabric}필을 채웠다.";
+                case Milestone.HoneTools: sharpened = Math.Min(3, sharpened + 1); return $"갈아 둔 연장이 {sharpened}자루다.";
                 case Milestone.Mending: mended = Math.Min(9999, mended + 1); return $"수선을 마쳤다. 지금까지 {mended}벌.";
             }
             return order.Title + "  ·  완료";
@@ -473,7 +483,13 @@ namespace Workerborn
             if (EraGoal?.workshop != true) return;
             if (Town == null && (HasEraQuest || Camp.settlement != null))
                 SetTown(Settlement.Start(Era, Camp.settlement, WorldMinute));
-            else if (Town is { era: 3 } flood && (flood.tools != 0 || flood.firstAxe))
+            if (Town != null && Town.products.version == 0)
+            {
+                var upgraded = Town.Copy();
+                upgraded.UpgradeProducts();
+                SetTown(upgraded);
+            }
+            if (Town is { era: 3 } flood && (flood.tools != 0 || flood.firstAxe))
             {
                 // Older flood saves inherited the smith's tools. Keep this era's work and provisions.
                 var corrected = flood.Copy();
@@ -516,6 +532,7 @@ namespace Workerborn
                 if (IsSkillLearned(SkillId.Fishing) && Inventory.AvailableCount(ItemIds.Timber) == 0)
                     return "낚싯대를 만들 목재 한 개가 필요하다.";
             }
+            if (!Town.products.Ready(order.Id)) return "앞 작업에서 만든 재료가 필요하다.";
             return Town.Blocked(order, order.Id == Milestone.RestoreMeal && CannotEatAtTable);
         }
 
@@ -532,12 +549,25 @@ namespace Workerborn
             if (order.Steps.Length > 0) return TryStation(order, command, value, actor, player, name);
             if (WorkCommand(order) != command) return Result(false, "작업이 바뀌었다.");
             if (WorkBlock(order) is string reason) return Result(false, reason);
-            if (order.Game == Craft.Decide ? value != 0 && !(value == 1 && order.Alternative != null) : value != order.Goal)
+            if (order.Id == Milestone.CutCloth)
+            {
+                if (value < order.Goal || value >= order.Goal + 18) return Result(false, "옷본과 고른 재료를 확인하자.");
+                return FinishWork(Town.Copy(), order, value, player, name);
+            }
+            int units = 1;
+            if (order.Game != Craft.Decide && value > order.Goal && value % order.Goal == 0)
+            {
+                units = value / order.Goal;
+                var mastery = new CraftMastery(CraftMastery.RankFor(this, order));
+                if (NextWork?.Id == order.Id || units > mastery.Capacity(order, Town))
+                    return Result(false, "작업할 수량이 바뀌었다.");
+            }
+            if (order.Game == Craft.Decide ? value != 0 && !(value == 1 && order.Alternative != null) : value != order.Goal * units)
                 return Result(false, "아직 작업이 끝나지 않았다.");
-            return FinishWork(Town.Copy(), order, value, player, name);
+            return FinishWork(Town.Copy(), order, units == 1 ? value : order.Goal, player, name, units);
         }
 
-        private bool FinishWork(Settlement town, WorkOrder order, int value, string player, string name)
+        private bool FinishWork(Settlement town, WorkOrder order, int value, string player, string name, int units = 1)
         {
             if (order.Id is Milestone.Pack or Milestone.PackDock or Milestone.Unload or Milestone.UnpackDock)
                 return Haul(town, order, player, name);
@@ -562,18 +592,29 @@ namespace Workerborn
             }
             if (order.Id is Milestone.Chart or Milestone.Land or Milestone.Trace) LearnSkill(SkillId.Search, 1);
             if (order.Id is Milestone.Mechanism or Milestone.ReleasePin && !town.bypass) LearnSkill(SkillId.Disarm, 1);
+            town.products.Finish(order.Id, value);
             string result = town.Complete(order, value, WorldMinute);
+            for (int i = 1; i < units; i++) result = town.Complete(order, value, WorldMinute);
+            if (units > 1) result = $"{units}{CraftMastery.Unit(order.Id)} 연속 완료 · {result}";
+            if (CraftMastery.Skill(order) is SkillId skill && LearnSkill(skill, 1))
+                result += $"  스킬 습득 · {Rules.Skill(skill).Name}";
             if (town.batches is { Length: > 0 })
                 town.batches = town.batches.Where(b => b.orderId != (int)order.Id).ToArray();
             bool main = NextWork?.Id == order.Id;
             if (main)
             {
                 town.step++;
+                if (order.Id == Milestone.CutCloth && town.products.legacySeams > 0)
+                {
+                    for (int i=0; i<town.products.legacySeams; i++)
+                        town.products.Finish(SettlementStory.Chapter(3)[town.step++].Id, 0);
+                    town.products.legacySeams = 0;
+                }
                 AddExperience(Math.Max(1, Rules.HarvestExperience) * (order.Game == Craft.Decide ? 1 : 2));
             }
-            else if (order.Id is Milestone.MendStrap or Milestone.ExtraTool or Milestone.Reap or Milestone.Bake or Milestone.Mending)
+            else if (order.Id is Milestone.MendStrap or Milestone.ExtraTool or Milestone.Reap or Milestone.Bake or Milestone.Mending or Milestone.WeaveRoll or Milestone.HoneTools)
             {
-                AddExperience(Math.Max(1, Rules.HarvestExperience));
+                AddExperience(Math.Max(1, Rules.HarvestExperience) * units);
             }
             if (order.Id is Milestone.Dinner or Milestone.RestoreMeal)
             {

@@ -73,9 +73,9 @@ namespace Workerborn
                     return new[] { Add("솥에 재료 넣기"), Wait("데우는 중", 24), Wait("익히는 중", 36),
                         new StationStep(site, StationAction.Draw, "국자로 뜨기", 1800) };
                 case Craft.Decide when order.Id is Milestone.Dye or Milestone.DyeAgain:
-                    return new[] { Hand("물감 고르기", 1), Wait("물들이는 중", 35), Take("옷 건지기") };
+                    return new[] { Hand("물감 고르기", 1), Wait("물들이는 중", 35), Take("원단 건지기") };
                 case Craft.Scrub when order.Id == Milestone.Dry:
-                    return new[] { Hand(order.Verb, order.Goal), Wait("말리는 중", order.Goal == 2 ? 25 : 45), Take("옷 걷기") };
+                    return new[] { Hand(order.Verb, order.Goal), Wait("말리는 중", order.Goal == 2 ? 25 : 45), Take("원단 걷기") };
                 default:
                     return Array.Empty<StationStep>();
             }

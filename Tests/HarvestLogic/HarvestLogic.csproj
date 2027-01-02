@@ -119,5 +119,15 @@
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/CampaignStoryTests.cs" Link="CampaignStoryTests.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/CookingTests.cs" Link="CookingTests.cs" />
     <Compile Include="../../Assets/Workerborn/Tests/EditMode/VesselTransferTests.cs" Link="VesselTransferTests.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/CraftMastery.cs" Link="CraftMastery.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/Handwork.Motion.cs" Link="Handwork.Motion.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/Handwork.Textiles.cs" Link="Handwork.Textiles.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/BenchDrawing.Motion.cs" Link="BenchDrawing.Motion.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/HandworkLayout.Textiles.cs" Link="HandworkLayout.Textiles.cs" />
+    <Compile Include="../../Assets/Workerborn/Tests/EditMode/CraftMasteryTests.cs" Link="CraftMasteryTests.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/SliceSweep.cs" Link="SliceSweep.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/WorkshopProducts.cs" Link="WorkshopProducts.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/BenchDrawing.Garments.cs" Link="BenchDrawing.Garments.cs" />
+    <Compile Include="../../Assets/Workerborn/Runtime/Village/WorkshopPose.cs" Link="WorkshopPose.cs" />
   </ItemGroup>
 </Project>

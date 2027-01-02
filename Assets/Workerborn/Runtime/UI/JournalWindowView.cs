@@ -696,8 +696,8 @@ namespace Workerborn
                     name.text = Locale.English ? "Learning skills" : "스킬 배우기";
                     detailIcon.enabled = false;
                     description.text = Locale.English
-                        ? "Read a skill book from your inventory to learn a new skill.\n\nSpend AP to increase its rank. Drag an active skill to your shortcut bar to use it."
-                        : "소지품에서 스킬 교본을 사용하면 새 스킬을 배울 수 있습니다.\n\n배운 스킬은 AP를 사용해 승급할 수 있습니다. 사용 가능한 스킬은 아이콘을 단축키 칸에 끌어 놓으세요.";
+                        ? "Read a skill book or finish your first task at a workshop to learn a skill.\n\nSpend AP to increase its rank. Drag an active skill to your shortcut bar to use it."
+                        : "스킬 교본을 읽거나 손작업을 처음 마치면 새 스킬을 배울 수 있습니다.\n\n배운 스킬은 AP를 사용해 승급할 수 있습니다. 사용 가능한 스킬은 아이콘을 단축키 칸에 끌어 놓으세요.";
                     step.gameObject.SetActive(false);grade.gameObject.SetActive(false);maximum.gameObject.SetActive(false);
                     use.gameObject.SetActive(false);RefreshBar();return;
                 }

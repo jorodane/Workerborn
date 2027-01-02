@@ -23,7 +23,7 @@ namespace Workerborn
         private CanvasGroup fade;
         private WorkshopScene bench;
 
-        private void OnDestroy() => bench?.Dispose();
+
         internal bool Dismiss { get; private set; }
 
         internal void Bind(VillageHud owner, Handwork attempt, VillageState village, VillageSettings settings)
@@ -41,9 +41,9 @@ namespace Workerborn
             fade.alpha = 0;
             if (task.AtBench)
             {
-                bench = new WorkshopScene(stage, settings);
-                TrailArt.Border(stage, TrailArt.Ink, 5);
-                TrailArt.Border(stage, TrailArt.Gold, 1.5f, 3);
+                bench = hud.Owner.Workbench(task.Order.Site);
+                layout.InWorld = bench != null;
+                if (bench != null) bench.gameObject.SetActive(true);
             }
             Draw(state, 0);
         }
@@ -52,7 +52,7 @@ namespace Workerborn
         {
             state = current;
             fade.alpha = alpha;
-            bench?.Draw(task);
+            if (bench != null) bench.Draw(task);
             var size = hud.CanvasRect.rect.size;
             if (lastCanvas != size)
             {
@@ -79,7 +79,11 @@ namespace Workerborn
             int hover = focus >= 0 ? focus : pointed ? Index(p) : -1;
             if (notebook)
                 layout.DrawNotebook(state, hover, hud.Owner.LegendPlayerId, hud.Owner.CanManageServer || !hud.Owner.IsOnline);
-            else layout.Draw(task, state.Town, hover, blocked);
+            else
+            {
+                hud.Owner.ProjectWork(layout,task);
+                layout.Draw(task, state.Town, hover, blocked);
+            }
 
             if (blocked == null && !task.Settling && !task.Complete)
             {
@@ -109,7 +113,7 @@ namespace Workerborn
                 }
                 layout.KeyboardGuide(focus, notebook);
             }
-            surface.Draw(layout.Art, bench == null ? 0 : 1);
+            surface.Draw(layout.Art);
         }
 
         private int Index(Vector2 point) =>
@@ -123,7 +127,10 @@ namespace Workerborn
             focus = -1;
             pointer = e.pointerId;
             lastCell = Index(e.position);
-            Activate(lastCell);
+            if (task.Weaving && lastCell is Handwork.ReedIn or Handwork.ReedOut &&
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(stage, e.position, null, out var local))
+                task.GripReed(HandworkLayout.BenchY(360 - local.y));
+            else Activate(lastCell);
         }
 
         private void Activate(int id)
@@ -145,14 +152,19 @@ namespace Workerborn
             if (e.pointerId == pointer && task.Weaving &&
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(stage, e.position, null, out var shuttle))
             {
-                task.Slide(shuttle.x + 640);
+                if (task.HoldingReed) task.MoveReed(HandworkLayout.BenchY(360 - shuttle.y));
+                else task.Slide(HandworkLayout.BenchX(shuttle.x + 640));
                 return;
             }
             if (e.pointerId != pointer || task.Order.Game is not (Craft.Scrub or Craft.Weave or Craft.Sow or Craft.Stitch or Craft.Hone)) return;
-            if (task.Stitching && RectTransformUtility.ScreenPointToLocalPointInRectangle(stage, e.position, null, out var local))
-                task.MoveThread(local.x + 640, 360 - local.y);
+            if (task.Stitching)
+            {
+                if (lastCell >= 0 && RectTransformUtility.ScreenPointToLocalPointInRectangle(stage, e.position, null, out var local))
+                    task.MoveThread(HandworkLayout.BenchX(local.x + 640), HandworkLayout.BenchY(360 - local.y));
+                return;
+            }
             int cell = Index(e.position);
-            int count = task.Order.Game is Craft.Sow or Craft.Stitch ? task.Order.Goal : 2;
+            int count = task.Order.Game == Craft.Sow ? task.Order.Goal : 2;
             if (cell < 0 || cell >= count || cell == lastCell) return;
             lastCell = cell;
             task.Press(cell);
@@ -162,7 +174,8 @@ namespace Workerborn
         {
             if (pointer != e.pointerId || e.button != PointerEventData.InputButton.Left) return;
             // A quick throw can reach the other end between the last drag event and up.
-            if (task.CarryingShuttle) OnDrag(e);
+            if (task.HoldingReed || task.CarryingShuttle || task.Step == TextileStep.Pull || task.Tracing) OnDrag(e);
+            task.DropReed();
             LetGo();
         }
 

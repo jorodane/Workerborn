@@ -29,6 +29,7 @@ namespace Workerborn
         private const uint Umber=0x482a21, Gold=0xd99442, Black=0x231921, Brass=0xeeb269, Thread=0xffdf91;
         private const float Tau=PI*2;
         private int fixedFaces;
+        internal int WoodVertices => 3*fixedFaces;
 
         private void Tri(V a,V b,V c,uint color)
         {
@@ -90,7 +91,7 @@ namespace Workerborn
 
         private void Table()
         {
-            for(int i=0;i<10;i++)
+            for(int i=2;i<8;i++)
             {
                 var y=i*81-32;
                 uint c=Mix(0x542e25,0x8a5233,.52f+.33f*Sin(i*37));
@@ -98,7 +99,7 @@ namespace Workerborn
                 Plank(0,4,0x301e1e); Plank(4,7,Mix(c,Brass,.27f)); Plank(7,79,c); Plank(79,81,Umber);
                 for(int j=0;j<36;j++)
                 {
-                    float x=1250*(.45f+.52f*Sin(i*39+j*57)),dy=y+12+60*(.5f+.5f*Cos(j*73));
+                    float x=1090*(.51f+.49f*Sin(i*39+j*57)),dy=y+12+60*(.5f+.5f*Cos(j*73));
                     Tri(new V(x,dy,.22f),new V(x+56,dy+1.7f,.22f),new V(x+110+63*Cos(i+j),dy-.8f,.22f),Mix(c,j%4==0?Brass:Black,.17f));
                 }
                 for(int j=0;j<2;j++)
@@ -111,7 +112,7 @@ namespace Workerborn
 
         // Timing rings live on the HUD. A stationary workpiece does not need a
         // mesh rebuild just because the pointer, keyboard focus or ring moved.
-        private (Handwork task, int done, float x, float y, float animation) previous;
+        private (Handwork task, int done, float x, float y, float animation, TextileStep step, float motion, int batch, float exchange) previous;
 
         internal bool Draw(Handwork t)
         {
@@ -119,9 +120,9 @@ namespace Workerborn
             {
                 float x=t.Weaving?t.ShuttleX:t.Honing?(float)t.Stone:t.Trim?t.BlowX:t.Pulling?t.ThreadX:-1;
                 float y=t.Weaving?t.WeftY:t.Trim?t.BlowY:t.Pulling?t.ThreadY:-1;
-                float animation=t.Trim?Min(.32f,(float)(t.Elapsed-t.LastBlow)):
-                    t.Stitching?Max(0,1-(float)(t.Elapsed-t.SuccessAt)*3):0;
-                var pose=(t,t.Done,x,y,animation);
+                float animation=t.Trim?Min(.32f,(float)(t.Elapsed-t.LastBlow)/t.Mastery.Pace):
+                    t.Weaving?t.Reed:t.NeedleTravel;
+                var pose=(t,t.Done,x,y,animation,t.Step,t.Travel,t.BatchIndex,t.Exchange);
                 if (pose==previous) return false;
                 previous=pose;
             }
@@ -130,7 +131,9 @@ namespace Workerborn
             Points.RemoveRange(fixedFaces*3,Points.Count-fixedFaces*3);
             Colours.RemoveRange(fixedFaces,Colours.Count-fixedFaces);
             Models.Clear();
+            FinishedStack(t);
             if (t.Weaving) Weave(t);
+            else if (t.Cutting) CutPanels(t);
             else if (t.Stitching) Sew(t);
             else
             {
@@ -190,10 +193,44 @@ namespace Workerborn
             AnvilFace();
             if (t.Trim)
             {
-                TapBlank(t);
+                TapBlank(t.Done);
                 HammerBlow(t);
                 return;
             }
+            BladeSurface(t);
+            float steam=(float)t.Steam;
+            if (t.Honing)
+            {
+                float u=(float)t.Stone;
+                Whetstone(new V(448+350*u,t.Edge(u)+19,406));
+                if (t.Trails && u>0 && u<1)
+                    for (int i=1;i<4;i++)
+                    {
+                        float ghostX=448+350*u+(t.Next==0?-1:1)*i*20;
+                        Bar(new V(ghostX,t.Edge(u)+23,413),3,37,Mix(0xb5e3e8,0x64546a,i*.23f));
+                    }
+                return;
+            }
+            if (steam>0)
+                for(int i=0;i<23;i++)
+                {
+                    float u=((float)t.Elapsed+i*.315f)%1;
+                    float xpos=1082+62*Sin(i*139+u*2),ypos=469-u*99;
+                    Cord(new V(xpos,ypos,330),new V(xpos+6,ypos-14,342),3*(1-u),0xc7dcd7);
+                }
+            HammerBlow(t);
+        }
+
+        internal void LooseBlade(Handwork t)
+        {
+            Points.Clear();
+            Colours.Clear();
+            Models.Clear();
+            BladeSurface(t);
+        }
+
+        private void BladeSurface(Handwork t)
+        {
             float lift=(float)t.Lift,steam=(float)t.Steam,turn=(float)t.Flip/.45f;
             float x=448-335*lift+565*steam,y=-90*lift+93*steam, length=350-218*lift-206*steam;
             float ht=371+84*Sin(PI*Max(turn,Max(lift,steam)))-163*lift-237*steam;
@@ -242,36 +279,44 @@ namespace Workerborn
             }
             for(int i=0;i<2;i++)
                 Quad(Blade(i,1,true),Blade(i,-1,true),Blade(i,-1,false),Blade(i,1,false),material);
-            if (t.Honing)
+            if (!t.Hinge) return;
+            // Pin barrel, screw eyes and two leaves distinguish a hinge from a blade.
+            var axle = new V(x+length*.5f,358+y,ht+17);
+            Cord(axle.Add(0,-34),axle.Add(0,34),10,Mix(material,Brass,.28f),12);
+            foreach (var sign in sides)
             {
-                float u=(float)t.Stone;
-                Whetstone(new V(448+350*u,t.Edge(u)+19,406));
-                return;
+                var eye = axle.Add(sign*length*.35f,0,2);
+                Disk(eye,9,8,Black,16);
+                Band(eye,11,10,eye,8,7,Mix(material,Brass,.42f),16);
+                Cord(axle.Add(0,sign*17),axle.Add(0,sign*19),11,Black,10);
             }
-            if (steam>0)
-                for(int i=0;i<23;i++)
-                {
-                    float u=((float)t.Elapsed+i*.315f)%1;
-                    float xpos=1082+62*Sin(i*139+u*2),ypos=469-u*99;
-                    Cord(new V(xpos,ypos,330),new V(xpos+6,ypos-14,342),3*(1-u),0xc7dcd7);
-                }
-            HammerBlow(t);
         }
 
         private void HammerBlow(Handwork t)
         {
-            float age=(float)(t.Elapsed-t.LastBlow);
+            float age=(float)(t.Elapsed-t.LastBlow)/t.Mastery.Pace;
             if (age<.32f)
             {
                 float r=age/.32f;
                 Models.Add(new Prop(BenchProp.Hammer,t.BlowX+39,t.BlowY+51-r*60,505+r*120,185,-31));
+                if (t.Trails)
+                    for(int i=1;i<=3;i++)
+                    {
+                        var p = new V(t.BlowX+18+i*7,t.BlowY-45*r-15*i,480);
+                        Cord(p,p.Add(43,52),3,0xae7645);
+                        Cord(p.Add(-19,10),p.Add(18,-11),9,Mix(0xd1d7cb,0x5a6174,i*.2f));
+                    }
                 for(int i=0;i<14;i++)
                 {
                     float a=i*2.41f;
                     Cord(Circle(new V(t.BlowX,t.BlowY,427),78*r,75*r,a),Circle(new V(t.BlowX,t.BlowY,427),95*r,89*r,a),2*(1-r),Thread);
                 }
             }
-            else if (!t.Heating) Models.Add(new Prop(BenchProp.Hammer,585,210,59,172,93));
+            else if (!t.Heating && !t.OnStand)
+            {
+                var mark=t.StrikePoint(Math.Min(t.Done,t.StrikeLimit-1));
+                Models.Add(new Prop(BenchProp.Hammer,mark.x+51,mark.y-8,601,185,-31));
+            }
         }
 
         private static readonly float[] sides={-1,1};

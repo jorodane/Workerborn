@@ -10,11 +10,12 @@ namespace Workerborn
         private void Weave(Handwork t)
         {
             float half=t.LoomWidth/2;
-            uint dye=t.Blue?0x277080u:0xa44640u;
+            bool awning = t.Order.Id == Milestone.Canopy;
+            uint dye=awning ? 0x287479u : t.Order.Id == Milestone.WeaveStrap ? 0x995432u : 0xd5bb91u;
             LoomFrame(half);
             int threads=(int)(half/5);
             float dx=2*half/threads;
-            float fell=496-t.Done*30;
+            float fell=t.Fell+t.TakeUp-(t.Packed?30:0);
             // A linen apron winds around the cloth beam. The first pick is
             // sewn to this, so even a short sample is held under tension.
             for(int i=0;i<threads;i++)
@@ -36,7 +37,7 @@ namespace Workerborn
                 V Loop(float a) => new(x,177-21*Cos(a)-9*Sin(a),26+22*Sin(a));
                 for(int i=0;i<6;i++) Cord(Loop(i*PI/6),Loop((i+1)*PI/6),2.4f,c,4);
                 // Alternate lifted and lowered warp ends form the passage for the shuttle.
-                var join=new V(x,t.WeftY,(j+t.Done)%2==0 ? 115 : 49);
+                var join=new V(x,t.WeftY,82+((j+t.Done)%2==0?33:-33)*t.Shed);
                 var closed=new V(x,fell,70);
                 Cord(Loop(PI),join,2.3f,c);
                 Cord(join,closed,2.3f,c);
@@ -44,17 +45,15 @@ namespace Workerborn
             }
             // Each pick turns around the last warp end. The two selvages
             // are continuous, even when the colour changes at a stripe.
-            for(int row=0;row<t.Done*5;row++)
+            for(int row=Math.Max(0,t.Done-5)*5;row<t.Done*5;row++)
             {
-                float y=493-row*6;
-                bool stripe=row%15==1 || row%15==13;
+                float y=493-row*6+30*Max(0,t.Done-4)-(t.Packed && t.Done>=5?30*t.Reed:0);
+                if (y>496) continue;
                 V Yarn(int k) => new(640-half+k*dx, y+1.2f*Sin(k*.41f+row*.07f),70+((row+k)%2==0?4:-4));
                 for(int k=0;k<threads;k++)
                 {
                     bool hem=k==0 || k==threads-1;
-                    int tooth=Math.Abs(k%8-4);
-                    bool motif=row%15==6+tooth || row%15==8+tooth;
-                    uint baseColour=hem || stripe ? Brass : motif ? Mix(Thread,dye,.33f) : dye;
+                    uint baseColour=hem ? Brass : awning && (k/9)%2==0 ? 0xffdda5u : dye;
                     Cord(Yarn(k),Yarn(k+1),3.8f,Mix(baseColour,Black,(row+k)%2==0?.08f:.19f),4);
                 }
                 int edge=row%2==0?threads:0;
@@ -65,13 +64,13 @@ namespace Workerborn
             }
             float sy=t.WeftY;
             var q=new V(t.ShuttleX,sy,82);
-            float side=t.Done%2==0?-1:1;
-            var anchor=new V(640+side*half,fell,75);
-            var eye=q.Add(side*51,0,18);
-            V YarnTail(float u) => anchor.Add((eye.x-anchor.x)*u,(eye.y-anchor.y)*u+7*Sin(PI*u),
-                (eye.h-anchor.h)*u-6*Sin(PI*u));
-            for (int k=0;k<12;k++) Cord(YarnTail(k/12f),YarnTail((k+1)/12f),2.6f,dye);
+            float side=t.PickIndex%2==0?-1:1;
+            var anchor=new V(640+(t.Packed?-side:side)*half,fell,75);
+            var eye=q.Add(side*51*(t.Packed ? 2*t.Reed-1 : 1),0,18);
+            MovingWeft(t,anchor,eye,Mix(dye,Thread,.38f));
             BoatShuttle(q,eye,dye);
+            ReedAndPedals(t,half,threads);
+            WoundCloth(t,half,dye);
         }
 
         private void LoomFrame(float half)
@@ -163,47 +162,7 @@ namespace Workerborn
 
         private void Sew(Handwork t)
         {
-            uint a=t.Blue?0x226677u:0x884035u,b=t.Blue?0x174455u:0x632c30u;
-            for(int half=0;half<2;half++)
-            {
-                float side=half==0?-1:1;
-                V Patch(float u,float v)
-                {
-                    float x=267+746*u+side*18*Sin(v*3.6f+u*4);
-                    float slack=Math.Clamp((x-358-526*(float)t.WorkProgress)/85,0,1);
-                    float y=Handwork.Seam(x)+side*(4+slack*12+v*(173+11*Sin(x*.018f)));
-                    return Cloth(x,y);
-                }
-                for(int i=0;i<60;i++)
-                {
-                    float u=i/60f,next=(i+1)/60f;
-                    for(int j=0;j<17;j++)
-                    {
-                        float v=j/17f,w=(j+1)/17f;
-                        uint c=half==0?a:b;
-                        if(j==0 || j==16)c=Mix(c,Black,.24f);
-                        if(j==14)c=Mix(c,Gold,.24f);
-                        Quad(Patch(u,v),Patch(next,v),Patch(next,w),Patch(u,w),c);
-                    }
-                    // Turn under the inner and outer raw edges. A thin outline alone
-                    // leaves the front and back of the panel visibly disconnected.
-                    foreach(float edge in sides)
-                    {
-                        float v=edge<0?0:1;
-                        var l=Patch(u,v);
-                        var r=Patch(next,v);
-                        Quad(l,r,Up(r,-5),Up(l,-5),Mix(half==0?a:b,Black,.37f));
-                    }
-                    foreach(float edge in hems)
-                    {
-                        var l=Patch(u,edge).Add(0,0,4);
-                        var r=Patch(next,edge).Add(0,0,4);
-                        Cord(l,r,edge==0?3:1.5f,edge==0?Mix(b,Black,.5f):Brass);
-                    }
-                    Cord(Patch(u,.105f).Add(0,0,3),Patch(u+.009f,.105f).Add(0,0,3),1,0xc49765);
-                    Cord(Patch(u,.835f+i%2*.06f).Add(0,0,5),Patch(next,.895f-i%2*.06f).Add(0,0,5),1.1f,Gold);
-                }
-            }
+            GarmentPieces(t);
             for(int i=0;i<t.Order.Goal;i++)
             {
                 var hole=t.Hole(i);
@@ -211,33 +170,16 @@ namespace Workerborn
                 Band(p,6,5,Up(p,1.6f),4,3,Brass,16);
                 Disk(p,4,3,Black,16);
                 if (i>=t.Done) continue;
-                if (i>0)
+                if (t.Order.Id==Milestone.Fasten) Fastener(p,t);
+                else if (i>0 && Connected(t,i))
                 {
                     var last=t.Hole(i-1);
-                    float slack=i==t.Done-1?Max(0,1-(float)(t.Elapsed-t.SuccessAt)*3):0;
-                    Stitch(Cloth(last.x,last.y).Add(0,0,7),p.Add(0,0,1),slack);
+                    Stitch(Cloth(last.x,last.y).Add(0,0,7),p.Add(0,0,1),0);
                 }
             }
-            var anchor=t.Hole(Math.Max(0,t.Done-1));
-            float reach=t.Pulling?t.ThreadX:anchor.x+66;
-            float rise=t.Pulling?t.ThreadY:anchor.y-54;
-            float pass=Max(0,1-(float)(t.Elapsed-t.SuccessAt)*3);
-            var eye=new V(reach,rise-10,93);
-            // The eye follows the needle axis. Both points of the loose thread
-            // pass through its centre, never through the shaft.
-            V Eye(float a) => eye.Add(4*Cos(a)-3.6f*Sin(a),1.9f*Cos(a)+7.6f*Sin(a));
-            for(int i=0;i<20;i++)
-                Cord(Eye(i*Tau/20),Eye((i+1)*Tau/20),1.4f,0xe4ecee);
-            var neck=Eye(PI/2);
-            var tip=eye.Add(-37+pass*14,78-pass*30,-34);
-            Cord(neck,tip,2.5f,0xb7cbd4,8,.09f);
-            Cord(neck.Add(-1,0,1),tip.Add(0,0,1),.85f,0xfff8df,4,.15f);
-            if (t.Done>0)
-            {
-                Stitch(Cloth(anchor.x,anchor.y).Add(0,0,6),eye,.88f);
-                Cord(eye,eye.Add(12,-7,6),1.7f,Thread);
-                Cord(eye.Add(12,-7,6),eye.Add(27,-6,1),1.7f,Thread,6,.5f);
-            }
+            if (t.Done<t.Order.Goal && t.Step is TextileStep.Thread or TextileStep.Threading or TextileStep.Knot or TextileStep.Tying)
+                ThreadNeedle(t);
+            else if (t.Done<t.Order.Goal) Needle(t);
             var bobbin=new V(151,357,12);
             Band(bobbin,60,47,bobbin.Add(0,-12,22),60,47,Umber);
             for(int i=0;i<22;i++)
@@ -256,24 +198,69 @@ namespace Workerborn
                 float r=29+i*6;
                 Band(Up(cap,3.2f),r,.79f*r,Up(cap,3.2f),r-1,.79f*r-1,0xb87948,32);
             }
-            for(int i=0;i<3;i++)
+            if (t.Order.Id!=Milestone.Fasten) return;
+            for(int i=t.Done;i<3;i++)
             {
                 var button=new V(1112+i%2*66,277+i*83,4);
-                Band(button,28,25,Up(button,6),29,26,0x73452d);
-                Band(Up(button,6),29,26,Up(button,9),26,23,0xb47742);
-                Band(Up(button,9),26,23,Up(button,9),22,19,Brass);
-                Band(Up(button,9),22,19,Up(button,6),19,16,0x85512c);
-                Disk(Up(button,6),19,16,0xc88a4b);
-                for (int k=0;k<4;k++)
-                {
-                    var bore=Circle(Up(button,6.2f),9,8,k*PI/2+i*1.2f);
-                    Band(bore,4,3.5f,Up(bore,.4f),3,2.5f,0x8f5e34,12);
-                    Disk(Up(bore,.5f),3,2.5f,Umber,12);
-                }
+                Fastener(Up(button,9),t);
             }
         }
 
-        private static readonly float[] hems={0,.8f,.93f};
+        private static bool Connected(Handwork t,int i) =>
+            t.Order.Id!=Milestone.Fasten && (t.Order.Id!=Milestone.Sew || i!=5);
+
+        internal static V NeedleEye(Handwork t)
+        {
+            var anchor=t.Hole(Math.Min(t.Order.Goal-1,Connected(t,t.Done)?Math.Max(0,t.Done-1):t.Done));
+            var next=t.Hole(Math.Min(t.Order.Goal-1,t.Done));
+            float move=t.NeedleTravel;
+            float dip=t.Slack;
+            float reach=anchor.x+(next.x-anchor.x)*move+66-49*dip;
+            float rise=anchor.y+(next.y-anchor.y)*move-64+35*dip;
+            if (t.Pulling) { reach=t.ThreadX; rise=t.ThreadY; }
+            return new V(reach,rise,120-47*dip);
+        }
+
+        private void Needle(Handwork t)
+        {
+            var anchor=t.Hole(Math.Min(t.Order.Goal-1,Connected(t,t.Done)?Math.Max(0,t.Done-1):t.Done));
+            var next=t.Hole(Math.Min(t.Order.Goal-1,t.Done));
+            float move=t.NeedleTravel;
+            float dip=t.Slack;
+            var eye=NeedleEye(t);
+            if (t.Trails && t.Step is TextileStep.Piercing or TextileStep.Tightening)
+            {
+                for (int i=1;i<=3;i++)
+                {
+                    var shadow=eye.Add(-i*12*move, (anchor.y-next.y)*.18f*i*move, -2*i);
+                    Cord(shadow,shadow.Add(-35,68,-23),2.1f,Mix(0xfbf0c5,0x956659,i*.21f),5,.15f);
+                }
+            }
+            // The eye follows the needle axis. Both points of the loose thread
+            // pass through its centre, never through the shaft.
+            V Eye(float a) => eye.Add(4*Cos(a)-3.6f*Sin(a),1.9f*Cos(a)+7.6f*Sin(a));
+            for(int i=0;i<20;i++)
+                Cord(Eye(i*Tau/20),Eye((i+1)*Tau/20),1.4f,0xe4ecee);
+            var neck=Eye(PI/2);
+            var tip=eye.Add(-48+31*dip,64-35*dip,-43);
+            Cord(neck,tip,2.5f,0xb7cbd4,8,.09f);
+            Cord(neck.Add(-1,0,1),tip.Add(0,0,1),.85f,0xfff8df,4,.15f);
+            if (t.Done>0 || move>0)
+            {
+                var origin=Cloth(anchor.x,anchor.y).Add(0,0,6);
+                if (move==1)
+                {
+                    var puncture=Cloth(next.x,next.y).Add(0,0,7);
+                    if (t.Done>0 && Connected(t,t.Done)) Stitch(origin,puncture,t.Slack);
+                    origin=puncture;
+                }
+                Stitch(origin,eye,t.Slack*.85f+.11f);
+            }
+            else Stitch(eye.Add(-98,-20,-12),eye,.4f);
+            Cord(eye,eye.Add(12,-7,6),1.7f,Thread);
+            Cord(eye.Add(12,-7,6),eye.Add(27,-6,1),1.7f,Thread,6,.5f);
+        }
+
         private void Stitch(V a,V b,float slack)
         {
             V Point(float u)

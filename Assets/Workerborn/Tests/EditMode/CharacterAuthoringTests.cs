@@ -815,7 +815,10 @@ namespace Workerborn.Tests
 
             var loom = Trial(Milestone.Weave);
             var left = Sample(loom);
+            loom.Press(Handwork.Treadle);
+            for (int tick = 0; tick < 4; tick++) loom.Advance(.1);
             loom.Press(Handwork.ShuttleGoal);
+            for (int tick = 0; tick < 5; tick++) loom.Advance(.1);
             var right = Sample(loom);
             Assert.That(right.clip, Is.SameAs(library.weave));
             Assert.That(Mathf.Abs(right.phase - left.phase), Is.EqualTo(.5f).Within(.001f));

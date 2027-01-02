@@ -265,7 +265,7 @@ assert not any('F1' in go['m_Name'] or 'F2' in go['m_Name'] for go in gos.values
 
 settings=docs(resolve(controller[0]['settings']))[0]['MonoBehaviour']
 skills=[docs(resolve(pointer))[0]['MonoBehaviour'] for pointer in settings['skills']]
-# Ignition, Search and Disarm are available in the camp and the legacy village.
+# Both settings include the five handwork skills. Serialized ID 7 stays reserved.
 camp_settings=docs(CONTENT/'Data/RefugeeCampSettings.asset')[0]['MonoBehaviour']
 timber=docs(resolve(settings['timber']))[0]['MonoBehaviour']
 assert camp_settings['timber']==settings['timber']
@@ -276,7 +276,7 @@ for crop_name,work_name in (('CutTimber','TreeChopping'),('CutBirch','TreeChoppi
 assert resolve(timber['splitting'])==CONTENT/'Data/Characters/Work/FirewoodChopping.asset'
 for config in (settings,camp_settings):
     skill_ids=[docs(resolve(p))[0]['MonoBehaviour']['skill'] for p in config['skills']]
-    assert sorted(skill_ids)==sorted(set(range(16))-{7})
+    assert sorted(skill_ids)==sorted(set(range(21))-{7})
     assert {resolve(p) for p in config['skills']}==set((CONTENT/'Data/Skills').glob('*.asset'))
 assert all(0<=row['fromRank']<=row['throughRank']<=100 for skill in skills for row in skill['rankEffects'])
 itemdefs=[docs(resolve(p))[0]['MonoBehaviour'] for p in settings['items']]

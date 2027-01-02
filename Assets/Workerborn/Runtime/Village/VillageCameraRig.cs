@@ -348,7 +348,9 @@ namespace Workerborn
             if (ChoppingBoard != null)
             {
                 var point = ChoppingBoard.TransformPoint(0,.95f,0);
-                transform.SetPositionAndRotation(point + Vector3.up * 1.1f, Quaternion.Euler(90,0,0));
+                var boardAngle = ChoppingBoard.rotation * Quaternion.Euler(72,0,0);
+                float boardRange = 1.16f * Mathf.Max(1,1.3f / cameraComponent.aspect);
+                transform.SetPositionAndRotation(point - boardAngle * Vector3.forward * boardRange, boardAngle);
                 return;
             }
             if (KitchenFocus != null)

@@ -501,6 +501,9 @@ namespace Workerborn
                 if (ServingSupper(pot))
                     instruction.text = Game.State.CanServeSupper ? "모이라에게 건넬 수프를 다 담았다." :
                         $"덜어내기에서 {ItemCatalog.Get(Rules.bowl).Name}을 고르자.";
+                if (pot.CanStrain && Game.State.Camp.kitchen && Game.State.KitchenIndex(target)==Game.State.HearthIndex)
+                    Choice("삶은 고기 건지기", "↑", () => Send(CookingAction.Strain), wait, CampProjects.Meat,
+                        note: "고기는 도마에 · 육수는 솥에");
                 Choice("추가하기", "+", () => Navigate(Page.Add), wait);
                 Choice("덜어내기", "−", () => Navigate(Page.Remove), wait, pot.Ready ? Rules.bowl : Rules.ladle);
                 if (Rules.recipes.Any(r => Game.State.KnowsRecipe(r) && Rules.Supports(r, pot.vessel)))

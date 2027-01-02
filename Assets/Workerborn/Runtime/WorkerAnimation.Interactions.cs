@@ -18,8 +18,37 @@ namespace Workerborn
 
         internal void SetWorkshopClip(AnimationClip clip, float phase = 0)
         {
+            handPoint = null;
             workshopClip = clip;
             workshopPhase = phase;
+        }
+
+        private Vector3? handPoint;
+        internal void GuideHand(Vector3? point) => handPoint = point;
+
+        // The animation supplies the torso, grip and elbow plane. Solve the two arm
+        // segments after sampling. Never lengthen a bone to reach across a wide loom.
+        private void ReachWorkpiece()
+        {
+            if (!handPoint.HasValue || !humanoid || rig == null || riding || target != (int)WorkerMotion.Idle) return;
+            Vector3 point = handPoint.Value;
+            bool left = Vector3.Dot(point - transform.position, transform.right) < -.11f;
+            var arm = rig.GetBoneTransform(left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+            var forearm = rig.GetBoneTransform(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+            var palm = rig.GetBoneTransform(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+            if (arm == null || forearm == null || palm == null) return;
+            Vector3 dir = point - arm.position;
+            float a = Vector3.Distance(arm.position,forearm.position);
+            float b = Vector3.Distance(forearm.position,palm.position);
+            if (dir.sqrMagnitude < .001f || a < .02f || b < .02f) return;
+            float length = Mathf.Clamp(dir.magnitude,Mathf.Abs(a-b)+.005f,a+b-.005f);
+            dir.Normalize();
+            float reach = (a*a-b*b+length*length)/(2*length);
+            var bend = Vector3.ProjectOnPlane(Vector3.down + transform.right*(left ? -.65f : .65f),dir).normalized;
+            Vector3 elbow = dir*reach + bend*Mathf.Sqrt(Mathf.Max(0,a*a-reach*reach));
+            Vector3 wrist = arm.position + dir*length;
+            arm.rotation = Quaternion.FromToRotation(forearm.position-arm.position,elbow) * arm.rotation;
+            forearm.rotation = Quaternion.FromToRotation(palm.position-forearm.position,wrist-forearm.position) * forearm.rotation;
         }
 
         private void SampleInteraction(AnimationClip clip, float phase, float weight, bool upperOnly = false)
@@ -106,7 +135,7 @@ namespace Workerborn
             if (!riding && RestPose == WorkerRestPose.None && Gesture == WorkerGesture.None && sitInput < 0)
             {
                 if (target == Work && !timedWork) clip = clips[Work].GetAnimationClip();
-                else if (target == (int)WorkerMotion.Idle) clip = workshopClip;
+                else if (target == (int)WorkerMotion.Idle && !handPoint.HasValue) clip = workshopClip;
                 else if (target == (int)WorkerMotion.GroundSit && Time.time < reachUntil) clip = seatedTask;
             }
             if (clip == stationToolClip) return;

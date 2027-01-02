@@ -39,6 +39,7 @@ namespace Workerborn
         public float x, y, z, yaw, jumpOffset, gestureProgress;
         public float timberProgress;
         // Presentation only. A pose never starts a harvest or awards a yield.
+        public WorkshopPose workshop;
         public string workTarget;
         public float workPhase;
         public bool hasCast;
@@ -629,6 +630,9 @@ namespace Workerborn
                 pose.luckyTarget.Length <= 512 ? pose.luckyTarget : null;
             target.luckyPhase = float.IsFinite(pose.luckyPhase) ? Math.Clamp(pose.luckyPhase, 0f, 1f) : 0f;
             target.luckySeconds = float.IsFinite(pose.luckySeconds) ? Math.Clamp(pose.luckySeconds, .08f, .4f) : .15f;
+            target.workshop = character.health > 0 && !character.awaitingIncarnation &&
+                pose.workshop?.Near(World.campProjects?.settlement, rules.CampJoinPoint ?? (155f,-216f),
+                    new FirePoint(pose.x,pose.z)) == true ? pose.workshop : null;
             target.workTarget = target.motion == (int)WorkerMotion.Work && target.luckyTarget == null &&
                 pose.workTarget is { Length: > 0 and <= 512 } ? pose.workTarget : null;
             target.workPhase = target.workTarget != null && float.IsFinite(pose.workPhase) ? Math.Clamp(pose.workPhase, 0f, 1f) : 0f;
@@ -914,6 +918,7 @@ namespace Workerborn
             avatar.timberSwing = 0;
             avatar.punchVariant = 0;
             avatar.workTarget = null;
+            avatar.workshop = null;
             avatar.hasCast = false;
             avatar.workPhase = avatar.castX = avatar.castY = avatar.castZ = 0f;
             avatar.luckyTarget = null;

@@ -80,6 +80,34 @@ namespace Workerborn.Tests
             Assert.That(dish.Directions(kitchen), Is.EqualTo(first + "  ·  " + second + "\n\n1. 물을 붓습니다.\n2. 천천히 저어 줍니다."));
         }
 
+        [Test]
+        public void KnifeWorkHasBoundedRunsAndAnAtomicMasterCut()
+        {
+            Assert.That(new CraftMastery(1).CutCount(0,5), Is.EqualTo(1));
+            Assert.That(new CraftMastery(11).CutCount(0,10), Is.EqualTo(2));
+            Assert.That(new CraftMastery(100).CutCount(0,5), Is.EqualTo(19));
+            Assert.That(new CraftMastery(100).CutCount(90,6), Is.Zero);
+            var s = Start();
+            s.Camp.kitchen = true;
+            Assert.That(s.Inventory.TryAdd(CampProjects.Meat, 1), Is.True);
+            int before = s.Inventory.AvailableCount(ItemIds.Mushroom);
+            var cmd = Command(s,CookingAction.Slice,entry:s.Inventory.Entries.First(e=>e.ItemId==ItemIds.Mushroom).Id);
+            int other = s.Inventory.Entries.First(e=>e.ItemId==CampProjects.Meat).Id;
+            cmd.secondCutEntry = other;
+            cmd.percentages = new[] {25,25,25,25};
+            Assert.That(s.TryCook(cmd,s.CuttingTable), Is.False);
+            s.LearnSkill(SkillId.KnifeWork,100);
+            cmd.secondCutEntry = cmd.entry;
+            Assert.That(s.TryCook(cmd,s.CuttingTable), Is.False);
+            Assert.That(s.Inventory.AvailableCount(ItemIds.Mushroom), Is.EqualTo(before));
+            cmd.secondCutEntry = other;
+            Assert.That(s.TryCook(cmd,s.CuttingTable), Is.True,s.LastMessage);
+            Assert.That(s.KitchenAt(Point).Cuts.Length,Is.EqualTo(2));
+            Assert.That(s.Inventory.AvailableCount(CampProjects.Meat),Is.Zero);
+            Assert.That(s.Inventory.AvailableCount(ItemIds.Mushroom),Is.EqualTo(before-1));
+            Assert.That(s.TryCook(cmd,s.CuttingTable),Is.False);
+        }
+
         private static VillageState Start()
         {
             var rules = CampaignStoryTests.FireRules();
@@ -908,6 +936,75 @@ namespace Workerborn.Tests
             Assert.That(s.Inventory.Count(ItemIds.Bowl), Is.Zero);
             Scoop(s);
             Assert.That(s.KitchenAt(Point).Volume, Is.EqualTo(2100));
+        }
+
+        [Test]
+        public void SweepCrossesOnlyCompletePiecesAndNeverCountsTheReturnStroke()
+        {
+            var tray = new CutIngredient { id=CampProjects.Meat, percentages=new[]{10,35,5,50} };
+            var gesture = new SliceSweep(tray);
+            gesture.Push(float.NaN);
+            gesture.Push(-53);
+            gesture.Push(9);
+            Assert.That(gesture.Through, Is.Zero);
+            gesture.Push(10);
+            Assert.That(gesture.Through, Is.EqualTo(1));
+            gesture.Push(44);
+            gesture.Push(27);
+            gesture.Push(44);
+            gesture.End();
+            Assert.That(gesture.Through, Is.EqualTo(1));
+            tray.next=1;
+            var resume = new SliceSweep(tray);
+            resume.Push(40);
+            Assert.That(resume.Through,Is.EqualTo(3));
+            resume.Push(500);
+            Assert.That(resume.Through,Is.EqualTo(4));
+            Assert.That(tray.next,Is.EqualTo(1));
+            var tap = new SliceSweep(tray);
+            tap.End();
+            Assert.That(tap.Through,Is.EqualTo(2));
+        }
+
+        [Test]
+        public void StrainThenCutAndReuseMeatPreservesHeatAndVolumeAcrossSave()
+        {
+            var s=Start();
+            s.Camp.kitchen=true;
+            Assert.That(s.Inventory.TryAdd(CampProjects.Meat,1),Is.True);
+            var meat=s.Inventory.Entries.First(e=>e.ItemId==CampProjects.Meat);
+            Do(s,CookingAction.Add,1,meat.Id);
+            Do(s,CookingAction.PourWater,400);
+            Assert.That(s.TryCook(Command(s,CookingAction.Strain),Point),Is.False);
+            s.AdvanceKitchens(13);
+            Assert.That(s.KitchenAt(Point).CanStrain,Is.True);
+            var strain=Command(s,CookingAction.Strain);
+            Assert.That(s.TryCook(strain,Point),Is.True,s.LastMessage);
+            Assert.That(s.TryCook(strain,Point),Is.False);
+            var pot=s.KitchenAt(Point);
+            Assert.That(pot.Volume,Is.EqualTo(400));
+            Assert.That(s.Rules.Kitchen.Name(pot.inputs.Single()),Is.EqualTo("사슴 육수"));
+            int heat=pot.boiledHeat;
+            Assert.That(heat,Is.Positive);
+            var blade=Command(s,CookingAction.Slice,entry:-1);
+            blade.percentages=new[]{23,57,20};
+            Assert.That(s.TryCook(blade,s.CuttingTable),Is.True,s.LastMessage);
+            s=VillageState.Restore(s.Export(),s.Rules);
+            Assert.That(s.KitchenAt(Point).boiledUnits,Is.Zero);
+            Assert.That(s.KitchenAt(Point).Cuts.Single().cooked,Is.EqualTo(heat));
+            Do(s,CookingAction.Discard);
+            for(int i=0;i<3;i++)
+            {
+                var piece=Command(s,CookingAction.AddSlice,i);
+                piece.recipeId=CampProjects.Meat;
+                Assert.That(s.TryCook(piece,Point),Is.True,s.LastMessage);
+                Assert.That(s.TryCook(piece,Point),Is.False);
+            }
+            pot=s.KitchenAt(Point);
+            Assert.That(pot.Volume,Is.EqualTo(100));
+            Assert.That(pot.inputs.All(x=>x.preparation.Single().cooked==heat),Is.True);
+            Assert.That(pot.Cuts,Is.Empty);
+            Assert.That(s.Inventory.AvailableCount(CampProjects.Meat),Is.Zero);
         }
     }
 }

@@ -4,12 +4,20 @@ namespace Workerborn
 {
     internal sealed partial class HandworkLayout
     {
+        // Project the marks only. The heading and controls stay in screen space.
+        internal const float Zoom = .78f, OriginX = 716, OriginY = 345;
+        internal bool InWorld;
+        internal static float BenchX(float x) => (x-OriginX)/Zoom+640;
+        internal static float BenchY(float y) => (y-OriginY)/Zoom+360;
+        internal static float ScreenX(float x) => (x-640)*Zoom+OriginX;
+        internal static float ScreenY(float y) => (y-360)*Zoom+OriginY;
+
         private void Bench(Handwork t, string blocked)
         {
             var o = t.Order;
             Card(310, 595, 660, 111);
             Text(t.AnvilOnly ? (t.Back ? "뒷면 두드리기" : "앞면 두드리기") : o.Verb, 332, 602, 232, 28, 19, Gold, -1);
-            string state = t.Weaving ? $"{t.Done} / {o.Goal} 줄" : t.Stitching ? $"{t.Done} / {o.Goal} 땀" :
+            string state = t.Cutting ? $"재단   {t.Done} / 4" : t.Weaving ? $"{t.Done} / {o.Goal} 줄" : t.Stitching ? $"{t.Done} / {o.Goal} 땀" :
                 t.Trim || t.Honing || t.AnvilOnly ? $"{t.Done} / {t.StrikeLimit}" :
                 t.Casting ? CastingState(t) :
                 t.Heating ? $"쇠   {Math.Floor(t.Temperature):0} / 960 °C" :
@@ -27,7 +35,25 @@ namespace Workerborn
             string feedback = t.Aiming && t.HammerTime || t.Settling ? null : t.Feedback;
             Text(blocked ?? feedback ?? t.BenchHint, 332, 660, 616, 34, 18,
                 blocked != null || feedback != null ? 0xffb192ff : Sea);
-            if (blocked != null || t.Settling) return;
+            if (blocked != null || t.Settling || t.Busy) return;
+            int first = Art.Count;
+            BenchObjects(t);
+            if (!InWorld) return;
+            for (int i=first; i<Art.Count; i++)
+            {
+                var m = Art[i];
+                Art[i] = new Mark(m.Kind, ScreenX(m.X), ScreenY(m.Y), m.W*Zoom, m.H*Zoom,
+                    m.Color, m.Content, m.Size*Zoom, m.Align);
+            }
+            for (int i=0; i<taps.Count; i++)
+            {
+                var z = taps[i];
+                if (z.id != Close) taps[i] = (z.id, ScreenX(z.x), ScreenY(z.y), z.w*Zoom, z.h*Zoom);
+            }
+        }
+
+        private void BenchObjects(Handwork t)
+        {
             void Object(int id, float x, float y, float w, float h, string note)
             {
                 float width = 28 + note.Length * 14;
@@ -45,25 +71,25 @@ namespace Workerborn
                 if (live) Shape(Ink.Disc, x-6, y-6, 12, 12, Paper);
                 Action(id, x-r-7, y-r-7, 2*r+14, 2*r+14);
             }
-            if (t.Weaving)
+            if (t.Cutting)
             {
-                float x = t.ShuttleX, y = t.WeftY;
-                float goal = t.DestinationX;
-                bool hot = hover == Handwork.ShuttleGoal;
-                Shape(Ink.Disc, goal-27, y-27, 54, 54, hot ? Slate : Navy);
-                Shape(Ink.Rim, goal-27, y-27, 54, 54, hot ? Sea : Gold);
-                Text(t.Done % 2 == 0 ? "›" : "‹", goal-20, y-22, 40, 40, 30, Gold);
-                Action(Handwork.ShuttleGoal, goal-32, y-32, 64, 64);
-                taps.Add((0, x-80, y-37, 160, 74));
+                for (int part=1;part<=3;part++)
+                {
+                    int id = t.Done == 0 ? 40+part : -1;
+                    float y = 202+part*66;
+                    Button(id,Garment.Part(t.Pattern,part),996,y,196,48,20);
+                    if (id>=0) Action(id,996,y,196,48);
+                }
+                for (int i=0;i<4;i++)
+                {
+                    var panel = Garment.Panel(i);
+                    if ((t.Mask & (1<<i))==0) Pin(i,panel.x,panel.y,29,hover==i);
+                }
                 return;
             }
-            if (t.Stitching)
+            if (t.Weaving || t.Stitching)
             {
-                if (t.Done < o.Goal)
-                {
-                    var p = t.Hole(t.Done);
-                    Pin(t.Done, p.x, p.y, 14, hover == t.Done, 7 + 5*(float)Math.Cos(t.Elapsed*5));
-                }
+                TextileActions(t);
                 return;
             }
             if (t.Honing)

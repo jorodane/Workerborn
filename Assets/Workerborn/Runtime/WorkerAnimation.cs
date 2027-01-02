@@ -695,6 +695,7 @@ namespace Workerborn
         {
             UpdateVesselProp();
             UpdateStationTool();
+            ReachWorkpiece();
             // Visibility only. A held tool follows its authored socket on the animated hand.
             var tool = ReplicaEquipment?.HandTool ?? character?.HandTool;
             if (tool != null)

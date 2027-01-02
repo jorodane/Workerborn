@@ -7,7 +7,7 @@ namespace Workerborn
     {
         // Keep retired commands 5, 9, 15 and 18 unmapped for older network peers.
         PourWater, RefillWater, Add, Pour, Season, Begin = 6, Gesture,
-        Portion, FillWater = 10, Pack, Mount, Discard, TakeLadle, Draw = 16, TakeJug, TakeBowl = 19, Drink, SelectRecipe, Heat, Slice, AddSlice
+        Portion, FillWater = 10, Pack, Mount, Discard, TakeLadle, Draw = 16, TakeJug, TakeBowl = 19, Drink, SelectRecipe, Heat, Slice, AddSlice, Strain
     }
 
     [Serializable]
@@ -15,6 +15,7 @@ namespace Workerborn
     {
         public FirePoint point;
         public int revision, entry, amount;
+        public int secondCutEntry;
         public CookingAction action;
         public string recipeId;
         public CookingPoint[] path;
@@ -92,12 +93,29 @@ namespace Workerborn
             if (cmd.action == CookingAction.Drink)
                 return TryDrink(cmd.entry, cmd.expected, cmd.amount);
 
+            if (cmd.action == CookingAction.Strain && (!Camp.kitchen || index != HearthIndex))
+                return Result(false, "도마가 있는 야외 부엌에서 건져 내자.");
             var bag = Inventory.Copy();
             if (cmd.action == CookingAction.SelectRecipe && !string.IsNullOrEmpty(cmd.recipeId) &&
                 !KnowsRecipe(rules.Dish(cmd.recipeId))) return Result(false, "아직 모르는 조리법이다.");
+            // Both cuts are staged on copies, including the inventory. Never leave
+            // the first ingredient cut if the second was sold, moved or prepared.
+            if (cmd.secondCutEntry != 0)
+            {
+                var a = bag.Find(cmd.entry)?.ItemId;
+                var b = bag.Find(cmd.secondCutEntry)?.ItemId;
+                if (!slicing || RankOf(SkillId.KnifeWork) != SkillProgression.MaxRank ||
+                    !(a == ItemIds.Mushroom && b == CampProjects.Meat || a == CampProjects.Meat && b == ItemIds.Mushroom))
+                    return Result(false, "버섯과 사슴 고기를 함께 손질할 수 없다.");
+            }
             int before = pot.Volume;
             string error = Cook(rules, cmd, pot, bag);
+            if (error == null && cmd.secondCutEntry != 0)
+                error = Cook(rules, new KitchenCommand { action = CookingAction.Slice,
+                    entry = cmd.secondCutEntry, percentages = cmd.percentages }, pot, bag);
             if (error != null) return Result(false, error);
+            if (cmd.action is CookingAction.Discard or CookingAction.Portion or CookingAction.Pour)
+                pot.separableMl = 0;
             if (pot.Volume == 0) pot.temperature = 20;
             else if (pot.Volume > before && cmd.action is CookingAction.PourWater or CookingAction.Pour or CookingAction.Mount)
                 pot.temperature = 20 + (pot.Temperature - 20) * before / pot.Volume;
@@ -108,6 +126,7 @@ namespace Workerborn
             if (cmd.action is CookingAction.PourWater or CookingAction.Pour or CookingAction.Add or CookingAction.AddSlice or CookingAction.Draw or CookingAction.Discard ||
                 pot.Volume == 0) pot.simmerSeconds = 0;
             if (!pot.Valid(rules)) return Result(false, "솥의 용량이나 재료를 확인하자.");
+            if (slicing) LearnSkill(SkillId.KnifeWork, 1);
             if (cmd.action == CookingAction.Gesture && pot.Ready) LearnRecipe(pot.output.id);
             if (cmd.action == CookingAction.Portion)
                 LearnRecipe(fires[index].kitchen.output.id);
@@ -127,8 +146,20 @@ namespace Workerborn
             if (item?.IsListed == true || cmd.measured && cmd.entry != 0 &&
                 (item == null || !item.Condition.contents.Equals(cmd.expected))) return missing;
             int amount = cmd.amount;
+            if (cmd.action == CookingAction.Strain)
+                return pot.Strain() ? null : "덜어 내기 전에 물에 삶은 고기를 건져 두자.";
             if (cmd.action == CookingAction.Slice)
             {
+                if (cmd.entry == -1)
+                {
+                    if (pot.boiledUnits<=0 || pot.Cuts.Any(row=>row.id==CampProjects.Meat)) return missing;
+                    var prepared = new CutIngredient { id=CampProjects.Meat, cooked=pot.boiledHeat,
+                        percentages=cmd.percentages?.ToArray() };
+                    if (!prepared.Valid) return missing;
+                    if (--pot.boiledUnits==0) pot.boiledHeat=0;
+                    pot.board=pot.Cuts.Append(prepared).ToArray();
+                    return null;
+                }
                 if (item == null || pot.Cuts.Any(row => row.id == item.ItemId)) return "이미 손질한 재료부터 쓰자.";
                 var cut = new CutIngredient { id = item.ItemId, percentages = cmd.percentages?.ToArray() };
                 if (!cut.Valid || !bag.TryRemoveAt(item.Id, 1)) return missing;
@@ -268,12 +299,13 @@ namespace Workerborn
                 case CookingAction.AddSlice:
                     var cut = pot.Cuts.FirstOrDefault(row => row.id == cmd.recipeId);
                     if (cut == null || amount != cut.next) return missing;
-                    var error = Add(new VesselContents { id = cut.id, ml = cut.NextMl });
+                    var error = Add(new VesselContents { id = cut.id, ml = cut.NextMl,
+                        preparation = cut.cooked==0 ? null : new[] { new IngredientState { id=cut.id, cooked=cut.cooked } } });
                     if (error != null) return error;
                     pot.board = cut.next + 1 == cut.percentages.Length
                         ? pot.Cuts.Where(row => row != cut).ToArray()
                         : pot.Cuts.Select(row => row != cut ? row : new CutIngredient
-                            { id = cut.id, percentages = cut.percentages, next = cut.next + 1 }).ToArray();
+                            { id = cut.id, percentages = cut.percentages, cooked = cut.cooked, next = cut.next + 1 }).ToArray();
                     return null;
                 case CookingAction.Add:
                     if (item == null || item.Spec.IngredientMl <= 0 || amount <= 0 ||

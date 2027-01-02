@@ -313,7 +313,9 @@ namespace Workerborn
         internal string Describe(VesselContents contents, bool quantities = false) =>
             string.Join(" + ", contents.Portions().Select(c => Name(c) + (quantities ? $" {c.ml:N0} mL" : "")));
 
-        internal string Name(VesselContents contents) => (contents.diluted ? "묽은 " : "") + Name(contents.id);
+        internal string Name(VesselContents contents) =>
+            contents.id == VesselContents.Water && contents.HasIngredient(CampProjects.Meat) ? "사슴 육수" :
+            (contents.diluted ? "묽은 " : "") + Name(contents.id);
 
         internal string Name(string id) => id == VesselContents.Water ? "물" : id == VesselContents.Snow ? "눈" :
             id == VesselContents.Mixture ? "혼합물" : Dish(id)?.title ??
@@ -345,12 +347,14 @@ namespace Workerborn
     {
         public string id;
         public int[] percentages;
-        public int next;
+        public int next, cooked;
 
-        internal bool Valid => !string.IsNullOrEmpty(id) && ItemCatalog.Contains(id) &&
+        internal bool Valid => (cooked == 0 || id == CampProjects.Meat && cooked is > 0 and <= 100) && !string.IsNullOrEmpty(id) && ItemCatalog.Contains(id) &&
             ItemCatalog.Get(id).IngredientMl >= 20 && percentages is { Length: >= 2 and <= 20 } &&
             next >= 0 && next < percentages.Length && percentages.All(x => x >= 5 && x <= 95) &&
             percentages.Sum() == 100;
+
+        internal int Offset => percentages.Take(next).Sum();
 
         // Round cumulative boundaries so even an odd-sized ingredient never
         // loses volume as consecutive pieces enter the pot.
@@ -359,7 +363,7 @@ namespace Workerborn
             get
             {
                 int total = ItemCatalog.Get(id).IngredientMl;
-                int offset = percentages.Take(next).Sum();
+                int offset = Offset;
                 return total * (offset + percentages[next]) / 100 - total * offset / 100;
             }
         }
@@ -377,6 +381,26 @@ namespace Workerborn
         internal float Temperature => Math.Max(20, temperature);
         internal bool Boiling => Temperature >= 100 && Volume > 0;
         public int revision, step, waterMl, bowls, addedSaltMg, preparedCourse;
+        // Only a whole, unserved boil of venison and water can be separated. Stock
+        // remembers the flavour but is never counted as new meat on the next boil.
+        public int separableMl, boiledUnits, boiledHeat;
+        internal bool CanStrain => Ready && separableMl > 0 && separableMl < output.ml &&
+            boiledUnits == 0 && output.saltMg <= (output.ml-separableMl)*100L &&
+            output.preparation?.Any(p=>p.id==CampProjects.Meat && p.cooked>0)==true;
+        internal bool Strain()
+        {
+            if (!CanStrain) return false;
+            boiledUnits = separableMl / ItemCatalog.Get(CampProjects.Meat).IngredientMl;
+            var meat = output.preparation.First(p=>p.id==CampProjects.Meat);
+            boiledHeat = meat.cooked;
+            inputs = new[] { new VesselContents { id=VesselContents.Water, ml=output.ml-separableMl,
+                saltMg=output.saltMg, addedHot=true, ingredients=new[]{CampProjects.Meat}, preparation=new[]{meat} } };
+            output = default;
+            separableMl = 0;
+            simmerSeconds = 0;
+            return true;
+        }
+
         public CutIngredient[] board = Array.Empty<CutIngredient>();
         internal CutIngredient[] Cuts => board ?? Array.Empty<CutIngredient>();
         public bool supplied, ladleTaken, jugTaken;
@@ -528,6 +552,10 @@ namespace Workerborn
             simmerSeconds = Math.Min(86400, simmerSeconds + exposure);
             if (simmerSeconds + .0001f >= dish.secondsAtHeat)
             {
+                int meat = Count(CampProjects.Meat);
+                separableMl = dish.category == CookingCategory.Boil && meat > 0 &&
+                    meat % ItemCatalog.Get(CampProjects.Meat).IngredientMl == 0 && Count(VesselContents.Water) > 0 &&
+                    Count(VesselContents.Water)+meat == Volume ? meat : 0;
                 output = dish.Finish(this);
                 inputs = Array.Empty<VesselContents>();
                 addedSaltMg = 0;
@@ -559,6 +587,9 @@ namespace Workerborn
                 return false;
             // Reserve a slot for the first meltwater portion.
             if (inputs.Length == 64 && Count(VesselContents.Snow) > 0 && Count(VesselContents.Water) == 0) return false;
+            if (boiledUnits is < 0 or > 256 || boiledHeat is < 0 or > 100 || (boiledUnits == 0) != (boiledHeat == 0) ||
+                separableMl < 0 || separableMl > 0 && (!Ready || separableMl >= output.ml ||
+                    separableMl % ItemCatalog.Get(CampProjects.Meat).IngredientMl != 0 || !output.HasIngredient(CampProjects.Meat))) return false;
             if (Cuts.Length > 16 || Cuts.Any(c => c?.Valid != true) || Cuts.Select(c => c.id).Distinct().Count() != Cuts.Length)
                 return false;
             foreach (var input in inputs)

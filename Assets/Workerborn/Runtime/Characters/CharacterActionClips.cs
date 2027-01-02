@@ -68,11 +68,21 @@ namespace Workerborn
             if (clip == null || clip.length <= 0) return default;
             float phase = trial.Order.Game switch
             {
-                Craft.Hammer => (float)trial.Phase,
+                Craft.Hammer => trial.Busy ? Mathf.Repeat(.78f + (float)((trial.Elapsed - trial.LastBlow) / trial.StrokeTime), 1f) :
+                    (float)trial.Phase,
                 // A loop includes the return stroke. Sample only the trip from left to right.
                 Craft.Loom => Mathf.Repeat(.75f + trial.Shuttle * .5f, 1f),
                 Craft.Hone => Mathf.Repeat(.75f + (float)trial.Stone * .5f, 1f),
-                Craft.Stitch => Mathf.Clamp01((float)(trial.Elapsed - trial.SuccessAt) / .72f),
+                Craft.Stitch => trial.Step switch
+                {
+                    TextileStep.Piercing or TextileStep.Pull => .5f * trial.NeedleTravel,
+                    TextileStep.Tightening => .5f + .5f * trial.Travel,
+                    TextileStep.Threading or TextileStep.Tying => trial.Travel,
+                    _ => 0
+                },
+                Craft.Heat when trial.Spinning => Mathf.Repeat((float)trial.Elapsed / (clip.length * trial.Mastery.Pace), 1f),
+                Craft.Strike or Craft.Gather or Craft.Scrub or Craft.Sow or Craft.Weave when trial.Busy =>
+                    Mathf.Repeat((float)((trial.Elapsed - trial.SuccessAt) / trial.StrokeTime), 1f),
                 Craft.Meter when clip == vesselDip || clip == vesselPour => Mathf.Clamp01((float)trial.Gauge),
                 _ => Mathf.Repeat((float)trial.Elapsed / clip.length, 1f)
             };
@@ -82,6 +92,7 @@ namespace Workerborn
         private AnimationClip WorkClip(WorkOrder order, TimberAssets timber) => order.Id switch
         {
             Milestone.Spin => spinThread,
+            Milestone.CutCloth => stitch,
             Milestone.Wash or Milestone.Rinse or Milestone.Dry => washCloth,
             Milestone.Cook or Milestone.Simmer => stirPot,
             Milestone.Draw or Milestone.DrawWell or Milestone.TopUp => vesselDip,
@@ -94,10 +105,13 @@ namespace Workerborn
             Milestone.Install => hammerGround,
             Milestone.Hinge => hammerTable,
             Milestone.Spark or Milestone.Chop => timber?.Split,
-            Milestone.Axe or Milestone.Sharpen => hone,
+            Milestone.Axe or Milestone.Sharpen or Milestone.HoneTools => hone,
             _ => order.Game switch
             {
                 Craft.Gather => gather,
+                Craft.Scrub => washCloth,
+                Craft.Sow => sow,
+                Craft.Strike => hammerTable,
                 Craft.Loom or Craft.Weave => weave,
                 Craft.Stitch => stitch,
                 Craft.Hammer => hammerAnvil,

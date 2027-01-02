@@ -9,7 +9,8 @@ namespace Workerborn
         private sealed class Smithy
         {
             internal readonly Dictionary<StationTool, CampWorkSpot> Parts = new();
-            internal Transform Bellows, Casting;
+            internal Transform Bellows;
+            internal WorkshopScene Casting, Steel;
             internal VesselFill Crucible;
             internal Light Fire;
             internal int Pumps;
@@ -61,15 +62,15 @@ namespace Workerborn
             var mould = Part(StationTool.Mould, "주형", cast, new Vector3(.92f, .45f, .68f)).transform;
             Piece(mould, Vector3.down * .16f, new Vector3(.8f, .32f, .54f), Timber);
             Piece(mould, Vector3.zero, new Vector3(.76f, .11f, .46f), Iron);
-            foreach (int side in new[] { -1, 1 })
-            {
-                Piece(mould, new Vector3(0, .09f, side * .18f), new Vector3(.76f, .12f, .1f), Iron);
-                Piece(mould, new Vector3(side * .33f, .09f, 0), new Vector3(.1f, .12f, .3f), Iron);
-            }
-            shop.Casting = Piece(mould, Vector3.up * .09f, new Vector3(.56f, .09f, .26f), Copper);
+            shop.Casting = WorkshopScene.Place(mould, settings, .00205f);
+            shop.Casting.Center(893,385,36,Vector3.up*.059f);
+            shop.Casting.Cast(!kiln, 0, Copper);
+            shop.Steel = WorkshopScene.Place(root, settings, .00122f);
+            shop.Steel.Center(623,358,371,kiln ? fire+Vector3.up*.38f : new Vector3(-.96f,.485f,.28f));
+            shop.Steel.gameObject.SetActive(false);
             if (kiln) return;
             var anvil = Part(StationTool.Anvil, "모루", Vector3.zero, new Vector3(.85f, .9f, .78f));
-            Prop(settings.benchModels[(int)BenchProp.Anvil], anvil.transform, Vector3.zero, .58f);
+            spareAnvil = Prop(settings.benchModels[(int)BenchProp.Anvil], anvil.transform, Vector3.zero, .58f);
             var bath = Part(StationTool.Bath, "담금질통", new Vector3(-.96f, 0, .28f), new Vector3(.85f, .72f, .85f));
             Prop(settings.benchModels[(int)BenchProp.Bath], bath.transform, Vector3.zero, .54f);
             var tongs = Part(StationTool.Tongs, "집게", new Vector3(.07f, .32f, -.72f), new Vector3(.84f, .4f, .45f));
@@ -184,15 +185,26 @@ namespace Workerborn
             else shop.Crucible?.Show(null, 0, 100);
             float hot = work.Melting ? (float)work.Metal.Temperature / 1200 : work.Progress;
             shop.Fire.intensity = step.Fan ? 1 + 2 * hot + 2 * Mathf.Clamp01(1 - (Time.unscaledTime - shop.PumpTime)) : 0;
+            bool heating = work.Order.Game==Craft.Temper && work.Batch.index>0;
+            bool quenching = work.Order.Game==Craft.Hammer && step.Tool==StationTool.Bath && step.Action!=StationAction.Add;
+            shop.Steel.gameObject.SetActive(heating || quenching);
+            if (heating || quenching)
+            {
+                var steel = new Handwork(work.Order,lastTown);
+                float f = step.Timed ? work.Progress : 1;
+                steel.Stand(heating ? 0 : work.Order.Goal,heating ? Mathf.Lerp(24,960,f) : Mathf.Lerp(730,24,f));
+                shop.Steel.Cool(steel);
+            }
             bool filling = smelt && step.Tool == StationTool.Mould;
-            shop.Casting.gameObject.SetActive(filling);
-            if (!filling) return;
+            if (!filling)
+            {
+                shop.Casting.Cast(work.Order.Id == Milestone.Bronze, 0, Copper);
+                return;
+            }
             float filled = step.Transfer ? progress : 1;
-            shop.Casting.localScale = new Vector3(.56f, .09f * filled, .26f);
-            shop.Casting.localPosition = Vector3.up * (.05f + .045f * filled);
             float cool = step.Timed ? work.Progress : step.Transfer ? 0 : 1;
             Color cast = work.Order.Id == Milestone.MeltTin ? Color.gray : Copper;
-            shop.Casting.GetComponent<Renderer>().sharedMaterial = Paint(Color.Lerp(VesselGauge.Tint("molten"), cast, Mathf.Round(cool * 16) / 16));
+            shop.Casting.Cast(work.Order.Id == Milestone.Bronze, filled, Color.Lerp(VesselGauge.Tint("molten"), cast, Mathf.Round(cool * 16) / 16));
         }
 
         internal void PreviewStation(StationWork work, int moved)
@@ -217,6 +229,8 @@ namespace Workerborn
                     for (int i = 0; i < planted.Count; i++)
                         planted[i].localScale = Vector3.one * Mathf.Lerp(.6f, 1.15f, (float)amount * 4 / step.Limit - i);
             }
+            if (id is Milestone.Dye or Milestone.DyeAgain or Milestone.Dry or Milestone.Rinse)
+                ShowCloth(work);
             if (!containers.TryGetValue(site, out var vessel) || vessel == null) return;
             if (id is Milestone.Cook or Milestone.Simmer)
             {

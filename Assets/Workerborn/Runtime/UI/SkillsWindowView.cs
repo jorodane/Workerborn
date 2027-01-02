@@ -88,6 +88,8 @@ namespace Workerborn
 
         internal static string Describe(VillageState state, SkillId skill)
         {
+            if (skill is SkillId.Sewing or SkillId.Weaving or SkillId.Smithing or SkillId.HandTools or SkillId.KnifeWork)
+                return new CraftMastery(state.RankOf(skill)).Guide(skill);
             if (skill == SkillId.Ignition)
                 return "불씨와 위치를 고르고 손부채질로 불을 지핀다. 표시선을 넘긴 채 불씨를 살려 두자.";
             if (skill == SkillId.HarvestAcquisition)

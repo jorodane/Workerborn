@@ -8,29 +8,23 @@ namespace Workerborn
         internal const int Logs = 20, Wind = 21, Crucible = 22, Mould = 23, Embers = 24,
             Tongs = 25, Bath = 26, Metal = 27, Copper = 28, Tin = 29, Waste = 30, ShuttleGoal = 31;
         internal const int CopperPoint = 1085, TinPoint = 232;
-        internal bool AtBench => Order.Game is Craft.Smelt or Craft.Hammer or Craft.Temper or Craft.Hone or Craft.Stitch or Craft.Loom;
+        internal bool AtBench => Cutting || Order.Game is Craft.Smelt or Craft.Hammer or Craft.Temper or Craft.Hone or Craft.Stitch or Craft.Loom;
+        internal bool OnStand { get; private set; }
+        internal void Stand(int done, float temperature)
+        {
+            OnStand = true;
+            if (Order.Game==Craft.Hammer && !Trim) AnvilOnly = true;
+            Done = Math.Clamp(done,0,Order.Goal);
+            Back = Back || Done > SideCount;
+            Temperature = temperature;
+        }
+
         internal bool Casting => Order.Game == Craft.Smelt;
         internal bool Weaving => Order.Game == Craft.Loom;
         internal float Shuttle { get; private set; }
         internal bool CarryingShuttle { get; private set; }
-        internal float LoomWidth => Order.Id == Milestone.Weave ? 486 : 272;
+        internal float LoomWidth => Order.Id == Milestone.Canopy ? 620 : Order.Id == Milestone.WeaveStrap ? 242 : 486;
         internal float ShuttleX => 640 + (Shuttle - .5f) * (LoomWidth+160);
-        internal float DestinationX => 640 + (Done % 2 == 0 ? 1 : -1) * (LoomWidth * .5f + 80);
-        internal float WeftY => 472 - (Done - Math.Max(0, 1-(float)(Elapsed-SuccessAt)*4))*30;
-
-        internal void Slide(float x)
-        {
-            if (!Weaving || !CarryingShuttle || Complete || Done >= Order.Goal) return;
-            if (!float.IsFinite(x)) return;
-            Shuttle = Math.Clamp((x-640)/(LoomWidth+160)+.5f,0,1);
-            if (Done%2==0 ? Shuttle < .96f : Shuttle > .04f) return;
-            Done++;
-            Shuttle = Done%2;
-            CarryingShuttle = false;
-            SuccessAt = Elapsed;
-            if (Done == Order.Goal) settleAt = Elapsed + .62;
-        }
-
         internal bool Stitching => Order.Game == Craft.Stitch;
         internal bool Trim => Order.Id == Milestone.Cast;
         internal bool Heating => Order.Game == Craft.Temper;
@@ -52,9 +46,9 @@ namespace Workerborn
         internal bool CanStrike => Trim || !quenching && !InFire && Lift < .05 && Flip <= 0 && Temperature >= 660;
         internal bool NeedFlip => !Trim && Back != (Done >= SideCount);
         internal const double HammerTarget = .78;
-        internal double HammerWindow => .15 + Math.Min(.07, misses * .012);
+        internal double HammerWindow => .15 + Math.Min(.07, misses * .012 + (Mastery.Rank - 1) * .0006);
         internal bool HammerTime => Math.Abs(Phase - HammerTarget) <= HammerWindow && Elapsed - LastBlow >= .22;
-        internal bool Aiming => Order.Game == Craft.Hammer && Done < Order.Goal && CanStrike && !NeedFlip;
+        internal bool Aiming => Order.Game == Craft.Hammer && Done < StrikeLimit && CanStrike && !NeedFlip;
         internal bool Settling => !double.IsPositiveInfinity(settleAt);
         internal double FuelSeconds => Fuel / BurnRate;
         private double BurnRate => holding == Wind ? 1.35 : .75;
@@ -74,14 +68,23 @@ namespace Workerborn
             Temperature = Heating || Casting || Trim || Honing ? 24 : 1020;
             Fuel = Order.Id == Milestone.MeltTin ? 8 : Heating || Casting ? 0 : 9;
             Fire = Fuel > 0 ? 460 : 115;
-            Blue = town?.colour == 1 || town?.fedCook == true;
+            Blue = town?.products.dye > 0 ? town.products.dye == 1 : town?.colour == 1;
             Axe = Order.Id == Milestone.ExtraTool ? town?.Has(Settlement.Sickle) == true : town?.firstAxe == true;
         }
 
         internal (float x, float y) Hole(int i)
         {
-            float x = 374 + i * 532f / (Order.Goal - 1);
-            return (x, Seam(x) + (i % 2 == 0 ? -32 : 32));
+            float offset = (i%2==0 ? -1 : 1);
+            switch (Order.Id)
+            {
+                case Milestone.Pattern: return (488+i*76, 267+offset*12);
+                case Milestone.Sew:
+                    // The two armholes are separate seams.
+                    return i<5 ? (488+offset*11, 412-i*38) : (792+offset*11, 260+(i-5)*49);
+                case Milestone.Fasten: return (640,308+i*81);
+                case Milestone.MendStrap: return (383+i*72, 370+offset*22);
+                default: return (482+i*62, 363+offset*17+12*MathF.Sin(i*1.4f));
+            }
         }
 
         internal static float Seam(float x) => 355 + 32 * (float)Math.Sin((x - 360) * .009);
@@ -121,45 +124,19 @@ namespace Workerborn
             return (448 + 350 * u, Edge(u) + (i % 2 == 0 ? -9 : 12) * (Back ? -1 : 1));
         }
 
-        internal void MoveThread(float x, float y)
-        {
-            if (!Stitching || Done == 0 || Done >= Order.Goal) return;
-            ThreadX = Math.Clamp(x, 308, 970);
-            ThreadY = Math.Clamp(y, 208, 510);
-            Pulling = true;
-        }
-
         private void PressBench(int index)
         {
             if (Settling || AnvilOnly && index >= Order.Goal && index != Waste) return;
-            if (Weaving)
-            {
-                if (index == 0) CarryingShuttle = true;
-                else if (index == ShuttleGoal)
-                {
-                    CarryingShuttle = true;
-                    Slide(DestinationX);
-                }
-                return;
-            }
-            if (Stitching)
-            {
-                if (index != Done || Done >= Order.Goal) { Hint("실이 나온 자리에서 맞은편 바늘구멍으로 잇자."); return; }
-                (ThreadX, ThreadY) = Hole(Done);
-                Done++;
-                SuccessAt = Elapsed;
-                Feedback = null;
-                Pulling = false;
-                if (Done == Order.Goal) settleAt = Elapsed + .72;
-                return;
-            }
+            if (Weaving) { PressLoom(index); return; }
+            if (Stitching) { PressNeedle(index); return; }
             if (Honing)
             {
                 if (index is not (0 or 1) || index == lastStone) return;
                 Done++;
                 Feedback = null;
                 SuccessAt = Elapsed;
-                if (Done == Order.Goal) settleAt = Elapsed + .55;
+                if (Done == Order.Goal) FinishPiece(.55);
+                else Chain();
                 lastStone = index;
                 return;
             }
@@ -235,12 +212,7 @@ namespace Workerborn
                 misses++;
                 return;
             }
-            Phase = 0;
-            Done++;
-            SuccessAt = Elapsed;
-            Feedback = null;
-            misses = 0;
-            if ((Trim || AnvilOnly) && Done == StrikeLimit) settleAt = Elapsed + .7;
+            StrikeMetal();
         }
 
         private static double Move(double now, double to, double step) => now + Math.Clamp(to - now, -step, step);
@@ -256,10 +228,10 @@ namespace Workerborn
                 Release();
                 return;
             }
-            if (Weaving || Stitching) return;
+            if (Weaving || Stitching) { AdvanceTextiles(); return; }
             if (Honing)
             {
-                Stone = Move(Stone, Math.Max(0, lastStone), dt * 3.5);
+                Stone = Move(Stone, Math.Max(0, lastStone), dt * 3.5 / Mastery.Pace);
                 return;
             }
             if (AnvilOnly)
@@ -319,11 +291,13 @@ namespace Workerborn
         {
             get
             {
-                if (Settling) return "마무리가 됐다.";
-                if (Weaving) return Done % 2 == 0 ? "북을 오른쪽으로 끌거나 오른쪽 화살표를 누르자." : "북을 왼쪽으로 끌거나 왼쪽 화살표를 누르자.";
-                if (Stitching) return Done == 0 ? "첫 바늘구멍을 누르자." : "표시된 구멍으로 바늘을 끌거나 한 땀씩 누르자.";
-                if (Honing) return Next == 1 ? "숫돌을 오른쪽 끝까지 밀거나 오른쪽 원을 누르자." : "숫돌을 왼쪽 끝까지 당기거나 왼쪽 원을 누르자.";
                 if (AnvilOnly && Settling) return Back ? "양면을 다 벼렸다." : "앞면을 다 벼렸다.";
+                if (Settling) return "마무리가 됐다.";
+                if (Changing) return "완성한 일감을 내려놓고 다음 것을 준비한다.";
+                if (Cutting) return Done == 0 ? "소재를 고른 뒤 선을 따라 몸판부터 잘라 내자." : "남은 부위를 골라 자르자. 네 조각을 모아 어깨에 덧댄다.";
+                if (Weaving || Stitching) return TextileHint;
+                if (Busy) return "다음 동작을 잇고 있다.";
+                if (Honing) return Next == 1 ? "숫돌을 오른쪽 끝까지 밀거나 오른쪽 원을 누르자." : "숫돌을 왼쪽 끝까지 당기거나 왼쪽 원을 누르자.";
                 if (Casting && !Loaded) return "원료를 눌러 도가니에 담자.";
                 if (Casting && Poured >= 1) return "빛이 잦아들고 쇳물이 굳는다.";
                 if (Casting && !InFire) return "도가니를 눌러 화로 안으로 옮기자.";
